@@ -354,17 +354,6 @@ extern "C"
     // the pool refuses
     PLATFORM_DEVICE_EXPORT int platform_device_facts_read(PlatformDeviceFacts *facts);
 
-#ifdef __cplusplus
-}
-#endif
-
-#if defined(__CUDACC__)
-
-#ifdef __cplusplus
-extern "C"
-{
-#endif
-
     // The bytes of the pool of the device that the program declares, or 0 for PLATFORM_DEVICE_POOL_BYTES. The platform
     // gives a default of 0, and a definition in the program replaces it
     extern const unsigned long long g_device_pool_bytes;
@@ -377,6 +366,51 @@ extern "C"
     // program. The pool of the host comes the same way. The host calls it before the first kernel that opens the pool,
     // and each later call does nothing. 1, or 0 where the system refuses the bytes
     int platform_device_storage_taken(void);
+
+    // The grid of a job kernel of `threads` threads a block. The call gives its blocks, and launches a kernel that
+    // sets the barrier to 0 on the stream before the launch of the job. The grid takes `wanted` blocks, at max the
+    // processors times the blocks of platform_device_job_blocks, and `*blocks` takes the count. The call does not
+    // wait. 1, or 0 where the pool refuses
+    int platform_device_grid_begun(unsigned int wanted, unsigned int threads, unsigned int *blocks);
+
+    // The stack of each device thread back to PLATFORM_DEVICE_STACK_BYTES, where a launch of a wider frame raised it.
+    // The stack is part of the memory that the platform takes from the system, and the call gives the rest back. 1, or
+    // 0 where the system refuses
+    int platform_device_stack_given(void);
+
+    // The dimensions of the grid or of a block of a launch
+    typedef struct PlatformDeviceDims
+    {
+        unsigned int x;
+        unsigned int y;
+        unsigned int z;
+    } PlatformDeviceDims;
+
+    // A kernel of the cubin of the program by its name, and its handle of the driver, NULL until its first launch
+    typedef struct PlatformDeviceKernelHandle
+    {
+        const char *name;
+        void *kernel;
+    } PlatformDeviceKernelHandle;
+
+    // The kernel of `handle` launched over `blocks` blocks of `threads` threads, with `shared_bytes` shared bytes a
+    // block and its parameters at `args`. The platform loads the cubin beside the program at the first launch. It
+    // finds the kernel by its name at the first launch of the site. The call does not wait. 1, or 0 where the cubin,
+    // the kernel or the launch is not there. A launch that the driver refuses fails the next wait
+    PLATFORM_DEVICE_EXPORT int platform_device_kernel_launched(PlatformDeviceKernelHandle *handle,
+                                                               PlatformDeviceDims blocks, PlatformDeviceDims threads,
+                                                               unsigned int shared_bytes, void **args);
+
+#ifdef __cplusplus
+}
+#endif
+
+#if defined(__CUDACC__)
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
 
     // The pool placed on the memory of the device, one time for the life of the program. The first thread of the job
     // kernel calls it before any other thread takes a cell. 1, or 0 where the cellblock refuses the pool
@@ -418,16 +452,6 @@ extern "C"
     // The grid holds the blocks that PLATFORM_DEVICE_JOB declares, so that every block is resident at once
     __device__ void platform_device_grid_synced(void);
 
-    // The grid of a job kernel of `threads` threads a block. The call gives its blocks, and launches a kernel that
-    // sets the barrier to 0 on the stream before the launch of the job. The grid takes `wanted` blocks, at max the processors times the blocks of
-    // platform_device_job_blocks, and `*blocks` takes the count. The call does not wait. 1, or 0 where the pool refuses
-    int platform_device_grid_begun(unsigned int wanted, unsigned int threads, unsigned int *blocks);
-
-    // The stack of each device thread back to PLATFORM_DEVICE_STACK_BYTES, where a launch of a wider frame raised it.
-    // The stack is part of the memory that the platform takes from the system, and the call gives the rest back. 1, or
-    // 0 where the system refuses
-    int platform_device_stack_given(void);
-
 #ifdef __cplusplus
 }
 #endif
@@ -458,6 +482,142 @@ static __device__ inline PlatformDeviceGrid platform_device_this_grid(void)
     return PlatformDeviceGrid();
 }
 
+#endif
+
+#endif
+
+#if defined(__cplusplus)
+
+// A kernel of the program. It is extern "C", so that its name in the cubin is its name in the source. The device
+// pass defines it, and the host pass declares it, so that a launch reads the types of its parameters. Its body
+// stands between #if defined(__CUDACC__) and #endif after the macro
+#if defined(__CUDACC__)
+#define PLATFORM_DEVICE_KERNEL(name_, ...) extern "C" __global__ void name_(__VA_ARGS__)
+#define PLATFORM_DEVICE_JOB_KERNEL(threads_, name_, ...)                                                               \
+    extern "C" __global__ void PLATFORM_DEVICE_JOB(threads_) name_(__VA_ARGS__)
+#else
+#define PLATFORM_DEVICE_KERNEL(name_, ...) extern "C" void name_(__VA_ARGS__);
+#define PLATFORM_DEVICE_JOB_KERNEL(threads_, name_, ...) extern "C" void name_(__VA_ARGS__);
+#endif
+
+// The restrict of a parameter of a kernel. The device pass reads it, and the host pass declares the kernel with
+// none
+#if defined(__CUDACC__)
+#define PLATFORM_DEVICE_RESTRICT __restrict__
+#else
+#define PLATFORM_DEVICE_RESTRICT
+#endif
+
+// the dimensions of a launch from a count of blocks or of threads, or as the caller gives them
+template <typename Count> static inline PlatformDeviceDims platform_device_dims(Count count)
+{
+    // Explicit cast takes a count of blocks or of threads, which the driver takes as an unsigned int
+    return PlatformDeviceDims{(unsigned int)count, 1u, 1u};
+}
+static inline PlatformDeviceDims platform_device_dims(PlatformDeviceDims dims)
+{
+    return dims;
+}
+
+// 1 for a pointer type, and for an integer type the type that NULL has, else 0, with the type that a reference names
+template <typename Type> struct PlatformDeviceIsPointer
+{
+    static const int value = 0;
+};
+template <typename Type> struct PlatformDeviceIsPointer<Type *>
+{
+    static const int value = 1;
+};
+template <typename Type> struct PlatformDeviceIsInteger
+{
+    static const int value = 0;
+};
+template <> struct PlatformDeviceIsInteger<int>
+{
+    static const int value = 1;
+};
+template <> struct PlatformDeviceIsInteger<long>
+{
+    static const int value = 1;
+};
+template <> struct PlatformDeviceIsInteger<long long>
+{
+    static const int value = 1;
+};
+template <typename Type> struct PlatformDevicePlain
+{
+    typedef Type type;
+};
+template <typename Type> struct PlatformDevicePlain<Type &>
+{
+    typedef Type type;
+};
+template <typename Type> struct PlatformDevicePlain<const Type>
+{
+    typedef Type type;
+};
+template <typename Type> struct PlatformDevicePlain<const Type &>
+{
+    typedef Type type;
+};
+
+// A parameter of a kernel from the argument of its launch, as the call of a function converts it. An integer for a
+// pointer is NULL, the null pointer
+template <typename Parameter, typename Argument> static inline Parameter platform_device_parameter(Argument &&argument)
+{
+    if constexpr ((PlatformDeviceIsPointer<Parameter>::value != 0) &&
+                  (PlatformDeviceIsInteger<typename PlatformDevicePlain<Argument>::type>::value != 0))
+    {
+        (void)argument;
+        return nullptr;
+    }
+    else
+    {
+        return argument;
+    }
+}
+
+// the launch of a kernel with its parameters, each at its own address, as the driver reads them
+template <typename... Parameters>
+static inline int platform_device_parameters_launched(PlatformDeviceKernelHandle *handle, PlatformDeviceDims blocks,
+                                                      PlatformDeviceDims threads, unsigned int shared_bytes,
+                                                      Parameters... parameters)
+{
+    void *slots[sizeof...(Parameters) + 1u] = {((void *)&parameters)...};
+    return platform_device_kernel_launched(handle, blocks, threads, shared_bytes, slots);
+}
+
+// The types of the parameters of a kernel, read from its declaration. Each argument of a launch converts to its
+// parameter, as the call of a function converts it
+template <typename Kernel> struct PlatformDeviceKernelLaunch;
+template <typename... Parameters> struct PlatformDeviceKernelLaunch<void (*)(Parameters...)>
+{
+    template <typename Blocks, typename Threads, typename... Arguments>
+    static int launched(PlatformDeviceKernelHandle *handle, Blocks blocks, Threads threads, unsigned int shared_bytes,
+                        Arguments &&...arguments)
+    {
+        static_assert(sizeof...(Parameters) == sizeof...(Arguments),
+                      "platform_device.h: a launch gives each parameter of its kernel one argument");
+        return platform_device_parameters_launched<Parameters...>(
+            handle, platform_device_dims(blocks), platform_device_dims(threads), shared_bytes,
+            platform_device_parameter<Parameters>(static_cast<Arguments &&>(arguments))...);
+    }
+};
+
+// The launch of `kernel_` over `blocks_` blocks of `threads_` threads, with `shared_bytes_` shared bytes a block and
+// the arguments after them. Each site holds the handle of its kernel. 1, or 0 where platform_device_kernel_launched
+// refuses. The device pass emits no host code, and its launch is (0)
+#if defined(__CUDA_ARCH__)
+#define PLATFORM_DEVICE_LAUNCH(kernel_, blocks_, threads_, shared_bytes_, ...) (0)
+#else
+#define PLATFORM_DEVICE_LAUNCH(kernel_, blocks_, threads_, shared_bytes_, ...)                                         \
+    ([&]() -> int {                                                                                                    \
+        static PlatformDeviceKernelHandle s_kernel_handle = {#kernel_, NULL};                                          \
+        return PlatformDeviceKernelLaunch<decltype(&kernel_)>::launched(&s_kernel_handle, (blocks_), (threads_),       \
+                                                                        (shared_bytes_)__VA_OPT__(, ) __VA_ARGS__);    \
+    }())
+#endif
+
 // the prefix sum of platform_device_scanned_u32 and platform_device_scanned_u64, by the word of the call
 static inline int platform_device_scanned(const unsigned int *in, unsigned int *out, unsigned long long count,
                                           int inclusive)
@@ -471,7 +631,7 @@ static inline int platform_device_scanned(const unsigned long long *in, unsigned
 }
 
 // The run of a job kernel of `threads` threads a block. The grid begins, and `launch` launches the kernel with its
-// blocks. The call then waits for it. 1, or 0 where the grid or the wait refuses
+// blocks. The call then waits for it. 1, or 0 where the grid, the launch or the wait refuses
 template <typename Launch> static inline int platform_device_job_ran(unsigned int threads, Launch launch)
 {
     unsigned int blocks = 0u;
@@ -482,8 +642,6 @@ template <typename Launch> static inline int platform_device_job_ran(unsigned in
     launch(blocks);
     return platform_device_waited();
 }
-
-#endif
 
 #endif
 

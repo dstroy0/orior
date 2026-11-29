@@ -22,7 +22,8 @@ struct RasterCells
 };
 
 // each word of the staging set to the identity of the reduction
-__global__ static void raster_identity_kernel(unsigned int *staging, unsigned long long cells, unsigned int identity)
+PLATFORM_DEVICE_KERNEL(raster_identity_kernel, unsigned int *staging, unsigned long long cells, unsigned int identity)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long cell = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; cell < cells;
@@ -31,6 +32,7 @@ __global__ static void raster_identity_kernel(unsigned int *staging, unsigned lo
         staging[cell] = identity;
     }
 }
+#endif
 
 // The cells of a render taken into `list` as temporary cells of the pool of the device, which the caller gives back
 // before it returns. The staging starts at `identity`, and the error at 0. 1, or 0 where a take, a crossing or the
@@ -57,8 +59,8 @@ static int raster_cells_taken(TesseraJobCells *list, size_t cells, unsigned int 
     {
         const unsigned long long needed = ((unsigned long long)cells + 255ULL) / 256ULL;
         // Explicit cast takes a count of blocks below 4096
-        raster_identity_kernel<<<(unsigned int)((needed < 4096ULL) ? needed : 4096ULL), 256u>>>(
-            taken->staging, (unsigned long long)cells, identity);
+        PLATFORM_DEVICE_LAUNCH(raster_identity_kernel, (unsigned int)((needed < 4096ULL) ? needed : 4096ULL), 256u, 0u,
+                               taken->staging, (unsigned long long)cells, identity);
         ok = platform_device_waited();
     }
     return ok;
@@ -159,10 +161,10 @@ extern "C" int orior_volume_device(uint8_t *voxels, const OriorVolumeConfig *con
     {
         const unsigned int threads = 256u;
         const unsigned int blocks = (unsigned int)((alignments + threads - 1u) / threads);
-        render_volume<<<blocks, threads>>>(taken.staging, taken.error, plan, taken.corpus,
-                                           (unsigned long long)corpus_len, taken.needle, (unsigned long long)needle_len,
-                                           taken.probes, (unsigned long long)probe_count, taken.occurrences,
-                                           (unsigned long long)corpus_len);
+        PLATFORM_DEVICE_LAUNCH(render_volume, blocks, threads, 0u, taken.staging, taken.error, plan, taken.corpus,
+                               (unsigned long long)corpus_len, taken.needle, (unsigned long long)needle_len,
+                               taken.probes, (unsigned long long)probe_count, taken.occurrences,
+                               (unsigned long long)corpus_len);
         ok = (platform_device_waited()) && tessera_job_crossed_out(&error, taken.error, sizeof(int));
     }
     // The layout errored on this configuration, exactly as the host returns 0 without writing a volume
@@ -236,10 +238,10 @@ extern "C" int orior_raster_device(uint8_t *pixels, const OriorRasterConfig *con
     {
         const unsigned int threads = 256u;
         const unsigned int blocks = (unsigned int)((alignments + threads - 1u) / threads);
-        render_alignments<<<blocks, threads>>>(taken.staging, plan, taken.corpus, (unsigned long long)corpus_len,
-                                               taken.needle, (unsigned long long)needle_len, taken.probes,
-                                               (unsigned long long)probe_count, taken.occurrences,
-                                               (unsigned long long)corpus_len);
+        PLATFORM_DEVICE_LAUNCH(render_alignments, blocks, threads, 0u, taken.staging, plan, taken.corpus,
+                               (unsigned long long)corpus_len, taken.needle, (unsigned long long)needle_len,
+                               taken.probes, (unsigned long long)probe_count, taken.occurrences,
+                               (unsigned long long)corpus_len);
         ok = platform_device_waited();
     }
     ok = ok && raster_cells_narrowed(taken.staging, cells, identity, pixels);

@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower.cu: the tower's kernels and plan
+#include "../../../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "tower_internal.h"
 
+#if defined(__CUDACC__)
 __device__ static long long tower_floor_shift(long long value, unsigned int shift)
 {
     return (value >= 0LL) ? (value >> shift) : -(((-value) + (1LL << shift) - 1LL) >> shift);
@@ -65,8 +67,10 @@ __device__ void tower_forward_span(const int *from, int *to, TowerStep step, uns
         to[line + (along * stride)] = (int)value;
     }
 }
+#endif
 
-__global__ void tower_forward_kernel(const int *from, int *to, TowerStep step, unsigned int *overflow)
+PLATFORM_DEVICE_KERNEL(tower_forward_kernel, const int *from, int *to, TowerStep step, unsigned int *overflow)
+#if defined(__CUDACC__)
 {
     tower_forward_span(from, to, step, overflow, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                        (unsigned long long)gridDim.x * blockDim.x);
@@ -107,8 +111,10 @@ __device__ void tower_inverse_span(const int *from, int *to, TowerStep step, uns
         to[line + (along * stride)] = (int)value;
     }
 }
+#endif
 
-__global__ void tower_inverse_kernel(const int *from, int *to, TowerStep step)
+PLATFORM_DEVICE_KERNEL(tower_inverse_kernel, const int *from, int *to, TowerStep step)
+#if defined(__CUDACC__)
 {
     tower_inverse_span(from, to, step, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                        (unsigned long long)gridDim.x * blockDim.x);
@@ -124,8 +130,10 @@ __device__ void tower_copy_span(const int *from, int *to, TowerStep step, unsign
         to[lane] = from[lane];
     }
 }
+#endif
 
-__global__ void tower_copy_kernel(const int *from, int *to, TowerStep step)
+PLATFORM_DEVICE_KERNEL(tower_copy_kernel, const int *from, int *to, TowerStep step)
+#if defined(__CUDACC__)
 {
     tower_copy_span(from, to, step, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                     (unsigned long long)gridDim.x * blockDim.x);
@@ -150,8 +158,11 @@ __device__ void tower_edge_span(int *state, TowerStep region, const unsigned int
         state[offset] = (int)((word & ~mask) | table[word & mask]);
     }
 }
+#endif
 
-__global__ void tower_edge_kernel(int *state, TowerStep region, const unsigned int *table, unsigned int index_bits)
+PLATFORM_DEVICE_KERNEL(tower_edge_kernel, int *state, TowerStep region, const unsigned int *table,
+                       unsigned int index_bits)
+#if defined(__CUDACC__)
 {
     tower_edge_span(state, region, table, index_bits, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                     (unsigned long long)gridDim.x * blockDim.x);
@@ -166,8 +177,10 @@ __device__ void tower_widen_span(const unsigned short *lanes, unsigned long long
         to[index] = (int)lanes[index];
     }
 }
+#endif
 
-__global__ void tower_widen_kernel(const unsigned short *lanes, unsigned long long count, int *to)
+PLATFORM_DEVICE_KERNEL(tower_widen_kernel, const unsigned short *lanes, unsigned long long count, int *to)
+#if defined(__CUDACC__)
 {
     tower_widen_span(lanes, count, to, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                      (unsigned long long)gridDim.x * blockDim.x);
@@ -186,8 +199,10 @@ __device__ void tower_take_span(const int *values, unsigned long long count, int
         to[index] = value;
     }
 }
+#endif
 
-__global__ void tower_take_kernel(const int *values, unsigned long long count, int *to, unsigned int *overflow)
+PLATFORM_DEVICE_KERNEL(tower_take_kernel, const int *values, unsigned long long count, int *to, unsigned int *overflow)
+#if defined(__CUDACC__)
 {
     tower_take_span(values, count, to, overflow, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                     (unsigned long long)gridDim.x * blockDim.x);
@@ -206,9 +221,11 @@ __device__ void tower_differ_span(const int *rebuilt, const unsigned short *lane
         atomicAdd(mismatches, differ);
     }
 }
+#endif
 
-__global__ void tower_differ_kernel(const int *rebuilt, const unsigned short *lanes, unsigned long long count,
-                                    unsigned long long *mismatches)
+PLATFORM_DEVICE_KERNEL(tower_differ_kernel, const int *rebuilt, const unsigned short *lanes, unsigned long long count,
+                       unsigned long long *mismatches)
+#if defined(__CUDACC__)
 {
     tower_differ_span(rebuilt, lanes, count, mismatches, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                       (unsigned long long)gridDim.x * blockDim.x);
@@ -230,13 +247,16 @@ __device__ void tower_narrow_span(const int *rebuilt, unsigned long long count, 
         atomicOr(outside, 1u);
     }
 }
+#endif
 
-__global__ void tower_narrow_kernel(const int *rebuilt, unsigned long long count, unsigned short *to,
-                                    unsigned int *outside)
+PLATFORM_DEVICE_KERNEL(tower_narrow_kernel, const int *rebuilt, unsigned long long count, unsigned short *to,
+                       unsigned int *outside)
+#if defined(__CUDACC__)
 {
     tower_narrow_span(rebuilt, count, to, outside, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                       (unsigned long long)gridDim.x * blockDim.x);
 }
+#endif
 
 unsigned int tower_blocks(unsigned long long count)
 {
@@ -328,8 +348,8 @@ void tower_slices(size_t lanes, unsigned long long bytes[TOWER_SLICES])
     bytes[3] = sizeof(unsigned long long);
 }
 
-__host__ __device__ void tower_edge_region(const TowerFloors *floors, const unsigned long long *extent,
-                                           unsigned int floor_at, TowerStep *region)
+EMBED_HOST_DEVICE void tower_edge_region(const TowerFloors *floors, const unsigned long long *extent,
+                                         unsigned int floor_at, TowerStep *region)
 {
     // the strides are the strides of the whole extent, which stay as they are across the levels that a lift works in
     // place

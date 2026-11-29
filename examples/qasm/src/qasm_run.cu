@@ -68,7 +68,7 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
             return 0;
         }
     }
-    qasm_index_kernel<<<qasm_blocks(lanes), QASM_BLOCK>>>(*gate, lanes, members, space->index);
+    PLATFORM_DEVICE_LAUNCH(qasm_index_kernel, qasm_blocks(lanes), QASM_BLOCK, 0u, *gate, lanes, members, space->index);
     if (!QASM_STATUS_CHECK(!platform_device_waited(), space->index, error))
     {
         return 0;
@@ -94,9 +94,9 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
         engine_error_frame(error);
         return 0;
     }
-    qasm_repack_kernel<<<qasm_blocks(lanes), QASM_BLOCK>>>(
-        space->out, out_limbs, program->out_offset[0], program->out_bits[0], program->out_offset[1],
-        program->out_bits[1], lanes, (long long *)space->state, space->overflow);
+    PLATFORM_DEVICE_LAUNCH(qasm_repack_kernel, qasm_blocks(lanes), QASM_BLOCK, 0u, space->out, out_limbs,
+                           program->out_offset[0], program->out_bits[0], program->out_offset[1], program->out_bits[1],
+                           lanes, (long long *)space->state, space->overflow);
     return QASM_STATUS_CHECK(!platform_device_waited(), space->out, error);
 }
 

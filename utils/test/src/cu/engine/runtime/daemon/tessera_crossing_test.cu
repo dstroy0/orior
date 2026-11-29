@@ -25,10 +25,13 @@ typedef struct
 } JobTestAnswer;
 
 // the cell of the squares, which the first thread of the job takes for the job
+#if defined(__CUDACC__)
 static __device__ unsigned long long *s_squares;
+#endif
 
 // The job: the squares, a sync of the grid, then the sum and the count in the first thread, which decides the rest
-__global__ void PLATFORM_DEVICE_JOB(JOB_TEST_THREADS) job_test_kernel(const unsigned int *values, JobTestAnswer *answer)
+PLATFORM_DEVICE_JOB_KERNEL(JOB_TEST_THREADS, job_test_kernel, const unsigned int *values, JobTestAnswer *answer)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -73,6 +76,7 @@ __global__ void PLATFORM_DEVICE_JOB(JOB_TEST_THREADS) job_test_kernel(const unsi
         platform_device_cell_released(s_squares, platform_place_g_engine_owner);
     }
 }
+#endif
 
 // one check, printed as it passes or fails
 static unsigned int job_test_check(int held, const char *what)
@@ -111,8 +115,8 @@ int program_main(int argc, char **argv)
                         tessera_job_cell_taken(sizeof(JobTestAnswer), platform_place_g_engine_owner, &device_answer);
     unsigned int failed = job_test_check(crossed, "the values and the empty answer cross in");
     const int ran = crossed && platform_device_job_ran(JOB_TEST_THREADS, [&](unsigned int blocks) {
-                        job_test_kernel<<<blocks, JOB_TEST_THREADS>>>((const unsigned int *)device_values,
-                                                                      (JobTestAnswer *)device_answer);
+                        PLATFORM_DEVICE_LAUNCH(job_test_kernel, blocks, JOB_TEST_THREADS, 0u,
+                                               (const unsigned int *)device_values, (JobTestAnswer *)device_answer);
                     });
     failed += job_test_check(ran, "the job runs as one cooperative launch");
     JobTestAnswer answer = {0ULL, 0ULL, 0u, 0u};

@@ -34,6 +34,7 @@ const unsigned BLOCK_WORDS = 16u;
 const unsigned NONCE_WORD = 3u;
 
 /** @brief Expands sixteen words to sixty-four by the standard's rule. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void expand(embed_u32 *schedule)
 {
     for (unsigned at = 16u; at < 64u; at += 1u)
@@ -47,6 +48,7 @@ __device__ __forceinline__ void expand(embed_u32 *schedule)
         schedule[at] = schedule[at - 16u] + low + schedule[at - 7u] + high;
     }
 }
+#endif
 
 /**
  * @brief Walks nonces and bit positions, and records how sparse each difference stays.
@@ -62,9 +64,10 @@ __device__ __forceinline__ void expand(embed_u32 *schedule)
  * @note One thread per nonce and bit position. Both members of a pair share every word but the
  *       nonce: the difference that a miner actually steps through.
  */
-__global__ void walk_sparse(const embed_u32 *base, embed_u32 nonces, embed_u32 start, unsigned *lightest,
-                            unsigned *deepest, unsigned long long *total, unsigned long long *counted,
-                            unsigned *at_word, unsigned carries_in)
+PLATFORM_DEVICE_KERNEL(walk_sparse, const embed_u32 *base, embed_u32 nonces, embed_u32 start, unsigned *lightest,
+                       unsigned *deepest, unsigned long long *total, unsigned long long *counted, unsigned *at_word,
+                       unsigned carries_in)
+#if defined(__CUDACC__)
 {
     const embed_u64 span = (embed_u64)nonces * 32ull;
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
@@ -121,6 +124,7 @@ __global__ void walk_sparse(const embed_u32 *base, embed_u32 nonces, embed_u32 s
         atomicAdd(counted, 1ull);
     }
 }
+#endif
 
 /** @brief A block whose header and nonce the chain already recorded. */
 struct Vector
@@ -440,8 +444,8 @@ int program_main(int argc, char **argv)
         (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
         (void)platform_device_filled(device_at_word, (unsigned char)(0), 64u * sizeof(unsigned));
 
-        walk_sparse<<<4096, 128>>>(device_base, nonces, start, device_lightest, device_deepest, device_total,
-                                   device_counted, device_at_word, NONCE_WORD);
+        PLATFORM_DEVICE_LAUNCH(walk_sparse, 4096, 128, 0u, device_base, nonces, start, device_lightest, device_deepest,
+                               device_total, device_counted, device_at_word, NONCE_WORD);
         (void)platform_device_waited();
 
         unsigned lightest = 0u;
@@ -535,8 +539,8 @@ int program_main(int argc, char **argv)
             (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
             (void)platform_device_filled(device_at_word, (unsigned char)(0), 64u * sizeof(unsigned));
 
-            walk_sparse<<<4096, 128>>>(device_base, nonces, 0u, device_lightest, device_deepest, device_total,
-                                       device_counted, device_at_word, from);
+            PLATFORM_DEVICE_LAUNCH(walk_sparse, 4096, 128, 0u, device_base, nonces, 0u, device_lightest, device_deepest,
+                                   device_total, device_counted, device_at_word, from);
             (void)platform_device_waited();
 
             unsigned counts[64];

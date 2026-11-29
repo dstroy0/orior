@@ -67,7 +67,7 @@ static SortResident s_sort_resident;
 
 // the weighted squared length between two places. Each difference is at max its axis's span. Once the span check
 // passed every term and their sum are at max 2^63 - 1
-__host__ __device__ static unsigned long long sort_length(const int *one, const int *other, SortWeights weights)
+EMBED_HOST_DEVICE static unsigned long long sort_length(const int *one, const int *other, SortWeights weights)
 {
     unsigned long long length = 0ull;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
@@ -82,9 +82,9 @@ __host__ __device__ static unsigned long long sort_length(const int *one, const 
 
 // pass 1: one thread an item of `from`, its least length over every item of `over` and how many items tie at it. The
 // items of `over` pass through shared memory a tile at a time
-__global__ static void sort_least_kernel(const int *from, unsigned int from_count, const int *over,
-                                         unsigned int over_count, SortWeights weights, unsigned long long *least,
-                                         unsigned int *ties)
+PLATFORM_DEVICE_KERNEL(sort_least_kernel, const int *from, unsigned int from_count, const int *over,
+                       unsigned int over_count, SortWeights weights, unsigned long long *least, unsigned int *ties)
+#if defined(__CUDACC__)
 {
     __shared__ int tile[ENGINE_AXES * SORT_THREADS];
     const unsigned int item = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -118,12 +118,14 @@ __global__ static void sort_least_kernel(const int *from, unsigned int from_coun
         ties[item] = count;
     }
 }
+#endif
 
 // pass 2: one thread an item of `from` in [first, end), writing the indices of the items of `over` at its least
 // length, in their order, from its offset less the batch's first offset
-__global__ static void sort_ties_kernel(const int *from, unsigned int first, unsigned int end, const int *over,
-                                        unsigned int over_count, SortWeights weights, const unsigned long long *least,
-                                        const unsigned int *offsets, unsigned int *list)
+PLATFORM_DEVICE_KERNEL(sort_ties_kernel, const int *from, unsigned int first, unsigned int end, const int *over,
+                       unsigned int over_count, SortWeights weights, const unsigned long long *least,
+                       const unsigned int *offsets, unsigned int *list)
+#if defined(__CUDACC__)
 {
     __shared__ int tile[ENGINE_AXES * SORT_THREADS];
     const unsigned int item = first + (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -154,6 +156,7 @@ __global__ static void sort_ties_kernel(const int *from, unsigned int first, uns
         }
     }
 }
+#endif
 
 // the pool's slices for frames of `capacity` points, in the order they are arranged and taken: each direction's places,
 // least lengths, tie counts, offsets and tie list
@@ -383,8 +386,8 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
     {
         // the sources are at max 2^30. The blocks fit unsigned int
         const unsigned int blocks = (sources + SORT_THREADS - 1u) / SORT_THREADS;
-        sort_least_kernel<<<blocks, SORT_THREADS>>>(resident->places[0], sources, resident->places[1], targets, weights,
-                                                    resident->least[0], resident->ties[0]);
+        PLATFORM_DEVICE_LAUNCH(sort_least_kernel, blocks, SORT_THREADS, 0u, resident->places[0], sources,
+                               resident->places[1], targets, weights, resident->least[0], resident->ties[0]);
         ok = (platform_device_waited()) && (platform_device_crossed_out(scratch->still_ties, resident->ties[0],
                                                                         (size_t)sources * sizeof(unsigned int)));
     }
@@ -419,9 +422,9 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
             end += 1u;
         }
         const unsigned int blocks = ((end - first) + SORT_THREADS - 1u) / SORT_THREADS;
-        sort_ties_kernel<<<blocks, SORT_THREADS>>>(resident->places[0], first, end, resident->places[1], targets,
-                                                   weights, resident->least[0], resident->offsets[0],
-                                                   resident->list[0]);
+        PLATFORM_DEVICE_LAUNCH(sort_ties_kernel, blocks, SORT_THREADS, 0u, resident->places[0], first, end,
+                               resident->places[1], targets, weights, resident->least[0], resident->offsets[0],
+                               resident->list[0]);
         ok = (platform_device_waited()) &&
              (platform_device_crossed_out(&scratch->still_list[scratch->still_offsets[first]], resident->list[0],
                                           (size_t)taken * sizeof(unsigned int)));
@@ -455,9 +458,9 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
         const unsigned int other = 1u - direction;
         // the counts are at max 2^30. The blocks fit unsigned int
         const unsigned int blocks = (counts[direction] + SORT_THREADS - 1u) / SORT_THREADS;
-        sort_least_kernel<<<blocks, SORT_THREADS>>>(resident->places[direction], counts[direction],
-                                                    resident->places[other], counts[other], weights,
-                                                    resident->least[direction], resident->ties[direction]);
+        PLATFORM_DEVICE_LAUNCH(sort_least_kernel, blocks, SORT_THREADS, 0u, resident->places[direction],
+                               counts[direction], resident->places[other], counts[other], weights,
+                               resident->least[direction], resident->ties[direction]);
         ok = (platform_device_waited()) &&
              (platform_device_crossed_out(scratch->ties[direction], resident->ties[direction],
                                           (size_t)counts[direction] * sizeof(unsigned int)));
@@ -511,9 +514,9 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
                 end += 1u;
             }
             const unsigned int blocks = ((end - first) + SORT_THREADS - 1u) / SORT_THREADS;
-            sort_ties_kernel<<<blocks, SORT_THREADS>>>(resident->places[direction], first, end, resident->places[other],
-                                                       counts[other], weights, resident->least[direction],
-                                                       resident->offsets[direction], resident->list[direction]);
+            PLATFORM_DEVICE_LAUNCH(sort_ties_kernel, blocks, SORT_THREADS, 0u, resident->places[direction], first, end,
+                                   resident->places[other], counts[other], weights, resident->least[direction],
+                                   resident->offsets[direction], resident->list[direction]);
             ok = (platform_device_waited()) &&
                  (platform_device_crossed_out(&scratch->list[direction][scratch->offsets[direction][first]],
                                               resident->list[direction], (size_t)taken * sizeof(unsigned int)));

@@ -87,9 +87,8 @@ rm -f "$BINARY"
 # the harness and the known answer tests run on the CPU alone, and so they link no device arm
 DEVICE_SOURCES=("$DEVICE/cuda_miner.cu")
 { [ "$VERSION" = harness ] || [ "$VERSION" = kat ]; } && DEVICE_SOURCES=()
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -O3 -arch=sm_86 -std=c++20 "${VECTOR_FLAGS[@]}" \
-    "${EXACT_TYPES_FLAGS[@]}" -I "$HERE/core" -I "$DEVICE" -I "$HERE/format" -o "$BINARY" "$HOST_SOURCE" \
-    "${DEVICE_SOURCES[@]}" "${CORE_OBJECTS[@]}" "${PLATFORM_LINK[@]}" "${SOCKET[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${VECTOR_FLAGS[@]}" "${EXACT_TYPES_FLAGS[@]}" -I "$HERE/core" -I "$DEVICE" -I "$HERE/format")
+exact_types_split_link "$BINARY" "$HOST_SOURCE" "${DEVICE_SOURCES[@]}" "${CORE_OBJECTS[@]}" "${PLATFORM_LINK[@]}" "${SOCKET[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $NAME"; exit 1; }
 mkdir -p "$TOP/build/miner"
 cp "$BINARY" "$TOP/build/miner/$NAME$SUFFIX" || exit 1

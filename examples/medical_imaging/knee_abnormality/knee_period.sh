@@ -94,6 +94,8 @@ INCLUDES+=("${TESSERA_INCLUDES[@]}")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
 source "$ENGINE/../../../includes/exact_types/exact_types.sh"
+# every device compile of the program, the device line among them, compiles with no fused multiply-add
+EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
@@ -130,8 +132,8 @@ OBJECTS+=("${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 rm -f "$BINARY"
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -std=c++20 -O2 -fmad=false -rdc=true "${GENCODE[@]}" "${LINK_FLAGS[@]}" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}" \
-    -o "$BINARY" "${SOURCES[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
+exact_types_split_link "$BINARY" -fmad=false "${LINK_FLAGS[@]}" "${SOURCES[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build knee_period"; exit 1; }
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) cygpath -m "$BINARY" ;;

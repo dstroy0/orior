@@ -25,6 +25,7 @@ typedef struct
     unsigned int *option_sums;
 } MarginalLaunch;
 
+#if defined(__CUDACC__)
 __device__ static void marginal_scale(const unsigned int *from, unsigned int limbs, unsigned int weight,
                                       unsigned int *to)
 {
@@ -49,8 +50,10 @@ __device__ static void marginal_gather(unsigned int *sum, const unsigned int *pr
         carry = total >> 32u;
     }
 }
+#endif
 
-__global__ static void marginal_kernel(MarginalLaunch launch)
+PLATFORM_DEVICE_KERNEL(marginal_kernel, MarginalLaunch launch)
+#if defined(__CUDACC__)
 {
     const unsigned int question = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (question >= launch.question_count)
@@ -128,6 +131,7 @@ __global__ static void marginal_kernel(MarginalLaunch launch)
         choice[depth] = 0u;
     }
 }
+#endif
 
 extern "C" long marginal_run(const MarginalRequest *request)
 {
@@ -176,7 +180,7 @@ extern "C" long marginal_run(const MarginalRequest *request)
         launch.question_sums = question_sums;
         launch.option_sums = option_sums;
         const unsigned int blocks = (request->question_count + MARGINAL_BLOCK - 1u) / MARGINAL_BLOCK;
-        marginal_kernel<<<blocks, MARGINAL_BLOCK>>>(launch);
+        PLATFORM_DEVICE_LAUNCH(marginal_kernel, blocks, MARGINAL_BLOCK, 0u, launch);
         ok = (platform_device_waited()) && (platform_device_waited());
     }
     ok = ok &&

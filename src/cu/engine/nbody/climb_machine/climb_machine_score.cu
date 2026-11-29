@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // climb_machine_score.cu: the score of each candidate, and the decision between them
+#include "../../../../../includes/platform/platform_device.h"
 #include "climb_machine_internal.h"
 
+#if defined(__CUDACC__)
 __device__ static void machine_score_entry(const MachineClimbJob *job, unsigned int entry)
 {
     const unsigned int climber = job->entry_climber[entry];
@@ -130,12 +132,14 @@ __device__ static void machine_decide_climber(const MachineClimbJob *job, unsign
         job->final_score[climber] = (unsigned int)sums[13];
     }
 }
+#endif
 
 // The climb as one job of the device. Each round clears the mark, then runs CLIMB_MACHINE_TICKS ticks. Each tick
 // scores every entry, then lets each climber step to its best candidate. A sync of the grid follows each step. A
 // climber that does not step stops, with its score at its center. The grid reads the mark after the round, and a
 // round that moved no climber ends the loop
-__global__ void PLATFORM_DEVICE_JOB(CLIMB_MACHINE_BLOCK) machine_climb_job_kernel(MachineClimbJob job)
+PLATFORM_DEVICE_JOB_KERNEL(CLIMB_MACHINE_BLOCK, machine_climb_job_kernel, MachineClimbJob job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -168,12 +172,13 @@ __global__ void PLATFORM_DEVICE_JOB(CLIMB_MACHINE_BLOCK) machine_climb_job_kerne
         grid.sync();
     }
 }
+#endif
 
 int machine_climbed(const MachineClimbJob *job)
 {
     MachineClimbJob arguments = *job;
     // Explicit cast gives the address of the kernel as the job that tessera runs
     return platform_device_job_ran(CLIMB_MACHINE_BLOCK, [&](unsigned int blocks) {
-        machine_climb_job_kernel<<<blocks, CLIMB_MACHINE_BLOCK>>>(arguments);
+        PLATFORM_DEVICE_LAUNCH(machine_climb_job_kernel, blocks, CLIMB_MACHINE_BLOCK, 0u, arguments);
     });
 }

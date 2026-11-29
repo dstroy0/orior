@@ -6,6 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "shift_agreement_internal.h"
 
+#if defined(__CUDACC__)
 __device__ static unsigned long long lag_length(unsigned int index, const AgreementLayout *layout)
 {
     unsigned int rest = index;
@@ -21,8 +22,10 @@ __device__ static unsigned long long lag_length(unsigned int index, const Agreem
     }
     return length;
 }
+#endif
 
-__global__ void choice_kernel(unsigned int total, unsigned int *choice)
+PLATFORM_DEVICE_KERNEL(choice_kernel, unsigned int total, unsigned int *choice)
+#if defined(__CUDACC__)
 {
     const unsigned int element = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (element >= total)
@@ -31,9 +34,11 @@ __global__ void choice_kernel(unsigned int total, unsigned int *choice)
     }
     choice[element] = element;
 }
+#endif
 
-__global__ void tournament_kernel(const unsigned int *counts, unsigned int *choice, unsigned int stride,
-                                  unsigned int pairs, AgreementLayout layout)
+PLATFORM_DEVICE_KERNEL(tournament_kernel, const unsigned int *counts, unsigned int *choice, unsigned int stride,
+                       unsigned int pairs, AgreementLayout layout)
+#if defined(__CUDACC__)
 {
     const unsigned int pair = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (pair >= pairs)
@@ -64,9 +69,11 @@ __global__ void tournament_kernel(const unsigned int *counts, unsigned int *choi
         choice[here] = right;
     }
 }
+#endif
 
 #define SHIFT_AGREEMENT_BARRETT (4611686018427387904ULL / (unsigned long long)SHIFT_AGREEMENT_PRIME)
 
+#if defined(__CUDACC__)
 __device__ static unsigned int reduce_product(unsigned long long product)
 {
     const unsigned long long quotient = ((product >> 29u) * SHIFT_AGREEMENT_BARRETT) >> 33u;
@@ -81,9 +88,11 @@ __device__ static unsigned int reduce_product(unsigned long long product)
     }
     return (unsigned int)remainder;
 }
+#endif
 
-__global__ void scatter_kernel(const unsigned long long *before, const unsigned long long *after, unsigned int reflect,
-                               AgreementLayout layout, unsigned int *reflected, unsigned int *moved)
+PLATFORM_DEVICE_KERNEL(scatter_kernel, const unsigned long long *before, const unsigned long long *after,
+                       unsigned int reflect, AgreementLayout layout, unsigned int *reflected, unsigned int *moved)
+#if defined(__CUDACC__)
 {
     const unsigned int position = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (position >= layout.voxels)
@@ -117,9 +126,11 @@ __global__ void scatter_kernel(const unsigned long long *before, const unsigned 
         moved[direct] = 1u;
     }
 }
+#endif
 
-__global__ void negate_kernel(const unsigned int *source, const unsigned int *negation, AgreementLayout layout,
-                              unsigned int *destination)
+PLATFORM_DEVICE_KERNEL(negate_kernel, const unsigned int *source, const unsigned int *negation, AgreementLayout layout,
+                       unsigned int *destination)
+#if defined(__CUDACC__)
 {
     const unsigned int element = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (element >= layout.total)
@@ -153,9 +164,11 @@ __device__ static unsigned int agreement_times(unsigned int left, unsigned int r
 {
     return reduce_product((unsigned long long)left * (unsigned long long)right);
 }
+#endif
 
-__global__ void forward_kernel(unsigned int *values, const unsigned int *roots, unsigned int level, unsigned int levels,
-                               unsigned int length, unsigned int stride, unsigned int total)
+PLATFORM_DEVICE_KERNEL(forward_kernel, unsigned int *values, const unsigned int *roots, unsigned int level,
+                       unsigned int levels, unsigned int length, unsigned int stride, unsigned int total)
+#if defined(__CUDACC__)
 {
     const unsigned int element = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (element >= total)
@@ -197,9 +210,11 @@ __global__ void forward_kernel(unsigned int *values, const unsigned int *roots, 
     values[element + (2u * step)] = agreement_add(high_first, high_scaled);
     values[element + (3u * step)] = agreement_subtract(high_first, high_scaled);
 }
+#endif
 
-__global__ void inverse_kernel(unsigned int *values, const unsigned int *inverse_roots, unsigned int level,
-                               unsigned int levels, unsigned int length, unsigned int stride, unsigned int total)
+PLATFORM_DEVICE_KERNEL(inverse_kernel, unsigned int *values, const unsigned int *inverse_roots, unsigned int level,
+                       unsigned int levels, unsigned int length, unsigned int stride, unsigned int total)
+#if defined(__CUDACC__)
 {
     const unsigned int element = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (element >= total)
@@ -239,9 +254,11 @@ __global__ void inverse_kernel(unsigned int *values, const unsigned int *inverse
     values[element + step] = agreement_add(low_second, high_second);
     values[element + (3u * step)] = agreement_times(agreement_subtract(low_second, high_second), inverse_root);
 }
+#endif
 
-__global__ void multiply_kernel(unsigned int *values, const unsigned int *other, unsigned int factor,
-                                unsigned int total)
+PLATFORM_DEVICE_KERNEL(multiply_kernel, unsigned int *values, const unsigned int *other, unsigned int factor,
+                       unsigned int total)
+#if defined(__CUDACC__)
 {
     const unsigned int element = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (element >= total)
@@ -250,6 +267,7 @@ __global__ void multiply_kernel(unsigned int *values, const unsigned int *other,
     }
     values[element] = agreement_times(agreement_times(values[element], other[element]), factor);
 }
+#endif
 
 unsigned int device_agreement_power(unsigned int base, unsigned long long exponent)
 {

@@ -38,7 +38,8 @@ static void atomic_check(bool passed, const char *what)
 }
 
 // every thread of the grid adds one to the 32-bit counter and three to the 64-bit counter ATOMIC_ROUNDS times
-__global__ void atomic_global_kernel(embed_atomic_u32 *count, embed_atomic_u64 *wide)
+PLATFORM_DEVICE_KERNEL(atomic_global_kernel, embed_atomic_u32 *count, embed_atomic_u64 *wide)
+#if defined(__CUDACC__)
 {
     for (unsigned int step = 0u; step < ATOMIC_ROUNDS; step += 1u)
     {
@@ -46,10 +47,12 @@ __global__ void atomic_global_kernel(embed_atomic_u32 *count, embed_atomic_u64 *
         (void)EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, wide, 3u);
     }
 }
+#endif
 
 // each block's threads add one to the block's counter in shared memory ATOMIC_ROUNDS times, and the block's first
 // thread writes the count out
-__global__ void atomic_shared_kernel(unsigned int *counts)
+PLATFORM_DEVICE_KERNEL(atomic_shared_kernel, unsigned int *counts)
+#if defined(__CUDACC__)
 {
     __shared__ embed_atomic_u32 count;
     if (threadIdx.x == 0u)
@@ -67,10 +70,12 @@ __global__ void atomic_shared_kernel(unsigned int *counts)
         counts[blockIdx.x] = EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &count);
     }
 }
+#endif
 
 // every thread of the grid tries every place, taking it by a swap from 0 to its own number plus one, and counts the
 // places it won into its own entry
-__global__ void atomic_claim_kernel(embed_atomic_u32 *slots, unsigned int *won)
+PLATFORM_DEVICE_KERNEL(atomic_claim_kernel, embed_atomic_u32 *slots, unsigned int *won)
+#if defined(__CUDACC__)
 {
     const unsigned int thread = (blockIdx.x * blockDim.x) + threadIdx.x;
     unsigned int taken = 0u;
@@ -84,6 +89,7 @@ __global__ void atomic_claim_kernel(embed_atomic_u32 *slots, unsigned int *won)
     }
     won[thread] = taken;
 }
+#endif
 
 // the global case: true where the grid ran
 static bool atomic_global(void)
@@ -96,7 +102,7 @@ static bool atomic_global(void)
                (platform_device_filled(wide, (unsigned char)(0), sizeof(*wide)));
     if (ran)
     {
-        atomic_global_kernel<<<ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS>>>(count, wide);
+        PLATFORM_DEVICE_LAUNCH(atomic_global_kernel, ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS, 0u, count, wide);
         ran = platform_device_waited();
     }
     embed_atomic_u32 counted = EMBED_ATOMIC_INIT(0u);
@@ -123,7 +129,7 @@ static bool atomic_shared(void)
                                           (void **)&counts);
     if (ran)
     {
-        atomic_shared_kernel<<<ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS>>>(counts);
+        PLATFORM_DEVICE_LAUNCH(atomic_shared_kernel, ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS, 0u, counts);
         ran = platform_device_waited();
     }
     unsigned int counted[ATOMIC_BLOCKS] = {0u};
@@ -151,7 +157,7 @@ static bool atomic_claim(void)
                (platform_device_filled(slots, (unsigned char)(0), ATOMIC_SLOTS * sizeof(*slots)));
     if (ran)
     {
-        atomic_claim_kernel<<<ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS>>>(slots, won);
+        PLATFORM_DEVICE_LAUNCH(atomic_claim_kernel, ATOMIC_BLOCKS, ATOMIC_BLOCK_THREADS, 0u, slots, won);
         ran = platform_device_waited();
     }
     static unsigned int taken[ATOMIC_BLOCKS * ATOMIC_BLOCK_THREADS];

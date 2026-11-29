@@ -16,6 +16,7 @@
 // The sim checks every match set against the scan of floor 2 by the host, for values on floor 2 and values not on it.
 // It counts the reads of every query against `n / 2`. It builds the index once: the lift reads the n samples of a, and
 // the planes read the m values of floor 2. Every query after reads only plane words.
+#include "../../../../../../includes/platform/platform_device.h"
 #include "sim_camera.h"
 
 #include "../../../../../cu/engine/analysis/tower/tower.h"
@@ -74,10 +75,10 @@ void match_floor_host(const unsigned short *lanes, long long *work, long long *b
 int match_floor_engine(SimResults *results, const unsigned short *device_lanes, int *crystal, int *corner,
                        unsigned short *floor_values);
 
-__global__ void match_planes_kernel(const unsigned short *floor_values, unsigned int *planes);
+PLATFORM_DEVICE_KERNEL(match_planes_kernel, const unsigned short *floor_values, unsigned int *planes);
 
-__global__ void match_query_kernel(const unsigned int *planes, const unsigned int *queries, unsigned int *matches,
-                                   unsigned char *reads);
+PLATFORM_DEVICE_KERNEL(match_query_kernel, const unsigned int *planes, const unsigned int *queries,
+                       unsigned int *matches, unsigned char *reads);
 
 typedef struct
 {

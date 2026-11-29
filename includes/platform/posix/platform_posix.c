@@ -506,6 +506,23 @@ void platform_library_closed(void *library)
     (void)dlclose(library);
 }
 
+size_t platform_module_path(char *path, size_t room)
+{
+    Dl_info info;
+    // the address of this function names the object that holds it
+    if ((room == 0u) || (dladdr((void *)&platform_module_path, &info) == 0) || (info.dli_fname == NULL))
+    {
+        return 0u;
+    }
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = info.dli_fname, .cap = room);
+    if (length >= room)
+    {
+        return 0u;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = info.dli_fname, .bytes = length + 1u);
+    return length;
+}
+
 long platform_program_run(const char *const *arguments, const char *log)
 {
     return platform_program_run_in(arguments, NULL, log, NULL, 0);

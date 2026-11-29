@@ -42,9 +42,8 @@ for tool in "${TOOLS[@]}"; do
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
             # fopen and the like are the standard's, which the checkers retain over the _s forms
-            nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" "${FILE_DEFS_LTO_NVCC[@]}" \
-                -Xcompiler "/std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS" "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$BINARY" \
-                "$CHECK/$tool.c" "${PLATFORM_LINK[@]}" ;;
+            EXACT_TYPES_PROGRAM_FLAGS=(-Xcompiler "/std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS" "${FILE_DEFS_MMGR_FLAGS[@]}")
+            exact_types_split_link "$BINARY" "$CHECK/$tool.c" "${PLATFORM_LINK[@]}" ;;
         *)
             cc "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O2 -Wall -Wextra "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$BINARY" \
                 "$CHECK/$tool.c" "${PLATFORM_LINK[@]}" ;;

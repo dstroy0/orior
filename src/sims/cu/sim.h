@@ -44,7 +44,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
 
 void sim_job_release(SimResults *results);
 
-static inline __host__ __device__ unsigned long long sim_mix(unsigned long long word)
+static inline EMBED_HOST_DEVICE unsigned long long sim_mix(unsigned long long word)
 {
     unsigned long long mixed = word + 0x9E3779B97F4A7C15ULL;
     mixed = (mixed ^ (mixed >> 30u)) * 0xBF58476D1CE4E5B9ULL;
@@ -52,13 +52,13 @@ static inline __host__ __device__ unsigned long long sim_mix(unsigned long long 
     return mixed ^ (mixed >> 31u);
 }
 
-static inline __host__ __device__ unsigned long long sim_draw(unsigned long long key, unsigned long long counter)
+static inline EMBED_HOST_DEVICE unsigned long long sim_draw(unsigned long long key, unsigned long long counter)
 {
     return sim_mix(key ^ sim_mix(counter));
 }
 
-static inline __host__ __device__ unsigned long long sim_draw_below(unsigned long long key, unsigned long long counter,
-                                                                    unsigned long long bound)
+static inline EMBED_HOST_DEVICE unsigned long long sim_draw_below(unsigned long long key, unsigned long long counter,
+                                                                  unsigned long long bound)
 {
     return sim_draw(key, counter) % bound;
 }
@@ -66,9 +66,8 @@ static inline __host__ __device__ unsigned long long sim_draw_below(unsigned lon
 // word `word` of the draws of a counter. The first SIM_COUNTER_STRIDE lie in the stride of the counter among the
 // counters of the key. Each word past them comes from a key made from the counter. A count of any size stays within its
 // own words
-static inline __host__ __device__ unsigned long long sim_counter_draw(unsigned long long key,
-                                                                      unsigned long long counter,
-                                                                      unsigned long long word)
+static inline EMBED_HOST_DEVICE unsigned long long sim_counter_draw(unsigned long long key, unsigned long long counter,
+                                                                    unsigned long long word)
 {
     if (word < SIM_COUNTER_STRIDE)
     {
@@ -77,7 +76,7 @@ static inline __host__ __device__ unsigned long long sim_counter_draw(unsigned l
     return sim_draw(key ^ sim_mix(counter ^ SIM_COUNTER_PAST_PURPOSE), word);
 }
 
-static inline __host__ __device__ unsigned long long sim_bits_set(unsigned long long word)
+static inline EMBED_HOST_DEVICE unsigned long long sim_bits_set(unsigned long long word)
 {
     word = word - ((word >> 1u) & 0x5555555555555555ULL);
     word = (word & 0x3333333333333333ULL) + ((word >> 2u) & 0x3333333333333333ULL);
@@ -85,9 +84,8 @@ static inline __host__ __device__ unsigned long long sim_bits_set(unsigned long 
     return (word * 0x0101010101010101ULL) >> 56u;
 }
 
-static inline __host__ __device__ unsigned long long sim_binomial_half(unsigned long long key,
-                                                                       unsigned long long counter,
-                                                                       unsigned long long trials)
+static inline EMBED_HOST_DEVICE unsigned long long sim_binomial_half(unsigned long long key, unsigned long long counter,
+                                                                     unsigned long long trials)
 {
     unsigned long long heads = 0ULL;
     unsigned long long word = 0ULL;
@@ -114,9 +112,9 @@ static inline __host__ __device__ unsigned long long sim_binomial_half(unsigned 
 // electrons adds 0, 1, 2 or 4 with chances 9, 8, 6 and 1 in 24. The factorial moments of that law are 1 to the fourth,
 // as those of Poisson(1) are. It parts from Poisson at the fifth. A word's draw below 24^6 gives six electrons'
 // chances. A counter's SIM_COUNTER_STRIDE words contain 6 of them each.
-static inline __host__ __device__ unsigned long long sim_poisson_four_cumulants(unsigned long long key,
-                                                                                unsigned long long counter,
-                                                                                unsigned long long electrons)
+static inline EMBED_HOST_DEVICE unsigned long long sim_poisson_four_cumulants(unsigned long long key,
+                                                                              unsigned long long counter,
+                                                                              unsigned long long electrons)
 {
     unsigned long long collected = 0ULL;
     unsigned long long word = 0ULL;

@@ -91,6 +91,8 @@ INCLUDES+=("${TESSERA_INCLUDES[@]}")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
 source "$ENGINE/../../../includes/exact_types/exact_types.sh"
+# every device compile of the program, the device line among them, compiles with no fused multiply-add
+EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
@@ -129,14 +131,12 @@ tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 # compile with -rdc=true
 COMPILE_FLAGS=("${HOST_FLAGS[@]}" -std=c++20 -O2 -fmad=false -rdc=true "${GENCODE[@]}" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
 ENGINE_WORDS=(nvcc "${COMPILE_FLAGS[@]}")
-shared_objects_built ENGINE_WORDS "${SOURCES[@]}" "$TOP/src/sims/cu/sim_job.cu" || exit 1
+exact_types_split_built ENGINE_WORDS "${SOURCES[@]}" "$TOP/src/sims/cu/sim_job.cu" || exit 1
 ENGINE_OBJECTS=("${SHARED_OBJECTS[@]}")
 
 rm -f "$BINARY"
-nvcc "${FILE_DEFS_LTO_NVCC_LINK[@]}" "${COMPILE_FLAGS[@]}" "${LINK_FLAGS[@]}" \
-    -o "$BINARY" "$ROOT/src/casmi_driver/casmi_driver.cu" "$ROOT/src/ingest/ingest.cu" \
-    "$ROOT"/src/rank/rank*.cu \
-    "${ENGINE_OBJECTS[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${COMPILE_FLAGS[@]}")
+exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "$ROOT/src/casmi_driver/casmi_driver.cu" "$ROOT/src/ingest/ingest.cu" "$ROOT"/src/rank/rank*.cu "${ENGINE_OBJECTS[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build casmi_driver"; exit 1; }
 echo "  built $BINARY"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) DAEMON="$OUT/tessera_daemon.exe" ;; *) DAEMON="$OUT/tessera_daemon" ;; esac

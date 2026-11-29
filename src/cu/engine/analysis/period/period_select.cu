@@ -90,7 +90,8 @@ static int period_count(const PeriodPass *pass, const PeriodLattice *lattice, un
         // the resident count bounds the block count, far below 2^32
         const unsigned int blocks =
             (unsigned int)((needed < (unsigned long long)pass->columns) ? needed : pass->columns);
-        period_histogram_kernel<<<blocks, PERIOD_THREADS>>>(pass->lanes, pass->voxels, pass->device_histogram);
+        PLATFORM_DEVICE_LAUNCH(period_histogram_kernel, blocks, PERIOD_THREADS, 0u, pass->lanes, pass->voxels,
+                               pass->device_histogram);
         ok = PERIOD_STATUS_CHECK(!platform_device_waited(), pass->device_histogram, error);
     }
     if ((ok != 0) && (end > begin))
@@ -98,8 +99,9 @@ static int period_count(const PeriodPass *pass, const PeriodLattice *lattice, un
         const unsigned long long entries = end - begin;
         // the grid's row limit bounds the row count
         const unsigned int rows = (unsigned int)((entries < PERIOD_GRID_ROWS_MAX) ? entries : PERIOD_GRID_ROWS_MAX);
-        const dim3 grid(pass->columns, rows, 1u);
-        period_agreement_kernel<<<grid, PERIOD_THREADS>>>(pass->lanes, *lattice, begin, end, pass->device_agreement);
+        const PlatformDeviceDims grid = {pass->columns, rows, 1u};
+        PLATFORM_DEVICE_LAUNCH(period_agreement_kernel, grid, PERIOD_THREADS, 0u, pass->lanes, *lattice, begin, end,
+                               pass->device_agreement);
         ok = PERIOD_STATUS_CHECK(!platform_device_waited(), pass->device_agreement, error);
     }
     return ok && PERIOD_CHECK(tessera_job_crossed_out(pass->histogram, pass->device_histogram, histogram_bytes) &&
@@ -148,7 +150,8 @@ static int period_null_axis(const PeriodRequest *request, const PeriodLattice *l
     // the resident count bounds the block count, far below 2^32
     const unsigned int blocks =
         (unsigned int)((needed < (unsigned long long)shuffled_pass->columns) ? needed : shuffled_pass->columns);
-    period_line_shuffle_kernel<<<blocks, PERIOD_THREADS>>>(device_shuffled, shuffle, *lattice, axis, lines);
+    PLATFORM_DEVICE_LAUNCH(period_line_shuffle_kernel, blocks, PERIOD_THREADS, 0u, device_shuffled, shuffle, *lattice,
+                           axis, lines);
     // the count takes only this axis's lags, and the code reads the strongest peak from them alone
     const unsigned long long begin = lattice->first[axis];
     const unsigned long long end = begin + (lattice->extent[axis] / 2u);

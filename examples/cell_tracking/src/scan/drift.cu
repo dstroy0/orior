@@ -22,8 +22,9 @@ static DriftResident s_drift_resident;
 
 // one thread a voxel. Each warp's ballot is 32 bits of the set, which on a little-endian device are the low or high
 // half of its 64-bit word. Every thread of the warp votes, a thread past the frame voting no
-__global__ static void drift_pack_kernel(const unsigned int *residual, unsigned int voxels, unsigned int limbs,
-                                         unsigned int *halves, unsigned long long *positives)
+PLATFORM_DEVICE_KERNEL(drift_pack_kernel, const unsigned int *residual, unsigned int voxels, unsigned int limbs,
+                       unsigned int *halves, unsigned long long *positives)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     unsigned int positive = 0u;
@@ -45,6 +46,7 @@ __global__ static void drift_pack_kernel(const unsigned int *residual, unsigned 
         atomicAdd(positives, (unsigned long long)__popc(ballot));
     }
 }
+#endif
 
 static int drift_reserve(size_t words)
 {
@@ -86,8 +88,8 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
     unsigned long long positives = 0ull;
     if (ok != 0)
     {
-        drift_pack_kernel<<<blocks, DRIFT_THREADS>>>(request->device_residual, voxels, request->limbs,
-                                                     (unsigned int *)resident->words, resident->positives);
+        PLATFORM_DEVICE_LAUNCH(drift_pack_kernel, blocks, DRIFT_THREADS, 0u, request->device_residual, voxels,
+                               request->limbs, (unsigned int *)resident->words, resident->positives);
         ok = (platform_device_waited()) &&
              (platform_device_crossed_out(request->positive, resident->words, words * sizeof(unsigned long long))) &&
              (platform_device_crossed_out(&positives, resident->positives, sizeof(positives)));

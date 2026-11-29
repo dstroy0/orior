@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // climb_machine_open.cu: the runs cut, the machine opened and a frame stored
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "climb_machine_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -17,14 +18,14 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
                                       (unsigned long long)leaves * sizeof(unsigned int));
     if ((ok != 0) && (leaves != 0u))
     {
-        machine_map_kernel<<<leaf_blocks, CLIMB_MACHINE_BLOCK>>>(machine->device_peaks, leaves, 0u,
-                                                                 machine->device_map);
+        PLATFORM_DEVICE_LAUNCH(machine_map_kernel, leaf_blocks, CLIMB_MACHINE_BLOCK, 0u, machine->device_peaks, leaves,
+                               0u, machine->device_map);
         ok = machine_launched();
     }
     if (ok != 0)
     {
-        machine_row_kernel<<<row_blocks, CLIMB_MACHINE_BLOCK>>>(labels, machine->device_map, rows, geometry, NULL,
-                                                                machine->device_row_counts, NULL, NULL, NULL);
+        PLATFORM_DEVICE_LAUNCH(machine_row_kernel, row_blocks, CLIMB_MACHINE_BLOCK, 0u, labels, machine->device_map,
+                               rows, geometry, NULL, machine->device_row_counts, NULL, NULL, NULL);
         ok = machine_launched();
     }
     const unsigned long long row_bytes = (unsigned long long)rows * sizeof(unsigned int);
@@ -57,15 +58,16 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     ok = ok && tessera_job_crossed_into(machine->device_row_offsets, machine->row_counts, row_bytes);
     if (ok != 0)
     {
-        machine_row_kernel<<<row_blocks, CLIMB_MACHINE_BLOCK>>>(
-            labels, machine->device_map, rows, geometry, machine->device_row_offsets, machine->device_row_counts,
-            machine->device_unsorted_start, machine->device_unsorted_length, machine->device_unsorted_leaf);
+        PLATFORM_DEVICE_LAUNCH(machine_row_kernel, row_blocks, CLIMB_MACHINE_BLOCK, 0u, labels, machine->device_map,
+                               rows, geometry, machine->device_row_offsets, machine->device_row_counts,
+                               machine->device_unsorted_start, machine->device_unsorted_length,
+                               machine->device_unsorted_leaf);
         ok = machine_launched();
     }
     if ((ok != 0) && (leaves != 0u))
     {
-        machine_map_kernel<<<leaf_blocks, CLIMB_MACHINE_BLOCK>>>(machine->device_peaks, leaves, 1u,
-                                                                 machine->device_map);
+        PLATFORM_DEVICE_LAUNCH(machine_map_kernel, leaf_blocks, CLIMB_MACHINE_BLOCK, 0u, machine->device_peaks, leaves,
+                               1u, machine->device_map);
         ok = machine_launched();
     }
     ok = ok && tessera_job_crossed_out(machine->unsorted_leaf, machine->device_unsorted_leaf,
@@ -137,10 +139,10 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     {
         const size_t base = (size_t)resident * machine->run_capacity;
         const unsigned int run_blocks = (unsigned int)((runs + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK);
-        machine_gather_kernel<<<run_blocks, CLIMB_MACHINE_BLOCK>>>(
-            machine->device_order, (unsigned int)runs, machine->device_unsorted_start, machine->device_unsorted_length,
-            machine->device_unsorted_leaf, &machine->run_start[base], &machine->run_length[base],
-            &machine->run_leaf[base], &machine->run_at_row[base]);
+        PLATFORM_DEVICE_LAUNCH(machine_gather_kernel, run_blocks, CLIMB_MACHINE_BLOCK, 0u, machine->device_order,
+                               (unsigned int)runs, machine->device_unsorted_start, machine->device_unsorted_length,
+                               machine->device_unsorted_leaf, &machine->run_start[base], &machine->run_length[base],
+                               &machine->run_leaf[base], &machine->run_at_row[base]);
         ok = machine_launched();
     }
     if (ok != 0)

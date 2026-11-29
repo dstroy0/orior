@@ -7,7 +7,7 @@
 #include "chaitin_omega_internal.h"
 
 // the bytes of one thread's buffers, each rounded to 16
-static __host__ __device__ size_t omega_buffers_bytes(unsigned int tokens, unsigned int token_capacity)
+static EMBED_HOST_DEVICE size_t omega_buffers_bytes(unsigned int tokens, unsigned int token_capacity)
 {
     const size_t shorts = (((size_t)token_capacity * 2u) + 15u) & ~(size_t)15u;
     const size_t token_bytes = (((size_t)tokens * 2u) + 15u) & ~(size_t)15u;
@@ -17,10 +17,11 @@ static __host__ __device__ size_t omega_buffers_bytes(unsigned int tokens, unsig
     return (2u * shorts) + token_bytes + ends + stored_ends + stack;
 }
 
-static __global__ void omega_kernel(OmegaBatch *batch, const unsigned long long *__restrict__ counts,
-                                    unsigned int length, unsigned long long from, unsigned long long total,
-                                    unsigned int steps, unsigned int tokens, int steps_short, int tokens_short,
-                                    unsigned int buffer, unsigned char *scratch, unsigned long long *hand)
+PLATFORM_DEVICE_KERNEL(omega_kernel, OmegaBatch *batch, const unsigned long long *PLATFORM_DEVICE_RESTRICT counts,
+                       unsigned int length, unsigned long long from, unsigned long long total, unsigned int steps,
+                       unsigned int tokens, int steps_short, int tokens_short, unsigned int buffer,
+                       unsigned char *scratch, unsigned long long *hand)
+#if defined(__CUDACC__)
 {
     const size_t thread = ((size_t)blockIdx.x * blockDim.x) + threadIdx.x;
     unsigned char *base = scratch + (thread * omega_buffers_bytes(tokens, buffer));
@@ -77,6 +78,7 @@ static __global__ void omega_kernel(OmegaBatch *batch, const unsigned long long 
     atomicMax(&batch->steps_key, steps_key);
     atomicMax(&batch->bits_key, bits_key);
 }
+#endif
 
 // what one worker that settles a launch's passed back terms reads and writes: the terms it takes, its tables and its
 // tally
@@ -411,9 +413,9 @@ int omega_device(SimResults *results, const OmegaCounts *counts, unsigned int wo
                 ok = sim_status_check(results, !platform_device_filled(batch, (unsigned char)(0), sizeof(OmegaBatch)),
                                       "device: open");
                 launched_ns = platform_clock_ns();
-                omega_kernel<<<(unsigned int)blocks, OMEGA_BLOCK>>>(
-                    batch, device_counts, length, from, take, steps, tokens, steps < counts->steps,
-                    tokens < counts->tokens, token_capacity, scratch, hand);
+                PLATFORM_DEVICE_LAUNCH(omega_kernel, (unsigned int)blocks, OMEGA_BLOCK, 0u, batch, device_counts,
+                                       length, from, take, steps, tokens, steps < counts->steps,
+                                       tokens < counts->tokens, token_capacity, scratch, hand);
                 ok = ok && sim_status_check(results, !platform_device_waited(), "device: launch");
                 finished_ns = platform_clock_ns();
                 omega_hand_settle(counts, stored_length, stored_from, stored_hand, stored_passed, workers, states,

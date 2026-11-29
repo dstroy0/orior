@@ -4,6 +4,7 @@
 #ifndef PERIOD_INTERNAL_H
 #define PERIOD_INTERNAL_H
 
+#include "../../../../../includes/platform/platform_device.h"
 #include "period.h"
 
 #include "../../../../../includes/platform/platform.h"
@@ -103,14 +104,14 @@ extern PeriodResident g_period_resident;
 
 #define PERIOD_SLICES 3u
 
-__global__ void period_histogram_kernel(const unsigned short *lanes, unsigned long long voxels,
-                                        unsigned int *histogram);
+PLATFORM_DEVICE_KERNEL(period_histogram_kernel, const unsigned short *lanes, unsigned long long voxels,
+                       unsigned int *histogram);
 
-__global__ void period_agreement_kernel(const unsigned short *lanes, PeriodLattice lattice, unsigned long long begin,
-                                        unsigned long long end, unsigned long long *agreement);
+PLATFORM_DEVICE_KERNEL(period_agreement_kernel, const unsigned short *lanes, PeriodLattice lattice,
+                       unsigned long long begin, unsigned long long end, unsigned long long *agreement);
 
-__global__ void period_line_shuffle_kernel(unsigned short *shuffled, PeriodShuffle shuffle, PeriodLattice lattice,
-                                           unsigned int axis, unsigned long long lines);
+PLATFORM_DEVICE_KERNEL(period_line_shuffle_kernel, unsigned short *shuffled, PeriodShuffle shuffle,
+                       PeriodLattice lattice, unsigned int axis, unsigned long long lines);
 
 int period_margin_compare(const void *one, const void *other);
 

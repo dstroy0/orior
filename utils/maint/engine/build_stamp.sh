@@ -87,5 +87,15 @@ build_publish()
     local artifact="$1"
     [ "$FINAL" = "$OUT" ] && return 0
     cp -f "$artifact" "$FINAL/" || { echo "  build failed: could not copy $artifact to $FINAL (is it running?)"; return 1; }
+    # The cubins of the device code of the artifact go with it, one for each architecture. The platform loads them from
+    # beside it. The stem of each is the path past the extension of the file name, where the name has one
+    local stem="$artifact"
+    local file_name="${artifact##*/}"
+    [[ "$file_name" == *.* ]] && stem="${artifact%.*}"
+    local cubin
+    for cubin in "$stem".sm_*.cubin; do
+        [ -f "$cubin" ] || continue
+        cp -f "$cubin" "$FINAL/" || { echo "  build failed: could not copy $cubin to $FINAL"; return 1; }
+    done
     echo "  published $FINAL/$(basename "$artifact")"
 }

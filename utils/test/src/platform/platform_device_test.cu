@@ -63,7 +63,8 @@ typedef struct
 } DeviceTestRecord;
 
 // One thread: the pool placed, and the temporary cell taken
-__global__ void device_test_opened(DeviceTestRecord *record)
+PLATFORM_DEVICE_KERNEL(device_test_opened, DeviceTestRecord *record)
+#if defined(__CUDACC__)
 {
     record->opened = (unsigned int)platform_device_open();
     record->opened_again = (unsigned int)platform_device_open();
@@ -72,9 +73,11 @@ __global__ void device_test_opened(DeviceTestRecord *record)
     record->cell = (unsigned char *)platform_device_cell_taken(DEVICE_TEST_CELL_BYTES, DEVICE_TEST_PLACE, 1);
     record->taken = (unsigned int)(record->cell != NULL);
 }
+#endif
 
 // The grid: each thread writes the bytes at its index and at each index a grid's width past it
-__global__ void device_test_written(DeviceTestRecord *record)
+PLATFORM_DEVICE_KERNEL(device_test_written, DeviceTestRecord *record)
+#if defined(__CUDACC__)
 {
     unsigned char *const cell = record->cell;
     if (cell == NULL)
@@ -88,9 +91,11 @@ __global__ void device_test_written(DeviceTestRecord *record)
         cell[at] = (unsigned char)(at * 7u);
     }
 }
+#endif
 
 // One thread: each byte read back, the cell given back, and the movable, persistent and refused cases
-__global__ void device_test_read(DeviceTestRecord *record)
+PLATFORM_DEVICE_KERNEL(device_test_read, DeviceTestRecord *record)
+#if defined(__CUDACC__)
 {
     unsigned char *const cell = record->cell;
     unsigned int agree = (cell != NULL) ? 1u : 0u;
@@ -131,6 +136,7 @@ __global__ void device_test_read(DeviceTestRecord *record)
     record->refused = (unsigned int)(platform_device_cell_taken(platform_device_available() + (1ULL << 20u),
                                                                 DEVICE_TEST_PLACE, 0) == NULL);
 }
+#endif
 
 // one check, printed as it passes or fails
 static unsigned int device_test_check(unsigned int held, const char *what)
@@ -209,9 +215,9 @@ int program_main(int argc, char **argv)
     int ran = 0;
     if (record_taken)
     {
-        device_test_opened<<<1, 1>>>(device_record);
-        device_test_written<<<DEVICE_TEST_BLOCKS, DEVICE_TEST_BLOCK_THREADS>>>(device_record);
-        device_test_read<<<1, 1>>>(device_record);
+        PLATFORM_DEVICE_LAUNCH(device_test_opened, 1, 1, 0u, device_record);
+        PLATFORM_DEVICE_LAUNCH(device_test_written, DEVICE_TEST_BLOCKS, DEVICE_TEST_BLOCK_THREADS, 0u, device_record);
+        PLATFORM_DEVICE_LAUNCH(device_test_read, 1, 1, 0u, device_record);
         ran = platform_device_waited() && platform_device_crossed_out(&record, device_record, sizeof(record));
     }
     unsigned int crossed = 0u;

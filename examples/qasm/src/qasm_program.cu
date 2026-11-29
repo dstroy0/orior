@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_program.cu: the program loaded to the device
+#include "../../../includes/platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_device_internal.h"
 
@@ -178,17 +179,21 @@ int qasm_program_load(QasmProgram *program, unsigned int which, int on_host, Eng
     for (unsigned long long at_ = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at_ < (count_);         \
          at_ += (unsigned long long)gridDim.x * blockDim.x)
 
-__global__ void qasm_index_kernel(QasmGate gate, unsigned long long count, unsigned int members, unsigned int *index)
+PLATFORM_DEVICE_KERNEL(qasm_index_kernel, QasmGate gate, unsigned long long count, unsigned int members,
+                       unsigned int *index)
+#if defined(__CUDACC__)
 {
     QASM_EACH(lane, count)
     {
         qasm_lane_index(&gate, lane, &index[lane * members]);
     }
 }
+#endif
 
-__global__ void qasm_repack_kernel(const unsigned int *out, unsigned int out_limbs, unsigned int offset0,
-                                   unsigned int bits0, unsigned int offset1, unsigned int bits1,
-                                   unsigned long long count, long long *state, unsigned int *overflow)
+PLATFORM_DEVICE_KERNEL(qasm_repack_kernel, const unsigned int *out, unsigned int out_limbs, unsigned int offset0,
+                       unsigned int bits0, unsigned int offset1, unsigned int bits1, unsigned long long count,
+                       long long *state, unsigned int *overflow)
+#if defined(__CUDACC__)
 {
     QASM_EACH(lane, count)
     {
@@ -198,3 +203,4 @@ __global__ void qasm_repack_kernel(const unsigned int *out, unsigned int out_lim
         }
     }
 }
+#endif

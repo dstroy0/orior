@@ -50,6 +50,7 @@ struct CyclePlace
 
 unsigned long long cycle_reflect(long long position, long long length);
 
+#if defined(__CUDACC__)
 __device__ __forceinline__ static void cycle_multiply_add(unsigned int weight, unsigned int sample, unsigned int &low,
                                                           unsigned int &middle, unsigned int &high)
 {
@@ -230,8 +231,11 @@ __device__ static inline void cycle_fold(unsigned int *total, unsigned int limbs
         }
     }
 }
+#endif
 
-template <unsigned int WIDE> __global__ static void PLATFORM_DEVICE_JOB(CYCLE_BLOCK) cycle_kernel(CycleLaunch launch)
+#if defined(__CUDACC__)
+// the sweeps of one launch of the cycle at a width of WIDE limbs, which the kernels of cycle_launch.cu run
+template <unsigned int WIDE> static __device__ void cycle_sweeps(CycleLaunch launch)
 {
     const unsigned long long first = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     unsigned int value[WIDE];
@@ -281,5 +285,6 @@ template <unsigned int WIDE> __global__ static void PLATFORM_DEVICE_JOB(CYCLE_BL
         }
     }
 }
+#endif
 
 #endif

@@ -65,10 +65,8 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 # counter the daemon reads
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${INCLUDES[@]}" -o "$BINARY" \
-    "$TEST/device_pool_test.cu" "$TOP/src/sims/cu/sim_job.cu" "$DEVICE_POOL_CU/device_pool.cu" \
-    "$TESSERA_MEASURE" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" \
-    "${MEASURE_LIBRARIES[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
+exact_types_split_link "$BINARY" "$TEST/device_pool_test.cu" "$TOP/src/sims/cu/sim_job.cu" "$DEVICE_POOL_CU/device_pool.cu" "$TESSERA_MEASURE" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${MEASURE_LIBRARIES[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

@@ -57,8 +57,8 @@ exact_types_compile "$TOP/includes/platform/platform_process.c" || exit 1
 PROCESS_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true -std=c++20 -O2 "${GENCODE[@]}" "${INCLUDES[@]}" -o "$BINARY" \
-    "$TEST/entropy_history_paths_test.cu" "${ENGINE_OBJECTS[@]}" "${PROCESS_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
+exact_types_split_link "$BINARY" "$TEST/entropy_history_paths_test.cu" "${ENGINE_OBJECTS[@]}" "${PROCESS_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 

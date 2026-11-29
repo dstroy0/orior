@@ -38,6 +38,7 @@ namespace
 const unsigned WINNING_ZEROS = 16u;
 
 /** @brief The standard's round constants. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
@@ -47,8 +48,10 @@ __constant__ embed_u32 d_constant[64] = {
     0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
     0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
+#endif
 
 /** @brief The standard's initial chaining value. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_start[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
                                      0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
 
@@ -66,6 +69,7 @@ __device__ __forceinline__ embed_u32 small_one(embed_u32 value)
 {
     return turn(value, 17u) ^ turn(value, 19u) ^ (value >> 10u);
 }
+#endif
 
 #define TRAP_ROUND(a_, b_, c_, d_, e_, f_, g_, h_, round_, word_)                                                      \
     do                                                                                                                 \
@@ -99,11 +103,11 @@ __device__ __forceinline__ embed_u32 small_one(embed_u32 value)
  * @note The photograph is of the second block, because the test reads its output. A correlation in
  *       the first block would have to survive the second to be usable.
  */
-__global__ void look_for_the_trap(const embed_u32 *midstate, const embed_u32 *tail, embed_u32 nonces, unsigned watch,
-                                  unsigned long long *ones_all, unsigned long long *ones_win,
-                                  unsigned long long *winners, unsigned long long *walked, embed_u32 *winner_photos,
-                                  embed_u32 *control_photos, unsigned *kept_winners, unsigned *kept_control,
-                                  unsigned keep_limit)
+PLATFORM_DEVICE_KERNEL(look_for_the_trap, const embed_u32 *midstate, const embed_u32 *tail, embed_u32 nonces,
+                       unsigned watch, unsigned long long *ones_all, unsigned long long *ones_win,
+                       unsigned long long *winners, unsigned long long *walked, embed_u32 *winner_photos,
+                       embed_u32 *control_photos, unsigned *kept_winners, unsigned *kept_control, unsigned keep_limit)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long tally_all[256];
     __shared__ unsigned long long tally_win[256];
@@ -251,6 +255,7 @@ __global__ void look_for_the_trap(const embed_u32 *midstate, const embed_u32 *ta
     atomicAdd(walked, seen);
     atomicAdd(winners, won);
 }
+#endif
 
 /**
  * @brief Counts which nonces win, by bit position and by how many bits they carry.
@@ -268,8 +273,9 @@ __global__ void look_for_the_trap(const embed_u32 *midstate, const embed_u32 *ta
  *       low weight wins more often than one of high weight, the search order is not arbitrary. The
  *       search should then try the cheap nonces first.
  */
-__global__ void which_nonces_win(const embed_u32 *midstate, const embed_u32 *tail, embed_u64 nonces,
-                                 unsigned long long *by_bit, unsigned long long *by_weight, unsigned long long *winners)
+PLATFORM_DEVICE_KERNEL(which_nonces_win, const embed_u32 *midstate, const embed_u32 *tail, embed_u64 nonces,
+                       unsigned long long *by_bit, unsigned long long *by_weight, unsigned long long *winners)
+#if defined(__CUDACC__)
 {
     // Sixty-four bits of counter. The whole nonce space is 2^32, and a embed_u32 loop cannot express
     // its own bound. A sweep of 2^31 leaves bit thirty-one zero in every sample. That reads as a
@@ -354,6 +360,7 @@ __global__ void which_nonces_win(const embed_u32 *midstate, const embed_u32 *tai
         }
     }
 }
+#endif
 
 } // namespace
 
@@ -473,9 +480,9 @@ int program_main(int argc, char **argv)
         (void)platform_device_filled(device_kept_winners, (unsigned char)(0), sizeof(unsigned));
         (void)platform_device_filled(device_kept_control, (unsigned char)(0), sizeof(unsigned));
 
-        look_for_the_trap<<<2048, 128>>>(device_midstate, device_tail, nonces, watch_at[which], device_all, device_win,
-                                         device_winners, device_walked, device_winner_photos, device_control_photos,
-                                         device_kept_winners, device_kept_control, KEEP_LIMIT);
+        PLATFORM_DEVICE_LAUNCH(look_for_the_trap, 2048, 128, 0u, device_midstate, device_tail, nonces, watch_at[which],
+                               device_all, device_win, device_winners, device_walked, device_winner_photos,
+                               device_control_photos, device_kept_winners, device_kept_control, KEEP_LIMIT);
         (void)platform_device_waited();
 
         unsigned long long ones_all[256];
@@ -657,8 +664,8 @@ int program_main(int argc, char **argv)
         // The whole space, always, whatever the sample size above. A partial sweep leaves the high
         // bits unrepresented, and every expectation here covers the full 2^32.
         const embed_u64 whole_space = (embed_u64)1u << 32;
-        which_nonces_win<<<4096, 128>>>(device_midstate, device_tail, whole_space, device_by_bit, device_by_weight,
-                                        device_won);
+        PLATFORM_DEVICE_LAUNCH(which_nonces_win, 4096, 128, 0u, device_midstate, device_tail, whole_space,
+                               device_by_bit, device_by_weight, device_won);
         (void)platform_device_waited();
 
         unsigned long long by_bit[32];

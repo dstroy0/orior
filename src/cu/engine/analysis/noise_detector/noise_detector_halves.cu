@@ -8,9 +8,9 @@
 
 // One thread a camera pixel: its values in the planes below the middle and in those from it up, each summed over the
 // frames.
-__global__ static void noise_halves_kernel(const unsigned short *lanes, unsigned long long frames,
-                                           unsigned long long depth, unsigned long long pixels,
-                                           unsigned long long *sums)
+PLATFORM_DEVICE_KERNEL(noise_halves_kernel, const unsigned short *lanes, unsigned long long frames,
+                       unsigned long long depth, unsigned long long pixels, unsigned long long *sums)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long cells[NOISE_HALVES_SUMS];
     for (unsigned int entry = threadIdx.x; entry < NOISE_HALVES_SUMS; entry += blockDim.x)
@@ -48,6 +48,7 @@ __global__ static void noise_halves_kernel(const unsigned short *lanes, unsigned
                               cells[NOISE_HALVES_PRODUCT + 1u]);
     }
 }
+#endif
 
 extern "C" long noise_halves_volume(const unsigned short *volume, const unsigned long long extent[4],
                                     NoiseHalvesMeasurement *measurement, EngineError *error)
@@ -85,7 +86,8 @@ extern "C" long noise_halves_volume(const unsigned short *volume, const unsigned
     {
         const unsigned long long needed = (pixels + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
-        noise_halves_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, depth, pixels, device_sums);
+        PLATFORM_DEVICE_LAUNCH(noise_halves_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, frames, depth,
+                               pixels, device_sums);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, sum_bytes), sums, error,
                                   ENGINE_ERROR_RESOURCE);

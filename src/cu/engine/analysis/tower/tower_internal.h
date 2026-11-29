@@ -4,6 +4,7 @@
 #ifndef TOWER_INTERNAL_H
 #define TOWER_INTERNAL_H
 
+#include "../../../../../includes/platform/platform_device.h"
 #include "tower.h"
 
 #include "../../../../../includes/platform/platform.h"
@@ -32,31 +33,32 @@ struct TowerStep
     unsigned int axis;
 };
 
-__global__ void tower_forward_kernel(const int *from, int *to, TowerStep step, unsigned int *overflow);
+PLATFORM_DEVICE_KERNEL(tower_forward_kernel, const int *from, int *to, TowerStep step, unsigned int *overflow);
 
-__global__ void tower_inverse_kernel(const int *from, int *to, TowerStep step);
+PLATFORM_DEVICE_KERNEL(tower_inverse_kernel, const int *from, int *to, TowerStep step);
 
-__global__ void tower_copy_kernel(const int *from, int *to, TowerStep step);
+PLATFORM_DEVICE_KERNEL(tower_copy_kernel, const int *from, int *to, TowerStep step);
 
-__global__ void tower_edge_kernel(int *state, TowerStep region, const unsigned int *table, unsigned int index_bits);
+PLATFORM_DEVICE_KERNEL(tower_edge_kernel, int *state, TowerStep region, const unsigned int *table,
+                       unsigned int index_bits);
 
-__global__ void tower_widen_kernel(const unsigned short *lanes, unsigned long long count, int *to);
+PLATFORM_DEVICE_KERNEL(tower_widen_kernel, const unsigned short *lanes, unsigned long long count, int *to);
 
-__global__ void tower_take_kernel(const int *values, unsigned long long count, int *to, unsigned int *overflow);
+PLATFORM_DEVICE_KERNEL(tower_take_kernel, const int *values, unsigned long long count, int *to, unsigned int *overflow);
 
-__global__ void tower_differ_kernel(const int *rebuilt, const unsigned short *lanes, unsigned long long count,
-                                    unsigned long long *mismatches);
+PLATFORM_DEVICE_KERNEL(tower_differ_kernel, const int *rebuilt, const unsigned short *lanes, unsigned long long count,
+                       unsigned long long *mismatches);
 
-__global__ void tower_narrow_kernel(const int *rebuilt, unsigned long long count, unsigned short *to,
-                                    unsigned int *outside);
+PLATFORM_DEVICE_KERNEL(tower_narrow_kernel, const int *rebuilt, unsigned long long count, unsigned short *to,
+                       unsigned int *outside);
 
 unsigned int tower_blocks(unsigned long long count);
 
 // The region that the edges of floor `floor_at` act on: the extent of that floor, over the strides of the whole extent.
 // Those strides stay as they are across the levels that the lift works in place. The host and a job kernel both read
 // the region
-__host__ __device__ void tower_edge_region(const struct TowerFloors *floors, const unsigned long long *extent,
-                                           unsigned int floor_at, TowerStep *region);
+EMBED_HOST_DEVICE void tower_edge_region(const struct TowerFloors *floors, const unsigned long long *extent,
+                                         unsigned int floor_at, TowerStep *region);
 
 // 1 where each edge is a permutation of its index bits on a floor that the lattice has, else 0 with the error set
 int tower_edge_check(const TowerEdge *edges, unsigned int edge_count, unsigned int levels, EngineError *error);
@@ -64,6 +66,7 @@ int tower_edge_check(const TowerEdge *edges, unsigned int edge_count, unsigned i
 // The body of each kernel above as a walk of its own: the indexes from `first` on, `jump` apart. The kernel walks from
 // the index of its thread in its grid. A job kernel (tower_job.cu) walks from the rank of its thread in the whole grid,
 // between the syncs of its stages
+#if defined(__CUDACC__)
 __device__ void tower_forward_span(const int *from, int *to, TowerStep step, unsigned int *overflow,
                                    unsigned long long first, unsigned long long jump);
 __device__ void tower_inverse_span(const int *from, int *to, TowerStep step, unsigned long long first,
@@ -80,6 +83,7 @@ __device__ void tower_differ_span(const int *rebuilt, const unsigned short *lane
                                   unsigned long long *mismatches, unsigned long long first, unsigned long long jump);
 __device__ void tower_narrow_span(const int *rebuilt, unsigned long long count, unsigned short *to,
                                   unsigned int *outside, unsigned long long first, unsigned long long jump);
+#endif
 
 // the floors that an extent takes at max. Each floor halves every extent. An extent below 2^64 reaches 1 in 64
 #define TOWER_FLOORS_MAX 65u

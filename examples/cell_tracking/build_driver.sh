@@ -101,6 +101,8 @@ FUNCTIONAL_INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$ENGINE/../..
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
 source "$ENGINE/../../../includes/exact_types/exact_types.sh"
+# every device compile of the program, the device line among them, compiles with no fused multiply-add
+EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 FUNCTIONAL_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
@@ -166,23 +168,21 @@ PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 DAEMON="$OUT/tessera_daemon$SUFFIX"
 rm -f "$DAEMON"
 SEAL_WORDS=(nvcc "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${FUNCTIONAL_INCLUDES[@]}")
-shared_objects_built SEAL_WORDS "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || exit 1
+exact_types_split_built SEAL_WORDS "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true "${GENCODE[@]}" "${LINK_FLAGS[@]}" -o "$DAEMON" "${TESSERA_DAEMON_OBJECTS[@]}" \
-    "${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DAEMON_LIBRARIES[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=()
+exact_types_split_link "$DAEMON" "${LINK_FLAGS[@]}" "${TESSERA_DAEMON_OBJECTS[@]}" "${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DAEMON_LIBRARIES[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
 [ -f "$DAEMON" ] || { echo "  build failed: the tessera daemon did not link"; exit 1; }
 echo "  built $DAEMON"
 
 # the engine's .cu sources, each compiled one time for these words, with -rdc=true for the device link
 FUNCTIONAL_WORDS=(nvcc "${HOST_FLAGS[@]}" -std=c++20 -O2 -fmad=false -rdc=true "${GENCODE[@]}" "${EXTRA_DEFINES[@]}"
                   "${FUNCTIONAL_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-shared_objects_built FUNCTIONAL_WORDS "${FUNCTIONAL_SOURCES[@]}" || exit 1
+exact_types_split_built FUNCTIONAL_WORDS "${FUNCTIONAL_SOURCES[@]}" || exit 1
 FUNCTIONAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 rm -f "$BINARY"
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true "${GENCODE[@]}" "${LINK_FLAGS[@]}" \
-    -o "$BINARY" \
-    "${FUNCTIONAL_OBJECTS[@]}" \
-    "${PORTABLE_OBJECTS[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=()
+exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "${FUNCTIONAL_OBJECTS[@]}" "${PORTABLE_OBJECTS[@]}"
 STATUS=$?
 if [ "$STATUS" -ne 0 ] || [ ! -f "$BINARY" ]; then
     echo "  build failed: nvcc exited $STATUS"

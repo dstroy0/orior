@@ -138,7 +138,8 @@ int match_floor_engine(SimResults *results, const unsigned short *device_lanes, 
 }
 
 // the planes: bit j of floor 2's value at position i is bit i % 32 of plane j's word i / 32, one warp a word
-__global__ void match_planes_kernel(const unsigned short *floor_values, unsigned int *planes)
+PLATFORM_DEVICE_KERNEL(match_planes_kernel, const unsigned short *floor_values, unsigned int *planes)
+#if defined(__CUDACC__)
 {
     const unsigned long long index = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned int value = floor_values[index];
@@ -151,12 +152,14 @@ __global__ void match_planes_kernel(const unsigned short *floor_values, unsigned
         }
     }
 }
+#endif
 
 // the single word of one query. It is the and over the planes, from the lowest bit up, of each plane where the x bit is
 // 1. Its complement goes where it is 0. The word stops after its mask is empty, and its reads are the plane words that
 // it took.
-__global__ void match_query_kernel(const unsigned int *planes, const unsigned int *queries, unsigned int *matches,
-                                   unsigned char *reads)
+PLATFORM_DEVICE_KERNEL(match_query_kernel, const unsigned int *planes, const unsigned int *queries,
+                       unsigned int *matches, unsigned char *reads)
+#if defined(__CUDACC__)
 {
     const unsigned long long index = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (index >= ((unsigned long long)MATCH_QUERIES * MATCH_WORDS))
@@ -177,6 +180,7 @@ __global__ void match_query_kernel(const unsigned int *planes, const unsigned in
     // at max MATCH_BITS reads, far below a byte's range
     reads[index] = (unsigned char)taken;
 }
+#endif
 
 void match_print_side(VerbaLinea *line, const char *name, const MatchSide *side)
 {

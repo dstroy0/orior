@@ -6,6 +6,7 @@
 #include "../../runtime/daemon/tessera_job.h"
 #include "../../runtime/device_pool/device_pool.h"
 
+#if defined(__CUDACC__)
 __device__ static unsigned int compression_block_k(const unsigned int *values, unsigned long long take,
                                                    unsigned long long *bits)
 {
@@ -41,14 +42,18 @@ __device__ static unsigned int compression_block_k(const unsigned int *values, u
     *bits = best;
     return chosen;
 }
+#endif
 
 // the index of the thread in its grid, where a kernel walk starts
+#if defined(__CUDACC__)
 __device__ static unsigned long long compression_thread_first(void)
 {
     return ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
 }
+#endif
 
 // the threads of the grid, the jump of a kernel walk
+#if defined(__CUDACC__)
 __device__ static unsigned long long compression_thread_jump(void)
 {
     return (unsigned long long)gridDim.x * blockDim.x;
@@ -63,8 +68,10 @@ __device__ void compression_zigzag_span(const int *from, unsigned long long coun
         to[index] = (value >= 0) ? (2u * (unsigned int)value) : ((2u * (unsigned int)(-value)) - 1u);
     }
 }
+#endif
 
-__global__ static void compression_zigzag_kernel(const int *from, unsigned long long count, unsigned int *to)
+PLATFORM_DEVICE_KERNEL(compression_zigzag_kernel, const int *from, unsigned long long count, unsigned int *to)
+#if defined(__CUDACC__)
 {
     compression_zigzag_span(from, count, to, compression_thread_first(), compression_thread_jump());
 }
@@ -87,9 +94,11 @@ __device__ void compression_measure_span(const unsigned int *values, unsigned lo
         chunk_bits[chunk] = total;
     }
 }
+#endif
 
-__global__ static void compression_measure_kernel(const unsigned int *values, unsigned long long count,
-                                                  unsigned long long chunks, unsigned long long *chunk_bits)
+PLATFORM_DEVICE_KERNEL(compression_measure_kernel, const unsigned int *values, unsigned long long count,
+                       unsigned long long chunks, unsigned long long *chunk_bits)
+#if defined(__CUDACC__)
 {
     compression_measure_span(values, count, chunks, chunk_bits, compression_thread_first(), compression_thread_jump());
 }
@@ -146,10 +155,11 @@ __device__ void compression_write_span(const unsigned int *values, unsigned long
         }
     }
 }
+#endif
 
-__global__ static void compression_write_kernel(const unsigned int *values, unsigned long long count,
-                                                unsigned long long chunks, const unsigned long long *offsets,
-                                                unsigned int *stream)
+PLATFORM_DEVICE_KERNEL(compression_write_kernel, const unsigned int *values, unsigned long long count,
+                       unsigned long long chunks, const unsigned long long *offsets, unsigned int *stream)
+#if defined(__CUDACC__)
 {
     compression_write_span(values, count, chunks, offsets, stream, compression_thread_first(),
                            compression_thread_jump());
@@ -204,12 +214,15 @@ __device__ void compression_read_span(const unsigned int *stream, const unsigned
         }
     }
 }
+#endif
 
-__global__ static void compression_read_kernel(const unsigned int *stream, const unsigned long long *offsets,
-                                               unsigned long long count, unsigned long long chunks, int *to)
+PLATFORM_DEVICE_KERNEL(compression_read_kernel, const unsigned int *stream, const unsigned long long *offsets,
+                       unsigned long long count, unsigned long long chunks, int *to)
+#if defined(__CUDACC__)
 {
     compression_read_span(stream, offsets, count, chunks, to, compression_thread_first(), compression_thread_jump());
 }
+#endif
 
 static unsigned int compression_blocks(unsigned long long count)
 {
@@ -371,10 +384,11 @@ extern "C" long compression_encode(const CompressionEncodeRequest *request)
         return COMPRESSION_ERROR;
     }
     unsigned int *const naturals = request->device_scratch;
-    compression_zigzag_kernel<<<compression_blocks(count), COMPRESSION_THREADS>>>(request->device_coefficients, count,
-                                                                                  naturals);
+    PLATFORM_DEVICE_LAUNCH(compression_zigzag_kernel, compression_blocks(count), COMPRESSION_THREADS, 0u,
+                           request->device_coefficients, count, naturals);
     const unsigned int chunk_blocks = (unsigned int)((chunks + COMPRESSION_THREADS - 1ULL) / COMPRESSION_THREADS);
-    compression_measure_kernel<<<chunk_blocks, COMPRESSION_THREADS>>>(naturals, count, chunks, resident->chunk_bits);
+    PLATFORM_DEVICE_LAUNCH(compression_measure_kernel, chunk_blocks, COMPRESSION_THREADS, 0u, naturals, count, chunks,
+                           resident->chunk_bits);
     int ok =
         COMPRESSION_STATUS_CHECK(!platform_device_waited(), naturals, error) &&
         COMPRESSION_STATUS_CHECK(!platform_device_scanned(resident->chunk_bits, resident->chunk_offsets, chunks, 0),
@@ -394,8 +408,8 @@ extern "C" long compression_encode(const CompressionEncodeRequest *request)
                            error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
-        compression_write_kernel<<<chunk_blocks, COMPRESSION_THREADS>>>(naturals, count, chunks,
-                                                                        resident->chunk_offsets, resident->stream);
+        PLATFORM_DEVICE_LAUNCH(compression_write_kernel, chunk_blocks, COMPRESSION_THREADS, 0u, naturals, count, chunks,
+                               resident->chunk_offsets, resident->stream);
         ok = COMPRESSION_STATUS_CHECK(!platform_device_waited(), resident->stream, error);
     }
     unsigned long long *host_offsets = NULL;
@@ -480,8 +494,8 @@ extern "C" long compression_decode(const CompressionDecodeRequest *request)
     if (ok != 0)
     {
         const unsigned int chunk_blocks = (unsigned int)((chunks + COMPRESSION_THREADS - 1ULL) / COMPRESSION_THREADS);
-        compression_read_kernel<<<chunk_blocks, COMPRESSION_THREADS>>>(
-            resident->stream, resident->chunk_offsets, request->count, chunks, request->device_coefficients);
+        PLATFORM_DEVICE_LAUNCH(compression_read_kernel, chunk_blocks, COMPRESSION_THREADS, 0u, resident->stream,
+                               resident->chunk_offsets, request->count, chunks, request->device_coefficients);
         ok = COMPRESSION_STATUS_CHECK(!platform_device_waited(), request->device_coefficients, error);
     }
     return (ok != 0) ? 0L : COMPRESSION_ERROR;

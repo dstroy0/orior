@@ -50,8 +50,8 @@ source "$TOP/includes/exact_types/exact_types.sh"
 exact_types_device_platform_link || exit 1
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOWER" -I "$TOWER_CU" -I "$DEVICE_POOL" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true -std=c++20 -O2 "${GENCODE[@]}" "${INCLUDES[@]}" -o "$BINARY" \
-    "$TEST/tower_job_test.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$TOWER_CU/tower_job.cu" "$DEVICE_POOL_CU/device_pool.cu" "${PLATFORM_LINK[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
+exact_types_split_link "$BINARY" "$TEST/tower_job_test.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$TOWER_CU/tower_job.cu" "$DEVICE_POOL_CU/device_pool.cu" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

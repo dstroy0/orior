@@ -60,14 +60,8 @@ exact_types_device_platform_link || exit 1
 exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" "$ROOT/src/cu/engine/nbody/orior/scan.c" \
     "$ROOT/src/cu/engine/nbody/orior"/orior_{core,steer,field,steer_plan,steer_count}.c \
     "$ROOT/includes/exact_types/integers/arm.c" "$ROOT/utils/bench/bench_steer_arms.c" || exit 1
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" \
-    -I "$ROOT/src/cu/engine/nbody/orior" \
-    "${EXACT_TYPES_FLAGS[@]}" \
-    -DORIOR_STEER_HAVE_CUDA=1 \
-    -o "$OUT/bench_steer_gpu.exe" \
-    "$ROOT/src/cu/engine/nbody/orior/scan.cu" \
-    "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}" \
-    2>&1 | grep -viE "^\s*$|Copyright|Microsoft \(R\)|scan_cuda\.cu$|scan\.c$|orior\.c$|exact_integer\.c$|arm\.c$|bench_steer_arms\.c$" | head -30
+EXACT_TYPES_PROGRAM_FLAGS=(-I "$ROOT/src/cu/engine/nbody/orior" "${EXACT_TYPES_FLAGS[@]}" -DORIOR_STEER_HAVE_CUDA=1)
+exact_types_split_link "$OUT/bench_steer_gpu.exe" "$ROOT/src/cu/engine/nbody/orior/scan.cu" "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}" 2>&1 | grep -viE "^\s*$|Copyright|Microsoft \(R\)|scan_cuda\.cu$|scan\.c$|orior\.c$|exact_integer\.c$|arm\.c$|bench_steer_arms\.c$" | head -30
 NVCC_STATUS=${PIPESTATUS[0]}
 
 # Both conditions, as each one alone passes a build that failed. A status of zero with no file is

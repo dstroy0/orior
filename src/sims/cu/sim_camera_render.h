@@ -10,9 +10,9 @@
 
 // each of count electrons retained with chance numerator / 2^bits, bits 1 to 16: a word contains 64 / bits electrons'
 // draws. A counter's SIM_COUNTER_STRIDE words contain that many each
-static inline __host__ __device__ unsigned long long sim_thinned(unsigned long long key, unsigned long long counter,
-                                                                 unsigned long long count, unsigned long long numerator,
-                                                                 unsigned int bits)
+static inline EMBED_HOST_DEVICE unsigned long long sim_thinned(unsigned long long key, unsigned long long counter,
+                                                               unsigned long long count, unsigned long long numerator,
+                                                               unsigned int bits)
 {
     const unsigned long long per_word = 64ULL / bits;
     const unsigned long long mask = (1ULL << bits) - 1ULL;
@@ -34,7 +34,7 @@ static inline __host__ __device__ unsigned long long sim_thinned(unsigned long l
 }
 
 // a camera pixel's p, its gain's departure in units of 2^-gain_pattern_bits, 0 where the camera has no gain pattern
-static inline __host__ __device__ long long sim_gain_spread(const SimCamera *camera, unsigned long long pixel)
+static inline EMBED_HOST_DEVICE long long sim_gain_spread(const SimCamera *camera, unsigned long long pixel)
 {
     if (camera->gain_pattern_bits == 0u)
     {
@@ -47,8 +47,7 @@ static inline __host__ __device__ long long sim_gain_spread(const SimCamera *cam
 }
 
 // a camera pixel's fixed offset, 0 where the camera has no offset pattern
-static inline __host__ __device__ unsigned long long sim_offset_pattern(const SimCamera *camera,
-                                                                        unsigned long long pixel)
+static inline EMBED_HOST_DEVICE unsigned long long sim_offset_pattern(const SimCamera *camera, unsigned long long pixel)
 {
     if (camera->offset_pattern_range == 0ULL)
     {
@@ -57,9 +56,9 @@ static inline __host__ __device__ unsigned long long sim_offset_pattern(const Si
     return sim_draw_below(camera->key ^ SIM_OFFSET_PATTERN_PURPOSE, pixel, camera->offset_pattern_range + 1ULL);
 }
 
-static inline __host__ __device__ long long sim_value(const SimCamera *camera, unsigned long long counter,
-                                                      unsigned long long voxel, unsigned long long pixel,
-                                                      unsigned long long electrons)
+static inline EMBED_HOST_DEVICE long long sim_value(const SimCamera *camera, unsigned long long counter,
+                                                    unsigned long long voxel, unsigned long long pixel,
+                                                    unsigned long long electrons)
 {
     // the call draws the electrons of the light and those of the dark together, before the gain
     const unsigned long long charge = electrons + camera->dark;
@@ -133,9 +132,9 @@ static inline __host__ __device__ long long sim_value(const SimCamera *camera, u
 // row, column and plane, and flicker octaves that each last for `2^o` frames. Then spikes at a rational rate. Each term
 // adds nothing unless its field is not zero. Where all the fields are 0, a camera draws what it drew before they
 // existed.
-static inline __host__ __device__ long long sim_shared(const SimCamera *camera, const SimScene *scene,
-                                                       unsigned long long frame, const long long *place,
-                                                       unsigned long long voxel, unsigned long long counter)
+static inline EMBED_HOST_DEVICE long long sim_shared(const SimCamera *camera, const SimScene *scene,
+                                                     unsigned long long frame, const long long *place,
+                                                     unsigned long long voxel, unsigned long long counter)
 {
     // each coordinate is inside the view, non-negative and below its extent
     const unsigned long long plane = (frame * scene->extent[0]) + (unsigned long long)place[0];
@@ -170,8 +169,9 @@ static inline __host__ __device__ long long sim_shared(const SimCamera *camera, 
     return shared;
 }
 
-static __global__ void sim_render_kernel(SimScene scene, SimCamera camera, unsigned short *lanes, unsigned int *signal,
-                                         unsigned long long *truth, unsigned long long *clipped)
+PLATFORM_DEVICE_KERNEL(sim_render_kernel, SimScene scene, SimCamera camera, unsigned short *lanes, unsigned int *signal,
+                       unsigned long long *truth, unsigned long long *clipped)
+#if defined(__CUDACC__)
 {
     const unsigned long long voxels = sim_scene_voxels(&scene);
     const unsigned long long index = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
@@ -220,6 +220,7 @@ static __global__ void sim_render_kernel(SimScene scene, SimCamera camera, unsig
         }
     }
 }
+#endif
 
 static inline int sim_render(SimResults *results, const SimScene *scene, const SimCamera *camera,
                              unsigned short *device_lanes, unsigned int *device_signal, unsigned long long *host_truth,
@@ -265,8 +266,8 @@ static inline int sim_render(SimResults *results, const SimScene *scene, const S
     {
         const unsigned long long blocks = sim_launch_blocks(lanes, SIM_RENDER_THREADS);
         // the grid is below 2^31 blocks for every scene here
-        sim_render_kernel<<<(unsigned int)blocks, (unsigned int)SIM_RENDER_THREADS>>>(
-            launch, *camera, device_lanes, device_signal, device_truth, device_clipped);
+        PLATFORM_DEVICE_LAUNCH(sim_render_kernel, (unsigned int)blocks, (unsigned int)SIM_RENDER_THREADS, 0u, launch,
+                               *camera, device_lanes, device_signal, device_truth, device_clipped);
         ok = sim_status_check(results, !platform_device_waited(), "render: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "render: run");
     }

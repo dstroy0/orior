@@ -52,7 +52,7 @@ static void *pack_cell(unsigned long long count, unsigned long long size)
 
 #define MAX_DIMS 64
 
-__host__ __device__ inline uint64_t stir(uint64_t value)
+EMBED_HOST_DEVICE inline uint64_t stir(uint64_t value)
 {
     value += 0x9E3779B97F4A7C15ULL;
     value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9ULL;
@@ -60,13 +60,13 @@ __host__ __device__ inline uint64_t stir(uint64_t value)
     return value ^ (value >> 31);
 }
 
-__host__ __device__ inline float next_unit(uint64_t *state)
+EMBED_HOST_DEVICE inline float next_unit(uint64_t *state)
 {
     *state = stir(*state);
     return (float)((*state >> 11) & 0x1FFFFFFFFFFFFFULL) * (1.0f / 9007199254740992.0f);
 }
 
-__host__ __device__ inline float next_normal(uint64_t *state)
+EMBED_HOST_DEVICE inline float next_normal(uint64_t *state)
 {
     /* Box-Muller. The log is guarded because a uniform of exactly zero is representable and its
      * logarithm is not, and one infinity in a coordinate poisons every distance it appears in. */
@@ -80,7 +80,7 @@ __host__ __device__ inline float next_normal(uint64_t *state)
 }
 
 /** @brief One point on the named surface, written into `out`. */
-__host__ __device__ inline void place(float *out, int dims, int shape, uint64_t *state)
+EMBED_HOST_DEVICE inline void place(float *out, int dims, int shape, uint64_t *state)
 {
     int at;
     if (shape == SPHERE)
@@ -149,7 +149,8 @@ __host__ __device__ inline void place(float *out, int dims, int shape, uint64_t 
     }
 }
 
-__global__ void make_points(float *points, int count, int dims, int shape, uint64_t seed)
+PLATFORM_DEVICE_KERNEL(make_points, float *points, int count, int dims, int shape, uint64_t seed)
+#if defined(__CUDACC__)
 {
     int index = blockIdx.x * blockDim.x + threadIdx.x;
     if (index >= count)
@@ -159,6 +160,7 @@ __global__ void make_points(float *points, int count, int dims, int shape, uint6
     uint64_t state = stir(seed ^ ((uint64_t)index * 0x2545F4914F6CDD1DULL));
     place(points + (size_t)index * dims, dims, shape, &state);
 }
+#endif
 
 /**
  * @brief Marks which candidates in this batch sit clear of every point already accepted.
@@ -166,8 +168,9 @@ __global__ void make_points(float *points, int count, int dims, int shape, uint6
  * One thread per candidate, walking the accepted set. The accepted set is read by every thread in the
  * block in the same order. It streams out of cache instead of being fetched per thread.
  */
-__global__ void clear_of_placed(const float *placed, int placed_count, const float *batch, int batch_count, int dims,
-                                float limit, int *ok)
+PLATFORM_DEVICE_KERNEL(clear_of_placed, const float *placed, int placed_count, const float *batch, int batch_count,
+                       int dims, float limit, int *ok)
+#if defined(__CUDACC__)
 {
     int index = blockIdx.x * blockDim.x + threadIdx.x;
     if (index >= batch_count)
@@ -196,6 +199,7 @@ __global__ void clear_of_placed(const float *placed, int placed_count, const flo
     }
     ok[index] = clear;
 }
+#endif
 
 /**
  * @brief The same test with the running total stored in double.
@@ -207,8 +211,9 @@ __global__ void clear_of_placed(const float *placed, int placed_count, const flo
  * arrangement and not about floating point in general. It is cheaper to answer than to argue:
  * run both and see whether the count moves.
  */
-__global__ void clear_of_placed_wide(const float *placed, int placed_count, const float *batch, int batch_count,
-                                     int dims, double limit, int *ok)
+PLATFORM_DEVICE_KERNEL(clear_of_placed_wide, const float *placed, int placed_count, const float *batch, int batch_count,
+                       int dims, double limit, int *ok)
+#if defined(__CUDACC__)
 {
     int index = blockIdx.x * blockDim.x + threadIdx.x;
     if (index >= batch_count)
@@ -237,6 +242,7 @@ __global__ void clear_of_placed_wide(const float *placed, int placed_count, cons
     }
     ok[index] = clear;
 }
+#endif
 
 static float apart(const float *one, const float *two, int dims)
 {
@@ -340,7 +346,7 @@ int program_main(int argc, char **argv)
     /* One batch first, to measure what the middle distance between two points on this surface is.
      * The gap is a fraction of that, measured on the same type of points that are about to be
      * packed and not on a fresh draw with its own character. */
-    make_points<<<(batch + block - 1) / block, block>>>(scratch, batch, dims, shape, seed);
+    PLATFORM_DEVICE_LAUNCH(make_points, (batch + block - 1) / block, block, 0u, scratch, batch, dims, shape, seed);
     if (!platform_device_waited())
     {
         fprintf(stderr, "placing the candidates failed\n");
@@ -404,17 +410,18 @@ int program_main(int argc, char **argv)
     for (int round = 0; round < rounds; round++)
     {
         int wide = batch;
-        make_points<<<(wide + block - 1) / block, block>>>(scratch, wide, dims, shape,
-                                                           stir(seed + 0x9E3779B9ULL * (uint64_t)(round + 1)));
+        PLATFORM_DEVICE_LAUNCH(make_points, (wide + block - 1) / block, block, 0u, scratch, wide, dims, shape,
+                               stir(seed + 0x9E3779B9ULL * (uint64_t)(round + 1)));
 
         if (wide_math)
         {
-            clear_of_placed_wide<<<(wide + block - 1) / block, block>>>(placed, count, scratch, wide, dims,
-                                                                        (double)limit, flags);
+            PLATFORM_DEVICE_LAUNCH(clear_of_placed_wide, (wide + block - 1) / block, block, 0u, placed, count, scratch,
+                                   wide, dims, (double)limit, flags);
         }
         else
         {
-            clear_of_placed<<<(wide + block - 1) / block, block>>>(placed, count, scratch, wide, dims, limit, flags);
+            PLATFORM_DEVICE_LAUNCH(clear_of_placed, (wide + block - 1) / block, block, 0u, placed, count, scratch, wide,
+                                   dims, limit, flags);
         }
         (void)platform_device_crossed_out(clear, flags, (size_t)wide * sizeof(int));
         (void)platform_device_crossed_out(here, scratch, (size_t)wide * dims * sizeof(float));

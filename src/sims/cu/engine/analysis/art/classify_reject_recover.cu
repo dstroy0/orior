@@ -43,8 +43,9 @@ typedef struct
     long long by_median[CLASSIFY_FRAME];
 } ClassifyWork;
 
-static __global__ void classify_consensus_kernel(const long long *values, unsigned long long length,
-                                                 unsigned long long period, long long *by_count, long long *by_median)
+PLATFORM_DEVICE_KERNEL(classify_consensus_kernel, const long long *values, unsigned long long length,
+                       unsigned long long period, long long *by_count, long long *by_median)
+#if defined(__CUDACC__)
 {
     const unsigned long long phase = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (phase >= period)
@@ -87,6 +88,7 @@ static __global__ void classify_consensus_kernel(const long long *values, unsign
     }
     by_median[phase] = member[(count - 1ULL) / 2ULL];
 }
+#endif
 
 static int classify_consensus(SimResults *results, const long long *values, long long *by_count, long long *by_median)
 {
@@ -110,8 +112,8 @@ static int classify_consensus(SimResults *results, const long long *values, long
                    "consensus: upload");
     if (ok)
     {
-        classify_consensus_kernel<<<1u, (unsigned int)CLASSIFY_FRAME>>>(device_values, CLASSIFY_LENGTH, CLASSIFY_FRAME,
-                                                                        device_count, device_median);
+        PLATFORM_DEVICE_LAUNCH(classify_consensus_kernel, 1u, (unsigned int)CLASSIFY_FRAME, 0u, device_values,
+                               CLASSIFY_LENGTH, CLASSIFY_FRAME, device_count, device_median);
         ok = sim_status_check(results, !platform_device_waited(), "consensus: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "consensus: run");
     }

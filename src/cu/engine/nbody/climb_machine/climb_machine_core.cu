@@ -6,8 +6,9 @@
 #include "climb_machine_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-__global__ static void machine_paint_kernel(const unsigned int *run_start, const unsigned int *run_length,
-                                            const unsigned int *run_leaf, unsigned int runs, unsigned int *painted)
+PLATFORM_DEVICE_KERNEL(machine_paint_kernel, const unsigned int *run_start, const unsigned int *run_length,
+                       const unsigned int *run_leaf, unsigned int runs, unsigned int *painted)
+#if defined(__CUDACC__)
 {
     const unsigned int run = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (run >= runs)
@@ -20,9 +21,11 @@ __global__ static void machine_paint_kernel(const unsigned int *run_start, const
         painted[start + step] = run_leaf[run];
     }
 }
+#endif
 
-__global__ static void machine_range_row_kernel(const unsigned int *painted, MachineGeometry geometry,
-                                                unsigned int *range)
+PLATFORM_DEVICE_KERNEL(machine_range_row_kernel, const unsigned int *painted, MachineGeometry geometry,
+                       unsigned int *range)
+#if defined(__CUDACC__)
 {
     const unsigned int row = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (row >= (geometry.depth * geometry.height))
@@ -48,10 +51,11 @@ __global__ static void machine_range_row_kernel(const unsigned int *painted, Mac
         range[voxel] = (edge_distance < range[voxel]) ? edge_distance : range[voxel];
     }
 }
+#endif
 
-__global__ static void machine_range_column_kernel(const unsigned int *painted, MachineGeometry geometry,
-                                                   unsigned int axis, const unsigned int *range_in,
-                                                   unsigned int *range_out)
+PLATFORM_DEVICE_KERNEL(machine_range_column_kernel, const unsigned int *painted, MachineGeometry geometry,
+                       unsigned int axis, const unsigned int *range_in, unsigned int *range_out)
+#if defined(__CUDACC__)
 {
     const unsigned int column = (blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned int plane = geometry.height * geometry.width;
@@ -85,13 +89,14 @@ __global__ static void machine_range_column_kernel(const unsigned int *painted, 
         range_out[voxel] = (label != CLIMB_MACHINE_OUTSIDE) ? least_range : 0u;
     }
 }
+#endif
 
-__global__ static void machine_core_kernel(unsigned int items, const unsigned int *item_run_first,
-                                           const unsigned int *item_run_end, const int *item_center,
-                                           const unsigned int *item_match, const unsigned int *run_start,
-                                           const unsigned int *run_length, const unsigned int *painted,
-                                           const unsigned int *range, MachineGeometry geometry, unsigned int widest,
-                                           unsigned long long *fields, unsigned int *error)
+PLATFORM_DEVICE_KERNEL(machine_core_kernel, unsigned int items, const unsigned int *item_run_first,
+                       const unsigned int *item_run_end, const int *item_center, const unsigned int *item_match,
+                       const unsigned int *run_start, const unsigned int *run_length, const unsigned int *painted,
+                       const unsigned int *range, MachineGeometry geometry, unsigned int widest,
+                       unsigned long long *fields, unsigned int *error)
+#if defined(__CUDACC__)
 {
     const unsigned int item = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (item >= items)
@@ -154,6 +159,7 @@ __global__ static void machine_core_kernel(unsigned int items, const unsigned in
         }
     }
 }
+#endif
 
 void machine_core_release(ClimbMachine *machine)
 {
@@ -405,22 +411,26 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
             tessera_job_crossed_into(device_match, item_match, resident_words);
         if (steps_succeeded && (runs != 0u))
         {
-            machine_paint_kernel<<<(runs + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK, CLIMB_MACHINE_BLOCK>>>(
-                &machine->run_start[base], &machine->run_length[base], &machine->run_leaf[base], runs, painted);
+            PLATFORM_DEVICE_LAUNCH(machine_paint_kernel, (runs + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
+                                   CLIMB_MACHINE_BLOCK, 0u, &machine->run_start[base], &machine->run_length[base],
+                                   &machine->run_leaf[base], runs, painted);
             steps_succeeded = machine_launched();
         }
         if (steps_succeeded)
         {
-            machine_range_row_kernel<<<(rows + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK, CLIMB_MACHINE_BLOCK>>>(
-                painted, geometry, range_first);
-            machine_range_column_kernel<<<(height_columns + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
-                                          CLIMB_MACHINE_BLOCK>>>(painted, geometry, 1u, range_first, range_second);
-            machine_range_column_kernel<<<(plane + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
-                                          CLIMB_MACHINE_BLOCK>>>(painted, geometry, 0u, range_second, range_first);
-            machine_core_kernel<<<(resident_items + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
-                                  CLIMB_MACHINE_BLOCK>>>(
-                resident_items, device_run_first, device_run_end, device_center, device_match, machine->run_start,
-                machine->run_length, painted, range_first, geometry, widest, device_bins, device_error);
+            PLATFORM_DEVICE_LAUNCH(machine_range_row_kernel, (rows + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
+                                   CLIMB_MACHINE_BLOCK, 0u, painted, geometry, range_first);
+            PLATFORM_DEVICE_LAUNCH(machine_range_column_kernel,
+                                   (height_columns + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
+                                   CLIMB_MACHINE_BLOCK, 0u, painted, geometry, 1u, range_first, range_second);
+            PLATFORM_DEVICE_LAUNCH(machine_range_column_kernel,
+                                   (plane + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK, CLIMB_MACHINE_BLOCK, 0u,
+                                   painted, geometry, 0u, range_second, range_first);
+            PLATFORM_DEVICE_LAUNCH(machine_core_kernel,
+                                   (resident_items + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
+                                   CLIMB_MACHINE_BLOCK, 0u, resident_items, device_run_first, device_run_end,
+                                   device_center, device_match, machine->run_start, machine->run_length, painted,
+                                   range_first, geometry, widest, device_bins, device_error);
             steps_succeeded = machine_launched() && (platform_device_waited());
         }
         steps_succeeded =

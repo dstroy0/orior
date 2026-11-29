@@ -33,6 +33,7 @@
 // The body of each kernel of compression as a walk of its own: the indexes from `first` on, `jump` apart. The kernel
 // walks from the index of its thread in its grid. A job kernel (compression_job.cu) walks from the rank of its thread
 // in the whole grid, between the syncs of its stages. The zigzag walks the values, and the others walk the chunks
+#if defined(__CUDACC__)
 __device__ void compression_zigzag_span(const int *from, unsigned long long count, unsigned int *to,
                                         unsigned long long first, unsigned long long jump);
 __device__ void compression_measure_span(const unsigned int *values, unsigned long long count,
@@ -44,6 +45,7 @@ __device__ void compression_write_span(const unsigned int *values, unsigned long
 __device__ void compression_read_span(const unsigned int *stream, const unsigned long long *offsets,
                                       unsigned long long count, unsigned long long chunks, int *to,
                                       unsigned long long first, unsigned long long jump);
+#endif
 
 // The host cells of an encoded answer, which compression keeps until its next encode: room for `chunks` offsets and
 // `limbs` words of the stream. 1, or 0 with the error set where the cells cannot grow

@@ -32,11 +32,11 @@ case "$(uname -s)" in
         }
         build_device()
         {
-            nvcc -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor -Xcompiler -W4 -std=c++20 -O2 -rdc=true "${INCLUDES[@]}" "$@" -lpdh
+            daemon_split_linked "$@" -lpdh
         }
         build_seal()
         {
-            build_device -c "$@"
+            daemon_split_sealed "$@"
         }
         DEVICE_TOOLCHAIN=1
         LONG_PATHS=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$TOP/cu/long_paths.manifest")")
@@ -51,11 +51,11 @@ case "$(uname -s)" in
         if command -v nvcc > /dev/null 2>&1; then
             build_device()
             {
-                nvcc -std=c++20 -O2 -rdc=true -Xcompiler -Wall "${INCLUDES[@]}" "$@" -ldl
+                daemon_split_linked "$@" -ldl
             }
             build_seal()
             {
-                build_device -c "$@"
+                daemon_split_sealed "$@"
             }
             DEVICE_TOOLCHAIN=1
         else
@@ -89,6 +89,33 @@ if [ "$DEVICE_TOOLCHAIN" = "1" ]; then
     DEVICE_LINK=("${PLATFORM_LINK[@]}")
     PLATFORM_LINK=("${HOST_LINK[@]}")
 fi
+
+# A program with device code links in the split build. Each of its .cu compiles in both passes, and the cubin of its
+# device code goes beside it (exact_types_split_link)
+daemon_split_linked()
+{
+    local program=""
+    local items=()
+    while [ "$#" -gt 0 ]; do
+        if [ "$1" = "-o" ]; then
+            program="$2"
+            shift 2
+        else
+            items+=("$1")
+            shift
+        fi
+    done
+    EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
+    exact_types_split_link "$program" "${items[@]}"
+}
+
+# The seal: the source $1 compiled in both passes. SEAL_OBJECT names its host object, which carries its cubins
+daemon_split_sealed()
+{
+    local words=(nvcc "${INCLUDES[@]}")
+    exact_types_split_built words "$1" || return 1
+    SEAL_OBJECT="${SHARED_OBJECTS[0]}"
+}
 
 FAILED=0
 run_one()
@@ -139,8 +166,9 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
     for name in obsignatio_{hash,seal}; do
         object="$OUT/${name}_tessera.$OBJECT"
         rm -f "$object"
+        SEAL_OBJECT=""
         build_seal "$OBSIGNATIO_CU/$name.cu" -o "$object"
-        SEAL_OBJECTS+=("$object")
+        SEAL_OBJECTS+=("${SEAL_OBJECT:-$object}")
     done
     # the client starts the system's daemon through the programs of the platform, which the daemon does not link. The
     # history test links the daemon's state, its ledger and its paths

@@ -24,6 +24,7 @@ struct OverlapView
     unsigned int lag_count;
 };
 
+#if defined(__CUDACC__)
 __device__ static const int *device_overlap_lag_of(const OverlapView *view, unsigned int label)
 {
     unsigned int low = 0u;
@@ -58,12 +59,14 @@ __device__ static long long device_overlap_moved(const OverlapView *view, unsign
     }
     return moved;
 }
+#endif
 
-__global__ static void overlap_kernel(const unsigned long long *positive_before,
-                                      const unsigned long long *positive_after, const unsigned int *labels_before,
-                                      const unsigned int *labels_after, OverlapView view, unsigned int voxels,
-                                      unsigned int chunks, const unsigned int *offsets, unsigned int *chunk_counts,
-                                      unsigned long long *pairs, unsigned int *lengths)
+PLATFORM_DEVICE_KERNEL(overlap_kernel, const unsigned long long *positive_before,
+                       const unsigned long long *positive_after, const unsigned int *labels_before,
+                       const unsigned int *labels_after, OverlapView view, unsigned int voxels, unsigned int chunks,
+                       const unsigned int *offsets, unsigned int *chunk_counts, unsigned long long *pairs,
+                       unsigned int *lengths)
+#if defined(__CUDACC__)
 {
     const unsigned int chunk = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (chunk >= chunks)
@@ -120,6 +123,7 @@ __global__ static void overlap_kernel(const unsigned long long *positive_before,
         chunk_counts[chunk] = runs;
     }
 }
+#endif
 
 static int overlap_launched(void)
 {
@@ -330,8 +334,8 @@ static long overlap_results(const BodyOverlapRequest *args, OverlapView view, co
     const unsigned int chunks = resident->chunks;
     const unsigned int blocks = (chunks + BODY_OVERLAP_BLOCK - 1u) / BODY_OVERLAP_BLOCK;
     unsigned int *const offsets = resident->host_offsets;
-    overlap_kernel<<<blocks, BODY_OVERLAP_BLOCK>>>(positive_before, positive_after, labels_before, labels_after, view,
-                                                   args->voxels, chunks, NULL, resident->counts, NULL, NULL);
+    PLATFORM_DEVICE_LAUNCH(overlap_kernel, blocks, BODY_OVERLAP_BLOCK, 0u, positive_before, positive_after,
+                           labels_before, labels_after, view, args->voxels, chunks, NULL, resident->counts, NULL, NULL);
     int ok = overlap_launched();
     const unsigned long long chunk_bytes = (unsigned long long)chunks * sizeof(unsigned int);
     ok = ok && tessera_job_crossed_out(offsets, resident->counts, chunk_bytes);
@@ -351,9 +355,9 @@ static long overlap_results(const BodyOverlapRequest *args, OverlapView view, co
     ok = ok && tessera_job_crossed_into(resident->offsets, offsets, chunk_bytes);
     if (ok != 0)
     {
-        overlap_kernel<<<blocks, BODY_OVERLAP_BLOCK>>>(positive_before, positive_after, labels_before, labels_after,
-                                                       view, args->voxels, chunks, resident->offsets, resident->counts,
-                                                       resident->pairs, resident->lengths);
+        PLATFORM_DEVICE_LAUNCH(overlap_kernel, blocks, BODY_OVERLAP_BLOCK, 0u, positive_before, positive_after,
+                               labels_before, labels_after, view, args->voxels, chunks, resident->offsets,
+                               resident->counts, resident->pairs, resident->lengths);
         ok = overlap_launched();
     }
     unsigned long long *const pairs = resident->host_pairs;

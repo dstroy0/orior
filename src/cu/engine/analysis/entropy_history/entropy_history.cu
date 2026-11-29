@@ -26,10 +26,10 @@ static_assert((ENGINE_HISTORY_BITS * 4u) == 64u, "entropy_history: a window's co
 
 #define ENTROPY_HISTORY_DENSITY_MAX ((unsigned long long)ENGINE_HISTORY_WINDOW * 65535ULL)
 
-__global__ static void entropy_history_kernel(const unsigned short *lanes, unsigned long long frames,
-                                              unsigned long long voxels, unsigned int windows,
-                                              unsigned long long *history, unsigned long long *broken,
-                                              unsigned long long *cloud)
+PLATFORM_DEVICE_KERNEL(entropy_history_kernel, const unsigned short *lanes, unsigned long long frames,
+                       unsigned long long voxels, unsigned int windows, unsigned long long *history,
+                       unsigned long long *broken, unsigned long long *cloud)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long overlap[ENGINE_HISTORY_WINDOWS_MAX * ENGINE_HISTORY_WINDOWS_MAX];
     for (unsigned int entry = threadIdx.x; entry < (windows * windows); entry += blockDim.x)
@@ -113,6 +113,7 @@ __global__ static void entropy_history_kernel(const unsigned short *lanes, unsig
         }
     }
 }
+#endif
 
 extern "C" long entropy_history_windows(const unsigned long long extent[4], EngineError *error)
 {
@@ -184,8 +185,8 @@ extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *requ
     {
         const unsigned long long needed = (voxels + ENTROPY_HISTORY_THREADS - 1ULL) / ENTROPY_HISTORY_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
-        entropy_history_kernel<<<blocks, ENTROPY_HISTORY_THREADS>>>(device_lanes, frames, voxels, (unsigned int)windows,
-                                                                    device_history, device_broken, device_cloud);
+        PLATFORM_DEVICE_LAUNCH(entropy_history_kernel, blocks, ENTROPY_HISTORY_THREADS, 0u, device_lanes, frames,
+                               voxels, (unsigned int)windows, device_history, device_broken, device_cloud);
         ok = ENTROPY_HISTORY_STATUS_CHECK(!platform_device_waited(), device_history, error);
     }
     ok = ok && ENTROPY_HISTORY_CHECK(tessera_job_crossed_out(history->history, device_history, history_bytes) &&

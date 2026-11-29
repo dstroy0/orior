@@ -5,8 +5,9 @@
 #include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 
-__global__ static void max_tree_ranges_kernel(const unsigned int *residual, unsigned int voxels, unsigned int level,
-                                              unsigned char *ranges)
+PLATFORM_DEVICE_KERNEL(max_tree_ranges_kernel, const unsigned int *residual, unsigned int voxels, unsigned int level,
+                       unsigned char *ranges)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -61,9 +62,11 @@ __device__ static void max_tree_label_jump_voxel(unsigned int *label, unsigned i
         label[voxel] = label[target];
     }
 }
+#endif
 
-__global__ static void max_tree_differ_kernel(const unsigned int *across_every, const unsigned int *across_chosen,
-                                              unsigned int voxels, unsigned int *differ)
+PLATFORM_DEVICE_KERNEL(max_tree_differ_kernel, const unsigned int *across_every, const unsigned int *across_chosen,
+                       unsigned int voxels, unsigned int *differ)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -75,6 +78,7 @@ __global__ static void max_tree_differ_kernel(const unsigned int *across_every, 
         atomicAdd(differ, 1u);
     }
 }
+#endif
 
 // The arguments of a labeling, which the job kernel takes by value
 struct MaxTreeLabelJob
@@ -93,7 +97,8 @@ struct MaxTreeLabelJob
 // the mark, then runs MAX_TREE_TICKS ticks of a spread across the faces and MAX_TREE_JUMPS jumps. A sync of the grid
 // follows each step. With `every` set, the spread crosses every face, and else only the bound faces. The grid reads the
 // mark after the round, and a round that moved no label ends the loop
-__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK) max_tree_label_job_kernel(MaxTreeLabelJob job)
+PLATFORM_DEVICE_JOB_KERNEL(MAX_TREE_BLOCK, max_tree_label_job_kernel, MaxTreeLabelJob job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -134,6 +139,7 @@ __global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK) max_tree_label_job_kernel(Ma
         grid.sync();
     }
 }
+#endif
 
 static int max_tree_label(const unsigned char *ranges, const unsigned char *bound, unsigned int every,
                           unsigned int depth, unsigned int height, unsigned int width, unsigned int *label,
@@ -141,10 +147,12 @@ static int max_tree_label(const unsigned char *ranges, const unsigned char *boun
 {
     MaxTreeLabelJob job = {ranges, bound, every, depth, height, width, label, moved};
     // Explicit cast gives the address of the record of the job as the one argument of the kernel
-    return MAX_TREE_CHECK(
-        platform_device_job_ran(
-            MAX_TREE_BLOCK, [&](unsigned int blocks) { max_tree_label_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job); }),
-        label, error, ENGINE_ERROR_RESOURCE);
+    return MAX_TREE_CHECK(platform_device_job_ran(MAX_TREE_BLOCK,
+                                                  [&](unsigned int blocks) {
+                                                      PLATFORM_DEVICE_LAUNCH(max_tree_label_job_kernel, blocks,
+                                                                             MAX_TREE_BLOCK, 0u, job);
+                                                  }),
+                          label, error, ENGINE_ERROR_RESOURCE);
 }
 
 extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
@@ -215,8 +223,8 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
 
     for (unsigned int taken = 0u; (ok != 0) && (taken < request->level_count); taken += 1u)
     {
-        max_tree_ranges_kernel<<<spread, MAX_TREE_BLOCK>>>(device_residual, count, request->levels[taken],
-                                                           device_ranges);
+        PLATFORM_DEVICE_LAUNCH(max_tree_ranges_kernel, spread, MAX_TREE_BLOCK, 0u, device_residual, count,
+                               request->levels[taken], device_ranges);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_ranges, error);
         ok = ok && max_tree_label(device_ranges, device_bound, 1u, depth, height, width, device_across_every,
                                   device_moved, error);
@@ -224,8 +232,8 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
                                   device_moved, error);
         if (ok != 0)
         {
-            max_tree_differ_kernel<<<spread, MAX_TREE_BLOCK>>>(device_across_every, device_across_chosen, count,
-                                                               &device_differ[taken]);
+            PLATFORM_DEVICE_LAUNCH(max_tree_differ_kernel, spread, MAX_TREE_BLOCK, 0u, device_across_every,
+                                   device_across_chosen, count, &device_differ[taken]);
             ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), &device_differ[taken], error);
         }
     }

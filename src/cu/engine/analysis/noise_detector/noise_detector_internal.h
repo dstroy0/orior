@@ -353,6 +353,7 @@ static_assert((NOISE_STRUCTURE_CELLS * sizeof(unsigned long long)) <= 49152u,
 // A 128 bit sum stored at `cell[0]` (its low word) and `cell[1]` (its high word) gains `high 2^64 + low`. The call
 // reads the carry of the low word from the value that the atomic add found there. It counts each carry once, whatever
 // the order.
+#if defined(__CUDACC__)
 __device__ static inline void noise_wide_atomic_add(unsigned long long *cell, unsigned long long low,
                                                     unsigned long long high)
 {
@@ -363,6 +364,7 @@ __device__ static inline void noise_wide_atomic_add(unsigned long long *cell, un
         atomicAdd(&cell[1], carried);
     }
 }
+#endif
 
 void noise_exact_words(OriorExactInteger *value, const unsigned long long *words);
 

@@ -4,6 +4,7 @@
 #ifndef CHAITIN_OMEGA_INTERNAL_H
 #define CHAITIN_OMEGA_INTERNAL_H
 
+#include "../../../../../../includes/platform/platform_device.h"
 #include "chaitin_omega_declarations.h"
 
 // the engine's index is 32 bits. Every token a round reads must sit below this in the pool
@@ -94,47 +95,44 @@ int omega_program_load(OmegaProgram *program, EngineError *error);
 
 void omega_program_free(OmegaProgram *program);
 
-__global__ void omega_pool_survey(OmegaTerm *terms, unsigned long long live, const OmegaToken *tokens,
-                                  unsigned char *frames, unsigned long long *out_sizes, OmegaRoundTotals *totals);
+PLATFORM_DEVICE_KERNEL(omega_pool_survey, OmegaTerm *terms, unsigned long long live, const OmegaToken *tokens,
+                       unsigned char *frames, unsigned long long *out_sizes, OmegaRoundTotals *totals);
 
-__global__ void omega_pool_pack(const OmegaToken *tokens, unsigned long long count, OmegaRoundWidths widths,
-                                unsigned int *packed);
+PLATFORM_DEVICE_KERNEL(omega_pool_pack, const OmegaToken *tokens, unsigned long long count, OmegaRoundWidths widths,
+                       unsigned int *packed);
 
-__global__ void omega_pool_place(const OmegaTerm *terms, unsigned long long live, const OmegaToken *tokens,
-                                 const unsigned long long *out_bases, unsigned char *frames,
-                                 unsigned char *inner_frames, OmegaRoundWidths widths, unsigned int *plans,
-                                 unsigned int *index);
+PLATFORM_DEVICE_KERNEL(omega_pool_place, const OmegaTerm *terms, unsigned long long live, const OmegaToken *tokens,
+                       const unsigned long long *out_bases, unsigned char *frames, unsigned char *inner_frames,
+                       OmegaRoundWidths widths, unsigned int *plans, unsigned int *index);
 
-__global__ void omega_pool_unpack(const unsigned int *out, unsigned long long lanes, unsigned int out_limbs,
-                                  unsigned int offset, unsigned int bits, OmegaToken *reducts,
-                                  OmegaRoundTotals *totals);
+PLATFORM_DEVICE_KERNEL(omega_pool_unpack, const unsigned int *out, unsigned long long lanes, unsigned int out_limbs,
+                       unsigned int offset, unsigned int bits, OmegaToken *reducts, OmegaRoundTotals *totals);
 
-__global__ void omega_pool_watch(OmegaTerm *terms, unsigned long long live, const OmegaToken *reducts,
-                                 const unsigned long long *out_bases, const OmegaToken *stored,
-                                 const unsigned long long *stored_ends, unsigned long long *ends);
+PLATFORM_DEVICE_KERNEL(omega_pool_watch, OmegaTerm *terms, unsigned long long live, const OmegaToken *reducts,
+                       const unsigned long long *out_bases, const OmegaToken *stored,
+                       const unsigned long long *stored_ends, unsigned long long *ends);
 
-__global__ void omega_pool_settled(const OmegaTerm *terms, unsigned long long live, OmegaSettled *settled,
-                                   OmegaRoundTotals *totals);
+PLATFORM_DEVICE_KERNEL(omega_pool_settled, const OmegaTerm *terms, unsigned long long live, OmegaSettled *settled,
+                       OmegaRoundTotals *totals);
 
-__global__ void omega_pool_retained_sizes(const OmegaTerm *terms, unsigned long long live, unsigned long long *places,
-                                          unsigned long long *token_sizes, unsigned long long *stored_sizes,
-                                          unsigned long long *end_sizes);
+PLATFORM_DEVICE_KERNEL(omega_pool_retained_sizes, const OmegaTerm *terms, unsigned long long live,
+                       unsigned long long *places, unsigned long long *token_sizes, unsigned long long *stored_sizes,
+                       unsigned long long *end_sizes);
 
-__global__ void omega_pool_retain(const OmegaTerm *terms, unsigned long long live, const OmegaToken *reducts,
-                                  const OmegaToken *stored, const unsigned long long *stored_ends,
-                                  const unsigned long long *places, const unsigned long long *token_bases,
-                                  const unsigned long long *stored_bases, const unsigned long long *end_bases,
-                                  OmegaTerm *retained, OmegaToken *retained_tokens, OmegaToken *retained_stored,
-                                  unsigned long long *retained_ends);
+PLATFORM_DEVICE_KERNEL(omega_pool_retain, const OmegaTerm *terms, unsigned long long live, const OmegaToken *reducts,
+                       const OmegaToken *stored, const unsigned long long *stored_ends,
+                       const unsigned long long *places, const unsigned long long *token_bases,
+                       const unsigned long long *stored_bases, const unsigned long long *end_bases, OmegaTerm *retained,
+                       OmegaToken *retained_tokens, OmegaToken *retained_stored, unsigned long long *retained_ends);
 
-__global__ void omega_pool_insert_sizes(const unsigned long long *counts, unsigned int length, unsigned long long from,
-                                        unsigned long long count, unsigned long long *sizes);
+PLATFORM_DEVICE_KERNEL(omega_pool_insert_sizes, const unsigned long long *counts, unsigned int length,
+                       unsigned long long from, unsigned long long count, unsigned long long *sizes);
 
-__global__ void omega_pool_insert(const unsigned long long *counts, unsigned int length, unsigned int job,
-                                  unsigned long long from, unsigned long long count, const unsigned long long *offsets,
-                                  unsigned long long live, unsigned long long token_end, unsigned long long stored_end,
-                                  unsigned long long ends_end, OmegaTerm *terms, OmegaToken *tokens, OmegaToken *stored,
-                                  unsigned long long *stored_ends);
+PLATFORM_DEVICE_KERNEL(omega_pool_insert, const unsigned long long *counts, unsigned int length, unsigned int job,
+                       unsigned long long from, unsigned long long count, const unsigned long long *offsets,
+                       unsigned long long live, unsigned long long token_end, unsigned long long stored_end,
+                       unsigned long long ends_end, OmegaTerm *terms, OmegaToken *tokens, OmegaToken *stored,
+                       unsigned long long *stored_ends);
 
 typedef struct
 {

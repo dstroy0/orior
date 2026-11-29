@@ -46,9 +46,8 @@ for WIDTH in ${EXACT_TEST_WIDTHS:-"-DORIOR_EXACT_LIMBS=128u" "-DORIOR_EXACT_LIMB
     exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" > "$OUT/build_$NAME.log" 2>&1 &&
         INTEGER_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}") &&
         exact_types_device_platform_link >> "$OUT/build_$NAME.log" 2>&1 &&
-        nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true -std=c++20 -O2 "${GENCODE[@]}" "$WIDTH" "$@" \
-            "${EXACT_TYPES_FLAGS[@]}" -o "$BINARY" "$TEST/exact_transform_test.cu" "${INTEGER_OBJECTS[@]}" \
-            "${PLATFORM_LINK[@]}" >> "$OUT/build_$NAME.log" 2>&1
+        EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}")
+        exact_types_split_link "$BINARY" "$WIDTH" "$@" "$TEST/exact_transform_test.cu" "${INTEGER_OBJECTS[@]}" "${PLATFORM_LINK[@]}" >> "$OUT/build_$NAME.log" 2>&1
     [ -f "$BINARY" ] || { echo "  build failed at $WIDTH:"; cat "$OUT/build_$NAME.log"; exit 1; }
     "$BINARY"
     RESULT=$?

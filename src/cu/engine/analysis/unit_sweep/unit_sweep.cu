@@ -33,8 +33,9 @@ struct UnitSweepExtent
     unsigned long long voxels;
 };
 
-__global__ static void unit_sweep_load_kernel(const unsigned short *volume, unsigned long long voxels,
-                                              unsigned int limbs, unsigned int *planes)
+PLATFORM_DEVICE_KERNEL(unit_sweep_load_kernel, const unsigned short *volume, unsigned long long voxels,
+                       unsigned int limbs, unsigned int *planes)
+#if defined(__CUDACC__)
 {
     const unsigned long long voxel = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -47,10 +48,12 @@ __global__ static void unit_sweep_load_kernel(const unsigned short *volume, unsi
         planes[((unsigned long long)limb * voxels) + voxel] = 0u;
     }
 }
+#endif
 
-__global__ static void unit_sweep_planes_load_kernel(const unsigned int *input, unsigned int input_limbs,
-                                                     unsigned int top_mask, unsigned long long voxels,
-                                                     unsigned int limbs, unsigned int *planes, unsigned int *over_width)
+PLATFORM_DEVICE_KERNEL(unit_sweep_planes_load_kernel, const unsigned int *input, unsigned int input_limbs,
+                       unsigned int top_mask, unsigned long long voxels, unsigned int limbs, unsigned int *planes,
+                       unsigned int *over_width)
+#if defined(__CUDACC__)
 {
     const unsigned long long voxel = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -67,10 +70,11 @@ __global__ static void unit_sweep_planes_load_kernel(const unsigned int *input, 
         atomicOr(over_width, 1u);
     }
 }
+#endif
 
-__global__ static void unit_sweep_widen_kernel(const unsigned int *narrow_planes, unsigned int narrow_limbs,
-                                               unsigned long long voxels, unsigned int wide_limbs,
-                                               unsigned int *wide_planes)
+PLATFORM_DEVICE_KERNEL(unit_sweep_widen_kernel, const unsigned int *narrow_planes, unsigned int narrow_limbs,
+                       unsigned long long voxels, unsigned int wide_limbs, unsigned int *wide_planes)
+#if defined(__CUDACC__)
 {
     const unsigned long long voxel = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -83,6 +87,7 @@ __global__ static void unit_sweep_widen_kernel(const unsigned int *narrow_planes
             (limb < narrow_limbs) ? narrow_planes[((unsigned long long)limb * voxels) + voxel] : 0u;
     }
 }
+#endif
 
 // `steps` unit pairs [1, 2, 1] along the axis. Each reads the neighbors of the voxel, with the edge voxel in place past
 // either end. Then, with `half` set, the one unit step [1, 1] that an odd order leaves. It reads the voxel and the one
@@ -91,9 +96,9 @@ __global__ static void unit_sweep_widen_kernel(const unsigned int *narrow_planes
 // That is the window of the key reflected at the edges. A pair keeps the reflection of the line about the half voxel
 // before its start. The step after all pairs starts where the window of the key of the whole order starts,
 // floor((order + 1) / 2) before the voxel.
-__global__ static void unit_sweep_axis_kernel(unsigned int *planes, UnitSweepExtent extent, unsigned int axis,
-                                              unsigned int limbs, unsigned int steps, unsigned int half,
-                                              unsigned int bits)
+PLATFORM_DEVICE_KERNEL(unit_sweep_axis_kernel, unsigned int *planes, UnitSweepExtent extent, unsigned int axis,
+                       unsigned int limbs, unsigned int steps, unsigned int half, unsigned int bits)
+#if defined(__CUDACC__)
 {
     extern __shared__ unsigned int shared_line[];
     const unsigned int length = extent.extent[axis];
@@ -176,9 +181,11 @@ __global__ static void unit_sweep_axis_kernel(unsigned int *planes, UnitSweepExt
         }
     }
 }
+#endif
 
 // a position along a line of `length`, reflected at its edges about the half voxel past each end, as the key's fold
 // table reflects it
+#if defined(__CUDACC__)
 __device__ static unsigned int unit_sweep_reflect(long long position, long long length)
 {
     const long long period = 2LL * length;
@@ -188,13 +195,15 @@ __device__ static unsigned int unit_sweep_reflect(long long position, long long 
     // folded lies in [0, length), and length is an extent of 32 bits
     return (unsigned int)folded;
 }
+#endif
 
 // the comb's centered part along the axis: `taps` ones, `spacing` voxels apart, centered on the voxel, each reading the
 // line reflected at its edges. An odd comb of n is n ones a voxel apart. An even comb of n is n / 2 ones two voxels
 // apart, and the one unit step [1, 1] it leaves runs with the halves. `growth` is the bits the sum adds.
-__global__ static void unit_sweep_comb_kernel(unsigned int *planes, UnitSweepExtent extent, unsigned int axis,
-                                              unsigned int limbs, unsigned int taps, unsigned int spacing,
-                                              unsigned int bits, unsigned int growth)
+PLATFORM_DEVICE_KERNEL(unit_sweep_comb_kernel, unsigned int *planes, UnitSweepExtent extent, unsigned int axis,
+                       unsigned int limbs, unsigned int taps, unsigned int spacing, unsigned int bits,
+                       unsigned int growth)
+#if defined(__CUDACC__)
 {
     extern __shared__ unsigned int shared_line[];
     const unsigned int length = extent.extent[axis];
@@ -254,14 +263,15 @@ __global__ static void unit_sweep_comb_kernel(unsigned int *planes, UnitSweepExt
         }
     }
 }
+#endif
 
 // `pairs` pairs [1, 2, 1] along the axis whose taps are `spacing` voxels apart. Each reads the line reflected at its
 // edges. A pair is symmetric about the voxel, and keeps the reflection of the line about the half voxel past each end.
 // The pairs, the unit pairs and the centered part of the comb thus run in any order and still give the window of the
 // key.
-__global__ static void unit_sweep_spaced_kernel(unsigned int *planes, UnitSweepExtent extent, unsigned int axis,
-                                                unsigned int limbs, unsigned int pairs, unsigned int spacing,
-                                                unsigned int bits)
+PLATFORM_DEVICE_KERNEL(unit_sweep_spaced_kernel, unsigned int *planes, UnitSweepExtent extent, unsigned int axis,
+                       unsigned int limbs, unsigned int pairs, unsigned int spacing, unsigned int bits)
+#if defined(__CUDACC__)
 {
     extern __shared__ unsigned int shared_line[];
     const unsigned int length = extent.extent[axis];
@@ -322,11 +332,12 @@ __global__ static void unit_sweep_spaced_kernel(unsigned int *planes, UnitSweepE
         }
     }
 }
+#endif
 
-__global__ static void unit_sweep_residual_kernel(const unsigned int *narrow_planes, unsigned int narrow_limbs,
-                                                  const unsigned int *wide_planes, unsigned int wide_limbs,
-                                                  unsigned long long voxels, unsigned int gain, unsigned int limbs,
-                                                  unsigned int *residual_lanes)
+PLATFORM_DEVICE_KERNEL(unit_sweep_residual_kernel, const unsigned int *narrow_planes, unsigned int narrow_limbs,
+                       const unsigned int *wide_planes, unsigned int wide_limbs, unsigned long long voxels,
+                       unsigned int gain, unsigned int limbs, unsigned int *residual_lanes)
+#if defined(__CUDACC__)
 {
     const unsigned long long voxel = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -359,10 +370,11 @@ __global__ static void unit_sweep_residual_kernel(const unsigned int *narrow_pla
         borrow = (difference < (1ULL << 32u)) ? 1ULL : 0ULL;
     }
 }
+#endif
 
-__global__ static void unit_sweep_compare_kernel(const unsigned int *left, const unsigned int *right,
-                                                 unsigned long long lanes, unsigned int limbs,
-                                                 unsigned long long *disagreements)
+PLATFORM_DEVICE_KERNEL(unit_sweep_compare_kernel, const unsigned int *left, const unsigned int *right,
+                       unsigned long long lanes, unsigned int limbs, unsigned long long *disagreements)
+#if defined(__CUDACC__)
 {
     const unsigned long long lane = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (lane >= lanes)
@@ -379,6 +391,7 @@ __global__ static void unit_sweep_compare_kernel(const unsigned int *left, const
         atomicAdd(disagreements, 1ULL);
     }
 }
+#endif
 
 // A temporary cell of `words` words of the pool of the device, every word 0, kept in `cells` for its give back at the
 // end of the call. 1, or 0 with the error set where the pool cannot meet it
@@ -439,8 +452,8 @@ static int unit_sweep_combs(unsigned int *planes, const UnitSweepExtent *extent,
         if (ok != 0)
         {
             // The check above holds lines at or below 2^31 - 1. It narrows to the unsigned int grid size exactly
-            unit_sweep_comb_kernel<<<(unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes>>>(
-                planes, *extent, axis, limbs, taps, spacing, input_bits, growth);
+            PLATFORM_DEVICE_LAUNCH(unit_sweep_comb_kernel, (unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes,
+                                   planes, *extent, axis, limbs, taps, spacing, input_bits, growth);
             ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), planes, error);
         }
     }
@@ -473,8 +486,8 @@ static int unit_sweep_axes(unsigned int *planes, const UnitSweepExtent *extent, 
         if (ok != 0)
         {
             // The check above holds lines at or below 2^31 - 1. It narrows to the unsigned int grid size exactly
-            unit_sweep_axis_kernel<<<(unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes>>>(
-                planes, *extent, axis, limbs, steps, half, input_bits);
+            PLATFORM_DEVICE_LAUNCH(unit_sweep_axis_kernel, (unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes,
+                                   planes, *extent, axis, limbs, steps, half, input_bits);
             ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), planes, error);
         }
     }
@@ -507,8 +520,8 @@ static int unit_sweep_spaced(unsigned int *planes, const UnitSweepExtent *extent
             if (ok != 0)
             {
                 // The check above holds lines at or below 2^31 - 1. It narrows to the unsigned int grid size exactly
-                unit_sweep_spaced_kernel<<<(unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes>>>(
-                    planes, *extent, axis, limbs, pairs, 1u << spacing, input_bits);
+                PLATFORM_DEVICE_LAUNCH(unit_sweep_spaced_kernel, (unsigned int)lines, UNIT_SWEEP_THREADS, shared_bytes,
+                                       planes, *extent, axis, limbs, pairs, 1u << spacing, input_bits);
                 ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), planes, error);
             }
         }
@@ -528,9 +541,8 @@ static int unit_sweep_planes_load(const UnitSweepRequest *request, const UnitSwe
     int ok = unit_sweep_room(cells, 1ULL, &device_over_width, error);
     if (ok != 0)
     {
-        unit_sweep_planes_load_kernel<<<blocks, UNIT_SWEEP_THREADS>>>(request->device_planes, input_limbs, top_mask,
-                                                                      extent->voxels, narrow_limbs, narrow_planes,
-                                                                      device_over_width);
+        PLATFORM_DEVICE_LAUNCH(unit_sweep_planes_load_kernel, blocks, UNIT_SWEEP_THREADS, 0u, request->device_planes,
+                               input_limbs, top_mask, extent->voxels, narrow_limbs, narrow_planes, device_over_width);
         ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), narrow_planes, error);
     }
     ok = ok && UNIT_SWEEP_CHECK(tessera_job_crossed_out(&over_width, device_over_width, sizeof(unsigned int)),
@@ -657,8 +669,8 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
              unit_sweep_room(&cells, extent.voxels * wide_limbs, &wide_planes, error);
     if ((ok != 0) && (planes_given == 0))
     {
-        unit_sweep_load_kernel<<<blocks, UNIT_SWEEP_THREADS>>>(request->device_volume, extent.voxels, narrow_limbs,
-                                                               narrow_planes);
+        PLATFORM_DEVICE_LAUNCH(unit_sweep_load_kernel, blocks, UNIT_SWEEP_THREADS, 0u, request->device_volume,
+                               extent.voxels, narrow_limbs, narrow_planes);
         ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), narrow_planes, error);
     }
     ok = ok && ((planes_given == 0) ||
@@ -675,8 +687,8 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
     ok = ok && unit_sweep_combs(narrow_planes, &extent, narrow_limbs, request->comb, paired_bits, error);
     if (ok != 0)
     {
-        unit_sweep_widen_kernel<<<blocks, UNIT_SWEEP_THREADS>>>(narrow_planes, narrow_limbs, extent.voxels, wide_limbs,
-                                                                wide_planes);
+        PLATFORM_DEVICE_LAUNCH(unit_sweep_widen_kernel, blocks, UNIT_SWEEP_THREADS, 0u, narrow_planes, narrow_limbs,
+                               extent.voxels, wide_limbs, wide_planes);
         ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), wide_planes, error);
     }
     ok = ok && unit_sweep_axes(wide_planes, &extent, wide_limbs, background_pairs, narrow_bits, 0, error);
@@ -692,9 +704,8 @@ extern "C" long unit_sweep_residual(const UnitSweepRequest *request)
          unit_sweep_axes(wide_planes, &extent, wide_limbs, halves, narrow_bits + gain, 1, error);
     if (ok != 0)
     {
-        unit_sweep_residual_kernel<<<blocks, UNIT_SWEEP_THREADS>>>(narrow_planes, narrow_limbs, wide_planes, wide_limbs,
-                                                                   extent.voxels, gain, request->limbs,
-                                                                   request->device_out);
+        PLATFORM_DEVICE_LAUNCH(unit_sweep_residual_kernel, blocks, UNIT_SWEEP_THREADS, 0u, narrow_planes, narrow_limbs,
+                               wide_planes, wide_limbs, extent.voxels, gain, request->limbs, request->device_out);
         ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), request->device_out, error);
     }
     tessera_job_cells_given(&cells);
@@ -723,9 +734,10 @@ extern "C" long unit_sweep_lanes_compare(const UnitSweepComparison *comparison)
     if ((ok != 0) && (comparison->lanes != 0ULL))
     {
         // the lanes are voxels, bounded below 2^32 by the caller: the block count fits unsigned int
-        unit_sweep_compare_kernel<<<(unsigned int)((comparison->lanes + UNIT_SWEEP_THREADS - 1u) / UNIT_SWEEP_THREADS),
-                                    UNIT_SWEEP_THREADS>>>(comparison->device_left, comparison->device_right,
-                                                          comparison->lanes, comparison->limbs, device_disagreements);
+        PLATFORM_DEVICE_LAUNCH(unit_sweep_compare_kernel,
+                               (unsigned int)((comparison->lanes + UNIT_SWEEP_THREADS - 1u) / UNIT_SWEEP_THREADS),
+                               UNIT_SWEEP_THREADS, 0u, comparison->device_left, comparison->device_right,
+                               comparison->lanes, comparison->limbs, device_disagreements);
         ok = UNIT_SWEEP_STATUS_CHECK(!platform_device_waited(), device_disagreements, error);
     }
     ok = ok && UNIT_SWEEP_CHECK(

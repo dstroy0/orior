@@ -31,8 +31,9 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
             &overlap->thresholds[frame], error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
-            max_tree_overlap_threshold_kernel<<<(top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
-                resident->frame_values[place], top, value, &overlap->thresholds[frame]);
+            PLATFORM_DEVICE_LAUNCH(max_tree_overlap_threshold_kernel, (top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK,
+                                   MAX_TREE_BLOCK, 0u, resident->frame_values[place], top, value,
+                                   &overlap->thresholds[frame]);
             ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), &overlap->thresholds[frame], error);
         }
     }
@@ -42,9 +43,9 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
                              overlap->tallies, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int frame = 0u; (ok != 0) && (frame < 2u); frame += 1u)
     {
-        max_tree_cc_start_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->frame_code[overlap->frame_place[frame]], count,
-                                                             thresholds[frame], overlap->ranges[frame],
-                                                             overlap->label[frame]);
+        PLATFORM_DEVICE_LAUNCH(max_tree_cc_start_kernel, spread, MAX_TREE_BLOCK, 0u,
+                               resident->frame_code[overlap->frame_place[frame]], count, thresholds[frame],
+                               overlap->ranges[frame], overlap->label[frame]);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->label[frame], error) &&
              max_tree_cc(overlap->ranges[frame], overlap->depth, overlap->height, overlap->width, overlap->label[frame],
                          overlap->moved, error) &&
@@ -54,16 +55,17 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
                  overlap->partners[frame], error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
-            max_tree_roots_kernel<<<spread, MAX_TREE_BLOCK>>>(overlap->ranges[frame], overlap->label[frame], count,
-                                                              &overlap->tallies[frame]);
+            PLATFORM_DEVICE_LAUNCH(max_tree_roots_kernel, spread, MAX_TREE_BLOCK, 0u, overlap->ranges[frame],
+                                   overlap->label[frame], count, &overlap->tallies[frame]);
             ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), &overlap->tallies[frame], error);
         }
     }
     if (ok != 0)
     {
-        max_tree_overlap_pairs_kernel<<<spread, MAX_TREE_BLOCK>>>(
-            overlap->ranges[0], overlap->label[0], overlap->ranges[1], overlap->label[1], overlap->depth,
-            overlap->height, overlap->width, overlap->lag[0], overlap->lag[1], overlap->lag[2], overlap->pairs[1]);
+        PLATFORM_DEVICE_LAUNCH(max_tree_overlap_pairs_kernel, spread, MAX_TREE_BLOCK, 0u, overlap->ranges[0],
+                               overlap->label[0], overlap->ranges[1], overlap->label[1], overlap->depth,
+                               overlap->height, overlap->width, overlap->lag[0], overlap->lag[1], overlap->lag[2],
+                               overlap->pairs[1]);
         // the sort ends at pairs[1], through pairs[0]
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->pairs[1], error) &&
              MAX_TREE_STATUS_CHECK(!platform_device_keys_sorted_u64(overlap->pairs[1], overlap->pairs[0], count),
@@ -71,38 +73,39 @@ static int max_tree_overlap_step(MaxTreeOverlap *overlap, unsigned int origin, u
     }
     if (ok != 0)
     {
-        max_tree_overlap_partners_kernel<<<spread, MAX_TREE_BLOCK>>>(overlap->pairs[1], count, overlap->partners[0],
-                                                                     overlap->partners[1]);
+        PLATFORM_DEVICE_LAUNCH(max_tree_overlap_partners_kernel, spread, MAX_TREE_BLOCK, 0u, overlap->pairs[1], count,
+                               overlap->partners[0], overlap->partners[1]);
         for (unsigned int frame = 0u; frame < 2u; frame += 1u)
         {
-            max_tree_overlap_one_kernel<<<spread, MAX_TREE_BLOCK>>>(overlap->ranges[frame], overlap->label[frame],
-                                                                    overlap->partners[frame], count,
-                                                                    &overlap->tallies[2u + frame]);
+            PLATFORM_DEVICE_LAUNCH(max_tree_overlap_one_kernel, spread, MAX_TREE_BLOCK, 0u, overlap->ranges[frame],
+                                   overlap->label[frame], overlap->partners[frame], count,
+                                   &overlap->tallies[2u + frame]);
         }
-        max_tree_overlap_backs_kernel<<<spread, MAX_TREE_BLOCK>>>(
-            overlap->pairs[1], count, overlap->partners[0], overlap->partners[1], overlap->backs[0], overlap->backs[1]);
+        PLATFORM_DEVICE_LAUNCH(max_tree_overlap_backs_kernel, spread, MAX_TREE_BLOCK, 0u, overlap->pairs[1], count,
+                               overlap->partners[0], overlap->partners[1], overlap->backs[0], overlap->backs[1]);
         for (unsigned int frame = 0u; frame < 2u; frame += 1u)
         {
-            max_tree_overlap_census_kernel<<<spread, MAX_TREE_BLOCK>>>(overlap->ranges[frame], overlap->label[frame],
-                                                                       overlap->partners[frame], overlap->backs[frame],
-                                                                       count, &overlap->tallies[4u + (3u * frame)]);
+            PLATFORM_DEVICE_LAUNCH(max_tree_overlap_census_kernel, spread, MAX_TREE_BLOCK, 0u, overlap->ranges[frame],
+                                   overlap->label[frame], overlap->partners[frame], overlap->backs[frame], count,
+                                   &overlap->tallies[4u + (3u * frame)]);
         }
         for (unsigned int frame = 0u; frame < 2u; frame += 1u)
         {
             if (overlap->probe_counts[frame] != 0u)
             {
-                max_tree_overlap_probe_kernel<<<(overlap->probe_counts[frame] + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK,
-                                                MAX_TREE_BLOCK>>>(
-                    overlap->probe_voxels[frame], overlap->probe_counts[frame], overlap->ranges[frame],
-                    overlap->label[frame], overlap->partners[frame], overlap->backs[frame], overlap->probes[frame]);
+                PLATFORM_DEVICE_LAUNCH(max_tree_overlap_probe_kernel,
+                                       (overlap->probe_counts[frame] + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK,
+                                       MAX_TREE_BLOCK, 0u, overlap->probe_voxels[frame], overlap->probe_counts[frame],
+                                       overlap->ranges[frame], overlap->label[frame], overlap->partners[frame],
+                                       overlap->backs[frame], overlap->probes[frame]);
             }
         }
         if (overlap->link_count != 0u)
         {
-            max_tree_overlap_link_kernel<<<(overlap->link_count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK,
-                                           MAX_TREE_BLOCK>>>(overlap->probe_links, overlap->link_count,
-                                                             overlap->probes[0], overlap->probes[1], overlap->pairs[1],
-                                                             count, overlap->links_present);
+            PLATFORM_DEVICE_LAUNCH(max_tree_overlap_link_kernel,
+                                   (overlap->link_count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK, 0u,
+                                   overlap->probe_links, overlap->link_count, overlap->probes[0], overlap->probes[1],
+                                   overlap->pairs[1], count, overlap->links_present);
         }
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), overlap->tallies, error);
     }

@@ -39,8 +39,8 @@ rm -f "$BINARY"
 # the test is a program of the platform, and links MMgr's line with the platform (exact_types_platform_link)
 source "$TOP/../includes/exact_types/exact_types.sh"
 exact_types_device_platform_link || exit 1
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true -std=c++20 -O2 -DOUTPUT_TEST_FAULTS "${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$BINARY" \
-    "$TEST/output_test.cu" "$OUTPUT/output_graph.cu" "${PLATFORM_LINK[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=(-DOUTPUT_TEST_FAULTS "${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
+exact_types_split_link "$BINARY" "$TEST/output_test.cu" "$OUTPUT/output_graph.cu" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 if [ "${BUILD_ONLY:-0}" = "1" ]; then
     echo "  built $BINARY"

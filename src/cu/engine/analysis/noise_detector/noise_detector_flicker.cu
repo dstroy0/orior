@@ -6,6 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
 
+#if defined(__CUDACC__)
 __device__ static void noise_flicker_flush(unsigned long long *cells, unsigned int lag, unsigned int level_bin,
                                            unsigned long long run[NOISE_FLICKER_SUMS])
 {
@@ -19,12 +20,13 @@ __device__ static void noise_flicker_flush(unsigned long long *cells, unsigned i
         run[sum] = 0ULL;
     }
 }
+#endif
 
 // One thread a voxel. Consecutive pairs of a voxel mostly fall in one level bin. A pair adds to the thread's run
 // and the run goes to the block's sums only when the bin changes.
-__global__ static void noise_flicker_kernel(const unsigned short *lanes, unsigned long long frames,
-                                            unsigned long long voxels, unsigned long long width,
-                                            unsigned long long *sums)
+PLATFORM_DEVICE_KERNEL(noise_flicker_kernel, const unsigned short *lanes, unsigned long long frames,
+                       unsigned long long voxels, unsigned long long width, unsigned long long *sums)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long cells[NOISE_FLICKER_CELLS];
     for (unsigned int entry = threadIdx.x; entry < NOISE_FLICKER_CELLS; entry += blockDim.x)
@@ -82,6 +84,7 @@ __global__ static void noise_flicker_kernel(const unsigned short *lanes, unsigne
         }
     }
 }
+#endif
 
 long noise_flicker_sample(const unsigned short *volume, const unsigned long long extent[4],
                           unsigned long long sums[NOISE_FLICKER_CELLS], EngineError *error)
@@ -107,7 +110,8 @@ long noise_flicker_sample(const unsigned short *volume, const unsigned long long
     {
         const unsigned long long needed = (voxels + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
-        noise_flicker_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, voxels, width, device_sums);
+        PLATFORM_DEVICE_LAUNCH(noise_flicker_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, frames, voxels,
+                               width, device_sums);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, sum_bytes), sums, error,
                                   ENGINE_ERROR_RESOURCE);

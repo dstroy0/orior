@@ -4,6 +4,7 @@
 #ifndef MAX_TREE_DEVICE_INTERNAL_H
 #define MAX_TREE_DEVICE_INTERNAL_H
 
+#include "../../../../../includes/platform/platform_device.h"
 #include "../../runtime/daemon/tessera_job.h"
 #include "../../runtime/device_pool/device_pool.h"
 #include "max_tree.h"
@@ -33,6 +34,7 @@
                        (const void *)(evacaddr_), (error_))
 
 // a residual lane above zero, the lanes `limb_count` limbs apart
+#if defined(__CUDACC__)
 __device__ static inline unsigned int max_tree_selected(const unsigned int *residual, unsigned int voxel,
                                                         unsigned int limb_count = ENGINE_RESIDUAL_LIMBS)
 {
@@ -88,12 +90,15 @@ __device__ static inline unsigned int max_tree_leads(const unsigned int *residua
     }
     return ties;
 }
+#endif
 
 // one voxel of a jump, which halves its path to its root, and one voxel of a flatten, which points it at its root. Both
 // contractions run them
+#if defined(__CUDACC__)
 __device__ void max_tree_jump_voxel(unsigned int *belongs, unsigned int voxel);
 
 __device__ void max_tree_flatten_voxel(unsigned int *belongs, unsigned int voxel);
+#endif
 
 // The contraction over the residual, as one cooperative launch that decides on the device when its rounds end.
 // `moved` is three words of the device: the mark of a round, a spare word, and the last tick that joined plus 1.
@@ -104,40 +109,38 @@ int max_tree_contract(const unsigned int *residual, unsigned int depth, unsigned
 
 #define MAX_TREE_CHUNK 256u
 
-__global__ void max_tree_iota_kernel(unsigned int voxels, unsigned int *order);
+PLATFORM_DEVICE_KERNEL(max_tree_iota_kernel, unsigned int voxels, unsigned int *order);
 
-__global__ void max_tree_code_gather_kernel(const unsigned int *residual, unsigned int stride,
-                                            const unsigned int *order, unsigned int voxels, unsigned int limb,
-                                            unsigned int *keys);
+PLATFORM_DEVICE_KERNEL(max_tree_code_gather_kernel, const unsigned int *residual, unsigned int stride,
+                       const unsigned int *order, unsigned int voxels, unsigned int limb, unsigned int *keys);
 
-__global__ void max_tree_code_flags_kernel(const unsigned int *residual, unsigned int stride, const unsigned int *order,
-                                           unsigned int voxels, unsigned int *flags);
+PLATFORM_DEVICE_KERNEL(max_tree_code_flags_kernel, const unsigned int *residual, unsigned int stride,
+                       const unsigned int *order, unsigned int voxels, unsigned int *flags);
 
-__global__ void max_tree_code_scatter_kernel(const unsigned int *residual, unsigned int stride,
-                                             const unsigned int *order, const unsigned int *ranks, unsigned int voxels,
-                                             unsigned int *code);
+PLATFORM_DEVICE_KERNEL(max_tree_code_scatter_kernel, const unsigned int *residual, unsigned int stride,
+                       const unsigned int *order, const unsigned int *ranks, unsigned int voxels, unsigned int *code);
 
 // the contraction over the codes, as max_tree_contract runs it over the residual
 int max_tree_code_contract(const unsigned int *code, unsigned int depth, unsigned int height, unsigned int width,
                            unsigned char *faces, unsigned int *belongs, unsigned long long *best, unsigned int *partner,
                            unsigned char *bound, unsigned int *moved, EngineError *error);
 
-__global__ void max_tree_faces_differ_kernel(const unsigned char *one, const unsigned char *other, unsigned int faces,
-                                             unsigned int *differ);
+PLATFORM_DEVICE_KERNEL(max_tree_faces_differ_kernel, const unsigned char *one, const unsigned char *other,
+                       unsigned int faces, unsigned int *differ);
 
-__global__ void max_tree_code_levels_kernel(const unsigned int *code, const unsigned char *bound, unsigned int depth,
-                                            unsigned int height, unsigned int width, int *change);
+PLATFORM_DEVICE_KERNEL(max_tree_code_levels_kernel, const unsigned int *code, const unsigned char *bound,
+                       unsigned int depth, unsigned int height, unsigned int width, int *change);
 
-__global__ void max_tree_reverse_kernel(const int *change, unsigned int top, int *reversed);
+PLATFORM_DEVICE_KERNEL(max_tree_reverse_kernel, const int *change, unsigned int top, int *reversed);
 
-__global__ void max_tree_level_pick_kernel(const int *counts, unsigned int top, const int *max, unsigned int *level);
+PLATFORM_DEVICE_KERNEL(max_tree_level_pick_kernel, const int *counts, unsigned int top, const int *max,
+                       unsigned int *level);
 
-__global__ void max_tree_cc_start_kernel(const unsigned int *code, unsigned int voxels, unsigned int level,
-                                         unsigned char *ranges, unsigned int *parent);
+PLATFORM_DEVICE_KERNEL(max_tree_cc_start_kernel, const unsigned int *code, unsigned int voxels, unsigned int level,
+                       unsigned char *ranges, unsigned int *parent);
 
-__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK)
-    max_tree_cc_job_kernel(const unsigned char *ranges, unsigned int depth, unsigned int height, unsigned int width,
-                           unsigned int *parent, unsigned int *moved);
+PLATFORM_DEVICE_JOB_KERNEL(MAX_TREE_BLOCK, max_tree_cc_job_kernel, const unsigned char *ranges, unsigned int depth,
+                           unsigned int height, unsigned int width, unsigned int *parent, unsigned int *moved);
 
 // The components of the range, each voxel in it pointed at the root of its component in `parent`. One cooperative
 // launch runs the rounds and decides on the device when they end. `moved` is one word of the device for the mark of a
@@ -145,28 +148,26 @@ __global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK)
 int max_tree_cc(const unsigned char *ranges, unsigned int depth, unsigned int height, unsigned int width,
                 unsigned int *parent, unsigned int *moved, EngineError *error);
 
-__global__ void max_tree_roots_kernel(const unsigned char *ranges, const unsigned int *label, unsigned int voxels,
-                                      unsigned int *roots);
+PLATFORM_DEVICE_KERNEL(max_tree_roots_kernel, const unsigned char *ranges, const unsigned int *label,
+                       unsigned int voxels, unsigned int *roots);
 
-__global__ void max_tree_peak_kernel(const unsigned int *code, const unsigned char *ranges, const unsigned int *label,
-                                     unsigned int voxels, unsigned long long *best);
+PLATFORM_DEVICE_KERNEL(max_tree_peak_kernel, const unsigned int *code, const unsigned char *ranges,
+                       const unsigned int *label, unsigned int voxels, unsigned long long *best);
 
-__global__ void max_tree_mark_kernel(const unsigned int *residual, unsigned int stride, const unsigned int *code,
-                                     const unsigned char *ranges, const unsigned int *label,
-                                     const unsigned long long *best, unsigned int voxels, unsigned int writing,
-                                     unsigned int *at_chunk, unsigned int *body_of, EngineBody *bodies);
+PLATFORM_DEVICE_KERNEL(max_tree_mark_kernel, const unsigned int *residual, unsigned int stride,
+                       const unsigned int *code, const unsigned char *ranges, const unsigned int *label,
+                       const unsigned long long *best, unsigned int voxels, unsigned int writing,
+                       unsigned int *at_chunk, unsigned int *body_of, EngineBody *bodies);
 
-__global__ void max_tree_object_census_kernel(const unsigned char *ranges, const unsigned int *label,
-                                              const unsigned long long *best, const unsigned int *body_of,
-                                              unsigned int depth, unsigned int height, unsigned int width,
-                                              EngineBody *bodies, unsigned int *labels);
+PLATFORM_DEVICE_KERNEL(max_tree_object_census_kernel, const unsigned char *ranges, const unsigned int *label,
+                       const unsigned long long *best, const unsigned int *body_of, unsigned int depth,
+                       unsigned int height, unsigned int width, EngineBody *bodies, unsigned int *labels);
 
-__global__ void max_tree_pack_kernel(const unsigned int *residual, unsigned int stride, unsigned int voxels,
-                                     unsigned int words, unsigned long long *packed);
+PLATFORM_DEVICE_KERNEL(max_tree_pack_kernel, const unsigned int *residual, unsigned int stride, unsigned int voxels,
+                       unsigned int words, unsigned long long *packed);
 
-__global__ void max_tree_code_values_kernel(const unsigned int *residual, const unsigned int *order,
-                                            const unsigned int *flags, const unsigned int *code, unsigned int voxels,
-                                            unsigned int *values);
+PLATFORM_DEVICE_KERNEL(max_tree_code_values_kernel, const unsigned int *residual, const unsigned int *order,
+                       const unsigned int *flags, const unsigned int *code, unsigned int voxels, unsigned int *values);
 
 struct MaxTreeResident
 {
@@ -252,37 +253,35 @@ typedef struct
 
 #define MAX_TREE_OVERLAP_TALLIES 10u
 
-__global__ void max_tree_overlap_threshold_kernel(const unsigned int *values, unsigned int top,
-                                                  const unsigned int *value, unsigned int *threshold);
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_threshold_kernel, const unsigned int *values, unsigned int top,
+                       const unsigned int *value, unsigned int *threshold);
 
-__global__ void max_tree_overlap_pairs_kernel(const unsigned char *earlier_ranges, const unsigned int *earlier_label,
-                                              const unsigned char *later_ranges, const unsigned int *later_label,
-                                              unsigned int depth, unsigned int height, unsigned int width, int lag_z,
-                                              int lag_y, int lag_x, unsigned long long *pairs);
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_pairs_kernel, const unsigned char *earlier_ranges,
+                       const unsigned int *earlier_label, const unsigned char *later_ranges,
+                       const unsigned int *later_label, unsigned int depth, unsigned int height, unsigned int width,
+                       int lag_z, int lag_y, int lag_x, unsigned long long *pairs);
 
-__global__ void max_tree_overlap_partners_kernel(const unsigned long long *sorted, unsigned int count,
-                                                 unsigned int *earlier_partners, unsigned int *later_partners);
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_partners_kernel, const unsigned long long *sorted, unsigned int count,
+                       unsigned int *earlier_partners, unsigned int *later_partners);
 
-__global__ void max_tree_overlap_one_kernel(const unsigned char *ranges, const unsigned int *label,
-                                            const unsigned int *partners, unsigned int voxels, unsigned int *ones);
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_one_kernel, const unsigned char *ranges, const unsigned int *label,
+                       const unsigned int *partners, unsigned int voxels, unsigned int *ones);
 
-__global__ void max_tree_overlap_backs_kernel(const unsigned long long *sorted, unsigned int count,
-                                              const unsigned int *earlier_partners, const unsigned int *later_partners,
-                                              unsigned int *earlier_backs, unsigned int *later_backs);
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_backs_kernel, const unsigned long long *sorted, unsigned int count,
+                       const unsigned int *earlier_partners, const unsigned int *later_partners,
+                       unsigned int *earlier_backs, unsigned int *later_backs);
 
-__global__ void max_tree_overlap_census_kernel(const unsigned char *ranges, const unsigned int *label,
-                                               const unsigned int *partners, const unsigned int *backs,
-                                               unsigned int voxels, unsigned int *census);
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_census_kernel, const unsigned char *ranges, const unsigned int *label,
+                       const unsigned int *partners, const unsigned int *backs, unsigned int voxels,
+                       unsigned int *census);
 
-__global__ void max_tree_overlap_probe_kernel(const unsigned int *probe_voxels, unsigned int probes,
-                                              const unsigned char *ranges, const unsigned int *label,
-                                              const unsigned int *partners, const unsigned int *backs,
-                                              MaxTreeOverlapProbe *out);
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_probe_kernel, const unsigned int *probe_voxels, unsigned int probes,
+                       const unsigned char *ranges, const unsigned int *label, const unsigned int *partners,
+                       const unsigned int *backs, MaxTreeOverlapProbe *out);
 
-__global__ void max_tree_overlap_link_kernel(const unsigned int *probe_links, unsigned int links,
-                                             const MaxTreeOverlapProbe *earlier, const MaxTreeOverlapProbe *later,
-                                             const unsigned long long *sorted, unsigned int count,
-                                             unsigned char *links_present);
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_link_kernel, const unsigned int *probe_links, unsigned int links,
+                       const MaxTreeOverlapProbe *earlier, const MaxTreeOverlapProbe *later,
+                       const unsigned long long *sorted, unsigned int count, unsigned char *links_present);
 
 typedef struct
 {

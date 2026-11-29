@@ -25,6 +25,7 @@ struct CycleRecordLaunch
 
 #define CYCLE_RECORD_BLOCKS_MAX 4096ULL
 
+#if defined(__CUDACC__)
 __device__ static inline unsigned int cycle_record_limb(const unsigned int *value, unsigned int limbs, unsigned int at)
 {
     return (at < limbs) ? value[at] : 0u;
@@ -89,10 +90,12 @@ __device__ static inline void cycle_record_negate(unsigned int *value, unsigned 
     const unsigned int left = bits - (32u * (limbs - 1u));
     value[limbs - 1u] = (left < 32u) ? (value[limbs - 1u] & ((1u << left) - 1u)) : value[limbs - 1u];
 }
+#endif
 
 // limb `at` of the two's complement of a register: the limb of the magnitude, or its complement where the sign is
 // negative. `carry` takes the one of the negation up the limbs. It starts at 1, and the call takes the limbs from the
 // lowest up
+#if defined(__CUDACC__)
 __device__ static inline unsigned int cycle_record_complement(const unsigned int *value, unsigned int limbs,
                                                               unsigned int at, int sign, unsigned long long *carry)
 {
@@ -105,6 +108,7 @@ __device__ static inline unsigned int cycle_record_complement(const unsigned int
     *carry = total >> 32u;
     return (unsigned int)(total & 0xFFFFFFFFULL);
 }
+#endif
 
 // the xor or the and of the two's complements of two registers over `limbs`, read back as a magnitude. The return is
 // its sign, which comes from the operands: the xor is negative where exactly one is, and the and where both are.
@@ -112,6 +116,7 @@ __device__ static inline unsigned int cycle_record_complement(const unsigned int
 // A negative result has the extra bit over the wider operand in its limbs. Its low limbs read back to the magnitude. A
 // result that keymath narrowed is never negative, and is its low limbs. That is an and with a register that is never
 // negative, or an xor of two.
+#if defined(__CUDACC__)
 __device__ static inline int cycle_record_bitwise(unsigned int operation, const unsigned int *left,
                                                   unsigned int left_limbs, int left_sign, const unsigned int *right,
                                                   unsigned int right_limbs, int right_sign, unsigned int *value,
@@ -135,11 +140,13 @@ __device__ static inline int cycle_record_bitwise(unsigned int operation, const 
     }
     return (cycle_record_is_zero(value, limbs) != 0) ? 0 : ((negative != 0) ? -1 : 1);
 }
+#endif
 
 // a register wrapped to `bits` of two's complement, read back signed as a magnitude over `limbs`. The return is its
 // sign. The encoder keymath gave the step the fewer of the bits of the source and of the wrap. A wrap wider than the
 // 32 limbs of the step is a source already inside the signed range, passed through. Any other step holds exactly
 // the limbs of the wrap.
+#if defined(__CUDACC__)
 __device__ static inline int cycle_record_wrap(const unsigned int *source, unsigned int source_limbs, int source_sign,
                                                unsigned int bits, unsigned int *value, unsigned int limbs)
 {
@@ -260,8 +267,10 @@ __device__ static inline unsigned int cycle_record_used(const unsigned int *valu
     }
     return limbs;
 }
+#endif
 
 // value shifted toward the low end by `bits` (below 32 times the limbs), into `limbs` of out
+#if defined(__CUDACC__)
 __device__ static inline void cycle_record_shift_down(const unsigned int *value, unsigned int value_limbs,
                                                       unsigned int bits, unsigned int *out, unsigned int limbs)
 {
@@ -277,9 +286,11 @@ __device__ static inline void cycle_record_shift_down(const unsigned int *value,
         out[at] = gathered;
     }
 }
+#endif
 
 // Algorithm D of Knuth on the magnitudes: `top = quotient * bottom + rest`, with each output limited to its own limbs,
 // and either one left out when NULL. The return is 0 for a zero divisor. The scratch holds `2 * WIDE + 2` limbs.
+#if defined(__CUDACC__)
 template <unsigned int WIDE>
 __device__ static int cycle_record_divide(const unsigned int *top, unsigned int top_limbs, const unsigned int *bottom,
                                           unsigned int bottom_limbs, unsigned int *quotient,
@@ -395,4 +406,5 @@ __device__ static int cycle_record_divide(const unsigned int *top, unsigned int 
     }
     return 1;
 }
+#endif
 #endif

@@ -20,6 +20,7 @@ static HessianResident s_hessian_resident;
 
 // adds a term of `limbs` limbs into a sum of limbs + 1, the term widened by its sign; `flip` is 0 to add the term and
 // all ones to take it away, since sum - term is sum + ~term + 1
+#if defined(__CUDACC__)
 __device__ static void hessian_add(unsigned int *sum, const unsigned int *term, unsigned int limbs, unsigned int flip)
 {
     const unsigned int extension = ((term[limbs - 1u] >> 31u) != 0u) ? HESSIAN_ALL_ONES : 0u;
@@ -34,12 +35,14 @@ __device__ static void hessian_add(unsigned int *sum, const unsigned int *term, 
         carry = (unsigned int)(sum_word >> 32u);
     }
 }
+#endif
 
 // one thread a point's entry; the entry's first thread writes the point's faces. Four terms of a residual below
 // 2^(32 limbs - 1) in size sum below 2^(32 limbs + 1). Limbs + 1 limbs represent every difference exactly
-__global__ static void hessian_kernel(const unsigned int *residual, unsigned int depth, unsigned int height,
-                                      unsigned int width, unsigned int limbs, unsigned int count,
-                                      const unsigned int *voxels, unsigned int *faces, unsigned int *differences)
+PLATFORM_DEVICE_KERNEL(hessian_kernel, const unsigned int *residual, unsigned int depth, unsigned int height,
+                       unsigned int width, unsigned int limbs, unsigned int count, const unsigned int *voxels,
+                       unsigned int *faces, unsigned int *differences)
+#if defined(__CUDACC__)
 {
     const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (thread >= ((unsigned long long)count * HESSIAN_ENTRIES))
@@ -97,6 +100,7 @@ __global__ static void hessian_kernel(const unsigned int *residual, unsigned int
         hessian_add(sum, &residual[(size_t)((voxel - one) - other) * limbs], limbs, 0u);
     }
 }
+#endif
 
 static int hessian_reserve(size_t count, size_t words)
 {
@@ -165,9 +169,9 @@ extern "C" long hessian_find(const HessianRequest *request)
     if (ok != 0)
     {
         // the count is at max the frame's voxels, below 2^31. It narrows to unsigned int exactly
-        hessian_kernel<<<blocks, HESSIAN_THREADS>>>(request->device_residual, request->depth, request->height,
-                                                    request->width, request->limbs, (unsigned int)count,
-                                                    resident->voxels, resident->faces, resident->differences);
+        PLATFORM_DEVICE_LAUNCH(hessian_kernel, blocks, HESSIAN_THREADS, 0u, request->device_residual, request->depth,
+                               request->height, request->width, request->limbs, (unsigned int)count, resident->voxels,
+                               resident->faces, resident->differences);
         ok = (platform_device_waited()) &&
              (platform_device_crossed_out(request->faces, resident->faces, (size_t)count * sizeof(unsigned int))) &&
              (platform_device_crossed_out(request->differences, resident->differences, words * sizeof(unsigned int)));

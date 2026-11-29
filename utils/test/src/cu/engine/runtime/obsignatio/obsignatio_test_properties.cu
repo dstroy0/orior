@@ -30,8 +30,9 @@ void test_every_length(const TestVectors *vectors, const unsigned char *pattern,
     }
 }
 
-__global__ static void test_flip_kernel(const unsigned char *pattern, unsigned long long length,
-                                        unsigned long long first_flip, unsigned long long flips, unsigned char *out)
+PLATFORM_DEVICE_KERNEL(test_flip_kernel, const unsigned char *pattern, unsigned long long length,
+                       unsigned long long first_flip, unsigned long long flips, unsigned char *out)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long index = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
@@ -45,6 +46,7 @@ __global__ static void test_flip_kernel(const unsigned char *pattern, unsigned l
         out[index] = (unsigned char)(pattern[byte] ^ ((byte == (flip / TEST_BYTE_BITS)) ? mask : 0u));
     }
 }
+#endif
 
 static int test_signum_order(const void *left, const void *right)
 {
@@ -73,8 +75,8 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
         for (unsigned long long first = 0ull; ready && (first < flips); first += TEST_FLIP_BATCH)
         {
             const unsigned long long batch = ((flips - first) < TEST_FLIP_BATCH) ? (flips - first) : TEST_FLIP_BATCH;
-            test_flip_kernel<<<TEST_PATTERN_PERIOD, TEST_PATTERN_PERIOD>>>(device_pattern, one->length, first, batch,
-                                                                           device_flipped);
+            PLATFORM_DEVICE_LAUNCH(test_flip_kernel, TEST_PATTERN_PERIOD, TEST_PATTERN_PERIOD, 0u, device_pattern,
+                                   one->length, first, batch, device_flipped);
             ready = (platform_device_waited()) &&
                     (test_many(device_flipped, batch, one->length, one->length, NULL, OBSIGNATIO_MODE_HASH,
                                device_signa) == 0L) &&

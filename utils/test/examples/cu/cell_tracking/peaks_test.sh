@@ -61,9 +61,8 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 # the test is a job on the device's tessera daemon, built beside it
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${INCLUDES[@]}" -o "$BINARY" \
-    "$TEST/peaks_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$PEAKS/peaks.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" \
-    "${TESSERA_SEAL[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
+exact_types_split_link "$BINARY" "$TEST/peaks_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$PEAKS/peaks.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

@@ -6,7 +6,8 @@
 #include "pi_plane_internal.h"
 
 // the longest run of equal bits along the progressions of difference lag, one thread a lag, the bits in shared memory
-static __global__ void plane_lag_kernel(const unsigned char *bits, unsigned int count, unsigned int *longest)
+PLATFORM_DEVICE_KERNEL(plane_lag_kernel, const unsigned char *bits, unsigned int count, unsigned int *longest)
+#if defined(__CUDACC__)
 {
     extern __shared__ unsigned char plane_shared[];
     for (unsigned int index = threadIdx.x; index < count; index += blockDim.x)
@@ -31,6 +32,7 @@ static __global__ void plane_lag_kernel(const unsigned char *bits, unsigned int 
     }
     longest[lag] = best;
 }
+#endif
 
 void plane_lag_host(const unsigned char *bits, unsigned int count, unsigned int *longest)
 {
@@ -63,7 +65,7 @@ int plane_lag_device(SimResults *results, const unsigned char *bits, unsigned in
     {
         // the block count is below 2^8 for the bits this sim stores
         const unsigned int blocks = (unsigned int)sim_launch_blocks(count - 1u, PLANE_THREADS);
-        plane_lag_kernel<<<blocks, PLANE_THREADS, count>>>(device_bits, count, device_longest);
+        PLATFORM_DEVICE_LAUNCH(plane_lag_kernel, blocks, PLANE_THREADS, count, device_bits, count, device_longest);
         ok = sim_status_check(results, !platform_device_waited(), "lag kernel launch");
     }
     ok = ok && sim_status_check(

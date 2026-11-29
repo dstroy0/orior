@@ -220,9 +220,9 @@ static void floor_transfer(SimResults *results, const SimScene *scene, const Sim
     {
         const unsigned long long blocks = sim_launch_blocks((scene->frames - 1ULL) * voxels, SIM_RENDER_THREADS);
         // the grid is below 2^31 blocks here
-        floor_transfer_kernel<<<(unsigned int)blocks, (unsigned int)SIM_RENDER_THREADS>>>(
-            device_lanes, device_signal, scene->frames, voxels, scene->extent[2], bins[0], bins[1], bins[2],
-            device_coherence);
+        PLATFORM_DEVICE_LAUNCH(floor_transfer_kernel, (unsigned int)blocks, (unsigned int)SIM_RENDER_THREADS, 0u,
+                               device_lanes, device_signal, scene->frames, voxels, scene->extent[2], bins[0], bins[1],
+                               bins[2], device_coherence);
         ok = sim_status_check(results, !platform_device_waited(), "transfer: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "transfer: run");
     }

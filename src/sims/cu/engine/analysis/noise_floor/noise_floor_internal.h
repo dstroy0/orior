@@ -4,6 +4,7 @@
 #ifndef NOISE_FLOOR_INTERNAL_H
 #define NOISE_FLOOR_INTERNAL_H
 
+#include "../../../../../../includes/platform/platform_device.h"
 #include "sim_camera.h"
 
 #include "../../../../../cu/engine/analysis/noise_detector/noise_detector.h"
@@ -70,9 +71,9 @@ void floor_random(SimResults *results, FloorStream *streams, unsigned int *lengt
 
 void floor_planes(SimResults *results, const unsigned short *lanes, unsigned long long lanes_count);
 
-__global__ void floor_transfer_kernel(unsigned short *lanes, const unsigned int *signal, unsigned long long frames,
-                                      unsigned long long voxels, unsigned long long columns, FloorBins truth,
-                                      FloorBins level, FloorBins coherent, FloorCoherence *coherence);
+PLATFORM_DEVICE_KERNEL(floor_transfer_kernel, unsigned short *lanes, const unsigned int *signal,
+                       unsigned long long frames, unsigned long long voxels, unsigned long long columns,
+                       FloorBins truth, FloorBins level, FloorBins coherent, FloorCoherence *coherence);
 
 typedef struct
 {

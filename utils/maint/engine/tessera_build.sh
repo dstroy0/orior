@@ -70,7 +70,7 @@ tessera_build()
     shared_objects_built words "${PLATFORM_PROGRAMS[@]}" || return 1
     TESSERA_OBJECTS+=("${SHARED_OBJECTS[@]}")
     local seal_words=(nvcc "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${includes[@]}")
-    shared_objects_built seal_words "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || return 1
+    exact_types_split_built seal_words "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || return 1
     TESSERA_SEAL=("${SHARED_OBJECTS[@]}")
     # the caller's objects stay as the caller compiled them
     local caller_objects=("${EXACT_TYPES_OBJECTS[@]+"${EXACT_TYPES_OBJECTS[@]}"}")
@@ -78,9 +78,8 @@ tessera_build()
     TESSERA_PLATFORM=("${EXACT_TYPES_OBJECTS[@]}")
     EXACT_TYPES_OBJECTS=("${caller_objects[@]+"${caller_objects[@]}"}")
     rm -f "$daemon"
-    nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true "${GENCODE[@]}" "${long_paths[@]}" -o "$daemon" "${daemon_objects[@]}" \
-        "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${daemon_libraries[@]}" \
-        "${EXACT_TYPES_LIBRARIES[@]}"
+    EXACT_TYPES_PROGRAM_FLAGS=()
+    exact_types_split_link "$daemon" "${long_paths[@]}" "${daemon_objects[@]}" "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${daemon_libraries[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$daemon" ] || { echo "  build failed: the tessera daemon did not link"; return 1; }
 }
 
@@ -107,8 +106,7 @@ tessera_run_build()
     tessera_words words
     shared_objects_built words "$ENGINE/runtime/daemon"/tessera_run_{common,child,main}.c \
         "${PLATFORM_TESSERA_RUN_OWN[@]}" || return 1
-    nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true "${GENCODE[@]}" "${long_paths[@]}" -o "$run" "${SHARED_OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" \
-        "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${run_libraries[@]}" \
-        "${EXACT_TYPES_LIBRARIES[@]}"
+    EXACT_TYPES_PROGRAM_FLAGS=()
+    exact_types_split_link "$run" "${long_paths[@]}" "${SHARED_OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${run_libraries[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$run" ] || { echo "  build failed: tessera_run did not link"; return 1; }
 }

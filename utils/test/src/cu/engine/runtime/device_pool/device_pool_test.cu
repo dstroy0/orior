@@ -65,7 +65,8 @@ static const unsigned long long s_device_pool_test_paged[DEVICE_POOL_TEST_PAGING
 
 #define DEVICE_POOL_TEST_THREADS 256u
 
-__global__ static void device_pool_test_fill(unsigned char *slice, unsigned long long bytes, unsigned char mark)
+PLATFORM_DEVICE_KERNEL(device_pool_test_fill, unsigned char *slice, unsigned long long bytes, unsigned char mark)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at < bytes; at += jump)
@@ -73,9 +74,11 @@ __global__ static void device_pool_test_fill(unsigned char *slice, unsigned long
         slice[at] = mark;
     }
 }
+#endif
 
-__global__ static void device_pool_test_count(const unsigned char *slice, unsigned long long bytes, unsigned char mark,
-                                              unsigned long long *matched)
+PLATFORM_DEVICE_KERNEL(device_pool_test_count, const unsigned char *slice, unsigned long long bytes, unsigned char mark,
+                       unsigned long long *matched)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     unsigned long long found = 0ull;
@@ -88,6 +91,7 @@ __global__ static void device_pool_test_count(const unsigned char *slice, unsign
         atomicAdd(matched, found);
     }
 }
+#endif
 
 // an error the pool raised as a request it cannot meet
 static int device_pool_test_error(long result, const EngineError *error)
@@ -174,8 +178,8 @@ static int device_pool_test_marks(SimResults *results, unsigned char *const *sli
     for (unsigned int at = 0u; (ran != 0) && (at < (DEVICE_POOL_TEST_SLICES - 1u)); at += 1u)
     {
         // a slice's mark is its place, 1 to 7
-        device_pool_test_fill<<<1u, DEVICE_POOL_TEST_THREADS>>>(slice[at], s_device_pool_test_bytes[at],
-                                                                (unsigned char)(at + 1u));
+        PLATFORM_DEVICE_LAUNCH(device_pool_test_fill, 1u, DEVICE_POOL_TEST_THREADS, 0u, slice[at],
+                               s_device_pool_test_bytes[at], (unsigned char)(at + 1u));
         ran = sim_status_check(results, !platform_device_waited(), "a slice is marked");
     }
     int counted = ran;
@@ -188,8 +192,8 @@ static int device_pool_test_marks(SimResults *results, unsigned char *const *sli
         if (ran != 0)
         {
             // a slice's mark is its place, 1 to 7
-            device_pool_test_count<<<1u, DEVICE_POOL_TEST_THREADS>>>(slice[at], s_device_pool_test_bytes[at],
-                                                                     (unsigned char)(at + 1u), matched);
+            PLATFORM_DEVICE_LAUNCH(device_pool_test_count, 1u, DEVICE_POOL_TEST_THREADS, 0u, slice[at],
+                                   s_device_pool_test_bytes[at], (unsigned char)(at + 1u), matched);
             ran = sim_status_check(results, !platform_device_waited(), "a slice is counted") &&
                   sim_status_check(results, !platform_device_crossed_out(&found, matched, sizeof(unsigned long long)),
                                    "the count is read");

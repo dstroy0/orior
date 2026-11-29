@@ -12,14 +12,16 @@ int max_tree_cc(const unsigned char *ranges, unsigned int depth, unsigned int he
     // Explicit casts give the addresses of the arguments of the kernel as its argument list
     return MAX_TREE_CHECK(platform_device_job_ran(MAX_TREE_BLOCK,
                                                   [&](unsigned int blocks) {
-                                                      max_tree_cc_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(
-                                                          ranges, depth, height, width, parent, moved);
+                                                      PLATFORM_DEVICE_LAUNCH(max_tree_cc_job_kernel, blocks,
+                                                                             MAX_TREE_BLOCK, 0u, ranges, depth, height,
+                                                                             width, parent, moved);
                                                   }),
                           parent, error, ENGINE_ERROR_RESOURCE);
 }
 
-__global__ void max_tree_roots_kernel(const unsigned char *ranges, const unsigned int *label, unsigned int voxels,
-                                      unsigned int *roots)
+PLATFORM_DEVICE_KERNEL(max_tree_roots_kernel, const unsigned char *ranges, const unsigned int *label,
+                       unsigned int voxels, unsigned int *roots)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if ((voxel >= voxels) || (ranges[voxel] == 0u) || (label[voxel] != voxel))
@@ -33,9 +35,11 @@ __device__ static unsigned int max_tree_peak_of(const unsigned long long *best, 
 {
     return ~(unsigned int)(best[root] & 0xFFFFFFFFULL);
 }
+#endif
 
-__global__ void max_tree_peak_kernel(const unsigned int *code, const unsigned char *ranges, const unsigned int *label,
-                                     unsigned int voxels, unsigned long long *best)
+PLATFORM_DEVICE_KERNEL(max_tree_peak_kernel, const unsigned int *code, const unsigned char *ranges,
+                       const unsigned int *label, unsigned int voxels, unsigned long long *best)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if ((voxel >= voxels) || (ranges[voxel] == 0u))
@@ -49,11 +53,13 @@ __global__ void max_tree_peak_kernel(const unsigned int *code, const unsigned ch
         atomicMax(best_key, key);
     }
 }
+#endif
 
-__global__ void max_tree_mark_kernel(const unsigned int *residual, unsigned int limb_count, const unsigned int *code,
-                                     const unsigned char *ranges, const unsigned int *label,
-                                     const unsigned long long *best, unsigned int voxels, unsigned int writing,
-                                     unsigned int *at_chunk, unsigned int *body_of, EngineBody *bodies)
+PLATFORM_DEVICE_KERNEL(max_tree_mark_kernel, const unsigned int *residual, unsigned int limb_count,
+                       const unsigned int *code, const unsigned char *ranges, const unsigned int *label,
+                       const unsigned long long *best, unsigned int voxels, unsigned int writing,
+                       unsigned int *at_chunk, unsigned int *body_of, EngineBody *bodies)
+#if defined(__CUDACC__)
 {
     const unsigned int chunk = (blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned int first = chunk * MAX_TREE_CHUNK;
@@ -90,11 +96,12 @@ __global__ void max_tree_mark_kernel(const unsigned int *residual, unsigned int 
         at_chunk[chunk] = body_at;
     }
 }
+#endif
 
-__global__ void max_tree_object_census_kernel(const unsigned char *ranges, const unsigned int *label,
-                                              const unsigned long long *best, const unsigned int *body_of,
-                                              unsigned int depth, unsigned int height, unsigned int width,
-                                              EngineBody *bodies, unsigned int *labels)
+PLATFORM_DEVICE_KERNEL(max_tree_object_census_kernel, const unsigned char *ranges, const unsigned int *label,
+                       const unsigned long long *best, const unsigned int *body_of, unsigned int depth,
+                       unsigned int height, unsigned int width, EngineBody *bodies, unsigned int *labels)
+#if defined(__CUDACC__)
 {
     const unsigned int voxels = depth * height * width;
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -132,9 +139,11 @@ __global__ void max_tree_object_census_kernel(const unsigned char *ranges, const
         atomicOr(&body->touches, faces);
     }
 }
+#endif
 
-__global__ void max_tree_pack_kernel(const unsigned int *residual, unsigned int limb_count, unsigned int voxels,
-                                     unsigned int words, unsigned long long *packed)
+PLATFORM_DEVICE_KERNEL(max_tree_pack_kernel, const unsigned int *residual, unsigned int limb_count, unsigned int voxels,
+                       unsigned int words, unsigned long long *packed)
+#if defined(__CUDACC__)
 {
     const unsigned int word = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (word >= words)
@@ -150,10 +159,11 @@ __global__ void max_tree_pack_kernel(const unsigned int *residual, unsigned int 
     }
     packed[word] = bits;
 }
+#endif
 
-__global__ void max_tree_code_values_kernel(const unsigned int *residual, const unsigned int *order,
-                                            const unsigned int *flags, const unsigned int *code, unsigned int voxels,
-                                            unsigned int *values)
+PLATFORM_DEVICE_KERNEL(max_tree_code_values_kernel, const unsigned int *residual, const unsigned int *order,
+                       const unsigned int *flags, const unsigned int *code, unsigned int voxels, unsigned int *values)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= voxels)
@@ -172,6 +182,7 @@ __global__ void max_tree_code_values_kernel(const unsigned int *residual, const 
             residual[((size_t)voxel * ENGINE_RESIDUAL_LIMBS) + limb];
     }
 }
+#endif
 
 MaxTreeResident g_max_tree_resident;
 

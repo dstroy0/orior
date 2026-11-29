@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_hash.cu: the hash, chunks and their kernel
+#include "../../../../../includes/platform/platform_device.h"
 #include "obsignatio_internal.h"
 
 extern "C" long obsignatio_signum(const ObsignatioSignumRequest *request)
@@ -49,13 +50,14 @@ __device__ void obsignatio_chunk_span(const unsigned char *bytes, unsigned long 
     }
 }
 
-__global__ void obsignatio_chunk_kernel(const unsigned char *bytes, unsigned long long messages,
-                                        unsigned long long length, unsigned long long stride, unsigned long long chunks,
-                                        ObsignatioKey key, unsigned int mode, unsigned int *chaining,
-                                        unsigned char *signa)
+PLATFORM_DEVICE_KERNEL(obsignatio_chunk_kernel, const unsigned char *bytes, unsigned long long messages,
+                       unsigned long long length, unsigned long long stride, unsigned long long chunks,
+                       ObsignatioKey key, unsigned int mode, unsigned int *chaining, unsigned char *signa)
+#if defined(__CUDACC__)
 {
     obsignatio_chunk_span(bytes, messages, length, stride, chunks, key, mode, chaining, signa,
                           ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                           (unsigned long long)gridDim.x * blockDim.x);
 }
+#endif
 #endif

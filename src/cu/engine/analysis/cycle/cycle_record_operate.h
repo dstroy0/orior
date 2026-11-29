@@ -6,6 +6,7 @@
 #define CYCLE_RECORD_OPERATE_H
 
 // Euclid's gcd of the magnitudes by the long division above, into `limbs` of value; scratch contains 5 * WIDE + 2
+#if defined(__CUDACC__)
 template <unsigned int WIDE>
 __device__ static void cycle_record_gcd(const unsigned int *left, unsigned int left_limbs, const unsigned int *right,
                                         unsigned int right_limbs, unsigned int *value, unsigned int limbs,
@@ -32,11 +33,13 @@ __device__ static void cycle_record_gcd(const unsigned int *left, unsigned int l
         value[at] = larger[at];
     }
 }
+#endif
 
 // the quotient of an exact division by a multiply with the inverse of the divisor and a mask. The call shifts both past
 // the low zero bits of the divisor. It grows the inverse of the odd divisor modulo `2^(32 limbs)` by the Newton step
 // `x(2 - dx)` from one word. The quotient is the low limbs of `numerator * inverse`, and a multiply back proves it. The
 // return is 0 for a zero divisor or a remainder. The scratch holds `5 * WIDE` limbs.
+#if defined(__CUDACC__)
 template <unsigned int WIDE>
 __device__ static int cycle_record_exact_quotient(const unsigned int *top, unsigned int top_limbs,
                                                   const unsigned int *bottom, unsigned int bottom_limbs,
@@ -148,10 +151,12 @@ __device__ static inline void cycle_record_put(unsigned int *record, unsigned in
         record[to / 32u] |= written << (to % 32u);
     }
 }
+#endif
 
 // one step that reads registers: the left, and the right, where a table reads the left alone (its right names the
 // table, not a step). The call reads the sign of each operand beside it, at its place in the file. It leaves the sign
 // of the result in `sign_out`, and `ok` falls to 0 for a lane where the step gives an error.
+#if defined(__CUDACC__)
 template <unsigned int WIDE, unsigned int DIVIDES>
 __device__ static void cycle_record_operate(const CycleRecordLaunch &launch, const DeviceRecordStep &step,
                                             const unsigned int *file, const signed char *sign, unsigned int *scratch,
@@ -268,4 +273,5 @@ __device__ static void cycle_record_operate(const CycleRecordLaunch &launch, con
         *ok = 0;
     }
 }
+#endif
 #endif

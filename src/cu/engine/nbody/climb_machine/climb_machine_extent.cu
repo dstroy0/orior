@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // climb_machine_extent.cu: the extent
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "climb_machine_internal.h"
 
-__global__ static void machine_extent_kernel(const unsigned int *run_start, const unsigned int *run_length,
-                                             const unsigned int *run_leaf, unsigned int runs, MachineGeometry geometry,
-                                             unsigned int *extents)
+PLATFORM_DEVICE_KERNEL(machine_extent_kernel, const unsigned int *run_start, const unsigned int *run_length,
+                       const unsigned int *run_leaf, unsigned int runs, MachineGeometry geometry, unsigned int *extents)
+#if defined(__CUDACC__)
 {
     const unsigned int run = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (run >= runs)
@@ -27,6 +28,7 @@ __global__ static void machine_extent_kernel(const unsigned int *run_start, cons
     atomicMax(&extent[4], height_place);
     atomicMax(&extent[5], width_place + run_length[run] - 1u);
 }
+#endif
 
 extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineExtentsRequest *request)
 {
@@ -63,9 +65,9 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
     if (steps_succeeded && (runs != 0u))
     {
         const size_t base = resident * machine->run_capacity;
-        machine_extent_kernel<<<(runs + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK, CLIMB_MACHINE_BLOCK>>>(
-            &machine->run_start[base], &machine->run_length[base], &machine->run_leaf[base], runs, machine->geometry,
-            device_extents);
+        PLATFORM_DEVICE_LAUNCH(machine_extent_kernel, (runs + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK,
+                               CLIMB_MACHINE_BLOCK, 0u, &machine->run_start[base], &machine->run_length[base],
+                               &machine->run_leaf[base], runs, machine->geometry, device_extents);
         steps_succeeded = machine_launched();
     }
     steps_succeeded = steps_succeeded && tessera_job_crossed_out(request->extents, device_extents,

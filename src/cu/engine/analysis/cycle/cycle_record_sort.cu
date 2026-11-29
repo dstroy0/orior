@@ -23,6 +23,7 @@
 
 // `width` bits of a record's field at `offset`, `bits` wide, from the field's bit `from`, as an unsigned word: zero
 // past the field. `width` is at max 32, and the call reads the second limb only where the bits run into it
+#if defined(__CUDACC__)
 __device__ static unsigned int cycle_sort_bits(const unsigned int *record, unsigned int offset, unsigned int bits,
                                                unsigned int from, unsigned int width)
 {
@@ -43,9 +44,11 @@ __device__ static unsigned int cycle_sort_bits(const unsigned int *record, unsig
     const unsigned int value = (unsigned int)(window >> shift);
     return (taken < 32u) ? (value & ((1u << taken) - 1u)) : value;
 }
+#endif
 
 // 1 where the entry `one` of the network is after the entry `other`. Its key is greater, limb by limb from the top. Or
 // the keys are equal and its place in the run is later. No two entries share a place, and no two are level
+#if defined(__CUDACC__)
 __device__ static int cycle_sort_after(const unsigned int *keys, const unsigned int *places, unsigned int limbs,
                                        unsigned int one, unsigned int other)
 {
@@ -60,16 +63,17 @@ __device__ static int cycle_sort_after(const unsigned int *keys, const unsigned 
     }
     return (places[one] > places[other]) ? 1 : 0;
 }
+#endif
 
 // A run sorted in the shared memory of one thread block. The block puts the keys and the places of the run in shared
 // memory. It pads the places past the end of the run to the width of the network with keys of all ones. The bitonic
 // network then orders (key, place) over that width. The place of a padded entry is past the place of every record, and
 // the padding thus comes after the run, whatever its keys. Every thread of the block reaches each barrier, because the
 // runs are the same for all of them
-__global__ static void cycle_sort_network_kernel(const unsigned int *records, unsigned long long runs,
-                                                 unsigned long long group, unsigned int out_limbs, unsigned int offset,
-                                                 unsigned int bits, unsigned int limbs, unsigned int width,
-                                                 unsigned int *order)
+PLATFORM_DEVICE_KERNEL(cycle_sort_network_kernel, const unsigned int *records, unsigned long long runs,
+                       unsigned long long group, unsigned int out_limbs, unsigned int offset, unsigned int bits,
+                       unsigned int limbs, unsigned int width, unsigned int *order)
+#if defined(__CUDACC__)
 {
     extern __shared__ unsigned int cycle_sort_shared[];
     unsigned int *const keys = cycle_sort_shared;
@@ -123,8 +127,10 @@ __global__ static void cycle_sort_network_kernel(const unsigned int *records, un
         __syncthreads();
     }
 }
+#endif
 
-__global__ static void cycle_sort_identity_kernel(unsigned int *order, unsigned long long count)
+PLATFORM_DEVICE_KERNEL(cycle_sort_identity_kernel, unsigned int *order, unsigned long long count)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long lane = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; lane < count;
@@ -134,9 +140,11 @@ __global__ static void cycle_sort_identity_kernel(unsigned int *order, unsigned 
         order[lane] = (unsigned int)lane;
     }
 }
+#endif
 
 // The digit of pass `pass` of the radix sort for a lane. The passes below `field_passes` read the bits of the field four
 // at a time from its lowest. The rest read the run number of the lane the same way
+#if defined(__CUDACC__)
 __device__ static unsigned int cycle_sort_digit(const unsigned int *records, unsigned int lane,
                                                 unsigned long long group, unsigned int out_limbs, unsigned int offset,
                                                 unsigned int bits, unsigned int field_passes, unsigned int pass)
@@ -150,13 +158,14 @@ __device__ static unsigned int cycle_sort_digit(const unsigned int *records, uns
     // a run number's four bits, below 16
     return (unsigned int)((run >> (CYCLE_SORT_DIGIT_BITS * (pass - field_passes))) & (CYCLE_SORT_DIGITS - 1u));
 }
+#endif
 
 // each thread counts the digits of its stretch of the order, into counts[digit * threads + thread]
-__global__ static void cycle_sort_count_kernel(const unsigned int *records, const unsigned int *from,
-                                               unsigned long long count, unsigned long long group,
-                                               unsigned int out_limbs, unsigned int offset, unsigned int bits,
-                                               unsigned int field_passes, unsigned int pass, unsigned long long stretch,
-                                               unsigned long long threads, unsigned int *counts)
+PLATFORM_DEVICE_KERNEL(cycle_sort_count_kernel, const unsigned int *records, const unsigned int *from,
+                       unsigned long long count, unsigned long long group, unsigned int out_limbs, unsigned int offset,
+                       unsigned int bits, unsigned int field_passes, unsigned int pass, unsigned long long stretch,
+                       unsigned long long threads, unsigned int *counts)
+#if defined(__CUDACC__)
 {
     const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (thread >= threads)
@@ -179,11 +188,13 @@ __global__ static void cycle_sort_count_kernel(const unsigned int *records, cons
         counts[(digit * threads) + thread] = tally[digit];
     }
 }
+#endif
 
 // The exclusive prefix of the counts, in place, digit by digit and thread by thread within a digit. One block runs it.
 // Each thread adds up a stretch, and the block scans the totals of the stretches in shared memory. Each thread then
 // writes its stretch from its start. The totals are at max `count`, below 2^32 + 1, and a 64-bit running sum holds them
-__global__ static void cycle_sort_scan_kernel(unsigned int *counts, unsigned long long entries)
+PLATFORM_DEVICE_KERNEL(cycle_sort_scan_kernel, unsigned int *counts, unsigned long long entries)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long totals[CYCLE_SORT_SCAN_THREADS];
     const unsigned long long stretch = (entries + CYCLE_SORT_SCAN_THREADS - 1ULL) / CYCLE_SORT_SCAN_THREADS;
@@ -216,15 +227,15 @@ __global__ static void cycle_sort_scan_kernel(unsigned int *counts, unsigned lon
         running += here;
     }
 }
+#endif
 
 // Each thread walks its stretch again in order, and puts each lane at the next place of its digit. The lanes of one
 // digit keep the order that they came in, thread by thread and within a thread
-__global__ static void cycle_sort_scatter_kernel(const unsigned int *records, const unsigned int *from,
-                                                 unsigned int *to, unsigned long long count, unsigned long long group,
-                                                 unsigned int out_limbs, unsigned int offset, unsigned int bits,
-                                                 unsigned int field_passes, unsigned int pass,
-                                                 unsigned long long stretch, unsigned long long threads,
-                                                 const unsigned int *places)
+PLATFORM_DEVICE_KERNEL(cycle_sort_scatter_kernel, const unsigned int *records, const unsigned int *from,
+                       unsigned int *to, unsigned long long count, unsigned long long group, unsigned int out_limbs,
+                       unsigned int offset, unsigned int bits, unsigned int field_passes, unsigned int pass,
+                       unsigned long long stretch, unsigned long long threads, const unsigned int *places)
+#if defined(__CUDACC__)
 {
     const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (thread >= threads)
@@ -246,6 +257,7 @@ __global__ static void cycle_sort_scatter_kernel(const unsigned int *records, co
         next[digit] += 1u;
     }
 }
+#endif
 
 // the bits a count needs: 0 for 0
 static unsigned int cycle_sort_bit_length(unsigned long long value)
@@ -292,25 +304,25 @@ static int cycle_sort_radix(const CycleRecordSortRequest *request, EngineError *
     unsigned int *to = ((passes % 2u) == 0u) ? spare : request->order;
     if (ok != 0)
     {
-        cycle_sort_identity_kernel<<<fill_blocks, CYCLE_BLOCK>>>(from, count);
+        PLATFORM_DEVICE_LAUNCH(cycle_sort_identity_kernel, fill_blocks, CYCLE_BLOCK, 0u, from, count);
         ok = CYCLE_STATUS_CHECK(!platform_device_waited(), from, error);
     }
     for (unsigned int pass = 0u; (ok != 0) && (pass < passes); pass += 1u)
     {
-        cycle_sort_count_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, from, count, request->group,
-                                                         request->out_limbs, request->offset, request->bits,
-                                                         field_passes, pass, stretch, threads, counts);
+        PLATFORM_DEVICE_LAUNCH(cycle_sort_count_kernel, blocks, CYCLE_BLOCK, 0u, request->records, from, count,
+                               request->group, request->out_limbs, request->offset, request->bits, field_passes, pass,
+                               stretch, threads, counts);
         ok = CYCLE_STATUS_CHECK(!platform_device_waited(), counts, error);
         if (ok != 0)
         {
-            cycle_sort_scan_kernel<<<1u, CYCLE_SORT_SCAN_THREADS>>>(counts, entries);
+            PLATFORM_DEVICE_LAUNCH(cycle_sort_scan_kernel, 1u, CYCLE_SORT_SCAN_THREADS, 0u, counts, entries);
             ok = CYCLE_STATUS_CHECK(!platform_device_waited(), counts, error);
         }
         if (ok != 0)
         {
-            cycle_sort_scatter_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, from, to, count, request->group,
-                                                               request->out_limbs, request->offset, request->bits,
-                                                               field_passes, pass, stretch, threads, counts);
+            PLATFORM_DEVICE_LAUNCH(cycle_sort_scatter_kernel, blocks, CYCLE_BLOCK, 0u, request->records, from, to,
+                                   count, request->group, request->out_limbs, request->offset, request->bits,
+                                   field_passes, pass, stretch, threads, counts);
             ok = CYCLE_STATUS_CHECK(!platform_device_waited(), to, error);
         }
         unsigned int *const swapped = from;
@@ -353,9 +365,9 @@ extern "C" long cycle_record_sort(const CycleRecordSortRequest *request)
                                                                 : CYCLE_SORT_NETWORK_THREADS);
         const unsigned int blocks = (unsigned int)((runs < CYCLE_RECORD_BLOCKS_MAX) ? runs : CYCLE_RECORD_BLOCKS_MAX);
         // the width is at max the shared memory's words, an unsigned int
-        cycle_sort_network_kernel<<<blocks, threads, (size_t)shared_bytes>>>(
-            request->records, runs, request->group, request->out_limbs, request->offset, request->bits, limbs,
-            (unsigned int)width, request->order);
+        PLATFORM_DEVICE_LAUNCH(cycle_sort_network_kernel, blocks, threads, (size_t)shared_bytes, request->records, runs,
+                               request->group, request->out_limbs, request->offset, request->bits, limbs,
+                               (unsigned int)width, request->order);
         ok = CYCLE_STATUS_CHECK(!platform_device_waited(), request->order, error);
     }
     else

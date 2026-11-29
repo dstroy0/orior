@@ -4,6 +4,7 @@
 #ifndef CHAITIN_OMEGA_POOL_TERMS_H
 #define CHAITIN_OMEGA_POOL_TERMS_H
 
+#if defined(__CUDACC__)
 static inline __device__ unsigned long long omega_pool_end(const OmegaToken *term, unsigned long long at)
 {
     long long need = 1;
@@ -15,8 +16,10 @@ static inline __device__ unsigned long long omega_pool_end(const OmegaToken *ter
     }
     return at;
 }
+#endif
 
 // omega_spine on a pool term: the spine subterm ends into `ends`, and the leading applications returned
+#if defined(__CUDACC__)
 static inline __device__ unsigned long long omega_pool_spine(const OmegaToken *term, unsigned long long size,
                                                              unsigned long long *ends)
 {
@@ -56,8 +59,10 @@ static inline __device__ int omega_pool_same(const OmegaToken *one, const OmegaT
     }
     return 1;
 }
+#endif
 
 // omega_grows_forever on a pool term, its spine ends written to `ends`
+#if defined(__CUDACC__)
 static inline __device__ int omega_pool_grows(const OmegaToken *stored, const unsigned long long *stored_ends,
                                               unsigned long long stored_range, const OmegaToken *term,
                                               unsigned long long size, unsigned long long least,
@@ -78,6 +83,7 @@ static inline __device__ int omega_pool_grows(const OmegaToken *stored, const un
     }
     return 0;
 }
+#endif
 
 // A walk over one subterm, which tracks the lambdas above each token. The frames are one byte each in the pool's
 // frame buffer at the term's own place. A frame stores the children still to start and whether the frame is a
@@ -89,6 +95,7 @@ typedef struct
     unsigned long long depth;
 } OmegaWalk;
 
+#if defined(__CUDACC__)
 static inline __device__ void omega_walk_open(OmegaWalk *walk, OmegaToken token)
 {
     if (walk->top > 0ULL)
@@ -107,8 +114,10 @@ static inline __device__ void omega_walk_open(OmegaWalk *walk, OmegaToken token)
         walk->top += 1ULL;
     }
 }
+#endif
 
 // after a variable: the walk ends every frame whose children all started
+#if defined(__CUDACC__)
 static inline __device__ void omega_walk_close(OmegaWalk *walk)
 {
     while ((walk->top > 0ULL) && ((walk->frames[walk->top - 1ULL] & 3u) == 0u))
@@ -117,6 +126,7 @@ static inline __device__ void omega_walk_close(OmegaWalk *walk)
         walk->top -= 1ULL;
     }
 }
+#endif
 
 static inline unsigned int omega_engine_bits_of(unsigned long long value)
 {
@@ -129,6 +139,7 @@ static inline unsigned int omega_engine_bits_of(unsigned long long value)
 }
 
 // `bits` of a value into a record at `offset`, two's complement when negative
+#if defined(__CUDACC__)
 static inline __device__ void omega_pool_put(unsigned int *record, unsigned int offset, unsigned int bits,
                                              OmegaToken value)
 {
@@ -140,8 +151,10 @@ static inline __device__ void omega_pool_put(unsigned int *record, unsigned int 
         record[to / 32u] |= bit_value << (to % 32u);
     }
 }
+#endif
 
 // `bits` of a record at `offset` as two's complement; 0 where the value does not fit a token
+#if defined(__CUDACC__)
 static inline __device__ int omega_pool_take(const unsigned int *record, unsigned int offset, unsigned int bits,
                                              OmegaToken *value)
 {
@@ -168,6 +181,7 @@ static inline __device__ int omega_pool_take(const unsigned int *record, unsigne
     *value = (OmegaToken)word;
     return 1;
 }
+#endif
 
 // the reduct's token from the source token s and its plan. The token is a body token at depth p, or a copy. Or it is
 // an argument's token under p lambdas, with b lambdas above it inside the argument

@@ -6,6 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
 
+#if defined(__CUDACC__)
 __device__ static void noise_spikes_flush(unsigned long long *cells, unsigned int level_bin,
                                           unsigned long long run[NOISE_SPIKE_SUMS])
 {
@@ -19,15 +20,17 @@ __device__ static void noise_spikes_flush(unsigned long long *cells, unsigned in
         run[sum] = 0ULL;
     }
 }
+#endif
 
 // One thread for each voxel. The kernel counts the value of every frame. A frame with a frame on either side is a
 // triple, binned by the mean of the two beside it. It is a spike or a dip where it clears both by a threshold. A voxel
 // whose least and max values agree is constant. The kernel counts it, counts its value apart, and takes its place into
 // the box.
-__global__ static void noise_clips_kernel(const unsigned short *lanes, unsigned long long frames,
-                                          unsigned long long depth, unsigned long long height, unsigned long long width,
-                                          unsigned long long *counts, unsigned int *box, unsigned long long *values,
-                                          unsigned long long *constant_values, unsigned long long *spikes)
+PLATFORM_DEVICE_KERNEL(noise_clips_kernel, const unsigned short *lanes, unsigned long long frames,
+                       unsigned long long depth, unsigned long long height, unsigned long long width,
+                       unsigned long long *counts, unsigned int *box, unsigned long long *values,
+                       unsigned long long *constant_values, unsigned long long *spikes)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long cells[NOISE_SPIKE_CELLS];
     __shared__ unsigned int shared_values[NOISE_SHARED_VALUES];
@@ -147,6 +150,7 @@ __global__ static void noise_clips_kernel(const unsigned short *lanes, unsigned 
         atomicAdd(&counts[NOISE_CLIPS_AT_TOP], at_top);
     }
 }
+#endif
 
 long noise_clips_sample(const unsigned short *volume, const unsigned long long extent[4], NoiseClips *clips,
                         EngineError *error)
@@ -197,9 +201,9 @@ long noise_clips_sample(const unsigned short *volume, const unsigned long long e
     unsigned long long *const device_spikes = (unsigned long long *)cell[5];
     if (ok != 0)
     {
-        noise_clips_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, depth, height, width,
-                                                               device_counts, device_box, device_values,
-                                                               device_constant_values, device_spikes);
+        PLATFORM_DEVICE_LAUNCH(noise_clips_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, frames, depth,
+                               height, width, device_counts, device_box, device_values, device_constant_values,
+                               device_spikes);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_counts, error) &&
              NOISE_DETECTOR_CHECK(
                  tessera_job_crossed_out(clips->counts, device_counts, count_bytes) &&

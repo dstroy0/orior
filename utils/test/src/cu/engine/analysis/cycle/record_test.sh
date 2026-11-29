@@ -35,7 +35,8 @@ case "$(uname -s)" in
         CPP_WORDS=(nvcc -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor -std=c++20 -O2 -x c++ "${INCLUDES[@]}")
         link_all()
         {
-            nvcc -ccbin "$MSVC_BIN" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -o "$BINARY" "$@"
+            EXACT_TYPES_PROGRAM_FLAGS=()
+            exact_types_split_link "$BINARY" "$@"
         }
         ;;
     *)
@@ -54,7 +55,7 @@ rm -f "$BINARY"
 shared_objects_built C_WORDS "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
     "${EXACT_TYPES_CARCER[@]}" "$CYCLE/cycle.c" "$TEST/record_test.c" || exit 1
 OBJECTS=("${SHARED_OBJECTS[@]}")
-shared_objects_built CPP_WORDS "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" || exit 1
+exact_types_split_built CPP_WORDS "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 link_all "${OBJECTS[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: the test did not link"; exit 1; }

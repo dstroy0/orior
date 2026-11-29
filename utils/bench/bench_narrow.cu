@@ -52,6 +52,7 @@ namespace
 const unsigned WORDS = 8u;
 
 /** @brief The standard's round constants, truncated to the working width by the device. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_wide_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
@@ -61,6 +62,7 @@ __constant__ embed_u32 d_wide_constant[64] = {
     0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
     0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
+#endif
 
 /**
  * @brief The six rotation amounts at a given width, scaled from the amounts of the standard.
@@ -81,9 +83,8 @@ __constant__ embed_u32 d_wide_constant[64] = {
  *       distinct nonzero amounts do not exist. Thus the two functions collapse onto each other, and
  *       the rotation design disappears. The sweep shows where that occurs, and does not assert it.
  */
-__host__ __device__ __forceinline__ void rotation_amounts(unsigned width, unsigned *low_a, unsigned *low_b,
-                                                          unsigned *low_c, unsigned *high_a, unsigned *high_b,
-                                                          unsigned *high_c)
+EMBED_HOST_DEVICE inline void rotation_amounts(unsigned width, unsigned *low_a, unsigned *low_b, unsigned *low_c,
+                                               unsigned *high_a, unsigned *high_b, unsigned *high_c)
 {
     const unsigned standard[6] = {2u, 13u, 22u, 6u, 11u, 25u};
     unsigned scaled[6];
@@ -138,11 +139,13 @@ __host__ __device__ __forceinline__ void rotation_amounts(unsigned width, unsign
 }
 
 /** @brief Rotates within the working width. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u32 turn(embed_u32 value, unsigned by, unsigned width, embed_u32 mask)
 {
     by %= width;
     return (by == 0u) ? (value & mask) : (((value >> by) | (value << (width - by))) & mask);
 }
+#endif
 
 /**
  * @brief One round of the narrowed function.
@@ -155,6 +158,7 @@ __device__ __forceinline__ embed_u32 turn(embed_u32 value, unsigned by, unsigned
  *       choice and majority. Only the width and the rotation amounts change. Thus anything that
  *       differs between this and SHA-256 comes from those two things alone.
  */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void narrow_step(embed_u32 *state, unsigned round, embed_u32 word, unsigned width)
 {
     const embed_u32 mask = (width >= 32u) ? 0xffffffffu : ((1u << width) - 1u);
@@ -184,8 +188,10 @@ __device__ __forceinline__ void narrow_step(embed_u32 *state, unsigned round, em
     state[1] = state[0];
     state[0] = (carry_one + mix_low + majority) & mask;
 }
+#endif
 
 /** @brief The inverse of one round, which the bijection guarantees exists. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void narrow_unstep(embed_u32 *state, unsigned round, embed_u32 word, unsigned width)
 {
     const embed_u32 mask = (width >= 32u) ? 0xffffffffu : ((1u << width) - 1u);
@@ -223,8 +229,10 @@ __device__ __forceinline__ void narrow_unstep(embed_u32 *state, unsigned round, 
     state[6] = before_g;
     state[7] = before_h;
 }
+#endif
 
 /** @brief Unpacks a packed state into eight words. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void unpack(embed_u64 packed, embed_u32 *state, unsigned width)
 {
     const embed_u32 mask = (1u << width) - 1u;
@@ -233,6 +241,7 @@ __device__ __forceinline__ void unpack(embed_u64 packed, embed_u32 *state, unsig
         state[slot] = (embed_u32)((packed >> (slot * width)) & (embed_u64)mask);
     }
 }
+#endif
 
 /**
  * @brief Counts, over every state, how far a difference spreads after r rounds.
@@ -250,8 +259,9 @@ __device__ __forceinline__ void unpack(embed_u64 packed, embed_u32 *state, unsig
  *       space is 64 bits, and the same kernel walks a prefix of it. That is a sample, and the bench
  *       labels it so.
  */
-__global__ void spread_of(embed_u64 span, unsigned width, unsigned rounds, int backward, embed_u64 difference,
-                          const embed_u32 *words, unsigned long long *spread, unsigned long long *counted)
+PLATFORM_DEVICE_KERNEL(spread_of, embed_u64 span, unsigned width, unsigned rounds, int backward, embed_u64 difference,
+                       const embed_u32 *words, unsigned long long *spread, unsigned long long *counted)
+#if defined(__CUDACC__)
 {
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
     unsigned long long local_spread = 0u;
@@ -289,6 +299,7 @@ __global__ void spread_of(embed_u64 span, unsigned width, unsigned rounds, int b
     atomicAdd(spread, local_spread);
     atomicAdd(counted, local_counted);
 }
+#endif
 
 /**
  * @brief Sweeps a whole subspace of inputs and exclusive-ors every output together.
@@ -313,8 +324,9 @@ __global__ void spread_of(embed_u64 span, unsigned width, unsigned rounds, int b
  * @note Exclusive-or, and not addition, because the property is over GF(2). Degree is a GF(2) notion.
  *       Here, that language is the right one.
  */
-__global__ void integral_sum(unsigned dimension, const unsigned *positions, embed_u64 base, unsigned width,
-                             unsigned rounds, int backward, const embed_u32 *words, unsigned long long *total)
+PLATFORM_DEVICE_KERNEL(integral_sum, unsigned dimension, const unsigned *positions, embed_u64 base, unsigned width,
+                       unsigned rounds, int backward, const embed_u32 *words, unsigned long long *total)
+#if defined(__CUDACC__)
 {
     const embed_u64 span = (embed_u64)1u << dimension;
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
@@ -357,8 +369,10 @@ __global__ void integral_sum(unsigned dimension, const unsigned *positions, embe
 
     atomicXor(total, local);
 }
+#endif
 
 /** @brief The stream the depth benches draw from, a width sweep samples the same way they do. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 {
     state += 0x9e3779b97f4a7c15ull;
@@ -367,6 +381,7 @@ __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
 }
+#endif
 
 /**
  * @brief Per-word Hamming distance after r rounds at a stated width, sampled.
@@ -383,8 +398,9 @@ __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
  *       would not be comparable to it, or to each other.
  * @note One bit of difference, as the 32-bit arm uses. Thus only the width changes across the sweep.
  */
-__global__ void narrow_walk(embed_u64 trials, embed_u64 seed, unsigned width, unsigned rounds, int backward,
-                            unsigned long long *sums, unsigned long long *counted)
+PLATFORM_DEVICE_KERNEL(narrow_walk, embed_u64 trials, embed_u64 seed, unsigned width, unsigned rounds, int backward,
+                       unsigned long long *sums, unsigned long long *counted)
+#if defined(__CUDACC__)
 {
     const embed_u32 mask = (width >= 32u) ? 0xffffffffu : ((1u << width) - 1u);
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
@@ -444,6 +460,7 @@ __global__ void narrow_walk(embed_u64 trials, embed_u64 seed, unsigned width, un
     }
     atomicAdd(counted, seen);
 }
+#endif
 
 } // namespace
 
@@ -623,8 +640,8 @@ int program_main(int argc, char **argv)
                     (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                     // A single-bit difference on the word that a round reads first: the scarcest
                     // stratum, and the deepest survivor.
-                    spread_of<<<2048, 256>>>(span, width, rounds, backward, (embed_u64)1u << (7u * width), device_words,
-                                             device_spread, device_counted);
+                    PLATFORM_DEVICE_LAUNCH(spread_of, 2048, 256, 0u, span, width, rounds, backward,
+                                           (embed_u64)1u << (7u * width), device_words, device_spread, device_counted);
                     (void)platform_device_waited();
 
                     unsigned long long total = 0u;
@@ -753,8 +770,8 @@ int program_main(int argc, char **argv)
                             base ^= (embed_u64)trial * 0x9e3779b97f4a7c15ull;
 
                             (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
-                            integral_sum<<<256, 256>>>(dimension, device_positions, base, width, rounds, backward,
-                                                       device_words, device_total);
+                            PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, dimension, device_positions, base, width,
+                                                   rounds, backward, device_words, device_total);
                             (void)platform_device_waited();
 
                             unsigned long long sum = 0u;
@@ -843,8 +860,8 @@ int program_main(int argc, char **argv)
             }
             (void)platform_device_crossed_into(device_positions, ten, 10u * sizeof(unsigned));
             (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
-            integral_sum<<<256, 256>>>(10u, device_positions, 0x0123456789abcdefull, width, rounds, 1, device_words,
-                                       device_total);
+            PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, 10u, device_positions, 0x0123456789abcdefull, width,
+                                   rounds, 1, device_words, device_total);
             (void)platform_device_waited();
             unsigned long long whole = 0u;
             (void)platform_device_crossed_out(&whole, device_total, sizeof(whole));
@@ -871,7 +888,8 @@ int program_main(int argc, char **argv)
                     shifted ^= (embed_u64)1u << ten[9];
                 }
                 (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
-                integral_sum<<<256, 256>>>(8u, device_positions, shifted, width, rounds, 1, device_words, device_total);
+                PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, 8u, device_positions, shifted, width, rounds, 1,
+                                       device_words, device_total);
                 (void)platform_device_waited();
                 unsigned long long part = 0u;
                 (void)platform_device_crossed_out(&part, device_total, sizeof(part));
@@ -1019,8 +1037,8 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_sums, (unsigned char)(0), 8u * sizeof(unsigned long long));
                 (void)platform_device_filled(device_seen, (unsigned char)(0), sizeof(unsigned long long));
-                narrow_walk<<<2048, 128>>>(many, 20260909ull + (rounds * 7919ull) + width, width, rounds, 0,
-                                           device_sums, device_seen);
+                PLATFORM_DEVICE_LAUNCH(narrow_walk, 2048, 128, 0u, many, 20260909ull + (rounds * 7919ull) + width,
+                                       width, rounds, 0, device_sums, device_seen);
                 (void)platform_device_waited();
 
                 unsigned long long sums[8];

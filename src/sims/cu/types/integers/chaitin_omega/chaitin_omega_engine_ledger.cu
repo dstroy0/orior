@@ -267,8 +267,9 @@ int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const Omega
     }
     unsigned long long *const sizes = OMEGA_BUFFER(buffers, OMEGA_BUFFER_OUT_SIZES, unsigned long long);
     unsigned long long *const bases = OMEGA_BUFFER(buffers, OMEGA_BUFFER_OUT_BASES, unsigned long long);
-    omega_pool_insert_sizes<<<omega_pool_grid(count), OMEGA_POOL_BLOCK>>>(
-        OMEGA_BUFFER(buffers, OMEGA_BUFFER_COUNTS, unsigned long long), job->length, job->from, count, sizes);
+    PLATFORM_DEVICE_LAUNCH(omega_pool_insert_sizes, omega_pool_grid(count), OMEGA_POOL_BLOCK, 0u,
+                           OMEGA_BUFFER(buffers, OMEGA_BUFFER_COUNTS, unsigned long long), job->length, job->from,
+                           count, sizes);
     unsigned long long total = 0ULL;
     if ((sim_status_check(results, !platform_device_waited(), "engine: admission sizes") == 0) ||
         (omega_buffer_scan(results, sizes, bases, count, &total) == 0))
@@ -292,12 +293,13 @@ int omega_pool_insert_job(SimResults *results, OmegaBuffer *buffers, const Omega
             return 0;
         }
     }
-    omega_pool_insert<<<omega_pool_grid(count), OMEGA_POOL_BLOCK>>>(
-        OMEGA_BUFFER(buffers, OMEGA_BUFFER_COUNTS, unsigned long long), job->length, job_at, job->from, count, bases,
-        extent->live, extent->tokens, extent->stored, extent->ends,
-        OMEGA_BUFFER(buffers, OMEGA_BUFFER_TERMS, OmegaTerm), OMEGA_BUFFER(buffers, OMEGA_BUFFER_TOKENS, OmegaToken),
-        OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED, OmegaToken),
-        OMEGA_BUFFER(buffers, OMEGA_BUFFER_ENDS, unsigned long long));
+    PLATFORM_DEVICE_LAUNCH(omega_pool_insert, omega_pool_grid(count), OMEGA_POOL_BLOCK, 0u,
+                           OMEGA_BUFFER(buffers, OMEGA_BUFFER_COUNTS, unsigned long long), job->length, job_at,
+                           job->from, count, bases, extent->live, extent->tokens, extent->stored, extent->ends,
+                           OMEGA_BUFFER(buffers, OMEGA_BUFFER_TERMS, OmegaTerm),
+                           OMEGA_BUFFER(buffers, OMEGA_BUFFER_TOKENS, OmegaToken),
+                           OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED, OmegaToken),
+                           OMEGA_BUFFER(buffers, OMEGA_BUFFER_ENDS, unsigned long long));
     if (sim_status_check(results, !platform_device_waited(), "engine: admission") == 0)
     {
         return 0;

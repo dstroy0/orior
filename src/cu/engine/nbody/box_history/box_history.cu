@@ -17,6 +17,7 @@ struct BoxHistoryExtent
     unsigned int width;
 };
 
+#if defined(__CUDACC__)
 __device__ static unsigned long long box_history_key_cell(const BoxHistoryExtent *box_extent, unsigned int depth_place,
                                                           unsigned int height_place, unsigned int width_place)
 {
@@ -24,9 +25,11 @@ __device__ static unsigned long long box_history_key_cell(const BoxHistoryExtent
             (unsigned long long)(box_extent->width + 1u)) +
            width_place;
 }
+#endif
 
-__global__ static void box_history_row_kernel(const unsigned long long *window_counts, BoxHistoryExtent box_extent,
-                                              unsigned int bit, unsigned int *key)
+PLATFORM_DEVICE_KERNEL(box_history_row_kernel, const unsigned long long *window_counts, BoxHistoryExtent box_extent,
+                       unsigned int bit, unsigned int *key)
+#if defined(__CUDACC__)
 {
     const unsigned int line = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (line >= (box_extent.depth * box_extent.height))
@@ -43,8 +46,10 @@ __global__ static void box_history_row_kernel(const unsigned long long *window_c
         key[box_history_key_cell(&box_extent, depth_place + 1u, height_place + 1u, width_place + 1u)] = running;
     }
 }
+#endif
 
-__global__ static void box_history_column_kernel(BoxHistoryExtent box_extent, unsigned int axis, unsigned int *key)
+PLATFORM_DEVICE_KERNEL(box_history_column_kernel, BoxHistoryExtent box_extent, unsigned int axis, unsigned int *key)
+#if defined(__CUDACC__)
 {
     const unsigned int line = (blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned int across = (axis == 0u) ? box_extent.height : box_extent.depth;
@@ -65,10 +70,12 @@ __global__ static void box_history_column_kernel(BoxHistoryExtent box_extent, un
         key[cell] = running;
     }
 }
+#endif
 
-__global__ static void box_history_gather_kernel(const unsigned int *key, BoxHistoryExtent box_extent,
-                                                 const unsigned int *extents, unsigned int bodies, unsigned int windows,
-                                                 unsigned int window, unsigned int bit, unsigned int *counts)
+PLATFORM_DEVICE_KERNEL(box_history_gather_kernel, const unsigned int *key, BoxHistoryExtent box_extent,
+                       const unsigned int *extents, unsigned int bodies, unsigned int windows, unsigned int window,
+                       unsigned int bit, unsigned int *counts)
+#if defined(__CUDACC__)
 {
     const unsigned int body = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (body >= bodies)
@@ -94,11 +101,12 @@ __global__ static void box_history_gather_kernel(const unsigned int *key, BoxHis
                                    key[box_history_key_cell(&box_extent, low_depth, low_height, low_width)];
     counts[((((unsigned long long)body * windows) + window) * ENGINE_HISTORY_BITS) + bit] = box_count;
 }
+#endif
 
-__global__ static void box_history_walk_kernel(const unsigned long long *window_counts, BoxHistoryExtent box_extent,
-                                               const unsigned int *extents, unsigned int bodies, unsigned int windows,
-                                               unsigned int window, const unsigned int *counts,
-                                               unsigned long long *disagreements)
+PLATFORM_DEVICE_KERNEL(box_history_walk_kernel, const unsigned long long *window_counts, BoxHistoryExtent box_extent,
+                       const unsigned int *extents, unsigned int bodies, unsigned int windows, unsigned int window,
+                       const unsigned int *counts, unsigned long long *disagreements)
+#if defined(__CUDACC__)
 {
     const unsigned int body = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (body >= bodies)
@@ -139,6 +147,7 @@ __global__ static void box_history_walk_kernel(const unsigned long long *window_
         atomicAdd(disagreements, (unsigned long long)disagreeing_bits);
     }
 }
+#endif
 
 extern "C" long box_history_gather(const BoxHistoryRequest *request)
 {
@@ -195,25 +204,28 @@ extern "C" long box_history_gather(const BoxHistoryRequest *request)
             steps_succeeded = tessera_job_cleared(device_key, key_bytes);
             if (steps_succeeded)
             {
-                box_history_row_kernel<<<(rows + BOX_HISTORY_THREADS - 1u) / BOX_HISTORY_THREADS,
-                                         BOX_HISTORY_THREADS>>>(device_window_counts, box_extent, bit, device_key);
-                box_history_column_kernel<<<(height_columns + BOX_HISTORY_THREADS - 1u) / BOX_HISTORY_THREADS,
-                                            BOX_HISTORY_THREADS>>>(box_extent, 1u, device_key);
-                box_history_column_kernel<<<(depth_columns + BOX_HISTORY_THREADS - 1u) / BOX_HISTORY_THREADS,
-                                            BOX_HISTORY_THREADS>>>(box_extent, 0u, device_key);
+                PLATFORM_DEVICE_LAUNCH(box_history_row_kernel, (rows + BOX_HISTORY_THREADS - 1u) / BOX_HISTORY_THREADS,
+                                       BOX_HISTORY_THREADS, 0u, device_window_counts, box_extent, bit, device_key);
+                PLATFORM_DEVICE_LAUNCH(box_history_column_kernel,
+                                       (height_columns + BOX_HISTORY_THREADS - 1u) / BOX_HISTORY_THREADS,
+                                       BOX_HISTORY_THREADS, 0u, box_extent, 1u, device_key);
+                PLATFORM_DEVICE_LAUNCH(box_history_column_kernel,
+                                       (depth_columns + BOX_HISTORY_THREADS - 1u) / BOX_HISTORY_THREADS,
+                                       BOX_HISTORY_THREADS, 0u, box_extent, 0u, device_key);
             }
             if (steps_succeeded && (request->bodies != 0u))
             {
-                box_history_gather_kernel<<<body_blocks, BOX_HISTORY_THREADS>>>(
-                    device_key, box_extent, device_extents, request->bodies, windows, window, bit, device_counts);
+                PLATFORM_DEVICE_LAUNCH(box_history_gather_kernel, body_blocks, BOX_HISTORY_THREADS, 0u, device_key,
+                                       box_extent, device_extents, request->bodies, windows, window, bit,
+                                       device_counts);
             }
             steps_succeeded = steps_succeeded && (platform_device_waited());
         }
         if (steps_succeeded && (request->bodies != 0u))
         {
-            box_history_walk_kernel<<<body_blocks, BOX_HISTORY_THREADS>>>(device_window_counts, box_extent,
-                                                                          device_extents, request->bodies, windows,
-                                                                          window, device_counts, device_disagreements);
+            PLATFORM_DEVICE_LAUNCH(box_history_walk_kernel, body_blocks, BOX_HISTORY_THREADS, 0u, device_window_counts,
+                                   box_extent, device_extents, request->bodies, windows, window, device_counts,
+                                   device_disagreements);
             steps_succeeded = (platform_device_waited());
         }
     }

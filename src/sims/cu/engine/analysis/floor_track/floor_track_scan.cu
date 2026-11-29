@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // floor_track_scan.cu: range, query, bodies, the scan and the gate
+#include "../../../../../../includes/platform/platform_device.h"
 #include "floor_track_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -9,6 +10,7 @@
 // first bit where it differs the right way. The call reads only for the wanted positions. The word stops after every
 // one of them left the range or left both bounds. The call leaves the bits of the others for the mask of the caller to
 // clear.
+#if defined(__CUDACC__)
 static __device__ unsigned int track_range(const unsigned int *planes, unsigned long long word, unsigned int low,
                                            unsigned int high, unsigned int wanted, unsigned int *taken)
 {
@@ -45,12 +47,14 @@ static __device__ unsigned int track_range(const unsigned int *planes, unsigned 
     }
     return (above | low_equal) & (below | high_equal);
 }
+#endif
 
 // one query, one block, one word for each thread. The kernel finds the positions p where every patch cell c lies inside
 // floor 2. Its value at `p + c` must also be inside the range of c. The center goes first, and a word stops after no
 // candidate remains.
-__global__ void track_query_kernel(const unsigned int *planes, const TrackQuery *queries, unsigned int *candidates,
-                                   unsigned int *reads)
+PLATFORM_DEVICE_KERNEL(track_query_kernel, const unsigned int *planes, const TrackQuery *queries,
+                       unsigned int *candidates, unsigned int *reads)
+#if defined(__CUDACC__)
 {
     const TrackQuery *const query = &queries[blockIdx.x];
     const unsigned long long word = threadIdx.x;
@@ -103,6 +107,7 @@ __global__ void track_query_kernel(const unsigned int *planes, const TrackQuery 
     candidates[((unsigned long long)blockIdx.x * TRACK_WORDS) + word] = candidate;
     reads[((unsigned long long)blockIdx.x * TRACK_WORDS) + word] = taken;
 }
+#endif
 
 // a body's floor-2 cell at a frame: its center's cell along each axis, as a position on floor 2
 unsigned long long track_body_cell(const SimBody *body, unsigned long long frame)

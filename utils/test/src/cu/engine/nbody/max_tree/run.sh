@@ -59,7 +59,8 @@ shared_objects_built C_WORDS "$MODULE"/max_tree_{build,nodes,pairs}.c \
 OBJECTS=("${SHARED_OBJECTS[@]}")
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -o "$BINARY" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" ;;
+        EXACT_TYPES_PROGRAM_FLAGS=()
+        exact_types_split_link "$BINARY" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" ;;
     *)
         cc "${FILE_DEFS_LTO_CC[@]}" -o "$BINARY" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" ;;
 esac

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen.cu: the code generator's kernels: layout, counts, prologue and epilogue, schedule, record
 // tables
+#include "../../../../includes/platform/platform_device.h"
 #include "codegen_device_internal.h"
 
 #include "../../../../includes/file_defs/krs/ruleset_reader.h"
@@ -71,7 +72,8 @@ int layout_device_agrees(const LayoutRequest *request, EngineRecordLayout *layou
 }
 #if (defined(__CUDACC__))
 
-__global__ void codegen_device_fill(unsigned int *to, unsigned long long count, unsigned int value)
+PLATFORM_DEVICE_KERNEL(codegen_device_fill, unsigned int *to, unsigned long long count, unsigned int value)
+#if defined(__CUDACC__)
 {
     const unsigned long long at = codegen_device_thread();
     if (at < count)
@@ -79,12 +81,14 @@ __global__ void codegen_device_fill(unsigned int *to, unsigned long long count, 
         to[at] = value;
     }
 }
+#endif
 
 // what each step reads from outside itself, a thread a step. For each record word it is the first put and 1 past its
 // last, and for each atom word its first reader. It is also the loops that the step writes. Their running sum is the
 // loop number that each step begins at
-__global__ void codegen_device_facts(IrProgram program, unsigned int *put_first, unsigned int *put_last,
-                                     unsigned int *atom_reader, unsigned int *loops)
+PLATFORM_DEVICE_KERNEL(codegen_device_facts, IrProgram program, unsigned int *put_first, unsigned int *put_last,
+                       unsigned int *atom_reader, unsigned int *loops)
+#if defined(__CUDACC__)
 {
     const unsigned long long thread = codegen_device_thread();
     if (thread >= program.step_count)
@@ -108,9 +112,11 @@ __global__ void codegen_device_facts(IrProgram program, unsigned int *put_first,
     }
     loops[at] = codegen_loops(&program, at);
 }
+#endif
 
 // a word no put writes has its first put at 0, as the host sets it
-__global__ void codegen_device_unlaid(unsigned int *put_first, const unsigned int *put_last, unsigned int words)
+PLATFORM_DEVICE_KERNEL(codegen_device_unlaid, unsigned int *put_first, const unsigned int *put_last, unsigned int words)
+#if defined(__CUDACC__)
 {
     const unsigned long long at = codegen_device_thread();
     if ((at < words) && (put_last[at] == 0u))
@@ -118,12 +124,14 @@ __global__ void codegen_device_unlaid(unsigned int *put_first, const unsigned in
         put_first[at] = 0u;
     }
 }
+#endif
 
 // the forms of each step counted, a thread a step, from the loop number that it begins at. The call gathers what the
 // step leaves for the own forms of the lane: the max of each bank, and the tables. It also gathers a broken form or a
 // step that the lane does not support, and the banks of the last step
-__global__ void codegen_device_count(IrProgram program, const unsigned int *loop_first, unsigned long long *counts,
-                                     unsigned int *errors, unsigned int *summary)
+PLATFORM_DEVICE_KERNEL(codegen_device_count, IrProgram program, const unsigned int *loop_first,
+                       unsigned long long *counts, unsigned int *errors, unsigned int *summary)
+#if defined(__CUDACC__)
 {
     const unsigned long long thread = codegen_device_thread();
     if (thread >= program.step_count)
@@ -150,12 +158,13 @@ __global__ void codegen_device_count(IrProgram program, const unsigned int *loop
         summary[CODEGEN_PREDICATES] = lane.predicates;
     }
 }
+#endif
 
 // the forms of each step written where the scan of the counts puts them, a thread a step, decided again as the count
 // decided them
-__global__ void codegen_device_write(IrProgram program, const unsigned int *loop_first,
-                                     const unsigned long long *counts, const unsigned long long *item_first,
-                                     MachineInstr *items)
+PLATFORM_DEVICE_KERNEL(codegen_device_write, IrProgram program, const unsigned int *loop_first,
+                       const unsigned long long *counts, const unsigned long long *item_first, MachineInstr *items)
+#if defined(__CUDACC__)
 {
     const unsigned long long thread = codegen_device_thread();
     if (thread >= program.step_count)
@@ -170,10 +179,12 @@ __global__ void codegen_device_write(IrProgram program, const unsigned int *loop
     lane.capacity = counts[at];
     (void)codegen_step(&lane, at);
 }
+#endif
 
 // the lane as the steps left it for its own forms. It holds the banks of the last step, and the max of each bank that
 // any step took. It also holds whether any step reads the tables, and the loops that the steps wrote
-__global__ void codegen_device_left(const unsigned int *summary, unsigned int loops, MachineFunction *lane_out)
+PLATFORM_DEVICE_KERNEL(codegen_device_left, const unsigned int *summary, unsigned int loops, MachineFunction *lane_out)
+#if defined(__CUDACC__)
 {
     if (codegen_device_thread() != 0ULL)
     {
@@ -190,6 +201,7 @@ __global__ void codegen_device_left(const unsigned int *summary, unsigned int lo
     lane.loops = loops;
     *lane_out = lane;
 }
+#endif
 
 // The own forms of the lane, in the order that the call decides them. They are the note, the first form of the lane,
 // the declarations, the opening and the close. After the schedule, where it splits the body, the opening of the body
@@ -200,10 +212,10 @@ __global__ void codegen_device_left(const unsigned int *summary, unsigned int lo
 // from `items` where `parts` puts each. The item of the header, which the assembly printer takes whole, goes where the
 // note goes. The lane stays in `lane_out` for the forms that the call decides after. `states` is the states of the
 // split body, 0 where the schedule does not split it
-__global__ void codegen_prologue_epilogue(IrProgram program, const unsigned int *errors, unsigned int *summary,
-                                          MachineFunction *lane_out, unsigned int atoms, unsigned int places,
-                                          unsigned int first, unsigned int last, int scheduled, unsigned int states,
-                                          CodegenParts *parts, MachineInstr *items)
+PLATFORM_DEVICE_KERNEL(codegen_prologue_epilogue, IrProgram program, const unsigned int *errors, unsigned int *summary,
+                       MachineFunction *lane_out, unsigned int atoms, unsigned int places, unsigned int first,
+                       unsigned int last, int scheduled, unsigned int states, CodegenParts *parts, MachineInstr *items)
+#if defined(__CUDACC__)
 {
     if (codegen_device_thread() != 0ULL)
     {
@@ -276,16 +288,18 @@ __global__ void codegen_prologue_epilogue(IrProgram program, const unsigned int 
         *lane_out = lane;
     }
 }
+#endif
 
 // The body split into states, in one thread, from the lane that `lane_out` holds. The forms of the body are
 // `body_count` forms from `body`, in the order that they run: the opening, the steps and the close. The call arranges
 // them into the schedule (codegen_schedule_instr), as the lane of the host splits them. Where `items` is NULL it counts
 // them. Otherwise it writes them there, and the lane stays in `lane_out` for the forms that the call decides after.
 // `ended` holds how the call split the body
-__global__ void codegen_schedule(IrProgram program, unsigned int *summary, MachineFunction *lane_out, Schedule schedule,
-                                 unsigned int writes, unsigned int ports, const MachineInstr *body,
-                                 unsigned long long body_count, unsigned long long capacity, MachineInstr *items,
-                                 ScheduleEnd *ended)
+PLATFORM_DEVICE_KERNEL(codegen_schedule, IrProgram program, unsigned int *summary, MachineFunction *lane_out,
+                       Schedule schedule, unsigned int writes, unsigned int ports, const MachineInstr *body,
+                       unsigned long long body_count, unsigned long long capacity, MachineInstr *items,
+                       ScheduleEnd *ended)
+#if defined(__CUDACC__)
 {
     if (codegen_device_thread() != 0ULL)
     {
@@ -316,12 +330,13 @@ __global__ void codegen_schedule(IrProgram program, unsigned int *summary, Machi
         *lane_out = lane;
     }
 }
+#endif
 
 // the records each item takes, a thread an item. An item given other arguments than its form takes breaks the lane, as
 // the host's writing it does
-__global__ void codegen_device_record_counts(AsmPrinterLists forms, const MachineInstr *items,
-                                             unsigned long long item_count, unsigned long long *record_counts,
-                                             unsigned int *summary)
+PLATFORM_DEVICE_KERNEL(codegen_device_record_counts, AsmPrinterLists forms, const MachineInstr *items,
+                       unsigned long long item_count, unsigned long long *record_counts, unsigned int *summary)
+#if defined(__CUDACC__)
 {
     const unsigned long long at = codegen_device_thread();
     if (at >= item_count)
@@ -335,11 +350,13 @@ __global__ void codegen_device_record_counts(AsmPrinterLists forms, const Machin
     }
     record_counts[at] = (formed != 0) ? asm_printer_record_count(&forms, &items[at]) : 1ULL;
 }
+#endif
 
 // each item's records arranged, a thread an item (asm_printer_records)
-__global__ void codegen_device_records(AsmPrinterLists forms, const MachineInstr *items, unsigned long long item_count,
-                                       const unsigned long long *record_first, unsigned int *records,
-                                       unsigned long long *record_lanes)
+PLATFORM_DEVICE_KERNEL(codegen_device_records, AsmPrinterLists forms, const MachineInstr *items,
+                       unsigned long long item_count, const unsigned long long *record_first, unsigned int *records,
+                       unsigned long long *record_lanes)
+#if defined(__CUDACC__)
 {
     const unsigned long long at = codegen_device_thread();
     if (at < item_count)
@@ -347,11 +364,13 @@ __global__ void codegen_device_records(AsmPrinterLists forms, const MachineInstr
         asm_printer_records(&forms, &items[at], record_first[at], records, record_lanes);
     }
 }
+#endif
 
 // each record's first lane arranged, and the index that gives each of its lanes the record, a thread a record
-__global__ void codegen_device_index(unsigned int *records, unsigned long long record_count,
-                                     const unsigned long long *lane_first, const unsigned long long *record_lanes,
-                                     unsigned int *index)
+PLATFORM_DEVICE_KERNEL(codegen_device_index, unsigned int *records, unsigned long long record_count,
+                       const unsigned long long *lane_first, const unsigned long long *record_lanes,
+                       unsigned int *index)
+#if defined(__CUDACC__)
 {
     const unsigned long long record = codegen_device_thread();
     if (record >= record_count)
@@ -365,10 +384,12 @@ __global__ void codegen_device_index(unsigned int *records, unsigned long long r
         index[lane_first[record] + lane] = (unsigned int)record;
     }
 }
+#endif
 
 // each lane's byte (asm_printer_byte), a thread a lane
-__global__ void codegen_device_bytes(const unsigned int *out, unsigned long long lanes, unsigned int out_limbs,
-                                     unsigned int offset, unsigned char *bytes)
+PLATFORM_DEVICE_KERNEL(codegen_device_bytes, const unsigned int *out, unsigned long long lanes, unsigned int out_limbs,
+                       unsigned int offset, unsigned char *bytes)
+#if defined(__CUDACC__)
 {
     const unsigned long long lane = codegen_device_thread();
     if (lane < lanes)
@@ -377,9 +398,11 @@ __global__ void codegen_device_bytes(const unsigned int *out, unsigned long long
         bytes[lane] = (unsigned char)asm_printer_byte(&out[lane * out_limbs], out_limbs, offset);
     }
 }
+#endif
 
 // keymath's encoding of the program, in one thread (keymath_core_record_encode)
-__global__ void codegen_device_encode(KeymathCoreEncode encoding, LayoutEnd *ended)
+PLATFORM_DEVICE_KERNEL(codegen_device_encode, KeymathCoreEncode encoding, LayoutEnd *ended)
+#if defined(__CUDACC__)
 {
     if (codegen_device_thread() != 0ULL)
     {
@@ -389,4 +412,5 @@ __global__ void codegen_device_encode(KeymathCoreEncode encoding, LayoutEnd *end
     ended->end = encoding.end;
     ended->at = encoding.at;
 }
+#endif
 #endif

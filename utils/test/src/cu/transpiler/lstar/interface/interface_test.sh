@@ -57,9 +57,10 @@ for source in "$INTERFACE/interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interf
 done
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -o "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINK[@]}"
-        nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /Od" "${INCLUDES[@]}" -o "$PROBE" "$TEST/interface_probe.c" \
-            "${PLATFORM_LINK[@]}" ;;
+        EXACT_TYPES_PROGRAM_FLAGS=()
+        exact_types_split_link "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINK[@]}"
+        EXACT_TYPES_PROGRAM_FLAGS=(-Xcompiler "/std:c11 /Od" "${INCLUDES[@]}")
+        exact_types_split_link "$PROBE" "$TEST/interface_probe.c" "${PLATFORM_LINK[@]}" ;;
     *)
         cc "${FILE_DEFS_LTO_CC[@]}" -o "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINK[@]}"
         cc "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O0 "${INCLUDES[@]}" -o "$PROBE" "$TEST/interface_probe.c" "${PLATFORM_LINK[@]}" ;;

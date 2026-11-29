@@ -6,9 +6,9 @@
 #include "max_tree_device_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-__global__ static void max_tree_slide_gather_kernel(const unsigned int *probe_voxels, unsigned int probes,
-                                                    const unsigned char *ranges, const unsigned int *label,
-                                                    unsigned int *probe_labels)
+PLATFORM_DEVICE_KERNEL(max_tree_slide_gather_kernel, const unsigned int *probe_voxels, unsigned int probes,
+                       const unsigned char *ranges, const unsigned int *label, unsigned int *probe_labels)
+#if defined(__CUDACC__)
 {
     const unsigned int probe = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (probe >= probes)
@@ -18,6 +18,7 @@ __global__ static void max_tree_slide_gather_kernel(const unsigned int *probe_vo
     const unsigned int voxel = probe_voxels[probe];
     probe_labels[probe] = (ranges[voxel] != 0u) ? label[voxel] : MAX_TREE_ABSENT;
 }
+#endif
 
 static int max_tree_slide_partition(MaxTreeSlide *slide, unsigned int level, unsigned int *partition,
                                     MaxTreeSlideStep *step)
@@ -38,19 +39,22 @@ static int max_tree_slide_partition(MaxTreeSlide *slide, unsigned int level, uns
     }
     else
     {
-        max_tree_cc_start_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->code, count, level, slide->ranges, slide->label);
+        PLATFORM_DEVICE_LAUNCH(max_tree_cc_start_kernel, spread, MAX_TREE_BLOCK, 0u, resident->code, count, level,
+                               slide->ranges, slide->label);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), slide->label, error) &&
              max_tree_cc(slide->ranges, slide->depth, slide->height, slide->width, slide->label, slide->moved, error) &&
              MAX_TREE_CHECK(tessera_job_cleared(slide->roots, sizeof(unsigned int)), slide->roots, error,
                             ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
-            max_tree_roots_kernel<<<spread, MAX_TREE_BLOCK>>>(slide->ranges, slide->label, count, slide->roots);
+            PLATFORM_DEVICE_LAUNCH(max_tree_roots_kernel, spread, MAX_TREE_BLOCK, 0u, slide->ranges, slide->label,
+                                   count, slide->roots);
             if (slide->probes != 0u)
             {
-                max_tree_slide_gather_kernel<<<(slide->probes + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK,
-                                               MAX_TREE_BLOCK>>>(slide->device_probes, slide->probes, slide->ranges,
-                                                                 slide->label, slide->probe_labels);
+                PLATFORM_DEVICE_LAUNCH(max_tree_slide_gather_kernel,
+                                       (slide->probes + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK, 0u,
+                                       slide->device_probes, slide->probes, slide->ranges, slide->label,
+                                       slide->probe_labels);
             }
             ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), slide->probe_labels, error);
         }

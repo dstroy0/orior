@@ -47,6 +47,7 @@ extern "C" void max_tree_layout(unsigned int depth, unsigned int height, unsigne
     layout->limbs = (at + 31u) / 32u;
 }
 
+#if defined(__CUDACC__)
 __device__ static unsigned int max_tree_put_field(unsigned int *magnitude, unsigned int offset, unsigned int bits,
                                                   const unsigned int *value, unsigned int limbs)
 {
@@ -68,10 +69,12 @@ __device__ static unsigned int max_tree_put_field(unsigned int *magnitude, unsig
     }
     return lost;
 }
+#endif
 
-__global__ static void max_tree_pack_bodies_kernel(const EngineBody *bodies, unsigned int count, MaxTreeLayout layout,
-                                                   unsigned int sample, unsigned int frame, unsigned int *magnitudes,
-                                                   unsigned long long *mismatches)
+PLATFORM_DEVICE_KERNEL(max_tree_pack_bodies_kernel, const EngineBody *bodies, unsigned int count, MaxTreeLayout layout,
+                       unsigned int sample, unsigned int frame, unsigned int *magnitudes,
+                       unsigned long long *mismatches)
+#if defined(__CUDACC__)
 {
     const unsigned int at = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (at >= count)
@@ -116,6 +119,7 @@ __global__ static void max_tree_pack_bodies_kernel(const EngineBody *bodies, uns
         atomicAdd(mismatches, (unsigned long long)lost);
     }
 }
+#endif
 
 extern "C" long max_tree_pack(const MaxTreePackRequest *request)
 {
@@ -143,9 +147,9 @@ extern "C" long max_tree_pack(const MaxTreePackRequest *request)
     unsigned long long *const device_lost = (unsigned long long *)cell;
     if ((ok != 0) && (bodies != 0u))
     {
-        max_tree_pack_bodies_kernel<<<(bodies + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
-            resident->bodies, bodies, *request->layout, request->sample, request->frame, request->device_magnitudes,
-            device_lost);
+        PLATFORM_DEVICE_LAUNCH(max_tree_pack_bodies_kernel, (bodies + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK,
+                               MAX_TREE_BLOCK, 0u, resident->bodies, bodies, *request->layout, request->sample,
+                               request->frame, request->device_magnitudes, device_lost);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), request->device_magnitudes, error);
     }
     unsigned long long lost = 0ULL;

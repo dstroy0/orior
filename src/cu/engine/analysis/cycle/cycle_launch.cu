@@ -105,6 +105,46 @@ static void cycle_step_digits(CycleLaunch &launch, unsigned long long step)
     launch.step_digit[2] = line - (launch.step_digit[1] * launch.extent[1]);
 }
 
+// the kernels of the cycle, one for each width of cycle_launch
+PLATFORM_DEVICE_JOB_KERNEL(CYCLE_BLOCK, cycle_16_kernel, CycleLaunch launch)
+#if defined(__CUDACC__)
+{
+    cycle_sweeps<16u>(launch);
+}
+#endif
+
+PLATFORM_DEVICE_JOB_KERNEL(CYCLE_BLOCK, cycle_64_kernel, CycleLaunch launch)
+#if defined(__CUDACC__)
+{
+    cycle_sweeps<64u>(launch);
+}
+#endif
+
+PLATFORM_DEVICE_JOB_KERNEL(CYCLE_BLOCK, cycle_256_kernel, CycleLaunch launch)
+#if defined(__CUDACC__)
+{
+    cycle_sweeps<256u>(launch);
+}
+#endif
+
+// the launch of the kernel of the width WIDE
+template <unsigned int WIDE> static void cycle_kernel_launched(unsigned int blocks, CycleLaunch launch)
+{
+    if constexpr (WIDE == 16u)
+    {
+        PLATFORM_DEVICE_LAUNCH(cycle_16_kernel, blocks, CYCLE_BLOCK, 0u, launch);
+    }
+    else if constexpr (WIDE == 64u)
+    {
+        PLATFORM_DEVICE_LAUNCH(cycle_64_kernel, blocks, CYCLE_BLOCK, 0u, launch);
+    }
+    else
+    {
+        static_assert(WIDE == 256u, "cycle: the kernels hold the widths 16, 64 and 256");
+        PLATFORM_DEVICE_LAUNCH(cycle_256_kernel, blocks, CYCLE_BLOCK, 0u, launch);
+    }
+}
+
 template <unsigned int WIDE> static int cycle_launch(CycleLaunch launch, EngineError *error)
 {
     int ok = 1;
@@ -117,7 +157,7 @@ template <unsigned int WIDE> static int cycle_launch(CycleLaunch launch, EngineE
         cycle_step_digits(launch, (unsigned long long)resident * CYCLE_BLOCK);
         launch.sweep_first = 0u;
         launch.sweep_last = ENGINE_AXES - 1u;
-        cycle_kernel<WIDE><<<resident, CYCLE_BLOCK>>>(launch);
+        cycle_kernel_launched<WIDE>(resident, launch);
         return CYCLE_STATUS_CHECK(!platform_device_waited(), launch.out, error);
     }
     const unsigned int blocks = (unsigned int)((needed < 0x7FFFFFFFULL) ? needed : 0x7FFFFFFFULL);
@@ -126,7 +166,7 @@ template <unsigned int WIDE> static int cycle_launch(CycleLaunch launch, EngineE
     {
         launch.sweep_first = sweep;
         launch.sweep_last = sweep;
-        cycle_kernel<WIDE><<<blocks, CYCLE_BLOCK>>>(launch);
+        cycle_kernel_launched<WIDE>(blocks, launch);
         ok = CYCLE_STATUS_CHECK(!platform_device_waited(), launch.out, error);
     }
     return ok;

@@ -40,8 +40,8 @@ static int max_tree_grade_codes(const unsigned int *residual, unsigned int depth
     const unsigned int face_count = (unsigned int)(voxels * 3u);
     if (ok != 0)
     {
-        max_tree_faces_differ_kernel<<<(face_count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
-            bound, coded, face_count, device_differ);
+        PLATFORM_DEVICE_LAUNCH(max_tree_faces_differ_kernel, (face_count + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK,
+                               MAX_TREE_BLOCK, 0u, bound, coded, face_count, device_differ);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_differ, error);
     }
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(differ, device_differ, sizeof(unsigned int)), differ, error,
@@ -96,12 +96,13 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     unsigned int *const order = resident->order[0];
     if (ok != 0)
     {
-        max_tree_iota_kernel<<<spread, MAX_TREE_BLOCK>>>(count, order);
+        PLATFORM_DEVICE_LAUNCH(max_tree_iota_kernel, spread, MAX_TREE_BLOCK, 0u, count, order);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), order, error);
     }
     for (unsigned int limb = 0u; (ok != 0) && (limb < limb_count); limb += 1u)
     {
-        max_tree_code_gather_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order, count, limb, keys);
+        PLATFORM_DEVICE_LAUNCH(max_tree_code_gather_kernel, spread, MAX_TREE_BLOCK, 0u, residual, limb_count, order,
+                               count, limb, keys);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), keys, error) &&
              MAX_TREE_STATUS_CHECK(
                  !platform_device_pairs_sorted_u32(keys, resident->keys[1], order, resident->order[1], count), keys,
@@ -111,14 +112,15 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     unsigned int *const ranks = resident->keys[1];
     if (ok != 0)
     {
-        max_tree_code_flags_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order, count, flags);
+        PLATFORM_DEVICE_LAUNCH(max_tree_code_flags_kernel, spread, MAX_TREE_BLOCK, 0u, residual, limb_count, order,
+                               count, flags);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), flags, error) &&
              MAX_TREE_STATUS_CHECK(!platform_device_scanned(flags, ranks, count, 1), ranks, error);
     }
     if (ok != 0)
     {
-        max_tree_code_scatter_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, limb_count, order, ranks, count,
-                                                                 resident->code);
+        PLATFORM_DEVICE_LAUNCH(max_tree_code_scatter_kernel, spread, MAX_TREE_BLOCK, 0u, residual, limb_count, order,
+                               ranks, count, resident->code);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->code, error);
     }
     unsigned int top = 0u;
@@ -141,10 +143,10 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                               resident->change, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
-        max_tree_code_levels_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->code, resident->bound, depth, height, width,
-                                                                resident->change);
-        max_tree_reverse_kernel<<<(top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(resident->change, top,
-                                                                                                  resident->counts);
+        PLATFORM_DEVICE_LAUNCH(max_tree_code_levels_kernel, spread, MAX_TREE_BLOCK, 0u, resident->code, resident->bound,
+                               depth, height, width, resident->change);
+        PLATFORM_DEVICE_LAUNCH(max_tree_reverse_kernel, (top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK,
+                               0u, resident->change, top, resident->counts);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->counts, error);
     }
     if (ok != 0)
@@ -162,8 +164,8 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                               error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
-        max_tree_level_pick_kernel<<<(top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
-            resident->counts, top, resident->max, resident->level);
+        PLATFORM_DEVICE_LAUNCH(max_tree_level_pick_kernel, (top + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK,
+                               0u, resident->counts, top, resident->max, resident->level);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->level, error);
     }
     int expected = 0;
@@ -176,8 +178,8 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
 
     if (ok != 0)
     {
-        max_tree_cc_start_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->code, count, level_code, resident->ranges,
-                                                             resident->label);
+        PLATFORM_DEVICE_LAUNCH(max_tree_cc_start_kernel, spread, MAX_TREE_BLOCK, 0u, resident->code, count, level_code,
+                               resident->ranges, resident->label);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->label, error);
     }
     ok = ok && max_tree_cc(resident->ranges, depth, height, width, resident->label, resident->moved, error);
@@ -186,7 +188,8 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                               ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
-        max_tree_roots_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->ranges, resident->label, count, resident->roots);
+        PLATFORM_DEVICE_LAUNCH(max_tree_roots_kernel, spread, MAX_TREE_BLOCK, 0u, resident->ranges, resident->label,
+                               count, resident->roots);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->roots, error);
     }
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(&found, resident->roots, sizeof(unsigned int)), resident->roots,
@@ -197,17 +200,17 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                               error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
-        max_tree_peak_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->code, resident->ranges, resident->label, count,
-                                                         resident->best);
+        PLATFORM_DEVICE_LAUNCH(max_tree_peak_kernel, spread, MAX_TREE_BLOCK, 0u, resident->code, resident->ranges,
+                               resident->label, count, resident->best);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->best, error);
     }
     max_tree_stage(4u, &stage_mark);
 
     if (ok != 0)
     {
-        max_tree_mark_kernel<<<chunk_spread, MAX_TREE_BLOCK>>>(residual, limb_count, resident->code, resident->ranges,
-                                                               resident->label, resident->best, count, 0u,
-                                                               resident->at_chunk, NULL, NULL);
+        PLATFORM_DEVICE_LAUNCH(max_tree_mark_kernel, chunk_spread, MAX_TREE_BLOCK, 0u, residual, limb_count,
+                               resident->code, resident->ranges, resident->label, resident->best, count, 0u,
+                               resident->at_chunk, NULL, NULL);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->at_chunk, error);
     }
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(resident->host_chunks, resident->at_chunk,
@@ -227,21 +230,21 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
                               resident->bodies, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
-        max_tree_mark_kernel<<<chunk_spread, MAX_TREE_BLOCK>>>(residual, limb_count, resident->code, resident->ranges,
-                                                               resident->label, resident->best, count, 1u,
-                                                               resident->at_chunk, resident->partner, resident->bodies);
+        PLATFORM_DEVICE_LAUNCH(max_tree_mark_kernel, chunk_spread, MAX_TREE_BLOCK, 0u, residual, limb_count,
+                               resident->code, resident->ranges, resident->label, resident->best, count, 1u,
+                               resident->at_chunk, resident->partner, resident->bodies);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->bodies, error);
     }
     max_tree_stage(5u, &stage_mark);
     if (ok != 0)
     {
-        max_tree_object_census_kernel<<<spread, MAX_TREE_BLOCK>>>(resident->ranges, resident->label, resident->best,
-                                                                  resident->partner, depth, height, width,
-                                                                  resident->bodies, resident->belongs);
+        PLATFORM_DEVICE_LAUNCH(max_tree_object_census_kernel, spread, MAX_TREE_BLOCK, 0u, resident->ranges,
+                               resident->label, resident->best, resident->partner, depth, height, width,
+                               resident->bodies, resident->belongs);
         if (request->positive_words != NULL)
         {
-            max_tree_pack_kernel<<<(words + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK>>>(
-                residual, limb_count, count, words, resident->packed);
+            PLATFORM_DEVICE_LAUNCH(max_tree_pack_kernel, (words + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK, MAX_TREE_BLOCK,
+                                   0u, residual, limb_count, count, words, resident->packed);
         }
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->bodies, error);
     }
@@ -273,8 +276,8 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     }
     if ((ok != 0) && (resident->retaining_frames != 0))
     {
-        max_tree_code_values_kernel<<<spread, MAX_TREE_BLOCK>>>(residual, order, flags, resident->code, count,
-                                                                resident->frame_values[frame_place]);
+        PLATFORM_DEVICE_LAUNCH(max_tree_code_values_kernel, spread, MAX_TREE_BLOCK, 0u, residual, order, flags,
+                               resident->code, count, resident->frame_values[frame_place]);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), resident->frame_values[frame_place], error);
         resident->frame_top[frame_place] = top;
         resident->frame_ready[frame_place] = (unsigned int)ok;

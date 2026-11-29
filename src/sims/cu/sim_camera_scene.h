@@ -143,7 +143,7 @@ typedef struct
     unsigned long long counter;
 } SimDraws;
 
-static inline __host__ __device__ unsigned long long sim_scene_voxels(const SimScene *scene)
+static inline EMBED_HOST_DEVICE unsigned long long sim_scene_voxels(const SimScene *scene)
 {
     return scene->extent[0] * scene->extent[1] * scene->extent[2];
 }
@@ -184,15 +184,14 @@ static inline void sim_founders_draw(SimDraws *draws, const SimScene *scene, Sim
     }
 }
 
-static inline __host__ __device__ long long sim_body_at(const SimBody *body, unsigned long long frame,
-                                                        unsigned int axis)
+static inline EMBED_HOST_DEVICE long long sim_body_at(const SimBody *body, unsigned long long frame, unsigned int axis)
 {
     // frames since birth are below the frame count, which the scene bounds far under 2^63
     return body->center[axis] + (body->velocity[axis] * (long long)(frame - body->born));
 }
 
-static inline __host__ __device__ int sim_body_inside(const SimBody *body, unsigned long long frame,
-                                                      const long long *place)
+static inline EMBED_HOST_DEVICE int sim_body_inside(const SimBody *body, unsigned long long frame,
+                                                    const long long *place)
 {
     if ((frame < body->born) || (frame >= body->ended))
     {
@@ -216,8 +215,8 @@ static inline __host__ __device__ int sim_body_inside(const SimBody *body, unsig
     return spread <= (square_z * square_y * square_x);
 }
 
-static inline __host__ __device__ unsigned long long sim_signal(const SimScene *scene, unsigned long long frame,
-                                                                const long long *place)
+static inline EMBED_HOST_DEVICE unsigned long long sim_signal(const SimScene *scene, unsigned long long frame,
+                                                              const long long *place)
 {
     // a column index inside the view is non-negative and below the extent
     unsigned long long electrons = scene->background + (scene->ramp * (unsigned long long)place[2]);
@@ -238,15 +237,15 @@ static inline __host__ __device__ unsigned long long sim_signal(const SimScene *
 }
 
 // a draw of variance square about 0: Binomial(4 square, 1/2) - 2 square
-static inline __host__ __device__ long long sim_centerd(unsigned long long key, unsigned long long counter,
-                                                        unsigned long long square)
+static inline EMBED_HOST_DEVICE long long sim_centerd(unsigned long long key, unsigned long long counter,
+                                                      unsigned long long square)
 {
     // a head count of at max 4 square is far below 2^62
     return (long long)sim_binomial_half(key, counter, 4ULL * square) - (2LL * (long long)square);
 }
 
 // the shared scale's e_t in frame t: scale_octaves draws of variance scale_square, octave o's sustained for 2^o frames
-static inline __host__ __device__ long long sim_scale(const SimCamera *camera, unsigned long long frame)
+static inline EMBED_HOST_DEVICE long long sim_scale(const SimCamera *camera, unsigned long long frame)
 {
     long long shared = 0LL;
     for (unsigned int octave = 0u; octave < camera->scale_octaves; octave += 1u)
@@ -260,8 +259,8 @@ static inline __host__ __device__ long long sim_scale(const SimCamera *camera, u
 
 // The light that the draw of a voxel comes from: the signal of the scene, blurred along x before the draw. Then the
 // shared scale scales it, each where the camera tells so.
-static inline __host__ __device__ unsigned long long sim_light(const SimScene *scene, const SimCamera *camera,
-                                                               unsigned long long frame, const long long *place)
+static inline EMBED_HOST_DEVICE unsigned long long sim_light(const SimScene *scene, const SimCamera *camera,
+                                                             unsigned long long frame, const long long *place)
 {
     unsigned long long light = sim_signal(scene, frame, place);
     if (camera->blur_eighths != 0ULL)
@@ -286,7 +285,7 @@ static inline __host__ __device__ unsigned long long sim_light(const SimScene *s
     return light;
 }
 
-static inline __host__ __device__ unsigned long long sim_pattern(const SimCamera *camera, unsigned long long voxel)
+static inline EMBED_HOST_DEVICE unsigned long long sim_pattern(const SimCamera *camera, unsigned long long voxel)
 {
     if (camera->pattern_range == 0ULL)
     {

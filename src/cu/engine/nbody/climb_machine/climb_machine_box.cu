@@ -234,11 +234,12 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     const unsigned int cell_blocks = (unsigned int)((cell_count + CLIMB_MACHINE_BLOCK - 1u) / CLIMB_MACHINE_BLOCK);
     if (ok && (cell_count != 0u))
     {
-        machine_box_kernel<<<cell_blocks, CLIMB_MACHINE_BLOCK>>>(
-            (unsigned int)cell_count, 0u, device, machine->device_climber_side, machine->device_side_residents,
-            machine->device_climber_entry_start, machine->device_entry_first, machine->device_entry_end,
-            machine->row_first, machine->run_at_row, machine->run_start, machine->run_length, machine->run_leaf,
-            (unsigned int)machine->run_capacity, machine->positive, machine->geometry);
+        PLATFORM_DEVICE_LAUNCH(machine_box_kernel, cell_blocks, CLIMB_MACHINE_BLOCK, 0u, (unsigned int)cell_count, 0u,
+                               device, machine->device_climber_side, machine->device_side_residents,
+                               machine->device_climber_entry_start, machine->device_entry_first,
+                               machine->device_entry_end, machine->row_first, machine->run_at_row, machine->run_start,
+                               machine->run_length, machine->run_leaf, (unsigned int)machine->run_capacity,
+                               machine->positive, machine->geometry);
         ok = machine_launched() && (platform_device_waited());
     }
     const unsigned long long counted_bytes = (unsigned long long)cell_count * sizeof(unsigned int);
@@ -278,11 +279,12 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     device.count = device_count;
     if (ok && (cell_count != 0u))
     {
-        machine_box_kernel<<<cell_blocks, CLIMB_MACHINE_BLOCK>>>(
-            (unsigned int)cell_count, 1u, device, machine->device_climber_side, machine->device_side_residents,
-            machine->device_climber_entry_start, machine->device_entry_first, machine->device_entry_end,
-            machine->row_first, machine->run_at_row, machine->run_start, machine->run_length, machine->run_leaf,
-            (unsigned int)machine->run_capacity, machine->positive, machine->geometry);
+        PLATFORM_DEVICE_LAUNCH(machine_box_kernel, cell_blocks, CLIMB_MACHINE_BLOCK, 0u, (unsigned int)cell_count, 1u,
+                               device, machine->device_climber_side, machine->device_side_residents,
+                               machine->device_climber_entry_start, machine->device_entry_first,
+                               machine->device_entry_end, machine->row_first, machine->run_at_row, machine->run_start,
+                               machine->run_length, machine->run_leaf, (unsigned int)machine->run_capacity,
+                               machine->positive, machine->geometry);
         ok = machine_launched() && (platform_device_waited());
     }
     unsigned int error[2] = {0u, 0u};

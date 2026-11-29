@@ -6,6 +6,7 @@
 
 // the counts in global memory through the read-only cache: lanes read different entries, which constant memory
 // would serialize
+#if defined(__CUDACC__)
 static inline __device__ unsigned long long omega_device_count(const unsigned long long *__restrict__ counts,
                                                                unsigned int length, unsigned int depth)
 {
@@ -15,9 +16,11 @@ static inline __device__ unsigned long long omega_device_count(const unsigned lo
     }
     return __ldg(&counts[(length * (OMEGA_LENGTH_MAX + 2u)) + ((depth < (length - 1u)) ? depth : (length - 1u))]);
 }
+#endif
 
 // omega_unrank with the pending right parts on a stack; each application leaves one more. A term of at max
 // 60 bits leaves at max 15. The kernel's buffers store shorts and the engine's pool long longs.
+#if defined(__CUDACC__)
 template <typename Token>
 static __device__ unsigned int omega_device_unrank(const unsigned long long *__restrict__ counts, unsigned int length,
                                                    unsigned long long index, Token *term)
@@ -92,9 +95,11 @@ static inline __device__ unsigned int omega_device_end(const short *term, unsign
     }
     return at;
 }
+#endif
 
 // a token started under the open frames. It fills one of the top frame's children, and a lambda or an
 // application opens a frame of its own
+#if defined(__CUDACC__)
 static inline __device__ void omega_device_open(unsigned char *stack, unsigned int base, unsigned int *top, short token)
 {
     if (*top > base)
@@ -112,8 +117,10 @@ static inline __device__ void omega_device_open(unsigned char *stack, unsigned i
         *top += 1u;
     }
 }
+#endif
 
 // a variable ends every frame whose children have all started; returns the lambdas closed
+#if defined(__CUDACC__)
 static inline __device__ int omega_device_close(const unsigned char *stack, unsigned int base, unsigned int *top)
 {
     int closed = 0;
@@ -124,8 +131,10 @@ static inline __device__ int omega_device_close(const unsigned char *stack, unsi
     }
     return closed;
 }
+#endif
 
 // omega_lift: the argument [at, end) copied under `lifted` more lambdas; 0 where it outgrows the buffer
+#if defined(__CUDACC__)
 static inline __device__ int omega_device_lift(const short *term, unsigned int at, unsigned int end, int lifted,
                                                short *next, unsigned int *out, unsigned int buffer,
                                                unsigned char *stack, unsigned int base)
@@ -163,8 +172,10 @@ static inline __device__ int omega_device_lift(const short *term, unsigned int a
     }
     return 1;
 }
+#endif
 
 // omega_substitute: the body [at, end) with the argument [argument, argument_end) put for its lambda's variable
+#if defined(__CUDACC__)
 static inline __device__ int omega_device_substitute(const short *term, unsigned int at, unsigned int end,
                                                      unsigned int argument, unsigned int argument_end, short *next,
                                                      unsigned int *out, unsigned int buffer, unsigned char *stack)
@@ -202,8 +213,10 @@ static inline __device__ int omega_device_substitute(const short *term, unsigned
     }
     return 1;
 }
+#endif
 
 // omega_step into a buffer of `buffer` tokens
+#if defined(__CUDACC__)
 static inline __device__ unsigned int omega_device_step(const short *term, unsigned int size, short *next,
                                                         unsigned int *next_size, unsigned int buffer,
                                                         unsigned char *stack)
@@ -276,8 +289,10 @@ static inline __device__ int omega_device_same(const short *one, const short *ot
     }
     return 1;
 }
+#endif
 
 // omega_grows_forever
+#if defined(__CUDACC__)
 static inline __device__ int omega_device_grows_forever(const OmegaBuffers *buffers, unsigned int stored_range,
                                                         const short *term, unsigned int size, unsigned int least)
 {
@@ -297,9 +312,11 @@ static inline __device__ int omega_device_grows_forever(const OmegaBuffers *buff
     }
     return 0;
 }
+#endif
 
 // omega_run; the term ends in *term (the buffers' term and next swap as it steps), and a step that outgrows the buffer
 // returns OMEGA_HOST_RUNS
+#if defined(__CUDACC__)
 static inline __device__ unsigned int omega_device_run(const OmegaBuffers *buffers, short **term, short **next,
                                                        unsigned int *size, unsigned int steps, unsigned int tokens,
                                                        unsigned int buffer, unsigned int *taken)
@@ -369,4 +386,5 @@ static inline __device__ unsigned int omega_device_run(const OmegaBuffers *buffe
     }
     return OMEGA_HALTS;
 }
+#endif
 #endif

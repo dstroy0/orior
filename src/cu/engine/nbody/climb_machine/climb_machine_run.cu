@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // climb_machine_run.cu: the options of where to land, the spiral, pending pairs and the run
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "climb_machine_internal.h"
 
 extern "C" void climb_machine_land_by_mass(ClimbMachine *machine, unsigned int by_mass)
@@ -255,20 +256,21 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     {
         if (machine->land_by_mass != 0u)
         {
-            machine_land_mass_kernel<<<climber_blocks, CLIMB_MACHINE_BLOCK>>>(
-                machine->device_climber_side, machine->device_side_residents, machine->device_climber_entry_start,
-                machine->device_entry_first, machine->device_entry_end, machine->device_centers, machine->row_first,
-                machine->run_at_row, machine->run_start, machine->run_length, machine->run_leaf,
-                (unsigned int)machine->run_capacity, climber, machine->device_spiral,
-                (machine->spiral_tries != 0u) ? machine->spiral_tries : 1u, geometry, machine->device_landed);
+            PLATFORM_DEVICE_LAUNCH(
+                machine_land_mass_kernel, climber_blocks, CLIMB_MACHINE_BLOCK, 0u, machine->device_climber_side,
+                machine->device_side_residents, machine->device_climber_entry_start, machine->device_entry_first,
+                machine->device_entry_end, machine->device_centers, machine->row_first, machine->run_at_row,
+                machine->run_start, machine->run_length, machine->run_leaf, (unsigned int)machine->run_capacity,
+                climber, machine->device_spiral, (machine->spiral_tries != 0u) ? machine->spiral_tries : 1u, geometry,
+                machine->device_landed);
         }
         else
         {
-            machine_land_kernel<<<climber_blocks, CLIMB_MACHINE_BLOCK>>>(
-                machine->device_climber_side, machine->device_side_residents, machine->device_climber_peak,
-                machine->device_centers, machine->row_first, machine->run_at_row, machine->run_start,
-                machine->run_length, machine->run_leaf, (unsigned int)machine->run_capacity, climber, geometry,
-                machine->device_landed);
+            PLATFORM_DEVICE_LAUNCH(machine_land_kernel, climber_blocks, CLIMB_MACHINE_BLOCK, 0u,
+                                   machine->device_climber_side, machine->device_side_residents,
+                                   machine->device_climber_peak, machine->device_centers, machine->row_first,
+                                   machine->run_at_row, machine->run_start, machine->run_length, machine->run_leaf,
+                                   (unsigned int)machine->run_capacity, climber, geometry, machine->device_landed);
         }
         ok = machine_launched();
     }

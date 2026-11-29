@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega_pool.cu: the pool's program, its kernels and admission
+#include "../../../../../../includes/platform/platform_device.h"
 #include "chaitin_omega_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -86,8 +87,9 @@ void omega_program_free(OmegaProgram *program)
 
 // phase one of a round, a thread a term: the redex, what the reduct contains, and the widths its values need; a normal
 // form settles. A settled term reduces to nothing. Its out size is 0.
-__global__ void omega_pool_survey(OmegaTerm *terms, unsigned long long live, const OmegaToken *tokens,
-                                  unsigned char *frames, unsigned long long *out_sizes, OmegaRoundTotals *totals)
+PLATFORM_DEVICE_KERNEL(omega_pool_survey, OmegaTerm *terms, unsigned long long live, const OmegaToken *tokens,
+                       unsigned char *frames, unsigned long long *out_sizes, OmegaRoundTotals *totals)
+#if defined(__CUDACC__)
 {
     OMEGA_POOL_EACH(at, live)
     {
@@ -157,11 +159,13 @@ __global__ void omega_pool_survey(OmegaTerm *terms, unsigned long long live, con
         atomicMax(&totals->max_bound, max_bound);
     }
 }
+#endif
 
 // phase two: the round's records. Every token of the pool becomes a record of member 0, and each reduct token a
 // plan record of member 1 with the source it gathers.
-__global__ void omega_pool_pack(const OmegaToken *tokens, unsigned long long count, OmegaRoundWidths widths,
-                                unsigned int *packed)
+PLATFORM_DEVICE_KERNEL(omega_pool_pack, const OmegaToken *tokens, unsigned long long count, OmegaRoundWidths widths,
+                       unsigned int *packed)
+#if defined(__CUDACC__)
 {
     OMEGA_POOL_EACH(at, count)
     {
@@ -173,9 +177,11 @@ __global__ void omega_pool_pack(const OmegaToken *tokens, unsigned long long cou
         omega_pool_put(record, 0u, widths.token_bits, tokens[at]);
     }
 }
+#endif
 
 // A reduct token's plan and the index pair that gathers it. The source is below OMEGA_ENGINE_INDEX_MAX, which the
 // host checks before the round, and the plan's place restarts at each sweep. Both fit the engine's 32-bit index.
+#if defined(__CUDACC__)
 static __device__ void omega_pool_plan(const OmegaRoundWidths *widths, unsigned int *plans, unsigned int *index,
                                        unsigned long long out, unsigned long long source, unsigned long long depth,
                                        unsigned long long bound, unsigned int body, unsigned int argument)
@@ -192,12 +198,13 @@ static __device__ void omega_pool_plan(const OmegaRoundWidths *widths, unsigned 
     index[2ULL * out] = (unsigned int)source;
     index[(2ULL * out) + 1ULL] = (unsigned int)(out % OMEGA_ENGINE_SWEEP);
 }
+#endif
 
 // a thread a stepping term arranges its reduct's plans at the term's out base
-__global__ void omega_pool_place(const OmegaTerm *terms, unsigned long long live, const OmegaToken *tokens,
-                                 const unsigned long long *out_bases, unsigned char *frames,
-                                 unsigned char *inner_frames, OmegaRoundWidths widths, unsigned int *plans,
-                                 unsigned int *index)
+PLATFORM_DEVICE_KERNEL(omega_pool_place, const OmegaTerm *terms, unsigned long long live, const OmegaToken *tokens,
+                       const unsigned long long *out_bases, unsigned char *frames, unsigned char *inner_frames,
+                       OmegaRoundWidths widths, unsigned int *plans, unsigned int *index)
+#if defined(__CUDACC__)
 {
     OMEGA_POOL_EACH(at, live)
     {
@@ -248,11 +255,13 @@ __global__ void omega_pool_place(const OmegaTerm *terms, unsigned long long live
         }
     }
 }
+#endif
 
 // a sweep's reduct tokens read back out of the machine's records. The call marks one that does not fit a token as
 // unread
-__global__ void omega_pool_unpack(const unsigned int *out, unsigned long long lanes, unsigned int out_limbs,
-                                  unsigned int offset, unsigned int bits, OmegaToken *reducts, OmegaRoundTotals *totals)
+PLATFORM_DEVICE_KERNEL(omega_pool_unpack, const unsigned int *out, unsigned long long lanes, unsigned int out_limbs,
+                       unsigned int offset, unsigned int bits, OmegaToken *reducts, OmegaRoundTotals *totals)
+#if defined(__CUDACC__)
 {
     OMEGA_POOL_EACH(lane, lanes)
     {
@@ -262,12 +271,14 @@ __global__ void omega_pool_unpack(const unsigned int *out, unsigned long long la
         }
     }
 }
+#endif
 
 // Phase three, a thread a term that steps: its reduct watched as omega_run watches it. The spine ends of the reduct
 // go to `ends` at the term's out base plus its place in the pool. Each term thus has out_size + 1 of them.
-__global__ void omega_pool_watch(OmegaTerm *terms, unsigned long long live, const OmegaToken *reducts,
-                                 const unsigned long long *out_bases, const OmegaToken *stored,
-                                 const unsigned long long *stored_ends, unsigned long long *ends)
+PLATFORM_DEVICE_KERNEL(omega_pool_watch, OmegaTerm *terms, unsigned long long live, const OmegaToken *reducts,
+                       const unsigned long long *out_bases, const OmegaToken *stored,
+                       const unsigned long long *stored_ends, unsigned long long *ends)
+#if defined(__CUDACC__)
 {
     OMEGA_POOL_EACH(at, live)
     {
@@ -306,10 +317,12 @@ __global__ void omega_pool_watch(OmegaTerm *terms, unsigned long long live, cons
         }
     }
 }
+#endif
 
 // every settled term as one record for the host, in no fixed order
-__global__ void omega_pool_settled(const OmegaTerm *terms, unsigned long long live, OmegaSettled *settled,
-                                   OmegaRoundTotals *totals)
+PLATFORM_DEVICE_KERNEL(omega_pool_settled, const OmegaTerm *terms, unsigned long long live, OmegaSettled *settled,
+                       OmegaRoundTotals *totals)
+#if defined(__CUDACC__)
 {
     OMEGA_POOL_EACH(at, live)
     {
@@ -327,12 +340,14 @@ __global__ void omega_pool_settled(const OmegaTerm *terms, unsigned long long li
         settled[index].bits = term->bits;
     }
 }
+#endif
 
 // the sizes each retained term takes in the next round's buffers: its place, its tokens, its watcher's copy and that
 // copy's spine ends. A settled term takes none
-__global__ void omega_pool_retained_sizes(const OmegaTerm *terms, unsigned long long live, unsigned long long *places,
-                                          unsigned long long *token_sizes, unsigned long long *stored_sizes,
-                                          unsigned long long *end_sizes)
+PLATFORM_DEVICE_KERNEL(omega_pool_retained_sizes, const OmegaTerm *terms, unsigned long long live,
+                       unsigned long long *places, unsigned long long *token_sizes, unsigned long long *stored_sizes,
+                       unsigned long long *end_sizes)
+#if defined(__CUDACC__)
 {
     OMEGA_POOL_EACH(at, live)
     {
@@ -345,14 +360,15 @@ __global__ void omega_pool_retained_sizes(const OmegaTerm *terms, unsigned long 
         end_sizes[at] = retained * (stored_count + 1ULL);
     }
 }
+#endif
 
 // a block a retained term moves its reduct, its watcher's copy and that copy's spine ends into the next round's buffers
-__global__ void omega_pool_retain(const OmegaTerm *terms, unsigned long long live, const OmegaToken *reducts,
-                                  const OmegaToken *stored, const unsigned long long *stored_ends,
-                                  const unsigned long long *places, const unsigned long long *token_bases,
-                                  const unsigned long long *stored_bases, const unsigned long long *end_bases,
-                                  OmegaTerm *retained, OmegaToken *retained_tokens, OmegaToken *retained_stored,
-                                  unsigned long long *retained_ends)
+PLATFORM_DEVICE_KERNEL(omega_pool_retain, const OmegaTerm *terms, unsigned long long live, const OmegaToken *reducts,
+                       const OmegaToken *stored, const unsigned long long *stored_ends,
+                       const unsigned long long *places, const unsigned long long *token_bases,
+                       const unsigned long long *stored_bases, const unsigned long long *end_bases, OmegaTerm *retained,
+                       OmegaToken *retained_tokens, OmegaToken *retained_stored, unsigned long long *retained_ends)
+#if defined(__CUDACC__)
 {
     for (unsigned long long at = blockIdx.x; at < live; at += gridDim.x)
     {
@@ -396,10 +412,12 @@ __global__ void omega_pool_retain(const OmegaTerm *terms, unsigned long long liv
         }
     }
 }
+#endif
 
 // the sizes of a job's terms, each unranked into the thread's own buffer; a term of L bits has fewer than L tokens
-__global__ void omega_pool_insert_sizes(const unsigned long long *counts, unsigned int length, unsigned long long from,
-                                        unsigned long long count, unsigned long long *sizes)
+PLATFORM_DEVICE_KERNEL(omega_pool_insert_sizes, const unsigned long long *counts, unsigned int length,
+                       unsigned long long from, unsigned long long count, unsigned long long *sizes)
+#if defined(__CUDACC__)
 {
     OmegaToken term[OMEGA_LENGTH_MAX];
     OMEGA_POOL_EACH(at, count)
@@ -407,13 +425,15 @@ __global__ void omega_pool_insert_sizes(const unsigned long long *counts, unsign
         sizes[at] = omega_device_unrank(counts, length, from + at, term);
     }
 }
+#endif
 
 // a job's terms admitted after the pool's `live` terms, their tokens, copies and spine ends after the buffers' ends
-__global__ void omega_pool_insert(const unsigned long long *counts, unsigned int length, unsigned int job,
-                                  unsigned long long from, unsigned long long count, const unsigned long long *offsets,
-                                  unsigned long long live, unsigned long long token_end, unsigned long long stored_end,
-                                  unsigned long long ends_end, OmegaTerm *terms, OmegaToken *tokens, OmegaToken *stored,
-                                  unsigned long long *stored_ends)
+PLATFORM_DEVICE_KERNEL(omega_pool_insert, const unsigned long long *counts, unsigned int length, unsigned int job,
+                       unsigned long long from, unsigned long long count, const unsigned long long *offsets,
+                       unsigned long long live, unsigned long long token_end, unsigned long long stored_end,
+                       unsigned long long ends_end, OmegaTerm *terms, OmegaToken *tokens, OmegaToken *stored,
+                       unsigned long long *stored_ends)
+#if defined(__CUDACC__)
 {
     OMEGA_POOL_EACH(at, count)
     {
@@ -450,3 +470,4 @@ __global__ void omega_pool_insert(const unsigned long long *counts, unsigned int
         terms[live + at] = term;
     }
 }
+#endif

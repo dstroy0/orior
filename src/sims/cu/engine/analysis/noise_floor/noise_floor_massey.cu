@@ -6,18 +6,18 @@
 #include "memoria_operor/memoria_operor.h"
 #include "noise_floor_internal.h"
 
-static inline __host__ __device__ unsigned int floor_bit(const FloorStream *stream, unsigned int at)
+static inline EMBED_HOST_DEVICE unsigned int floor_bit(const FloorStream *stream, unsigned int at)
 {
     // a bit is 0 or 1
     return (unsigned int)((stream->word[at / 64u] >> (at % 64u)) & 1ULL);
 }
 
-static inline __host__ __device__ void floor_flip(FloorStream *stream, unsigned int at)
+static inline EMBED_HOST_DEVICE void floor_flip(FloorStream *stream, unsigned int at)
 {
     stream->word[at / 64u] ^= 1ULL << (at % 64u);
 }
 
-static inline __host__ __device__ void floor_shifted_add(FloorStream *into, const FloorStream *from, unsigned int shift)
+static inline EMBED_HOST_DEVICE void floor_shifted_add(FloorStream *into, const FloorStream *from, unsigned int shift)
 {
     for (unsigned int at = 0u; (at + shift) < FLOOR_STREAM_BITS; at += 1u)
     {
@@ -28,8 +28,9 @@ static inline __host__ __device__ void floor_shifted_add(FloorStream *into, cons
     }
 }
 
-static __global__ void floor_massey_kernel(const FloorStream *streams, unsigned int count, unsigned int *lengths,
-                                           unsigned int *regenerated)
+PLATFORM_DEVICE_KERNEL(floor_massey_kernel, const FloorStream *streams, unsigned int count, unsigned int *lengths,
+                       unsigned int *regenerated)
+#if defined(__CUDACC__)
 {
     const unsigned int index = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (index >= count)
@@ -87,6 +88,7 @@ static __global__ void floor_massey_kernel(const FloorStream *streams, unsigned 
     lengths[index] = length;
     regenerated[index] = matches;
 }
+#endif
 
 static int floor_massey(SimResults *results, const FloorStream *streams, unsigned int count, unsigned int *lengths,
                         unsigned int *regenerated)
@@ -115,8 +117,8 @@ static int floor_massey(SimResults *results, const FloorStream *streams, unsigne
     {
         // the stream count is far below 2^31
         const unsigned int blocks = (unsigned int)sim_launch_blocks(count, FLOOR_THREADS);
-        floor_massey_kernel<<<blocks, (unsigned int)FLOOR_THREADS>>>(device_streams, count, device_lengths,
-                                                                     device_regenerated);
+        PLATFORM_DEVICE_LAUNCH(floor_massey_kernel, blocks, (unsigned int)FLOOR_THREADS, 0u, device_streams, count,
+                               device_lengths, device_regenerated);
         ok = sim_status_check(results, !platform_device_waited(), "massey: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "massey: run");
     }
@@ -313,9 +315,10 @@ void floor_planes(SimResults *results, const unsigned short *lanes, unsigned lon
     platform_cell_released(streams, (unsigned int)platform_place_g_program_owner);
 }
 
-__global__ void floor_transfer_kernel(unsigned short *lanes, const unsigned int *signal, unsigned long long frames,
-                                      unsigned long long voxels, unsigned long long columns, FloorBins truth,
-                                      FloorBins level, FloorBins coherent, FloorCoherence *coherence)
+PLATFORM_DEVICE_KERNEL(floor_transfer_kernel, unsigned short *lanes, const unsigned int *signal,
+                       unsigned long long frames, unsigned long long voxels, unsigned long long columns,
+                       FloorBins truth, FloorBins level, FloorBins coherent, FloorCoherence *coherence)
+#if defined(__CUDACC__)
 {
     const unsigned long long index = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (index >= ((frames - 1ULL) * voxels))
@@ -364,3 +367,4 @@ __global__ void floor_transfer_kernel(unsigned short *lanes, const unsigned int 
         atomicAdd(&coherence->square_beside, beside_square);
     }
 }
+#endif

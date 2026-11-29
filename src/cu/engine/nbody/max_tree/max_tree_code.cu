@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_code.cu: the code kernels, levels and connected components
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 
-__global__ void max_tree_iota_kernel(unsigned int voxels, unsigned int *order)
+PLATFORM_DEVICE_KERNEL(max_tree_iota_kernel, unsigned int voxels, unsigned int *order)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= voxels)
@@ -12,10 +14,11 @@ __global__ void max_tree_iota_kernel(unsigned int voxels, unsigned int *order)
     }
     order[place] = place;
 }
+#endif
 
-__global__ void max_tree_code_gather_kernel(const unsigned int *residual, unsigned int limb_count,
-                                            const unsigned int *order, unsigned int voxels, unsigned int limb,
-                                            unsigned int *keys)
+PLATFORM_DEVICE_KERNEL(max_tree_code_gather_kernel, const unsigned int *residual, unsigned int limb_count,
+                       const unsigned int *order, unsigned int voxels, unsigned int limb, unsigned int *keys)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= voxels)
@@ -25,9 +28,11 @@ __global__ void max_tree_code_gather_kernel(const unsigned int *residual, unsign
     const unsigned int voxel = order[place];
     keys[place] = residual[((size_t)voxel * limb_count) + limb] * max_tree_selected(residual, voxel, limb_count);
 }
+#endif
 
-__global__ void max_tree_code_flags_kernel(const unsigned int *residual, unsigned int limb_count,
-                                           const unsigned int *order, unsigned int voxels, unsigned int *flags)
+PLATFORM_DEVICE_KERNEL(max_tree_code_flags_kernel, const unsigned int *residual, unsigned int limb_count,
+                       const unsigned int *order, unsigned int voxels, unsigned int *flags)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= voxels)
@@ -47,10 +52,11 @@ __global__ void max_tree_code_flags_kernel(const unsigned int *residual, unsigne
     }
     flags[place] = differs;
 }
+#endif
 
-__global__ void max_tree_code_scatter_kernel(const unsigned int *residual, unsigned int limb_count,
-                                             const unsigned int *order, const unsigned int *ranks, unsigned int voxels,
-                                             unsigned int *code)
+PLATFORM_DEVICE_KERNEL(max_tree_code_scatter_kernel, const unsigned int *residual, unsigned int limb_count,
+                       const unsigned int *order, const unsigned int *ranks, unsigned int voxels, unsigned int *code)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= voxels)
@@ -162,6 +168,7 @@ __device__ static void max_tree_code_hook_voxel(unsigned long long *best, const 
     moved[0] = 1u;
     last[0] = tick + 1u;
 }
+#endif
 
 // The arguments of a contraction over the codes, which the job kernel takes by value
 struct MaxTreeCodeContractJob
@@ -180,7 +187,8 @@ struct MaxTreeCodeContractJob
 
 // The contraction over the codes as one job of the device, as max_tree_contract_job_kernel runs it over the residual.
 // The choice reads one key of the code of a voxel in place of the words of the residual
-__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK) max_tree_code_contract_job_kernel(MaxTreeCodeContractJob job)
+PLATFORM_DEVICE_JOB_KERNEL(MAX_TREE_BLOCK, max_tree_code_contract_job_kernel, MaxTreeCodeContractJob job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -239,6 +247,7 @@ __global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK) max_tree_code_contract_job_k
         grid.sync();
     }
 }
+#endif
 
 int max_tree_code_contract(const unsigned int *code, unsigned int depth, unsigned int height, unsigned int width,
                            unsigned char *faces, unsigned int *belongs, unsigned long long *best, unsigned int *partner,
@@ -246,15 +255,17 @@ int max_tree_code_contract(const unsigned int *code, unsigned int depth, unsigne
 {
     MaxTreeCodeContractJob job = {code, depth, height, width, faces, belongs, best, partner, bound, moved};
     // Explicit cast gives the address of the record of the job as the one argument of the kernel
-    return MAX_TREE_CHECK(
-        platform_device_job_ran(
-            MAX_TREE_BLOCK,
-            [&](unsigned int blocks) { max_tree_code_contract_job_kernel<<<blocks, MAX_TREE_BLOCK>>>(job); }),
-        bound, error, ENGINE_ERROR_RESOURCE);
+    return MAX_TREE_CHECK(platform_device_job_ran(MAX_TREE_BLOCK,
+                                                  [&](unsigned int blocks) {
+                                                      PLATFORM_DEVICE_LAUNCH(max_tree_code_contract_job_kernel, blocks,
+                                                                             MAX_TREE_BLOCK, 0u, job);
+                                                  }),
+                          bound, error, ENGINE_ERROR_RESOURCE);
 }
 
-__global__ void max_tree_faces_differ_kernel(const unsigned char *one, const unsigned char *other, unsigned int faces,
-                                             unsigned int *differ)
+PLATFORM_DEVICE_KERNEL(max_tree_faces_differ_kernel, const unsigned char *one, const unsigned char *other,
+                       unsigned int faces, unsigned int *differ)
+#if defined(__CUDACC__)
 {
     const unsigned int face = (blockIdx.x * blockDim.x) + threadIdx.x;
     if ((face < faces) && (one[face] != other[face]))
@@ -262,9 +273,11 @@ __global__ void max_tree_faces_differ_kernel(const unsigned char *one, const uns
         atomicAdd(differ, 1u);
     }
 }
+#endif
 
-__global__ void max_tree_code_levels_kernel(const unsigned int *code, const unsigned char *bound, unsigned int depth,
-                                            unsigned int height, unsigned int width, int *change)
+PLATFORM_DEVICE_KERNEL(max_tree_code_levels_kernel, const unsigned int *code, const unsigned char *bound,
+                       unsigned int depth, unsigned int height, unsigned int width, int *change)
+#if defined(__CUDACC__)
 {
     const unsigned int voxels = depth * height * width;
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -285,8 +298,10 @@ __global__ void max_tree_code_levels_kernel(const unsigned int *code, const unsi
         }
     }
 }
+#endif
 
-__global__ void max_tree_reverse_kernel(const int *change, unsigned int top, int *reversed)
+PLATFORM_DEVICE_KERNEL(max_tree_reverse_kernel, const int *change, unsigned int top, int *reversed)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= top)
@@ -295,8 +310,11 @@ __global__ void max_tree_reverse_kernel(const int *change, unsigned int top, int
     }
     reversed[place] = change[top - place];
 }
+#endif
 
-__global__ void max_tree_level_pick_kernel(const int *counts, unsigned int top, const int *max, unsigned int *level)
+PLATFORM_DEVICE_KERNEL(max_tree_level_pick_kernel, const int *counts, unsigned int top, const int *max,
+                       unsigned int *level)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if ((place < top) && (counts[place] == max[0]))
@@ -304,9 +322,11 @@ __global__ void max_tree_level_pick_kernel(const int *counts, unsigned int top, 
         atomicMin(level, top - place);
     }
 }
+#endif
 
-__global__ void max_tree_cc_start_kernel(const unsigned int *code, unsigned int voxels, unsigned int level,
-                                         unsigned char *ranges, unsigned int *parent)
+PLATFORM_DEVICE_KERNEL(max_tree_cc_start_kernel, const unsigned int *code, unsigned int voxels, unsigned int level,
+                       unsigned char *ranges, unsigned int *parent)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -327,9 +347,11 @@ __device__ static unsigned int max_tree_cc_root(const unsigned int *parent, unsi
     }
     return at;
 }
+#endif
 
 // One voxel of the hook. Each neighbor past it on an axis that lies in the range hooks the higher of their two roots
 // under the lower. The hook marks `moved` where it does
+#if defined(__CUDACC__)
 __device__ static void max_tree_cc_hooked(const unsigned char *ranges, unsigned int depth, unsigned int height,
                                           unsigned int width, unsigned int *parent, unsigned int *moved,
                                           unsigned int voxel)
@@ -360,9 +382,11 @@ __device__ static void max_tree_cc_hooked(const unsigned char *ranges, unsigned 
         moved[0] = 1u;
     }
 }
+#endif
 
 // The steps of the components as walks of their own: the voxels from `first` on, `jump` apart. The hook hooks each
 // voxel in the range, and the jump halves the path of each voxel to its root. The flatten points each voxel at its root
+#if defined(__CUDACC__)
 __device__ static void max_tree_cc_hook_span(const unsigned char *ranges, unsigned int depth, unsigned int height,
                                              unsigned int width, unsigned int *parent, unsigned int *moved,
                                              unsigned long long first, unsigned long long jump)
@@ -402,14 +426,15 @@ __device__ static void max_tree_cc_flatten_span(const unsigned char *ranges, uns
         }
     }
 }
+#endif
 
 // The components of the range as one job of the device. Each round clears `moved`, then runs MAX_TREE_TICKS ticks of
 // a hook and MAX_TREE_JUMPS jumps, with a sync of the grid after each step. The grid reads `moved` after the round, and
 // a round that hooked nothing ends the loop. The flatten then points each voxel at its root. The root of a component
 // is its least voxel, whatever the order of the hooks
-__global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK)
-    max_tree_cc_job_kernel(const unsigned char *ranges, unsigned int depth, unsigned int height, unsigned int width,
-                           unsigned int *parent, unsigned int *moved)
+PLATFORM_DEVICE_JOB_KERNEL(MAX_TREE_BLOCK, max_tree_cc_job_kernel, const unsigned char *ranges, unsigned int depth,
+                           unsigned int height, unsigned int width, unsigned int *parent, unsigned int *moved)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -439,3 +464,4 @@ __global__ void PLATFORM_DEVICE_JOB(MAX_TREE_BLOCK)
     }
     max_tree_cc_flatten_span(ranges, voxels, parent, first, jump);
 }
+#endif

@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_device_overlap_kernels.cu: the overlap kernels
+#include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 
+#if defined(__CUDACC__)
 __device__ static unsigned int max_tree_row_below(const unsigned int *one, const unsigned int *other)
 {
     unsigned int decided = 0u;
@@ -15,9 +17,11 @@ __device__ static unsigned int max_tree_row_below(const unsigned int *one, const
     }
     return below;
 }
+#endif
 
-__global__ void max_tree_overlap_threshold_kernel(const unsigned int *values, unsigned int top,
-                                                  const unsigned int *value, unsigned int *threshold)
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_threshold_kernel, const unsigned int *values, unsigned int top,
+                       const unsigned int *value, unsigned int *threshold)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= top)
@@ -33,11 +37,13 @@ __global__ void max_tree_overlap_threshold_kernel(const unsigned int *values, un
         atomicMin(threshold, code);
     }
 }
+#endif
 
-__global__ void max_tree_overlap_pairs_kernel(const unsigned char *earlier_ranges, const unsigned int *earlier_label,
-                                              const unsigned char *later_ranges, const unsigned int *later_label,
-                                              unsigned int depth, unsigned int height, unsigned int width, int lag_z,
-                                              int lag_y, int lag_x, unsigned long long *pairs)
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_pairs_kernel, const unsigned char *earlier_ranges,
+                       const unsigned int *earlier_label, const unsigned char *later_ranges,
+                       const unsigned int *later_label, unsigned int depth, unsigned int height, unsigned int width,
+                       int lag_z, int lag_y, int lag_x, unsigned long long *pairs)
+#if defined(__CUDACC__)
 {
     const unsigned int voxels = depth * height * width;
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -62,9 +68,11 @@ __global__ void max_tree_overlap_pairs_kernel(const unsigned char *earlier_range
         inside & (unsigned int)(earlier_ranges[voxel] != 0u) & (unsigned int)(later_ranges[landed] != 0u);
     pairs[voxel] = (alive != 0u) ? (((unsigned long long)earlier_label[voxel] << 32u) | later_label[landed]) : ~0ULL;
 }
+#endif
 
-__global__ void max_tree_overlap_partners_kernel(const unsigned long long *sorted, unsigned int count,
-                                                 unsigned int *earlier_partners, unsigned int *later_partners)
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_partners_kernel, const unsigned long long *sorted, unsigned int count,
+                       unsigned int *earlier_partners, unsigned int *later_partners)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= count)
@@ -81,9 +89,11 @@ __global__ void max_tree_overlap_partners_kernel(const unsigned long long *sorte
     // the low half contains a later label below 2^32. It narrows to unsigned int exactly
     atomicAdd(&later_partners[(unsigned int)(pair & 0xFFFFFFFFULL)], 1u);
 }
+#endif
 
-__global__ void max_tree_overlap_one_kernel(const unsigned char *ranges, const unsigned int *label,
-                                            const unsigned int *partners, unsigned int voxels, unsigned int *ones)
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_one_kernel, const unsigned char *ranges, const unsigned int *label,
+                       const unsigned int *partners, unsigned int voxels, unsigned int *ones)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if ((voxel >= voxels) || (ranges[voxel] == 0u) || (label[voxel] != voxel) || (partners[voxel] != 1u))
@@ -92,10 +102,12 @@ __global__ void max_tree_overlap_one_kernel(const unsigned char *ranges, const u
     }
     atomicAdd(ones, 1u);
 }
+#endif
 
-__global__ void max_tree_overlap_backs_kernel(const unsigned long long *sorted, unsigned int count,
-                                              const unsigned int *earlier_partners, const unsigned int *later_partners,
-                                              unsigned int *earlier_backs, unsigned int *later_backs)
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_backs_kernel, const unsigned long long *sorted, unsigned int count,
+                       const unsigned int *earlier_partners, const unsigned int *later_partners,
+                       unsigned int *earlier_backs, unsigned int *later_backs)
+#if defined(__CUDACC__)
 {
     const unsigned int place = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (place >= count)
@@ -120,10 +132,12 @@ __global__ void max_tree_overlap_backs_kernel(const unsigned long long *sorted, 
         atomicAdd(&later_backs[later], 1u);
     }
 }
+#endif
 
-__global__ void max_tree_overlap_census_kernel(const unsigned char *ranges, const unsigned int *label,
-                                               const unsigned int *partners, const unsigned int *backs,
-                                               unsigned int voxels, unsigned int *census)
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_census_kernel, const unsigned char *ranges, const unsigned int *label,
+                       const unsigned int *partners, const unsigned int *backs, unsigned int voxels,
+                       unsigned int *census)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if ((voxel >= voxels) || (ranges[voxel] == 0u) || (label[voxel] != voxel))
@@ -153,11 +167,12 @@ __device__ static unsigned int max_tree_overlap_valid(const unsigned long long *
     }
     return (unsigned int)((low < count) && (sorted[low] == pair));
 }
+#endif
 
-__global__ void max_tree_overlap_probe_kernel(const unsigned int *probe_voxels, unsigned int probes,
-                                              const unsigned char *ranges, const unsigned int *label,
-                                              const unsigned int *partners, const unsigned int *backs,
-                                              MaxTreeOverlapProbe *out)
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_probe_kernel, const unsigned int *probe_voxels, unsigned int probes,
+                       const unsigned char *ranges, const unsigned int *label, const unsigned int *partners,
+                       const unsigned int *backs, MaxTreeOverlapProbe *out)
+#if defined(__CUDACC__)
 {
     const unsigned int probe = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (probe >= probes)
@@ -171,11 +186,12 @@ __global__ void max_tree_overlap_probe_kernel(const unsigned int *probe_voxels, 
     out[probe].degree = (inside != 0u) ? partners[root] : 0u;
     out[probe].backs = (inside != 0u) ? backs[root] : 0u;
 }
+#endif
 
-__global__ void max_tree_overlap_link_kernel(const unsigned int *probe_links, unsigned int links,
-                                             const MaxTreeOverlapProbe *earlier, const MaxTreeOverlapProbe *later,
-                                             const unsigned long long *sorted, unsigned int count,
-                                             unsigned char *links_present)
+PLATFORM_DEVICE_KERNEL(max_tree_overlap_link_kernel, const unsigned int *probe_links, unsigned int links,
+                       const MaxTreeOverlapProbe *earlier, const MaxTreeOverlapProbe *later,
+                       const unsigned long long *sorted, unsigned int count, unsigned char *links_present)
+#if defined(__CUDACC__)
 {
     const unsigned int link = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (link >= links)
@@ -188,3 +204,4 @@ __global__ void max_tree_overlap_link_kernel(const unsigned int *probe_links, un
     links_present[link] =
         (unsigned char)(both & max_tree_overlap_valid(sorted, count, ((unsigned long long)one << 32u) | other));
 }
+#endif

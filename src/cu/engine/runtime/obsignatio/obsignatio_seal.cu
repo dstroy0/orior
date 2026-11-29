@@ -58,13 +58,15 @@ __device__ void obsignatio_level_span(const unsigned int *from, unsigned long lo
     }
 }
 
-__global__ static void obsignatio_level_kernel(const unsigned int *from, unsigned long long messages,
-                                               unsigned long long width, ObsignatioKey key, unsigned int mode,
-                                               unsigned int *to, unsigned char *signa)
+PLATFORM_DEVICE_KERNEL(obsignatio_level_kernel, const unsigned int *from, unsigned long long messages,
+                       unsigned long long width, ObsignatioKey key, unsigned int mode, unsigned int *to,
+                       unsigned char *signa)
+#if defined(__CUDACC__)
 {
     obsignatio_level_span(from, messages, width, key, mode, to, signa, obsignatio_thread_first(),
                           obsignatio_thread_jump());
 }
+#endif
 
 // the threads of a block of the seal
 #define OBSIGNATIO_SEAL_THREADS 256ULL
@@ -134,9 +136,9 @@ extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
     unsigned int *const narrow = (unsigned int *)narrow_cell;
     if (ok)
     {
-        obsignatio_chunk_kernel<<<grid, threads>>>(request->device_bytes, request->messages, request->length,
-                                                   request->stride, chunks, key, request->mode, wide,
-                                                   request->device_signa);
+        PLATFORM_DEVICE_LAUNCH(obsignatio_chunk_kernel, grid, threads, 0u, request->device_bytes, request->messages,
+                               request->length, request->stride, chunks, key, request->mode, wide,
+                               request->device_signa);
         ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_bytes, error);
     }
     unsigned int *from = wide;
@@ -147,8 +149,8 @@ extern "C" long obsignatio_many(const ObsignatioManyRequest *request)
                                       request->messages * ((width + 1ULL) / 2ULL), &grid, &threads, error);
         if (ok)
         {
-            obsignatio_level_kernel<<<grid, threads>>>(from, request->messages, width, key, request->mode, to,
-                                                       request->device_signa);
+            PLATFORM_DEVICE_LAUNCH(obsignatio_level_kernel, grid, threads, 0u, from, request->messages, width, key,
+                                   request->mode, to, request->device_signa);
             ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), from, error);
         }
         unsigned int *const swapped = from;
@@ -174,11 +176,13 @@ __device__ void obsignatio_bits_check_span(const unsigned long long *offsets, un
     }
 }
 
-__global__ static void obsignatio_bits_check_kernel(const unsigned long long *offsets, unsigned long long messages,
-                                                    unsigned long long bits, unsigned int *broken)
+PLATFORM_DEVICE_KERNEL(obsignatio_bits_check_kernel, const unsigned long long *offsets, unsigned long long messages,
+                       unsigned long long bits, unsigned int *broken)
+#if defined(__CUDACC__)
 {
     obsignatio_bits_check_span(offsets, messages, bits, broken, obsignatio_thread_first(), obsignatio_thread_jump());
 }
+#endif
 
 __device__ void obsignatio_bits_span(const unsigned int *limbs, const unsigned long long *offsets,
                                      unsigned long long messages, unsigned long long bits, ObsignatioKey key,
@@ -195,13 +199,15 @@ __device__ void obsignatio_bits_span(const unsigned int *limbs, const unsigned l
     }
 }
 
-__global__ static void obsignatio_bits_kernel(const unsigned int *limbs, const unsigned long long *offsets,
-                                              unsigned long long messages, unsigned long long bits, ObsignatioKey key,
-                                              unsigned int mode, unsigned char *signa)
+PLATFORM_DEVICE_KERNEL(obsignatio_bits_kernel, const unsigned int *limbs, const unsigned long long *offsets,
+                       unsigned long long messages, unsigned long long bits, ObsignatioKey key, unsigned int mode,
+                       unsigned char *signa)
+#if defined(__CUDACC__)
 {
     obsignatio_bits_span(limbs, offsets, messages, bits, key, mode, signa, obsignatio_thread_first(),
                          obsignatio_thread_jump());
 }
+#endif
 
 extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
 {
@@ -237,8 +243,8 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
     unsigned int *const device_broken = (unsigned int *)cell;
     if (ok)
     {
-        obsignatio_bits_check_kernel<<<grid, threads>>>(request->device_offsets, request->messages, request->bits,
-                                                        device_broken);
+        PLATFORM_DEVICE_LAUNCH(obsignatio_bits_check_kernel, grid, threads, 0u, request->device_offsets,
+                               request->messages, request->bits, device_broken);
         ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_offsets, error) &&
              OBSIGNATIO_CHECK(tessera_job_crossed_out(&broken, device_broken, sizeof(unsigned int)), device_broken,
                               error) &&
@@ -247,8 +253,9 @@ extern "C" long obsignatio_bits(const ObsignatioBitsRequest *request)
     }
     if (ok)
     {
-        obsignatio_bits_kernel<<<grid, threads>>>(request->device_limbs, request->device_offsets, request->messages,
-                                                  request->bits, key, request->mode, request->device_signa);
+        PLATFORM_DEVICE_LAUNCH(obsignatio_bits_kernel, grid, threads, 0u, request->device_limbs,
+                               request->device_offsets, request->messages, request->bits, key, request->mode,
+                               request->device_signa);
         ok = OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_limbs, error) &&
              OBSIGNATIO_STATUS_CHECK(!platform_device_waited(), request->device_signa, error);
     }

@@ -44,8 +44,8 @@ rm -f "$BINARY"
 # line of the platform holds (exact_types_device_platform_link)
 source "$TOP/includes/exact_types/exact_types.sh"
 exact_types_device_platform_link || exit 1
-nvcc "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true -std=c++20 -O2 "${HOST_FLAGS[@]}" "${GENCODE[@]}" "${EXACT_TYPES_FLAGS[@]}" \
-    -o "$BINARY" "$TEST/platform_device_test.cu" "${PLATFORM_LINK[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}")
+exact_types_split_link "$BINARY" "$TEST/platform_device_test.cu" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

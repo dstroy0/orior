@@ -41,8 +41,8 @@ for source in "$TEST/check_test.c" "$CHECK/points_check.c" "$CHECK/output_check.
     rm -f "$binary"
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
-            nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS" "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$binary" "$source" \
-                "${PLATFORM_LINK[@]}" ;;
+            EXACT_TYPES_PROGRAM_FLAGS=(-Xcompiler "/std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS" "${FILE_DEFS_MMGR_FLAGS[@]}")
+            exact_types_split_link "$binary" "$source" "${PLATFORM_LINK[@]}" ;;
         *)
             cc "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O2 -Wall -Wextra "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$binary" "$source" "${PLATFORM_LINK[@]}" ;;
     esac

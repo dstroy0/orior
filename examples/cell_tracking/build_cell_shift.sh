@@ -24,12 +24,8 @@ if command -v nvcc >/dev/null 2>&1 && [ -n "$MSVC_BIN" ] && [ -n "$CAP" ]; then
     # the C of the program compile as C11, each one time for its words
     exact_types_device_platform_link || exit 1
     exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" "$ROOT/src/cell_shift.c" "$NO_ROUNDING/arm.c" || exit 1
-    nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" \
-        -I "$NO_ROUNDING" "${EXACT_TYPES_FLAGS[@]}" \
-        -DORIOR_EXACT_HAVE_CUDA=1 \
-        -o "$OUT/cell_shift.exe" \
-        "$NO_ROUNDING_CU/arm.cu" \
-        "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}"
+    EXACT_TYPES_PROGRAM_FLAGS=(-I "$NO_ROUNDING" "${EXACT_TYPES_FLAGS[@]}" -DORIOR_EXACT_HAVE_CUDA=1)
+    exact_types_split_link "$OUT/cell_shift.exe" "$NO_ROUNDING_CU/arm.cu" "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}"
     STATUS=$?
 else
     echo "  portable engine only: no nvcc, no host compiler, or no device"

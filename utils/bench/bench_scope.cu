@@ -38,6 +38,7 @@ namespace
 {
 
 /** @brief The standard's round constants. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_round_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
@@ -47,10 +48,13 @@ __constant__ embed_u32 d_round_constant[64] = {
     0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
     0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
+#endif
 
 /** @brief The standard's initial chaining value. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_initial_state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
                                              0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+#endif
 
 /** @brief Which stream to build. */
 enum Stream
@@ -68,6 +72,7 @@ enum Stream
  */
 #define COMB_PERIOD 4241.0
 
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u32 turn_right(embed_u32 value, embed_u32 distance)
 {
     return __funnelshift_r(value, value, distance);
@@ -82,8 +87,10 @@ __device__ __forceinline__ embed_u32 spread_high(embed_u32 value)
 {
     return turn_right(value, 17u) ^ turn_right(value, 19u) ^ (value >> 10u);
 }
+#endif
 
 /** @brief Compresses one block, with an optional early stop. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *schedule, unsigned rounds)
 {
 #pragma unroll
@@ -135,6 +142,7 @@ __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
 }
+#endif
 
 /**
  * @brief Fills the real input of the transform, one sample per nonce, already centered.
@@ -150,8 +158,9 @@ __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
  *       cannot look like a line at DC. A spectrum analyzer that reads its own mean as a signal makes
  *       the oldest mistake of the instrument.
  */
-__global__ void fill_stream(float *samples, size_t length, int which, unsigned rounds, unsigned word,
-                            const embed_u32 *midstate, const embed_u32 *tail)
+PLATFORM_DEVICE_KERNEL(fill_stream, float *samples, size_t length, int which, unsigned rounds, unsigned word,
+                       const embed_u32 *midstate, const embed_u32 *tail)
+#if defined(__CUDACC__)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t nonce = (size_t)blockIdx.x * blockDim.x + threadIdx.x; nonce < length; nonce += stride)
@@ -221,6 +230,7 @@ __global__ void fill_stream(float *samples, size_t length, int which, unsigned r
         samples[nonce] = (float)((double)value - 127.5);
     }
 }
+#endif
 
 /** @brief One complex value of the spectrum: its real part and its imaginary part. */
 struct ScopeComplex
@@ -238,7 +248,8 @@ struct ScopeComplex
  * @param[in]  length   How many samples, 2^bits.
  * @param[in]  bits     The bits of an index.
  */
-__global__ void scope_scattered(const float *samples, ScopeComplex *spectrum, size_t length, unsigned bits)
+PLATFORM_DEVICE_KERNEL(scope_scattered, const float *samples, ScopeComplex *spectrum, size_t length, unsigned bits)
+#if defined(__CUDACC__)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
@@ -248,6 +259,7 @@ __global__ void scope_scattered(const float *samples, ScopeComplex *spectrum, si
         spectrum[reversed].y = 0.0f;
     }
 }
+#endif
 
 /**
  * @brief The spectrum put in the order of its reversed index, in place. Each thread swaps one pair, the pair where the
@@ -257,7 +269,8 @@ __global__ void scope_scattered(const float *samples, ScopeComplex *spectrum, si
  * @param[in]     length   How many values, 2^bits.
  * @param[in]     bits     The bits of an index.
  */
-__global__ void scope_reversed(ScopeComplex *spectrum, size_t length, unsigned bits)
+PLATFORM_DEVICE_KERNEL(scope_reversed, ScopeComplex *spectrum, size_t length, unsigned bits)
+#if defined(__CUDACC__)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
@@ -271,6 +284,7 @@ __global__ void scope_reversed(ScopeComplex *spectrum, size_t length, unsigned b
         }
     }
 }
+#endif
 
 /**
  * @brief One stage of the radix-2 butterflies, over pairs `half` apart. The twiddle is exp(sign 2 pi i k / (2 half)),
@@ -281,7 +295,8 @@ __global__ void scope_reversed(ScopeComplex *spectrum, size_t length, unsigned b
  * @param[in]     half     The distance of the two values of a pair.
  * @param[in]     sign     -1 for the forward transform, and 1 for the inverse.
  */
-__global__ void scope_butterflies(ScopeComplex *spectrum, size_t length, size_t half, double sign)
+PLATFORM_DEVICE_KERNEL(scope_butterflies, ScopeComplex *spectrum, size_t length, size_t half, double sign)
+#if defined(__CUDACC__)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t pair = (size_t)blockIdx.x * blockDim.x + threadIdx.x; pair < (length / 2u); pair += stride)
@@ -302,6 +317,7 @@ __global__ void scope_butterflies(ScopeComplex *spectrum, size_t length, size_t 
         spectrum[low].y = lower.y + twisted_y;
     }
 }
+#endif
 
 /**
  * @brief The real part of each value of the spectrum written into the samples, the output of the inverse transform.
@@ -310,7 +326,8 @@ __global__ void scope_butterflies(ScopeComplex *spectrum, size_t length, size_t 
  * @param[out] samples  The samples [BORROWS].
  * @param[in]  length   How many values.
  */
-__global__ void scope_real_parts(const ScopeComplex *spectrum, float *samples, size_t length)
+PLATFORM_DEVICE_KERNEL(scope_real_parts, const ScopeComplex *spectrum, float *samples, size_t length)
+#if defined(__CUDACC__)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
@@ -318,6 +335,7 @@ __global__ void scope_real_parts(const ScopeComplex *spectrum, float *samples, s
         samples[at] = spectrum[at].x;
     }
 }
+#endif
 
 /**
  * @brief The butterflies of a transform of 2^bits values on the spectrum, after its values are in the order of their
@@ -331,12 +349,13 @@ static void scope_transformed(ScopeComplex *spectrum, size_t length, double sign
 {
     for (size_t half = 1u; half < length; half *= 2u)
     {
-        scope_butterflies<<<1024, 256>>>(spectrum, length, half, sign);
+        PLATFORM_DEVICE_LAUNCH(scope_butterflies, 1024, 256, 0u, spectrum, length, half, sign);
     }
 }
 
 /** @brief Turns the complex spectrum into power in place, for the inverse that follows. */
-__global__ void to_power(ScopeComplex *spectrum, size_t bins)
+PLATFORM_DEVICE_KERNEL(to_power, ScopeComplex *spectrum, size_t bins)
+#if defined(__CUDACC__)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t bin = (size_t)blockIdx.x * blockDim.x + threadIdx.x; bin < bins; bin += stride)
@@ -347,6 +366,7 @@ __global__ void to_power(ScopeComplex *spectrum, size_t bins)
         spectrum[bin].y = 0.0f;
     }
 }
+#endif
 
 /**
  * @brief Folds the stream at a trial period. It stacks every cycle on top of the others.
@@ -363,7 +383,8 @@ __global__ void to_power(ScopeComplex *spectrum, size_t bins)
  * @note Nothing cancels here. The function sums cycles in phase. A coherent component reinforces,
  *       and an incoherent one averages toward zero, and does not subtract from anything.
  */
-__global__ void fold_at(const float *samples, size_t length, unsigned period, double *profile)
+PLATFORM_DEVICE_KERNEL(fold_at, const float *samples, size_t length, unsigned period, double *profile)
+#if defined(__CUDACC__)
 {
     const size_t stride = (size_t)gridDim.x * blockDim.x;
     for (size_t at = (size_t)blockIdx.x * blockDim.x + threadIdx.x; at < length; at += stride)
@@ -371,6 +392,7 @@ __global__ void fold_at(const float *samples, size_t length, unsigned period, do
         atomicAdd(&profile[at % period], (double)samples[at]);
     }
 }
+#endif
 
 /** @brief One peak, as the host reads it. */
 struct Peak
@@ -560,12 +582,13 @@ int program_main(int argc, char **argv)
 
     for (int which = 0; which < 3; which += 1)
     {
-        fill_stream<<<1024, 256>>>(samples, length, which, rounds, word, device_midstate, device_tail);
+        PLATFORM_DEVICE_LAUNCH(fill_stream, 1024, 256, 0u, samples, length, which, rounds, word, device_midstate,
+                               device_tail);
         (void)platform_device_waited();
 
         // the forward transform of the real samples, all `length` values of it. The first `bins` values are those of a
         // transform of a real signal, and the rest mirror them
-        scope_scattered<<<1024, 256>>>(samples, spectrum, length, length_bits);
+        PLATFORM_DEVICE_LAUNCH(scope_scattered, 1024, 256, 0u, samples, spectrum, length, length_bits);
         scope_transformed(spectrum, length, -1.0);
         (void)platform_device_waited();
 
@@ -606,10 +629,10 @@ int program_main(int argc, char **argv)
 
         // The fold. Power in place, inverse transform, and the result is the autocorrelation at
         // every lag at once.
-        to_power<<<1024, 256>>>(spectrum, length);
-        scope_reversed<<<1024, 256>>>(spectrum, length, length_bits);
+        PLATFORM_DEVICE_LAUNCH(to_power, 1024, 256, 0u, spectrum, length);
+        PLATFORM_DEVICE_LAUNCH(scope_reversed, 1024, 256, 0u, spectrum, length, length_bits);
         scope_transformed(spectrum, length, 1.0);
-        scope_real_parts<<<1024, 256>>>(spectrum, samples, length);
+        PLATFORM_DEVICE_LAUNCH(scope_real_parts, 1024, 256, 0u, spectrum, samples, length);
         (void)platform_device_waited();
 
         (void)platform_device_crossed_out(fold, samples, length * sizeof(float));
@@ -706,7 +729,8 @@ int program_main(int argc, char **argv)
 
         for (int which = 0; which < 3; which += 1)
         {
-            fill_stream<<<1024, 256>>>(samples, length, which, rounds, word, device_midstate, device_tail);
+            PLATFORM_DEVICE_LAUNCH(fill_stream, 1024, 256, 0u, samples, length, which, rounds, word, device_midstate,
+                                   device_tail);
             (void)platform_device_waited();
 
             double best_score = 0.0;
@@ -728,7 +752,7 @@ int program_main(int argc, char **argv)
                 for (unsigned period = from; period < to;)
                 {
                     (void)platform_device_filled(device_profile, (unsigned char)(0), period * sizeof(double));
-                    fold_at<<<512, 256>>>(samples, length, period, device_profile);
+                    PLATFORM_DEVICE_LAUNCH(fold_at, 512, 256, 0u, samples, length, period, device_profile);
                     (void)platform_device_waited();
 
                     double profile[8192];

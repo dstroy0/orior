@@ -5,14 +5,13 @@
 #include "../../../../../includes/platform/platform_device.h"
 #include "climb_machine_internal.h"
 
-__global__ void machine_land_mass_kernel(const unsigned int *climber_side, const unsigned int *side_residents,
-                                         const unsigned int *climber_entry_start, const unsigned int *entry_first,
-                                         const unsigned int *entry_end, const int *centers,
-                                         const unsigned int *row_first, const unsigned int *run_at_row,
-                                         const unsigned int *run_start, const unsigned int *run_length,
-                                         const unsigned int *run_leaf, unsigned int run_capacity, unsigned int climbers,
-                                         const int *spiral, unsigned int tries, MachineGeometry geometry,
-                                         unsigned int *landed)
+PLATFORM_DEVICE_KERNEL(machine_land_mass_kernel, const unsigned int *climber_side, const unsigned int *side_residents,
+                       const unsigned int *climber_entry_start, const unsigned int *entry_first,
+                       const unsigned int *entry_end, const int *centers, const unsigned int *row_first,
+                       const unsigned int *run_at_row, const unsigned int *run_start, const unsigned int *run_length,
+                       const unsigned int *run_leaf, unsigned int run_capacity, unsigned int climbers,
+                       const int *spiral, unsigned int tries, MachineGeometry geometry, unsigned int *landed)
+#if defined(__CUDACC__)
 {
     const unsigned int climber = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (climber >= climbers)
@@ -77,13 +76,14 @@ __global__ void machine_land_mass_kernel(const unsigned int *climber_side, const
     }
     landed[climber] = best_leaf;
 }
+#endif
 
-__global__ void machine_land_kernel(const unsigned int *climber_side, const unsigned int *side_residents,
-                                    const unsigned int *climber_peak, const int *centers, const unsigned int *row_first,
-                                    const unsigned int *run_at_row, const unsigned int *run_start,
-                                    const unsigned int *run_length, const unsigned int *run_leaf,
-                                    unsigned int run_capacity, unsigned int climbers, MachineGeometry geometry,
-                                    unsigned int *landed)
+PLATFORM_DEVICE_KERNEL(machine_land_kernel, const unsigned int *climber_side, const unsigned int *side_residents,
+                       const unsigned int *climber_peak, const int *centers, const unsigned int *row_first,
+                       const unsigned int *run_at_row, const unsigned int *run_start, const unsigned int *run_length,
+                       const unsigned int *run_leaf, unsigned int run_capacity, unsigned int climbers,
+                       MachineGeometry geometry, unsigned int *landed)
+#if defined(__CUDACC__)
 {
     const unsigned int climber = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (climber >= climbers)
@@ -128,15 +128,15 @@ __global__ void machine_land_kernel(const unsigned int *climber_side, const unsi
                                                ((unsigned int)voxel < (start + run_length[base + at])));
     landed[climber] = (covers != 0u) ? run_leaf[base + at] : CLIMB_MACHINE_OUTSIDE;
 }
+#endif
 
-__global__ void machine_box_kernel(unsigned int cells, unsigned int writing, MachineBoxCells box,
-                                   const unsigned int *climber_side, const unsigned int *side_residents,
-                                   const unsigned int *climber_entry_start, const unsigned int *entry_first,
-                                   const unsigned int *entry_end, const unsigned int *row_first,
-                                   const unsigned int *run_at_row, const unsigned int *run_start,
-                                   const unsigned int *run_length, const unsigned int *run_leaf,
-                                   unsigned int run_capacity, const unsigned long long *positive,
-                                   MachineGeometry geometry)
+PLATFORM_DEVICE_KERNEL(machine_box_kernel, unsigned int cells, unsigned int writing, MachineBoxCells box,
+                       const unsigned int *climber_side, const unsigned int *side_residents,
+                       const unsigned int *climber_entry_start, const unsigned int *entry_first,
+                       const unsigned int *entry_end, const unsigned int *row_first, const unsigned int *run_at_row,
+                       const unsigned int *run_start, const unsigned int *run_length, const unsigned int *run_leaf,
+                       unsigned int run_capacity, const unsigned long long *positive, MachineGeometry geometry)
+#if defined(__CUDACC__)
 {
     const unsigned int cell = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (cell >= cells)
@@ -254,8 +254,10 @@ __global__ void machine_box_kernel(unsigned int cells, unsigned int writing, Mac
         box.count[write_at + last] = outside;
     }
 }
+#endif
 
-__global__ void machine_map_kernel(const unsigned int *peaks, unsigned int leaves, unsigned int clear, int *map)
+PLATFORM_DEVICE_KERNEL(machine_map_kernel, const unsigned int *peaks, unsigned int leaves, unsigned int clear, int *map)
+#if defined(__CUDACC__)
 {
     const unsigned int leaf = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (leaf >= leaves)
@@ -264,10 +266,12 @@ __global__ void machine_map_kernel(const unsigned int *peaks, unsigned int leave
     }
     map[peaks[leaf]] = (clear != 0u) ? -1 : (int)leaf;
 }
+#endif
 
-__global__ void machine_row_kernel(const unsigned int *labels, const int *map, unsigned int rows,
-                                   MachineGeometry geometry, const unsigned int *offsets, unsigned int *counts,
-                                   unsigned int *run_start, unsigned int *run_length, unsigned int *run_leaf)
+PLATFORM_DEVICE_KERNEL(machine_row_kernel, const unsigned int *labels, const int *map, unsigned int rows,
+                       MachineGeometry geometry, const unsigned int *offsets, unsigned int *counts,
+                       unsigned int *run_start, unsigned int *run_length, unsigned int *run_leaf)
+#if defined(__CUDACC__)
 {
     const unsigned int row = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (row >= rows)
@@ -307,11 +311,13 @@ __global__ void machine_row_kernel(const unsigned int *labels, const int *map, u
         counts[row] = runs;
     }
 }
+#endif
 
-__global__ void machine_gather_kernel(const unsigned int *order, unsigned int runs, const unsigned int *unsorted_start,
-                                      const unsigned int *unsorted_length, const unsigned int *unsorted_leaf,
-                                      unsigned int *run_start, unsigned int *run_length, unsigned int *run_leaf,
-                                      unsigned int *run_at_row)
+PLATFORM_DEVICE_KERNEL(machine_gather_kernel, const unsigned int *order, unsigned int runs,
+                       const unsigned int *unsorted_start, const unsigned int *unsorted_length,
+                       const unsigned int *unsorted_leaf, unsigned int *run_start, unsigned int *run_length,
+                       unsigned int *run_leaf, unsigned int *run_at_row)
+#if defined(__CUDACC__)
 {
     const unsigned int run = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (run >= runs)
@@ -324,6 +330,7 @@ __global__ void machine_gather_kernel(const unsigned int *order, unsigned int ru
     run_leaf[run] = unsorted_leaf[at];
     run_at_row[at] = run;
 }
+#endif
 
 int machine_launched(void)
 {
@@ -353,7 +360,8 @@ void machine_cell_given(void **cell)
     *cell = NULL;
 }
 
-__global__ static void machine_filled_kernel(unsigned int *words, unsigned long long count, unsigned int value)
+PLATFORM_DEVICE_KERNEL(machine_filled_kernel, unsigned int *words, unsigned long long count, unsigned int value)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long word = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; word < count;
@@ -362,6 +370,7 @@ __global__ static void machine_filled_kernel(unsigned int *words, unsigned long 
         words[word] = value;
     }
 }
+#endif
 
 int machine_filled(void *cell, unsigned long long words, unsigned int value)
 {
@@ -371,8 +380,8 @@ int machine_filled(void *cell, unsigned long long words, unsigned int value)
     }
     const unsigned long long needed = (words + CLIMB_MACHINE_BLOCK - 1ULL) / CLIMB_MACHINE_BLOCK;
     // Explicit casts take a count of blocks below 4096, and the words of the cell
-    machine_filled_kernel<<<(unsigned int)((needed < 4096ULL) ? needed : 4096ULL), CLIMB_MACHINE_BLOCK>>>(
-        (unsigned int *)cell, words, value);
+    PLATFORM_DEVICE_LAUNCH(machine_filled_kernel, (unsigned int)((needed < 4096ULL) ? needed : 4096ULL),
+                           CLIMB_MACHINE_BLOCK, 0u, (unsigned int *)cell, words, value);
     return machine_launched();
 }
 

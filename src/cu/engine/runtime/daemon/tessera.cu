@@ -15,8 +15,9 @@
 
 // the calls from `first`, made in order by one thread, each answered, until one that the arrays of the ledger cannot
 // take. `stopped` is that call, or `count` where the thread made every call
-__global__ void tessera_device_run(TesseraLedger *ledger, const TesseraCall *calls, unsigned long long first,
-                                   unsigned long long count, TesseraAnswer *answers, unsigned long long *stopped)
+PLATFORM_DEVICE_KERNEL(tessera_device_run, TesseraLedger *ledger, const TesseraCall *calls, unsigned long long first,
+                       unsigned long long count, TesseraAnswer *answers, unsigned long long *stopped)
+#if defined(__CUDACC__)
 {
     unsigned long long at = first;
     while (at < count)
@@ -30,6 +31,7 @@ __global__ void tessera_device_run(TesseraLedger *ledger, const TesseraCall *cal
     }
     *stopped = at;
 }
+#endif
 
 // `items` on the device grown to contain `wanted` of `size` bytes each, its capacity doubled until it does, and the
 // `count` it contained copied into the grown array
@@ -127,7 +129,8 @@ int tessera_device_calls(TesseraDevice *device, const TesseraCall *calls, unsign
     unsigned long long first = 0ULL;
     while (ok && (first < count))
     {
-        tessera_device_run<<<1, 1>>>(device->ledger, device_calls, first, count, device_answers, stopped);
+        PLATFORM_DEVICE_LAUNCH(tessera_device_run, 1, 1, 0u, device->ledger, device_calls, first, count, device_answers,
+                               stopped);
         unsigned long long reached = count;
         ok = (platform_device_waited()) && tessera_job_crossed_out(&reached, stopped, sizeof(reached)) &&
              tessera_job_crossed_out(&device->host_ledger, device->ledger, sizeof(TesseraLedger));

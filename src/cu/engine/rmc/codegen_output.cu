@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen_output.cu: the assembly text written on the device, the step layout, and the entry points
+#include "../../../../includes/platform/platform_device.h"
 #include "codegen_device_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -45,8 +46,8 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
     unsigned long long *const record_first = codegen_device_take<unsigned long long>(&memory, item_count);
     if (memory.ok != 0)
     {
-        codegen_device_record_counts<<<codegen_device_blocks(item_count), CODEGEN_THREADS>>>(
-            forms, items, item_count, record_counts, device_summary);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_record_counts, codegen_device_blocks(item_count), CODEGEN_THREADS, 0u,
+                               forms, items, item_count, record_counts, device_summary);
         codegen_device_launched(&memory);
     }
     const unsigned long long record_count = codegen_device_scan(&memory, record_counts, record_first, item_count);
@@ -65,8 +66,8 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
     memory.ok = (memory.ok != 0) && tessera_job_cleared(records, record_bytes);
     if (memory.ok != 0)
     {
-        codegen_device_records<<<codegen_device_blocks(item_count), CODEGEN_THREADS>>>(
-            forms, items, item_count, record_first, records, record_lanes);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_records, codegen_device_blocks(item_count), CODEGEN_THREADS, 0u, forms,
+                               items, item_count, record_first, records, record_lanes);
         codegen_device_launched(&memory);
     }
     const unsigned long long lanes = codegen_device_scan(&memory, record_lanes, lane_first, record_count);
@@ -78,8 +79,8 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
     unsigned int *const index = codegen_device_take<unsigned int>(&memory, lanes);
     if (memory.ok != 0)
     {
-        codegen_device_index<<<codegen_device_blocks(record_count), CODEGEN_THREADS>>>(records, record_count,
-                                                                                       lane_first, record_lanes, index);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_index, codegen_device_blocks(record_count), CODEGEN_THREADS, 0u, records,
+                               record_count, lane_first, record_lanes, index);
         codegen_device_launched(&memory);
     }
     if (memory.ok == 0)
@@ -126,8 +127,8 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
 
     if (memory.ok != 0)
     {
-        codegen_device_bytes<<<codegen_device_blocks(lanes), CODEGEN_THREADS>>>(out, lanes, out_limbs, output_offset,
-                                                                                bytes);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_bytes, codegen_device_blocks(lanes), CODEGEN_THREADS, 0u, out, lanes,
+                               out_limbs, output_offset, bytes);
         codegen_device_launched(&memory);
     }
     unsigned long long written = 0ULL;
@@ -276,7 +277,7 @@ static int layout_steps(DeviceArena *memory, const LayoutRequest *request, Engin
         encoding.arena.capacity = capacity;
         if (memory->ok != 0)
         {
-            codegen_device_encode<<<1u, 1u>>>(encoding, device_ended);
+            PLATFORM_DEVICE_LAUNCH(codegen_device_encode, 1u, 1u, 0u, encoding, device_ended);
             codegen_device_launched(memory);
         }
         codegen_device_read(memory, &ended, device_ended, 1ULL);
@@ -310,7 +311,7 @@ static int layout_steps(DeviceArena *memory, const LayoutRequest *request, Engin
     ended = LayoutEnd{};
     if (memory->ok != 0)
     {
-        codegen_layout<<<1u, 1u>>>(core_layout, device_ended);
+        PLATFORM_DEVICE_LAUNCH(codegen_layout, 1u, 1u, 0u, core_layout, device_ended);
         codegen_device_launched(memory);
     }
     codegen_device_read(memory, &ended, device_ended, 1ULL);

@@ -7,6 +7,35 @@
 #include "../../engine_note.h"
 #include "memoria_operor/memoria_operor.h"
 
+// the kernels of a record program, one for each width and for a program with a division and one without
+PLATFORM_DEVICE_KERNEL(cycle_record_64_divides_kernel, CycleRecordLaunch launch)
+#if defined(__CUDACC__)
+{
+    cycle_record_lanes<64u, 1u>(launch);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(cycle_record_64_kernel, CycleRecordLaunch launch)
+#if defined(__CUDACC__)
+{
+    cycle_record_lanes<64u, 0u>(launch);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(cycle_record_wide_divides_kernel, CycleRecordLaunch launch)
+#if defined(__CUDACC__)
+{
+    cycle_record_lanes<ENGINE_RECORD_LIMBS_MAX, 1u>(launch);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(cycle_record_wide_kernel, CycleRecordLaunch launch)
+#if defined(__CUDACC__)
+{
+    cycle_record_lanes<ENGINE_RECORD_LIMBS_MAX, 0u>(launch);
+}
+#endif
+
 // the owner that the cells of a launch count to
 #define CYCLE_LAUNCH_PLACE ((unsigned int)platform_place_g_engine_owner)
 
@@ -144,19 +173,19 @@ static int cycle_record_launch(const CycleRecord *record, const CycleRecordLaunc
     }
     else if ((ok != 0) && (record->file_limbs <= 64u) && (record->divides != 0u))
     {
-        cycle_record_kernel<64u, 1u><<<blocks, CYCLE_BLOCK>>>(launch);
+        PLATFORM_DEVICE_LAUNCH(cycle_record_64_divides_kernel, blocks, CYCLE_BLOCK, 0u, launch);
     }
     else if ((ok != 0) && (record->file_limbs <= 64u))
     {
-        cycle_record_kernel<64u, 0u><<<blocks, CYCLE_BLOCK>>>(launch);
+        PLATFORM_DEVICE_LAUNCH(cycle_record_64_kernel, blocks, CYCLE_BLOCK, 0u, launch);
     }
     else if ((ok != 0) && (record->divides != 0u))
     {
-        cycle_record_kernel<ENGINE_RECORD_LIMBS_MAX, 1u><<<blocks, CYCLE_BLOCK>>>(launch);
+        PLATFORM_DEVICE_LAUNCH(cycle_record_wide_divides_kernel, blocks, CYCLE_BLOCK, 0u, launch);
     }
     else if (ok != 0)
     {
-        cycle_record_kernel<ENGINE_RECORD_LIMBS_MAX, 0u><<<blocks, CYCLE_BLOCK>>>(launch);
+        PLATFORM_DEVICE_LAUNCH(cycle_record_wide_kernel, blocks, CYCLE_BLOCK, 0u, launch);
     }
     // the call reads and resets the own error of the launch, whichever way it launched
     const int launched = (platform_device_waited() ? 0 : 1);
@@ -334,6 +363,7 @@ extern "C" long cycle_record_run(const CycleRecordRunRequest *request)
 }
 
 // 1 where a record's `bits` bits at `offset` are not all zero
+#if defined(__CUDACC__)
 __device__ static int cycle_latch_valid(const unsigned int *record, unsigned int offset, unsigned int bits)
 {
     unsigned int set_bits = 0u;
@@ -348,12 +378,14 @@ __device__ static int cycle_latch_valid(const unsigned int *record, unsigned int
     }
     return (set_bits != 0u) ? 1 : 0;
 }
+#endif
 
 // the latch over the records. Each thread scans its lanes from its lowest and stops at the first whose output is true.
 // Each warp takes the least of its threads by a tree of shuffles. Each warp then sends its least to one atomic minimum
 // over the device. Every thread of a warp reaches the shuffles, since the block is whole warps
-__global__ static void cycle_latch_kernel(const unsigned int *records, unsigned long long count, unsigned int out_limbs,
-                                          unsigned int offset, unsigned int bits, unsigned long long *first)
+PLATFORM_DEVICE_KERNEL(cycle_latch_kernel, const unsigned int *records, unsigned long long count,
+                       unsigned int out_limbs, unsigned int offset, unsigned int bits, unsigned long long *first)
+#if defined(__CUDACC__)
 {
     const unsigned long long stride = (unsigned long long)gridDim.x * blockDim.x;
     unsigned long long found = CYCLE_LATCH_NONE;
@@ -372,6 +404,7 @@ __global__ static void cycle_latch_kernel(const unsigned int *records, unsigned 
         atomicMin(first, found);
     }
 }
+#endif
 
 extern "C" long cycle_record_latch(const CycleRecordLatchRequest *request)
 {
@@ -399,8 +432,8 @@ extern "C" long cycle_record_latch(const CycleRecordLatchRequest *request)
     unsigned long long *const device_first = (unsigned long long *)cell;
     if (ok != 0)
     {
-        cycle_latch_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, request->count, request->out_limbs,
-                                                    request->offset, request->bits, device_first);
+        PLATFORM_DEVICE_LAUNCH(cycle_latch_kernel, blocks, CYCLE_BLOCK, 0u, request->records, request->count,
+                               request->out_limbs, request->offset, request->bits, device_first);
     }
     ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), device_first, error) &&
          CYCLE_STATUS_CHECK(!platform_device_waited(), device_first, error) &&
@@ -417,6 +450,7 @@ extern "C" long cycle_record_latch(const CycleRecordLatchRequest *request)
 
 // limb `limb` of a record's field at `offset`, `bits` wide: the field's bits 32 limb to 32 limb + 31, zero past the
 // field. The call reads the limb after the first only where the field runs into it
+#if defined(__CUDACC__)
 __device__ static unsigned int cycle_sum_limb(const unsigned int *record, unsigned int offset, unsigned int bits,
                                               unsigned int limb)
 {
@@ -431,15 +465,17 @@ __device__ static unsigned int cycle_sum_limb(const unsigned int *record, unsign
     const unsigned int value = (unsigned int)(window >> shift);
     return (left < 32u) ? (value & ((1u << left) - 1u)) : value;
 }
+#endif
 
 // the sum over the records. Each thread takes `chunk` consecutive records. Limb by limb, it adds the limb of the field
 // into 64 bits for as long as its records stay in one run. It then adds that total to the total of the run by one
 // atomic add. The pass past the last limb counts the fields whose sign bit is 1. A run contains at max 2^32 records,
 // and 2^32 limbs fit 64 bits
-__global__ static void cycle_sum_kernel(const unsigned int *records, unsigned long long count, unsigned long long group,
-                                        unsigned int out_limbs, unsigned int offset, unsigned int bits,
-                                        unsigned int field_limbs, unsigned long long chunk, unsigned long long *totals,
-                                        unsigned long long *negatives)
+PLATFORM_DEVICE_KERNEL(cycle_sum_kernel, const unsigned int *records, unsigned long long count,
+                       unsigned long long group, unsigned int out_limbs, unsigned int offset, unsigned int bits,
+                       unsigned int field_limbs, unsigned long long chunk, unsigned long long *totals,
+                       unsigned long long *negatives)
+#if defined(__CUDACC__)
 {
     const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned long long begin = thread * chunk;
@@ -465,6 +501,7 @@ __global__ static void cycle_sum_kernel(const unsigned int *records, unsigned lo
         atomicAdd((limb < field_limbs) ? &totals[(run * field_limbs) + limb] : &negatives[run], total);
     }
 }
+#endif
 
 // `value` added into `sum` at limb `at`, modulo 2^(32 limbs)
 static void cycle_sum_add(unsigned int *sum, unsigned int limbs, unsigned int at, unsigned long long value)
@@ -537,9 +574,9 @@ extern "C" long cycle_record_sum(const CycleRecordSumRequest *request)
     unsigned long long *const device_negatives = (unsigned long long *)negatives_cell;
     if (ok != 0)
     {
-        cycle_sum_kernel<<<blocks, CYCLE_BLOCK>>>(request->records, request->count, request->group, request->out_limbs,
-                                                  request->offset, request->bits, field_limbs, chunk, device_totals,
-                                                  device_negatives);
+        PLATFORM_DEVICE_LAUNCH(cycle_sum_kernel, blocks, CYCLE_BLOCK, 0u, request->records, request->count,
+                               request->group, request->out_limbs, request->offset, request->bits, field_limbs, chunk,
+                               device_totals, device_negatives);
     }
     ok = ok && CYCLE_STATUS_CHECK(!platform_device_waited(), device_totals, error) &&
          CYCLE_STATUS_CHECK(!platform_device_waited(), device_totals, error) &&

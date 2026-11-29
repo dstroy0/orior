@@ -149,8 +149,8 @@ static int tower_edge_run(const TowerEdge *edges, unsigned int edge_count, const
             resident->edge_table, error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
-            tower_edge_kernel<<<tower_blocks(region.count), TOWER_THREADS>>>(resident->coefficients, region,
-                                                                             resident->edge_table, edge->index_bits);
+            PLATFORM_DEVICE_LAUNCH(tower_edge_kernel, tower_blocks(region.count), TOWER_THREADS, 0u,
+                                   resident->coefficients, region, resident->edge_table, edge->index_bits);
             ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
         }
         platform_cell_released(inverted, (unsigned int)platform_place_g_engine_owner);
@@ -188,14 +188,14 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
                          ENGINE_ERROR_RESOURCE);
     if ((ok != 0) && (request->device_values != NULL))
     {
-        tower_take_kernel<<<tower_blocks(lanes), TOWER_THREADS>>>(request->device_values, lanes, resident->coefficients,
-                                                                  resident->flag);
+        PLATFORM_DEVICE_LAUNCH(tower_take_kernel, tower_blocks(lanes), TOWER_THREADS, 0u, request->device_values, lanes,
+                               resident->coefficients, resident->flag);
         ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
     }
     else if (ok != 0)
     {
-        tower_widen_kernel<<<tower_blocks(lanes), TOWER_THREADS>>>(request->device_lanes, lanes,
-                                                                   resident->coefficients);
+        PLATFORM_DEVICE_LAUNCH(tower_widen_kernel, tower_blocks(lanes), TOWER_THREADS, 0u, request->device_lanes, lanes,
+                               resident->coefficients);
         ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
     }
     // floor 0 is before the first lifting level
@@ -210,10 +210,10 @@ extern "C" long tower_lift(const TowerLiftRequest *request)
                 continue;
             }
             step.axis = axis;
-            tower_forward_kernel<<<tower_blocks(step.count), TOWER_THREADS>>>(resident->coefficients, resident->scratch,
-                                                                              step, resident->flag);
-            tower_copy_kernel<<<tower_blocks(step.count), TOWER_THREADS>>>(resident->scratch, resident->coefficients,
-                                                                           step);
+            PLATFORM_DEVICE_LAUNCH(tower_forward_kernel, tower_blocks(step.count), TOWER_THREADS, 0u,
+                                   resident->coefficients, resident->scratch, step, resident->flag);
+            PLATFORM_DEVICE_LAUNCH(tower_copy_kernel, tower_blocks(step.count), TOWER_THREADS, 0u, resident->scratch,
+                                   resident->coefficients, step);
             ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
         }
         // The edges of the next floor act on the approximation that this level made
@@ -291,10 +291,10 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
                 continue;
             }
             step.axis = axis - 1u;
-            tower_inverse_kernel<<<tower_blocks(step.count), TOWER_THREADS>>>(resident->coefficients, resident->scratch,
-                                                                              step);
-            tower_copy_kernel<<<tower_blocks(step.count), TOWER_THREADS>>>(resident->scratch, resident->coefficients,
-                                                                           step);
+            PLATFORM_DEVICE_LAUNCH(tower_inverse_kernel, tower_blocks(step.count), TOWER_THREADS, 0u,
+                                   resident->coefficients, resident->scratch, step);
+            PLATFORM_DEVICE_LAUNCH(tower_copy_kernel, tower_blocks(step.count), TOWER_THREADS, 0u, resident->scratch,
+                                   resident->coefficients, step);
             ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->coefficients, error);
         }
         // undo the edge that was before this level's lifting on the lift pass
@@ -305,8 +305,8 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
                            error, ENGINE_ERROR_RESOURCE);
     if ((ok != 0) && (request->device_lanes != NULL))
     {
-        tower_differ_kernel<<<tower_blocks(lanes), TOWER_THREADS>>>(resident->coefficients, request->device_lanes,
-                                                                    lanes, resident->mismatches);
+        PLATFORM_DEVICE_LAUNCH(tower_differ_kernel, tower_blocks(lanes), TOWER_THREADS, 0u, resident->coefficients,
+                               request->device_lanes, lanes, resident->mismatches);
         ok = TOWER_STATUS_CHECK(!platform_device_waited(), resident->mismatches, error);
     }
     ok = ok &&
@@ -319,8 +319,8 @@ extern "C" long tower_lower(const TowerLowerRequest *request)
                            ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
-        tower_narrow_kernel<<<tower_blocks(lanes), TOWER_THREADS>>>(resident->coefficients, lanes, narrowed,
-                                                                    resident->flag);
+        PLATFORM_DEVICE_LAUNCH(tower_narrow_kernel, tower_blocks(lanes), TOWER_THREADS, 0u, resident->coefficients,
+                               lanes, narrowed, resident->flag);
         ok = TOWER_STATUS_CHECK(!platform_device_waited(), narrowed, error);
     }
     ok = ok &&

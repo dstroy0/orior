@@ -128,9 +128,9 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         // the terms that step this round and the widths of their records
         ok = sim_status_check(results, !platform_device_filled(totals, (unsigned char)(0), sizeof(OmegaRoundTotals)),
                               "engine: totals");
-        omega_pool_survey<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
-            terms, extent.live, tokens, OMEGA_BUFFER(buffers, OMEGA_BUFFER_FRAMES, unsigned char), device_out_sizes,
-            totals);
+        PLATFORM_DEVICE_LAUNCH(omega_pool_survey, omega_pool_grid(extent.live), OMEGA_POOL_BLOCK, 0u, terms,
+                               extent.live, tokens, OMEGA_BUFFER(buffers, OMEGA_BUFFER_FRAMES, unsigned char),
+                               device_out_sizes, totals);
         OmegaRoundTotals found;
         ok = ok && sim_status_check(results, !platform_device_waited(), "engine: survey") &&
              sim_status_check(results, !platform_device_crossed_out(&found, totals, sizeof(found)),
@@ -276,10 +276,11 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         OmegaToken *const reducts = OMEGA_BUFFER(buffers, OMEGA_BUFFER_REDUCTS, OmegaToken);
         if (out_total > 0ULL)
         {
-            omega_pool_pack<<<omega_pool_grid(extent.tokens), OMEGA_POOL_BLOCK>>>(tokens, extent.tokens, widths,
-                                                                                  packed);
-            omega_pool_place<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
-                terms, extent.live, tokens, out_bases, OMEGA_BUFFER(buffers, OMEGA_BUFFER_FRAMES, unsigned char),
+            PLATFORM_DEVICE_LAUNCH(omega_pool_pack, omega_pool_grid(extent.tokens), OMEGA_POOL_BLOCK, 0u, tokens,
+                                   extent.tokens, widths, packed);
+            PLATFORM_DEVICE_LAUNCH(
+                omega_pool_place, omega_pool_grid(extent.live), OMEGA_POOL_BLOCK, 0u, terms, extent.live, tokens,
+                out_bases, OMEGA_BUFFER(buffers, OMEGA_BUFFER_FRAMES, unsigned char),
                 OMEGA_BUFFER(buffers, OMEGA_BUFFER_INNER_FRAMES, unsigned char), widths, plans, index);
             ok = sim_status_check(results, !platform_device_waited(), "engine: pack and arrange");
             // the sweeps: every token of the pool is member 0, and each sweep's plans member 1 from its first lane
@@ -300,8 +301,8 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                     ok = 0;
                     break;
                 }
-                omega_pool_unpack<<<omega_pool_grid(lanes), OMEGA_POOL_BLOCK>>>(
-                    out, lanes, out_limbs, program->out_offset, program->out_bits, &reducts[first], totals);
+                PLATFORM_DEVICE_LAUNCH(omega_pool_unpack, omega_pool_grid(lanes), OMEGA_POOL_BLOCK, 0u, out, lanes,
+                                       out_limbs, program->out_offset, program->out_bits, &reducts[first], totals);
                 ok = sim_status_check(results, !platform_device_waited(), "engine: reducts");
                 report->sweeps += 1ULL;
                 report->records += lanes;
@@ -314,10 +315,11 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
                 sim_check(results, 0, "engine: every reduct token is read back whole");
                 ok = 0;
             }
-            omega_pool_watch<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
-                terms, extent.live, reducts, out_bases, OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED, OmegaToken),
-                OMEGA_BUFFER(buffers, OMEGA_BUFFER_ENDS, unsigned long long),
-                OMEGA_BUFFER(buffers, OMEGA_BUFFER_REDUCT_ENDS, unsigned long long));
+            PLATFORM_DEVICE_LAUNCH(omega_pool_watch, omega_pool_grid(extent.live), OMEGA_POOL_BLOCK, 0u, terms,
+                                   extent.live, reducts, out_bases,
+                                   OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED, OmegaToken),
+                                   OMEGA_BUFFER(buffers, OMEGA_BUFFER_ENDS, unsigned long long),
+                                   OMEGA_BUFFER(buffers, OMEGA_BUFFER_REDUCT_ENDS, unsigned long long));
             ok = ok && sim_status_check(results, !platform_device_waited(), "engine: watch");
         }
         if (ok == 0)
@@ -326,8 +328,8 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         }
         report->rounds += 1ULL;
         // the settled leave the pool into their jobs; the ledger takes a job whose every term settled
-        omega_pool_settled<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
-            terms, extent.live, OMEGA_BUFFER(buffers, OMEGA_BUFFER_SETTLED, OmegaSettled), totals);
+        PLATFORM_DEVICE_LAUNCH(omega_pool_settled, omega_pool_grid(extent.live), OMEGA_POOL_BLOCK, 0u, terms,
+                               extent.live, OMEGA_BUFFER(buffers, OMEGA_BUFFER_SETTLED, OmegaSettled), totals);
         unsigned long long settled_count = 0ULL;
         ok = sim_status_check(results, !platform_device_waited(), "engine: settled") &&
              sim_status_check(results,
@@ -367,8 +369,8 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         unsigned long long *const token_bases = OMEGA_BUFFER(buffers, OMEGA_BUFFER_TOKEN_BASES, unsigned long long);
         unsigned long long *const stored_bases = OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED_BASES, unsigned long long);
         unsigned long long *const end_bases = OMEGA_BUFFER(buffers, OMEGA_BUFFER_END_BASES, unsigned long long);
-        omega_pool_retained_sizes<<<omega_pool_grid(extent.live), OMEGA_POOL_BLOCK>>>(
-            terms, extent.live, places, token_sizes, stored_sizes, end_sizes);
+        PLATFORM_DEVICE_LAUNCH(omega_pool_retained_sizes, omega_pool_grid(extent.live), OMEGA_POOL_BLOCK, 0u, terms,
+                               extent.live, places, token_sizes, stored_sizes, end_sizes);
         OmegaPoolExtent retained_extent = {0ULL, 0ULL, 0ULL, 0ULL};
         ok = ok && sim_status_check(results, !platform_device_waited(), "engine: retained sizes") &&
              omega_buffer_scan(results, places, place_bases, extent.live, &retained_extent.live) &&
@@ -382,13 +384,13 @@ int omega_engine(SimResults *results, const OmegaCounts *counts, const char *led
         const unsigned long long retain_blocks =
             (extent.live < OMEGA_POOL_GRID_MAX) ? extent.live : OMEGA_POOL_GRID_MAX;
         // at max OMEGA_POOL_GRID_MAX blocks, which an unsigned int stores
-        omega_pool_retain<<<(unsigned int)retain_blocks, 128u>>>(
-            terms, extent.live, reducts, OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED, OmegaToken),
-            OMEGA_BUFFER(buffers, OMEGA_BUFFER_ENDS, unsigned long long), place_bases, token_bases, stored_bases,
-            end_bases, OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_TERMS, OmegaTerm),
-            OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_TOKENS, OmegaToken),
-            OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_STORED, OmegaToken),
-            OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_ENDS, unsigned long long));
+        PLATFORM_DEVICE_LAUNCH(omega_pool_retain, (unsigned int)retain_blocks, 128u, 0u, terms, extent.live, reducts,
+                               OMEGA_BUFFER(buffers, OMEGA_BUFFER_STORED, OmegaToken),
+                               OMEGA_BUFFER(buffers, OMEGA_BUFFER_ENDS, unsigned long long), place_bases, token_bases,
+                               stored_bases, end_bases, OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_TERMS, OmegaTerm),
+                               OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_TOKENS, OmegaToken),
+                               OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_STORED, OmegaToken),
+                               OMEGA_BUFFER(buffers, OMEGA_BUFFER_RETAINED_ENDS, unsigned long long));
         ok = sim_status_check(results, !platform_device_waited(), "engine: retain") &&
              sim_status_check(results, !platform_device_waited(), "engine: retain");
         omega_buffer_swap(&buffers[OMEGA_BUFFER_TERMS], &buffers[OMEGA_BUFFER_RETAINED_TERMS]);

@@ -95,6 +95,8 @@ MODULE_INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources built with the C ones
 source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
+# every device compile of the program, the device line among them, compiles with no fused multiply-add
+EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
@@ -127,7 +129,7 @@ CU_WORDS=(nvcc "${HOST_FLAGS[@]}" "$CU_STANDARD" -O2 -fmad=false -rdc=true "${GE
           "${MODULE_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
 
 BEGAN=$(date +%s)
-shared_objects_built CU_WORDS "${MODULE_SOURCES[@]}" || exit 1
+exact_types_split_built CU_WORDS "${MODULE_SOURCES[@]}" || exit 1
 OBJECTS=("${SHARED_OBJECTS[@]}")
 COMPILED=$SHARED_OBJECTS_COMPILED
 # The C sources: the portable C of the engine, the member reader of a query file and the platform of the program. The
@@ -158,7 +160,8 @@ COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
 echo "  compiled $COMPILED of ${#OBJECTS[@]} objects, $SHARED_OBJECTS_JOBS at once, in $(( $(date +%s) - BEGAN )) s; the rest were current"
 
 BEGAN=$(date +%s)
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -shared -rdc=true "${GENCODE[@]}" "${LINK_FLAGS[@]}" -o "$LIBRARY" "${OBJECTS[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=()
+exact_types_split_link "$LIBRARY" -shared "${LINK_FLAGS[@]}" "${OBJECTS[@]}"
 NVCC_STATUS=$?
 
 if [ "$NVCC_STATUS" -ne 0 ] || [ ! -f "$LIBRARY" ]; then

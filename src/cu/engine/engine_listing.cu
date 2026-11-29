@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_listing.cu: the listing, geff arrays, lanes and the iapx codec
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "analysis/compression/compression_job.h"
 #include "analysis/tower/tower_job.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -286,13 +287,14 @@ unsigned long long entry_lanes(const unsigned long long extent[4])
 
 // The decode, then the lower of the crystal that the decode writes. The lower reads the crystal after the sync at the
 // end of the decode
-__global__ void PLATFORM_DEVICE_JOB(ENTRY_JOB_THREADS)
-    entry_iapx_decode_job_kernel(const void *decode, const void *lower)
+PLATFORM_DEVICE_JOB_KERNEL(ENTRY_JOB_THREADS, entry_iapx_decode_job_kernel, const void *decode, const void *lower)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)compression_decode_staged(decode, grid);
     (void)tower_lower_staged(lower, grid);
 }
+#endif
 
 int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, unsigned short *rebuilt,
                       unsigned long long *mismatches, EngineError *error)
@@ -328,8 +330,8 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
     ok = ok &&
          ENGINE_CHECK(platform_device_job_ran(ENTRY_JOB_THREADS,
                                               [&](unsigned int blocks) {
-                                                  entry_iapx_decode_job_kernel<<<blocks, ENTRY_JOB_THREADS>>>(
-                                                      decode_job, lower_job);
+                                                  PLATFORM_DEVICE_LAUNCH(entry_iapx_decode_job_kernel, blocks,
+                                                                         ENTRY_JOB_THREADS, 0u, decode_job, lower_job);
                                               }),
                       stream, error, ENGINE_ERROR_RESOURCE) &&
          compression_decode_stage_agreed(&code, &code_stage) && tower_lower_stage_agreed(&lower, &lower_stage);
@@ -338,8 +340,8 @@ int entry_iapx_decode(const EngineStream *stream, const unsigned short *lanes, u
 }
 
 // The lift, then the encode of the coefficients that the lift writes. The encode runs where the lift leaves no flag
-__global__ void PLATFORM_DEVICE_JOB(ENTRY_JOB_THREADS)
-    entry_iapx_encode_job_kernel(const void *lift, const void *encode)
+PLATFORM_DEVICE_JOB_KERNEL(ENTRY_JOB_THREADS, entry_iapx_encode_job_kernel, const void *lift, const void *encode)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     if (tower_lift_staged(lift, grid) != 0)
@@ -347,6 +349,7 @@ __global__ void PLATFORM_DEVICE_JOB(ENTRY_JOB_THREADS)
         (void)compression_encode_staged(encode, grid);
     }
 }
+#endif
 
 // The lattice `lanes` or `values` on the host lifted and encoded in one job, the code of the stream in `stream`. 1, or
 // 0 with the error set
@@ -383,8 +386,8 @@ static int entry_lattice_encoded(const unsigned short *lanes, const int *values,
     ok = ok &&
          ENGINE_CHECK(platform_device_job_ran(ENTRY_JOB_THREADS,
                                               [&](unsigned int blocks) {
-                                                  entry_iapx_encode_job_kernel<<<blocks, ENTRY_JOB_THREADS>>>(
-                                                      lift_job, encode_job);
+                                                  PLATFORM_DEVICE_LAUNCH(entry_iapx_encode_job_kernel, blocks,
+                                                                         ENTRY_JOB_THREADS, 0u, lift_job, encode_job);
                                               }),
                       stream, error, ENGINE_ERROR_RESOURCE) &&
          tower_lift_stage_agreed(&lift, &lift_stage) && compression_encode_stage_agreed(&code, &code_stage, &cells);

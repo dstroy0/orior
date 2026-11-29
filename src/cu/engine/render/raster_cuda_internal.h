@@ -41,6 +41,7 @@
 
 extern "C"
 {
+#include "../../../../includes/platform/platform_device.h"
 #include "orior_raster.h"
 }
 
@@ -69,11 +70,10 @@ struct DeviceConfig
     unsigned int gain;
 };
 
-__global__ void render_alignments(unsigned int *staging, DeviceConfig config, const unsigned char *corpus,
-                                  unsigned long long corpus_len, const unsigned char *needle,
-                                  unsigned long long needle_len, const DeviceProbe *probes,
-                                  unsigned long long probe_count, const unsigned long long *occurrences,
-                                  unsigned long long total);
+PLATFORM_DEVICE_KERNEL(render_alignments, unsigned int *staging, DeviceConfig config, const unsigned char *corpus,
+                       unsigned long long corpus_len, const unsigned char *needle, unsigned long long needle_len,
+                       const DeviceProbe *probes, unsigned long long probe_count, const unsigned long long *occurrences,
+                       unsigned long long total);
 
 extern "C" int orior_raster_device_available(void);
 
@@ -89,9 +89,9 @@ struct DeviceVolumeConfig
     unsigned int gain;
 };
 
-__global__ void render_volume(unsigned int *staging, int *error, DeviceVolumeConfig vconfig,
-                              const unsigned char *corpus, unsigned long long corpus_len, const unsigned char *needle,
-                              unsigned long long needle_len, const DeviceProbe *probes, unsigned long long probe_count,
-                              const unsigned long long *occurrences, unsigned long long total);
+PLATFORM_DEVICE_KERNEL(render_volume, unsigned int *staging, int *error, DeviceVolumeConfig vconfig,
+                       const unsigned char *corpus, unsigned long long corpus_len, const unsigned char *needle,
+                       unsigned long long needle_len, const DeviceProbe *probes, unsigned long long probe_count,
+                       const unsigned long long *occurrences, unsigned long long total);
 
 #endif

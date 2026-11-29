@@ -42,10 +42,14 @@ int compression_decode_stage_agreed(const CompressionDecodeJobRequest *request, 
 
 // The encode on the grid of the kernel, over the record `job` of its stage. 1 where the device gives each cell, after
 // a sync of the grid
+#if defined(__CUDACC__)
 __device__ int compression_encode_staged(const void *job, const PlatformDeviceGrid &grid);
+#endif
 
 // The decode on the grid of the kernel, over the record `job` of its stage. 1, after a sync of the grid. A later stage
 // then reads the values
+#if defined(__CUDACC__)
 __device__ int compression_decode_staged(const void *job, const PlatformDeviceGrid &grid);
+#endif
 
 #endif

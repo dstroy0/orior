@@ -77,7 +77,7 @@ shared_objects_compiled()
     shift 2
     local depend=-MMD
     [ "$(basename "$1")" = nvcc ] && depend=-MD
-    if "$@" "$depend" -MF "$part.d" -MT object -c "$source" -o "$part" > "$object.log" 2>&1 &&
+    if "$@" "$depend" -MF "$part.d" -MT object "${SHARED_OBJECTS_PHASE:--c}" "$source" -o "$part" > "$object.log" 2>&1 &&
         grep -F "$SHARED_OBJECTS_WRITTEN_TOP" "$part.d" > "$part.kept" && mv -f "$part.kept" "$object.d" &&
         mv -f "$part" "$object"; then
         rm -f "$object.log" "$part.d"
@@ -88,7 +88,8 @@ shared_objects_compiled()
 }
 
 # shared_objects_built WORDS SOURCE...: each source compiled with -c by the words of the array that WORDS names, into a
-# folder of build/shared_objects. The folder holds the objects of one set of words. A cksum of the system, the path of
+# folder of build/shared_objects. A caller that sets SHARED_OBJECTS_PHASE compiles with that phase in place of -c, and
+# one that sets SHARED_OBJECTS_SUFFIX names each object with that suffix. The folder holds the objects of one set of words. A cksum of the system, the path of
 # the compiler and the words names it. The path of nvcc holds the version of the toolkit, and -ccbin names the version
 # of MSVC. An object compiles again only where shared_objects_stale says so.
 #
@@ -116,7 +117,7 @@ shared_objects_built()
     for source in "$@"; do
         shared_objects_plain "$source"
         relative="${SHARED_OBJECTS_PLAIN#"$SHARED_OBJECTS_TOP"/}"
-        object="$folder/${relative//\//__}.$SHARED_OBJECTS_EXTENSION"
+        object="$folder/${relative//\//__}.${SHARED_OBJECTS_SUFFIX:-$SHARED_OBJECTS_EXTENSION}"
         SHARED_OBJECTS+=("$object")
         if shared_objects_stale "$SHARED_OBJECTS_PLAIN" "$object"; then
             if [ "$running" -ge "$SHARED_OBJECTS_JOBS" ]; then

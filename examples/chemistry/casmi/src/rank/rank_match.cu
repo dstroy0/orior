@@ -13,9 +13,10 @@
 // Lane l of a chunk: the chunk's spectrum s whose lanes contain it, lane_first[s] <= l < lane_first[s + 1], and its
 // query peak q and reference peak p, l - lane_first[s] = q peaks[s] + p. Its index is the query's peak q, the chunk's
 // peak atom_first[s] + p, and the mode's envelope
-__global__ static void rank_match_index_kernel(const unsigned long long *lane_first, const unsigned int *atom_first,
-                                               const unsigned int *peaks, unsigned int spectra, unsigned long long lanes,
-                                               unsigned int mode, unsigned int *index)
+PLATFORM_DEVICE_KERNEL(rank_match_index_kernel, const unsigned long long *lane_first, const unsigned int *atom_first,
+                       const unsigned int *peaks, unsigned int spectra, unsigned long long lanes, unsigned int mode,
+                       unsigned int *index)
+#if defined(__CUDACC__)
 {
     const unsigned long long lane = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (lane >= lanes)
@@ -41,10 +42,12 @@ __global__ static void rank_match_index_kernel(const unsigned long long *lane_fi
     index[(3ull * lane) + 1ull] = atom_first[low] + (unsigned int)(local % peaks[low]);
     index[(3ull * lane) + 2ull] = mode;
 }
+#endif
 
 // record `order[r]`'s limbs written as record r of `out`, for each of `count` records
-__global__ static void rank_match_gather_kernel(const unsigned int *records, unsigned int limbs, const unsigned int *order,
-                                                unsigned long long count, unsigned int *out)
+PLATFORM_DEVICE_KERNEL(rank_match_gather_kernel, const unsigned int *records, unsigned int limbs,
+                       const unsigned int *order, unsigned long long count, unsigned int *out)
+#if defined(__CUDACC__)
 {
     const unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (at >= (count * limbs))
@@ -54,6 +57,7 @@ __global__ static void rank_match_gather_kernel(const unsigned int *records, uns
     const unsigned long long record = at / limbs;
     out[at] = records[((unsigned long long)order[record] * limbs) + (at % limbs)];
 }
+#endif
 
 static unsigned int rank_match_blocks(unsigned long long threads)
 {
@@ -120,9 +124,9 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
     const unsigned long long started = engine_clock_microseconds();
     if (ok)
     {
-        rank_match_index_kernel<<<rank_match_blocks(lanes), RANK_MATCH_THREADS>>>(
-            device->lane_first, device->atom_first, device->peaks, (unsigned int)spectra, lanes, chunk->mode,
-            device->index);
+        PLATFORM_DEVICE_LAUNCH(rank_match_index_kernel, rank_match_blocks(lanes), RANK_MATCH_THREADS, 0u,
+                               device->lane_first, device->atom_first, device->peaks, (unsigned int)spectra, lanes,
+                               chunk->mode, device->index);
         ok = platform_device_waited();
     }
     if (ok)
@@ -159,8 +163,8 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
         const unsigned int *const tail = device->order + (lanes - retained);
         if (ok)
         {
-            rank_match_gather_kernel<<<rank_match_blocks(retained * out_limbs), RANK_MATCH_THREADS>>>(
-                device->out, out_limbs, tail, retained, device->matched);
+            PLATFORM_DEVICE_LAUNCH(rank_match_gather_kernel, rank_match_blocks(retained * out_limbs),
+                                   RANK_MATCH_THREADS, 0u, device->out, out_limbs, tail, retained, device->matched);
             ok = (platform_device_waited()) &&
                  (platform_device_crossed_out(*matched_lanes, tail, (size_t)retained * sizeof(unsigned int))) &&
                  (platform_device_crossed_out(*matched_records, device->matched,

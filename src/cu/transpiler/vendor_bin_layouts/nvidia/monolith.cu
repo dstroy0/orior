@@ -38,6 +38,7 @@
 //     `left`, `right`  the two words. `turns`  the turns that a section runs. `flag`  1, the predicate of every step.
 //     `cycles[s]`  the clock count of section s, singles first in MONOLITH_COSTED order, then each pair i <= j.
 //     `sink[s]`    the last word of section s, kept so that no chain is dead.
+#include "../../../../../includes/platform/platform_device.h"
 #include "monolith.h"
 
 static_assert((PRECEPT_NOP == 0) && (PRECEPT_ERR == 1) && (PRECEPT_NOT == 2) &&
@@ -61,6 +62,7 @@ static_assert((PRECEPT_NOP == 0) && (PRECEPT_ERR == 1) && (PRECEPT_NOT == 2) &&
 // the tag after the last precept
 #define MONOLITH_END MONOLITH_TAG(PRECEPT_COUNT)
 
+#if defined(__CUDACC__)
 static __device__ __forceinline__ unsigned int monolith_read(const unsigned int *in, unsigned int place)
 {
     return *(volatile const unsigned int *)&in[place];
@@ -70,16 +72,20 @@ static __device__ __forceinline__ void monolith_write(unsigned int *out, unsigne
 {
     *(volatile unsigned int *)&out[place] = word;
 }
+#endif
 
 // the clock of the part, read where it is. It clobbers memory, and the compiler moves no access across the read
+#if defined(__CUDACC__)
 static __device__ __forceinline__ unsigned long long monolith_clock(void)
 {
     unsigned long long counted = 0ULL;
     asm volatile("mov.u64 %0, %%clock64;" : "=l"(counted)::"memory");
     return counted;
 }
+#endif
 
-extern "C" __global__ void monolith(const unsigned int *in, unsigned int *out)
+PLATFORM_DEVICE_KERNEL(monolith, const unsigned int *in, unsigned int *out)
+#if defined(__CUDACC__)
 {
     const unsigned long long began = monolith_clock();
 
@@ -197,6 +203,7 @@ extern "C" __global__ void monolith(const unsigned int *in, unsigned int *out)
     monolith_write(out, PRECEPT_COUNT, (unsigned int)(spent & 0xffffffffULL));
     monolith_write(out, PRECEPT_COUNT + 1u, (unsigned int)(spent >> 32u));
 }
+#endif
 
 // the instruction of a step, under the predicate that the flag names. `%0` is the word, `%1` the right word, `%2` the
 // flag, and `%3` the shift count, the low five bits of the right word
@@ -208,6 +215,7 @@ extern "C" __global__ void monolith(const unsigned int *in, unsigned int *out)
 // one step of precept `precept_` on `word`, with its answer left in `word`. `right` is the right word, and `count` its
 // low five bits. The step masks the count of a shift before it puts it, as precept_applied masks it. A funnel shift of
 // a word with itself is a rotate
+#if defined(__CUDACC__)
 template <unsigned int precept_>
 static __device__ __forceinline__ void monolith_step(unsigned int &word, unsigned int right, unsigned int count,
                                                      unsigned int flag)
@@ -264,6 +272,7 @@ static __device__ __forceinline__ void monolith_step(unsigned int &word, unsigne
         break;
     }
 }
+#endif
 
 // what the program runs every costed section with. That is the two words, the turns, the flag of the step predicates,
 // and where each section writes its count and last word
@@ -277,12 +286,14 @@ typedef struct
     unsigned int *sink;
 } MonolithRun;
 
+#if defined(__CUDACC__)
 static __device__ __forceinline__ void monolith_count(const MonolithRun &run, unsigned int section,
                                                       unsigned long long spent, unsigned int word)
 {
     *(volatile unsigned long long *)&run.cycles[section] = spent;
     monolith_write(run.sink, section, word);
 }
+#endif
 
 // costed place `place_` run alone: one chain, `turns` turns of MONOLITH_BLOCK steps
 template <unsigned int place_> static __device__ __forceinline__ void monolith_single(const MonolithRun &run)
@@ -305,6 +316,7 @@ template <unsigned int place_> static __device__ __forceinline__ void monolith_s
 
 // costed places `first_` and `second_` interleaved: two chains apart from each other, a step of each in turn. The
 // first chain begins at the left word and takes the right word, the second the other way about
+#if defined(__CUDACC__)
 template <unsigned int first_, unsigned int second_>
 static __device__ __forceinline__ void monolith_pair(const MonolithRun &run)
 {
@@ -327,6 +339,7 @@ static __device__ __forceinline__ void monolith_pair(const MonolithRun &run)
     const unsigned long long spent = monolith_clock() - began;
     monolith_count(run, MONOLITH_PAIR_SECTION(first_, second_), spent, one ^ other);
 }
+#endif
 
 // every single from costed place `place_` on
 template <unsigned int place_> struct MonolithSingles
@@ -363,10 +376,12 @@ template <unsigned int second_> struct MonolithPairs<MONOLITH_COSTED_COUNT, seco
     }
 };
 
-extern "C" __global__ void monolith_cost(unsigned int left, unsigned int right, unsigned int turns, unsigned int flag,
-                                         unsigned long long *cycles, unsigned int *sink)
+PLATFORM_DEVICE_KERNEL(monolith_cost, unsigned int left, unsigned int right, unsigned int turns, unsigned int flag,
+                       unsigned long long *cycles, unsigned int *sink)
+#if defined(__CUDACC__)
 {
     const MonolithRun run = {left, right, turns, flag, cycles, sink};
     MonolithSingles<0u>::run(run);
     MonolithPairs<0u, 0u>::run(run);
 }
+#endif

@@ -37,6 +37,7 @@ namespace
 const unsigned MOST_WORDS = 16u;
 
 /** @brief The standard's round constants. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
@@ -46,8 +47,10 @@ __constant__ embed_u32 d_constant[64] = {
     0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
     0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
+#endif
 
 /** @brief The stream the other depth benches draw from. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 {
     state += 0x9e3779b97f4a7c15ull;
@@ -56,12 +59,15 @@ __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
 }
+#endif
 
 /** @brief Rotates right by the standard's rule. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u32 turn(embed_u32 value, unsigned by)
 {
     return (value >> by) | (value << (32u - by));
 }
+#endif
 
 /**
  * @brief One round of SHA-256, generalized to a stated number of state words.
@@ -78,6 +84,7 @@ __device__ __forceinline__ embed_u32 turn(embed_u32 value, unsigned by)
  *       walk the length of that half before it reaches the tail. The bench measures how long that
  *       takes.
  */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void wide_step(embed_u32 *state, unsigned round, embed_u32 word, unsigned count)
 {
     const unsigned half = count / 2u;
@@ -101,6 +108,7 @@ __device__ __forceinline__ void wide_step(embed_u32 *state, unsigned round, embe
     state[half] += carry_one;
     state[0] = carry_one + mix_low + majority;
 }
+#endif
 
 /**
  * @brief Walks pairs that differ in one bit, and sums the per-word Hamming distance.
@@ -112,8 +120,9 @@ __device__ __forceinline__ void wide_step(embed_u32 *state, unsigned round, embe
  * @param[in,out] sums    Room for MOST_WORDS accumulators [BORROWS].
  * @param[in,out] counted How many pairs the walk covered [BORROWS].
  */
-__global__ void wide_walk(embed_u64 trials, embed_u64 seed, unsigned count, unsigned rounds, unsigned long long *sums,
-                          unsigned long long *counted)
+PLATFORM_DEVICE_KERNEL(wide_walk, embed_u64 trials, embed_u64 seed, unsigned count, unsigned rounds,
+                       unsigned long long *sums, unsigned long long *counted)
+#if defined(__CUDACC__)
 {
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
     unsigned long long local[MOST_WORDS];
@@ -163,6 +172,7 @@ __global__ void wide_walk(embed_u64 trials, embed_u64 seed, unsigned count, unsi
     }
     atomicAdd(counted, seen);
 }
+#endif
 
 } // namespace
 
@@ -235,8 +245,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_sums, (unsigned char)(0), MOST_WORDS * sizeof(unsigned long long));
             (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-            wide_walk<<<4096, 128>>>(trials, 20260909ull + (rounds * 7919ull) + count, count, rounds, device_sums,
-                                     device_counted);
+            PLATFORM_DEVICE_LAUNCH(wide_walk, 4096, 128, 0u, trials, 20260909ull + (rounds * 7919ull) + count, count,
+                                   rounds, device_sums, device_counted);
             (void)platform_device_waited();
 
             unsigned long long sums[MOST_WORDS];
@@ -361,8 +371,8 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_sums, (unsigned char)(0), MOST_WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                wide_walk<<<4096, 128>>>(trials, 20260909ull + (rounds * 7919ull) + count, count, rounds, device_sums,
-                                         device_counted);
+                PLATFORM_DEVICE_LAUNCH(wide_walk, 4096, 128, 0u, trials, 20260909ull + (rounds * 7919ull) + count,
+                                       count, rounds, device_sums, device_counted);
                 (void)platform_device_waited();
 
                 unsigned long long sums[MOST_WORDS];

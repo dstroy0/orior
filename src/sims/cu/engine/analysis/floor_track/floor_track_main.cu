@@ -56,8 +56,9 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
     for (unsigned long long frame = 0ULL; ok && (frame < frames); frame += 1ULL)
     {
         // floor 2's values fill whole blocks, far fewer than 2^31
-        track_planes_kernel<<<(unsigned int)(TRACK_FLOOR_VALUES / TRACK_THREADS), (unsigned int)TRACK_THREADS>>>(
-            &device->floors[frame * TRACK_FLOOR_VALUES], &device->planes[frame * TRACK_BITS * TRACK_WORDS]);
+        PLATFORM_DEVICE_LAUNCH(track_planes_kernel, (unsigned int)(TRACK_FLOOR_VALUES / TRACK_THREADS),
+                               (unsigned int)TRACK_THREADS, 0u, &device->floors[frame * TRACK_FLOOR_VALUES],
+                               &device->planes[frame * TRACK_BITS * TRACK_WORDS]);
         ok = sim_status_check(results, !platform_device_waited(), "planes launch");
     }
     ok = ok && sim_status_check(results, !platform_device_waited(), "planes run") &&
@@ -148,8 +149,8 @@ static int track_scene(SimResults *results, const char *name, const SimScene *sc
              "queries write");
     if (ok && (count != 0u))
     {
-        track_query_kernel<<<count, (unsigned int)TRACK_WORDS>>>(device->planes, device->queries, device->candidates,
-                                                                 device->reads);
+        PLATFORM_DEVICE_LAUNCH(track_query_kernel, count, (unsigned int)TRACK_WORDS, 0u, device->planes,
+                               device->queries, device->candidates, device->reads);
         ok = sim_status_check(results, !platform_device_waited(), "query launch") &&
              sim_status_check(results, !platform_device_waited(), "query run") &&
              sim_status_check(results,

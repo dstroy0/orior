@@ -25,13 +25,14 @@ typedef struct
     unsigned long long *members;
 } EnergyPhases;
 
-static inline __host__ __device__ unsigned long long energy_phase_base(unsigned long long period)
+static inline EMBED_HOST_DEVICE unsigned long long energy_phase_base(unsigned long long period)
 {
     return ((period * (period - 1ULL)) / 2ULL) - 1ULL;
 }
 
-static __global__ void energy_phase_kernel(const long long *values, unsigned long long length, unsigned long long range,
-                                           long long *sums)
+PLATFORM_DEVICE_KERNEL(energy_phase_kernel, const long long *values, unsigned long long length,
+                       unsigned long long range, long long *sums)
+#if defined(__CUDACC__)
 {
     const unsigned long long index = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned long long phase_count = energy_phase_base(range + 1ULL);
@@ -52,6 +53,7 @@ static __global__ void energy_phase_kernel(const long long *values, unsigned lon
     }
     sums[index] = total;
 }
+#endif
 
 static inline int energy_phase_sums(SimResults *results, const long long *values, unsigned long long length,
                                     unsigned long long range, long long *sums)
@@ -74,7 +76,8 @@ static inline int energy_phase_sums(SimResults *results, const long long *values
     {
         // the phase count is below 2^31 for every range here
         const unsigned int blocks = (unsigned int)sim_launch_blocks(phase_count, ENERGY_THREADS);
-        energy_phase_kernel<<<blocks, (unsigned int)ENERGY_THREADS>>>(device_values, length, range, device_sums);
+        PLATFORM_DEVICE_LAUNCH(energy_phase_kernel, blocks, (unsigned int)ENERGY_THREADS, 0u, device_values, length,
+                               range, device_sums);
         ok = sim_status_check(results, !platform_device_waited(), "energy: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "energy: run");
     }
@@ -276,9 +279,9 @@ static inline void energy_print(VerbaLinea *line, const EnergyMeasurement *measu
     sim_ratio_print(line, &measurement->numerator, &measurement->denominator, 3u);
 }
 
-static __global__ void energy_welford_kernel(const long long *values, unsigned long long length,
-                                             unsigned long long period, long long *numerators,
-                                             unsigned long long *denominators)
+PLATFORM_DEVICE_KERNEL(energy_welford_kernel, const long long *values, unsigned long long length,
+                       unsigned long long period, long long *numerators, unsigned long long *denominators)
+#if defined(__CUDACC__)
 {
     const unsigned long long phase = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     if (phase >= period)
@@ -315,6 +318,7 @@ static __global__ void energy_welford_kernel(const long long *values, unsigned l
     numerators[phase] = numerator;
     denominators[phase] = denominator;
 }
+#endif
 
 static inline int energy_welford(SimResults *results, const long long *values, unsigned long long length,
                                  unsigned long long period, long long *numerators, unsigned long long *denominators)
@@ -342,8 +346,8 @@ static inline int energy_welford(SimResults *results, const long long *values, u
     {
         // a period is far below 2^31
         const unsigned int blocks = (unsigned int)sim_launch_blocks(period, ENERGY_THREADS);
-        energy_welford_kernel<<<blocks, (unsigned int)ENERGY_THREADS>>>(device_values, length, period,
-                                                                        device_numerators, device_denominators);
+        PLATFORM_DEVICE_LAUNCH(energy_welford_kernel, blocks, (unsigned int)ENERGY_THREADS, 0u, device_values, length,
+                               period, device_numerators, device_denominators);
         ok = sim_status_check(results, !platform_device_waited(), "welford: launch");
         ok = ok && sim_status_check(results, !platform_device_waited(), "welford: run");
     }

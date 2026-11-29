@@ -36,9 +36,10 @@ exact_types_device_line || exit 1
 OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 shared_objects_built C_WORDS "${EXACT_TYPES_PLATFORM[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
-shared_objects_built CU_WORDS "$HERE/$NAME.cu" || exit 1
+exact_types_split_built CU_WORDS "$HERE/$NAME.cu" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 rm -f "$BINARY"
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true -O3 -o "$BINARY" "${OBJECTS[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=()
+exact_types_split_link "$BINARY" "${OBJECTS[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $NAME"; exit 1; }
 echo "$BINARY"

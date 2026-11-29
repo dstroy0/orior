@@ -29,8 +29,10 @@ enum
 };
 EMBED_STATIC_ASSERT((size_t)platform_device_owners_positioned <= (size_t)MMGR_CARCER_OWNERS,
                     "more owners are declared than MMGR_CARCER_OWNERS allows");
+#if defined(__CUDACC__)
 __device__ CellOwner mmgr_owner_table_device[] = {PLATFORM_OWNERS(MMGR_OWNER_RECORD)};
 __device__ const size_t mmgr_owner_table_count_device = (size_t)platform_device_owners_positioned;
+#endif
 
 // The cells of the movable option of the pool of the device, and the rows of its touches. Then the lanes that its
 // turnstiles may have open while it reads quiet. Nothing moves a cell on its own on the device, as it has no thread for
@@ -42,8 +44,10 @@ __device__ const size_t mmgr_owner_table_count_device = (size_t)platform_device_
 // The memory of the pool of the device and its bytes. Before the first kernel that opens the pool,
 // platform_device_storage_taken takes them from the system, and the storage kernel writes them here. The regions of the
 // temporary tier come off its top beside the bytes that the program declares, as they do on the host
+#if defined(__CUDACC__)
 static __device__ uint8_t *s_device_storage;
 static __device__ unsigned long long s_device_storage_bytes;
+#endif
 
 // The record of the note of the device (theory/crossing, Crossing/Note.lean), in the host memory that the device sees.
 // A thread of the device claims it with atomicOr of 1 on `claim`. The thread whose claim answers 0 writes `text`,
@@ -59,11 +63,15 @@ typedef struct
 } PlatformDeviceNote;
 
 // the address on the device of the record of the note, which the storage kernel writes
+#if defined(__CUDACC__)
 static __device__ PlatformDeviceNote *s_device_note;
+#endif
 
 // The arrival word of the crossings. Each block of a crossing adds 1 to it after its spans (theory/crossing,
 // Crossing/Arrival.lean). The word only rises. Each crossing thus counts its blocks from the arrivals before it
+#if defined(__CUDACC__)
 static __device__ embed_atomic_word s_device_arrived;
+#endif
 
 // The arrival of a crossing: the arrivals before it, its blocks, its epoch, and the device address of the done word
 typedef struct
@@ -77,6 +85,7 @@ typedef struct
 // The arrival of the block that calls. Every thread orders its writes out to the host with the system fence (H2 of
 // Crossing/Protocol.lean), and the block waits for all of them. The first thread then adds 1 to the arrival word. The
 // add that answers base + blocks - 1 is the last add (last_is_final), and it alone stores the epoch into the done word
+#if defined(__CUDACC__)
 static __device__ void platform_device_arrived(const PlatformDeviceArrival *arrival)
 {
     __threadfence_system();
@@ -92,16 +101,19 @@ static __device__ void platform_device_arrived(const PlatformDeviceArrival *arri
         }
     }
 }
+#endif
 
 // One thread: the memory of the pool written where the device reads it, and the arrival
-__global__ void platform_device_storage_kernel(uint8_t *storage, unsigned long long bytes, PlatformDeviceNote *note,
-                                               PlatformDeviceArrival arrival)
+PLATFORM_DEVICE_KERNEL(platform_device_storage_kernel, uint8_t *storage, unsigned long long bytes,
+                       PlatformDeviceNote *note, PlatformDeviceArrival arrival)
+#if defined(__CUDACC__)
 {
     s_device_storage = storage;
     s_device_storage_bytes = bytes;
     s_device_note = note;
     platform_device_arrived(&arrival);
 }
+#endif
 
 // The answer of a take in the head of the staging region: the cell, and the free bytes of the persistent tier
 // after the take
@@ -113,18 +125,22 @@ typedef struct
 
 // One thread: the pool placed, a cell of `bytes` taken by the take of MMgr, the answer written to `answer` in the
 // staging region, and the arrival
-__global__ void platform_device_taken_kernel(unsigned long long bytes, unsigned int place, int ephemeral,
-                                             PlatformDeviceAnswer *answer, PlatformDeviceArrival arrival)
+PLATFORM_DEVICE_KERNEL(platform_device_taken_kernel, unsigned long long bytes, unsigned int place, int ephemeral,
+                       PlatformDeviceAnswer *answer, PlatformDeviceArrival arrival)
+#if defined(__CUDACC__)
 {
     const int opened = platform_device_open();
     answer->cell = (opened != 0) ? platform_device_cell_taken(bytes, place, ephemeral) : NULL;
     answer->available = (opened != 0) ? platform_device_available() : 0ULL;
     platform_device_arrived(&arrival);
 }
+#endif
 
 // The processors that a probe of the facts reached, one bit for each id of a processor
 #define PLATFORM_DEVICE_PROCESSOR_WORDS 4u
+#if defined(__CUDACC__)
 static __device__ embed_atomic_word s_device_processors[PLATFORM_DEVICE_PROCESSOR_WORDS];
+#endif
 
 // What the probe measures: the processors that it reaches, and the architecture of the device pass that runs it
 typedef struct
@@ -136,7 +152,8 @@ typedef struct
 // The probe of the facts of the device, which runs once. The first thread of each block sets the bit of its processor
 // with the fetch-or of embedded_types. The last block to arrive counts the bits, and writes them with the architecture
 // into `probe` in the staging region. It then stores the epoch, as the arrival of Crossing/Protocol.lean does
-__global__ void platform_device_probe_kernel(PlatformDeviceProbe *probe, PlatformDeviceArrival arrival)
+PLATFORM_DEVICE_KERNEL(platform_device_probe_kernel, PlatformDeviceProbe *probe, PlatformDeviceArrival arrival)
+#if defined(__CUDACC__)
 {
     if (threadIdx.x == 0u)
     {
@@ -171,34 +188,42 @@ __global__ void platform_device_probe_kernel(PlatformDeviceProbe *probe, Platfor
     __threadfence_system();
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, arrival.done, (embed_word)arrival.epoch);
 }
+#endif
 
 // One thread: the pool placed, its free bytes written to `answer` in the staging region, and the arrival
-__global__ void platform_device_available_kernel(PlatformDeviceAnswer *answer, PlatformDeviceArrival arrival)
+PLATFORM_DEVICE_KERNEL(platform_device_available_kernel, PlatformDeviceAnswer *answer, PlatformDeviceArrival arrival)
+#if defined(__CUDACC__)
 {
     const int opened = platform_device_open();
     answer->cell = NULL;
     answer->available = (opened != 0) ? platform_device_available() : 0ULL;
     platform_device_arrived(&arrival);
 }
+#endif
 
 // The words of the barrier of the grid of a job (Crossing/Barrier.lean)
+#if defined(__CUDACC__)
 static __device__ embed_atomic_word s_grid_arrived;
 static __device__ embed_atomic_word s_grid_generation;
+#endif
 
 // One thread: both words of the barrier at 0, on the stream before the launch of a job, which H3 runs after it
-__global__ void platform_device_grid_kernel(void)
+PLATFORM_DEVICE_KERNEL(platform_device_grid_kernel)
+#if defined(__CUDACC__)
 {
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_arrived, (embed_word)0u);
     EMBED_CALL(embed_atomic_word_store, EmbedAtomicWordStoreCfg, &s_grid_generation, (embed_word)0u);
 }
+#endif
 
 // The threads of a block of the prefix sum, and the tiles of a prefix sum at max (theory/crossing, Crossing/Scan.lean)
 #define PLATFORM_DEVICE_SCAN_THREADS 256u
 #define PLATFORM_DEVICE_SCAN_TILES PLATFORM_DEVICE_SCAN_TILES_MOST
 
 // The first phase of the prefix sum. Block b sums the words of tile b, from b * tile on, into sums[b] (`tileSum`)
+#if defined(__CUDACC__)
 template <typename Word>
-__global__ void platform_device_tiles_summed_kernel(const Word *in, Word *sums, unsigned long long count,
+static __device__ void platform_device_tiles_summed(const Word *in, Word *sums, unsigned long long count,
                                                     unsigned long long tile)
 {
     __shared__ Word partial[PLATFORM_DEVICE_SCAN_THREADS];
@@ -221,9 +246,27 @@ __global__ void platform_device_tiles_summed_kernel(const Word *in, Word *sums, 
         sums[blockIdx.x] = total;
     }
 }
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_tiles_summed_u32_kernel, const unsigned int *in, unsigned int *sums,
+                       unsigned long long count, unsigned long long tile)
+#if defined(__CUDACC__)
+{
+    platform_device_tiles_summed<unsigned int>(in, sums, count, tile);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_tiles_summed_u64_kernel, const unsigned long long *in, unsigned long long *sums,
+                       unsigned long long count, unsigned long long tile)
+#if defined(__CUDACC__)
+{
+    platform_device_tiles_summed<unsigned long long>(in, sums, count, tile);
+}
+#endif
 
 // The second phase of the prefix sum. One thread writes the exclusive prefix of the `tiles` tile sums in place
-template <typename Word> __global__ void platform_device_sums_scanned_kernel(Word *sums, unsigned long long tiles)
+#if defined(__CUDACC__)
+template <typename Word> static __device__ void platform_device_sums_scanned(Word *sums, unsigned long long tiles)
 {
     Word running = 0u;
     for (unsigned long long at = 0ULL; at < tiles; at += 1u)
@@ -233,6 +276,21 @@ template <typename Word> __global__ void platform_device_sums_scanned_kernel(Wor
         running += sum;
     }
 }
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_sums_scanned_u32_kernel, unsigned int *sums, unsigned long long tiles)
+#if defined(__CUDACC__)
+{
+    platform_device_sums_scanned<unsigned int>(sums, tiles);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_sums_scanned_u64_kernel, unsigned long long *sums, unsigned long long tiles)
+#if defined(__CUDACC__)
+{
+    platform_device_sums_scanned<unsigned long long>(sums, tiles);
+}
+#endif
 
 // The third phase of the prefix sum (`written`). Each thread of block b takes one run of the words of tile b, in order,
 // and sums it. The first thread writes the exclusive prefix of the sums of the runs. Each thread then writes the prefix
@@ -240,8 +298,9 @@ template <typename Word> __global__ void platform_device_sums_scanned_kernel(Wor
 // the word. An inclusive prefix takes the word too.
 //
 // Each thread reads a word before it writes it. `out` may thus be `in`
+#if defined(__CUDACC__)
 template <typename Word>
-__global__ void platform_device_tiles_written_kernel(const Word *in, Word *out, unsigned long long count,
+static __device__ void platform_device_tiles_written(const Word *in, Word *out, unsigned long long count,
                                                      unsigned long long tile, const Word *sums, int inclusive)
 {
     __shared__ Word partial[PLATFORM_DEVICE_SCAN_THREADS];
@@ -277,9 +336,28 @@ __global__ void platform_device_tiles_written_kernel(const Word *in, Word *out, 
         running += (inclusive != 0) ? (Word)0u : value;
     }
 }
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_tiles_written_u32_kernel, const unsigned int *in, unsigned int *out,
+                       unsigned long long count, unsigned long long tile, const unsigned int *sums, int inclusive)
+#if defined(__CUDACC__)
+{
+    platform_device_tiles_written<unsigned int>(in, out, count, tile, sums, inclusive);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_tiles_written_u64_kernel, const unsigned long long *in, unsigned long long *out,
+                       unsigned long long count, unsigned long long tile, const unsigned long long *sums, int inclusive)
+#if defined(__CUDACC__)
+{
+    platform_device_tiles_written<unsigned long long>(in, out, count, tile, sums, inclusive);
+}
+#endif
 
 // The flags of a selection (Crossing/Select.lean, `flag`): 1 for each byte that is not 0, else 0
-__global__ void platform_device_flags_kernel(const unsigned char *in, unsigned int *flags, unsigned long long count)
+PLATFORM_DEVICE_KERNEL(platform_device_flags_kernel, const unsigned char *in, unsigned int *flags,
+                       unsigned long long count)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at < count; at += jump)
@@ -287,11 +365,13 @@ __global__ void platform_device_flags_kernel(const unsigned char *in, unsigned i
         flags[at] = (in[at] != 0u) ? 1u : 0u;
     }
 }
+#endif
 
 // The scatter of a selection. Each thread writes each byte that is not 0 at its place, the exclusive prefix of the
 // flags (`place`). No two kept bytes share a place, and the places keep the order of the input (`place_order`)
-__global__ void platform_device_kept_kernel(const unsigned char *in, const unsigned int *places, unsigned char *out,
-                                            unsigned long long count)
+PLATFORM_DEVICE_KERNEL(platform_device_kept_kernel, const unsigned char *in, const unsigned int *places,
+                       unsigned char *out, unsigned long long count)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at < count; at += jump)
@@ -302,11 +382,13 @@ __global__ void platform_device_kept_kernel(const unsigned char *in, const unsig
         }
     }
 }
+#endif
 
 // The counts of a pass. Thread t counts each digit of its run of `run` keys into counts[digit * runs + t], in the order
 // of the digit and then the run
+#if defined(__CUDACC__)
 template <typename Key>
-__global__ void platform_device_digits_counted_kernel(const Key *keys, unsigned long long count, unsigned long long run,
+static __device__ void platform_device_digits_counted(const Key *keys, unsigned long long count, unsigned long long run,
                                                       unsigned int shift, unsigned int *counts)
 {
     const unsigned int thread = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -327,11 +409,30 @@ __global__ void platform_device_digits_counted_kernel(const Key *keys, unsigned 
         counts[(digit * PLATFORM_DEVICE_SORT_RUNS) + thread] += 1u;
     }
 }
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_digits_counted_u32_kernel, const unsigned int *keys, unsigned long long count,
+                       unsigned long long run, unsigned int shift, unsigned int *counts)
+#if defined(__CUDACC__)
+{
+    platform_device_digits_counted<unsigned int>(keys, count, run, shift, counts);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_digits_counted_u64_kernel, const unsigned long long *keys,
+                       unsigned long long count, unsigned long long run, unsigned int shift, unsigned int *counts)
+#if defined(__CUDACC__)
+{
+    platform_device_digits_counted<unsigned long long>(keys, count, run, shift, counts);
+}
+#endif
 
 // The scatter of a pass (`placeAt`). Thread t places the keys of its run in order. Each key goes at the first free
-// place of its digit for its run, which the prefix sum of the counts gives. A value goes with its key where `values` is not NULL
+// place of its digit for its run, which the prefix sum of the counts gives. A value goes with its key where `values`
+// is not NULL
+#if defined(__CUDACC__)
 template <typename Key>
-__global__ void platform_device_digits_placed_kernel(const Key *keys, const unsigned int *values, Key *keys_out,
+static __device__ void platform_device_digits_placed(const Key *keys, const unsigned int *values, Key *keys_out,
                                                      unsigned int *values_out, unsigned long long count,
                                                      unsigned long long run, unsigned int shift, unsigned int *places)
 {
@@ -356,6 +457,25 @@ __global__ void platform_device_digits_placed_kernel(const Key *keys, const unsi
         }
     }
 }
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_digits_placed_u32_kernel, const unsigned int *keys, const unsigned int *values,
+                       unsigned int *keys_out, unsigned int *values_out, unsigned long long count,
+                       unsigned long long run, unsigned int shift, unsigned int *places)
+#if defined(__CUDACC__)
+{
+    platform_device_digits_placed<unsigned int>(keys, values, keys_out, values_out, count, run, shift, places);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(platform_device_digits_placed_u64_kernel, const unsigned long long *keys,
+                       const unsigned int *values, unsigned long long *keys_out, unsigned int *values_out,
+                       unsigned long long count, unsigned long long run, unsigned int shift, unsigned int *places)
+#if defined(__CUDACC__)
+{
+    platform_device_digits_placed<unsigned long long>(keys, values, keys_out, values_out, count, run, shift, places);
+}
+#endif
 
 // The threads of a block of the maximum, and its tiles at most (Crossing/Reduce.lean)
 #define PLATFORM_DEVICE_MOST_THREADS 256u
@@ -363,8 +483,9 @@ __global__ void platform_device_digits_placed_kernel(const Key *keys, const unsi
 
 // The maximum of each tile of `tile` signed words into most[b] (`tileMost`). Each word goes into the order of the
 // unsigned words, its sign bit flipped. In that order 0 is the value that no word lies below
-__global__ void platform_device_tiles_most_kernel(const int *in, unsigned int *most, unsigned long long count,
-                                                  unsigned long long tile)
+PLATFORM_DEVICE_KERNEL(platform_device_tiles_most_kernel, const int *in, unsigned int *most, unsigned long long count,
+                       unsigned long long tile)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned int partial[PLATFORM_DEVICE_MOST_THREADS];
     const unsigned long long first = (unsigned long long)blockIdx.x * tile;
@@ -388,10 +509,12 @@ __global__ void platform_device_tiles_most_kernel(const int *in, unsigned int *m
         most[blockIdx.x] = total;
     }
 }
+#endif
 
 // One thread: the maximum of the tile maxima into `out` (`tiled_most`). The flip of the sign bit maps it back into
 // the order of the signed words
-__global__ void platform_device_most_kernel(const unsigned int *most, unsigned long long tiles, int *out)
+PLATFORM_DEVICE_KERNEL(platform_device_most_kernel, const unsigned int *most, unsigned long long tiles, int *out)
+#if defined(__CUDACC__)
 {
     unsigned int total = 0u;
     for (unsigned long long at = 0ULL; at < tiles; at += 1u)
@@ -401,10 +524,12 @@ __global__ void platform_device_most_kernel(const unsigned int *most, unsigned l
     // Explicit cast writes the bits of the unsigned word back as the signed word that they came from
     *out = (int)(total ^ 0x80000000u);
 }
+#endif
 
 // The barrier. The first thread of a block reads the generation: the round of the block. It then adds 1 to
 // the arrival word with the fetch-add of embedded_types. The add that answers (round + 1) * gridDim.x - 1 raises the
 // generation. Each other first thread reads the generation until it moves past the round. The block then passes
+#if defined(__CUDACC__)
 extern "C" __device__ void platform_device_grid_synced(void)
 {
     __syncthreads();
@@ -430,19 +555,22 @@ extern "C" __device__ void platform_device_grid_synced(void)
     }
     __syncthreads();
 }
+#endif
 
 // One thread: the cell given back by the give of MMgr
-__global__ void platform_device_given_kernel(void *cell, unsigned int place)
+PLATFORM_DEVICE_KERNEL(platform_device_given_kernel, void *cell, unsigned int place)
+#if defined(__CUDACC__)
 {
     platform_device_cell_released(cell, place);
 }
+#endif
 
 // The grid of a crossing (Crossing/Span.lean). Thread k takes the span from k * chunk, min(chunk, count - k * chunk)
 // bytes of it. It copies the span from `from` with memor.cpy, or it fills the span with `value` through memor.set where
 // `from` is NULL. Each block then arrives
-__global__ void platform_device_span_kernel(unsigned char *into, const unsigned char *from, unsigned char value,
-                                            unsigned long long count, unsigned long long chunk,
-                                            PlatformDeviceArrival arrival)
+PLATFORM_DEVICE_KERNEL(platform_device_span_kernel, unsigned char *into, const unsigned char *from, unsigned char value,
+                       unsigned long long count, unsigned long long chunk, PlatformDeviceArrival arrival)
+#if defined(__CUDACC__)
 {
     const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned long long start = thread * chunk;
@@ -462,14 +590,17 @@ __global__ void platform_device_span_kernel(unsigned char *into, const unsigned 
     }
     platform_device_arrived(&arrival);
 }
+#endif
 
 // One thread of a fence of a bounded launch (theory/crossing, Crossing/Fence.lean). The thread stamps the clock of
 // the device into `stamp`, then arrives. The first fence stamps before the launch on the stream, the second after it
-__global__ void platform_device_stamp_kernel(unsigned long long *stamp, PlatformDeviceArrival arrival)
+PLATFORM_DEVICE_KERNEL(platform_device_stamp_kernel, unsigned long long *stamp, PlatformDeviceArrival arrival)
+#if defined(__CUDACC__)
 {
     *stamp = (unsigned long long)embed_clock_ns();
     platform_device_arrived(&arrival);
 }
+#endif
 
 #if !defined(__CUDA_ARCH__)
 
@@ -659,6 +790,7 @@ static int platform_device_epoch_waited(unsigned long long epoch)
 // The driver opened, and four calls through it. They read and set the stack of each thread, take the memory of the
 // pool, and map the staging region. The table of the driver below defines them
 static int platform_device_driver_opened(void);
+static int platform_device_status_kept(int status);
 static int platform_device_stack_read(unsigned long long *bytes);
 static int platform_device_stack_set(unsigned long long bytes);
 static int platform_device_memory_taken(unsigned long long bytes, void **memory);
@@ -723,7 +855,7 @@ extern "C" int platform_device_storage_taken(void)
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
     PlatformDeviceNote *const note_device =
         (PlatformDeviceNote *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES);
-    platform_device_storage_kernel<<<1, 1>>>((uint8_t *)storage, bytes, note_device, arrival);
+    PLATFORM_DEVICE_LAUNCH(platform_device_storage_kernel, 1, 1, 0u, (uint8_t *)storage, bytes, note_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
     {
         return 0;
@@ -734,7 +866,7 @@ extern "C" int platform_device_storage_taken(void)
     PlatformDeviceProbe *const probe_device =
         (PlatformDeviceProbe *)(void *)(s_stage_device + PLATFORM_DEVICE_STAGE_HEAD);
     const PlatformDeviceArrival probed = platform_device_arrival_next(PLATFORM_DEVICE_PROBE_BLOCKS);
-    platform_device_probe_kernel<<<PLATFORM_DEVICE_PROBE_BLOCKS, 32u>>>(probe_device, probed);
+    PLATFORM_DEVICE_LAUNCH(platform_device_probe_kernel, PLATFORM_DEVICE_PROBE_BLOCKS, 32u, 0u, probe_device, probed);
     if (!platform_device_epoch_waited(probed.epoch) || !PLATFORM_DEVICE_ARCH_KNOWN(probe_host->arch))
     {
         platform_device_noted(
@@ -767,8 +899,8 @@ static int platform_device_spans_ran(unsigned char *into, const unsigned char *f
         (threads_all + (PLATFORM_DEVICE_SPAN_THREADS - 1u)) / PLATFORM_DEVICE_SPAN_THREADS;
     const PlatformDeviceArrival arrival = platform_device_arrival_next(blocks);
     // Explicit cast takes a count of blocks at max 4096, which an unsigned int holds
-    platform_device_span_kernel<<<(unsigned int)blocks, PLATFORM_DEVICE_SPAN_THREADS>>>(into, from, value, count, chunk,
-                                                                                        arrival);
+    PLATFORM_DEVICE_LAUNCH(platform_device_span_kernel, (unsigned int)blocks, PLATFORM_DEVICE_SPAN_THREADS, 0u, into,
+                           from, value, count, chunk, arrival);
     return platform_device_epoch_waited(arrival.epoch);
 }
 
@@ -784,7 +916,7 @@ extern "C" int platform_device_room_taken(unsigned long long bytes, unsigned int
     PlatformDeviceAnswer *const answer_device =
         (PlatformDeviceAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
-    platform_device_taken_kernel<<<1, 1>>>(bytes, place, ephemeral, answer_device, arrival);
+    PLATFORM_DEVICE_LAUNCH(platform_device_taken_kernel, 1, 1, 0u, bytes, place, ephemeral, answer_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
     {
         return 0;
@@ -802,7 +934,7 @@ extern "C" void platform_device_given(void *cell, unsigned int place)
 {
     if (cell != NULL)
     {
-        platform_device_given_kernel<<<1, 1>>>(cell, place);
+        PLATFORM_DEVICE_LAUNCH(platform_device_given_kernel, 1, 1, 0u, cell, place);
     }
 }
 
@@ -863,8 +995,18 @@ extern "C" int platform_device_copied(void *into, const void *from, unsigned lon
            platform_device_spans_ran((unsigned char *)into, (const unsigned char *)from, 0u, count);
 }
 
+// 1 where the driver refused a launch since the last wait, which that wait then answers 0 for
+static int s_launch_refused;
+
 extern "C" int platform_device_waited(void)
 {
+    if (s_launch_refused != 0)
+    {
+        s_launch_refused = 0;
+        platform_device_noted("the driver refused a launch before the wait, with the status ",
+                              (unsigned long long)platform_device_status_last(), "\n");
+        return 0;
+    }
     // a fence: a crossing of no bytes after every launch before it, which H3 of Crossing/Protocol.lean orders
     return platform_device_storage_taken() && platform_device_spans_ran(NULL, NULL, 0u, 0ULL);
 }
@@ -895,7 +1037,7 @@ extern "C" int platform_device_grid_begun(unsigned int wanted, unsigned int thre
         return 0;
     }
     // the barrier at 0 on the stream before the launch, which H3 runs first with no wait of the host
-    platform_device_grid_kernel<<<1, 1>>>();
+    PLATFORM_DEVICE_LAUNCH(platform_device_grid_kernel, 1, 1, 0u);
     *blocks = count;
     return 1;
 }
@@ -930,11 +1072,23 @@ static int platform_device_scanned(const Word *in, Word *out, unsigned long long
         return 0;
     }
     // Explicit casts take a count of tiles at max PLATFORM_DEVICE_SCAN_TILES, which an unsigned int holds
-    platform_device_tiles_summed_kernel<Word>
-        <<<(unsigned int)tiles, PLATFORM_DEVICE_SCAN_THREADS>>>(in, (Word *)sums, count, tile);
-    platform_device_sums_scanned_kernel<Word><<<1, 1>>>((Word *)sums, tiles);
-    platform_device_tiles_written_kernel<Word>
-        <<<(unsigned int)tiles, PLATFORM_DEVICE_SCAN_THREADS>>>(in, out, count, tile, (const Word *)sums, inclusive);
+    // the kernels of the width of the word
+    if constexpr (sizeof(Word) == sizeof(unsigned int))
+    {
+        PLATFORM_DEVICE_LAUNCH(platform_device_tiles_summed_u32_kernel, (unsigned int)tiles,
+                               PLATFORM_DEVICE_SCAN_THREADS, 0u, in, (Word *)sums, count, tile);
+        PLATFORM_DEVICE_LAUNCH(platform_device_sums_scanned_u32_kernel, 1u, 1u, 0u, (Word *)sums, tiles);
+        PLATFORM_DEVICE_LAUNCH(platform_device_tiles_written_u32_kernel, (unsigned int)tiles,
+                               PLATFORM_DEVICE_SCAN_THREADS, 0u, in, out, count, tile, (const Word *)sums, inclusive);
+    }
+    else
+    {
+        PLATFORM_DEVICE_LAUNCH(platform_device_tiles_summed_u64_kernel, (unsigned int)tiles,
+                               PLATFORM_DEVICE_SCAN_THREADS, 0u, in, (Word *)sums, count, tile);
+        PLATFORM_DEVICE_LAUNCH(platform_device_sums_scanned_u64_kernel, 1u, 1u, 0u, (Word *)sums, tiles);
+        PLATFORM_DEVICE_LAUNCH(platform_device_tiles_written_u64_kernel, (unsigned int)tiles,
+                               PLATFORM_DEVICE_SCAN_THREADS, 0u, in, out, count, tile, (const Word *)sums, inclusive);
+    }
     const int ran = platform_device_waited();
     platform_device_given(sums, platform_place_g_program_owner);
     return ran;
@@ -978,8 +1132,8 @@ extern "C" int platform_device_bytes_selected(const unsigned char *in, unsigned 
         return 0;
     }
     unsigned int *const place_words = (unsigned int *)places;
-    platform_device_flags_kernel<<<platform_device_walk_blocks(count), PLATFORM_DEVICE_SPAN_THREADS>>>(in, place_words,
-                                                                                                       count);
+    PLATFORM_DEVICE_LAUNCH(platform_device_flags_kernel, platform_device_walk_blocks(count),
+                           PLATFORM_DEVICE_SPAN_THREADS, 0u, in, place_words, count);
     unsigned int last_flag = 0u;
     unsigned int last_place = 0u;
     // the flag of the last byte, before the prefix sum writes its place over it (count_split)
@@ -987,8 +1141,8 @@ extern "C" int platform_device_bytes_selected(const unsigned char *in, unsigned 
              platform_device_scanned_u32(place_words, place_words, count, 0);
     if (ok)
     {
-        platform_device_kept_kernel<<<platform_device_walk_blocks(count), PLATFORM_DEVICE_SPAN_THREADS>>>(
-            in, place_words, out, count);
+        PLATFORM_DEVICE_LAUNCH(platform_device_kept_kernel, platform_device_walk_blocks(count),
+                               PLATFORM_DEVICE_SPAN_THREADS, 0u, in, place_words, out, count);
         ok = platform_device_crossed_out(&last_place, &place_words[count - 1ULL], sizeof(last_place));
     }
     platform_device_given(places, platform_place_g_program_owner);
@@ -1024,15 +1178,34 @@ static int platform_device_sorted(Key *keys, Key *keys_other, unsigned int *valu
     unsigned int *to_values = values_other;
     for (unsigned int shift = 0u; (ok != 0) && (shift < (8u * sizeof(Key))); shift += 8u)
     {
-        platform_device_digits_counted_kernel<Key>
-            <<<blocks, PLATFORM_DEVICE_SPAN_THREADS>>>(from_keys, count, run, shift, (unsigned int *)counts);
+        // the kernels of the width of the key
+        if constexpr (sizeof(Key) == sizeof(unsigned int))
+        {
+            PLATFORM_DEVICE_LAUNCH(platform_device_digits_counted_u32_kernel, blocks, PLATFORM_DEVICE_SPAN_THREADS, 0u,
+                                   from_keys, count, run, shift, (unsigned int *)counts);
+        }
+        else
+        {
+            PLATFORM_DEVICE_LAUNCH(platform_device_digits_counted_u64_kernel, blocks, PLATFORM_DEVICE_SPAN_THREADS, 0u,
+                                   from_keys, count, run, shift, (unsigned int *)counts);
+        }
         ok =
             platform_device_scanned_u32((const unsigned int *)counts, (unsigned int *)counts,
                                         (unsigned long long)PLATFORM_DEVICE_SORT_DIGITS * PLATFORM_DEVICE_SORT_RUNS, 0);
         if (ok != 0)
         {
-            platform_device_digits_placed_kernel<Key><<<blocks, PLATFORM_DEVICE_SPAN_THREADS>>>(
-                from_keys, from_values, to_keys, to_values, count, run, shift, (unsigned int *)counts);
+            if constexpr (sizeof(Key) == sizeof(unsigned int))
+            {
+                PLATFORM_DEVICE_LAUNCH(platform_device_digits_placed_u32_kernel, blocks, PLATFORM_DEVICE_SPAN_THREADS,
+                                       0u, from_keys, from_values, to_keys, to_values, count, run, shift,
+                                       (unsigned int *)counts);
+            }
+            else
+            {
+                PLATFORM_DEVICE_LAUNCH(platform_device_digits_placed_u64_kernel, blocks, PLATFORM_DEVICE_SPAN_THREADS,
+                                       0u, from_keys, from_values, to_keys, to_values, count, run, shift,
+                                       (unsigned int *)counts);
+            }
         }
         Key *const keys_held = from_keys;
         from_keys = to_keys;
@@ -1073,9 +1246,9 @@ extern "C" int platform_device_most_i32(const int *in, int *out, unsigned long l
         return 0;
     }
     // Explicit cast takes a count of tiles at max PLATFORM_DEVICE_MOST_TILES, which an unsigned int holds
-    platform_device_tiles_most_kernel<<<(unsigned int)tiles, PLATFORM_DEVICE_MOST_THREADS>>>(in, (unsigned int *)most,
-                                                                                             count, tile);
-    platform_device_most_kernel<<<1, 1>>>((const unsigned int *)most, tiles, out);
+    PLATFORM_DEVICE_LAUNCH(platform_device_tiles_most_kernel, (unsigned int)tiles, PLATFORM_DEVICE_MOST_THREADS, 0u, in,
+                           (unsigned int *)most, count, tile);
+    PLATFORM_DEVICE_LAUNCH(platform_device_most_kernel, 1, 1, 0u, (const unsigned int *)most, tiles, out);
     const int ran = platform_device_waited();
     platform_device_given(most, platform_place_g_program_owner);
     return ran;
@@ -1109,7 +1282,7 @@ extern "C" int platform_device_free_read(unsigned long long *bytes)
     PlatformDeviceAnswer *const answer_device =
         (PlatformDeviceAnswer *)(void *)(s_stage_device + sizeof(embed_atomic_word));
     const PlatformDeviceArrival arrival = platform_device_arrival_next(1u);
-    platform_device_available_kernel<<<1, 1>>>(answer_device, arrival);
+    PLATFORM_DEVICE_LAUNCH(platform_device_available_kernel, 1, 1, 0u, answer_device, arrival);
     if (!platform_device_epoch_waited(arrival.epoch))
     {
         return 0;
@@ -1157,6 +1330,8 @@ typedef struct
 #define PLATFORM_DEVICE_FUNCTION_CARVEOUT 9
 #define PLATFORM_DEVICE_CARVEOUT_SHARED_MOST 100
 #define PLATFORM_DEVICE_ATTRIBUTE_SHARED_OPTIN 97
+#define PLATFORM_DEVICE_ATTRIBUTE_MAJOR 75
+#define PLATFORM_DEVICE_ATTRIBUTE_MINOR 76
 #define PLATFORM_DEVICE_LIMIT_STACK 0
 #define PLATFORM_DEVICE_HOST_MAPPED 2u
 
@@ -1233,6 +1408,84 @@ static int platform_device_driver_opened(void)
         s_driver_open = 1;
     }
     return s_driver.context_set(s_driver_context) == 0;
+}
+
+// 1 once the platform tried to load the cubin of the program, and the module of the driver that it loaded
+static int s_program_tried;
+static void *s_program_module;
+
+// The cubin beside the module that holds the platform, loaded once: <stem>.sm_<major><minor>.cubin. The stem is the
+// path of the module, past its extension where it has one. The architecture is that of the device, which the driver
+// gives. A cell of the temporary tier holds its bytes until the driver takes them. 1, or 0 where the file or
+// the load is not there, which the call notes
+static int platform_device_program_loaded(void)
+{
+    if (s_program_tried == 0)
+    {
+        s_program_tried = 1;
+        char path[PLATFORM_PATH_BYTES];
+        const size_t length = platform_module_path(path, sizeof(path) - 8u);
+        const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
+        const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
+        const char *const folder = (back > slash) ? back : slash;
+        const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '.');
+        // Explicit cast takes the place of the extension, past the folder, as the end of the stem
+        const size_t stem = ((dot != NULL) && ((folder == NULL) || (dot > folder))) ? (size_t)(dot - path) : length;
+        int major = 0;
+        int minor = 0;
+        const int known = (s_driver.device_attribute(&major, PLATFORM_DEVICE_ATTRIBUTE_MAJOR, s_driver_device) == 0) &&
+                          (s_driver.device_attribute(&minor, PLATFORM_DEVICE_ATTRIBUTE_MINOR, s_driver_device) == 0);
+        VerbaLinea line = mmgr_line_over(path + stem, sizeof(path) - stem);
+        mmgr_line_put(&line, ".sm_");
+        mmgr_line_decimal_signed(&line, major);
+        mmgr_line_decimal_signed(&line, minor);
+        mmgr_line_put(&line, ".cubin");
+        const int named = known && (mmgr_line_finish(&line) != 0u) && mmgr_line_ok(&line);
+        PlatformFile *const file = ((length != 0u) && named) ? platform_file_open(path, "rb") : NULL;
+        const long long size = ((file != NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0))
+                                   ? platform_file_tell(file)
+                                   : -1LL;
+        // Explicit casts take the size of the file, which a cell counts
+        void *const image = (size > 0LL) ? platform_cell_taken((unsigned long long)size, platform_place_g_program_owner,
+                                                               PLATFORM_TIER_TEMPORARY)
+                                         : NULL;
+        const int read = (image != NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
+                         (platform_file_read_items(image, 1u, (size_t)size, file) == (size_t)size);
+        if (file != NULL)
+        {
+            (void)platform_file_close(file);
+        }
+        const int loaded = read && platform_device_status_kept(s_driver.module_load(&s_program_module, image));
+        platform_cell_released(image, platform_place_g_program_owner);
+        if (!loaded)
+        {
+            s_program_module = NULL;
+            platform_device_noted("the cubin beside the program is not there, or the driver refused it, status ",
+                                  (unsigned long long)s_driver_status, "\n");
+        }
+    }
+    return s_program_module != NULL;
+}
+
+extern "C" int platform_device_kernel_launched(PlatformDeviceKernelHandle *handle, PlatformDeviceDims blocks,
+                                               PlatformDeviceDims threads, unsigned int shared_bytes, void **args)
+{
+    if (!platform_device_driver_opened() || !platform_device_program_loaded())
+    {
+        s_launch_refused = 1;
+        return 0;
+    }
+    if ((handle->kernel == NULL) &&
+        !platform_device_status_kept(s_driver.function_get(&handle->kernel, s_program_module, handle->name)))
+    {
+        handle->kernel = NULL;
+        s_launch_refused = 1;
+        return 0;
+    }
+    const int launched = platform_device_status_kept(s_driver.launch(
+        handle->kernel, blocks.x, blocks.y, blocks.z, threads.x, threads.y, threads.z, shared_bytes, NULL, args, NULL));
+    s_launch_refused = s_launch_refused || !launched;
+    return launched;
 }
 
 // The pool of the device taken, then the primary context made current for the thread that calls. 1, or 0 where the
@@ -1436,14 +1689,14 @@ extern "C" int platform_device_bounded_launched(void *kernel, unsigned int block
     unsigned long long *const stamps = (unsigned long long *)(void *)(s_stage_device + PLATFORM_DEVICE_STAMP_PLACE);
     // the three on stream 0 in order, which H3 of Crossing/Protocol.lean orders (Crossing/Fence.lean)
     const PlatformDeviceArrival first = platform_device_arrival_next(1u);
-    platform_device_stamp_kernel<<<1, 1>>>(&stamps[0], first);
+    PLATFORM_DEVICE_LAUNCH(platform_device_stamp_kernel, 1, 1, 0u, &stamps[0], first);
     bounded->status = s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL);
     if (!platform_device_status_kept(bounded->status))
     {
         return 0;
     }
     const PlatformDeviceArrival second = platform_device_arrival_next(1u);
-    platform_device_stamp_kernel<<<1, 1>>>(&stamps[1], second);
+    PLATFORM_DEVICE_LAUNCH(platform_device_stamp_kernel, 1, 1, 0u, &stamps[1], second);
     bounded->epoch = second.epoch;
     return 1;
 }
@@ -1623,7 +1876,9 @@ ParsMemoriaeInternae(platform_device_movable, MMGR_MOVABLE_STORAGE_BYTES(PLATFOR
                                                                          PLATFORM_DEVICE_TOUCH_ROWS));
 
 // 1 once the pool lies on the memory of the device. Both passes see it, as the host pass registers each device object
+#if defined(__CUDACC__)
 static __device__ int s_device_placed;
+#endif
 
 #if defined(__CUDA_ARCH__)
 

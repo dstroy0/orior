@@ -4,6 +4,7 @@
 #ifndef CODEGEN_DEVICE_INTERNAL_H
 #define CODEGEN_DEVICE_INTERNAL_H
 
+#include "../../../../includes/platform/platform_device.h"
 #include "../../engine/analysis/cycle/cycle.h"
 #include "../../engine/analysis/key_schedule/key_schedule.h"
 #include "../../engine/analysis/key_schedule/key_schedule_core.h"
@@ -69,26 +70,25 @@ __device__ static inline unsigned long long codegen_device_thread(void)
     return ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
 }
 
-__global__ void codegen_device_fill(unsigned int *to, unsigned long long count, unsigned int value);
+PLATFORM_DEVICE_KERNEL(codegen_device_fill, unsigned int *to, unsigned long long count, unsigned int value);
 
-__global__ void codegen_device_facts(IrProgram program, unsigned int *put_first, unsigned int *put_last,
-                                     unsigned int *atom_reader, unsigned int *loops);
+PLATFORM_DEVICE_KERNEL(codegen_device_facts, IrProgram program, unsigned int *put_first, unsigned int *put_last,
+                       unsigned int *atom_reader, unsigned int *loops);
 
-__global__ void codegen_device_unlaid(unsigned int *put_first, const unsigned int *put_last, unsigned int words);
+PLATFORM_DEVICE_KERNEL(codegen_device_unlaid, unsigned int *put_first, const unsigned int *put_last,
+                       unsigned int words);
 
-__global__ void codegen_device_count(IrProgram program, const unsigned int *loop_first, unsigned long long *counts,
-                                     unsigned int *errors, unsigned int *summary);
+PLATFORM_DEVICE_KERNEL(codegen_device_count, IrProgram program, const unsigned int *loop_first,
+                       unsigned long long *counts, unsigned int *errors, unsigned int *summary);
 
-__global__ void codegen_device_write(IrProgram program, const unsigned int *loop_first,
-                                     const unsigned long long *counts, const unsigned long long *item_first,
-                                     MachineInstr *items);
+PLATFORM_DEVICE_KERNEL(codegen_device_write, IrProgram program, const unsigned int *loop_first,
+                       const unsigned long long *counts, const unsigned long long *item_first, MachineInstr *items);
 
-__global__ void codegen_device_left(const unsigned int *summary, unsigned int loops, MachineFunction *lane_out);
+PLATFORM_DEVICE_KERNEL(codegen_device_left, const unsigned int *summary, unsigned int loops, MachineFunction *lane_out);
 
-__global__ void codegen_prologue_epilogue(IrProgram program, const unsigned int *errors, unsigned int *summary,
-                                          MachineFunction *lane_out, unsigned int atoms, unsigned int places,
-                                          unsigned int first, unsigned int last, int scheduled, unsigned int states,
-                                          CodegenParts *parts, MachineInstr *items);
+PLATFORM_DEVICE_KERNEL(codegen_prologue_epilogue, IrProgram program, const unsigned int *errors, unsigned int *summary,
+                       MachineFunction *lane_out, unsigned int atoms, unsigned int places, unsigned int first,
+                       unsigned int last, int scheduled, unsigned int states, CodegenParts *parts, MachineInstr *items);
 
 // the result of a schedule: the forms it took, the states, the max cost one state chains and the forms alone over the
 // budget
@@ -100,25 +100,24 @@ struct ScheduleEnd
     unsigned int over;
 };
 
-__global__ void codegen_schedule(IrProgram program, unsigned int *summary, MachineFunction *lane_out, Schedule schedule,
-                                 unsigned int writes, unsigned int ports, const MachineInstr *body,
-                                 unsigned long long body_count, unsigned long long capacity, MachineInstr *items,
-                                 ScheduleEnd *ended);
+PLATFORM_DEVICE_KERNEL(codegen_schedule, IrProgram program, unsigned int *summary, MachineFunction *lane_out,
+                       Schedule schedule, unsigned int writes, unsigned int ports, const MachineInstr *body,
+                       unsigned long long body_count, unsigned long long capacity, MachineInstr *items,
+                       ScheduleEnd *ended);
 
-__global__ void codegen_device_record_counts(AsmPrinterLists forms, const MachineInstr *items,
-                                             unsigned long long item_count, unsigned long long *record_counts,
-                                             unsigned int *summary);
+PLATFORM_DEVICE_KERNEL(codegen_device_record_counts, AsmPrinterLists forms, const MachineInstr *items,
+                       unsigned long long item_count, unsigned long long *record_counts, unsigned int *summary);
 
-__global__ void codegen_device_records(AsmPrinterLists forms, const MachineInstr *items, unsigned long long item_count,
-                                       const unsigned long long *record_first, unsigned int *records,
-                                       unsigned long long *record_lanes);
+PLATFORM_DEVICE_KERNEL(codegen_device_records, AsmPrinterLists forms, const MachineInstr *items,
+                       unsigned long long item_count, const unsigned long long *record_first, unsigned int *records,
+                       unsigned long long *record_lanes);
 
-__global__ void codegen_device_index(unsigned int *records, unsigned long long record_count,
-                                     const unsigned long long *lane_first, const unsigned long long *record_lanes,
-                                     unsigned int *index);
+PLATFORM_DEVICE_KERNEL(codegen_device_index, unsigned int *records, unsigned long long record_count,
+                       const unsigned long long *lane_first, const unsigned long long *record_lanes,
+                       unsigned int *index);
 
-__global__ void codegen_device_bytes(const unsigned int *out, unsigned long long lanes, unsigned int out_limbs,
-                                     unsigned int offset, unsigned char *bytes);
+PLATFORM_DEVICE_KERNEL(codegen_device_bytes, const unsigned int *out, unsigned long long lanes, unsigned int out_limbs,
+                       unsigned int offset, unsigned char *bytes);
 
 // How keymath's encode or key_schedule's layout ended on the device: 1 in `ok` where it finished, else its end and
 // where. From the layout, also the file's limbs and the record's bits
@@ -131,9 +130,9 @@ struct LayoutEnd
     unsigned long long out_bits;
 };
 
-__global__ void codegen_device_encode(KeymathCoreEncode encoding, LayoutEnd *ended);
+PLATFORM_DEVICE_KERNEL(codegen_device_encode, KeymathCoreEncode encoding, LayoutEnd *ended);
 
-__global__ void codegen_layout(KeyScheduleCoreLayout layout, LayoutEnd *ended);
+PLATFORM_DEVICE_KERNEL(codegen_layout, KeyScheduleCoreLayout layout, LayoutEnd *ended);
 
 // The cells of the device that a lane's writing takes, given back together, and 0 once a call that the device errored
 // left it unusable. Each cell is a temporary cell of the pool of the device, every byte 0 at the take. The list of

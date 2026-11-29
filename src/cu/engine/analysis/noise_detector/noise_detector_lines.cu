@@ -30,13 +30,13 @@ void noise_wide_add_square(NoiseWide *sum, unsigned long long magnitude)
 // One thread a line of one frame pair: its frame, its z plane, and its row (along x) or column (along y). The thread
 // sums the line's frame differences, their squares, and its values, which place it in a level bin. It counts the
 // line's static members, and sums their frame differences, the squares of those, and their values apart.
-__global__ static void noise_lines_kernel(const unsigned short *lanes, const unsigned char *mask,
-                                          unsigned long long frame_pairs, unsigned long long depth,
-                                          unsigned long long height, unsigned long long width, unsigned int along_x,
-                                          long long *line_sums, unsigned long long *line_squares,
-                                          unsigned long long *line_levels, long long *static_sums,
-                                          unsigned long long *static_squares, unsigned long long *static_members,
-                                          unsigned long long *static_levels)
+PLATFORM_DEVICE_KERNEL(noise_lines_kernel, const unsigned short *lanes, const unsigned char *mask,
+                       unsigned long long frame_pairs, unsigned long long depth, unsigned long long height,
+                       unsigned long long width, unsigned int along_x, long long *line_sums,
+                       unsigned long long *line_squares, unsigned long long *line_levels, long long *static_sums,
+                       unsigned long long *static_squares, unsigned long long *static_members,
+                       unsigned long long *static_levels)
+#if defined(__CUDACC__)
 {
     const unsigned long long across = (along_x != 0u) ? height : width;
     const unsigned long long length = (along_x != 0u) ? width : height;
@@ -86,6 +86,7 @@ __global__ static void noise_lines_kernel(const unsigned short *lanes, const uns
         static_levels[line] = static_level;
     }
 }
+#endif
 
 static void noise_line_add(NoiseLineCell *cells, unsigned int type, unsigned long long length, long long summed,
                            unsigned long long squared, unsigned long long level)
@@ -363,9 +364,9 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
         const unsigned long long length = (along_x != 0u) ? width : height;
         const unsigned long long needed = (lines + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
-        noise_lines_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(
-            device_lanes, device_mask, frame_pairs, depth, height, width, along_x, device_sums, device_squares,
-            device_levels, device_static_sums, device_static_squares, device_static_members, device_static_levels);
+        PLATFORM_DEVICE_LAUNCH(noise_lines_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, device_mask,
+                               frame_pairs, depth, height, width, along_x, device_sums, device_squares, device_levels,
+                               device_static_sums, device_static_squares, device_static_members, device_static_levels);
         const unsigned long long taken = lines * sizeof(unsigned long long);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, taken) &&

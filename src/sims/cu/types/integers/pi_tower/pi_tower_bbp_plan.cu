@@ -241,8 +241,9 @@ unsigned long long pi_tower_bbp_bytes(const PiTowerBbp *bbp)
 }
 
 // every lane's integer, first + lane, in limbs of 32 bits from the low
-static __global__ void pi_tower_bbp_count(unsigned int *out, unsigned long long count, unsigned int limbs,
-                                          unsigned long long first)
+PLATFORM_DEVICE_KERNEL(pi_tower_bbp_count, unsigned int *out, unsigned long long count, unsigned int limbs,
+                       unsigned long long first)
+#if defined(__CUDACC__)
 {
     const unsigned long long stride = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long lane = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; lane < count;
@@ -258,13 +259,15 @@ static __global__ void pi_tower_bbp_count(unsigned int *out, unsigned long long 
         }
     }
 }
+#endif
 
 int pi_tower_bbp_counted(SimResults *results, unsigned int *out, unsigned long long count, unsigned int limbs,
                          unsigned long long first)
 {
     const unsigned long long blocks = sim_launch_blocks(count, 256ULL);
     // at max 4096 blocks. The count fits an unsigned int
-    pi_tower_bbp_count<<<(unsigned int)((blocks < 4096ULL) ? blocks : 4096ULL), 256u>>>(out, count, limbs, first);
+    PLATFORM_DEVICE_LAUNCH(pi_tower_bbp_count, (unsigned int)((blocks < 4096ULL) ? blocks : 4096ULL), 256u, 0u, out,
+                           count, limbs, first);
     return sim_status_check(results, !platform_device_waited(), "engine: the lanes' integers");
 }
 

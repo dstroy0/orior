@@ -130,7 +130,8 @@ int track_floor_engine(const unsigned short *device_lanes, int *crystal, int *co
 }
 
 // the planes: bit j of floor 2's value at position i is bit i % 32 of plane j's word i / 32, one warp a word
-__global__ void track_planes_kernel(const unsigned short *floor_values, unsigned int *planes)
+PLATFORM_DEVICE_KERNEL(track_planes_kernel, const unsigned short *floor_values, unsigned int *planes)
+#if defined(__CUDACC__)
 {
     const unsigned long long index = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned int value = floor_values[index];
@@ -143,3 +144,4 @@ __global__ void track_planes_kernel(const unsigned short *floor_values, unsigned
         }
     }
 }
+#endif

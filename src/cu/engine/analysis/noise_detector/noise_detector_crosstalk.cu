@@ -8,9 +8,10 @@
 // One thread for each voxel. Along y and along x, where the voxel three steps on is inside the view, the kernel squares
 // the difference of every frame pair. It multiplies that by the differences one, two and three steps on. It keeps the
 // sign of each product by a sum of the raised and lowered products apart.
-__global__ static void noise_crosstalk_kernel(const unsigned short *lanes, unsigned long long frames,
-                                              unsigned long long depth, unsigned long long height,
-                                              unsigned long long width, unsigned long long *sums)
+PLATFORM_DEVICE_KERNEL(noise_crosstalk_kernel, const unsigned short *lanes, unsigned long long frames,
+                       unsigned long long depth, unsigned long long height, unsigned long long width,
+                       unsigned long long *sums)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long cells[NOISE_CROSSTALK_CELLS];
     for (unsigned int entry = threadIdx.x; entry < NOISE_CROSSTALK_CELLS; entry += blockDim.x)
@@ -73,6 +74,7 @@ __global__ static void noise_crosstalk_kernel(const unsigned short *lanes, unsig
         }
     }
 }
+#endif
 
 extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsigned long long extent[4],
                                        NoiseCrosstalkMeasurement *measurement, EngineError *error)
@@ -107,8 +109,8 @@ extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsig
     {
         const unsigned long long needed = (voxels + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
-        noise_crosstalk_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, extent[1], extent[2],
-                                                                   extent[3], device_sums);
+        PLATFORM_DEVICE_LAUNCH(noise_crosstalk_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, frames,
+                               extent[1], extent[2], extent[3], device_sums);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, sum_bytes), sums, error,
                                   ENGINE_ERROR_RESOURCE);
@@ -150,8 +152,9 @@ extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsig
 #define NOISE_CHARGE_SUMS 2u
 
 // One thread a voxel: its frames summed, and its frame differences squared and summed.
-__global__ static void noise_charge_kernel(const unsigned short *lanes, unsigned long long frames,
-                                           unsigned long long voxels, unsigned long long *sums)
+PLATFORM_DEVICE_KERNEL(noise_charge_kernel, const unsigned short *lanes, unsigned long long frames,
+                       unsigned long long voxels, unsigned long long *sums)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long cells[NOISE_CHARGE_SUMS];
     for (unsigned int entry = threadIdx.x; entry < NOISE_CHARGE_SUMS; entry += blockDim.x)
@@ -191,6 +194,7 @@ __global__ static void noise_charge_kernel(const unsigned short *lanes, unsigned
         }
     }
 }
+#endif
 
 // one series' two sums, read on the device
 static long noise_charge_sample(const unsigned short *volume, unsigned long long frames, unsigned long long voxels,
@@ -207,7 +211,8 @@ static long noise_charge_sample(const unsigned short *volume, unsigned long long
     {
         const unsigned long long needed = (voxels + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
-        noise_charge_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, voxels, device_sums);
+        PLATFORM_DEVICE_LAUNCH(noise_charge_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, frames, voxels,
+                               device_sums);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, sum_bytes), sums, error,
                                   ENGINE_ERROR_RESOURCE);

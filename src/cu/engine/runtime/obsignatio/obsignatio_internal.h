@@ -5,6 +5,7 @@
 #define OBSIGNATIO_INTERNAL_H
 
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "obsignatio.h"
 
@@ -443,10 +444,9 @@ __device__ void obsignatio_bits_span(const unsigned int *limbs, const unsigned l
                                      unsigned int mode, unsigned char *signa, unsigned long long first,
                                      unsigned long long jump);
 
-__global__ void obsignatio_chunk_kernel(const unsigned char *bytes, unsigned long long messages,
-                                        unsigned long long length, unsigned long long stride, unsigned long long chunks,
-                                        ObsignatioKey key, unsigned int mode, unsigned int *chaining,
-                                        unsigned char *signa);
+PLATFORM_DEVICE_KERNEL(obsignatio_chunk_kernel, const unsigned char *bytes, unsigned long long messages,
+                       unsigned long long length, unsigned long long stride, unsigned long long chunks,
+                       ObsignatioKey key, unsigned int mode, unsigned int *chaining, unsigned char *signa);
 #endif
 
 #endif

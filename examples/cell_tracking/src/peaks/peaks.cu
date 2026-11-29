@@ -20,6 +20,7 @@ typedef struct
 
 static PeaksResident s_peaks_resident;
 
+#if defined(__CUDACC__)
 __device__ static int peaks_order(const unsigned int *one, const unsigned int *other, unsigned int limbs)
 {
     int order = 0;
@@ -32,9 +33,11 @@ __device__ static int peaks_order(const unsigned int *one, const unsigned int *o
     }
     return order;
 }
+#endif
 
-__global__ static void peaks_flag_kernel(const unsigned int *residual, unsigned int depth, unsigned int height,
-                                         unsigned int width, unsigned int limbs, unsigned int *flags)
+PLATFORM_DEVICE_KERNEL(peaks_flag_kernel, const unsigned int *residual, unsigned int depth, unsigned int height,
+                       unsigned int width, unsigned int limbs, unsigned int *flags)
+#if defined(__CUDACC__)
 {
     const unsigned int plane = height * width;
     const unsigned int voxels = depth * plane;
@@ -73,10 +76,12 @@ __global__ static void peaks_flag_kernel(const unsigned int *residual, unsigned 
     }
     flags[voxel] = peak;
 }
+#endif
 
-__global__ static void peaks_place_kernel(const unsigned int *residual, const unsigned int *flags,
-                                          const unsigned int *ranks, unsigned int voxels, unsigned int limbs,
-                                          unsigned int *found, unsigned int *levels)
+PLATFORM_DEVICE_KERNEL(peaks_place_kernel, const unsigned int *residual, const unsigned int *flags,
+                       const unsigned int *ranks, unsigned int voxels, unsigned int limbs, unsigned int *found,
+                       unsigned int *levels)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if ((voxel >= voxels) || (flags[voxel] == 0u))
@@ -90,6 +95,7 @@ __global__ static void peaks_place_kernel(const unsigned int *residual, const un
         levels[((size_t)at * limbs) + limb] = residual[((size_t)voxel * limbs) + limb];
     }
 }
+#endif
 
 static void peaks_release_resident(void)
 {
@@ -165,8 +171,8 @@ extern "C" long peaks_find(const PeaksRequest *request)
     // the voxel count is below 2^31, checked above. It narrows to unsigned int and to int exactly
     const unsigned int count = (unsigned int)voxels;
     const unsigned int blocks = (count + PEAKS_THREADS - 1u) / PEAKS_THREADS;
-    peaks_flag_kernel<<<blocks, PEAKS_THREADS>>>(request->device_residual, request->depth, request->height,
-                                                 request->width, request->limbs, resident->flags);
+    PLATFORM_DEVICE_LAUNCH(peaks_flag_kernel, blocks, PEAKS_THREADS, 0u, request->device_residual, request->depth,
+                           request->height, request->width, request->limbs, resident->flags);
     int ok = platform_device_waited() && platform_device_scanned(resident->flags, resident->ranks, count, 0);
     unsigned int last_rank = 0u;
     unsigned int last_flag = 0u;
@@ -181,8 +187,8 @@ extern "C" long peaks_find(const PeaksRequest *request)
     ok = (found == 0u) || (peaks_reserve_found((size_t)found, level_words) != 0);
     if (ok && (found != 0u))
     {
-        peaks_place_kernel<<<blocks, PEAKS_THREADS>>>(request->device_residual, resident->flags, resident->ranks, count,
-                                                      request->limbs, resident->found, resident->levels);
+        PLATFORM_DEVICE_LAUNCH(peaks_place_kernel, blocks, PEAKS_THREADS, 0u, request->device_residual, resident->flags,
+                               resident->ranks, count, request->limbs, resident->found, resident->levels);
         ok = (platform_device_waited()) &&
              (platform_device_crossed_out(request->voxels, resident->found, (size_t)found * sizeof(unsigned int))) &&
              (platform_device_crossed_out(request->levels, resident->levels, level_words * sizeof(unsigned int)));

@@ -49,10 +49,8 @@ exact_types_device_platform_link || exit 1
 exact_types_compile "$RENDER/orior_raster.c" "$RENDER/orior_raster_output.c" || exit 1
 HOST_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
 rm -f "$BINARY"
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true -std=c++20 -O2 "${GENCODE[@]}" \
-    -I "$RENDER" -DORIOR_RASTER_HAVE_CUDA=1 "${EXACT_TYPES_FLAGS[@]}" -o "$BINARY" \
-    "$TEST/raster_device_test.cu" "$RENDER/raster.cu" "$RENDER/raster_entry.cu" \
-    "${HOST_OBJECTS[@]}" "${PLATFORM_LINK[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=(-I "$RENDER" -DORIOR_RASTER_HAVE_CUDA=1 "${EXACT_TYPES_FLAGS[@]}")
+exact_types_split_link "$BINARY" "$TEST/raster_device_test.cu" "$RENDER/raster.cu" "$RENDER/raster_entry.cu" "${HOST_OBJECTS[@]}" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

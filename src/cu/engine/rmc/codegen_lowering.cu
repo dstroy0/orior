@@ -9,7 +9,8 @@
 #if (defined(__CUDACC__))
 
 // key_schedule's layout of the encoded program, in one thread (key_schedule_core_record_layout)
-__global__ void codegen_layout(KeyScheduleCoreLayout layout, LayoutEnd *ended)
+PLATFORM_DEVICE_KERNEL(codegen_layout, KeyScheduleCoreLayout layout, LayoutEnd *ended)
+#if defined(__CUDACC__)
 {
     if (codegen_device_thread() != 0ULL)
     {
@@ -21,6 +22,7 @@ __global__ void codegen_layout(KeyScheduleCoreLayout layout, LayoutEnd *ended)
     ended->file_limbs = layout.file_limbs;
     ended->out_bits = layout.out_bits;
 }
+#endif
 
 void codegen_device_release(DeviceArena *memory)
 {
@@ -169,13 +171,14 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     // it
     if ((memory.ok != 0) && (layout->out_limbs != 0u))
     {
-        codegen_device_fill<<<codegen_device_blocks(layout->out_limbs), CODEGEN_THREADS>>>(put_first, layout->out_limbs,
-                                                                                           0xFFFFFFFFu);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_fill, codegen_device_blocks(layout->out_limbs), CODEGEN_THREADS, 0u,
+                               put_first, layout->out_limbs, 0xFFFFFFFFu);
         codegen_device_launched(&memory);
     }
     if ((memory.ok != 0) && (atoms != 0u))
     {
-        codegen_device_fill<<<codegen_device_blocks(atoms), CODEGEN_THREADS>>>(atom_reader, atoms, steps);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_fill, codegen_device_blocks(atoms), CODEGEN_THREADS, 0u, atom_reader,
+                               atoms, steps);
         codegen_device_launched(&memory);
     }
     program.put_first = put_first;
@@ -183,14 +186,14 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     program.atom_reader = atom_reader;
     if ((memory.ok != 0) && (steps != 0u))
     {
-        codegen_device_facts<<<codegen_device_blocks(steps), CODEGEN_THREADS>>>(program, put_first, put_last,
-                                                                                atom_reader, loops);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_facts, codegen_device_blocks(steps), CODEGEN_THREADS, 0u, program,
+                               put_first, put_last, atom_reader, loops);
         codegen_device_launched(&memory);
     }
     if ((memory.ok != 0) && (layout->out_limbs != 0u))
     {
-        codegen_device_unlaid<<<codegen_device_blocks(layout->out_limbs), CODEGEN_THREADS>>>(put_first, put_last,
-                                                                                             layout->out_limbs);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_unlaid, codegen_device_blocks(layout->out_limbs), CODEGEN_THREADS, 0u,
+                               put_first, put_last, layout->out_limbs);
         codegen_device_launched(&memory);
     }
     // the loops every step writes, a loop number each, as the host's lane numbers them in a 32-bit count
@@ -198,8 +201,8 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     // each step's forms counted, and where each step's begin
     if ((memory.ok != 0) && (steps != 0u))
     {
-        codegen_device_count<<<codegen_device_blocks(steps), CODEGEN_THREADS>>>(program, loop_first, counts, errors,
-                                                                                device_summary);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_count, codegen_device_blocks(steps), CODEGEN_THREADS, 0u, program,
+                               loop_first, counts, errors, device_summary);
         codegen_device_launched(&memory);
     }
     const unsigned long long stepped = codegen_device_scan(&memory, counts, item_first, steps);
@@ -211,7 +214,7 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     }
     if (memory.ok != 0)
     {
-        codegen_device_left<<<1u, 1u>>>(device_summary, loop_count, lane_out);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_left, 1u, 1u, 0u, device_summary, loop_count, lane_out);
         codegen_device_launched(&memory);
     }
     // phase one. The call counts the own forms of the lane through its close. It then arranges them with the item of
@@ -219,8 +222,8 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     // form of the lane and the declarations. Then comes the body as it runs: its opening, the steps and its close
     if (memory.ok != 0)
     {
-        codegen_prologue_epilogue<<<1u, 1u>>>(program, errors, device_summary, lane_out, atoms, places, 0u, 5u, 0, 0u,
-                                              device_parts, NULL);
+        PLATFORM_DEVICE_LAUNCH(codegen_prologue_epilogue, 1u, 1u, 0u, program, errors, device_summary, lane_out, atoms,
+                               places, 0u, 5u, 0, 0u, device_parts, NULL);
         codegen_device_launched(&memory);
     }
     codegen_device_read(&memory, &parts, device_parts, 1ULL);
@@ -243,14 +246,14 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     MachineInstr *const decided = codegen_device_take<MachineInstr>(&memory, first_count);
     if ((memory.ok != 0) && (steps != 0u))
     {
-        codegen_device_write<<<codegen_device_blocks(steps), CODEGEN_THREADS>>>(program, loop_first, counts, item_first,
-                                                                                &decided[parts.at[CODEGEN_STEPPED]]);
+        PLATFORM_DEVICE_LAUNCH(codegen_device_write, codegen_device_blocks(steps), CODEGEN_THREADS, 0u, program,
+                               loop_first, counts, item_first, &decided[parts.at[CODEGEN_STEPPED]]);
         codegen_device_launched(&memory);
     }
     if (memory.ok != 0)
     {
-        codegen_prologue_epilogue<<<1u, 1u>>>(program, errors, device_summary, lane_out, atoms, places, 0u, 5u, 0, 0u,
-                                              device_parts, decided);
+        PLATFORM_DEVICE_LAUNCH(codegen_prologue_epilogue, 1u, 1u, 0u, program, errors, device_summary, lane_out, atoms,
+                               places, 0u, 5u, 0, 0u, device_parts, decided);
         codegen_device_launched(&memory);
     }
     // the body as it runs, the opening, the steps and the close, one after another
@@ -276,8 +279,8 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
         ScheduleEnd schedule_end{};
         if (memory.ok != 0)
         {
-            codegen_schedule<<<1u, 1u>>>(program, device_summary, lane_out, device_schedule, costs->writes,
-                                         costs->ports, body, body_count, 0ULL, NULL, device_schedule_end);
+            PLATFORM_DEVICE_LAUNCH(codegen_schedule, 1u, 1u, 0u, program, device_summary, lane_out, device_schedule,
+                                   costs->writes, costs->ports, body, body_count, 0ULL, NULL, device_schedule_end);
             codegen_device_launched(&memory);
         }
         codegen_device_read(&memory, &schedule_end, device_schedule_end, 1ULL);
@@ -290,9 +293,9 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
         scheduled_instrs = codegen_device_take<MachineInstr>(&memory, scheduled_count);
         if (memory.ok != 0)
         {
-            codegen_schedule<<<1u, 1u>>>(program, device_summary, lane_out, device_schedule, costs->writes,
-                                         costs->ports, body, body_count, scheduled_count, scheduled_instrs,
-                                         device_schedule_end);
+            PLATFORM_DEVICE_LAUNCH(codegen_schedule, 1u, 1u, 0u, program, device_summary, lane_out, device_schedule,
+                                   costs->writes, costs->ports, body, body_count, scheduled_count, scheduled_instrs,
+                                   device_schedule_end);
             codegen_device_launched(&memory);
         }
         codegen_device_read(&memory, &schedule_end, device_schedule_end, 1ULL);
@@ -305,8 +308,8 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     const int is_scheduled = (costs != NULL) ? 1 : 0;
     if (memory.ok != 0)
     {
-        codegen_prologue_epilogue<<<1u, 1u>>>(program, errors, device_summary, lane_out, atoms, places, 5u, 7u,
-                                              is_scheduled, states, device_parts, NULL);
+        PLATFORM_DEVICE_LAUNCH(codegen_prologue_epilogue, 1u, 1u, 0u, program, errors, device_summary, lane_out, atoms,
+                               places, 5u, 7u, is_scheduled, states, device_parts, NULL);
         codegen_device_launched(&memory);
     }
     codegen_device_read(&memory, &parts, device_parts, 1ULL);
@@ -317,8 +320,8 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     MachineInstr *const closing = codegen_device_take<MachineInstr>(&memory, last_count);
     if (memory.ok != 0)
     {
-        codegen_prologue_epilogue<<<1u, 1u>>>(program, errors, device_summary, lane_out, atoms, places, 5u, 7u,
-                                              is_scheduled, states, device_parts, closing);
+        PLATFORM_DEVICE_LAUNCH(codegen_prologue_epilogue, 1u, 1u, 0u, program, errors, device_summary, lane_out, atoms,
+                               places, 5u, 7u, is_scheduled, states, device_parts, closing);
         codegen_device_launched(&memory);
     }
     // the order of the text: the note, the header, the first form of the lane and the declarations. Then the opening of

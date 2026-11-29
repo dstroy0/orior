@@ -36,9 +36,12 @@ struct TowerLiftJob
 };
 
 // the scratch of a stage, which its first thread takes on the device and gives back at the end
+#if defined(__CUDACC__)
 static __device__ int *s_tower_scratch;
+#endif
 
 // The edges of floor `floor_at`, each over the region of that floor, then a sync of the grid
+#if defined(__CUDACC__)
 static __device__ void tower_job_edges(const TowerLiftJob *job, unsigned int floor_at, const PlatformDeviceGrid &grid)
 {
     TowerStep region;
@@ -54,10 +57,12 @@ static __device__ void tower_job_edges(const TowerLiftJob *job, unsigned int flo
         grid.sync();
     }
 }
+#endif
 
 // The lift. It takes the scratch, widens or takes the lattice, and runs the edges of floor 0. Then it runs each level
 // along each axis, with the edges of the next floor. Each step reads what the step before it wrote, after a sync of
 // the grid. Every write of the flag comes before a sync. Each thread thus reads the same flag at the end
+#if defined(__CUDACC__)
 __device__ int tower_lift_staged(const void *job_record, const PlatformDeviceGrid &grid)
 {
     // Explicit cast reads the record of the stage as the lift that crossed into it
@@ -116,12 +121,15 @@ __device__ int tower_lift_staged(const void *job_record, const PlatformDeviceGri
     }
     return clear;
 }
+#endif
 
-__global__ void PLATFORM_DEVICE_JOB(TOWER_THREADS) tower_lift_job_kernel(const void *job)
+PLATFORM_DEVICE_JOB_KERNEL(TOWER_THREADS, tower_lift_job_kernel, const void *job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)tower_lift_staged(job, grid);
 }
+#endif
 
 int tower_lift_stage_crossed(const TowerLiftJobRequest *request, TesseraJobCells *cells, TowerStage *stage)
 {
@@ -229,9 +237,11 @@ extern "C" long tower_lift_job(const TowerLiftJobRequest *request)
     // Explicit cast gives the address of the record of the stage as the one argument of the kernel
     void *args[1] = {(void *)&job_cell};
     ok = ok &&
-         TOWER_CHECK(platform_device_job_ran(
-                         TOWER_THREADS,
-                         [&](unsigned int blocks) { tower_lift_job_kernel<<<blocks, TOWER_THREADS>>>(job_cell); }),
+         TOWER_CHECK(platform_device_job_ran(TOWER_THREADS,
+                                             [&](unsigned int blocks) {
+                                                 PLATFORM_DEVICE_LAUNCH(tower_lift_job_kernel, blocks, TOWER_THREADS,
+                                                                        0u, job_cell);
+                                             }),
                      request, error, ENGINE_ERROR_RESOURCE) &&
          tower_lift_stage_agreed(request, &stage);
     tessera_job_cells_given(&cells);
@@ -263,9 +273,12 @@ struct TowerLowerJob
 };
 
 // the one cell of the inverse tables of the lower, which its first thread takes after the scratch
+#if defined(__CUDACC__)
 static __device__ unsigned int *s_tower_inverse;
+#endif
 
 // The edges of floor `floor_at` undone, the last edge first, each through its inverse table, then a sync of the grid
+#if defined(__CUDACC__)
 static __device__ void tower_job_edges_undone(const TowerLowerJob *job, unsigned int floor_at,
                                               const PlatformDeviceGrid &grid)
 {
@@ -283,10 +296,12 @@ static __device__ void tower_job_edges_undone(const TowerLowerJob *job, unsigned
         grid.sync();
     }
 }
+#endif
 
 // The lower. It takes the scratch and the cell of the inverse tables, and fills each inverse table from its forward
 // one. It undoes the edges of the last floor, then each level along each axis in reverse with the edges before it.
 // Then it counts the samples that differ from the lanes and narrows the crystal into the rebuilt samples
+#if defined(__CUDACC__)
 __device__ int tower_lower_staged(const void *job_record, const PlatformDeviceGrid &grid)
 {
     // Explicit cast reads the record of the stage as the lower that crossed into it
@@ -357,12 +372,15 @@ __device__ int tower_lower_staged(const void *job_record, const PlatformDeviceGr
     }
     return clear;
 }
+#endif
 
-__global__ void PLATFORM_DEVICE_JOB(TOWER_THREADS) tower_lower_job_kernel(const void *job)
+PLATFORM_DEVICE_JOB_KERNEL(TOWER_THREADS, tower_lower_job_kernel, const void *job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)tower_lower_staged(job, grid);
 }
+#endif
 
 int tower_lower_stage_crossed(const TowerLowerJobRequest *request, TesseraJobCells *cells, TowerStage *stage)
 {
@@ -472,9 +490,11 @@ extern "C" long tower_lower_job(const TowerLowerJobRequest *request)
     int ok = tower_lower_stage_crossed(request, &cells, &stage);
     const void *job_cell = stage.job;
     ok = ok &&
-         TOWER_CHECK(platform_device_job_ran(
-                         TOWER_THREADS,
-                         [&](unsigned int blocks) { tower_lower_job_kernel<<<blocks, TOWER_THREADS>>>(job_cell); }),
+         TOWER_CHECK(platform_device_job_ran(TOWER_THREADS,
+                                             [&](unsigned int blocks) {
+                                                 PLATFORM_DEVICE_LAUNCH(tower_lower_job_kernel, blocks, TOWER_THREADS,
+                                                                        0u, job_cell);
+                                             }),
                      request, error, ENGINE_ERROR_RESOURCE) &&
          tower_lower_stage_agreed(request, &stage);
     tessera_job_cells_given(&cells);

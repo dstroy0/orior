@@ -51,8 +51,9 @@
  * @param[in]     offset     The needle offset that the probe sits at.
  * @param[in,out] located   Where the call sums the count [BORROWS].
  */
-__global__ static void scan_kernel(const unsigned char *corpus, size_t alignments, const unsigned char *alive,
-                                   unsigned char wanted, size_t offset, unsigned int *located)
+PLATFORM_DEVICE_KERNEL(scan_kernel, const unsigned char *corpus, size_t alignments, const unsigned char *alive,
+                       unsigned char wanted, size_t offset, unsigned int *located)
+#if defined(__CUDACC__)
 {
     const size_t at = (size_t)blockIdx.x * (size_t)blockDim.x + (size_t)threadIdx.x;
     if (at >= alignments)
@@ -68,6 +69,7 @@ __global__ static void scan_kernel(const unsigned char *corpus, size_t alignment
         atomicAdd(located, 1u);
     }
 }
+#endif
 
 extern "C" int orior_steer_cuda_available(void)
 {
@@ -163,8 +165,8 @@ extern "C" size_t orior_steer_truthy_after_cuda(const uint8_t *corpus, size_t al
     {
         const unsigned int blocks =
             (unsigned int)((alignments + (size_t)ORIOR_STEER_GPU_BLOCK - 1u) / (size_t)ORIOR_STEER_GPU_BLOCK);
-        scan_kernel<<<blocks, ORIOR_STEER_GPU_BLOCK>>>(device_corpus, alignments, device_alive, (unsigned char)wanted,
-                                                       offset, device_located);
+        PLATFORM_DEVICE_LAUNCH(scan_kernel, blocks, ORIOR_STEER_GPU_BLOCK, 0u, device_corpus, alignments, device_alive,
+                               (unsigned char)wanted, offset, device_located);
         ok = (platform_device_waited()) && (platform_device_waited());
     }
     unsigned int host_count = 0u;

@@ -42,10 +42,14 @@ int tower_lower_stage_agreed(const TowerLowerJobRequest *request, const TowerSta
 
 // The lift on the grid of the kernel, over the record `job` of its stage. 1 where the lift leaves no flag, after a sync
 // of the grid. A later stage then reads the coefficients
+#if defined(__CUDACC__)
 __device__ int tower_lift_staged(const void *job, const PlatformDeviceGrid &grid);
+#endif
 
 // The lower on the grid of the kernel, over the record `job` of its stage. 1 where the lower leaves no flag, after a
 // sync of the grid
+#if defined(__CUDACC__)
 __device__ int tower_lower_staged(const void *job, const PlatformDeviceGrid &grid);
+#endif
 
 #endif

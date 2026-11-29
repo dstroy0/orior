@@ -38,10 +38,13 @@ struct ObsignatioLanesJob
 };
 
 // the chaining words of one level, which the first thread takes for the level and gives back after it
+#if defined(__CUDACC__)
 static __device__ unsigned int *s_obsignatio_wide;
 static __device__ unsigned int *s_obsignatio_narrow;
+#endif
 
 // The first thread gives back the chaining words of the level, the newest cell first
+#if defined(__CUDACC__)
 static __device__ void obsignatio_job_chaining_given(void)
 {
     platform_device_cell_released(s_obsignatio_narrow, platform_place_g_engine_owner);
@@ -49,10 +52,12 @@ static __device__ void obsignatio_job_chaining_given(void)
     s_obsignatio_narrow = NULL;
     s_obsignatio_wide = NULL;
 }
+#endif
 
 // One level, as obsignatio_many seals it. The first thread takes the chaining words where a message has more than one
 // chunk. The grid seals each chunk, then reduces the chaining words by half on each pass to the root of each message.
 // 1, or 0 where the device refuses a cell
+#if defined(__CUDACC__)
 static __device__ int obsignatio_job_many(const ObsignatioManyStage *stage, unsigned int *refused,
                                           const PlatformDeviceGrid &grid)
 {
@@ -101,9 +106,11 @@ static __device__ int obsignatio_job_many(const ObsignatioManyStage *stage, unsi
     }
     return 1;
 }
+#endif
 
 // The lanes job: the rows, then the planes, the volumes and the lanes, each level over the nodes of the level before it
-__global__ void PLATFORM_DEVICE_JOB(OBSIGNATIO_JOB_THREADS) obsignatio_lanes_job_kernel(const ObsignatioLanesJob *job)
+PLATFORM_DEVICE_JOB_KERNEL(OBSIGNATIO_JOB_THREADS, obsignatio_lanes_job_kernel, const ObsignatioLanesJob *job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     for (unsigned int level = 0u; level < OBSIGNATIO_EXTENT_AXES; level += 1u)
@@ -114,6 +121,7 @@ __global__ void PLATFORM_DEVICE_JOB(OBSIGNATIO_JOB_THREADS) obsignatio_lanes_job
         }
     }
 }
+#endif
 
 extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
 {
@@ -173,13 +181,14 @@ extern "C" long obsignatio_lanes_job(const ObsignatioLanesJobRequest *request)
     ok = ok && tessera_job_cells_in(&cells, &job, sizeof(job), &job_cell);
     void *args[1] = {&job_cell};
     unsigned int refused = 1u;
-    ok = OBSIGNATIO_JOB_CHECK(
-             (ok != 0) && platform_device_job_ran(OBSIGNATIO_JOB_THREADS,
-                                                  [&](unsigned int blocks) {
-                                                      obsignatio_lanes_job_kernel<<<blocks, OBSIGNATIO_JOB_THREADS>>>(
-                                                          (const ObsignatioLanesJob *)job_cell);
-                                                  }),
-             request, error) &&
+    ok = OBSIGNATIO_JOB_CHECK((ok != 0) && platform_device_job_ran(OBSIGNATIO_JOB_THREADS,
+                                                                   [&](unsigned int blocks) {
+                                                                       PLATFORM_DEVICE_LAUNCH(
+                                                                           obsignatio_lanes_job_kernel, blocks,
+                                                                           OBSIGNATIO_JOB_THREADS, 0u,
+                                                                           (const ObsignatioLanesJob *)job_cell);
+                                                                   }),
+                              request, error) &&
          OBSIGNATIO_JOB_CHECK(tessera_job_crossed_out(&refused, job.refused, sizeof(refused)) && (refused == 0u),
                               request, error) &&
          OBSIGNATIO_JOB_CHECK(tessera_job_crossed_out(request->nodes, row_nodes, nodes * OBSIGNATIO_SIGNUM_BYTES),
@@ -203,7 +212,8 @@ struct ObsignatioBitsJob
 };
 
 // The bits job. The grid checks that each offset lies within its message and the stream, then seals each message
-__global__ void PLATFORM_DEVICE_JOB(OBSIGNATIO_JOB_THREADS) obsignatio_bits_job_kernel(const ObsignatioBitsJob *job)
+PLATFORM_DEVICE_JOB_KERNEL(OBSIGNATIO_JOB_THREADS, obsignatio_bits_job_kernel, const ObsignatioBitsJob *job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     const unsigned long long first = grid.thread_rank();
@@ -217,6 +227,7 @@ __global__ void PLATFORM_DEVICE_JOB(OBSIGNATIO_JOB_THREADS) obsignatio_bits_job_
     obsignatio_bits_span(job->limbs, job->offsets, job->messages, job->bits, job->key, job->mode, job->signa, first,
                          jump);
 }
+#endif
 
 extern "C" long obsignatio_bits_job(const ObsignatioBitsJobRequest *request)
 {
@@ -264,15 +275,16 @@ extern "C" long obsignatio_bits_job(const ObsignatioBitsJobRequest *request)
     ok = ok && tessera_job_cells_in(&cells, &job, sizeof(job), &job_cell);
     unsigned int broken = 1u;
     ok =
-        OBSIGNATIO_JOB_CHECK(
-            (ok != 0) &&
-                platform_device_job_ran(OBSIGNATIO_JOB_THREADS,
-                                        [&](unsigned int blocks) {
-                                            obsignatio_bits_job_kernel<<<blocks, OBSIGNATIO_JOB_THREADS>>>(
-                                                (const ObsignatioBitsJob *)job_cell);
-                                        }) &&
-                tessera_job_crossed_out(&broken, job.broken, sizeof(broken)),
-            request, error) &&
+        OBSIGNATIO_JOB_CHECK((ok != 0) &&
+                                 platform_device_job_ran(OBSIGNATIO_JOB_THREADS,
+                                                         [&](unsigned int blocks) {
+                                                             PLATFORM_DEVICE_LAUNCH(
+                                                                 obsignatio_bits_job_kernel, blocks,
+                                                                 OBSIGNATIO_JOB_THREADS, 0u,
+                                                                 (const ObsignatioBitsJob *)job_cell);
+                                                         }) &&
+                                 tessera_job_crossed_out(&broken, job.broken, sizeof(broken)),
+                             request, error) &&
         OBSIGNATIO_CHECK(broken == 0u, request->offsets, error) &&
         OBSIGNATIO_JOB_CHECK(tessera_job_crossed_out(request->signa, job.signa, job.messages * OBSIGNATIO_SIGNUM_BYTES),
                              request, error);

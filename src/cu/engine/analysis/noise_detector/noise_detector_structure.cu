@@ -6,19 +6,21 @@
 #include "noise_detector_internal.h"
 
 // a 128 bit value times a factor, limited to 128 bits
+#if defined(__CUDACC__)
 __device__ static void noise_wide_scaled(unsigned long long low, unsigned long long high, unsigned long long factor,
                                          unsigned long long *scaled)
 {
     scaled[0] = low * factor;
     scaled[1] = __umul64hi(low, factor) + (high * factor);
 }
+#endif
 
 // One thread for each voxel and its x neighbor. Their totals over the frames give the level bin, M and q of the pair.
 // Then at each lag, the kernel sums the frame pairs of the pair and their y. It adds the nine sums to the lag and bin
 // once.
-__global__ static void noise_structure_kernel(const unsigned short *lanes, unsigned long long frames,
-                                              unsigned long long voxels, unsigned long long width,
-                                              unsigned long long *sums)
+PLATFORM_DEVICE_KERNEL(noise_structure_kernel, const unsigned short *lanes, unsigned long long frames,
+                       unsigned long long voxels, unsigned long long width, unsigned long long *sums)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long cells[NOISE_STRUCTURE_CELLS];
     for (unsigned int entry = threadIdx.x; entry < NOISE_STRUCTURE_CELLS; entry += blockDim.x)
@@ -107,6 +109,7 @@ __global__ static void noise_structure_kernel(const unsigned short *lanes, unsig
         }
     }
 }
+#endif
 
 // a 128 bit sum from its low and high words
 void noise_exact_words(OriorExactInteger *value, const unsigned long long *words)
@@ -176,7 +179,8 @@ extern "C" long noise_structure_volume(const unsigned short *volume, const unsig
     {
         const unsigned long long needed = (voxels + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
-        noise_structure_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, voxels, width, device_sums);
+        PLATFORM_DEVICE_LAUNCH(noise_structure_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, frames, voxels,
+                               width, device_sums);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, sum_bytes), sums, error,
                                   ENGINE_ERROR_RESOURCE);

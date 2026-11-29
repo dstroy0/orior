@@ -38,6 +38,7 @@ const unsigned INPUT_BITS = 512u;
 /** @brief Bits in the chaining value, the output side. */
 const unsigned OUTPUT_BITS = 256u;
 
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
@@ -50,6 +51,7 @@ __constant__ embed_u32 d_constant[64] = {
 
 __constant__ embed_u32 d_start[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
                                      0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+#endif
 
 // The same table on the host. The miner arm runs its comparison in ordinary C++, because it is a few thousand hashes
 // and not a few billion. Host code cannot reach __constant__ memory.
@@ -63,6 +65,7 @@ static const embed_u32 host_constant[64] = {
     0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
 
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u32 turn(embed_u32 value, embed_u32 by)
 {
     return __funnelshift_r(value, value, by);
@@ -76,6 +79,7 @@ __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
 }
+#endif
 
 /**
  * @brief Runs the compression rounds and leaves the state, without the feedforward.
@@ -96,6 +100,7 @@ __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 #define KEEP_CONSTANT 64u
 #define KEEP_EVERYTHING 127u
 
+#if defined(__CUDACC__)
 __device__ __forceinline__ void compress_to(const embed_u32 *message, unsigned rounds, embed_u32 *state, unsigned keep)
 {
     embed_u32 schedule[64];
@@ -174,6 +179,7 @@ __device__ __forceinline__ void compress_to(const embed_u32 *message, unsigned r
     state[6] = g;
     state[7] = h;
 }
+#endif
 
 /**
  * @brief Fills one row of the SAC matrix: how often each output bit flips for one input bit.
@@ -186,8 +192,9 @@ __device__ __forceinline__ void compress_to(const embed_u32 *message, unsigned r
  *       shared memory. A thread per (trial, bit) pair over the whole matrix would need half a megabyte of counters, and
  *       would make every increment a global atomic.
  */
-__global__ void fill_sac_row(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned long long *matrix,
-                             unsigned keep)
+PLATFORM_DEVICE_KERNEL(fill_sac_row, embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned long long *matrix,
+                       unsigned keep)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long tally[OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
@@ -235,6 +242,7 @@ __global__ void fill_sac_row(embed_u64 trials, embed_u64 seed, unsigned rounds, 
         atomicAdd(&row[at], tally[at]);
     }
 }
+#endif
 
 /**
  * @brief Fills the matrix from randomness instead of from SHA-256, as the chi-square's own null.
@@ -247,7 +255,8 @@ __global__ void fill_sac_row(embed_u64 trials, embed_u64 seed, unsigned rounds, 
  *       z that the instrument produces when the answer is zero by construction. A deficit here is the sampler's, and
  *       not the function's.
  */
-__global__ void fill_null_row(embed_u64 trials, embed_u64 seed, unsigned long long *matrix, unsigned shape)
+PLATFORM_DEVICE_KERNEL(fill_null_row, embed_u64 trials, embed_u64 seed, unsigned long long *matrix, unsigned shape)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long tally[OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
@@ -298,6 +307,7 @@ __global__ void fill_null_row(embed_u64 trials, embed_u64 seed, unsigned long lo
         atomicAdd(&row[at], tally[at]);
     }
 }
+#endif
 
 /**
  * @brief Runs the rounds with Sigma1's three rotation amounts supplied instead of fixed.
@@ -313,8 +323,9 @@ __global__ void fill_null_row(embed_u64 trials, embed_u64 seed, unsigned long lo
  * @note The rest of the function stays as it is. Only Sigma1 takes parameters, and a difference in the result therefore
  *       belongs to the rotation amounts alone.
  */
-__global__ void fill_rotated_row(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned turn_a, unsigned turn_b,
-                                 unsigned turn_c, unsigned long long *matrix)
+PLATFORM_DEVICE_KERNEL(fill_rotated_row, embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned turn_a,
+                       unsigned turn_b, unsigned turn_c, unsigned long long *matrix)
+#if defined(__CUDACC__)
 {
     const unsigned input_bit = blockIdx.x;
 
@@ -396,6 +407,7 @@ __global__ void fill_rotated_row(embed_u64 trials, embed_u64 seed, unsigned roun
         }
     }
 }
+#endif
 
 /** @brief What the coherent reference keeps: only the parts that are linear over GF(2). */
 #define REFERENCE_KEEP (KEEP_SCHEDULE | KEEP_BIG_ZERO | KEEP_BIG_ONE)
@@ -412,7 +424,8 @@ __global__ void fill_rotated_row(embed_u64 trials, embed_u64 seed, unsigned roun
  * @note One thread. It runs once per depth. A computation on the device avoids a second copy of the round function on
  *       the host, where the rotation intrinsic is unavailable anyway.
  */
-__global__ void make_reference(unsigned rounds, unsigned where, embed_u32 *out)
+PLATFORM_DEVICE_KERNEL(make_reference, unsigned rounds, unsigned where, embed_u32 *out)
+#if defined(__CUDACC__)
 {
     embed_u32 clear[16];
     embed_u32 marked[16];
@@ -433,6 +446,7 @@ __global__ void make_reference(unsigned rounds, unsigned where, embed_u32 *out)
         out[slot] = base_state[slot] ^ marked_state[slot];
     }
 }
+#endif
 
 /**
  * @brief Builds two residue folds, split by the value of one state bit at a chosen round.
@@ -451,8 +465,9 @@ __global__ void make_reference(unsigned rounds, unsigned where, embed_u32 *out)
  * @note The bench reads the gate from the *base* message only, and both members of a pair then land in the same half. A
  *       gate on each member separately would split pairs across the two matrices, and measure nothing.
  */
-__global__ void fill_conditional_row(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned gate_at,
-                                     unsigned gate_bit, unsigned long long *matrix)
+PLATFORM_DEVICE_KERNEL(fill_conditional_row, embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned gate_at,
+                       unsigned gate_bit, unsigned long long *matrix)
+#if defined(__CUDACC__)
 {
     const unsigned input_bit = blockIdx.x;
     const size_t plane = (size_t)INPUT_BITS * OUTPUT_BITS;
@@ -493,12 +508,14 @@ __global__ void fill_conditional_row(embed_u64 trials, embed_u64 seed, unsigned 
         }
     }
 }
+#endif
 
 /**
  * @brief Counts how many messages fell each side of the gate, for the normalization of the halves.
  */
-__global__ void count_gate(embed_u64 trials, embed_u64 seed, unsigned gate_at, unsigned gate_bit,
-                           unsigned long long *counts)
+PLATFORM_DEVICE_KERNEL(count_gate, embed_u64 trials, embed_u64 seed, unsigned gate_at, unsigned gate_bit,
+                       unsigned long long *counts)
+#if defined(__CUDACC__)
 {
     unsigned long long mine = 0ull;
     for (embed_u64 trial = ((embed_u64)blockIdx.x * blockDim.x) + threadIdx.x; trial < trials;
@@ -516,6 +533,7 @@ __global__ void count_gate(embed_u64 trials, embed_u64 seed, unsigned gate_at, u
     }
     atomicAdd(&counts[0], mine);
 }
+#endif
 
 /**
  * @brief Sweeps message differences and records the sparsest one the linear model carries to depth.
@@ -533,7 +551,9 @@ __global__ void count_gate(embed_u64 trials, embed_u64 seed, unsigned gate_at, u
  * @note The pack keeps weight and index in one 64-bit word. A single atomicMin then orders by weight and carries the
  *       winner with it, with no second pass to find which candidate won.
  */
-__global__ void sweep_linear_weight(unsigned rounds, unsigned pairs, unsigned long long total, unsigned long long *best)
+PLATFORM_DEVICE_KERNEL(sweep_linear_weight, unsigned rounds, unsigned pairs, unsigned long long total,
+                       unsigned long long *best)
+#if defined(__CUDACC__)
 {
     const unsigned long long stride = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at < total; at += stride)
@@ -581,6 +601,7 @@ __global__ void sweep_linear_weight(unsigned rounds, unsigned pairs, unsigned lo
         atomicMin(best, packed);
     }
 }
+#endif
 
 /**
  * @brief Mixes the true difference against every rotation of the reference and tallies agreement.
@@ -596,8 +617,9 @@ __global__ void sweep_linear_weight(unsigned rounds, unsigned pairs, unsigned lo
  * @note Rotation preserves population count. All thirty-two rotations therefore share one denominator, and compare
  *       directly with no second normalization.
  */
-__global__ void lock_against_reference(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned where,
-                                       const embed_u32 *reference, unsigned long long *tally)
+PLATFORM_DEVICE_KERNEL(lock_against_reference, embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned where,
+                       const embed_u32 *reference, unsigned long long *tally)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long agree[32];
     for (unsigned at = threadIdx.x; at < 32u; at += blockDim.x)
@@ -654,6 +676,7 @@ __global__ void lock_against_reference(embed_u64 trials, embed_u64 seed, unsigne
         atomicAdd(&tally[at], agree[at]);
     }
 }
+#endif
 
 /**
  * @brief Fills the matrix from randomness with a known plane wave in it, to calibrate the readout.
@@ -671,8 +694,9 @@ __global__ void lock_against_reference(embed_u64 trials, embed_u64 seed, unsigne
  *       that, a faint wave would cost the most, which is backwards. At large strength, the words are almost always zero
  *       after four or five ands.
  */
-__global__ void fill_wave_row(embed_u64 trials, embed_u64 seed, unsigned long long *matrix, unsigned frequency,
-                              unsigned strength, unsigned shift)
+PLATFORM_DEVICE_KERNEL(fill_wave_row, embed_u64 trials, embed_u64 seed, unsigned long long *matrix, unsigned frequency,
+                       unsigned strength, unsigned shift)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long tally[OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
@@ -747,6 +771,7 @@ __global__ void fill_wave_row(embed_u64 trials, embed_u64 seed, unsigned long lo
         atomicAdd(&row[at], tally[at]);
     }
 }
+#endif
 
 /**
  * @brief Exclusive-ors the output over every corner of a d-dimensional input cube.
@@ -764,8 +789,9 @@ __global__ void fill_wave_row(embed_u64 trials, embed_u64 seed, unsigned long lo
  * @note One thread per corner, combined by exclusive-or with atomics, and not one thread that walks the whole cube. At
  *       dimension twenty, that is a million corners, and no thread should walk them alone.
  */
-__global__ void fold_cube(const embed_u32 *base, const unsigned *positions, unsigned dimension, unsigned rounds,
-                          unsigned keep, embed_u32 *folded)
+PLATFORM_DEVICE_KERNEL(fold_cube, const embed_u32 *base, const unsigned *positions, unsigned dimension, unsigned rounds,
+                       unsigned keep, embed_u32 *folded)
+#if defined(__CUDACC__)
 {
     const embed_u64 corners = (embed_u64)1u << dimension;
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
@@ -794,6 +820,7 @@ __global__ void fold_cube(const embed_u32 *base, const unsigned *positions, unsi
         }
     }
 }
+#endif
 
 /**
  * @brief Counts how often an output bit agrees with an input bit, for one input bit per block.
@@ -810,8 +837,9 @@ __global__ void fold_cube(const embed_u32 *base, const unsigned *positions, unsi
  * @note Every block hashes the same messages again, which is 512 times redundant and simplest. The hash is cheap next
  *       to the alternative, which is 131072 global counters touched per trial.
  */
-__global__ void fill_linear_row(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned keep,
-                                unsigned long long *agree)
+PLATFORM_DEVICE_KERNEL(fill_linear_row, embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned keep,
+                       unsigned long long *agree)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long tally[OUTPUT_BITS];
     for (unsigned at = threadIdx.x; at < OUTPUT_BITS; at += blockDim.x)
@@ -855,6 +883,7 @@ __global__ void fill_linear_row(embed_u64 trials, embed_u64 seed, unsigned round
         atomicAdd(&row[at], tally[at]);
     }
 }
+#endif
 
 /**
  * @brief The same rounds, run backwards, so that the bench can compare a direction against its own reverse.
@@ -870,6 +899,7 @@ __global__ void fill_linear_row(embed_u64 trials, embed_u64 seed, unsigned round
  * @note One statistic measures the forward and backward describability. The two directions differ in depth and in
  *       shape. The question is whether they differ in how long a polynomial describes them.
  */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void decompress_to(const embed_u32 *start, const embed_u32 *message, unsigned rounds,
                                               unsigned keep, embed_u32 *state)
 {
@@ -959,6 +989,7 @@ __device__ __forceinline__ void decompress_to(const embed_u32 *start, const embe
     state[6] = g;
     state[7] = h;
 }
+#endif
 
 /**
  * @brief Checks that the inverse actually inverts, for both variants.
@@ -973,7 +1004,8 @@ __device__ __forceinline__ void decompress_to(const embed_u32 *start, const embe
  * @note The check covers both variants. Exclusive-or is its own inverse, and the carry-free arm should therefore be
  *       exact trivially. The full arm should be exact because the round is a bijection.
  */
-__global__ void round_trip_check(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned long long *failed)
+PLATFORM_DEVICE_KERNEL(round_trip_check, embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned long long *failed)
+#if defined(__CUDACC__)
 {
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
 
@@ -1009,6 +1041,7 @@ __global__ void round_trip_check(embed_u64 trials, embed_u64 seed, unsigned roun
         }
     }
 }
+#endif
 
 /**
  * @brief How far the carry-free prediction still describes the real difference.
@@ -1026,8 +1059,10 @@ __global__ void round_trip_check(embed_u64 trials, embed_u64 seed, unsigned roun
  *       and it is exact whenever no carry fires. Agreement starts at one and falls to one half, which is chance for a
  *       bit. Where it reaches one half, the polynomial description stops working, and the polynomial is still true.
  */
-__global__ void carry_free_agreement(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned long long *agreed,
-                                     unsigned long long *counted, int backward, unsigned long long *by_position)
+PLATFORM_DEVICE_KERNEL(carry_free_agreement, embed_u64 trials, embed_u64 seed, unsigned rounds,
+                       unsigned long long *agreed, unsigned long long *counted, int backward,
+                       unsigned long long *by_position)
+#if defined(__CUDACC__)
 {
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
     unsigned long long matched = 0u;
@@ -1106,6 +1141,7 @@ __global__ void carry_free_agreement(embed_u64 trials, embed_u64 seed, unsigned 
     atomicAdd(agreed, matched);
     atomicAdd(counted, compared);
 }
+#endif
 
 /**
  * @brief Turns the counter matrix into the field of per-cell deviations in standard errors.
@@ -1432,14 +1468,15 @@ int program_main(int argc, char **argv)
 
             unsigned long long ones = 0ull;
             (void)platform_device_filled(device_counts, (unsigned char)(0), sizeof(unsigned long long));
-            count_gate<<<256, 256>>>(trials, seed, GATE_AT, GATE_BIT, device_counts);
+            PLATFORM_DEVICE_LAUNCH(count_gate, 256, 256, 0u, trials, seed, GATE_AT, GATE_BIT, device_counts);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(&ones, device_counts, sizeof(unsigned long long));
             const double high = (double)ones;
             const double low = (double)trials - high;
 
             (void)platform_device_filled(device_pair, (unsigned char)(0), 2u * plane * sizeof(unsigned long long));
-            fill_conditional_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, GATE_AT, GATE_BIT, device_pair);
+            PLATFORM_DEVICE_LAUNCH(fill_conditional_row, INPUT_BITS, 256, 0u, trials, seed, at_round, GATE_AT, GATE_BIT,
+                                   device_pair);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(both, device_pair, 2u * plane * sizeof(unsigned long long));
 
@@ -1600,13 +1637,13 @@ int program_main(int argc, char **argv)
             const unsigned long long empty = ~0ull;
 
             (void)platform_device_crossed_into(device_best, &empty, sizeof(unsigned long long));
-            sweep_linear_weight<<<256, 256>>>(at_round, 0u, SINGLES, device_best);
+            PLATFORM_DEVICE_LAUNCH(sweep_linear_weight, 256, 256, 0u, at_round, 0u, SINGLES, device_best);
             (void)platform_device_waited();
             unsigned long long one_best = 0ull;
             (void)platform_device_crossed_out(&one_best, device_best, sizeof(unsigned long long));
 
             (void)platform_device_crossed_into(device_best, &empty, sizeof(unsigned long long));
-            sweep_linear_weight<<<1024, 256>>>(at_round, 1u, PAIRS, device_best);
+            PLATFORM_DEVICE_LAUNCH(sweep_linear_weight, 1024, 256, 0u, at_round, 1u, PAIRS, device_best);
             (void)platform_device_waited();
             unsigned long long two_best = 0ull;
             (void)platform_device_crossed_out(&two_best, device_best, sizeof(unsigned long long));
@@ -1741,7 +1778,7 @@ int program_main(int argc, char **argv)
             embed_u32 *device_reference = nullptr;
             (void)platform_device_room_taken(8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
                                              (void **)&device_reference);
-            make_reference<<<1, 1>>>(at_round, WHERE, device_reference);
+            PLATFORM_DEVICE_LAUNCH(make_reference, 1, 1, 0u, at_round, WHERE, device_reference);
             (void)platform_device_waited();
 
             embed_u32 reference[8];
@@ -1759,8 +1796,8 @@ int program_main(int argc, char **argv)
             }
 
             (void)platform_device_filled(device_tally, (unsigned char)(0), 32u * sizeof(unsigned long long));
-            lock_against_reference<<<256, 256>>>(trials, 242424001ull + (at_round * 1000003ull), at_round, WHERE,
-                                                 device_reference, device_tally);
+            PLATFORM_DEVICE_LAUNCH(lock_against_reference, 256, 256, 0u, trials, 242424001ull + (at_round * 1000003ull),
+                                   at_round, WHERE, device_reference, device_tally);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(tally, device_tally, 32u * sizeof(unsigned long long));
             platform_device_given(device_reference, platform_place_g_program_owner);
@@ -1900,8 +1937,9 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                              (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-                fill_sac_row<<<INPUT_BITS, 256>>>(trials, 616161001ull + ((embed_u64)at_round * 1000003ull), at_round,
-                                                  device_matrix, variants[which].keep);
+                PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
+                                       616161001ull + ((embed_u64)at_round * 1000003ull), at_round, device_matrix,
+                                       variants[which].keep);
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
                                                   (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -2001,8 +2039,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_rotated_row<<<INPUT_BITS, 256>>>(trials, 979797001ull, AT_ROUND, tried[which].a, tried[which].b,
-                                                  tried[which].c, device_matrix);
+            PLATFORM_DEVICE_LAUNCH(fill_rotated_row, INPUT_BITS, 256, 0u, trials, 979797001ull, AT_ROUND,
+                                   tried[which].a, tried[which].b, tried[which].c, device_matrix);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -2336,8 +2374,9 @@ int program_main(int argc, char **argv)
             const unsigned at_round = LOOKS[which];
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 686868001ull + ((embed_u64)at_round * 1000003ull), at_round,
-                                              device_matrix, KEEP_EVERYTHING);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
+                                   686868001ull + ((embed_u64)at_round * 1000003ull), at_round, device_matrix,
+                                   KEEP_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -2560,8 +2599,9 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 575757001ull + ((embed_u64)at_round * 1000003ull), at_round,
-                                              device_matrix, KEEP_EVERYTHING);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
+                                   575757001ull + ((embed_u64)at_round * 1000003ull), at_round, device_matrix,
+                                   KEEP_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -2749,11 +2789,12 @@ int program_main(int argc, char **argv)
                                              (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
                 if (sources[which].random)
                 {
-                    fill_null_row<<<INPUT_BITS, 256>>>(trials, seed, device_matrix, 0u);
+                    PLATFORM_DEVICE_LAUNCH(fill_null_row, INPUT_BITS, 256, 0u, trials, seed, device_matrix, 0u);
                 }
                 else
                 {
-                    fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, sources[which].keep);
+                    PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, seed, at_round, device_matrix,
+                                           sources[which].keep);
                 }
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
@@ -2880,8 +2921,9 @@ int program_main(int argc, char **argv)
             const unsigned slot = at_round - 1u;
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 929292001ull + ((embed_u64)at_round * 1000003ull), at_round,
-                                              device_matrix, KEEP_EVERYTHING);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
+                                   929292001ull + ((embed_u64)at_round * 1000003ull), at_round, device_matrix,
+                                   KEEP_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -3093,11 +3135,13 @@ int program_main(int argc, char **argv)
                 {
                     // A wave of fixed amplitude that walks one residue per round. The fit must return drift 1 and decay
                     // 0. Otherwise the fit is wrong, and the SHA-256 row means nothing.
-                    fill_wave_row<<<INPUT_BITS, 256>>>(trials, seed, device_matrix, 3u, 9u, step % 32u);
+                    PLATFORM_DEVICE_LAUNCH(fill_wave_row, INPUT_BITS, 256, 0u, trials, seed, device_matrix, 3u, 9u,
+                                           step % 32u);
                 }
                 else
                 {
-                    fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, KEEP_EVERYTHING);
+                    PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, seed, at_round, device_matrix,
+                                           KEEP_EVERYTHING);
                 }
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
@@ -3341,8 +3385,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_wave_row<<<INPUT_BITS, 256>>>(trials, 606060001ull + (strength * 7919ull), device_matrix,
-                                               WAVE_FREQUENCY, strength, 0u);
+            PLATFORM_DEVICE_LAUNCH(fill_wave_row, INPUT_BITS, 256, 0u, trials, 606060001ull + (strength * 7919ull),
+                                   device_matrix, WAVE_FREQUENCY, strength, 0u);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -3409,22 +3453,25 @@ int program_main(int argc, char **argv)
             if (which == 0u)
             {
                 label = "harness alone";
-                fill_null_row<<<INPUT_BITS, 256>>>(trials, 424242001ull, device_matrix, 0u);
+                PLATFORM_DEVICE_LAUNCH(fill_null_row, INPUT_BITS, 256, 0u, trials, 424242001ull, device_matrix, 0u);
             }
             else if (which == 1u)
             {
                 label = "harness + wave 2^-11";
-                fill_wave_row<<<INPUT_BITS, 256>>>(trials, 424242001ull, device_matrix, WAVE_FREQUENCY, 10u, 0u);
+                PLATFORM_DEVICE_LAUNCH(fill_wave_row, INPUT_BITS, 256, 0u, trials, 424242001ull, device_matrix,
+                                       WAVE_FREQUENCY, 10u, 0u);
             }
             else if (which == 2u)
             {
                 label = "SHA-256 round 32";
-                fill_sac_row<<<INPUT_BITS, 256>>>(trials, 424242001ull, 32u, device_matrix, KEEP_EVERYTHING);
+                PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 424242001ull, 32u, device_matrix,
+                                       KEEP_EVERYTHING);
             }
             else
             {
                 label = "SHA-256 round 64";
-                fill_sac_row<<<INPUT_BITS, 256>>>(trials, 424242001ull, 64u, device_matrix, KEEP_EVERYTHING);
+                PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 424242001ull, 64u, device_matrix,
+                                       KEEP_EVERYTHING);
             }
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
@@ -3535,7 +3582,7 @@ int program_main(int argc, char **argv)
                 if (source == 0u)
                 {
                     label = "harness alone";
-                    fill_null_row<<<INPUT_BITS, 256>>>(trials, seed, device_matrix, 0u);
+                    PLATFORM_DEVICE_LAUNCH(fill_null_row, INPUT_BITS, 256, 0u, trials, seed, device_matrix, 0u);
                 }
                 else if (source == 1u)
                 {
@@ -3543,12 +3590,14 @@ int program_main(int argc, char **argv)
                     // round can show this wave. It moves one residue per round, and the scan must earn it from the
                     // motion, or not at all.
                     label = "wave 2^-14 walking 1/round";
-                    fill_wave_row<<<INPUT_BITS, 256>>>(trials, seed, device_matrix, WAVE_FREQUENCY, 13u, step % 32u);
+                    PLATFORM_DEVICE_LAUNCH(fill_wave_row, INPUT_BITS, 256, 0u, trials, seed, device_matrix,
+                                           WAVE_FREQUENCY, 13u, step % 32u);
                 }
                 else
                 {
                     label = "SHA-256";
-                    fill_sac_row<<<INPUT_BITS, 256>>>(trials, seed, at_round, device_matrix, KEEP_EVERYTHING);
+                    PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, seed, at_round, device_matrix,
+                                           KEEP_EVERYTHING);
                 }
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
@@ -3867,8 +3916,8 @@ int program_main(int argc, char **argv)
     {
         (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                      (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-        fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull + (rounds * 7919ull), rounds, device_matrix,
-                                          KEEP_EVERYTHING);
+        PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ull + (rounds * 7919ull), rounds,
+                               device_matrix, KEEP_EVERYTHING);
         (void)platform_device_waited();
         (void)platform_device_crossed_out(matrix, device_matrix,
                                           (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -3960,7 +4009,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, at_round, device_matrix, masks[which]);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ull, at_round, device_matrix,
+                                   masks[which]);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -4081,7 +4131,8 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                              (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-                fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, masks[arm]);
+                PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ull, rounds_at[which],
+                                       device_matrix, masks[arm]);
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
                                                   (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -4209,7 +4260,8 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                              (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-                fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, device_matrix, arm_mask[arm]);
+                PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ull, rounds, device_matrix,
+                                       arm_mask[arm]);
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(matrix, device_matrix,
                                                   (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -4383,8 +4435,8 @@ int program_main(int argc, char **argv)
                         (void)platform_device_filled(device_folded, (unsigned char)(0), 8u * sizeof(embed_u32));
 
                         const unsigned blocks = (unsigned)(((1ull << dimension) + 255ull) / 256ull);
-                        fold_cube<<<(blocks > 0u) ? blocks : 1u, 256>>>(device_base, device_positions, dimension,
-                                                                        rounds, arm_mask[arm], device_folded);
+                        PLATFORM_DEVICE_LAUNCH(fold_cube, (blocks > 0u) ? blocks : 1u, 256, 0u, device_base,
+                                               device_positions, dimension, rounds, arm_mask[arm], device_folded);
                         (void)platform_device_waited();
 
                         embed_u32 folded[8];
@@ -4504,7 +4556,8 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_agree, (unsigned char)(0),
                                              (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-                fill_linear_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, arm_mask[arm], device_agree);
+                PLATFORM_DEVICE_LAUNCH(fill_linear_row, INPUT_BITS, 256, 0u, trials, 20260909ull, rounds, arm_mask[arm],
+                                       device_agree);
                 (void)platform_device_waited();
                 (void)platform_device_crossed_out(agree, device_agree,
                                                   (sizeof(agree) / sizeof(agree[0])) * sizeof(unsigned long long));
@@ -4630,7 +4683,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, KEEP_EVERYTHING);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ull, rounds_at[which],
+                                   device_matrix, KEEP_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -4877,7 +4931,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds, device_matrix, KEEP_EVERYTHING);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ull, rounds, device_matrix,
+                                   KEEP_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -5031,7 +5086,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull, rounds_at[which], device_matrix, KEEP_EVERYTHING);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 20260909ull, rounds_at[which],
+                                   device_matrix, KEEP_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -5188,7 +5244,7 @@ int program_main(int argc, char **argv)
             for (unsigned rounds = 1u; rounds <= 24u; rounds += 7u)
             {
                 (void)platform_device_filled(device_failed, (unsigned char)(0), sizeof(unsigned long long));
-                round_trip_check<<<256, 128>>>(4096ull, 20260909ull, rounds, device_failed);
+                PLATFORM_DEVICE_LAUNCH(round_trip_check, 256, 128, 0u, 4096ull, 20260909ull, rounds, device_failed);
                 (void)platform_device_waited();
                 unsigned long long failed = 0u;
                 (void)platform_device_crossed_out(&failed, device_failed, sizeof(failed));
@@ -5261,8 +5317,8 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned long long));
                 (void)platform_device_filled(device_compared, (unsigned char)(0), sizeof(unsigned long long));
-                carry_free_agreement<<<2048, 128>>>(trials, 20260909ull, rounds, device_agreed, device_compared,
-                                                    backward, device_position);
+                PLATFORM_DEVICE_LAUNCH(carry_free_agreement, 2048, 128, 0u, trials, 20260909ull, rounds, device_agreed,
+                                       device_compared, backward, device_position);
                 (void)platform_device_waited();
 
                 unsigned long long agreed = 0u;
@@ -5350,8 +5406,8 @@ int program_main(int argc, char **argv)
             (void)platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned long long));
             (void)platform_device_filled(device_compared, (unsigned char)(0), sizeof(unsigned long long));
             (void)platform_device_filled(device_position, (unsigned char)(0), 32u * sizeof(unsigned long long));
-            carry_free_agreement<<<2048, 128>>>(trials, 20260909ull, halfway[backward], device_agreed, device_compared,
-                                                backward, device_position);
+            PLATFORM_DEVICE_LAUNCH(carry_free_agreement, 2048, 128, 0u, trials, 20260909ull, halfway[backward],
+                                   device_agreed, device_compared, backward, device_position);
             (void)platform_device_waited();
 
             unsigned long long counts[32];
@@ -5451,7 +5507,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_null_row<<<INPUT_BITS, 256>>>(trials, 777000001ull + (draw * 2654435761ull), device_matrix, 0u);
+            PLATFORM_DEVICE_LAUNCH(fill_null_row, INPUT_BITS, 256, 0u, trials, 777000001ull + (draw * 2654435761ull),
+                                   device_matrix, 0u);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -5502,8 +5559,8 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_matrix, (unsigned char)(0),
                                          (size_t)INPUT_BITS * OUTPUT_BITS * sizeof(unsigned long long));
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 313000007ull + (draw * 2654435761ull), SPREAD_AT, device_matrix,
-                                              KEEP_EVERYTHING);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials, 313000007ull + (draw * 2654435761ull),
+                                   SPREAD_AT, device_matrix, KEEP_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));
@@ -5590,8 +5647,9 @@ int program_main(int argc, char **argv)
             // A different stream per depth. One shared seed across depths means the same messages at different round
             // counts, and their excesses correlate. A pool of them, divided by the square root of the count, would
             // inflate the significance of whatever they share.
-            fill_sac_row<<<INPUT_BITS, 256>>>(trials, 20260909ull + (rounds_at[which] * 1000003ull), rounds_at[which],
-                                              device_matrix, KEEP_EVERYTHING);
+            PLATFORM_DEVICE_LAUNCH(fill_sac_row, INPUT_BITS, 256, 0u, trials,
+                                   20260909ull + (rounds_at[which] * 1000003ull), rounds_at[which], device_matrix,
+                                   KEEP_EVERYTHING);
             (void)platform_device_waited();
             (void)platform_device_crossed_out(matrix, device_matrix,
                                               (sizeof(matrix) / sizeof(matrix[0])) * sizeof(unsigned long long));

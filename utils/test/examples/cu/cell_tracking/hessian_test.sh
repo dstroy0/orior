@@ -68,10 +68,8 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 # the test is a job on the device's tessera daemon, built beside it
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${INCLUDES[@]}" -o "$BINARY" \
-    "$TEST/hessian_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$PEAKS/hessian.cu" "$SCAN/drift.cu" \
-    "$SHIFT_CU/shift_agreement.cu" "$SHIFT_CU/shift_agreement_run.cu" \
-    "$DEVICE_POOL_CU/device_pool.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
+exact_types_split_link "$BINARY" "$TEST/hessian_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$PEAKS/hessian.cu" "$SCAN/drift.cu" "$SHIFT_CU/shift_agreement.cu" "$SHIFT_CU/shift_agreement_run.cu" "$DEVICE_POOL_CU/device_pool.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 # BUILD_ONLY=1 builds and stops. The device run can be its own launch
 if [ "${BUILD_ONLY:-}" = "1" ]; then

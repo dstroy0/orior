@@ -90,7 +90,7 @@ qasm_build()
         "$QASM"/qasm_field_{rational,number}.c "$QASM/qasm_dense.c" "$QASM"/qasm_chain_{matrix,apply}.c \
         "$QASM"/qasm_symbolic_{polynomial,function}.c "$QASM"/qasm_lens_{hash,rank}.c || return 1
     OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
-    shared_objects_built cu_words "$QASM_CU/qasm.cu" "$QASM_CU/qasm_program.cu" "$QASM_CU/qasm_run.cu" \
+    exact_types_split_built cu_words "$QASM_CU/qasm.cu" "$QASM_CU/qasm_program.cu" "$QASM_CU/qasm_run.cu" \
         "$QASM_CU"/qasm_self_{program,run}.cu "$CYCLE_CU"/cycle*.cu \
         "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu \
         "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" || return 1
@@ -106,14 +106,13 @@ qasm_build()
     # the client starts the system's daemon through the programs of the platform, which the program links
     shared_objects_built c_words "${PLATFORM_PROGRAMS[@]}" || return 1
     OBJECTS+=("${SHARED_OBJECTS[@]}")
-    shared_objects_built cu_words "$OBSIGNATIO_CU"/obsignatio_{hash,seal}.cu || return 1
+    exact_types_split_built cu_words "$OBSIGNATIO_CU"/obsignatio_{hash,seal}.cu || return 1
     SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
     OBJECTS+=("${SEAL_OBJECTS[@]}")
     DAEMON="$OUT/tessera_daemon$EXECUTABLE"
     rm -f "$DAEMON"
-    nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true "${GENCODE[@]}" "${LONG_PATHS[@]}" -o "$DAEMON" "${DAEMON_OBJECTS[@]}" \
-        "${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DAEMON_LIBRARIES[@]}" \
-        "${EXACT_TYPES_LIBRARIES[@]}"
+    EXACT_TYPES_PROGRAM_FLAGS=()
+    exact_types_split_link "$DAEMON" "${LONG_PATHS[@]}" "${DAEMON_OBJECTS[@]}" "${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DAEMON_LIBRARIES[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$DAEMON" ] || { echo "  build failed: the tessera daemon did not link"; return 1; }
     return 0
 }
@@ -125,8 +124,8 @@ qasm_link()
     local sources=("$@")
     BINARY="$OUT/$name$EXECUTABLE"
     rm -f "$BINARY"
-    nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${INCLUDES[@]}" "${LONG_PATHS[@]}" -o "$BINARY" \
-        "${sources[@]}" "${OBJECTS[@]}"
+    EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
+    exact_types_split_link "$BINARY" "${LONG_PATHS[@]}" "${sources[@]}" "${OBJECTS[@]}"
     [ -f "$BINARY" ] || { echo "  build failed: $name did not link"; return 1; }
     return 0
 }

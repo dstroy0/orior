@@ -46,6 +46,7 @@
  * @note Walks from the top limb down, in the same direction as the host. The first limb that differs
  *       settles the order, and a scaled value holds its information in the high limbs.
  */
+#if defined(__CUDACC__)
 __device__ static int device_magnitude_compare(const unsigned int *left, const unsigned int *right)
 {
     for (int at = (int)ORIOR_EXACT_LIMBS - 1; at >= 0; at--)
@@ -57,6 +58,7 @@ __device__ static int device_magnitude_compare(const unsigned int *left, const u
     }
     return 0;
 }
+#endif
 
 /**
  * @brief Orders two integers on the device, sign included.
@@ -65,6 +67,7 @@ __device__ static int device_magnitude_compare(const unsigned int *left, const u
  * @param[in] right Second integer [BORROWS].
  * @return          -1, 1 or 0, matching orior_exact_compare on the host.
  */
+#if defined(__CUDACC__)
 __device__ static int device_compare(const OriorExactInteger *left, const OriorExactInteger *right)
 {
     if (left->sign != right->sign)
@@ -79,6 +82,7 @@ __device__ static int device_compare(const OriorExactInteger *left, const OriorE
     }
     return order;
 }
+#endif
 
 /**
  * @brief Whether a magnitude is entirely zero, on the device.
@@ -86,6 +90,7 @@ __device__ static int device_compare(const OriorExactInteger *left, const OriorE
  * @param[in] value Magnitude [BORROWS].
  * @return          1 where every limb is zero, 0 otherwise.
  */
+#if defined(__CUDACC__)
 __device__ static int device_magnitude_is_zero(const unsigned int *value)
 {
     for (unsigned int at = 0u; at < ORIOR_EXACT_LIMBS; at++)
@@ -97,6 +102,7 @@ __device__ static int device_magnitude_is_zero(const unsigned int *value)
     }
     return 1;
 }
+#endif
 
 /**
  * @brief Adds two magnitudes on the device.
@@ -106,6 +112,7 @@ __device__ static int device_magnitude_is_zero(const unsigned int *value)
  * @param[out] result Sum [BORROWS].
  * @return            1 where a carry ran off the top limb, 0 otherwise.
  */
+#if defined(__CUDACC__)
 __device__ static int device_magnitude_add(const unsigned int *left, const unsigned int *right, unsigned int *result)
 {
     unsigned long long carry = 0ULL;
@@ -118,6 +125,7 @@ __device__ static int device_magnitude_add(const unsigned int *left, const unsig
     }
     return (carry != 0ULL) ? 1 : 0;
 }
+#endif
 
 /**
  * @brief Subtracts the smaller magnitude from the larger, which the caller has already ordered.
@@ -126,6 +134,7 @@ __device__ static int device_magnitude_add(const unsigned int *left, const unsig
  * @param[in]  right  Magnitude to subtract [BORROWS].
  * @param[out] result Difference [BORROWS].
  */
+#if defined(__CUDACC__)
 __device__ static void device_magnitude_subtract(const unsigned int *left, const unsigned int *right,
                                                  unsigned int *result)
 {
@@ -140,6 +149,7 @@ __device__ static void device_magnitude_subtract(const unsigned int *left, const
         borrow = (total < (1ULL << 32)) ? 1ULL : 0ULL;
     }
 }
+#endif
 
 /**
  * @brief Adds two integers on the device, sign included.
@@ -149,6 +159,7 @@ __device__ static void device_magnitude_subtract(const unsigned int *left, const
  * @param[out] result Sum [BORROWS].
  * @return            1 where the sum fits the fixed width, 0 where it does not.
  */
+#if defined(__CUDACC__)
 __device__ static int device_add(const OriorExactInteger *left, const OriorExactInteger *right,
                                  OriorExactInteger *result)
 {
@@ -195,6 +206,7 @@ __device__ static int device_add(const OriorExactInteger *left, const OriorExact
     }
     return 1;
 }
+#endif
 
 /**
  * @brief One thread per position: displace it by the lag and look for where it landed.
@@ -215,9 +227,9 @@ __device__ static int device_add(const OriorExactInteger *left, const OriorExact
  * @note The device reserves local memory for each thread that it can keep resident. On an RTX 3070 that
  *       is 1536 threads on each of 46 SMs, 8.6 GiB, more than the 8 GiB of the card.
  */
-__global__ static void agreement_kernel(const OriorExactInteger *positions, const unsigned long long *values,
-                                        size_t count, const OriorExactInteger *lag, OriorExactInteger *displaced,
-                                        unsigned int *agreed)
+PLATFORM_DEVICE_KERNEL(agreement_kernel, const OriorExactInteger *positions, const unsigned long long *values,
+                       size_t count, const OriorExactInteger *lag, OriorExactInteger *displaced, unsigned int *agreed)
+#if defined(__CUDACC__)
 {
     const size_t at = (size_t)blockIdx.x * (size_t)blockDim.x + (size_t)threadIdx.x;
     if (at >= count)
@@ -262,6 +274,7 @@ __global__ static void agreement_kernel(const OriorExactInteger *positions, cons
         atomicAdd(agreed, 1u);
     }
 }
+#endif
 
 extern "C" int orior_exact_cuda_available(void)
 {
@@ -338,8 +351,8 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
 
     {
         const unsigned int blocks = (unsigned int)((count + (size_t)ORIOR_GPU_BLOCK - 1u) / (size_t)ORIOR_GPU_BLOCK);
-        agreement_kernel<<<blocks, ORIOR_GPU_BLOCK>>>(device_positions, device_values, count, device_lag,
-                                                      device_displaced, device_agreed);
+        PLATFORM_DEVICE_LAUNCH(agreement_kernel, blocks, ORIOR_GPU_BLOCK, 0u, device_positions, device_values, count,
+                               device_lag, device_displaced, device_agreed);
         if ((!platform_device_waited()) || (!platform_device_waited()))
         {
             goto done;

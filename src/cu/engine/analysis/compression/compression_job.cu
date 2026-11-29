@@ -31,11 +31,14 @@ struct CompressionEncodeJob
 
 // The scratch of the encode, which its first thread takes on the device and gives back at the end. It holds the natural
 // numbers of the values, the bits of each chunk, and the total of each run of the scan
+#if defined(__CUDACC__)
 static __device__ unsigned int *s_compression_naturals;
 static __device__ unsigned long long *s_compression_bits;
 static __device__ unsigned long long *s_compression_totals;
+#endif
 
 // The first thread gives back the scratch of the encode, the newest cell first
+#if defined(__CUDACC__)
 static __device__ void compression_job_scratch_given(void)
 {
     platform_device_cell_released(s_compression_totals, platform_place_g_engine_owner);
@@ -45,12 +48,14 @@ static __device__ void compression_job_scratch_given(void)
     s_compression_bits = NULL;
     s_compression_naturals = NULL;
 }
+#endif
 
 // The encode. The first thread takes the cell of the offsets and the scratch. The grid zigzags the values and measures
 // each chunk. Each thread then scans one run of the chunks, and the first thread scans the totals of the runs. It takes
 // the stream at the bits of the scan. Each run adds its base, and the grid writes the stream.
 //
 // Each step reads what the step before it wrote, after a sync of the grid
+#if defined(__CUDACC__)
 __device__ int compression_encode_staged(const void *job_record, const PlatformDeviceGrid &grid)
 {
     // Explicit cast reads the record of the stage as the encode that crossed into it
@@ -144,12 +149,15 @@ __device__ int compression_encode_staged(const void *job_record, const PlatformD
     }
     return 1;
 }
+#endif
 
-__global__ void PLATFORM_DEVICE_JOB(COMPRESSION_THREADS) compression_encode_job_kernel(const void *job)
+PLATFORM_DEVICE_JOB_KERNEL(COMPRESSION_THREADS, compression_encode_job_kernel, const void *job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)compression_encode_staged(job, grid);
 }
+#endif
 
 int compression_encode_stage_crossed(const CompressionEncodeJobRequest *request, int *device_coefficients,
                                      TesseraJobCells *cells, CompressionStage *stage)
@@ -238,8 +246,8 @@ extern "C" long compression_encode_job(const CompressionEncodeJobRequest *reques
     ok = ok &&
          COMPRESSION_CHECK(platform_device_job_ran(COMPRESSION_THREADS,
                                                    [&](unsigned int blocks) {
-                                                       compression_encode_job_kernel<<<blocks, COMPRESSION_THREADS>>>(
-                                                           job_cell);
+                                                       PLATFORM_DEVICE_LAUNCH(compression_encode_job_kernel, blocks,
+                                                                              COMPRESSION_THREADS, 0u, job_cell);
                                                    }),
                            request, request->error, ENGINE_ERROR_RESOURCE) &&
          compression_encode_stage_agreed(request, &stage, &cells);
@@ -259,6 +267,7 @@ struct CompressionDecodeJob
 };
 
 // The decode: one step, each chunk read from its offset, then a sync of the grid
+#if defined(__CUDACC__)
 __device__ int compression_decode_staged(const void *job_record, const PlatformDeviceGrid &grid)
 {
     // Explicit cast reads the record of the stage as the decode that crossed into it
@@ -268,12 +277,15 @@ __device__ int compression_decode_staged(const void *job_record, const PlatformD
     grid.sync();
     return 1;
 }
+#endif
 
-__global__ void PLATFORM_DEVICE_JOB(COMPRESSION_THREADS) compression_decode_job_kernel(const void *job)
+PLATFORM_DEVICE_JOB_KERNEL(COMPRESSION_THREADS, compression_decode_job_kernel, const void *job)
+#if defined(__CUDACC__)
 {
     const PlatformDeviceGrid grid = platform_device_this_grid();
     (void)compression_decode_staged(job, grid);
 }
+#endif
 
 int compression_decode_stage_crossed(const CompressionDecodeJobRequest *request, int *device_coefficients,
                                      TesseraJobCells *cells, CompressionStage *stage)
@@ -353,8 +365,8 @@ extern "C" long compression_decode_job(const CompressionDecodeJobRequest *reques
     ok = ok &&
          COMPRESSION_CHECK(platform_device_job_ran(COMPRESSION_THREADS,
                                                    [&](unsigned int blocks) {
-                                                       compression_decode_job_kernel<<<blocks, COMPRESSION_THREADS>>>(
-                                                           job_cell);
+                                                       PLATFORM_DEVICE_LAUNCH(compression_decode_job_kernel, blocks,
+                                                                              COMPRESSION_THREADS, 0u, job_cell);
                                                    }),
                            request, request->error, ENGINE_ERROR_RESOURCE) &&
          compression_decode_stage_agreed(request, &stage);

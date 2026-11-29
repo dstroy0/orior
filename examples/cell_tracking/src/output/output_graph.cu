@@ -8,6 +8,7 @@
 #include "scan.h"
 #include "sort.h"
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -818,7 +819,9 @@ static int output_sample_read(const OutputRequest *request, const char *sample, 
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = sizeof(*results), .val = 0);
     // a sample's name is a field of both files, which neither separator nor line break may cut
-    if (strpbrk(sample, ",\"\t\r\n") != NULL)
+    if (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = sample, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                   .other = ",\"\t\r\n") !=
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sample, .cap = PLATFORM_TEXT_TO_TERMINATOR))
     {
         fprintf(stderr, "  output: %s: its name contains a comma, a quote, a tab or a line break\n", sample);
         return 0;

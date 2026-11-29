@@ -10,7 +10,10 @@
 #include "cycle_record_operate.h"
 
 // DIVIDES is 1 for a program that holds a division operation. Only such a program carries the division scratch
-template <unsigned int WIDE, unsigned int DIVIDES> __global__ static void cycle_record_kernel(CycleRecordLaunch launch)
+#if defined(__CUDACC__)
+// the lanes of one launch of a record program at a width of WIDE limbs, which the kernels of cycle_record_launch.cu
+// run
+template <unsigned int WIDE, unsigned int DIVIDES> static __device__ void cycle_record_lanes(CycleRecordLaunch launch)
 {
     unsigned int file[WIDE];
     unsigned int scratch[(DIVIDES != 0u) ? CODEGEN_RECORD_SCRATCH(WIDE) : 1u];
@@ -92,6 +95,7 @@ template <unsigned int WIDE, unsigned int DIVIDES> __global__ static void cycle_
         }
     }
 }
+#endif
 
 unsigned long long cycle_block_seal(const EngineProgramBlock *block);
 

@@ -431,6 +431,10 @@ void *platform_library_symbol(void *library, const char *name);
 // a loaded library given back to the system
 void platform_library_closed(void *library);
 
+// The path of the module that holds the platform into `path`, which holds `room` bytes. That is the program, or the
+// library that the build links the platform into. Its length, or 0 where the system gives none or the room is short
+size_t platform_module_path(char *path, size_t room);
+
 // The program `arguments[0]` run with the arguments after it, up to the NULL that ends them. Its output and its errors
 // go to the file at `log`, which the call makes or replaces. The answer is its exit code, or -1 where it did not start
 long platform_program_run(const char *const *arguments, const char *log);

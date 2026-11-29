@@ -4,6 +4,7 @@
 #ifndef QASM_DEVICE_INTERNAL_H
 #define QASM_DEVICE_INTERNAL_H
 
+#include "../../../includes/platform/platform_device.h"
 #include "qasm.h"
 
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
@@ -112,11 +113,12 @@ QASM_BOTH int qasm_repack_lane(const unsigned int *out, unsigned int out_limbs, 
     return fits;
 }
 
-__global__ void qasm_index_kernel(QasmGate gate, unsigned long long count, unsigned int members, unsigned int *index);
+PLATFORM_DEVICE_KERNEL(qasm_index_kernel, QasmGate gate, unsigned long long count, unsigned int members,
+                       unsigned int *index);
 
-__global__ void qasm_repack_kernel(const unsigned int *out, unsigned int out_limbs, unsigned int offset0,
-                                   unsigned int bits0, unsigned int offset1, unsigned int bits1,
-                                   unsigned long long count, long long *state, unsigned int *overflow);
+PLATFORM_DEVICE_KERNEL(qasm_repack_kernel, const unsigned int *out, unsigned int out_limbs, unsigned int offset0,
+                       unsigned int bits0, unsigned int offset1, unsigned int bits1, unsigned long long count,
+                       long long *state, unsigned int *overflow);
 
 unsigned int qasm_blocks(unsigned long long count);
 

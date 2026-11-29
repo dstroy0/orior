@@ -9,6 +9,7 @@ static const char *const NOISE_RANGE_NAMES[NOISE_NEIGHBOR_RADII] = {"z", "y", "x
 
 static const unsigned int NOISE_NEIGHBORS_DISPLAYED_BINS[NOISE_NEIGHBORS_DISPLAYED] = {3u, 5u, 9u, 13u, 25u};
 
+#if defined(__CUDACC__)
 __device__ static void noise_neighbors_flush(unsigned long long *cells, unsigned int radius, unsigned int level_bin,
                                              unsigned long long run[NOISE_NEIGHBORS_SUMS])
 {
@@ -22,13 +23,15 @@ __device__ static void noise_neighbors_flush(unsigned long long *cells, unsigned
         run[sum] = 0ULL;
     }
 }
+#endif
 
 // One thread for each voxel. At each radius whose voxel is inside the view, the kernel multiplies the difference of
 // every frame pair by that of that voxel. It keeps the sign of the product by a sum of the raised and lowered products
 // apart.
-__global__ static void noise_neighbors_kernel(const unsigned short *lanes, unsigned long long frames,
-                                              unsigned long long depth, unsigned long long height,
-                                              unsigned long long width, unsigned long long *sums)
+PLATFORM_DEVICE_KERNEL(noise_neighbors_kernel, const unsigned short *lanes, unsigned long long frames,
+                       unsigned long long depth, unsigned long long height, unsigned long long width,
+                       unsigned long long *sums)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long cells[NOISE_NEIGHBORS_CELLS];
     for (unsigned int entry = threadIdx.x; entry < NOISE_NEIGHBORS_CELLS; entry += blockDim.x)
@@ -94,6 +97,7 @@ __global__ static void noise_neighbors_kernel(const unsigned short *lanes, unsig
         }
     }
 }
+#endif
 
 long noise_neighbors_sample(const unsigned short *volume, const unsigned long long extent[4],
                             unsigned long long sums[NOISE_NEIGHBORS_CELLS], EngineError *error)
@@ -118,8 +122,8 @@ long noise_neighbors_sample(const unsigned short *volume, const unsigned long lo
     {
         const unsigned long long needed = (voxels + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
-        noise_neighbors_kernel<<<blocks, NOISE_DETECTOR_THREADS>>>(device_lanes, frames, extent[1], extent[2],
-                                                                   extent[3], device_sums);
+        PLATFORM_DEVICE_LAUNCH(noise_neighbors_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, frames,
+                               extent[1], extent[2], extent[3], device_sums);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, sum_bytes), sums, error,
                                   ENGINE_ERROR_RESOURCE);

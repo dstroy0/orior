@@ -47,29 +47,39 @@
 static const uint32_t s_round_constant[64] = {MINER_ROUND_CONSTANTS};
 
 /** @brief The same constants on the device, from the same list at compile time. */
+#if defined(__CUDACC__)
 __constant__ uint32_t d_round_constant[64] = {MINER_ROUND_CONSTANTS};
+#endif
 
 /** @brief The standard's initial chaining value. */
+#if defined(__CUDACC__)
 __constant__ uint32_t d_initial_state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
                                             0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+#endif
 
 /** @brief Rotates right, which the device does in one instruction. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ uint32_t rotate_right(uint32_t value, uint32_t distance)
 {
     return __funnelshift_r(value, value, distance);
 }
+#endif
 
 /** @brief The message schedule's low spreading function. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ uint32_t spread_low(uint32_t value)
 {
     return rotate_right(value, 7u) ^ rotate_right(value, 18u) ^ (value >> 3u);
 }
+#endif
 
 /** @brief The message schedule's high spreading function. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ uint32_t spread_high(uint32_t value)
 {
     return rotate_right(value, 17u) ^ rotate_right(value, 19u) ^ (value >> 10u);
 }
+#endif
 
 /** @brief One round of the compression function. */
 #define DEVICE_ROUND(state_a_, state_b_, state_c_, state_d_, state_e_, state_f_, state_g_, state_h_, round_,           \
@@ -110,6 +120,7 @@ __device__ __forceinline__ uint32_t spread_high(uint32_t value)
  * @param[in,out] state    Eight chaining words, advanced in place [BORROWS].
  * @param[in,out] schedule Sixteen message words on entry, expanded to sixty-four here [BORROWS].
  */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedule)
 {
 #pragma unroll
@@ -143,6 +154,7 @@ __device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedu
     state[6] += state_g;
     state[7] += state_h;
 }
+#endif
 
 /**
  * @brief The golden-spiral step through the nonce space: 2^32 divided by the golden ratio, floored.
@@ -164,10 +176,11 @@ __device__ __forceinline__ void compress_block(uint32_t *state, uint32_t *schedu
  * @param[out]    found_nonces Where winners land, as nonces and not as positions [BORROWS].
  * @param[in]     found_limit  How many winners the buffer holds.
  */
+#if defined(__CUDACC__)
 template <bool Salted>
-__global__ void scan_nonces(CudaScanParameters parameters, uint32_t nonce_base, uint32_t nonce_count, uint32_t salt,
-                            uint32_t *found_count, uint32_t *found_nonces, uint32_t found_limit,
-                            unsigned long long *anchor_survivors)
+static __device__ void scan_nonces(CudaScanParameters parameters, uint32_t nonce_base, uint32_t nonce_count,
+                                   uint32_t salt, uint32_t *found_count, uint32_t *found_nonces, uint32_t found_limit,
+                                   unsigned long long *anchor_survivors)
 {
     const uint32_t index = (blockIdx.x * blockDim.x) + threadIdx.x;
 
@@ -341,6 +354,28 @@ __global__ void scan_nonces(CudaScanParameters parameters, uint32_t nonce_base, 
         found_nonces[slot] = nonce;
     }
 }
+#endif
+
+// the scan with the salt and the scan with none
+PLATFORM_DEVICE_KERNEL(scan_nonces_salted_kernel, CudaScanParameters parameters, uint32_t nonce_base,
+                       uint32_t nonce_count, uint32_t salt, uint32_t *found_count, uint32_t *found_nonces,
+                       uint32_t found_limit, unsigned long long *anchor_survivors)
+#if defined(__CUDACC__)
+{
+    scan_nonces<true>(parameters, nonce_base, nonce_count, salt, found_count, found_nonces, found_limit,
+                      anchor_survivors);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(scan_nonces_plain_kernel, CudaScanParameters parameters, uint32_t nonce_base,
+                       uint32_t nonce_count, uint32_t salt, uint32_t *found_count, uint32_t *found_nonces,
+                       uint32_t found_limit, unsigned long long *anchor_survivors)
+#if defined(__CUDACC__)
+{
+    scan_nonces<false>(parameters, nonce_base, nonce_count, salt, found_count, found_nonces, found_limit,
+                       anchor_survivors);
+}
+#endif
 
 /** @brief Warps per survey block. Each keeps its own counter row. Thus the block needs no atomic inside. */
 #define SURVEY_WARPS 8u
@@ -355,6 +390,7 @@ __global__ void scan_nonces(CudaScanParameters parameters, uint32_t nonce_base, 
  * @param[in]  nonce      The nonce to hash.
  * @param[out] ordered    Eight words, most significant first [BORROWS].
  */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void digest_for_nonce(const CudaScanParameters &parameters, uint32_t nonce,
                                                  uint32_t *ordered)
 {
@@ -402,6 +438,7 @@ __device__ __forceinline__ void digest_for_nonce(const CudaScanParameters &param
         ordered[rank] = __byte_perm(state[7 - rank], 0u, 0x0123u);
     }
 }
+#endif
 
 /**
  * @brief Scans a nonce range with none of the savings, one nonce per thread. The raw search.
@@ -421,9 +458,10 @@ __device__ __forceinline__ void digest_for_nonce(const CudaScanParameters &param
  *       anything early. scan_nonces must return exactly the winners that this returns. The bench
  *       checks both against the same published blocks before it times either.
  */
-__global__ void scan_nonces_raw(CudaScanParameters parameters, uint32_t nonce_base, uint32_t nonce_count,
-                                uint32_t *found_count, uint32_t *found_nonces, uint32_t found_limit,
-                                unsigned long long *anchor_survivors)
+PLATFORM_DEVICE_KERNEL(scan_nonces_raw, CudaScanParameters parameters, uint32_t nonce_base, uint32_t nonce_count,
+                       uint32_t *found_count, uint32_t *found_nonces, uint32_t found_limit,
+                       unsigned long long *anchor_survivors)
+#if defined(__CUDACC__)
 {
     (void)anchor_survivors;
     const uint32_t index = (blockIdx.x * blockDim.x) + threadIdx.x;
@@ -456,6 +494,7 @@ __global__ void scan_nonces_raw(CudaScanParameters parameters, uint32_t nonce_ba
         found_nonces[slot] = nonce;
     }
 }
+#endif
 
 /**
  * @brief Surveys a nonce range, and counts every digest bit without early exit.
@@ -469,8 +508,9 @@ __global__ void scan_nonces_raw(CudaScanParameters parameters, uint32_t nonce_ba
  *       all 32 lanes at once. A digest costs eight ballots per thread, and not 256 atomic adds.
  *       Each warp owns a counter row. Thus nothing inside the block contends.
  */
-__global__ void survey_nonces(CudaScanParameters parameters, uint32_t nonce_base, uint32_t nonce_count,
-                              unsigned long long *bit_counts, unsigned long long *zero_counts)
+PLATFORM_DEVICE_KERNEL(survey_nonces, CudaScanParameters parameters, uint32_t nonce_base, uint32_t nonce_count,
+                       unsigned long long *bit_counts, unsigned long long *zero_counts)
+#if defined(__CUDACC__)
 {
     __shared__ uint32_t warp_bits[SURVEY_WARPS][256];
     __shared__ uint32_t warp_zeros[SURVEY_WARPS][33];
@@ -582,6 +622,7 @@ __global__ void survey_nonces(CudaScanParameters parameters, uint32_t nonce_base
         }
     }
 }
+#endif
 
 /**
  * @brief Salts a nonce and measures which output bits respond: the keyhole scan.
@@ -595,8 +636,9 @@ __global__ void survey_nonces(CudaScanParameters parameters, uint32_t nonce_base
  * @note A keyhole is an output position whose difference bit is not a fair coin under a fixed input
  *       salt. This counts exactly that, for one salt, over a whole range.
  */
-__global__ void keyhole_scan(CudaScanParameters parameters, uint32_t nonce_base, uint32_t nonce_count, uint32_t salt,
-                             unsigned long long *bit_counts)
+PLATFORM_DEVICE_KERNEL(keyhole_scan, CudaScanParameters parameters, uint32_t nonce_base, uint32_t nonce_count,
+                       uint32_t salt, unsigned long long *bit_counts)
+#if defined(__CUDACC__)
 {
     __shared__ uint32_t warp_bits[SURVEY_WARPS][256];
 
@@ -671,6 +713,7 @@ __global__ void keyhole_scan(CudaScanParameters parameters, uint32_t nonce_base,
         }
     }
 }
+#endif
 
 // -------------------------------------------------------------------------------------------
 // Host side
@@ -864,23 +907,23 @@ static int scan_range(CudaMinerContext *context, const CudaScanParameters *param
     CudaScanParameters launched = *parameters;
     if (raw != 0)
     {
-        scan_nonces_raw<<<blocks, threads_per_block>>>(launched, nonce_base, nonce_count, context->found_count,
-                                                       context->found_nonces, context->found_limit,
-                                                       context->anchor_survivors);
+        PLATFORM_DEVICE_LAUNCH(scan_nonces_raw, blocks, threads_per_block, 0u, launched, nonce_base, nonce_count,
+                               context->found_count, context->found_nonces, context->found_limit,
+                               context->anchor_survivors);
     }
     else if (salted != 0)
     {
         fill_shared_front(&launched);
-        scan_nonces<true><<<blocks, threads_per_block>>>(launched, nonce_base, nonce_count, salt, context->found_count,
-                                                         context->found_nonces, context->found_limit,
-                                                         context->anchor_survivors);
+        PLATFORM_DEVICE_LAUNCH(scan_nonces_salted_kernel, blocks, threads_per_block, 0u, launched, nonce_base,
+                               nonce_count, salt, context->found_count, context->found_nonces, context->found_limit,
+                               context->anchor_survivors);
     }
     else
     {
         fill_shared_front(&launched);
-        scan_nonces<false><<<blocks, threads_per_block>>>(launched, nonce_base, nonce_count, 0u, context->found_count,
-                                                          context->found_nonces, context->found_limit,
-                                                          context->anchor_survivors);
+        PLATFORM_DEVICE_LAUNCH(scan_nonces_plain_kernel, blocks, threads_per_block, 0u, launched, nonce_base,
+                               nonce_count, 0u, context->found_count, context->found_nonces, context->found_limit,
+                               context->anchor_survivors);
     }
 
     uint32_t host_count = 0u;
@@ -1042,7 +1085,8 @@ int cuda_miner_survey(CudaMinerContext *context, const CudaScanParameters *param
             (void)platform_device_room_taken(33u * sizeof(unsigned long long), platform_place_g_program_owner, 1,
                                              (void **)&device_zeros);
             (void)platform_device_filled(device_zeros, (unsigned char)(0), 33u * sizeof(unsigned long long));
-            survey_nonces<<<blocks, SURVEY_THREADS>>>(*parameters, nonce_base, nonce_count, device_bits, device_zeros);
+            PLATFORM_DEVICE_LAUNCH(survey_nonces, blocks, SURVEY_THREADS, 0u, *parameters, nonce_base, nonce_count,
+                                   device_bits, device_zeros);
             (void)platform_device_crossed_out(zero_counts, device_zeros, 33u * sizeof(unsigned long long));
             // This lambda frees device_zeros. Thus it must wait for its own work first.
             (void)platform_device_waited();
@@ -1075,7 +1119,8 @@ int cuda_miner_keyhole(CudaMinerContext *context, const CudaScanParameters *para
 
     const unsigned blocks = survey_block_count();
     return accumulate_counters(256u, difference_one_count, [&](unsigned long long *device_bits) {
-        keyhole_scan<<<blocks, SURVEY_THREADS>>>(*parameters, nonce_base, nonce_count, salt, device_bits);
+        PLATFORM_DEVICE_LAUNCH(keyhole_scan, blocks, SURVEY_THREADS, 0u, *parameters, nonce_base, nonce_count, salt,
+                               device_bits);
     });
 }
 

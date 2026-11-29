@@ -596,6 +596,21 @@ void platform_library_closed(void *library)
     (void)FreeLibrary((HMODULE)library);
 }
 
+size_t platform_module_path(char *path, size_t room)
+{
+    HMODULE module = NULL;
+    // the address of this function names the module that holds it, and the count of its loads stays as it is
+    if ((room == 0u) ||
+        !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (LPCSTR)(void *)&platform_module_path, &module))
+    {
+        return 0u;
+    }
+    // Explicit casts take the room, below 2^31, as the count of the system, and its answer back as a size
+    const DWORD length = GetModuleFileNameA(module, path, (DWORD)room);
+    return ((length != 0u) && ((size_t)length < room)) ? (size_t)length : 0u;
+}
+
 long platform_program_run(const char *const *arguments, const char *log)
 {
     return platform_program_run_in(arguments, NULL, log, NULL, 0);

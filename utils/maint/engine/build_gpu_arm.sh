@@ -95,13 +95,8 @@ EXACT_TYPES_EXTRA=(-DORIOR_EXACT_HAVE_CUDA=1 "${WIDTH_WORDS[@]}")
 exact_types_device_platform_link || exit 1
 exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" "$ROOT/includes/exact_types/integers/arm.c" \
     "$ROOT/utils/bench/bench_exact_arms.c" || exit 1
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" \
-    "${EXACT_TYPES_FLAGS[@]}" \
-    -DORIOR_EXACT_HAVE_CUDA=1 "${WIDTH_WORDS[@]}" \
-    -o "$OUT/bench_exact_gpu.exe" \
-    "$ROOT/includes/exact_types/integers/arm.cu" \
-    "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}" \
-    2>&1 | grep -viE "^\s*$|Copyright|Microsoft \(R\)|exact_integer\.c$|arm\.c$|bench_exact_arms\.c$|arm_cuda\.cu$" | head -20
+EXACT_TYPES_PROGRAM_FLAGS=("${EXACT_TYPES_FLAGS[@]}" -DORIOR_EXACT_HAVE_CUDA=1)
+exact_types_split_link "$OUT/bench_exact_gpu.exe" "${WIDTH_WORDS[@]}" "$ROOT/includes/exact_types/integers/arm.cu" "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}" 2>&1 | grep -viE "^\s*$|Copyright|Microsoft \(R\)|exact_integer\.c$|arm\.c$|bench_exact_arms\.c$|arm_cuda\.cu$" | head -20
 NVCC_STATUS=${PIPESTATUS[0]}
 
 # Both conditions, as each one alone passes a build that failed. A status of zero with no file is

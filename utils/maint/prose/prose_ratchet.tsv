@@ -63,7 +63,6 @@ examples/00_blob_viz_tools/build_sphere_view.py	24
 examples/00_blob_viz_tools/build_spiral_view.py	11
 examples/00_blob_viz_tools/build_step_view.py	4
 examples/00_blob_viz_tools/build_survey_view.py	14
-examples/00_blob_viz_tools/build_tool.sh	1
 examples/00_blob_viz_tools/build_voxel_view.py	3
 examples/00_blob_viz_tools/chain_kat.py	24
 examples/00_blob_viz_tools/conserved.py	20

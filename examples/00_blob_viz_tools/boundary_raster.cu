@@ -66,6 +66,14 @@
 #define DEGREE_CEILING 10
 #define COEFFICIENT_COUNT ((DEGREE_CEILING + 1) * (DEGREE_CEILING + 1))
 
+// a point or a direction in the space of the scene, which the host and the device both read
+typedef struct
+{
+    float x;
+    float y;
+    float z;
+} RasterVector;
+
 #define IMAGE_WIDTH 1024
 #define IMAGE_HEIGHT 1024
 
@@ -115,7 +123,7 @@
  * structure goes wrong. Same recurrence, same normalization and same order of operations as
  * sphere_field.legendre_column, because the grader compares them.
  */
-__host__ __device__ static void legendre_column(int order, float x, float *out)
+EMBED_HOST_DEVICE static void legendre_column(int order, float x, float *out)
 {
     for (int slot = 0; slot <= DEGREE_CEILING; slot++)
     {
@@ -160,8 +168,8 @@ __host__ __device__ static void legendre_column(int order, float x, float *out)
  * phi) at the -order position. A derivative swaps the two, and multiplies by the order. No second recurrence, and no
  * step size.
  */
-__host__ __device__ static float field_at(float colatitude, float longitude, const float *coefficients,
-                                          const float *gain, float *by_longitude)
+EMBED_HOST_DEVICE static float field_at(float colatitude, float longitude, const float *coefficients, const float *gain,
+                                        float *by_longitude)
 {
     float column[DEGREE_CEILING + 1];
     const float x = cosf(colatitude);
@@ -218,7 +226,7 @@ __host__ __device__ static float field_at(float colatitude, float longitude, con
  * The sphere is analytic. The silhouette is therefore exact at every distance, and no tessellation shows. That removes
  * a whole class of artifact by construction, and not by refinement.
  */
-__host__ __device__ static float sphere_hit(const float3 from, const float3 direction)
+EMBED_HOST_DEVICE static float sphere_hit(const RasterVector from, const RasterVector direction)
 {
     const float middle = -(from.x * direction.x + from.y * direction.y + from.z * direction.z);
     const float square = from.x * from.x + from.y * from.y + from.z * from.z - BOUNDARY_RADIUS * BOUNDARY_RADIUS;
@@ -235,14 +243,14 @@ __host__ __device__ static float sphere_hit(const float3 from, const float3 dire
 /**
  * @brief The ray through one pixel, for a camera on positive z that looks at the origin.
  */
-__host__ __device__ static float3 ray_through(float across, float down)
+EMBED_HOST_DEVICE static RasterVector ray_through(float across, float down)
 {
     const float aspect = (float)IMAGE_WIDTH / (float)IMAGE_HEIGHT;
     const float reach = tanf(0.5f * VERTICAL_FIELD_OF_VIEW);
     const float sideways = (2.0f * across / (float)IMAGE_WIDTH - 1.0f) * reach * aspect;
     const float upward = (1.0f - 2.0f * down / (float)IMAGE_HEIGHT) * reach;
 
-    float3 out;
+    RasterVector out;
     out.x = sideways;
     out.y = upward;
     out.z = -1.0f;
@@ -257,14 +265,14 @@ __host__ __device__ static float3 ray_through(float across, float down)
  * @brief The direction on the boundary a pixel's ray lands on, or a miss.
  * @return True on a hit, with colatitude and longitude written.
  */
-__host__ __device__ static bool direction_for(float across, float down, float *colatitude, float *longitude)
+EMBED_HOST_DEVICE static bool direction_for(float across, float down, float *colatitude, float *longitude)
 {
-    float3 from;
+    RasterVector from;
     from.x = 0.0f;
     from.y = 0.0f;
     from.z = OBSERVER_DISTANCE;
 
-    const float3 direction = ray_through(across, down);
+    const RasterVector direction = ray_through(across, down);
     const float reach = sphere_hit(from, direction);
     if (reach < 0.0f)
     {
@@ -289,8 +297,9 @@ __host__ __device__ static bool direction_for(float across, float down, float *c
  * @param coefficients The reading.
  * @param base_gain    Depth, conduction and ceiling. The pixel's own prefilter folds in here.
  */
-__global__ static void draw(unsigned char *image, float *sampled, float *directions, const float *coefficients,
-                            const float *base_gain)
+PLATFORM_DEVICE_KERNEL(draw, unsigned char *image, float *sampled, float *directions, const float *coefficients,
+                       const float *base_gain)
+#if defined(__CUDACC__)
 {
     const int across = blockIdx.x * blockDim.x + threadIdx.x;
     const int down = blockIdx.y * blockDim.y + threadIdx.y;
@@ -410,6 +419,7 @@ __global__ static void draw(unsigned char *image, float *sampled, float *directi
     image[at * 3 + 1] = (unsigned char)(255.0f * fminf(1.0f, green));
     image[at * 3 + 2] = (unsigned char)(255.0f * fminf(1.0f, blue));
 }
+#endif
 
 /**
  * @brief The reading of golden-placed interior sources, carried outward through the kernel.
@@ -512,17 +522,18 @@ int program_main(int argc, char **argv)
     (void)platform_device_crossed_into(device_coefficients, coefficients, sizeof(coefficients));
     (void)platform_device_crossed_into(device_gain, base_gain, sizeof(base_gain));
 
-    const dim3 block(16, 16);
-    const dim3 grid((IMAGE_WIDTH + block.x - 1) / block.x, (IMAGE_HEIGHT + block.y - 1) / block.y);
+    const PlatformDeviceDims block = {16u, 16u, 1u};
+    const PlatformDeviceDims grid = {(IMAGE_WIDTH + block.x - 1u) / block.x, (IMAGE_HEIGHT + block.y - 1u) / block.y,
+                                     1u};
 
     /*
      * One warm pass before the timed one, so that the report is the kernel, and not the first-launch cost of its load.
      */
-    draw<<<grid, block>>>(image, sampled, directions, device_coefficients, device_gain);
+    PLATFORM_DEVICE_LAUNCH(draw, grid, block, 0u, image, sampled, directions, device_coefficients, device_gain);
     (void)platform_device_waited();
 
     const unsigned long long began_ns = platform_clock_ns();
-    draw<<<grid, block>>>(image, sampled, directions, device_coefficients, device_gain);
+    PLATFORM_DEVICE_LAUNCH(draw, grid, block, 0u, image, sampled, directions, device_coefficients, device_gain);
 
     const int ran = (platform_device_waited() ? 0 : 1);
     const unsigned long long ended_ns = platform_clock_ns();

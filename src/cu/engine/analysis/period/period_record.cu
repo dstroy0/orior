@@ -412,8 +412,9 @@ static int period_record_null(const PeriodRequest *request, const PeriodLattice 
 }
 
 // each 16-bit lane written into the low half of its limb, the high half 0
-__global__ static void period_record_widen_kernel(const unsigned short *lanes, unsigned long long voxels,
-                                                  unsigned int *limbs)
+PLATFORM_DEVICE_KERNEL(period_record_widen_kernel, const unsigned short *lanes, unsigned long long voxels,
+                       unsigned int *limbs)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long voxel = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; voxel < voxels;
@@ -422,6 +423,7 @@ __global__ static void period_record_widen_kernel(const unsigned short *lanes, u
         limbs[voxel] = (unsigned int)lanes[voxel];
     }
 }
+#endif
 
 // the request's lattice, the programs and the cells, and the lanes widened into one limb each on the device
 static int period_record_open(const PeriodRequest *request, PeriodLattice *lattice, unsigned long long *voxels,
@@ -439,7 +441,8 @@ static int period_record_open(const PeriodRequest *request, PeriodLattice *latti
         const unsigned long long needed = (*voxels + PERIOD_THREADS - 1ULL) / PERIOD_THREADS;
         // Explicit cast takes a count of blocks below 4096
         const unsigned int blocks = (unsigned int)((needed < 4096ULL) ? needed : 4096ULL);
-        period_record_widen_kernel<<<blocks, PERIOD_THREADS>>>(request->device_lanes, *voxels, resident->lanes);
+        PLATFORM_DEVICE_LAUNCH(period_record_widen_kernel, blocks, PERIOD_THREADS, 0u, request->device_lanes, *voxels,
+                               resident->lanes);
         ok = PERIOD_STATUS_CHECK(!platform_device_waited(), resident->lanes, error);
     }
     return ok;
@@ -490,7 +493,8 @@ extern "C" long period_record_read(const PeriodRequest *request)
         const unsigned long long needed = (voxels + PERIOD_THREADS - 1ULL) / PERIOD_THREADS;
         // the block count has a bound below the block limit of the record machine, far below `2^31`
         const unsigned int blocks = (unsigned int)((needed < 4096ULL) ? needed : 4096ULL);
-        period_histogram_kernel<<<blocks, PERIOD_THREADS>>>(request->device_lanes, voxels, resident->histogram);
+        PLATFORM_DEVICE_LAUNCH(period_histogram_kernel, blocks, PERIOD_THREADS, 0u, request->device_lanes, voxels,
+                               resident->histogram);
         ok = PERIOD_STATUS_CHECK(!platform_device_waited(), resident->histogram, error) &&
              PERIOD_CHECK(tessera_job_crossed_out(histogram, resident->histogram, PERIOD_VALUES * sizeof(unsigned int)),
                           histogram, error, ENGINE_ERROR_RESOURCE);

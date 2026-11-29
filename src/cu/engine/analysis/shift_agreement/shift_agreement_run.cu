@@ -27,8 +27,8 @@ static int agreement_axis(unsigned int *values, AgreementLayout layout, unsigned
         for (unsigned int level = 0u; (ok != 0) && (level < logarithm); level += 2u)
         {
             const unsigned int levels = ((level + 1u) < logarithm) ? 2u : 1u;
-            forward_kernel<<<blocks, SHIFT_AGREEMENT_BLOCK>>>(values, tables->roots[0], level, levels, length, stride,
-                                                              layout.total);
+            PLATFORM_DEVICE_LAUNCH(forward_kernel, blocks, SHIFT_AGREEMENT_BLOCK, 0u, values, tables->roots[0], level,
+                                   levels, length, stride, layout.total);
             ok = agreement_launched();
         }
         return ok;
@@ -38,8 +38,8 @@ static int agreement_axis(unsigned int *values, AgreementLayout layout, unsigned
     {
         const unsigned int levels = (((remaining % 2u) == 1u) && (remaining == logarithm)) ? 1u : 2u;
         const unsigned int level = remaining - levels;
-        inverse_kernel<<<blocks, SHIFT_AGREEMENT_BLOCK>>>(values, tables->roots[1], level, levels, length, stride,
-                                                          layout.total);
+        PLATFORM_DEVICE_LAUNCH(inverse_kernel, blocks, SHIFT_AGREEMENT_BLOCK, 0u, values, tables->roots[1], level,
+                               levels, length, stride, layout.total);
         ok = agreement_launched();
         remaining = level;
     }
@@ -303,14 +303,14 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     const unsigned int voxel_blocks = (layout.voxels + SHIFT_AGREEMENT_BLOCK - 1u) / SHIFT_AGREEMENT_BLOCK;
     if (ok != 0)
     {
-        scatter_kernel<<<voxel_blocks, SHIFT_AGREEMENT_BLOCK>>>(device_before, device_after, (reuse != 0) ? 0u : 1u,
-                                                                layout, reflected, moved);
+        PLATFORM_DEVICE_LAUNCH(scatter_kernel, voxel_blocks, SHIFT_AGREEMENT_BLOCK, 0u, device_before, device_after,
+                               (reuse != 0) ? 0u : 1u, layout, reflected, moved);
         ok = agreement_launched();
     }
     if ((ok != 0) && (reuse != 0))
     {
-        negate_kernel<<<blocks, SHIFT_AGREEMENT_BLOCK>>>(resident->volumes[resident->cached],
-                                                         s_negation_resident.negation, layout, reflected);
+        PLATFORM_DEVICE_LAUNCH(negate_kernel, blocks, SHIFT_AGREEMENT_BLOCK, 0u, resident->volumes[resident->cached],
+                               s_negation_resident.negation, layout, reflected);
         ok = agreement_launched();
     }
 
@@ -321,8 +321,8 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     }
     if (ok != 0)
     {
-        multiply_kernel<<<blocks, SHIFT_AGREEMENT_BLOCK>>>(
-            reflected, moved, device_agreement_power(layout.total, SHIFT_AGREEMENT_PRIME - 2u), layout.total);
+        PLATFORM_DEVICE_LAUNCH(multiply_kernel, blocks, SHIFT_AGREEMENT_BLOCK, 0u, reflected, moved,
+                               device_agreement_power(layout.total, SHIFT_AGREEMENT_PRIME - 2u), layout.total);
         ok = agreement_launched();
     }
     for (unsigned int axis = 0u; (axis < layout.axes) && (ok != 0); axis += 1u)
@@ -336,14 +336,15 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
 
     if (ok != 0)
     {
-        choice_kernel<<<blocks, SHIFT_AGREEMENT_BLOCK>>>(layout.total, spare);
+        PLATFORM_DEVICE_LAUNCH(choice_kernel, blocks, SHIFT_AGREEMENT_BLOCK, 0u, layout.total, spare);
         ok = agreement_launched();
     }
     for (unsigned int stride = 1u; (stride < layout.total) && (ok != 0); stride <<= 1u)
     {
         const unsigned int pairs = (layout.total + (2u * stride) - 1u) / (2u * stride);
         const unsigned int pair_blocks = (pairs + SHIFT_AGREEMENT_BLOCK - 1u) / SHIFT_AGREEMENT_BLOCK;
-        tournament_kernel<<<pair_blocks, SHIFT_AGREEMENT_BLOCK>>>(reflected, spare, stride, pairs, layout);
+        PLATFORM_DEVICE_LAUNCH(tournament_kernel, pair_blocks, SHIFT_AGREEMENT_BLOCK, 0u, reflected, spare, stride,
+                               pairs, layout);
         ok = agreement_launched();
     }
     unsigned int winner = 0u;

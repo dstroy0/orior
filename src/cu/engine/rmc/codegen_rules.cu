@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen_rules.cu: the assembly printer's ruleset built on the device, and checked against the host's
+#include "../../../../includes/platform/platform_device.h"
 #include "asm_printer_internal.h"
 #include "codegen_device.h"
 #include "codegen_device_internal.h"
@@ -57,7 +58,8 @@ int asm_printer_ruleset_same(const AsmPrinterRuleset *left, const AsmPrinterRule
 // the build in one thread (asm_printer_core_ruleset_build), because the number of each word depends on every word
 // before it. The build stays in device memory as it ended, with pointers of the device. Its arrays for each form far
 // pass the room for the parameters of a kernel. Thus the call does not pass it by value
-__global__ void codegen_rules_build(AsmPrinterCoreBuild *build)
+PLATFORM_DEVICE_KERNEL(codegen_rules_build, AsmPrinterCoreBuild *build)
+#if defined(__CUDACC__)
 {
     if (codegen_device_thread() != 0ULL)
     {
@@ -65,6 +67,7 @@ __global__ void codegen_rules_build(AsmPrinterCoreBuild *build)
     }
     asm_printer_core_ruleset_build(build);
 }
+#endif
 
 // `build`'s memory taken on the device, sized to its capacities, and `build` pointed at it
 static void codegen_rules_memory(DeviceArena *memory, AsmPrinterCoreBuild *build)
@@ -153,7 +156,7 @@ int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, c
         AsmPrinterCoreBuild ended{};
         if (build_arena.ok != 0)
         {
-            codegen_rules_build<<<1u, 1u>>>(device_ended);
+            PLATFORM_DEVICE_LAUNCH(codegen_rules_build, 1u, 1u, 0u, device_ended);
             codegen_device_launched(&build_arena);
         }
         codegen_device_read(&build_arena, &ended, device_ended, 1ULL);

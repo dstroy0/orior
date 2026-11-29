@@ -451,6 +451,7 @@ void core_radius_round_up(CoreRadiusWeights *weights, const OriorExactInteger *u
 }
 
 // [x y]_n modulo p for x of length x_length and y of length y_length
+#if defined(__CUDACC__)
 __device__ static unsigned long long core_radius_device_pair(const uint32_t *x, unsigned int x_length, const uint32_t *y, unsigned int y_length, unsigned int n,
                                                               unsigned long long p)
 {
@@ -487,10 +488,13 @@ __device__ static unsigned long long core_radius_device_pair(const uint32_t *x, 
     }
     return total;
 }
+#endif
 
 // one thread to the mode n, the prime blockIdx.y and the sum blockIdx.z of order k's sums
-__global__ static void core_radius_device_kernel(const uint32_t *residues, const uint32_t *lengths, const uint32_t *primes, unsigned int primes_count,
-                                                 unsigned int orders, unsigned int modes, unsigned int k, uint32_t *sums)
+PLATFORM_DEVICE_KERNEL(core_radius_device_kernel, const uint32_t *residues, const uint32_t *lengths,
+                       const uint32_t *primes, unsigned int primes_count, unsigned int orders, unsigned int modes,
+                       unsigned int k, uint32_t *sums)
+#if defined(__CUDACC__)
 {
     const unsigned int n = blockIdx.x * blockDim.x + threadIdx.x;
     const unsigned int t = blockIdx.y;
@@ -541,6 +545,7 @@ __global__ static void core_radius_device_kernel(const uint32_t *residues, const
     }
     sums[((size_t)sum * primes_count + t) * modes + n] = (uint32_t)total;
 }
+#endif
 
 static unsigned long long core_radius_power_mod(unsigned long long base, unsigned long long power, unsigned long long p)
 {
@@ -762,9 +767,11 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
         device->available = 0;
         return;
     }
-    const dim3 grid((modes + CORE_RADIUS_THREADS - 1u) / CORE_RADIUS_THREADS, device->primes_count, CORE_RADIUS_SUMS);
-    core_radius_device_kernel<<<grid, CORE_RADIUS_THREADS>>>(device->residues, device->lengths_device, device->primes_device, device->primes_count, device->orders,
-                                                             device->modes, k, device->sums);
+    const PlatformDeviceDims grid = {(modes + CORE_RADIUS_THREADS - 1u) / CORE_RADIUS_THREADS, device->primes_count,
+                                     CORE_RADIUS_SUMS};
+    PLATFORM_DEVICE_LAUNCH(core_radius_device_kernel, grid, CORE_RADIUS_THREADS, 0u, device->residues,
+                           device->lengths_device, device->primes_device, device->primes_count, device->orders,
+                           device->modes, k, device->sums);
     // the sums' residues and one sum's mixed radix digits, in cells of the temporary tier that the call gives back
     const unsigned long long residues_count =
         (unsigned long long)CORE_RADIUS_SUMS * device->primes_count * device->modes;

@@ -5,6 +5,7 @@
 #include "raster_cuda_internal.h"
 
 /** @brief The level at which one alignment died, matching raster_death_level on the host. */
+#if defined(__CUDACC__)
 __device__ static unsigned long long device_death_level(const unsigned char *corpus, const unsigned char *needle,
                                                         unsigned long long needle_len, const DeviceProbe *probes,
                                                         unsigned long long probe_count, unsigned long long at,
@@ -33,8 +34,10 @@ __device__ static unsigned long long device_death_level(const unsigned char *cor
     *matched = 1;
     return probe_count;
 }
+#endif
 
 /** @brief Gray value for a death level, matching raster_value on the host. */
+#if defined(__CUDACC__)
 __device__ static unsigned char device_value(unsigned long long level, int matched)
 {
     if (matched != 0)
@@ -44,8 +47,10 @@ __device__ static unsigned char device_value(unsigned long long level, int match
     const unsigned long long scaled = 1u + (level * RASTER_STEP);
     return (unsigned char)((scaled > RASTER_CEILING) ? RASTER_CEILING : scaled);
 }
+#endif
 
 /** @brief Cell an alignment lands on, matching orior_raster_cell on the host. */
+#if defined(__CUDACC__)
 __device__ static unsigned long long device_cell(const DeviceConfig *config, unsigned long long at,
                                                  unsigned long long alignments)
 {
@@ -76,8 +81,10 @@ __device__ static unsigned long long device_cell(const DeviceConfig *config, uns
     }
     return linear;
 }
+#endif
 
 /** @brief Value an alignment contributes, matching orior_raster_sample on the host. */
+#if defined(__CUDACC__)
 __device__ static unsigned char device_sample(const DeviceConfig *config, const unsigned char *corpus,
                                               const unsigned char *needle, unsigned long long needle_len,
                                               const DeviceProbe *probes, unsigned long long probe_count,
@@ -112,6 +119,7 @@ __device__ static unsigned char device_sample(const DeviceConfig *config, const 
     }
     return device_value(level * (unsigned long long)gain, matched);
 }
+#endif
 
 /**
  * @brief Renders every alignment into the raster, one thread each.
@@ -120,11 +128,11 @@ __device__ static unsigned char device_sample(const DeviceConfig *config, const 
  *       narrows the result afterward, which costs one pass over the cells and retains the reduction
  *       exact.
  */
-__global__ void render_alignments(unsigned int *staging, DeviceConfig config, const unsigned char *corpus,
-                                  unsigned long long corpus_len, const unsigned char *needle,
-                                  unsigned long long needle_len, const DeviceProbe *probes,
-                                  unsigned long long probe_count, const unsigned long long *occurrences,
-                                  unsigned long long total)
+PLATFORM_DEVICE_KERNEL(render_alignments, unsigned int *staging, DeviceConfig config, const unsigned char *corpus,
+                       unsigned long long corpus_len, const unsigned char *needle, unsigned long long needle_len,
+                       const DeviceProbe *probes, unsigned long long probe_count, const unsigned long long *occurrences,
+                       unsigned long long total)
+#if defined(__CUDACC__)
 {
     const unsigned long long alignments = (corpus_len - needle_len) + 1u;
     const unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
@@ -146,6 +154,7 @@ __global__ void render_alignments(unsigned int *staging, DeviceConfig config, co
         atomicMin(&staging[cell], (unsigned int)value);
     }
 }
+#endif
 
 extern "C" int orior_raster_device_available(void)
 {
@@ -158,10 +167,12 @@ extern "C" int orior_raster_device_available(void)
 }
 
 /** @brief Whether a value is a power of two, matching volume_is_power_of_two on the host. */
+#if defined(__CUDACC__)
 __device__ static int device_is_power_of_two(unsigned long long value)
 {
     return ((value != 0u) && ((value & (value - 1u)) == 0u)) ? 1 : 0;
 }
+#endif
 
 /**
  * @brief Voxel an alignment lands on, matching orior_volume_cell_for on the host.
@@ -171,6 +182,7 @@ __device__ static int device_is_power_of_two(unsigned long long value)
  *       same cases and the caller reads it as "not placed". Every supported layout wraps the
  *       alignment with `% cells` first. It is a bijection on the block and never errors.
  */
+#if defined(__CUDACC__)
 __device__ static unsigned long long device_volume_cell(const DeviceVolumeConfig *config, unsigned long long alignment,
                                                         unsigned long long cells)
 {
@@ -231,6 +243,7 @@ __device__ static unsigned long long device_volume_cell(const DeviceVolumeConfig
     }
     return cells;
 }
+#endif
 
 /**
  * @brief Renders every alignment into the volume, one thread each.
@@ -240,10 +253,11 @@ __device__ static unsigned long long device_volume_cell(const DeviceVolumeConfig
  *       error of the host into the parallel form. A thread whose alignment maps out of range sets
  *       it, and the host returns 0 with no read of the staging buffer.
  */
-__global__ void render_volume(unsigned int *staging, int *error, DeviceVolumeConfig vconfig,
-                              const unsigned char *corpus, unsigned long long corpus_len, const unsigned char *needle,
-                              unsigned long long needle_len, const DeviceProbe *probes, unsigned long long probe_count,
-                              const unsigned long long *occurrences, unsigned long long total)
+PLATFORM_DEVICE_KERNEL(render_volume, unsigned int *staging, int *error, DeviceVolumeConfig vconfig,
+                       const unsigned char *corpus, unsigned long long corpus_len, const unsigned char *needle,
+                       unsigned long long needle_len, const DeviceProbe *probes, unsigned long long probe_count,
+                       const unsigned long long *occurrences, unsigned long long total)
+#if defined(__CUDACC__)
 {
     const unsigned long long alignments = (corpus_len - needle_len) + 1u;
     const unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
@@ -281,3 +295,4 @@ __global__ void render_volume(unsigned int *staging, int *error, DeviceVolumeCon
         atomicMin(&staging[cell], (unsigned int)value);
     }
 }
+#endif

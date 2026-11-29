@@ -86,11 +86,12 @@ for module in "${MODULES[@]}"; do
     UNITS+=("$ROOT/src/$module/$module.cu")
 done
 UNITS+=("$SIMS_CU/sim_job.cu" "$ROOT/src/$PROGRAM/$PROGRAM.cu")
-shared_objects_built CU_WORDS "${UNITS[@]}" || exit 1
+exact_types_split_built CU_WORDS "${UNITS[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 
 rm -f "$BINARY"
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -rdc=true "${LINK_FLAGS[@]}" -O2 -o "$BINARY" "${OBJECTS[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=()
+exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "${OBJECTS[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $PROGRAM"; exit 1; }
 
 "$BINARY" "$CFG"

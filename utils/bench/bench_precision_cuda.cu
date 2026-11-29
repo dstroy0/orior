@@ -60,7 +60,7 @@ static const int ROTATION_STEPS[] = {0, 1, 5, 13, 31};
  * @brief Pi at the working width, written out past double so the float case rounds and does not truncate.
  * @return Pi as T.
  */
-template <typename T> __host__ __device__ static inline T pi_of(void)
+template <typename T> EMBED_HOST_DEVICE static inline T pi_of(void)
 {
     return (T)3.14159265358979323846264338327950288;
 }
@@ -76,7 +76,36 @@ template <typename T> __host__ __device__ static inline T pi_of(void)
  * factorial form overflows above degree 150, and loses digits long before that. It loses them
  * quietly: the low degrees stay right, and only the fine structure goes wrong.
  */
-template <typename T> __host__ __device__ static void legendre_column(int top, int order, T x, T *out)
+// The root, the sine and the cosine in the width T: the math of the device in the device pass, and arith on the host
+template <typename T> EMBED_HOST_DEVICE static inline T bench_root(T value)
+{
+#if defined(__CUDA_ARCH__)
+    return sqrt(value);
+#else
+    // Explicit casts take the value to the width of the call of arith and back, which holds it whole
+    return (sizeof(T) == sizeof(float)) ? (T)arith_root_f32((float)value) : (T)arith_root((double)value);
+#endif
+}
+template <typename T> EMBED_HOST_DEVICE static inline T bench_sine(T angle)
+{
+#if defined(__CUDA_ARCH__)
+    return sin(angle);
+#else
+    // Explicit casts take the angle to the width of the call of arith and back, which holds it whole
+    return (sizeof(T) == sizeof(float)) ? (T)arith_sin_f32((float)angle) : (T)arith_sin((double)angle);
+#endif
+}
+template <typename T> EMBED_HOST_DEVICE static inline T bench_cosine(T angle)
+{
+#if defined(__CUDA_ARCH__)
+    return cos(angle);
+#else
+    // Explicit casts take the angle to the width of the call of arith and back, which holds it whole
+    return (sizeof(T) == sizeof(float)) ? (T)arith_cos_f32((float)angle) : (T)arith_cos((double)angle);
+#endif
+}
+
+template <typename T> EMBED_HOST_DEVICE static void legendre_column(int top, int order, T x, T *out)
 {
     for (int entry = 0; entry <= top; entry++)
     {
@@ -84,12 +113,12 @@ template <typename T> __host__ __device__ static void legendre_column(int top, i
     }
 
     const T flat = (T)1 - x * x;
-    const T sine = sqrt(flat > (T)0 ? flat : (T)0);
-    T value = sqrt((T)1 / ((T)4 * pi_of<T>()));
+    const T sine = bench_root<T>(flat > (T)0 ? flat : (T)0);
+    T value = bench_root<T>((T)1 / ((T)4 * pi_of<T>()));
 
     for (int step = 1; step <= order; step++)
     {
-        value *= sqrt((T)(2 * step + 1) / (T)(2 * step)) * sine;
+        value *= bench_root<T>((T)(2 * step + 1) / (T)(2 * step)) * sine;
     }
     if (order <= top)
     {
@@ -97,13 +126,13 @@ template <typename T> __host__ __device__ static void legendre_column(int top, i
     }
     if (order + 1 <= top)
     {
-        out[order + 1] = sqrt((T)(2 * order + 3)) * x * value;
+        out[order + 1] = bench_root<T>((T)(2 * order + 3)) * x * value;
     }
     for (int degree = order + 2; degree <= top; degree++)
     {
-        const T lead = sqrt((T)(4 * degree * degree - 1) / (T)(degree * degree - order * order));
+        const T lead = bench_root<T>((T)(4 * degree * degree - 1) / (T)(degree * degree - order * order));
         const T trail =
-            sqrt((T)((degree - 1) * (degree - 1) - order * order) / (T)(4 * (degree - 1) * (degree - 1) - 1));
+            bench_root<T>((T)((degree - 1) * (degree - 1) - order * order) / (T)(4 * (degree - 1) * (degree - 1) - 1));
         out[degree] = lead * (x * out[degree - 1] - trail * out[degree - 2]);
     }
 }
@@ -120,7 +149,7 @@ template <typename T> __host__ __device__ static void legendre_column(int top, i
  * at the -order entry. Under a rotation, those two turn into each other rigidly: the invariance that
  * this bench nulls against.
  */
-template <typename T> __host__ __device__ static T coefficient_at(int entry, const int *live, int live_count, int steps)
+template <typename T> EMBED_HOST_DEVICE static T coefficient_at(int entry, const int *live, int live_count, int steps)
 {
     int degree = 0;
     while ((degree + 1) * (degree + 1) <= entry)
@@ -133,7 +162,7 @@ template <typename T> __host__ __device__ static T coefficient_at(int entry, con
     T column[DEGREE_CEILING + 1];
     T total = (T)0;
     const T pi = pi_of<T>();
-    const T root_two = sqrt((T)2);
+    const T root_two = bench_root<T>((T)2);
 
     for (int at = 0; at < live_count; at++)
     {
@@ -141,7 +170,7 @@ template <typename T> __host__ __device__ static T coefficient_at(int entry, con
         const int step = (live[at] % PLACEMENT_WIDTH + steps) % PLACEMENT_WIDTH;
 
         const T colatitude = pi * (T)(2 * ring + 1) / (T)(2 * PLACEMENT_RINGS);
-        legendre_column<T>(DEGREE_CEILING, magnitude, cos(colatitude), column);
+        legendre_column<T>(DEGREE_CEILING, magnitude, bench_cosine<T>(colatitude), column);
 
         const T longitude = (T)2 * pi * (T)step / (T)PLACEMENT_WIDTH;
         if (order == 0)
@@ -150,11 +179,11 @@ template <typename T> __host__ __device__ static T coefficient_at(int entry, con
         }
         else if (order > 0)
         {
-            total += column[degree] * root_two * cos((T)magnitude * longitude);
+            total += column[degree] * root_two * bench_cosine<T>((T)magnitude * longitude);
         }
         else
         {
-            total += column[degree] * root_two * sin((T)magnitude * longitude);
+            total += column[degree] * root_two * bench_sine<T>((T)magnitude * longitude);
         }
     }
     return total;
@@ -167,8 +196,9 @@ template <typename T> __host__ __device__ static T coefficient_at(int entry, con
  * @param live_count  How many are lit.
  * @param rotations   Rotation amounts in whole ring steps.
  */
+#if defined(__CUDACC__)
 template <typename T>
-__global__ static void read_boundary(T *out, const int *live, int live_count, const int *rotations)
+static __device__ void read_boundary(T *out, const int *live, int live_count, const int *rotations)
 {
     const int entry = (int)threadIdx.x;
     if (entry >= COEFFICIENT_COUNT)
@@ -177,6 +207,22 @@ __global__ static void read_boundary(T *out, const int *live, int live_count, co
     }
     out[blockIdx.x * COEFFICIENT_COUNT + entry] = coefficient_at<T>(entry, live, live_count, rotations[blockIdx.x]);
 }
+#endif
+
+// the reading of the boundary in each width of the bench
+PLATFORM_DEVICE_KERNEL(read_boundary_float_kernel, float *out, const int *live, int live_count, const int *rotations)
+#if defined(__CUDACC__)
+{
+    read_boundary<float>(out, live, live_count, rotations);
+}
+#endif
+
+PLATFORM_DEVICE_KERNEL(read_boundary_double_kernel, double *out, const int *live, int live_count, const int *rotations)
+#if defined(__CUDACC__)
+{
+    read_boundary<double>(out, live, live_count, rotations);
+}
+#endif
 
 /**
  * @brief The same reading on the host, for the arm that the device compares against.
@@ -375,7 +421,16 @@ static int run_width(const char *name, double digits, const int *live, int live_
 
     read_boundary_host<T>(host, live, live_count, ROTATION_STEPS);
 
-    read_boundary<T><<<ROTATION_COUNT, COEFFICIENT_COUNT>>>(device, on_device, live_count, rotations);
+    if constexpr (sizeof(T) == sizeof(float))
+    {
+        PLATFORM_DEVICE_LAUNCH(read_boundary_float_kernel, ROTATION_COUNT, COEFFICIENT_COUNT, 0u, device, on_device,
+                               live_count, rotations);
+    }
+    else
+    {
+        PLATFORM_DEVICE_LAUNCH(read_boundary_double_kernel, ROTATION_COUNT, COEFFICIENT_COUNT, 0u, device, on_device,
+                               live_count, rotations);
+    }
     if (!platform_device_waited())
     {
         {

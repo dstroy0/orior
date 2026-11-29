@@ -4,6 +4,7 @@
 #ifndef CLIMB_MACHINE_INTERNAL_H
 #define CLIMB_MACHINE_INTERNAL_H
 
+#include "../../../../../includes/platform/platform_device.h"
 #include "../../engine_config.h"
 #include "../../runtime/daemon/tessera_job.h"
 #include "climb_machine.h"
@@ -139,6 +140,7 @@ struct MachineBoxCells
     unsigned int *error;
 };
 
+#if defined(__CUDACC__)
 __device__ static inline unsigned long long machine_bits(const unsigned long long *positive,
                                                          unsigned long long base_word, unsigned long long words,
                                                          unsigned long long bit)
@@ -178,6 +180,7 @@ __device__ static inline unsigned int machine_agreeing(const unsigned long long 
     }
     return agreeing;
 }
+#endif
 
 // The arguments of the climb, which the job kernel takes by value. Each entry is a bundle of the runs of one climber,
 // and the scores hold CLIMB_MACHINE_CANDIDATES counts an entry
@@ -205,6 +208,7 @@ struct MachineClimbJob
 // The climb as one job of the device, until a round moves no climber. 1, or 0 where the launch or the kernel errors
 int machine_climbed(const MachineClimbJob *job);
 
+#if defined(__CUDACC__)
 __device__ static inline unsigned int machine_leaf_at(unsigned long long voxel, unsigned long long resident,
                                                       const unsigned int *row_first, const unsigned int *run_at_row,
                                                       const unsigned int *run_start, const unsigned int *run_length,
@@ -233,42 +237,39 @@ __device__ static inline unsigned int machine_leaf_at(unsigned long long voxel, 
                                                ((unsigned int)voxel < (start + run_length[base + at])));
     return (covers != 0u) ? run_leaf[base + at] : CLIMB_MACHINE_OUTSIDE;
 }
+#endif
 
-__global__ void machine_land_mass_kernel(const unsigned int *climber_side, const unsigned int *side_residents,
-                                         const unsigned int *climber_entry_start, const unsigned int *entry_first,
-                                         const unsigned int *entry_end, const int *centers,
-                                         const unsigned int *row_first, const unsigned int *run_at_row,
-                                         const unsigned int *run_start, const unsigned int *run_length,
-                                         const unsigned int *run_leaf, unsigned int run_capacity, unsigned int climbers,
-                                         const int *spiral, unsigned int tries, MachineGeometry geometry,
-                                         unsigned int *landed);
+PLATFORM_DEVICE_KERNEL(machine_land_mass_kernel, const unsigned int *climber_side, const unsigned int *side_residents,
+                       const unsigned int *climber_entry_start, const unsigned int *entry_first,
+                       const unsigned int *entry_end, const int *centers, const unsigned int *row_first,
+                       const unsigned int *run_at_row, const unsigned int *run_start, const unsigned int *run_length,
+                       const unsigned int *run_leaf, unsigned int run_capacity, unsigned int climbers,
+                       const int *spiral, unsigned int tries, MachineGeometry geometry, unsigned int *landed);
 
-__global__ void machine_land_kernel(const unsigned int *climber_side, const unsigned int *side_residents,
-                                    const unsigned int *climber_peak, const int *centers, const unsigned int *row_first,
-                                    const unsigned int *run_at_row, const unsigned int *run_start,
-                                    const unsigned int *run_length, const unsigned int *run_leaf,
-                                    unsigned int run_capacity, unsigned int climbers, MachineGeometry geometry,
-                                    unsigned int *landed);
+PLATFORM_DEVICE_KERNEL(machine_land_kernel, const unsigned int *climber_side, const unsigned int *side_residents,
+                       const unsigned int *climber_peak, const int *centers, const unsigned int *row_first,
+                       const unsigned int *run_at_row, const unsigned int *run_start, const unsigned int *run_length,
+                       const unsigned int *run_leaf, unsigned int run_capacity, unsigned int climbers,
+                       MachineGeometry geometry, unsigned int *landed);
 
-__global__ void machine_box_kernel(unsigned int cells, unsigned int writing, MachineBoxCells box,
-                                   const unsigned int *climber_side, const unsigned int *side_residents,
-                                   const unsigned int *climber_entry_start, const unsigned int *entry_first,
-                                   const unsigned int *entry_end, const unsigned int *row_first,
-                                   const unsigned int *run_at_row, const unsigned int *run_start,
-                                   const unsigned int *run_length, const unsigned int *run_leaf,
-                                   unsigned int run_capacity, const unsigned long long *positive,
-                                   MachineGeometry geometry);
+PLATFORM_DEVICE_KERNEL(machine_box_kernel, unsigned int cells, unsigned int writing, MachineBoxCells box,
+                       const unsigned int *climber_side, const unsigned int *side_residents,
+                       const unsigned int *climber_entry_start, const unsigned int *entry_first,
+                       const unsigned int *entry_end, const unsigned int *row_first, const unsigned int *run_at_row,
+                       const unsigned int *run_start, const unsigned int *run_length, const unsigned int *run_leaf,
+                       unsigned int run_capacity, const unsigned long long *positive, MachineGeometry geometry);
 
-__global__ void machine_map_kernel(const unsigned int *peaks, unsigned int leaves, unsigned int clear, int *map);
+PLATFORM_DEVICE_KERNEL(machine_map_kernel, const unsigned int *peaks, unsigned int leaves, unsigned int clear,
+                       int *map);
 
-__global__ void machine_row_kernel(const unsigned int *labels, const int *map, unsigned int rows,
-                                   MachineGeometry geometry, const unsigned int *offsets, unsigned int *counts,
-                                   unsigned int *run_start, unsigned int *run_length, unsigned int *run_leaf);
+PLATFORM_DEVICE_KERNEL(machine_row_kernel, const unsigned int *labels, const int *map, unsigned int rows,
+                       MachineGeometry geometry, const unsigned int *offsets, unsigned int *counts,
+                       unsigned int *run_start, unsigned int *run_length, unsigned int *run_leaf);
 
-__global__ void machine_gather_kernel(const unsigned int *order, unsigned int runs, const unsigned int *unsorted_start,
-                                      const unsigned int *unsorted_length, const unsigned int *unsorted_leaf,
-                                      unsigned int *run_start, unsigned int *run_length, unsigned int *run_leaf,
-                                      unsigned int *run_at_row);
+PLATFORM_DEVICE_KERNEL(machine_gather_kernel, const unsigned int *order, unsigned int runs,
+                       const unsigned int *unsorted_start, const unsigned int *unsorted_length,
+                       const unsigned int *unsorted_leaf, unsigned int *run_start, unsigned int *run_length,
+                       unsigned int *run_leaf, unsigned int *run_at_row);
 
 int machine_launched(void);
 

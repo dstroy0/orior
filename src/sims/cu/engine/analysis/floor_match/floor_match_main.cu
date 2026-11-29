@@ -128,8 +128,8 @@ int program_main(int count, char **arguments)
     if (ok)
     {
         // floor 2's values fill whole blocks, far fewer than 2^31
-        match_planes_kernel<<<(unsigned int)(MATCH_FLOOR_VALUES / MATCH_THREADS), (unsigned int)MATCH_THREADS>>>(
-            device_floor, device_planes);
+        PLATFORM_DEVICE_LAUNCH(match_planes_kernel, (unsigned int)(MATCH_FLOOR_VALUES / MATCH_THREADS),
+                               (unsigned int)MATCH_THREADS, 0u, device_floor, device_planes);
         ok = sim_status_check(&results, !platform_device_waited(), "planes launch") &&
              sim_status_check(&results, !platform_device_waited(), "planes run") &&
              sim_status_check(&results,
@@ -196,8 +196,9 @@ int program_main(int count, char **arguments)
     {
         const unsigned long long threads = (unsigned long long)MATCH_QUERIES * MATCH_WORDS;
         // the grid is far below 2^31 blocks
-        match_query_kernel<<<(unsigned int)sim_launch_blocks(threads, MATCH_THREADS), (unsigned int)MATCH_THREADS>>>(
-            device_planes, device_queries, device_matches, device_reads);
+        PLATFORM_DEVICE_LAUNCH(match_query_kernel, (unsigned int)sim_launch_blocks(threads, MATCH_THREADS),
+                               (unsigned int)MATCH_THREADS, 0u, device_planes, device_queries, device_matches,
+                               device_reads);
         ok = sim_status_check(&results, !platform_device_waited(), "query launch") &&
              sim_status_check(&results, !platform_device_waited(), "query run") &&
              sim_status_check(&results,

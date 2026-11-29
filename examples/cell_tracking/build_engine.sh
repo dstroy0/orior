@@ -95,6 +95,8 @@ done
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
 source "$ENGINE/../../../includes/exact_types/exact_types.sh"
+# every device compile of the program, the device line among them, compiles with no fused multiply-add
+EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
@@ -134,11 +136,11 @@ shared_objects_built PORTABLE_WORDS "${PORTABLE_SOURCES[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
-shared_objects_built CU_WORDS "${MODULE_SOURCES[@]}" || exit 1
+exact_types_split_built CU_WORDS "${MODULE_SOURCES[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 
-nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC_LINK[@]}" -shared -rdc=true "${GENCODE[@]}" "${LINK_FLAGS[@]}" \
-    -o "$LIBRARY" "${OBJECTS[@]}"
+EXACT_TYPES_PROGRAM_FLAGS=()
+exact_types_split_link "$LIBRARY" -shared "${LINK_FLAGS[@]}" "${OBJECTS[@]}"
 NVCC_STATUS=$?
 
 if [ "$NVCC_STATUS" -ne 0 ] || [ ! -f "$LIBRARY" ]; then

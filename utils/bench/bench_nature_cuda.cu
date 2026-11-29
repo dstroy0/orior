@@ -41,7 +41,8 @@ const size_t SAMPLE_CAP = 2000000u;
  * @note Shared memory first, and global once at the end. A global atomic per byte over two million
  *       bytes and four thousand lags is sixteen billion round trips to memory. A shared atomic is not.
  */
-__global__ void histogram_lags(const unsigned char *seats, size_t length, unsigned *counts)
+PLATFORM_DEVICE_KERNEL(histogram_lags, const unsigned char *seats, size_t length, unsigned *counts)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned by_xor[256];
     __shared__ unsigned by_add[256];
@@ -74,6 +75,7 @@ __global__ void histogram_lags(const unsigned char *seats, size_t length, unsign
         out[256u + bin] = by_add[bin];
     }
 }
+#endif
 
 /** @brief What one corpus reported. */
 struct Reading
@@ -110,7 +112,7 @@ Reading sweep(const unsigned char *seats, size_t length)
     (void)platform_device_crossed_into(device_seats, seats, length);
     (void)platform_device_filled(device_counts, (unsigned char)(0), (size_t)LAG_LIMIT * 512u * sizeof(unsigned));
 
-    histogram_lags<<<LAG_LIMIT, 256>>>(device_seats, length, device_counts);
+    PLATFORM_DEVICE_LAUNCH(histogram_lags, LAG_LIMIT, 256, 0u, device_seats, length, device_counts);
     (void)platform_device_waited();
 
     // the counts of every lag, static for their size; one sweep reads them at a time

@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // period_measure.cu: the histogram and agreement kernels and the fundamental
+#include "../../../../../includes/platform/platform_device.h"
 #include "period_internal.h"
 
 PeriodResident g_period_resident;
 
-__global__ void period_histogram_kernel(const unsigned short *lanes, unsigned long long voxels, unsigned int *histogram)
+PLATFORM_DEVICE_KERNEL(period_histogram_kernel, const unsigned short *lanes, unsigned long long voxels,
+                       unsigned int *histogram)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long voxel = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; voxel < voxels;
@@ -14,9 +17,11 @@ __global__ void period_histogram_kernel(const unsigned short *lanes, unsigned lo
         atomicAdd(&histogram[lanes[voxel]], 1u);
     }
 }
+#endif
 
-__global__ void period_agreement_kernel(const unsigned short *lanes, PeriodLattice lattice, unsigned long long begin,
-                                        unsigned long long end, unsigned long long *agreement)
+PLATFORM_DEVICE_KERNEL(period_agreement_kernel, const unsigned short *lanes, PeriodLattice lattice,
+                       unsigned long long begin, unsigned long long end, unsigned long long *agreement)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     for (unsigned long long entry = begin + blockIdx.y; entry < end; entry += gridDim.y)
@@ -74,13 +79,15 @@ __device__ static unsigned int period_line_random(const PeriodShuffle &shuffle, 
     hash = period_round(hash ^ step, shuffle.keys[3]);
     return hash;
 }
+#endif
 
 // The null for one axis: the call permutes each line along that axis alone. The axis loses its own
 // coherence, while every other axis keeps its structure and each line keeps its values. A global
 // shuffle would break every axis at once. That drops the agreement level, and reads a period on an
 // axis that carries none, whenever another axis has a structure (A12).
-__global__ void period_line_shuffle_kernel(unsigned short *shuffled, PeriodShuffle shuffle, PeriodLattice lattice,
-                                           unsigned int axis, unsigned long long lines)
+PLATFORM_DEVICE_KERNEL(period_line_shuffle_kernel, unsigned short *shuffled, PeriodShuffle shuffle,
+                       PeriodLattice lattice, unsigned int axis, unsigned long long lines)
+#if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
     const unsigned int stride = lattice.stride[axis];
@@ -102,6 +109,7 @@ __global__ void period_line_shuffle_kernel(unsigned short *shuffled, PeriodShuff
         }
     }
 }
+#endif
 
 static PeriodWide period_wide_product(unsigned long long left, unsigned long long right)
 {

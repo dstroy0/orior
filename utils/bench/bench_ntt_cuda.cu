@@ -88,13 +88,13 @@ static const Modulus MODULI[3] = {
 };
 
 /** @brief One modular multiply. Both inputs are below 2^32, and the product therefore fits an unsigned 64. */
-__host__ __device__ __forceinline__ embed_u32 mul_mod(embed_u32 left, embed_u32 right, embed_u32 prime)
+EMBED_HOST_DEVICE inline embed_u32 mul_mod(embed_u32 left, embed_u32 right, embed_u32 prime)
 {
     return (embed_u32)(((embed_u64)left * (embed_u64)right) % (embed_u64)prime);
 }
 
 /** @brief Modular exponentiation by repeated squares, for twiddles and for the inverse length. */
-__host__ __device__ embed_u32 pow_mod(embed_u32 base, embed_u64 power, embed_u32 prime)
+EMBED_HOST_DEVICE embed_u32 pow_mod(embed_u32 base, embed_u64 power, embed_u32 prime)
 {
     embed_u32 out = 1u;
     embed_u32 walk = base % prime;
@@ -111,7 +111,7 @@ __host__ __device__ embed_u32 pow_mod(embed_u32 base, embed_u64 power, embed_u32
 }
 
 /** @brief Reverse the low `bits` bits of `value`: the order that a decimation in time wants. */
-__host__ __device__ __forceinline__ embed_u32 reversed(embed_u32 value, embed_u32 bits)
+EMBED_HOST_DEVICE inline embed_u32 reversed(embed_u32 value, embed_u32 bits)
 {
     embed_u32 out = 0u;
     for (embed_u32 at = 0u; at < bits; ++at)
@@ -127,7 +127,8 @@ __host__ __device__ __forceinline__ embed_u32 reversed(embed_u32 value, embed_u3
  * Out of place. In place would need each swap exactly once, and a thread that cannot see whether its partner already
  * ran undoes the swap.
  */
-__global__ void scatter(const embed_u32 *from, embed_u32 *into, embed_u32 length, embed_u32 bits)
+PLATFORM_DEVICE_KERNEL(scatter, const embed_u32 *from, embed_u32 *into, embed_u32 length, embed_u32 bits)
+#if defined(__CUDACC__)
 {
     embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
@@ -135,6 +136,7 @@ __global__ void scatter(const embed_u32 *from, embed_u32 *into, embed_u32 length
         into[reversed(at, bits)] = from[at];
     }
 }
+#endif
 
 /**
  * @brief Fill a table with the powers of `root`, which the group law says are all the twiddles.
@@ -157,7 +159,9 @@ __global__ void scatter(const embed_u32 *from, embed_u32 *into, embed_u32 length
  *
  * Stage s occupies [2^s - 1, 2^(s+1) - 1), and the whole table is therefore length - 1.
  */
-__global__ void fill_twiddles(embed_u32 *table, embed_u32 root, embed_u32 length, embed_u32 stages, embed_u32 prime)
+PLATFORM_DEVICE_KERNEL(fill_twiddles, embed_u32 *table, embed_u32 root, embed_u32 length, embed_u32 stages,
+                       embed_u32 prime)
+#if defined(__CUDACC__)
 {
     embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at >= length - 1u)
@@ -169,6 +173,7 @@ __global__ void fill_twiddles(embed_u32 *table, embed_u32 root, embed_u32 length
     embed_u32 step = 1u << (stages - 1u - stage);
     table[at] = pow_mod(root, (embed_u64)inside * (embed_u64)step, prime);
 }
+#endif
 
 /**
  * @brief The stages small enough to live inside one block, with no trip to global memory.
@@ -178,7 +183,8 @@ __global__ void fill_twiddles(embed_u32 *table, embed_u32 root, embed_u32 length
  * write of the whole array. Here they cost one read and one write between them. The code knows the schedule in advance,
  * and nothing in it depends on a value.
  */
-__global__ void fused_low(embed_u32 *values, const embed_u32 *table, embed_u32 here, embed_u32 prime)
+PLATFORM_DEVICE_KERNEL(fused_low, embed_u32 *values, const embed_u32 *table, embed_u32 here, embed_u32 prime)
+#if defined(__CUDACC__)
 {
     extern __shared__ embed_u32 buf[];
     embed_u32 tid = threadIdx.x;
@@ -221,9 +227,11 @@ __global__ void fused_low(embed_u32 *values, const embed_u32 *table, embed_u32 h
     values[base + tid] = buf[tid];
     values[base + tid + wide] = buf[tid + wide];
 }
+#endif
 
-__global__ void butterfly(embed_u32 *values, const embed_u32 *table, embed_u32 length, embed_u32 half, embed_u32 offset,
-                          embed_u32 prime)
+PLATFORM_DEVICE_KERNEL(butterfly, embed_u32 *values, const embed_u32 *table, embed_u32 length, embed_u32 half,
+                       embed_u32 offset, embed_u32 prime)
+#if defined(__CUDACC__)
 {
     embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     embed_u32 total = length >> 1;
@@ -262,9 +270,11 @@ __global__ void butterfly(embed_u32 *values, const embed_u32 *table, embed_u32 l
     values[upper_at] = (embed_u32)sum;
     values[lower_at] = (embed_u32)difference;
 }
+#endif
 
 /** @brief Pointwise product of two transforms, which is where the convolution actually happens. */
-__global__ void pointwise(embed_u32 *into, const embed_u32 *other, embed_u32 length, embed_u32 prime)
+PLATFORM_DEVICE_KERNEL(pointwise, embed_u32 *into, const embed_u32 *other, embed_u32 length, embed_u32 prime)
+#if defined(__CUDACC__)
 {
     embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
@@ -272,9 +282,11 @@ __global__ void pointwise(embed_u32 *into, const embed_u32 *other, embed_u32 len
         into[at] = mul_mod(into[at], other[at], prime);
     }
 }
+#endif
 
 /** @brief Scale by the inverse length, which the inverse transform owes at the end. */
-__global__ void rescale(embed_u32 *values, embed_u32 length, embed_u32 factor, embed_u32 prime)
+PLATFORM_DEVICE_KERNEL(rescale, embed_u32 *values, embed_u32 length, embed_u32 factor, embed_u32 prime)
+#if defined(__CUDACC__)
 {
     embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
@@ -282,6 +294,7 @@ __global__ void rescale(embed_u32 *values, embed_u32 length, embed_u32 factor, e
         values[at] = mul_mod(values[at], factor, prime);
     }
 }
+#endif
 
 static embed_u32 bits_of(embed_u32 length)
 {
@@ -302,7 +315,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     embed_u32 blocks = (length + threads - 1u) / threads;
 
     CHECK(platform_device_copied(scratch, values, (size_t)length * sizeof(embed_u32)));
-    scatter<<<blocks, threads>>>(scratch, values, length, bits);
+    PLATFORM_DEVICE_LAUNCH(scatter, blocks, threads, 0u, scratch, values, length, bits);
     CHECK(platform_device_waited());
 
     /* The root of unity of order `length`, from a generator whose order is the whole group. */
@@ -317,7 +330,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
      * are the powers of one root, and the law has a proof.
      */
     embed_u32 fill_blocks = (length + threads - 1u) / threads;
-    fill_twiddles<<<fill_blocks, threads>>>(table, root, length, bits, modulus.prime);
+    PLATFORM_DEVICE_LAUNCH(fill_twiddles, fill_blocks, threads, 0u, table, root, length, bits, modulus.prime);
     CHECK(platform_device_waited());
 
     embed_u32 half_count = length >> 1;
@@ -336,7 +349,7 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     if (low_blocks >= 1u && here > 0u)
     {
         size_t shared = (size_t)(threads << 1) * sizeof(embed_u32);
-        fused_low<<<low_blocks, threads, shared>>>(values, table, here, modulus.prime);
+        PLATFORM_DEVICE_LAUNCH(fused_low, low_blocks, threads, shared, values, table, here, modulus.prime);
         CHECK(platform_device_waited());
     }
     else
@@ -347,21 +360,24 @@ static void transform(embed_u32 *values, embed_u32 *scratch, embed_u32 *table, e
     for (embed_u32 stage = here; stage < bits; ++stage)
     {
         embed_u32 half = 1u << stage;
-        butterfly<<<pair_blocks, threads>>>(values, table, length, half, (1u << stage) - 1u, modulus.prime);
+        PLATFORM_DEVICE_LAUNCH(butterfly, pair_blocks, threads, 0u, values, table, length, half, (1u << stage) - 1u,
+                               modulus.prime);
         CHECK(platform_device_waited());
     }
 
     if (inverse)
     {
         embed_u32 factor = pow_mod(length, (embed_u64)modulus.prime - 2u, modulus.prime);
-        rescale<<<blocks, threads>>>(values, length, factor, modulus.prime);
+        PLATFORM_DEVICE_LAUNCH(rescale, blocks, threads, 0u, values, length, factor, modulus.prime);
         CHECK(platform_device_waited());
     }
     CHECK(platform_device_waited());
 }
 
 /** @brief Reduce a limb array modulo a prime, since a limb runs to 2^32 and a residue does not. */
-__global__ void reduce_into(const embed_u32 *from, embed_u32 *into, embed_u32 length, embed_u32 used, embed_u32 prime)
+PLATFORM_DEVICE_KERNEL(reduce_into, const embed_u32 *from, embed_u32 *into, embed_u32 length, embed_u32 used,
+                       embed_u32 prime)
+#if defined(__CUDACC__)
 {
     embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
@@ -369,6 +385,7 @@ __global__ void reduce_into(const embed_u32 *from, embed_u32 *into, embed_u32 le
         into[at] = (at < used) ? (embed_u32)((embed_u64)from[at] % (embed_u64)prime) : 0u;
     }
 }
+#endif
 
 /**
  * @brief Reduce a SIGNED coefficient array modulo a prime.
@@ -381,7 +398,9 @@ __global__ void reduce_into(const embed_u32 *from, embed_u32 *into, embed_u32 le
  * difference between this and `reduce_into`. They stay separate, and do not share a flag. A caller who picks the wrong
  * one gets an answer of the ordinary shape either way.
  */
-__global__ void reduce_signed(const embed_i32 *from, embed_u32 *into, embed_u32 length, embed_u32 used, embed_u32 prime)
+PLATFORM_DEVICE_KERNEL(reduce_signed, const embed_i32 *from, embed_u32 *into, embed_u32 length, embed_u32 used,
+                       embed_u32 prime)
+#if defined(__CUDACC__)
 {
     embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at < length)
@@ -401,6 +420,7 @@ __global__ void reduce_signed(const embed_i32 *from, embed_u32 *into, embed_u32 
         }
     }
 }
+#endif
 
 /**
  * @brief Garner's rule across the three moduli, one coefficient per thread.
@@ -409,9 +429,10 @@ __global__ void reduce_signed(const embed_i32 *from, embed_u32 *into, embed_u32 
  * because the two corrections are each below a modulus. The kernel does NOT assemble the full-width value. The caller
  * does that for the whole array at once, as three integer reads, and not a hundred million times over.
  */
-__global__ void garner(const embed_u32 *first, const embed_u32 *second, const embed_u32 *third, embed_u32 *base,
+PLATFORM_DEVICE_KERNEL(garner, const embed_u32 *first, const embed_u32 *second, const embed_u32 *third, embed_u32 *base,
                        embed_u32 *step, embed_u32 *rest, embed_u32 length, embed_u32 prime0, embed_u32 prime1,
                        embed_u32 prime2, embed_u32 into1, embed_u32 into2, embed_u32 across)
+#if defined(__CUDACC__)
 {
     embed_u32 at = blockIdx.x * blockDim.x + threadIdx.x;
     if (at >= length)
@@ -432,6 +453,7 @@ __global__ void garner(const embed_u32 *first, const embed_u32 *second, const em
     step[at] = (embed_u32)one;
     rest[at] = (embed_u32)two;
 }
+#endif
 
 /** @brief `count` limbs in a cell of the temporary tier, or no cell where `count` is 0. Its owner gives it back. */
 struct NttLimbs
@@ -717,16 +739,18 @@ static float run_multiply(const char *left_path, const char *right_path, const c
         const Modulus modulus = MODULI[at];
 
         CHECK(platform_device_crossed_into(raw, left.at, left.count * sizeof(embed_u32)));
-        reduce_into<<<blocks, threads>>>(raw, residues[at], length, (embed_u32)left.count, modulus.prime);
+        PLATFORM_DEVICE_LAUNCH(reduce_into, blocks, threads, 0u, raw, residues[at], length, (embed_u32)left.count,
+                               modulus.prime);
         CHECK(platform_device_waited());
 
         CHECK(platform_device_crossed_into(raw, right.at, right.count * sizeof(embed_u32)));
-        reduce_into<<<blocks, threads>>>(raw, other, length, (embed_u32)right.count, modulus.prime);
+        PLATFORM_DEVICE_LAUNCH(reduce_into, blocks, threads, 0u, raw, other, length, (embed_u32)right.count,
+                               modulus.prime);
         CHECK(platform_device_waited());
 
         transform(residues[at], scratch, table, length, modulus, false);
         transform(other, scratch, table, length, modulus, false);
-        pointwise<<<blocks, threads>>>(residues[at], other, length, modulus.prime);
+        PLATFORM_DEVICE_LAUNCH(pointwise, blocks, threads, 0u, residues[at], other, length, modulus.prime);
         CHECK(platform_device_waited());
         transform(residues[at], scratch, table, length, modulus, true);
     }
@@ -741,8 +765,8 @@ static float run_multiply(const char *left_path, const char *right_path, const c
     embed_u32 into1 = pow_mod(prime0, (embed_u64)prime1 - 2u, prime1);
     embed_u32 into2 = pow_mod(prime0, (embed_u64)prime2 - 2u, prime2);
     embed_u32 across = pow_mod(prime1, (embed_u64)prime2 - 2u, prime2);
-    garner<<<blocks, threads>>>(residues[0], residues[1], residues[2], residues[0], residues[1], residues[2], length,
-                                prime0, prime1, prime2, into1, into2, across);
+    PLATFORM_DEVICE_LAUNCH(garner, blocks, threads, 0u, residues[0], residues[1], residues[2], residues[0], residues[1],
+                           residues[2], length, prime0, prime1, prime2, into1, into2, across);
     CHECK(platform_device_waited());
 
     CHECK(platform_device_waited());
@@ -952,8 +976,8 @@ static void run_domain(void)
             CHECK(platform_device_crossed_into(raw, values.at, values.count * sizeof(embed_u32)));
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
-                reduce_into<<<blocks, threads>>>(raw, slots[slot].residues[at], length, (embed_u32)values.count,
-                                                 MODULI[at].prime);
+                PLATFORM_DEVICE_LAUNCH(reduce_into, blocks, threads, 0u, raw, slots[slot].residues[at], length,
+                                       (embed_u32)values.count, MODULI[at].prime);
                 CHECK(platform_device_waited());
                 transform(slots[slot].residues[at], scratch, table, length, MODULI[at], false);
             }
@@ -979,8 +1003,8 @@ static void run_domain(void)
             CHECK(platform_device_crossed_into(raw, values.at, values.count * sizeof(embed_u32)));
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
-                reduce_signed<<<blocks, threads>>>((const embed_i32 *)raw, slots[slot].residues[at], length,
-                                                   (embed_u32)values.count, MODULI[at].prime);
+                PLATFORM_DEVICE_LAUNCH(reduce_signed, blocks, threads, 0u, (const embed_i32 *)raw,
+                                       slots[slot].residues[at], length, (embed_u32)values.count, MODULI[at].prime);
                 CHECK(platform_device_waited());
                 transform(slots[slot].residues[at], scratch, table, length, MODULI[at], false);
             }
@@ -1000,8 +1024,8 @@ static void run_domain(void)
             size_t from = (size_t)header[1];
             for (embed_u32 at = 0u; at < 3u; ++at)
             {
-                pointwise<<<blocks, threads>>>(slots[into].residues[at], slots[from].residues[at], length,
-                                               MODULI[at].prime);
+                PLATFORM_DEVICE_LAUNCH(pointwise, blocks, threads, 0u, slots[into].residues[at],
+                                       slots[from].residues[at], length, MODULI[at].prime);
                 CHECK(platform_device_waited());
             }
             CHECK(platform_device_waited());
@@ -1028,11 +1052,11 @@ static void run_domain(void)
             embed_u32 prime0 = MODULI[0].prime;
             embed_u32 prime1 = MODULI[1].prime;
             embed_u32 prime2 = MODULI[2].prime;
-            garner<<<blocks, threads>>>(slots[slot].residues[0], slots[slot].residues[1], slots[slot].residues[2],
-                                        slots[slot].residues[0], slots[slot].residues[1], slots[slot].residues[2],
-                                        length, prime0, prime1, prime2, pow_mod(prime0, (embed_u64)prime1 - 2u, prime1),
-                                        pow_mod(prime0, (embed_u64)prime2 - 2u, prime2),
-                                        pow_mod(prime1, (embed_u64)prime2 - 2u, prime2));
+            PLATFORM_DEVICE_LAUNCH(
+                garner, blocks, threads, 0u, slots[slot].residues[0], slots[slot].residues[1], slots[slot].residues[2],
+                slots[slot].residues[0], slots[slot].residues[1], slots[slot].residues[2], length, prime0, prime1,
+                prime2, pow_mod(prime0, (embed_u64)prime1 - 2u, prime1),
+                pow_mod(prime0, (embed_u64)prime2 - 2u, prime2), pow_mod(prime1, (embed_u64)prime2 - 2u, prime2));
             CHECK(platform_device_waited());
             CHECK(platform_device_waited());
 
@@ -1256,7 +1280,7 @@ int program_main(int argc, char **argv)
     transform(two, scratch, table, length, modulus, false);
     embed_u32 threads = 256u;
     embed_u32 blocks = (length + threads - 1u) / threads;
-    pointwise<<<blocks, threads>>>(one, two, length, modulus.prime);
+    PLATFORM_DEVICE_LAUNCH(pointwise, blocks, threads, 0u, one, two, length, modulus.prime);
     CHECK(platform_device_waited());
     transform(one, scratch, table, length, modulus, true);
 

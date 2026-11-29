@@ -5,7 +5,8 @@
 #include "../../../../../includes/platform/platform_device.h"
 #include "max_tree_device_internal.h"
 
-__global__ static void max_tree_select_kernel(const unsigned int *residual, unsigned int voxels, unsigned int *admits)
+PLATFORM_DEVICE_KERNEL(max_tree_select_kernel, const unsigned int *residual, unsigned int voxels, unsigned int *admits)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -21,9 +22,11 @@ __global__ static void max_tree_select_kernel(const unsigned int *residual, unsi
     }
     admits[voxel] = (unsigned int)((negative == 0u) && (any != 0u));
 }
+#endif
 
-__global__ static void max_tree_gather_kernel(const unsigned int *admits, const unsigned int *offsets,
-                                              unsigned int voxels, unsigned int *order)
+PLATFORM_DEVICE_KERNEL(max_tree_gather_kernel, const unsigned int *admits, const unsigned int *offsets,
+                       unsigned int voxels, unsigned int *order)
+#if defined(__CUDACC__)
 {
     const unsigned int voxel = (blockIdx.x * blockDim.x) + threadIdx.x;
     if (voxel >= voxels)
@@ -35,9 +38,11 @@ __global__ static void max_tree_gather_kernel(const unsigned int *admits, const 
         order[offsets[voxel]] = voxel;
     }
 }
+#endif
 
-__global__ static void max_tree_count_kernel(const unsigned int *residual, const unsigned int *order,
-                                             unsigned int selected_count, unsigned int at, unsigned int *counts)
+PLATFORM_DEVICE_KERNEL(max_tree_count_kernel, const unsigned int *residual, const unsigned int *order,
+                       unsigned int selected_count, unsigned int at, unsigned int *counts)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned int mine[MAX_TREE_BUCKETS];
     for (unsigned int bucket = threadIdx.x; bucket < MAX_TREE_BUCKETS; bucket += blockDim.x)
@@ -60,10 +65,11 @@ __global__ static void max_tree_count_kernel(const unsigned int *residual, const
         counts[((size_t)blockIdx.x * MAX_TREE_BUCKETS) + bucket] = mine[bucket];
     }
 }
+#endif
 
-__global__ static void max_tree_scatter_kernel(const unsigned int *residual, const unsigned int *order,
-                                               unsigned int selected_count, unsigned int at, const unsigned int *places,
-                                               unsigned int *sorted)
+PLATFORM_DEVICE_KERNEL(max_tree_scatter_kernel, const unsigned int *residual, const unsigned int *order,
+                       unsigned int selected_count, unsigned int at, const unsigned int *places, unsigned int *sorted)
+#if defined(__CUDACC__)
 {
     const unsigned int block = (blockIdx.x * blockDim.x) + threadIdx.x;
     const unsigned int first = block * MAX_TREE_BLOCK;
@@ -86,6 +92,7 @@ __global__ static void max_tree_scatter_kernel(const unsigned int *residual, con
         running[byte] += 1u;
     }
 }
+#endif
 
 extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int depth, unsigned int height,
                                      unsigned int width, EngineError *error)
@@ -136,7 +143,8 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     unsigned int *const device_places = (unsigned int *)room[5];
     if (ok != 0)
     {
-        max_tree_select_kernel<<<spread, MAX_TREE_BLOCK>>>(device_residual, (unsigned int)voxels, device_admits);
+        PLATFORM_DEVICE_LAUNCH(max_tree_select_kernel, spread, MAX_TREE_BLOCK, 0u, device_residual,
+                               (unsigned int)voxels, device_admits);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_admits, error);
     }
     unsigned int *const admits = (unsigned int *)platform_cell_taken(
@@ -158,8 +166,8 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
                               device_offsets, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
-        max_tree_gather_kernel<<<spread, MAX_TREE_BLOCK>>>(device_admits, device_offsets, (unsigned int)voxels,
-                                                           device_order);
+        PLATFORM_DEVICE_LAUNCH(max_tree_gather_kernel, spread, MAX_TREE_BLOCK, 0u, device_admits, device_offsets,
+                               (unsigned int)voxels, device_order);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_order, error);
     }
     unsigned int *const counts = (unsigned int *)platform_cell_taken(
@@ -168,8 +176,8 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     ok = ok && MAX_TREE_CHECK(counts != NULL, &counts, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int at = 0u; (ok != 0) && (at < MAX_TREE_KEY_BYTES); at += 1u)
     {
-        max_tree_count_kernel<<<blocks, MAX_TREE_BLOCK>>>(device_residual, device_order, selected_count, at,
-                                                          device_counts);
+        PLATFORM_DEVICE_LAUNCH(max_tree_count_kernel, blocks, MAX_TREE_BLOCK, 0u, device_residual, device_order,
+                               selected_count, at, device_counts);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_counts, error);
         ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(counts, device_counts, bucket_bytes), counts, error,
                                   ENGINE_ERROR_RESOURCE);
@@ -190,8 +198,8 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         if (ok != 0)
         {
             const unsigned int walkers = (unsigned int)((blocks + MAX_TREE_BLOCK - 1u) / MAX_TREE_BLOCK);
-            max_tree_scatter_kernel<<<walkers, MAX_TREE_BLOCK>>>(device_residual, device_order, selected_count, at,
-                                                                 device_places, device_sorted);
+            PLATFORM_DEVICE_LAUNCH(max_tree_scatter_kernel, walkers, MAX_TREE_BLOCK, 0u, device_residual, device_order,
+                                   selected_count, at, device_places, device_sorted);
             ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_sorted, error);
         }
         unsigned int *const swap = device_order;

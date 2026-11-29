@@ -120,7 +120,8 @@ int ruleset_same(const Ruleset *left, const Ruleset *right)
 
 // the read in one thread (ruleset_core_read), as the read sets each line against every line before it. The read stored
 // in device memory and left there as it ended
-__global__ void codegen_reader_read(RulesetCoreRead *read)
+PLATFORM_DEVICE_KERNEL(codegen_reader_read, RulesetCoreRead *read)
+#if defined(__CUDACC__)
 {
     if (codegen_device_thread() != 0ULL)
     {
@@ -128,9 +129,11 @@ __global__ void codegen_reader_read(RulesetCoreRead *read)
     }
     ruleset_core_read(read);
 }
+#endif
 
 // the scratch in one thread (ruleset_core_scratch), since each form's goes on from the forms its lines write
-__global__ void codegen_reader_scratch(RulesetCoreScratch *scratch)
+PLATFORM_DEVICE_KERNEL(codegen_reader_scratch, RulesetCoreScratch *scratch)
+#if defined(__CUDACC__)
 {
     if (codegen_device_thread() != 0ULL)
     {
@@ -138,6 +141,7 @@ __global__ void codegen_reader_scratch(RulesetCoreScratch *scratch)
     }
     ruleset_core_scratch(scratch);
 }
+#endif
 
 int ruleset_read_device(Ruleset *rules, const char *path, VerbaLinea *error)
 {
@@ -174,7 +178,7 @@ int ruleset_read_device(Ruleset *rules, const char *path, VerbaLinea *error)
     RulesetCoreRead *const device_read = codegen_device_copy(&reader_arena, &read, 1ULL);
     if (reader_arena.ok != 0)
     {
-        codegen_reader_read<<<1u, 1u>>>(device_read);
+        PLATFORM_DEVICE_LAUNCH(codegen_reader_read, 1u, 1u, 0u, device_read);
         codegen_device_launched(&reader_arena);
     }
     RulesetCoreRead ended{};
@@ -240,7 +244,7 @@ int ruleset_scratch_device(const Ruleset *rules, const unsigned int *banks, AsmP
     RulesetCoreScratch *const device_scratch = codegen_device_copy(&scratch_arena, &arranged, 1ULL);
     if (scratch_arena.ok != 0)
     {
-        codegen_reader_scratch<<<1u, 1u>>>(device_scratch);
+        PLATFORM_DEVICE_LAUNCH(codegen_reader_scratch, 1u, 1u, 0u, device_scratch);
         codegen_device_launched(&scratch_arena);
     }
     codegen_device_read(&scratch_arena, scratch->words, arranged.scratch, words);

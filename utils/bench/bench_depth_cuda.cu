@@ -38,6 +38,7 @@ namespace
 const unsigned WORDS = 8u;
 
 /** @brief The standard's round constants. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
@@ -62,8 +63,10 @@ __device__ __forceinline__ embed_u32 mix_low(embed_u32 value)
 {
     return turn(value, 2u) ^ turn(value, 13u) ^ turn(value, 22u);
 }
+#endif
 
 /** @brief One round forward. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void step(embed_u32 *state, unsigned round, embed_u32 word)
 {
     const embed_u32 choose = state[6] ^ (state[4] & (state[5] ^ state[6]));
@@ -80,8 +83,10 @@ __device__ __forceinline__ void step(embed_u32 *state, unsigned round, embed_u32
     state[1] = state[0];
     state[0] = carry_one + carry_two;
 }
+#endif
 
 /** @brief One round backward, which the bijection guarantees exists. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void unstep(embed_u32 *state, unsigned round, embed_u32 word)
 {
     const embed_u32 before_a = state[1];
@@ -116,6 +121,7 @@ __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
 }
+#endif
 
 /**
  * @brief Checks that the inverse returns what the forward step produced.
@@ -126,7 +132,8 @@ __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
  * @note Run this before any measurement. An inverse that is not the inverse makes every reading below
  *       it meaningless. One kernel rules it out.
  */
-__global__ void round_trip(embed_u64 trials, embed_u64 seed, unsigned long long *wrong)
+PLATFORM_DEVICE_KERNEL(round_trip, embed_u64 trials, embed_u64 seed, unsigned long long *wrong)
+#if defined(__CUDACC__)
 {
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
     for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < trials; at += stride)
@@ -155,6 +162,7 @@ __global__ void round_trip(embed_u64 trials, embed_u64 seed, unsigned long long 
         }
     }
 }
+#endif
 
 /**
  * @brief Runs pairs at a given weight and depth, and accumulates Hamming distance per word.
@@ -171,8 +179,9 @@ __global__ void round_trip(embed_u64 trials, embed_u64 seed, unsigned long long 
  *       cancel. A request for sixteen then delivers fourteen, and the pair lands in the wrong
  *       stratum. That gives a wrong label to every row of a table stratified by weight.
  */
-__global__ void walk(embed_u64 trials, embed_u64 seed, unsigned weight_low, unsigned weight_high, unsigned rounds,
-                     int backward, unsigned long long *sums, unsigned long long *counted)
+PLATFORM_DEVICE_KERNEL(walk, embed_u64 trials, embed_u64 seed, unsigned weight_low, unsigned weight_high,
+                       unsigned rounds, int backward, unsigned long long *sums, unsigned long long *counted)
+#if defined(__CUDACC__)
 {
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
     unsigned long long local[WORDS];
@@ -251,6 +260,7 @@ __global__ void walk(embed_u64 trials, embed_u64 seed, unsigned weight_low, unsi
     }
     atomicAdd(counted, seen);
 }
+#endif
 
 /**
  * @brief The same walk, read one bit position at a time instead of one word at a time.
@@ -269,8 +279,9 @@ __global__ void walk(embed_u64 trials, embed_u64 seed, unsigned weight_low, unsi
  * @note Shared counters, and one global atomic per position at the end. Two hundred and fifty-six
  *       global atomics per pair would cost more than the SHA-256 rounds under measurement.
  */
-__global__ void walk_bits(embed_u64 trials, embed_u64 seed, unsigned weight_low, unsigned weight_high, unsigned rounds,
-                          int backward, unsigned long long *differed, unsigned long long *counted)
+PLATFORM_DEVICE_KERNEL(walk_bits, embed_u64 trials, embed_u64 seed, unsigned weight_low, unsigned weight_high,
+                       unsigned rounds, int backward, unsigned long long *differed, unsigned long long *counted)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned long long tally[256];
     for (unsigned at = threadIdx.x; at < 256u; at += blockDim.x)
@@ -362,6 +373,7 @@ __global__ void walk_bits(embed_u64 trials, embed_u64 seed, unsigned weight_low,
     // by eleven.
     atomicAdd(counted, seen);
 }
+#endif
 
 /**
  * @brief The message schedule of the standard, expanded from sixteen words to sixty-four.
@@ -374,7 +386,7 @@ __global__ void walk_bits(embed_u64 trials, embed_u64 seed, unsigned weight_low,
  * @note A difference in the message does not cancel, because expansion carries it into every later
  *       word. A miner actually varies that difference.
  */
-__host__ __device__ __forceinline__ void expand(embed_u32 *schedule)
+EMBED_HOST_DEVICE inline void expand(embed_u32 *schedule)
 {
     for (unsigned at = 16u; at < 64u; at += 1u)
     {
@@ -401,8 +413,9 @@ __host__ __device__ __forceinline__ void expand(embed_u32 *schedule)
  *       of word three differs: where the nonce of a Bitcoin header sits. The schedule is that of the
  *       standard. Thus that one bit expands, and does not elide.
  */
-__global__ void walk_nonce(embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned where, unsigned long long *sums,
-                           unsigned long long *counted)
+PLATFORM_DEVICE_KERNEL(walk_nonce, embed_u64 trials, embed_u64 seed, unsigned rounds, unsigned where,
+                       unsigned long long *sums, unsigned long long *counted)
+#if defined(__CUDACC__)
 {
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
     unsigned long long local[WORDS];
@@ -457,6 +470,7 @@ __global__ void walk_nonce(embed_u64 trials, embed_u64 seed, unsigned rounds, un
     }
     atomicAdd(counted, seen);
 }
+#endif
 
 /** @brief A straight line fitted to log2 of a decay, and the window of the fit. */
 struct Decay
@@ -573,7 +587,7 @@ int program_main(int argc, char **argv)
                                      (void **)&device_counted);
 
     (void)platform_device_filled(device_wrong, (unsigned char)(0), sizeof(unsigned long long));
-    round_trip<<<1024, 256>>>(1000000ull, 20260908ull, device_wrong);
+    PLATFORM_DEVICE_LAUNCH(round_trip, 1024, 256, 0u, 1000000ull, 20260908ull, device_wrong);
     (void)platform_device_waited();
     unsigned long long wrong = 0u;
     (void)platform_device_crossed_out(&wrong, device_wrong, sizeof(wrong));
@@ -616,8 +630,8 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                walk<<<2048, 128>>>(trials, 20260908ull + (rounds * 7919ull) + band, low[band], high[band], rounds,
-                                    backward, device_sums, device_counted);
+                PLATFORM_DEVICE_LAUNCH(walk, 2048, 128, 0u, trials, 20260908ull + (rounds * 7919ull) + band, low[band],
+                                       high[band], rounds, backward, device_sums, device_counted);
                 (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
@@ -746,8 +760,8 @@ int program_main(int argc, char **argv)
                 const embed_u64 many = (embed_u64)1u << (22u + (shift * 2u));
                 (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                walk<<<2048, 128>>>(many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds, backward, device_sums,
-                                    device_counted);
+                PLATFORM_DEVICE_LAUNCH(walk, 2048, 128, 0u, many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds,
+                                       backward, device_sums, device_counted);
                 (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
@@ -862,7 +876,8 @@ int program_main(int argc, char **argv)
 
             (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
             (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-            walk<<<2048, 128>>>(many, stream, 1u, 1u, rounds, backward, device_sums, device_counted);
+            PLATFORM_DEVICE_LAUNCH(walk, 2048, 128, 0u, many, stream, 1u, 1u, rounds, backward, device_sums,
+                                   device_counted);
             (void)platform_device_waited();
 
             unsigned long long sums[WORDS];
@@ -882,7 +897,8 @@ int program_main(int argc, char **argv)
             // two. A different stream here would leave a disagreement with no clear cause.
             (void)platform_device_filled(device_bits, (unsigned char)(0), 256u * sizeof(unsigned long long));
             (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-            walk_bits<<<2048, 128>>>(many, stream, 1u, 1u, rounds, backward, device_bits, device_counted);
+            PLATFORM_DEVICE_LAUNCH(walk_bits, 2048, 128, 0u, many, stream, 1u, 1u, rounds, backward, device_bits,
+                                   device_counted);
             (void)platform_device_waited();
 
             unsigned long long tally[256];
@@ -991,8 +1007,8 @@ int program_main(int argc, char **argv)
                 const embed_u64 many = (embed_u64)1u << power;
                 (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                walk<<<4096, 128>>>(many, 20260908ull + (10ull * 7919ull), 1u, 1u, 10u, backward, device_sums,
-                                    device_counted);
+                PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ull + (10ull * 7919ull), 1u, 1u, 10u,
+                                       backward, device_sums, device_counted);
                 (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
@@ -1084,8 +1100,8 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                walk<<<4096, 128>>>(many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds, backward, device_sums,
-                                    device_counted);
+                PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds,
+                                       backward, device_sums, device_counted);
                 (void)platform_device_waited();
 
                 unsigned long long sums[WORDS];
@@ -1613,13 +1629,13 @@ int program_main(int argc, char **argv)
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                 if (is_nonce != 0)
                 {
-                    walk_nonce<<<4096, 128>>>(many, 20260908ull + (rounds * 7919ull), rounds, 7u, device_sums,
-                                              device_counted);
+                    PLATFORM_DEVICE_LAUNCH(walk_nonce, 4096, 128, 0u, many, 20260908ull + (rounds * 7919ull), rounds,
+                                           7u, device_sums, device_counted);
                 }
                 else
                 {
-                    walk<<<4096, 128>>>(many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds, 0, device_sums,
-                                        device_counted);
+                    PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds,
+                                           0, device_sums, device_counted);
                 }
                 (void)platform_device_waited();
 

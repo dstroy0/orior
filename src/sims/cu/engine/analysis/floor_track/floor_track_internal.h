@@ -24,6 +24,7 @@
 //
 // The sim counts the hits, the false candidates and the plane words read at every tolerance. It checks every candidate
 // set against the scan of the host.
+#include "../../../../../../includes/platform/platform_device.h"
 #include "sim_camera.h"
 
 #include "../../../../../cu/engine/analysis/tower/tower.h"
@@ -175,10 +176,10 @@ void track_floor_host(const unsigned short *lanes, long long *work, long long *b
 
 int track_floor_engine(const unsigned short *device_lanes, int *crystal, int *corner, unsigned short *floor_values);
 
-__global__ void track_planes_kernel(const unsigned short *floor_values, unsigned int *planes);
+PLATFORM_DEVICE_KERNEL(track_planes_kernel, const unsigned short *floor_values, unsigned int *planes);
 
-__global__ void track_query_kernel(const unsigned int *planes, const TrackQuery *queries, unsigned int *candidates,
-                                   unsigned int *reads);
+PLATFORM_DEVICE_KERNEL(track_query_kernel, const unsigned int *planes, const TrackQuery *queries,
+                       unsigned int *candidates, unsigned int *reads);
 
 unsigned long long track_body_cell(const SimBody *body, unsigned long long frame);
 

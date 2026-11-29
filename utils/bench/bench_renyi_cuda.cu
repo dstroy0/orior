@@ -48,6 +48,7 @@ const unsigned WORD_BINS = 65536u;
 const unsigned WORD_WINDOWS = 16u;
 
 /** @brief The standard's round constants. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_round_constant[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
     0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,
@@ -57,28 +58,37 @@ __constant__ embed_u32 d_round_constant[64] = {
     0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,
     0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u};
+#endif
 
 /** @brief The standard's initial chaining value. */
+#if defined(__CUDACC__)
 __constant__ embed_u32 d_initial_state[8] = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
                                              0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
+#endif
 
 /** @brief Rotates a word right. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u32 rotate_right(embed_u32 value, embed_u32 distance)
 {
     return __funnelshift_r(value, value, distance);
 }
+#endif
 
 /** @brief The message schedule's low spreading function. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u32 spread_low(embed_u32 value)
 {
     return rotate_right(value, 7u) ^ rotate_right(value, 18u) ^ (value >> 3u);
 }
+#endif
 
 /** @brief The message schedule's high spreading function. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u32 spread_high(embed_u32 value)
 {
     return rotate_right(value, 17u) ^ rotate_right(value, 19u) ^ (value >> 10u);
 }
+#endif
 
 /** @brief One round of the compression function. */
 #define DEVICE_ROUND(state_a_, state_b_, state_c_, state_d_, state_e_, state_f_, state_g_, state_h_, round_,           \
@@ -103,6 +113,7 @@ __device__ __forceinline__ embed_u32 spread_high(embed_u32 value)
     } while (0)
 
 /** @brief Compresses one block into a chaining value in registers. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *schedule)
 {
 #pragma unroll
@@ -136,8 +147,10 @@ __device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *sche
     state[6] += state_g;
     state[7] += state_h;
 }
+#endif
 
 /** @brief Advances a splitmix64 state and returns its output. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
 {
     state += 0x9e3779b97f4a7c15ull;
@@ -146,6 +159,7 @@ __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
     return mixed ^ (mixed >> 31);
 }
+#endif
 
 /**
  * @brief Fills the thirty-two digest bytes for one nonce, in the standard's own output order.
@@ -158,6 +172,7 @@ __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
  *       and the acceptance test is meaningless. Standard order: the most significant byte of state
  *       word zero first, as sha256_hash would emit.
  */
+#if defined(__CUDACC__)
 __device__ __forceinline__ void digest_bytes(const RenyiCudaJob &job, int source, embed_u32 nonce,
                                              unsigned char *digest)
 {
@@ -245,8 +260,10 @@ __device__ __forceinline__ void digest_bytes(const RenyiCudaJob &job, int source
         digest[(word * 4) + 3] = (unsigned char)state[word];
     }
 }
+#endif
 
 /** @brief Reads a field of bits from the digest, with the digest as a ring, as the host does. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ embed_u32 extract_bits(const unsigned char *digest, unsigned start, unsigned width)
 {
     embed_u32 value = 0u;
@@ -257,8 +274,10 @@ __device__ __forceinline__ embed_u32 extract_bits(const unsigned char *digest, u
     }
     return value;
 }
+#endif
 
 /** @brief Counts leading zero bits the way the protocol reads a digest, as the host does. */
+#if defined(__CUDACC__)
 __device__ __forceinline__ unsigned protocol_leading_zeros(const unsigned char *digest)
 {
     unsigned leading = 0u;
@@ -273,6 +292,7 @@ __device__ __forceinline__ unsigned protocol_leading_zeros(const unsigned char *
     }
     return 256u;
 }
+#endif
 
 /**
  * @brief Enumerates a slice of the nonce domain and counts it.
@@ -290,9 +310,10 @@ __device__ __forceinline__ unsigned protocol_leading_zeros(const unsigned char *
  *       sixteen-bit windows are four megabytes: the level two cache of this part. Thus their atomics
  *       stay on chip without any help from here.
  */
-__global__ void count_nonces(RenyiCudaJob job, int source, embed_u64 first, embed_u64 count, unsigned phase,
-                             unsigned long long *byte_window, unsigned long long *word_window,
-                             unsigned long long *leading_zero, unsigned int *wide_window)
+PLATFORM_DEVICE_KERNEL(count_nonces, RenyiCudaJob job, int source, embed_u64 first, embed_u64 count, unsigned phase,
+                       unsigned long long *byte_window, unsigned long long *word_window,
+                       unsigned long long *leading_zero, unsigned int *wide_window)
+#if defined(__CUDACC__)
 {
     __shared__ unsigned int local_byte[BYTE_WINDOWS * BYTE_BINS];
     __shared__ unsigned int local_zero[257];
@@ -371,6 +392,7 @@ __global__ void count_nonces(RenyiCudaJob job, int source, embed_u64 first, embe
         }
     }
 }
+#endif
 
 /** @brief Reports a CUDA failure once, with the call that produced it. */
 int complain(const char *what)
@@ -446,8 +468,8 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
 
     const unsigned threads = 256u;
     const unsigned blocks = 4096u;
-    count_nonces<<<blocks, threads>>>(*job, source, 0ull, domain, phase, device_byte, device_word, device_zero,
-                                      device_wide);
+    PLATFORM_DEVICE_LAUNCH(count_nonces, blocks, threads, 0u, *job, source, 0ull, domain, phase, device_byte,
+                           device_word, device_zero, device_wide);
 
     if (!platform_device_waited())
     {
