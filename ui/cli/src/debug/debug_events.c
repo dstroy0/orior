@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_events.c: an adapter's events as a session receives them: its readiness, the process it debugs, a stop, which
-// ends a step across, and a stop at a breakpoint the reader did not place reported as the stop of a data breakpoint,
-// which it is; then each event passed on with the session's number
+// debug_events.c: an adapter's events as a session receives them: its readiness, the process that it debugs, and a
+// stop, which ends a step across. Also a stop at a breakpoint that the reader did not place, reported as the stop of a
+// data breakpoint, which it is. Then each event passed on with the session's number
 #include "../command_line/callback_cfg.h"
 #include "debug_internal.h"
 
@@ -44,9 +44,9 @@ typedef struct
     const char *body;
     unsigned long long size;
 } DebugEventsCtx;
-// a stop read into `json` at `root` reported as a data breakpoint's where the session's data breakpoints are lldb's
-// watchpoints and the stop is at a breakpoint none of whose numbers the reader placed: 1 with it written into `out`,
-// or 0 where it is reported as it came
+// a stop read into `json` at `root`, reported as a data breakpoint's stop. That is where the session's data breakpoints
+// are lldb's watchpoints, and the stop is at a breakpoint none of whose numbers the reader placed. 1 with it written
+// into `out`, or 0 where the call reports it as it came
 EMBED_INLINE int stop_rewritten(const DebugEventsCtx *args)
 {
     CliJson *json = args->json;
@@ -107,8 +107,8 @@ EMBED_INLINE int stop_rewritten(const DebugEventsCtx *args)
     return !json->full && mmgr_line_ok(out);
 }
 
-// a stop's body reported as a data breakpoint's, as stop_rewritten reports it, the body read into a tree taken to its
-// size and given back: 1 with the body written into `out`, or 0 where it is reported as it came
+// a stop's body reported as a data breakpoint's stop, as stop_rewritten reports it. The call reads the body into a tree
+// taken to its size and given back. 1 with the body written into `out`, or 0 where the call reports it as it came
 EMBED_INLINE int data_stop_rewritten(const DebugEventsCtx *args)
 {
     unsigned long long size = args->size;
@@ -187,7 +187,7 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
     g_platform_guard->persistent_buf_release(rewritten_body.out, g_cli_debug_owner);
     if (cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "adapterStopped", .cap = CLI_POOL_BYTES}))
     {
-        // the adapter's last event: its place may be freed once nothing else uses it
+        // the adapter's last event: the call can free its place once nothing else uses it
         session->adapter_ended = 1;
         if (!session->list_entries && (session->users == 0u))
         {

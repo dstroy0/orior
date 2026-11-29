@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// archive_pack.c: deflate written, in one block of the fixed codes, each run seen in the 32 KiB before it sent as a
-// length and a distance back
+// archive_pack.c: deflate written, in one block of the fixed codes. The call sends each run that it saw in the 32 KiB
+// before it as a length and a distance back
 #include "archive_internal.h"
 
 // The bits of deflated data written, the low bit of each byte first
@@ -19,8 +19,8 @@ typedef struct
 #define CLI_WINDOW 32768ULL
 #define CLI_CHAIN 64u
 
-// the last place each key of three bytes was seen, and the place each place's key was seen before it, by the place
-// within the window; CLI_PACK_NONE where none was
+// the last place where the call saw each key of three bytes, by the place within the window. Also the place where it
+// saw each place's key before it. CLI_PACK_NONE where it saw none
 #define CLI_PACK_NONE (~0ULL)
 static unsigned long long s_head[1u << 15u];
 static unsigned long long s_previous[CLI_WINDOW];
@@ -102,8 +102,8 @@ EMBED_INLINE unsigned long long cli_key(const ArchivePackCtx *args)
            ((1ULL << 15u) - 1ULL);
 }
 
-// the longest run at `at` of the `size` bytes of `data` that is within the window before it, of the CLI_CHAIN
-// latest places its key was seen, at max 258 bytes, and how far back it is into `back_out`: 0 where none is
+// the longest run at `at` of the `size` bytes of `data` within the window before it, of the CLI_CHAIN latest places
+// where the call saw its key. It is at max 258 bytes. Also how far back it is, into `back_out`. 0 where none is
 EMBED_INLINE unsigned long long cli_longest_run(const ArchivePackCtx *args)
 {
     const unsigned char *const data = args->data;

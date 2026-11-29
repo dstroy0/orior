@@ -1,16 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// vim_commands.c: Vim's operators and commands: what each does to the text through the view's own steps, the
-// registers it fills and reads, insert mode entered and left, the search prompt opened, and the searches. A text taken
-// out of the view or written for an edit is in a cell of the command's own, taken where the command runs and
-// released before it ends
+// vim_commands.c: Vim's operators and commands. That is what each does to the text through the view's own steps, and
+// the registers that it fills and reads. Also insert mode entered and left, the search prompt opened, and the searches.
+// A text taken out of the view or written for an edit is in a cell of the command's own. The command takes it where it
+// runs and gives it back before it ends
 #include "vim_internal.h"
 
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// the register `register_name` is at among the registers: " and none at the unnamed one, 0 at the last yank's,
-// a to z and A to Z at their character's, and CLI_VIM_REGISTERS for a character that is no register
+// where the register `register_name` is among the registers. The register " and none are at the unnamed one, and 0 at
+// the last yank's. The registers a to z and A to Z are at their character's. CLI_VIM_REGISTERS stands for a character
+// that is no register
 EMBED_INLINE unsigned int commands_register_at(const CliVimCtx *args)
 {
     const unsigned int name = args->register_name;
@@ -45,7 +46,7 @@ EMBED_INLINE unsigned long long commands_length(const CliVimCtx *args)
     return length;
 }
 
-// the blanks that lead the line `line`, written into `bytes_out`, which is sized for `count` bytes: how many
+// the blanks that lead the line `line`, written into `bytes_out`, which has room for `count` bytes. How many
 EMBED_INLINE unsigned long long commands_lead(const CliVimCtx *args)
 {
     unsigned long long length = 0ULL;
@@ -324,8 +325,8 @@ void cli_vim_operate(const CliVimCtx *args)
                .span_read = &span, .register_name = command->register_name, .err_msg = args->err_msg);
 }
 
-// the case of a unit turned, a small character of the basic Latin, Latin-1, Greek or Cyrillic made its capital and a
-// capital its small character, any other unit as it is; the unit stays as many bytes of UTF-8 as it was
+// the case of a unit turned. A small character of the basic Latin, Latin-1, Greek or Cyrillic becomes its capital, and
+// a capital its small character. Any other unit stays as it is. The unit stays as many bytes of UTF-8 as it was
 EMBED_INLINE unsigned short commands_case(const CliVimCtx *args)
 {
     const unsigned int unit = args->character;
@@ -481,8 +482,8 @@ void cli_vim_search(const CliVimCtx *args)
     }
 }
 
-// the register the command names put at the cursor, before it for P, `count` times: whole lines on the line below or
-// above, characters after the cursor's character or before it
+// the register that the command names, put at the cursor `count` times, before it for P. Whole lines go on the line
+// below or above, and characters after the cursor's character or before it
 EMBED_INLINE void commands_paste(const CliVimCtx *args)
 {
     const CliVimState *const state = &g_cli_vim_state;

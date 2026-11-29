@@ -1,17 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// deploy_send.c: a deployment's files sent to a place: on a machine a tar stream into a new release beside the one it
-// runs, the files it retains and those the tree no longer has that it retains copied into the release from the one it
-// runs, or into its folder itself; to a folder here each file copied into it. And a machine's `current` turned to a
-// release, its old releases let go of, and each place turned back to the release before the one it runs
+// deploy_send.c: a deployment's files sent to a place. On a machine, a tar stream goes into a new release beside the
+// one that it runs. The files that it keeps go into the release from the one that it runs, or into its folder itself.
+// So do those that the tree no longer has and that it keeps. To a folder here, the call copies each file into it.
+//
+// Also a machine's `current` turned to a release, and its old releases let go of. Last, each place turned back to the
+// release before the one that it runs
 #include "../command_line/pool.h"
 #include "../text/sort.h"
 #include "../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 
-// a machine's releases, oldest first, in a cell of the count of the lines of its listing, which is in a cell of its
-// size, each given back as the next machine's are read and as their reader ends
+// a machine's releases, oldest first, in a cell of the count of the lines of its listing. The listing is in a cell of
+// its size. The call gives each back as it reads the next machine's, and as their reader ends
 static const char **s_releases;
 static unsigned int s_release_count;
 static PlatformText s_releases_listing;
@@ -74,7 +76,7 @@ void cli_deploy_switch_line(const CliDeployOutCtx *args)
                              "current.orior current; }; }");
 }
 
-// the files retained at the place at `index`, those changed there where `replace` is 0, sorted
+// the files kept at the place at `index`, those changed there where `replace` is 0, in sorted order
 EMBED_INLINE const CliDeployPair *send_preserve(const DeploySendCtx *args)
 {
     unsigned int *count = args->count;
@@ -127,8 +129,8 @@ EMBED_INLINE int send_here(const DeploySendCtx *args)
     return 1;
 }
 
-// the files retained and the files gone that are retained copied into the release `into` from the one the place at
-// `index` runs: 1, or 0 with why given
+// the kept files, and the gone files that the place keeps, copied into the release `into` from the one that the place
+// at `index` runs. 1, or 0 with why given
 EMBED_INLINE int send_retained_files(const DeploySendCtx *args)
 {
     const CliDeployRun *const run = &g_cli_deploy;

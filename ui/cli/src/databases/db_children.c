@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_children.c: the schema a connection reads on its own link, a level at a time: the schemas or databases at the top,
-// a schema's tables, views and routines under it, and a table's columns, indexes, keys and triggers under it, each as
-// the catalogue of its database names them
+// db_children.c: the schema that a connection reads on its own link, a level at a time. That is the schemas or
+// databases at the top, and a schema's tables, views and routines under it. Also a table's columns, indexes, keys and
+// triggers under it, each as the catalogue of its database names them
 #include "../text/text.h"
 #include "db_internal.h"
 #include "sql.h"
 
-// The writing of one level: where it goes, how many nodes are written, how a row is written, the type its rows are,
-// NULL where each row names its own, the schema an object is under, and whether the database is SQLite, whose
-// objects are never leaves
+// The writing of one level: where it goes, and how many nodes the call wrote. Also how the call writes a row, and the
+// type that its rows are, NULL where each row names its own. Then the schema that an object is under, and whether the
+// database is SQLite, whose objects are never leaves
 typedef struct
 {
     VerbaLinea *out;
@@ -27,8 +27,9 @@ typedef struct
     unsigned int count;
     CliDbChildren children;
 } CliDbLevel;
-// how a row of a catalogue's answer is written: a schema or a database at the top; an object of a schema; a column of
-// PostgreSQL's, MySQL's or SQLite's; an index, a key or a trigger with its definition; and SQLite's foreign key
+// how the call writes a row of a catalogue's answer: a schema or a database at the top, or an object of a schema. Also
+// a column of PostgreSQL's, MySQL's or SQLite's, and an index, a key or a trigger with its definition. Last, SQLite's
+// foreign key
 enum
 {
     CHILDREN_TOP,

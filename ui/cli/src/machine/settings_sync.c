@@ -13,8 +13,8 @@
 // the max a file of the reader's that travels syncs
 #define CLI_SETTINGS_SYNC_LARGEST (16ULL << 20u)
 
-// the files that travel, each a file or a folder of orior's own folder, by its place there; the settings that stay on
-// this machine are those whose node in commands.json is marked `machine`
+// the files that travel, each a file or a folder of orior's own folder, by its place there. The settings that stay on
+// this machine are those whose node in commands.json carries the mark `machine`
 static const char *const s_transferred[7] = {"settings.json", "menus.json",       "user.css",  "themes/",
                                              "plugins/",      "plugin_settings/", "languages/"};
 
@@ -83,7 +83,7 @@ EMBED_INLINE void settings_sync_release(const SettingsSyncCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
-// `size` bytes of `text` in a cell of their own, a 0 after them: the cell, or NULL where none could be taken
+// `size` bytes of `text` in a cell of their own, with a 0 after them. The cell, or NULL where the call could take none
 EMBED_INLINE char *cli_transferred_cell(const SettingsSyncCtx *args)
 {
     char *const cell = (args->size < CLI_TRANSFERRED_TEXT)
@@ -166,9 +166,10 @@ int cli_settings_sync_machine(const CliSettingsSyncCtx *args)
     return cli_setting_node(&(CliCommandsMenuCfg){.word_text = args->key, .item = &node}) && node.machine;
 }
 
-// `size` bytes of settings text made plain, which is never longer than the text, and read into the work state's tree, a
-// fresh one in a cell sized to it with `nodes_more` nodes and `text_more` bytes over where `fresh` is 1, else beside
-// what it contains: the object read, an empty one where it is no object, CLI_JSON_NONE where the tree has no cell
+// `size` bytes of settings text made plain, which is never longer than the text, and read into the work state's tree.
+// Where `fresh` is 1, that is a fresh tree in a cell sized to it with `nodes_more` nodes and `text_more` bytes over.
+// Else the call reads it beside what the tree contains. The object read, an empty one where it is no object,
+// CLI_JSON_NONE where the tree has no cell
 static unsigned int settings_sync_plain_read(const SettingsSyncCtx *args)
 {
     const char *text = args->text;
@@ -227,8 +228,9 @@ static unsigned int settings_sync_plain_read(const SettingsSyncCtx *args)
 
 unsigned int cli_settings_sync_settings_get(const CliSettingsSyncWorkStateCtx *args)
 {
-    // a text read beside makes at max as many nodes as its bytes, and at max twice them in text with a 0 after each,
-    // and a copy of what it read takes as much again; the four over are the empty objects either side may be made
+    // a text read beside makes at max as many nodes as its bytes, and at max twice them in text, with a 0 after each. A
+    // copy of what it read takes as much again. The four over are the empty objects that the call can make on either
+    // side
     return EMBED_CALL(settings_sync_plain_read, SettingsSyncCtx, .work_state = args->work_state, .text = args->text,
                       .size = args->size, .fresh = 1, .nodes_more = (unsigned int)((2ULL * args->adjacent) + 4ULL),
                       .text_more = (4ULL * args->adjacent) + 64ULL);

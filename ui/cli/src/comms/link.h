@@ -5,7 +5,7 @@
 // An address names the machine and a folder on it: `user@host:folder` over ssh, `docker:container:folder` in a running
 // container over docker exec, and `wsl:distribution:folder` in a WSL distribution.
 //
-// ssh runs with BatchMode, its keys and agent its only way in: a password has no terminal to be typed at. ORIOR_SSH
+// ssh runs with BatchMode, its keys and agent its only way in: a password has no terminal to type it at. ORIOR_SSH
 // names another ssh, with words of its own before ssh's (link_address.c)
 #ifndef LINK_H
 #define LINK_H
@@ -19,13 +19,13 @@ typedef struct CliLinkTextCfg CliLinkTextCfg;
 typedef struct CliLinkTextSizeCfg CliLinkTextSizeCfg;
 typedef struct CliLinkOutCfg CliLinkOutCfg;
 
-// how the machine is reached
+// how the call reaches the machine
 #define CLI_LINK_SSH 0u
 #define CLI_LINK_DOCKER 1u
 #define CLI_LINK_WSL 2u
 
-// A machine: how it is reached, its name for that way, `user@host`, the container or the distribution, and the folder
-// there
+// A machine: how the call reaches it, and its name for that way, `user@host`, the container or the distribution. Also
+// the folder there
 typedef struct
 {
     unsigned int way;
@@ -39,11 +39,11 @@ void cli_link_quote(const CliLinkTextSizeCfg *args);
 int cli_link_address_parse(const CliLinkTextCfg *args);
 void cli_link_address_text(const CliLinkOutCfg *args);
 void cli_link_machine(const CliLinkOutCfg *args);
-// the program and its words that run the shell line `line` on the machine, with a terminal where `terminal` is 1 and
-// over its input and output where it is 0, into `words`
+// the program and its words that run the shell line `line` on the machine, into `words`. That is with a terminal where
+// `terminal` is 1, and over its input and output where it is 0
 void cli_link_runs(const CliLinkAddressCfg *args);
-// `line` run on the machine, `size` bytes of `input` written to it where `input` is not NULL, and what it wrote
-// written into `out`, invalid UTF-8 replaced: 1, or 0 with what it reported where it failed (link_address.c)
+// `line` run on the machine, with `size` bytes of `input` written to it where `input` is not NULL. What it wrote goes
+// into `out`, with invalid UTF-8 replaced. 1, or 0 with what it reported where it failed (link_address.c)
 int cli_link_remote_run(const CliLinkSizeCfg *args);
 
 struct CliLinkSizeCfg
@@ -63,7 +63,7 @@ struct CliLinkAddressCfg
     int terminal;
     CliWords *words;
     // a port of the far host led back to one of this machine's over ssh, `far:host:near` as ssh -R takes it, NULL for
-    // none; the other ways reach this machine's ports on their own
+    // none. The other ways reach this machine's ports on their own
     const char *forward;
 };
 

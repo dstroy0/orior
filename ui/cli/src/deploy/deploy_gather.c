@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// deploy_gather.c: whether a file is left out by a deployment's patterns, the mode git's index gives a file, else the
-// one it has here, and a release's name by the time it is made
+// deploy_gather.c: whether a deployment's patterns leave out a file, and the mode that git's index gives a file, else
+// the one that it has here. Also a release's name by the time that the call makes it
 #include "../command_line/pool.h"
 #include "../text/sort.h"
 #include "../text/text.h"
@@ -9,8 +9,8 @@
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the modes git's index gives the tree's files, by their paths in the tree, sorted by path, in the pool they were read
-// into
+// the modes that git's index gives the tree's files, by their paths in the tree, sorted by path. They stay in the pool
+// that the call read them into
 static CliDeployPair *s_modes;
 static unsigned int s_mode_count;
 
@@ -81,8 +81,8 @@ int cli_deploy_fits(const CliDeploySizePatternCtx *args)
     return p == length;
 }
 
-// whether a pattern ending in `/` leaves out a file at `path`: its folder named anywhere among the folders above it,
-// or, where the folder has a `/` in it, as a run of the path's parts
+// whether a pattern that ends in `/` leaves out a file at `path`. That is where any of the folders above the file has
+// the folder's name. Where the folder has a `/` in it, a run of the path's parts must match it
 EMBED_INLINE int gather_folder_out(const DeployGatherCtx *args)
 {
     char named[CLI_PATH_MAX_LEN];
@@ -220,8 +220,8 @@ static int gather_order(const void *one, const void *other)
                : EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, .left = left->text, .right = right->text);
 }
 
-// the modes git's index gives the tree's files read into s_modes, placed in `pool` at the count of its lines, each
-// `0755` where it runs and `0644` where not
+// the modes that git's index gives the tree's files, read into s_modes, placed in `pool` at the count of its lines.
+// Each is `0755` where the file runs and `0644` where not
 void cli_deploy_modes_read(const CliDeployPoolCtx *args)
 {
     s_modes = NULL;

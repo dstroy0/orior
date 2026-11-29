@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// command_line_programs.c: the command line's words that are programs of their own: `write-raised` copies a file
-// impero staged over the file the reader gave the rights to write; `deploy` previews, sends or rolls back a
-// deployment the tree names; `libraries` reports what a program loads and from where; and `sea` builds a script into
-// Node's single executable
+// command_line_programs.c: the command line's words that are programs of their own. The word `write-raised` copies a
+// file that impero staged over the file that the reader gave the rights to write. The word `deploy` previews, sends or
+// rolls back a deployment that the tree names. The word `libraries` reports what a program loads and from where. The
+// word `sea` builds a script into Node's single executable
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
 #include "../programs/binary.h"
@@ -13,8 +13,8 @@
 #include "callback_cfg.h"
 #include "command_line_internal.h"
 
-// What a program's libraries are read with, a cell taken as they are read: the report of what it loads, and the PATH
-// orior's jobs have, whose folders they are looked for in
+// What the call reads a program's libraries with, a cell taken as it reads them. That is the report of what it loads,
+// and the PATH of orior's jobs, whose folders the call looks in
 typedef struct
 {
     CliBinaryReport report;
@@ -98,8 +98,8 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
     return 0;
 }
 
-// `imp libraries <program>`: each library the program loads, where it is found and the file found, then what the
-// report reports about the program
+// `imp libraries <program>`: each library that the program loads, where the call found it, and the file found. Then
+// what the report tells about the program
 EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
 {
     static const char *const s_found[] = {"beside",      "system",     "redistributable", "debug_runtime",

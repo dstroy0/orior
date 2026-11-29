@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// comms_command.c: the catalog's Comms commands run by name, each on the request the displayed view's cursor is in
-// where it takes one, so that the window reaches all of them through one entry
+// comms_command.c: the catalog's Comms commands run by name. Each runs on the request that the shown view's cursor is
+// in, where it takes one. Thus the window reaches all of them through one entry
 #include "../command_line/command_line.h"
 #include "../editor/view.h"
 #include "../machine/net.h"
@@ -19,8 +19,8 @@ typedef struct
     unsigned int view;
 } CommsCommand;
 
-// The view displayed: its key and its path, each a copy out of the views table in a buffer of the record's own, NULL
-// where no view is displayed, and its cursor's line
+// The shown view: its key and its path, each a copy out of the views table in a buffer of the record's own. NULL where
+// no view shows. Also its cursor's line
 typedef struct
 {
     const char *key;
@@ -44,7 +44,7 @@ typedef struct
     CommsShown *displayed_out;
 } CommsCommandCtx;
 
-// the displayed view's key, its path and its cursor's line into `displayed_out`: 1, or 0 where no view is displayed
+// the shown view's key, its path and its cursor's line into `displayed_out`. 1, or 0 where no view shows
 EMBED_INLINE int command_displayed(const CommsCommandCtx *args)
 {
     CommsShown *const displayed_out = args->displayed_out;
@@ -66,8 +66,8 @@ EMBED_INLINE int command_displayed(const CommsCommandCtx *args)
     return placed && (displayed_out->path != NULL);
 }
 
-// the reader's private environment file beside the file at `path` written into `out` as its path in the tree, made
-// where none is: 1, or 0 where it could not be
+// the reader's private environment file beside the file at `path`, written into `out` as its path in the tree. The call
+// makes it where none is. 1, or 0 where it could not
 EMBED_INLINE int command_private(const CommsCommandCtx *args)
 {
     char written[CLI_PATH_MAX_LEN + 8u];
@@ -80,7 +80,7 @@ EMBED_INLINE int command_private(const CommsCommandCtx *args)
     {
         return 0;
     }
-    // the path is written as a JSON string: its characters read through a tree of this call alone
+    // the call writes the path as a JSON string, with its characters read through a tree of this call alone
     CliJson read = {0};
     const unsigned int root =
         EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &read,
