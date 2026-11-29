@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// xterm.c: a shell's output read into the text as an xterm reads it (xterm.h). The output's runs of characters, ASCII a
-// word at a time and whole UTF-8 characters among them, are written into the row at the cursor as one edit each, a run
-// past the row's columns cut where it wraps; a character cut across two writes is put together on the stack, an
-// ill-formed one written as U+FFFD. A column's place in a row counts its characters, a sequence among them counting
-// none
+// xterm.c: a shell's output read into the text as an xterm reads it (xterm.h). The code writes the output's runs of
+// characters into the row at the cursor as one edit each. Those are ASCII a word at a time, and whole UTF-8 characters
+// among them. The code cuts a run past the row's columns where it wraps. It puts a character cut across two writes
+// together on the stack, and writes an ill-formed one as U+FFFD. A column's place in a row counts its characters, and a
+// sequence among them counts none
 #include "xterm.h"
 #include "../../../includes/utf8/utf8.h"
 #include "../command_line/cli_internal.h"
@@ -12,9 +12,9 @@
 #include "../editor/document.h"
 #include "../editor/pages.h"
 
-// where the reading of the output is: in plain text, after an escape, in a control sequence, in an
-// operating-system command, in a device control string, after the escape that may end a string, or before the one
-// byte a character set's choice takes
+// where the read of the output is: in plain text, after an escape, in a control sequence, or in an operating-system
+// command. Also in a device control string, after the escape that may end a string, or before the one byte that a
+// character set's choice takes
 #define XTERM_GROUND 0u
 #define XTERM_ESCAPE 1u
 #define XTERM_CONTROL 2u
@@ -27,16 +27,16 @@
 #define XTERM_NUMBERS 32u
 #define XTERM_ABSENT 0xffffffffu
 
-// the tab stops' spacing; the max bytes an SGR the xterm writes takes; the spaces and line ends one edit writes; and
-// the lines one edit of a trim takes out, within what one reading of a paged text contains
+// the tab stops' spacing, and the max bytes that an SGR of the xterm takes. Also the spaces and line ends that one edit
+// writes. Also the lines that one edit of a trim takes out, within one read of a paged text
 #define XTERM_TAB 8u
 #define XTERM_SGR_MAX 64u
 #define XTERM_RUN 64u
 #define XTERM_TRIM_RUN 1024ULL
 
-// the replacement character's UTF-8, which an ill-formed run of bytes is written as
+// the replacement character's UTF-8, which the code writes for an ill-formed run of bytes
 static const char s_replacement[3] = {(char)0xefu, (char)0xbfu, (char)0xbdu};
-// XTERM_RUN spaces and XTERM_RUN line ends, which blanks and empty lines are written from
+// XTERM_RUN spaces and XTERM_RUN line ends, which the code writes blanks and empty lines from
 static const char s_spaces[XTERM_RUN + 1u] = "                                                                ";
 static const char s_line_ends[XTERM_RUN + 1u] = "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"
                                                 "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n";
@@ -99,10 +99,10 @@ EMBED_INLINE unsigned long long xterm_text_lines(const XtermCtx *args)
     return stored ? shape.lines : 0ULL;
 }
 
-// the line `line` of a paged text read through the pages into a cell of the temporary tier as UTF-16 units, their
-// count into `characters_out`, the cell given back with persistent_buf_release: the cell, or NULL with the count 0
-// where the line has no units or the cells cannot meet them. A character past the plane is its two surrogates, an
-// ill-formed byte the replacement character
+// the line `line` of a paged text, read through the pages into a cell of the temporary tier as UTF-16 units. Their
+// count goes into `characters_out`, and the caller gives the cell back with persistent_buf_release. Returns the cell,
+// or NULL with the count 0 where the line has no units or the cells cannot meet them. A character past the plane is its
+// two surrogates, and an ill-formed byte is the replacement character
 EMBED_INLINE unsigned short *xterm_paged_units(const XtermCtx *args)
 {
     const char *start = NULL;
@@ -143,9 +143,9 @@ EMBED_INLINE unsigned short *xterm_paged_units(const XtermCtx *args)
     return units;
 }
 
-// the units of the text's line `line` copied into a cell of the temporary tier, their count into `characters_out`, the
-// cell given back with persistent_buf_release: the cell, or NULL with the count 0 where the line has no units or the
-// cells cannot meet them
+// the units of the text's line `line`, copied into a cell of the temporary tier, with their count into
+// `characters_out`. The caller gives the cell back with persistent_buf_release. Returns the cell, or NULL with the
+// count 0 where the line has no units or the cells cannot meet them
 EMBED_INLINE unsigned short *xterm_line_units(const XtermCtx *args)
 {
     if (args->xterm_read->paged)
@@ -180,8 +180,8 @@ EMBED_INLINE unsigned long long xterm_line_count(const XtermCtx *args)
     return count;
 }
 
-// the text from `place` to `past` replaced by the `size` bytes at `text`, a paged text's through the pages: 1, or 0
-// where the text refused, after which nothing more is written into it
+// the text from `place` to `past`, replaced by the `size` bytes at `text`, a paged text's through the pages. Returns 1,
+// or 0 where the text refused, and then the code writes nothing more into it
 EMBED_INLINE int xterm_edit(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -209,15 +209,15 @@ EMBED_INLINE int xterm_edit(const XtermCtx *args)
     return done;
 }
 
-// the unit at `at` of the text's units, or of the bytes where no units are passed
+// the unit at `at` of the text's units, or of the bytes where the caller passes no units
 EMBED_INLINE unsigned int xterm_unit(const XtermCtx *args)
 {
     return (args->units != NULL) ? args->units[args->at] : args->bytes[args->at];
 }
 
-// the units an escape sequence at `at` takes: its escape, its opening, its numbers and its last character, the rest of
-// the units where it runs past them, one for an escape alone; 0 where no escape is at `at`. The units are the text's,
-// or the bytes where no units are passed
+// the units that an escape sequence at `at` takes: its escape, its opening, its numbers and its last character. That is
+// the rest of the units where it runs past them, and one for an escape alone. Returns 0 where no escape is at `at`. The
+// units are the text's, or the bytes where the caller passes no units
 EMBED_INLINE unsigned long long xterm_sequence_units(const XtermCtx *args)
 {
     const unsigned long long count = args->units_count;
@@ -244,7 +244,8 @@ EMBED_INLINE unsigned long long xterm_sequence_units(const XtermCtx *args)
     return ((end < count) && (unit >= 0x40u) && (unit <= 0x7eu)) ? (end + 1ULL - at) : (count - at);
 }
 
-// the units the character at `at` takes: two for a surrogate pair, else one; one byte where no units are passed
+// the units that the character at `at` takes: two for a surrogate pair, else one. That is one byte where the caller
+// passes no units
 EMBED_INLINE unsigned long long xterm_character_units(const XtermCtx *args)
 {
     if (args->units == NULL)
@@ -258,8 +259,8 @@ EMBED_INLINE unsigned long long xterm_character_units(const XtermCtx *args)
     return paired ? 2ULL : 1ULL;
 }
 
-// the place where the character of column `x` starts among a row's units, the sequences before it passed over: the
-// units' count where the row's characters end first, the characters located before the place into `characters_out`
+// the place where the character of column `x` starts among a row's units, past the sequences before it. That is the
+// units' count where the row's characters end first. The characters before the place go into `characters_out`
 EMBED_INLINE unsigned long long xterm_column_start(const XtermCtx *args)
 {
     unsigned long long at = 0ULL;
@@ -289,7 +290,7 @@ EMBED_INLINE unsigned long long xterm_column_start(const XtermCtx *args)
     return at;
 }
 
-// the place just past the character of column `x` among a row's units, no sequence after it passed over: the units'
+// the place just past the character of column `x` among a row's units, before any sequence after it. That is the units'
 // count where the row's characters end first
 EMBED_INLINE unsigned long long xterm_column_end(const XtermCtx *args)
 {
@@ -300,8 +301,9 @@ EMBED_INLINE unsigned long long xterm_column_end(const XtermCtx *args)
                                                               .units_count = args->units_count, .at = start));
 }
 
-// whether an escape sequence is at `at` among a row's units: every sequence the xterm writes into the text sets the
-// whole style from the plain one, so one located just past characters written sets the style of those after it itself
+// whether an escape sequence is at `at` among a row's units. Every sequence that the xterm writes into the text sets
+// the whole style from the plain one. Thus one just past characters that the code wrote sets the style of those after
+// it itself
 EMBED_INLINE int xterm_sequence_at(const XtermCtx *args)
 {
     return EMBED_CALL(xterm_sequence_units, XtermCtx, .units = args->units, .units_count = args->units_count,
@@ -406,8 +408,9 @@ EMBED_INLINE void xterm_rendition(const XtermCtx *args)
     }
 }
 
-// the style `style` changed by the escape sequence of `size` units at `at` where it is an SGR, the units the text's
-// or the bytes where no units are passed: its numbers read, XTERM_NUMBERS at max, and the rendition applied
+// the style `style` changed by the escape sequence of `size` units at `at` where it is an SGR. The units are the
+// text's, or the bytes where the caller passes no units. The code reads its numbers, XTERM_NUMBERS at max, and applies
+// the rendition
 EMBED_INLINE void xterm_sgr_apply(const XtermCtx *args)
 {
     const unsigned long long place = args->at;
@@ -439,8 +442,8 @@ EMBED_INLINE void xterm_sgr_apply(const XtermCtx *args)
     EMBED_CALL(xterm_rendition, XtermCtx, .style = args->style, .numbers = numbers, .number_count = count);
 }
 
-// the style `style` changed by the SGR sequences of a row's units before `at`, the units the text's or the bytes where
-// no units are passed
+// the style `style` changed by the SGR sequences of a row's units before `at`. The units are the text's, or the bytes
+// where the caller passes no units
 EMBED_INLINE void xterm_style_apply(const XtermCtx *args)
 {
     unsigned long long place = 0ULL;
@@ -476,8 +479,8 @@ EMBED_INLINE int xterm_style_same(const XtermCtx *args)
            (args->style_read->background == args->style->background) && (args->style_read->marks == args->style->marks);
 }
 
-// a color put after the SGR at `line`: the eight's own number from `base`, the bright eight's from `bright`, any other
-// of the 256 as `wide` and 5, and a direct one as `wide` and 2 and its parts
+// a color put after the SGR at `line`. The eight have their own numbers from `base`, and the bright eight from
+// `bright`. Any other of the 256 is `wide` and 5, and a direct one is `wide` and 2 and its parts
 EMBED_INLINE void xterm_sgr_color(const XtermCtx *args)
 {
     const unsigned int type = args->color & CLI_TERMINAL_COLOR_TYPE;
@@ -527,7 +530,8 @@ EMBED_INLINE unsigned long long xterm_sgr_write(const XtermCtx *args)
     return mmgr_line_ok(&line) ? line.at : 0ULL;
 }
 
-// the number of the text's lines before its last, which a line put past it is put after, and the units of its last
+// the number of the text's lines before its last, and the units of its last. The code puts a line past the last after
+// that number
 EMBED_INLINE CliPosition xterm_text_end(const XtermCtx *args)
 {
     const unsigned long long lines = EMBED_CALL(xterm_text_lines, XtermCtx, .xterm_read = args->xterm_read);
@@ -595,7 +599,7 @@ EMBED_INLINE void xterm_row_clear(const XtermCtx *args)
     }
 }
 
-// the rows from `from` up to, not including, `to` left empty
+// the rows from `from` up to `to`, but not `to`, left empty
 EMBED_INLINE void xterm_rows_clear(const XtermCtx *args)
 {
     const unsigned int to = (args->to < args->xterm->rows) ? args->to : args->xterm->rows;
@@ -605,8 +609,9 @@ EMBED_INLINE void xterm_rows_clear(const XtermCtx *args)
     }
 }
 
-// the characters of row `y` from column `from` up to, not including, column `to` erased: to the row's end taken out,
-// else written as spaces, the style that was after them put back where it differs from the one before them
+// the characters of row `y` from column `from` up to column `to`, but not `to`, erased. To the row's end, the code
+// takes them out, else it writes them as spaces. Where the style after them differs from the one before them, the code
+// puts it back
 EMBED_INLINE void xterm_cells_erase(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -644,7 +649,7 @@ EMBED_INLINE void xterm_cells_erase(const XtermCtx *args)
             : EMBED_CALL(xterm_sgr_write, XtermCtx, .style_read = &after, .out = put_back);
     g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
     unsigned long long blanks = (unsigned long long)args->to - args->from;
-    // the edits from the right, so each place is as it was read
+    // the edits go from the right. Thus each place is as the code read it
     if (put_back_size != 0ULL)
     {
         (void)EMBED_CALL(xterm_edit, XtermCtx, .xterm = xterm, .place = (CliPosition){line, end},
@@ -663,9 +668,9 @@ EMBED_INLINE void xterm_cells_erase(const XtermCtx *args)
     }
 }
 
-// the region scrolled up `count` lines: on the main screen with the region the whole screen, the lines leaving its top
-// join the history where they are and empty lines come in at its foot; else the region's top lines taken out and
-// empty lines put after its foot
+// the region scrolled up `count` lines. On the main screen with the region the whole screen, the lines that leave its
+// top join the history where they are. Empty lines come in at its foot. Else the code takes out the region's top lines
+// and puts empty lines after its foot
 EMBED_INLINE void xterm_scroll_up(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -684,7 +689,7 @@ EMBED_INLINE void xterm_scroll_up(const XtermCtx *args)
                .lines = count);
 }
 
-// the region scrolled down `count` lines, empty lines coming in at its top
+// the region scrolled down `count` lines, with empty lines in at its top
 EMBED_INLINE void xterm_scroll_down(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -747,12 +752,14 @@ EMBED_INLINE unsigned long long xterm_characters_bytes(const XtermCtx *args)
     return (at < args->size) ? at : args->size;
 }
 
-// `characters` characters, the `size` bytes of UTF-8 at `bytes`, written at column `x` of row `y` in the style of the
-// moment, in place of the characters they cover and the sequences between the character before the column and the
-// column's own, or before the column's character in insert mode, the row cut at its last column after: the SGR of the
-// style of the moment before them where the line's style past the character before is another, the style that was after
-// them put back where characters follow, and spaces up to the column first where the row ends before it. The edits go
-// from the right, so each place is as the row was read
+// the `characters` characters, the `size` bytes of UTF-8 at `bytes`, written at column `x` of row `y` in the style of
+// the moment. They go in place of the characters they cover, and of the sequences between the character before the
+// column and the column's own. In insert mode, they go before the column's character, and the code cuts the row at its
+// last column after. The SGR of the style of the moment goes before them where the line's style past the character
+// before is another
+//
+// Where characters follow, the code puts back the style that was after them. Where the row ends before the column,
+// spaces go up to the column first. The edits go from the right. Thus each place is as the code read the row
 EMBED_INLINE void xterm_row_put(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -763,8 +770,9 @@ EMBED_INLINE void xterm_row_put(const XtermCtx *args)
     unsigned long long before = 0ULL;
     const unsigned long long column = EMBED_CALL(xterm_column_start, XtermCtx, .units = units, .units_count = count,
                                                  .x = args->x, .characters_out = &before);
-    // where the row's characters reach the column, the characters start just past the character before it, the
-    // sequences between written over and the style they set put back after; the first column's start at the row's start
+    // where the row's characters reach the column, the characters start just past the character before it. They write
+    // over the sequences between, and the code puts back the style that those set after them. The first column's start
+    // is at the row's start
     const unsigned long long start = (before < args->x) ? column
                                      : (args->x == 0u)  ? 0ULL
                                                         : EMBED_CALL(xterm_column_end, XtermCtx, .units = units,
@@ -828,8 +836,8 @@ EMBED_INLINE void xterm_row_put(const XtermCtx *args)
     }
 }
 
-// `characters` characters, the `size` bytes of UTF-8 at `bytes`, printed at the cursor, a line fed first where the last
-// printed was at the last column, each row taking as many as its columns left take and the rest wrapping
+// the `characters` characters, the `size` bytes of UTF-8 at `bytes`, printed at the cursor. Where the last print was at
+// the last column, the code feeds a line first. Each row takes as many as its columns left take, and the rest wraps
 EMBED_INLINE void xterm_characters_put(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -859,17 +867,18 @@ EMBED_INLINE void xterm_characters_put(const XtermCtx *args)
         xterm->cursor.wrap_pending = reached >= xterm->columns;
         xterm->cursor.x = xterm->cursor.wrap_pending ? (xterm->columns - 1u) : reached;
         xterm->moved = 1;
-        // with wrapping off the characters past the last column are let go
+        // with wrap off, the code lets go the characters past the last column
         characters = xterm->wraps ? characters : 0ULL;
     }
 }
 
-// the cursor saved, or the one saved restored, a screen with none saved restoring the home and the plain style
+// the cursor saved
 EMBED_INLINE void xterm_save(const XtermCtx *args)
 {
     args->xterm->saved = args->xterm->cursor;
 }
 
+// the cursor that the code saved, restored. On a screen with none saved, the restore gives the home and the plain style
 EMBED_INLINE void xterm_restore(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -879,8 +888,8 @@ EMBED_INLINE void xterm_restore(const XtermCtx *args)
     xterm->cursor.wrap_pending = saved.wrap_pending;
 }
 
-// the second screen drawn on, its rows put after the main screen's, the cursor saved and the region the whole screen;
-// and the main screen drawn on again, the second's rows taken out, the cursor restored
+// the second screen drawn on, with its rows put after the main screen's, the cursor saved and the region the whole
+// screen
 EMBED_INLINE void xterm_second_enter(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -897,6 +906,7 @@ EMBED_INLINE void xterm_second_enter(const XtermCtx *args)
     xterm->moved = 1;
 }
 
+// the main screen drawn on again, with the second's rows taken out and the cursor restored
 EMBED_INLINE void xterm_second_leave(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -1050,9 +1060,9 @@ EMBED_INLINE void xterm_lines_insert(const XtermCtx *args)
     EMBED_CALL(xterm_move, XtermCtx, .xterm = xterm, .x = 0u, .y = xterm->cursor.y);
 }
 
-// `count` columns at the cursor: blanks inserted, the row cut at its last column after, or characters deleted with the
-// sequences between the character before the column and the column's own, the style that was after them put back where
-// it differs from the one before them
+// `count` columns at the cursor: blanks inserted, with the row cut at its last column after. Or characters deleted with
+// the sequences between the character before the column and the column's own. The code puts back the style that was
+// after them where it differs from the one before them
 EMBED_INLINE void xterm_cells_insert(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -1210,8 +1220,8 @@ EMBED_INLINE int xterm_control_move(const XtermCtx *args)
     return 1;
 }
 
-// a control sequence read, its body the command read and its last byte `byte`; one with bytes between its numbers and
-// its last byte is read past
+// a control sequence read, its body the command read and its last byte `byte`. The code reads past one with bytes
+// between its numbers and its last byte
 EMBED_INLINE void xterm_control(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -1326,9 +1336,9 @@ EMBED_INLINE unsigned int xterm_hex(const XtermCtx *args)
                                                                             : 16u;
 }
 
-// an operating-system command read: OSC 7, the folder the shell is in as a file URL, `file://host/path`, its path
-// written into the xterm's folder with its %XX escapes read, the folder left empty where the path is empty or does not
-// fit
+// an operating-system command read. OSC 7 is the folder that the shell is in as a file URL, `file://host/path`. The
+// code writes its path into the xterm's folder, with its %XX escapes read. The folder stays empty where the path is
+// empty or does not fit
 EMBED_INLINE void xterm_command(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -1397,8 +1407,9 @@ EMBED_INLINE void xterm_control_character(const XtermCtx *args)
     }
 }
 
-// the byte after an escape: a control sequence, an operating-system command, a device control string or a character
-// set's choice begun; the cursor saved or restored; an index, a next line, a reverse index or a reset
+// the byte after an escape. It begins a control sequence, an operating-system command, a device control string or a
+// character set's choice. Else it saves or restores the cursor, or it is an index, a next line, a reverse index or a
+// reset
 EMBED_INLINE void xterm_escape(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -1447,7 +1458,7 @@ EMBED_INLINE void xterm_escape(const XtermCtx *args)
     }
 }
 
-// a byte put after the command being read, where there is space for it
+// a byte put after the command that the code reads, where there is space for it
 EMBED_INLINE void xterm_command_put(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -1458,7 +1469,7 @@ EMBED_INLINE void xterm_command_put(const XtermCtx *args)
     }
 }
 
-// a character whose bytes were cut across two writes, put together, printed whole
+// a character whose bytes two writes cut, put together and printed whole
 EMBED_INLINE void xterm_character_ended(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
@@ -1476,7 +1487,7 @@ EMBED_INLINE void xterm_ground(const XtermCtx *args)
     const int continues = (byte & 0xc0u) == 0x80u;
     if ((xterm->character_bytes_left > 0u) && !continues)
     {
-        // a character cut before its end reads as the replacement, and the byte after it is read afresh
+        // a character cut before its end reads as the replacement, and the code reads the byte after it again
         xterm->character_bytes_left = 0u;
         xterm->character_size = 0u;
         EMBED_CALL(xterm_characters_put, XtermCtx, .xterm = xterm, .bytes = (const unsigned char *)s_replacement,
@@ -1585,8 +1596,8 @@ EMBED_INLINE void xterm_sequence(const XtermCtx *args)
     }
 }
 
-// how many of the `size` bytes at `bytes` from the start are characters printed as they lie: printable ASCII, a word at
-// a time, and whole UTF-8 characters past it, their count into `characters_out`
+// how many of the `size` bytes at `bytes` from the start are characters that the code prints as they lie. That is
+// printable ASCII a word at a time, and whole UTF-8 characters past it. Their count goes into `characters_out`
 EMBED_INLINE unsigned long long xterm_text_run(const XtermCtx *args)
 {
     const unsigned long long ones = 0x0101010101010101ULL;
@@ -1857,7 +1868,7 @@ unsigned int cli_terminal_xterm_spans(const CliTerminalXtermSpansCfg *args)
             args->spans_out[spans] = (CliTerminalXtermSpan){offset, 1u, color, bold};
             spans += 1u;
         }
-        // the byte goes back as the char it was read from
+        // the byte goes back as the char that the code read it from
         args->plain_out[plain_count] = (char)bytes[at];
         plain_count += 1ULL;
         at += 1ULL;

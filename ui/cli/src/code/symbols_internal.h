@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols_internal.h: the languages a reading reads its files in: the language each file opens as, by the plugins'
-// extensions, and of those, each whose plugin has a grammar, its grammar stored for the colorer as it is first read
-// (symbols_read.c)
+// symbols_internal.h: the languages that a reading reads its files in. Each file opens as a language by the plugins'
+// extensions. For each of those languages whose plugin has a grammar, the code stores the grammar for the colorer when
+// it first reads it (symbols_read.c)
 #ifndef SYMBOLS_INTERNAL_H
 #define SYMBOLS_INTERNAL_H
 #include "../editor/highlight.h"
@@ -30,25 +30,29 @@ typedef struct CliSymbolsReadLanguagesCtx CliSymbolsReadLanguagesCtx;
 typedef struct CliSymbolsGrammarReadCtx CliSymbolsGrammarReadCtx;
 typedef struct CliSymbolsArgumentCtx CliSymbolsArgumentCtx;
 
-// whether the file at `path` is read by the languages for its declarations, its grammar naming one; its declarations
-// read by them, each passed to `each` with its type, a text that is while `each` runs; the leaves of `size` bytes
-// of `text` read by them, in the language of the file at `path` or in the language `id`, the first line starting in
-// `state`, each line's passed to `each` from a copy of the text in a cell whose lines are at the text's own bytes,
-// each line ended by a NUL: 1, or 0 where the language is none read here or the cells cannot meet the copy; and the
-// byte of `line`, `size` bytes, the column `col` is at in UTF-16 units, walked on from `*byte` at column `*at`
+// whether the languages read the file at `path` for its declarations, that is, whether its grammar names one
 // (symbols_read.c)
 int cli_symbols_reads_in(const CliSymbolsReadLanguagesCtx *args);
-// the grammar of the file at `path` read into the caller's record `grammar_out`, as cli_plugins_grammar_of reads it:
-// 1, or 0 where the file opens as no language with a grammar (symbols_read.c)
+// the grammar of the file at `path`, read into the caller's record `grammar_out` as cli_plugins_grammar_of reads it.
+// Returns 1, or 0 where the file opens as no language with a grammar (symbols_read.c)
 int cli_symbols_grammar_read(const CliSymbolsGrammarReadCtx *args);
+// the declarations that the languages read in the file at `path`, each passed to `each` with its type. The type's text
+// stays valid while `each` runs (symbols_read.c)
 void cli_symbols_declared_in(const CliSymbolsPathReadLanguagesCtx *args);
+// the leaves of `size` bytes of `text`, read in the language of the file at `path` with the first line in `state`. The
+// code passes the leaves of each line to `each` from a copy of the text. The copy is in a cell whose lines are at the
+// text's own bytes, and a NUL ends each line. Returns 1, or 0 where the language is none read here or the cells cannot
+// meet the copy (symbols_read.c)
 int cli_symbols_leaves_in(const CliSymbolsPathReadLanguagesTextCtx *args);
+// the leaves as cli_symbols_leaves_in reads them, but in the language `id` (symbols_read.c)
 int cli_symbols_language_leaves_in(const CliSymbolsReadLanguagesTextCtx *args);
+// the byte of `line`, `size` bytes, that the column `col` is at in UTF-16 units. The walk goes on from `*byte` at
+// column `*at` (symbols_read.c)
 unsigned long long cli_symbols_byte_at(const CliSymbolsSizeCtx *args);
 
-// what a leaf is, read off its token's name: the empty name; a name whose first segment is `string`, `comment`,
-// `number`, `identifier` or `predefined`, `keyword` or `type`; a name holding the segment `memory`, `parameter`,
-// `local` or `declaration`; a type's name holding the segment `number` or `string`
+// what a leaf is, as its token's name tells. That is the empty name, or a name whose first segment is `string`,
+// `comment`, `number`, `identifier` or `predefined`, `keyword` or `type`. Or a name that holds the segment `memory`,
+// `parameter`, `local` or `declaration`, or a type's name that holds the segment `number` or `string`
 #define CLI_LEAF_BLANK 0x0001ULL
 #define CLI_LEAF_STRING 0x0002ULL
 #define CLI_LEAF_COMMENT 0x0004ULL
@@ -62,9 +66,9 @@ unsigned long long cli_symbols_byte_at(const CliSymbolsSizeCtx *args);
 #define CLI_LEAF_DECLARES 0x0400ULL
 #define CLI_LEAF_OF_NUMBER 0x0800ULL
 #define CLI_LEAF_OF_STRING 0x1000ULL
-// and a directive's role, a segment of a name whose second segment is `directive`: `include`, `define`, `undef`, the
-// conditions `if`, `ifdef`, `ifndef`, `elif`, `else` and `endif`, `defined` in a condition, `continued`, the mark
-// that carries a directive on to the next line, and `test`, the attribute that marks a test
+// and a directive's role, a segment of a name whose second segment is `directive`. That is `include`, `define`,
+// `undef`, and the conditions `if`, `ifdef`, `ifndef`, `elif`, `else` and `endif`. Also `defined` in a condition, and
+// `continued`, the mark that carries a directive on to the next line. Also `test`, the attribute that marks a test
 #define CLI_LEAF_INCLUDE 0x2000ULL
 #define CLI_LEAF_DEFINE 0x4000ULL
 #define CLI_LEAF_UNDEF 0x8000ULL
@@ -79,12 +83,12 @@ unsigned long long cli_symbols_byte_at(const CliSymbolsSizeCtx *args);
 #define CLI_LEAF_DIRECTIVE                                                                                             \
     (CLI_LEAF_INCLUDE | CLI_LEAF_DEFINE | CLI_LEAF_UNDEF | CLI_LEAF_IF | CLI_LEAF_IFDEF | CLI_LEAF_IFNDEF |            \
      CLI_LEAF_ELIF | CLI_LEAF_ELSE | CLI_LEAF_ENDIF)
-// and a role a segment of any other name names: `rest`, a parameter or mark taking every argument past those before
-// it; `join`, an operator joining the leaves about it into one; `quote`, one making the leaf after it a string;
-// `unary`, an operator before a value; `choice`, one of the two choosing between two values, the second naming
-// `otherwise` as well; `prefix`, a number's prefix; `memory`, an operator on what a name holds or where; and in a
-// string's name `include`, the file an include reaches, looked for beside the file including it first where it names
-// `adjacent` as well
+// and a role that a segment of any other name names: `rest`, a parameter or mark that takes every argument past those
+// before it. Also `join`, an operator that joins the leaves about it into one, and `quote`, one that makes the leaf
+// after it a string. Also `unary`, an operator before a value, and `choice`, one of the two that choose between two
+// values, the second with `otherwise` as well. Also `prefix`, a number's prefix, and `memory`, an operator on what a
+// name holds or where. In a string's name, `include` is the file that an include reaches. Where the name also names
+// `adjacent`, the code looks for that file beside the file that includes it first
 #define CLI_LEAF_REMAINDER 0x800000ULL
 #define CLI_LEAF_JOIN 0x1000000ULL
 #define CLI_LEAF_QUOTE 0x2000000ULL
@@ -94,12 +98,12 @@ unsigned long long cli_symbols_byte_at(const CliSymbolsSizeCtx *args);
 #define CLI_LEAF_INCLUDED 0x20000000ULL
 #define CLI_LEAF_ADJACENT 0x40000000ULL
 #define CLI_LEAF_OTHERWISE 0x100000000ULL
-// and the structure a grammar names: `open` and `close`, a bracket that opens or closes a pair; `region`, a bracket
-// whose pair encloses a region of statements; `statement`, the mark that ends a statement; `separator`, the mark
-// between the items of a list; `call`, a name a call names; `assign`, the operator that gives a name its value;
-// `function`, with `declaration`, the name a function is declared by; `depth`, a token whose `open` or `close`
-// counts the depth its pair is at; `module`, with `declaration`, the name a module is declared by; and `quoted`, a
-// name written in quotes
+// and the structure that a grammar names: `open` and `close`, a bracket that opens or closes a pair. Also `region`, a
+// bracket whose pair encloses a region of statements, and `statement`, the mark that ends a statement. Also
+// `separator`, the mark between the items of a list, and `call`, a name that a call names. Also `assign`, the operator
+// that gives a name its value, and `function` with `declaration`, the name that declares a function. Also `depth`, a
+// token whose `open` or `close` counts the depth of its pair, and `module` with `declaration`, the name that declares a
+// module. Also `quoted`, a name in quotes
 #define CLI_LEAF_OPEN 0x200000000ULL
 #define CLI_LEAF_CLOSE 0x400000000ULL
 #define CLI_LEAF_REGION 0x800000000ULL
@@ -138,10 +142,10 @@ unsigned long long cli_symbols_byte_at(const CliSymbolsSizeCtx *args);
 #define CLI_DOES_BITOR 20u
 #define CLI_DOES_COUNT 20u
 
-// One leaf in a text's cell of leaves: its bytes in the text, from and to, what it is, its line among the text's, how
-// tightly it binds as an operator between two values, the number after a segment `binds`, 0 for none, the base its
-// digits are written in, the number after a segment `base`, 10 where it names none, and the operation it does, a
-// CLI_DOES_ one, 0 for none
+// One leaf in a text's cell of leaves: its bytes in the text, from and to, what it is, and its line in the text. Also
+// how tightly it binds as an operator between two values, the number after a segment `binds`, 0 for none. Also the base
+// of its digits, the number after a segment `base`, 10 where it names none. Also the operation it does, a CLI_DOES_
+// one, 0 for none
 typedef struct
 {
     unsigned long long from;
@@ -153,9 +157,10 @@ typedef struct
     unsigned char does;
 } CliLeaf;
 
-// A text's leaves saved: the text, its leaves in a cell at their max, how many, the capacity, the lines read, whether
-// the cells refused a leaf, and where each declaration a leaf names goes as it is saved, NULL for nowhere; and whether
-// the leaves' first cell is taken on the lane the thread is on, for a read given back before the lane is rewound
+// A text's leaves that the code saved: the text, its leaves in a cell at their max, how many, the capacity and the
+// lines read. Also whether the cells refused a leaf, and where each declaration that a leaf names goes when the code
+// saves it, NULL for nowhere. Also whether the leaves' first cell is on the lane that the thread is on. That is for a
+// read that the code gives back before it rewinds the lane
 typedef struct
 {
     const char *text;
@@ -171,44 +176,48 @@ typedef struct
     unsigned long long size;
 } CliLeafRead;
 
-// the leaves of `size` bytes of `text` read in the language of the file at `path`, the first line starting in
-// `state`, saved in `read`: 1, or 0 where the language is none read here or the cells refused a leaf; the same read in
-// the language `id`, the first line starting at the grammar's root; the same with each declaration a leaf names passed
-// to `each` as it is saved; a saved leaf's text and its length; whether a leaf plays every role of `roles`, CLI_LEAF_
-// bits its grammar names, and is neither a string nor a comment; and the leaves' cell given back (symbols_leaves.c)
+// the leaves of `size` bytes of `text` in the language of the file at `path`, the first line in `state`, saved in
+// `read`. Returns 1, or 0 where the language is none read here or the cells refused a leaf (symbols_leaves.c)
 int cli_symbols_leaves_save(const CliSymbolsPathCtx *args);
+// the same read as cli_symbols_leaves_save, but in the language `id`, with the first line at the grammar's root
+// (symbols_leaves.c)
 int cli_symbols_language_leaves_save(const CliSymbolsTextCtx *args);
+// the same read as cli_symbols_leaves_save. The code passes each declaration that a leaf names to `each` when it saves
+// the leaf (symbols_leaves.c)
 int cli_symbols_leaves_declare(const CliSymbolsPathCtx *args);
-// the leaves read as cli_symbols_leaves_save reads them, their cell on the lane the thread is on, for a read given back
-// before the lane is rewound
+// the leaves that cli_symbols_leaves_save reads, in a cell on the lane that the thread is on. That is for a read that
+// the code gives back before it rewinds the lane (symbols_leaves.c)
 int cli_symbols_leaves_temporary(const CliSymbolsPathCtx *args);
 // the type a token's name declares: the rest of the name past its segment `declaration`, or NULL where it has none
 // (symbols_read.c)
 const char *cli_symbols_declares(const CliSymbolsNameCtx *args);
+// a saved leaf's text and its length (symbols_leaves.c)
 const char *cli_leaf_text(const CliSymbolsReadLeafCtx *args);
+// whether a leaf plays every role of `roles`, CLI_LEAF_ bits that its grammar names, and is neither a string nor a
+// comment (symbols_leaves.c)
 int cli_leaf_has(const CliSymbolsReadCtx *args);
 
-// the max bytes of a type's text, of a head's label, the max parameters a head is read with, the max declarations
-// of a name read, and the max lines a head is read across
+// the max bytes of a type's text and of a head's label, and the max parameters of a head that the code reads. Also the
+// max declarations of a name that the code reads, and the max lines that a head runs across
 #define CLI_SYMBOLS_TYPE 96u
 #define CLI_SYMBOLS_LABEL 512u
 #define CLI_SYMBOLS_PARAMS 32u
 #define CLI_SYMBOLS_HEADS 16u
 #define CLI_SYMBOLS_HEAD_LINES 16u
 
-// A type read off leaves: its leaves' texts joined, a space between two names of types, and what its leaves are,
-// CLI_LEAF_OF_NUMBER, CLI_LEAF_OF_STRING and CLI_LEAF_MEMORY among them; or a literal's, its text `number` or `string`
-// and CLI_LEAF_NUMBER or CLI_LEAF_STRING; or none, its text empty
+// A type read off leaves: its leaves' texts joined, with a space between two names of types, and what its leaves are.
+// CLI_LEAF_OF_NUMBER, CLI_LEAF_OF_STRING and CLI_LEAF_MEMORY are among them. Or a literal's type, its text `number` or
+// `string` and CLI_LEAF_NUMBER or CLI_LEAF_STRING. Or none, its text empty
 typedef struct
 {
     char text[CLI_SYMBOLS_TYPE];
     unsigned long long is;
 } CliSymbolType;
 
-// One declaration's head: where it is in the tree, its label from its first character to the bracket that closes its
-// parameters, each parameter's span in the label in UTF-16 units, its name's span there, empty where it has no name,
-// and its type, how many, whether more are taken after them, and how the call's arguments fit it: the arguments that
-// differ, how many, and whether their count fits
+// One declaration's head: where it is in the tree, and its label from its first character to the bracket that closes
+// its parameters. Also each parameter's span in the label in UTF-16 units, and its name's span there, empty where it
+// has no name. Also its type, how many, and whether it takes more after them. Also how the call's arguments fit it: the
+// arguments that differ, how many, and whether their count fits
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];
@@ -224,27 +233,26 @@ typedef struct
     int counts;
 } CliSymbolHead;
 
-// the type of the declaration whose name is the leaf `leaf`: its type's leaves on its line between the brackets,
-// commas, semicolons and `=` about it, else the literal after it and its `=`; whether an argument's type fits a
-// parameter's, 1, 0 where it differs, or -1 where either has none; and the head of the declaration of `name`, `length`
-// bytes, at
-// `head`'s line of its file under `root` read into `head`: 1, or 0 where the file is not read or has no head there
-// (symbols_heads.c)
+// the type of the declaration whose name is the leaf `leaf`. That is its type's leaves on its line between the
+// brackets, commas, semicolons and `=` about it. Else it is the literal after it and its `=` (symbols_heads.c)
 void cli_symbols_type_get(const CliSymbolsReadLeafTypeCtx *args);
+// whether an argument's type fits a parameter's: 1, 0 where it differs, or -1 where either has none (symbols_heads.c)
 int cli_symbols_type_fits(const CliSymbolsArgumentCtx *args);
+// the head of the declaration of `name`, `length` bytes, at the line of `head` in its file under `root`, read into
+// `head`. Returns 1, or 0 where the code cannot read the file or it has no head there (symbols_heads.c)
 int cli_symbols_head_read(const CliSymbolsLanguagesCtx *args);
 
-// the max conditions open at once and the max includes deep a walk goes, the max lines one directive runs across,
-// the max declarations of the name sought read from one branch, the max macros deep a condition's value is read
-// through, and the line of a define the compilation database gives
+// the max conditions open at once, the max depth that a walk goes into includes, and the max lines that one directive
+// runs across. Also the max declarations of the name sought that the code reads from one branch. Also the max depth of
+// macros that a condition's value goes through. Also the line of a define that the compilation database gives
 #define CLI_EFFECT_DEPTH 64u
 #define CLI_EFFECT_DIRECTIVE_LINES 64u
 #define CLI_EFFECT_NEEDLE 64u
 #define CLI_EFFECT_THROUGH 16u
 #define CLI_EFFECT_INPUT 0xffffffffu
 
-// One leaf as the condition reader reads it: its text and length, and what it is, how tightly it binds, its digits'
-// base and the operation it does, as its leaf was
+// One leaf as the condition reader reads it: its text and length, and what it is. Also how tightly it binds, its
+// digits' base and the operation it does, the same as in its leaf
 typedef struct
 {
     const char *text;
@@ -255,8 +263,8 @@ typedef struct
     unsigned char does;
 } CliEffectToken;
 
-// One leaf of a macro's value, in a cell of the walk's: what it is, its text, a place among the walk's texts, and its
-// length, how tightly it binds, its digits' base and the operation it does
+// One leaf of a macro's value, in the walk's cell: what it is, its text, a place among the walk's texts, and its
+// length. Also how tightly it binds, its digits' base and the operation it does
 typedef struct
 {
     unsigned long long is;
@@ -267,11 +275,12 @@ typedef struct
     unsigned char does;
 } CliEffectValueLeaf;
 
-// One macro met: its name and value's text, places among the walk's texts, and where it was met, its branch a place
-// among the texts and its line, CLI_EFFECT_INPUT for a define the database gives; whether it was undefined there;
-// whether it is called with arguments, and if so its parameters' names, each ended by a zero, a place among the texts,
-// how many, and whether it takes the arguments past them; its value's leaves, a run among the walk's value leaves;
-// and its directive among what a slice's walk met, CLI_JSON_NONE where the walk is no slice's or the database gives it
+// One macro that the walk met: its name and its value's text, places among the walk's texts. Also where the walk met
+// it: its branch, a place among the texts, and its line, CLI_EFFECT_INPUT for a define that the database gives. Also
+// whether the walk met it at an undefine, and whether it takes arguments like a call. If so, its parameters'
+// names, each ended by a zero, a place among the texts, how many, and whether it takes the arguments past them. Also
+// its value's leaves, a run among the walk's value leaves. Also its directive among what a slice's walk met,
+// CLI_JSON_NONE where the walk is no slice's or the database gives it
 typedef struct
 {
     unsigned int name;
@@ -288,15 +297,15 @@ typedef struct
     unsigned int seen;
 } CliEffectMacro;
 
-// what a slice's walk meets in an active region: a define or undefine, a declaration a branch's leaves name, and an
-// include of no file of the tree
+// what a slice's walk meets in an active region: a define or undefine, and a declaration that a branch's leaves name.
+// Also an include of no file of the tree
 #define CLI_SEEN_MACRO 0u
 #define CLI_SEEN_DECLARED 1u
 #define CLI_SEEN_INCLUDE 2u
 
-// One branch a slice's walk read whole, its bytes and leaves in cells until the walk is given back: its path, a place
-// among the walk's texts, its bytes and how many, whether they are the file's as the disk holds it, let go with the
-// walk, and its leaves
+// One branch that a slice's walk read whole, its bytes and leaves in cells until the code gives the walk back. That is
+// its path, a place among the walk's texts, and its bytes and how many. Also whether they are the file's bytes as the
+// disk holds them, which the code lets go with the walk. Also its leaves
 typedef struct
 {
     unsigned int path;
@@ -306,10 +315,10 @@ typedef struct
     CliLeafRead read;
 } CliEffectBranchRead;
 
-// One thing a slice's walk met in an active region, in the order it met them: what it is, a CLI_SEEN_ one; the branch
-// it is in, a place among the branches read whole; its line; its first leaf, its line's first, and for a directive
-// the leaf after its last; and for a declaration, the name it declares and its type, places among the walk's texts, and
-// the name's length
+// One thing that a slice's walk met in an active region, in the order that it met them. That is what it is, a CLI_SEEN_
+// one, and the branch it is in, a place among the branches read whole. Also its line, its first leaf, which is its
+// line's first, and for a directive the leaf after its last. For a declaration, also the name it declares and its type,
+// places among the walk's texts, and the name's length
 typedef struct
 {
     unsigned int is;
@@ -331,12 +340,13 @@ typedef struct
     unsigned int line;
 } CliEffectNotedCfg;
 
-// one leaf of the branch a walk starts from that names the name sought, in an active region, passed on as the walk
-// passes its line: the branch's leaves and the leaf, and the definition of the name in effect there as a usage knows
-// it, the define in effect, else the first declaration of it the walk met: its branch's path as the tree holds it and
-// its line, CLI_EFFECT_INPUT for a define the database gives, the path NULL for none
+// one leaf of the branch that a walk starts from that names the name sought, in an active region. The walk passes on
+// the branch's leaves and the leaf when it passes its line. Also the definition of the name in effect there, as a usage
+// knows it. That is the define in effect, else the first declaration of it that the walk met. The walk gives its
+// branch's path as the tree holds it, and its line, CLI_EFFECT_INPUT for a define that the database gives. The path is
+// NULL for none
 typedef void (*CliEffectNoted)(const CliEffectNotedCfg *args);
-// the max names a sifted walk sifts for, and the max lines a statement the sift found is read across
+// the max names that a sifted walk sifts for, and the max lines that a statement the sift found runs across
 #define CLI_EFFECT_SIFT_NAMES 4096u
 #define CLI_EFFECT_STATEMENT_LINES 4096u
 typedef struct
@@ -347,18 +357,21 @@ typedef struct
     int active;
 } CliEffectReachedCfg;
 
-// a line of the branch a walk starts from reached, before the walk reads it: the branch's leaves, the line's first leaf
-// and whether the line is in an active region: 1 to read on, 0 to end the walk there
+// the walk reached a line of the branch that it starts from, before it reads the line. The call gets the branch's
+// leaves, the line's first leaf, and whether the line is in an active region. It returns 1 to read on, or 0 to end the
+// walk there
 typedef int (*CliEffectReached)(const CliEffectReachedCfg *args);
 
-// A walk from a branch's first line to a line of it: the languages, the tree's top, the branch it starts from and its
-// text where the editor's is in for the disk's, NULL where none does, and how many bytes, its texts a line, the
-// macros met with the leaves of their values and the branches walked, each in a cell at their max, the name sought,
-// the last declaration of it the walk reached in an active region, its branch and its line's text places among the
-// texts, its line, and whether one was reached, and the first, its branch and its line, and whether one was; whether it
-// is a slice's walk, and if so each branch it read whole and what it met, each in a cell at their max; where each leaf
-// of the name in the branch it starts from goes, NULL for nowhere; where each line of that branch goes as the walk
-// reaches it, NULL for nowhere; and whether the cells refused it
+// A walk from a branch's first line to a line of it: the languages, the tree's top, and the branch that it starts from.
+// Also that branch's text where the editor's text is in for the disk's, NULL where none is, and how many bytes. Also
+// its texts in a line, and the macros that it met with the leaves of their values. Also the branches that it walked,
+// each list in a cell at its max. Also the name sought, and the last declaration of it that the walk reached in an
+// active region. That is its branch and its line's text, places among the texts, its line, and whether it reached one
+//
+// Also the first declaration, its branch and its line, and whether the walk reached one. Whether it is a slice's walk,
+// and if so each branch that it read whole and what it met, each list at its max. Also where each leaf of the name in
+// the start branch goes, NULL for nowhere. Also where each line of that branch goes when the walk reaches it, NULL for
+// nowhere. Also whether the cells refused it
 typedef struct
 {
     char root[CLI_PATH_MAX_LEN];
@@ -406,11 +419,13 @@ typedef struct
     unsigned int scale;
 } CliEffect;
 
-// the text at `at` among the walk's texts; the macro of `name`, `length` bytes, the walk met last, its place, or
-// CLI_JSON_NONE where it met none or met it undefined; and `length` bytes of `text` put after the walk's texts with a
-// zero after them, their place, or CLI_JSON_NONE with the walk refused where the line is full (symbols_effect.c)
+// the text at `at` among the walk's texts (symbols_effect.c)
 const char *cli_effect_text(const CliSymbolsCtx *args);
+// the macro of `name`, `length` bytes, that the walk met last, by its place. It is CLI_JSON_NONE where the walk met
+// none or met it at an undefine (symbols_effect.c)
 unsigned int cli_effect_macro(const CliSymbolsNameCtx *args);
+// the `length` bytes of `text` that the code puts after the walk's texts with a zero after them, by their place. Else
+// CLI_JSON_NONE, and the walk refused, where the line is full (symbols_effect.c)
 unsigned int cli_effect_append(const CliSymbolsTextLengthCtx *args);
 // the max entries a walk's list takes, and its values' and one branch's declarations'
 #define CLI_EFFECT_LIST_MAX (1u << 15u)
@@ -420,25 +435,29 @@ unsigned int cli_effect_append(const CliSymbolsTextLengthCtx *args);
 // texts at 8 MiB. Each scale under it halves them, and scale 0 holds a sixty-fourth
 #define CLI_EFFECT_SCALES 7u
 // A walk made for the tree's file at `path` and the name `name`, a slice's walk where `slicing` is 1, its cell at
-// `scale`. Returns the walk, or NULL with why given where the cells cannot meet it. Then the walk taken from the
-// file's first line to before line `line`, and the walk's cells given back (symbols_effect.c)
+// `scale`. Returns the walk, or NULL with why given where the cells cannot meet it (symbols_effect.c)
 CliEffect *cli_effect_init(const CliSymbolsPathNameCtx *args);
+// the walk taken from the file's first line to before line `line` (symbols_effect.c)
 void cli_effect_alloc(const CliSymbolsPathEffectCtx *args);
+// the walk's cells given back (symbols_effect.c)
 void cli_effect_input_back(const CliSymbolsTextLengthCtx *args);
-// The scale a walk starts at: the least that fit the last walk taken whole. Then, for a walk that ended, whether to
-// take it again a scale up. A walk the cells refused at a scale under the max goes again. A walk taken whole sets the
-// least scale that fit it as the scale the next walk starts at
+// The scale a walk starts at: the least that fit the last walk taken whole (symbols_effect.c)
 unsigned int cli_effect_scale_first(void);
+// for a walk that ended, whether to take it again a scale up. A walk that the cells refused at a scale under the max
+// goes again. A walk taken whole sets the least scale that fit it as the scale that the next walk starts at
+// (symbols_effect.c)
 int cli_effect_scale_again(const CliEffect *effect);
-// the integer the `count` leaves `token` of a condition give, read by the roles their grammar names: a number in the
-// base its leaf names, a prefix passed over; an operator by how tightly it binds, one named `unary` or any before a
-// value taken as one before it, and one named `choice` choosing between the value after it, to the one named
-// `otherwise` as well, and the value after that one; `defined` asking whether a
-// name is defined; and a name as the value of the macro it names, the leaves of the value its definition read, a macro
-// called with arguments its value with each parameter's name made the leaves of the argument at its place, a leaf
-// named `rest` the arguments past its parameters, one named `join` joining the leaves about it and one named `quote`
-// making the leaf after it a string; CLI_EFFECT_THROUGH macros deep at max, and a name of no macro 0; 0 where the
-// leaves give no integer. A bracket and a comma are known by their text (symbols_effect_value.c)
+// the integer that the `count` leaves `token` of a condition give, read by the roles that their grammar names. A number
+// is in the base that its leaf names, past its prefix. An operator goes by how tightly it binds. One named `unary`, or
+// any operator before a value, acts on the value after it. One named `choice` chooses between the value after it, up to
+// the one that also names `otherwise`, and the value after that one. The leaf `defined` asks if a name has a macro
+//
+// A name gives the value of the macro that it names, the leaves of the value that its definition read. A macro with
+// arguments in a call gives its value, each parameter's name replaced by the leaves of the argument at its place. A
+// leaf named `rest` is the arguments past its parameters, and one named `join` joins the leaves about it. One named
+// `quote` makes the leaf after it a string. The walk goes CLI_EFFECT_THROUGH macros deep at max, and a name of no macro
+// gives 0. Leaves that give no integer give 0, and the code knows a bracket and a comma by their text
+// (symbols_effect_value.c)
 long long cli_effect_value(const CliSymbolsEffectCtx *args);
 
 struct CliSymbolsPathCtx
