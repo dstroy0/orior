@@ -787,7 +787,7 @@ ui/cli/src/text/json_tree.c	2
 ui/cli/src/text/sift.c	2
 ui/cli/src/text/text.c	3
 ui/cli/src/text/text.h	21
-ui/cli/src/toolchains/toolchains.h	50
+ui/cli/src/toolchains/toolchains.h	2
 ui/cli/src/toolchains/toolchains_chosen.c	25
 ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/changes.c	22

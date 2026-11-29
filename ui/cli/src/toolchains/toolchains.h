@@ -1,31 +1,32 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains.h: the toolchains impero and the tree use, as toolchains.json lists them: what each is for, the
-// programs that name it, the page to install it from on each system, and the folders it is usually installed in.
-// impero installs none of them; it finds them, opens their install pages, and puts their folders on the reader's
-// PATH when requested (toolchains.c reads the manifest and its folders, toolchains_added.c stores what the reader added
-// and chose, toolchains_path.c makes the PATH, toolchains_find.c finds each tool).
+// toolchains.h: the toolchains that impero and the tree use, as toolchains.json lists them. That is what each is for,
+// the programs that name it, the page to install it from on each system, and its usual install folders. The program
+// impero installs none of them. It finds them, opens their install pages, and puts their folders on the reader's PATH
+// on request. The file toolchains.c reads the manifest and its folders, and toolchains_added.c stores what the reader
+// added. Also toolchains_chosen.c stores the folders that the reader chose, toolchains_path.c makes the PATH,
+// toolchains_own.c changes the reader's own PATH, and toolchains_find.c finds each tool
 //
-// A tool is found in this order: the program its variable names, such as ORIOR_PYTHON; a folder the reader gave orior
-// for it; the PATH; then the folders it is usually installed in. On Windows the PATH read is what the registry stores
-// now, the system's and the reader's, ahead of the PATH impero started with: a folder added since shows without
-// starting impero again. A program in a folder `notIn` names is passed over there: the bash in System32 is WSL's,
-// and the python in WindowsApps is the Store's stand-in.
+// The code finds a tool in this order: the program that its variable names, such as ORIOR_PYTHON, then the reader's
+// folder for it. Then the PATH, then its usual install folders. On Windows, the PATH that the code reads is what the
+// registry stores now, the system's and the reader's. That comes ahead of the PATH that impero started with. Thus a
+// folder that the reader added since shows without a new start of impero. The code passes over a program in a folder
+// that `notIn` names: the bash in System32, WSL's, and the python in WindowsApps, the Store's stand-in
 //
-// A tree uses a tool its jobs need, one the reader added, and one whose `uses` names a file's ending, such as
-// `*.lean`, or a file's name, such as `CMakeLists.txt`, that the tree's view saw as it was read; the window requests
-// only those their versions.
+// A tree uses a tool that its jobs need, and one that the reader added. It uses one whose `uses` names a file's ending,
+// such as `*.lean`, or a file's name, such as `CMakeLists.txt`, that the tree's view saw in its read. The window
+// requests the versions of only those
 //
-// The folders the reader gave are stored in toolchains.json in orior's own folder, by tool, and every job and terminal
-// impero starts has them at the front of its PATH.
+// The code stores the folders that the reader gave in toolchains.json in orior's own folder, by tool. Every job and
+// terminal that impero starts has them at the front of its PATH
 //
-// The reader adds toolchains and groups of their own, stored in user_toolchains.json in orior's own folder as
-// { "groups": [...], "tools": [...] }, each tool written as toolchains.json writes one. They come after orior's own in
-// every list, each group after the groups orior's tools are in, and a group may be empty until a tool is added to
-// it. Only what the reader added can be taken out.
+// The reader adds toolchains and groups of their own. The code stores them in user_toolchains.json in orior's own
+// folder as { "groups": [...], "tools": [...] }, each tool written as toolchains.json writes one. They come after
+// orior's own in every list, each group after the groups that orior's tools are in. A group may be empty until the
+// reader adds a tool to it. The reader can take out only what they added
 //
-// The manifest is read into a JSON tree its caller passes, each tool an object of toolchains.json's own keys, which the
-// modules that start a tool's server, debugger, checker or formatter read by name
+// The code reads the manifest into a JSON tree that its caller passes, each tool an object of toolchains.json's own
+// keys. The modules that start a tool's server, debugger, checker or formatter read those keys by name
 #ifndef TOOLCHAINS_H
 #define TOOLCHAINS_H
 #include "../command_line/callback_cfg.h"
@@ -59,7 +60,7 @@ typedef struct CliToolchainsCfg CliToolchainsCfg;
 typedef struct CliToolchainsEnvironmentCfg CliToolchainsEnvironmentCfg;
 typedef struct CliToolchainsRootCfg CliToolchainsRootCfg;
 
-// the bytes of toolchains.json as built into the program (plugins_bundled.c, written as the program is built)
+// the bytes of toolchains.json in the program (plugins_bundled.c, which the build writes)
 extern const unsigned char g_cli_toolchains_json[];
 extern const unsigned long long g_cli_toolchains_json_size;
 
@@ -71,8 +72,8 @@ extern const unsigned long long g_cli_toolchains_json_size;
 // the max folders a tree's environment puts first on the PATH
 #define CLI_ENVIRONMENT_BINS 16u
 
-// The tree's own environment, as envs finds one: the folders it puts first on the PATH, its Python where it has one,
-// and its folder in the tree
+// The tree's own environment, as envs finds one: the folders it puts first on the PATH, and its Python where it has
+// one. Also its folder in the tree
 typedef struct
 {
     char bin[CLI_ENVIRONMENT_BINS][CLI_PATH_MAX_LEN];
@@ -82,9 +83,10 @@ typedef struct
     char place[CLI_PATH_MAX_LEN];
 } CliTreeEnvironment;
 
-// A tool as impero finds it: `state` is "env", "tree", "chosen", "path", "found" or "missing": named by its
-// variable, the tree's environment's Python, in the folder the reader gave, on the PATH, installed in one of its usual
-// folders and not on the PATH, or not found. The program found and its folder, where it was
+// A tool as impero finds it. Its `state` is `"env"`, `"tree"`, `"chosen"`, `"path"`, `"found"` or `"missing"`. Those
+// mean: by its variable, the tree's environment's Python, in the folder that the reader gave, or on the PATH. Else in
+// one of its usual install folders but not on the PATH, or not found. Also the program that the code found and its
+// folder, where it found one
 typedef struct
 {
     const char *state;
@@ -95,60 +97,69 @@ typedef struct
 
 // "windows", "macos" or "linux": the key toolchains.json gives each system's pages and folders under
 const char *cli_toolchains_system(void);
-// orior's own toolchains, then the reader's, those for another system left out, read into `json` in a cell of its own
-// sized to both texts, with `nodes_more` nodes and `text_more` bytes over for what the caller makes after, which
-// persistent_buf_release releases: the array of them, CLI_JSON_NONE where the tree is full; and the one of `id`,
-// CLI_JSON_NONE with why given where impero knows none
+// orior's own toolchains, then the reader's, without those for another system. The code reads them into `json` in a
+// cell of its own, sized to both texts. That cell has `nodes_more` nodes and `text_more` bytes over for what the caller
+// makes after, and persistent_buf_release releases it. Returns the array of them, or CLI_JSON_NONE where the tree is
+// full (toolchains.c)
 unsigned int cli_toolchains_manifest(const CliToolchainsJsonNodesMoreCfg *args);
+// the toolchain of `id`, or CLI_JSON_NONE with why given where impero knows none (toolchains.c)
 unsigned int cli_toolchains_tool(const CliToolchainsJsonManifestCfg *args);
 // the member of a map this system's key names, else its "any", CLI_JSON_NONE where it has neither
 unsigned int cli_toolchains_for_system(const CliToolchainsJsonMapCfg *args);
-// the first of the programs `names`, `count` of them, in the folder `dir`, as a file there, into `path`, sized for
-// CLI_PATH_MAX_LEN: 1, or 0 where it contains none; the same of a tool's `programs`
+// the first of the programs `names`, `count` of them, that is a file in the folder `dir`, into `path`, sized for
+// CLI_PATH_MAX_LEN. Returns 1, or 0 where the folder contains none (toolchains.c)
 int cli_toolchains_program_in(const CliToolchainsDirCfg *args);
+// the same for a tool's `programs` (toolchains.c)
 int cli_toolchains_tool_program_in(const CliToolchainsJsonDirCfg *args);
-// A list of paths in a movable cell, each CLI_PATH_MAX_LEN bytes, grown as paths are added: the cell, how many paths
-// there are and the capacity; `{NULL, 0u, 0u}` is the empty list
+// A list of paths in a movable cell, each CLI_PATH_MAX_LEN bytes, which grows as the code adds paths. That is the cell,
+// how many paths there are and the capacity. The value `{NULL, 0u, 0u}` is the empty list
 typedef struct
 {
     const CarcerMovableEntry *cell;
     unsigned int count;
     unsigned int capacity;
 } CliToolchainsPaths;
-// `path` added at the end of `paths`, the cell grown to twice its capacity where it does not fit: 1, or 0 where
-// the path does not fit CLI_PATH_MAX_LEN bytes or the cells refuse the growth, the list as it was; and the list's
-// cell given back and the list emptied. A caller reads the path `at` through the cell, CLI_PATH_MAX_LEN bytes at
-// `at` times CLI_PATH_MAX_LEN
+// a list and a path for cli_toolchains_paths_add and cli_toolchains_paths_release. A caller reads the path `at` through
+// the cell, CLI_PATH_MAX_LEN bytes at `at` times CLI_PATH_MAX_LEN
 typedef struct
 {
     CliToolchainsPaths *paths;
     const char *path;
 } CliToolchainsPathsCfg;
+// the path `path` added at the end of `paths`. Where it does not fit, the cell grows to twice its capacity. Returns 1,
+// or 0 where the path does not fit CLI_PATH_MAX_LEN bytes or the cells refuse the growth, with the list as it was
+// (toolchains.c)
 int cli_toolchains_paths_add(const CliToolchainsPathsCfg *args);
+// the list's cell given back, and the list empty (toolchains.c)
 void cli_toolchains_paths_release(const CliToolchainsPathsCfg *args);
 // the folders a pattern of toolchains.json names, newest first where a * is for a version, each that is a folder
 // added to `paths`: their count after
 unsigned int cli_toolchains_folders_get(const CliToolchainsCountCfg *args);
-// a folder as PATH entries are compared into `key`, sized for CLI_PATH_MAX_LEN: without a trailing separator, and
-// case aside on Windows
+// a folder in the form that the code compares PATH entries in, into `key`, sized for CLI_PATH_MAX_LEN. That is without
+// a separator at its end, and on Windows with case aside (toolchains.c)
 void cli_toolchains_key_get(const CliToolchainsDirKeyCfg *args);
 
-// every group, in the order the sheet and the command line list them, those of orior's tools as they first come, then
-// those the reader added, each passed to `each` (toolchains_added.c)
+// every group, passed to `each`, in the order that the sheet and the command line list them. First come those of
+// orior's tools as they first come, then those that the reader added (toolchains_added.c)
 void cli_toolchains_groups(const CliToolchainsEachCfg *args);
-// the reader's toolchain made of the JSON object at `tool` added, its id made from its name where it has none, and its
-// group with it where the group is new, its id into `id`, sized for CLI_NAME_MAX_LEN; an empty group of the reader's
-// added; a toolchain the reader added taken out, and the folder they gave for it; and an empty group of theirs taken
-// out. Each 1, or 0 with why given
+// the reader's toolchain made of the JSON object at `tool`, added, with its id made from its name where it has none.
+// Its group comes with it where the group is new, and its id goes into `id`, sized for CLI_NAME_MAX_LEN. 1, or 0 with
+// why given (toolchains_added.c)
 int cli_toolchains_add(const CliToolchainsErrMsgCfg *args);
+// an empty group of the reader's, added. 1, or 0 with why given (toolchains_added.c)
 int cli_toolchains_add_group(const CliToolchainsErrMsgNameCfg *args);
+// a toolchain that the reader added, taken out, and the folder that they gave for it. 1, or 0 with why given
+// (toolchains_added.c)
 int cli_toolchains_remove(const CliToolchainsIdErrMsgCfg *args);
+// an empty group of the reader's, taken out. 1, or 0 with why given (toolchains_added.c)
 int cli_toolchains_remove_group(const CliToolchainsErrMsgNameCfg *args);
-// the folder the reader gave impero for tool `id` into `folder`, sized for CLI_PATH_MAX_LEN: 1, or 0 where they
-// gave none; impero made to use `folder` for tool `id`, which must contain one of the tool's programs, the program
-// found there into `program`; and the folder forgotten. Each 1, or 0 with why given
+// the folder that the reader gave impero for tool `id`, into `folder`, sized for CLI_PATH_MAX_LEN. Returns 1, or 0
+// where they gave none (toolchains_chosen.c)
 int cli_toolchains_on_choose(const CliToolchainsIdFolderCfg *args);
+// impero made to use `folder` for tool `id`, which must contain one of the tool's programs. The program that the code
+// finds there goes into `program`. 1, or 0 with why given (toolchains_chosen.c)
 int cli_toolchains_choose(const CliToolchainsIdCfg *args);
+// the folder for tool `id` forgotten. 1, or 0 with why given (toolchains_chosen.c)
 int cli_toolchains_forget(const CliToolchainsIdErrMsgCfg *args);
 // each folder the reader gave, by tool, passed to `each`
 void cli_toolchains_chosen_each(const CliToolchainsContextCfg *args);
@@ -160,76 +171,85 @@ int cli_toolchains_chosen_program(const CliToolchainsIdPathCfg *args);
 // the max folders of the tree's own tools
 #define CLI_TREE_TOOLS 2u
 
-// `root` made the tree whose own tools come first on the PATH; the tree's own tools' folders that are there,
-// node_modules/.bin for npm's and vendor/bin for Composer's, into `folders`, sized for `capacity`: their count; the
-// tree's environment set, or none where `environment` is NULL; and the tree's environment into `environment`: 1, or 0
-// where none is set (toolchains_path.c)
+// the tree at `root`, made the tree whose own tools come first on the PATH (toolchains_path.c)
 void cli_toolchains_set_tree(const CliToolchainsRootCfg *args);
+// the tree's own tools' folders that exist, node_modules/.bin for npm's and vendor/bin for Composer's, into `folders`,
+// sized for `capacity`. Returns their count (toolchains_path.c)
 unsigned int cli_toolchains_tree_tools(const CliToolchainsCountCfg *args);
+// the tree's environment set, or none where `environment` is NULL (toolchains_path.c)
 void cli_toolchains_set_environment(const CliToolchainsEnvironmentCfg *args);
+// the tree's environment into `environment`: 1, or 0 where the code set none (toolchains_path.c)
 int cli_toolchains_environment(const CliToolchainsCfg *args);
-// the PATH's folders, in order and each once, into `folders`, sized for `capacity`: their count. The tree's own tools'
-// folders, then on Windows the system's and the reader's as the registry stores them now, then the PATH impero
-// started with, then the folders the login shell's PATH adds, once it has been read
+// the PATH's folders, in order and each once, into `folders`, sized for `capacity`: their count. First come the tree's
+// own tools' folders, then on Windows the system's and the reader's as the registry stores them now. Then the PATH that
+// impero started with, then the folders that the login shell's PATH adds, once the code read it (toolchains_path.c)
 unsigned int cli_toolchains_path_folders(const CliToolchainsCountCfg *args);
-// the PATH's folders as cli_toolchains_path_folders reads them, in a cell counted to `owner` sized to the max their
-// texts name, which persistent_buf_release gives back: the folders, their count into `count`, or NULL with 0 where the
-// cell cannot be taken
+// the PATH's folders as cli_toolchains_path_folders reads them, in a cell counted to `owner` and sized to the max that
+// their texts name. The call persistent_buf_release gives the cell back. Returns the folders, with their count into
+// `count`, or NULL with 0 where the code cannot get the cell (toolchains_path.c)
 char (*cli_toolchains_path_allocated(unsigned int *count, const CellOwner *owner))[CLI_PATH_MAX_LEN];
 // the first of `count` program `names` found in the PATH's folders, in their order, into `program`, sized for
 // CLI_PATH_MAX_LEN: 1, or 0 where none contains one
 int cli_toolchains_on_path(const CliToolchainsNamesCfg *args);
-// the PATH a program gets when it is opened on its own and not from orior, as its folders: on Windows the system's
-// and the reader's as the registry stores them, elsewhere the PATH impero started with, without the folders
-// impero puts ahead of it for its jobs
+// the PATH that a program gets when the reader opens it on its own and not from orior, as its folders. On Windows that
+// is the system's and the reader's as the registry stores them. Elsewhere it is the PATH that impero started with,
+// without the folders that impero puts ahead of it for its jobs (toolchains_path.c)
 unsigned int cli_toolchains_system_path(const CliToolchainsCountCfg *args);
-// the PATH every step runs with into `path`, sized for `size`: the tree's environment's folders, its own tools'
-// folders, the folders the reader gave for toolchains, then the PATH's; and the same with `ahead`, `count` folders, in
-// front of it
+// the PATH that every step runs with, into `path`, sized for `size`. That is the tree's environment's folders, its own
+// tools' folders, the folders that the reader gave for toolchains, then the PATH's folders (toolchains_path.c)
 void cli_toolchains_run_path(const CliToolchainsCountPathCfg *args);
+// the same PATH with `ahead`, `count` folders, in front of it (toolchains_path.c)
 void cli_toolchains_run_path_with(const CliToolchainsCountPathCfg *args);
-// Folders in a movable cell the process holds: the cell, each folder CLI_PATH_MAX_LEN bytes from its place,
-// terminated, and how many; a cell of NULL with a count of 0 where the cells cannot meet them
+// Folders in a movable cell that the process holds: the cell, with each folder CLI_PATH_MAX_LEN bytes from its place
+// and terminated, and how many. The cell is NULL with a count of 0 where the cells cannot meet them
 typedef struct
 {
     const CarcerMovableEntry *cell;
     unsigned int count;
 } CliToolchainsFolders;
-// the PATH every step runs with as its folders, read anew at each call into the process's cell, which grows as the
-// folders outgrow it; and the folders of the PATH a program gets when it is opened on its own, the same way
+// the PATH that every step runs with, as its folders. The code reads them again at each call into the process's cell,
+// which grows when the folders outgrow it (toolchains_path.c)
 CliToolchainsFolders cli_toolchains_run_folders(void);
+// the folders of the PATH that a program gets when the reader opens it on its own, read the same way
+// (toolchains_path.c)
 CliToolchainsFolders cli_toolchains_system_folders(void);
 // the folders that exist of those written by system as `positions` writes them, each pattern's in order, added to
 // `paths`: their count after
 unsigned int cli_toolchains_folders_for(const CliToolchainsJsonCountCfg *args);
 // `path` with `folder` added at its end into `out`, sized for `size`: 1, or 0 where it is there already
 int cli_toolchains_join(const CliToolchainsFolderCfg *args);
-// orior's own folder into `folder`, sized for CLI_PATH_MAX_LEN, and whether it is on the PATH: 1, or 0 with why
-// given; and a folder added to the reader's own PATH, for every terminal and program started after: "orior" adds
-// orior's own folder, and a tool's id the folder its program was found in, the folder into `folder`: 1, or 0 with why
-// given
+// orior's own folder into `folder`, sized for CLI_PATH_MAX_LEN, and whether it is on the PATH. 1, or 0 with why given
+// (toolchains_own.c)
 int cli_toolchains_own(const CliToolchainsErrMsgFolderOnPathCfg *args);
+// a folder added to the reader's own PATH, for every terminal and program that starts after. The word `orior` adds
+// orior's own folder, and a tool's id adds the folder that the code found its program in. The folder goes into
+// `folder`. 1, or 0 with why given (toolchains_own.c)
 int cli_toolchains_add_to_path(const CliToolchainsErrMsgFolderCfg *args);
-// the folder `folder` put on the reader's own PATH and taken off it again, as add_to_path puts a tool's folder on;
-// and the line `what` put at the end of each of the reader's shell profiles and taken out of them again, a line there
-// already left as it is: 1, or 0 with why given
+// the folder `folder` put on the reader's own PATH, as add_to_path puts a tool's folder on. 1, or 0 with why given
+// (toolchains_own.c)
 int cli_toolchains_path_folder_add(const CliToolchainsErrMsgFolderCfg *args);
+// the folder `folder` taken off the reader's own PATH again. 1, or 0 with why given (toolchains_own.c)
 int cli_toolchains_path_folder_remove(const CliToolchainsErrMsgFolderCfg *args);
+// the line `what` put at the end of each of the reader's shell profiles. A line that is there already stays as it is.
+// 1, or 0 with why given (toolchains_own.c)
 int cli_toolchains_profile_line_add(const CliToolchainsErrMsgFolderCfg *args);
+// the line `what` taken out of each of the reader's shell profiles again. 1, or 0 with why given (toolchains_own.c)
 int cli_toolchains_profile_line_remove(const CliToolchainsErrMsgFolderCfg *args);
 
-// a tool as the module's opening declares, and Python as the tree's environment has it first, where the tree has one,
-// its folders found on `path`, `count` of them, into `found` (toolchains_find.c)
+// a tool as the module's opening declares, and Python as the tree's environment has it first where the tree has one.
+// Its folders found on `path`, `count` of them, go into `found` (toolchains_find.c)
 void cli_toolchains_find(const CliToolchainsJsonCfg *args);
-// every toolchain, as impero finds it now, written as the window reads it, each with its version where it is
-// requested one and `versions` is set, and whether the tree uses it, as `seen` reports of a name or an ending its view
-// saw, given `context`, none where `seen` is NULL; what tool `id` reports its version is into `out`, the first line it
-// writes with a dotted number in it, such as 13.3, which a copyright's years are not; the shell line that installs tool
-// `id` on this system; and the install page of tool `id` for this system opened in the browser, its address into `out`.
-// Each 1, or 0 with why given
+// every toolchain, as impero finds it now, written as the window reads it. Each has its version where the window
+// requested one and `versions` asks for versions. It also says whether the tree uses it, as `seen` reports of a name or
+// an ending that its view saw, given `context`. That is none where `seen` is NULL (toolchains_find.c)
 void cli_toolchains_check(const CliToolchainsVersionsCfg *args);
+// what tool `id` reports as its version, into `out`. That is the first line it writes with a dotted number in it, such
+// as 13.3, which a copyright's years are not. 1, or 0 with why given (toolchains_find.c)
 int cli_toolchains_version(const CliToolchainsIdErrMsgCfg *args);
+// the shell line that installs tool `id` on this system. 1, or 0 with why given (toolchains_find.c)
 int cli_toolchains_setup_line(const CliToolchainsIdErrMsgCfg *args);
+// the install page of tool `id` for this system, opened in the browser, with its address into `out`. 1, or 0 with why
+// given (toolchains_find.c)
 int cli_toolchains_open_install(const CliToolchainsIdErrMsgCfg *args);
 
 struct CliToolchainsJsonCfg
