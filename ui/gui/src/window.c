@@ -29,6 +29,7 @@
 #include "../../cli/src/remote/remote_views.h"
 #include "../../cli/src/comms/macro.h"
 #include "../../cli/src/comms/sessions.h"
+#include "../../cli/src/databases/db_grid.h"
 #include "../../cli/src/databases/db_pane.h"
 #include "../../cli/src/debug/debug_pane.h"
 #include "../../cli/src/editor/document.h"
@@ -55,6 +56,7 @@
 #include "changes.h"
 #include "comms.h"
 #include "crumbs.h"
+#include "dbgrid.h"
 #include "diffview.h"
 #include "explorer.h"
 #include "git.h"
@@ -1775,7 +1777,7 @@ const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES] = {
     "autohide", "scroll",  "slide",  "ground",   "preferences", "dialog", "wordmark", "caret",
     "sides",    "busy",    "panels", "terminal", "notices",     "menus",  "runs",     "search",
     "git",      "preview", "comms",  "debug",    "tip",         "bead",   "overseer", "glide",
-    "quick",
+    "quick",    "grid",
 };
 
 unsigned int gui_window_timeout_source(void)
@@ -1860,6 +1862,8 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         EMBED_CALL(window_glide_due_ms, GuiWindowCtx, .window_read = window),
         // the quick open asks for its rows again while the read of the tree runs
         EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),
+        // the Database tool's grid reads the rows the view reaches
+        EMBED_CALL(cli_db_grid_step.deadline_ms, CliDbGridStepCfg, .now_ms = now_ms),
     };
     _Static_assert((sizeof(deadlines) / sizeof(deadlines[0])) == GUI_WINDOW_WAKES,
                    "each deadline of the window needs its name in g_gui_window_wake_names");
@@ -7252,8 +7256,18 @@ static void window_step_called(const GuiWindowCfg *args)
         window->pending;
     // the quick open's rows asked for again while the read of the tree runs
     window->pending = EMBED_CALL(cli_quick.again, CliQuickCfg, .now_ms = now_ms) || window->pending;
-    // a statement that the Database pane ran on its thread adopted as it ends
+    // A statement that the Database pane ran on its thread adopted as it ends. Its grid then opens over the editor. The
+    // grid reads the rows the view reaches
     window->pending = EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .now_ms = now_ms) || window->pending;
+    static int s_db_running;
+    const int db_running = EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u);
+    if (s_db_running && !db_running)
+    {
+        EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &s_work, .table = &gui_dbgrid_table, .frame = &window->frame);
+        window->pending = 1;
+    }
+    s_db_running = db_running;
+    window->pending = EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = now_ms) || window->pending;
     // Line History follows the displayed view
     EMBED_CALL(window_line_history_step, GuiWindowCtx, .window = window);
     window->pending = EMBED_CALL(cli_git_log.step, CliGitLogCfg, .root = cli_command_line_root(), .now_ms = now_ms,
