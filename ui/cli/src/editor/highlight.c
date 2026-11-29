@@ -7,7 +7,7 @@
 // the max states an include reads through
 #define CLI_GRAMMAR_DEPTH 64u
 
-// an own entry that is an include and not a rule: the top bit set on its name's text
+// an own entry that includes and does not rule: the top bit set on its name's text
 #define CLI_INCLUDE_MARK 0x80000000u
 
 // the work state that the call reads the grammar in progress into, the one that the store passed the read
@@ -282,7 +282,7 @@ static int cli_token_get(const HighlightCtx *args)
         s_full = 1;
         return 1;
     }
-    // the range of the cases placed first, so the tokens under them go after it
+    // the range of the cases placed first. Thus the tokens under them go after it
     const unsigned int first = args->grammar->case_count;
     args->grammar->case_count += count;
     args->grammar->token[made].first = first;

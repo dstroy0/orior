@@ -800,7 +800,6 @@ ui/cli/src/editor/files_search.c	20
 ui/cli/src/editor/files_search_hits.h	14
 ui/cli/src/editor/files_search_pane.c	1
 ui/cli/src/editor/files_tracked.c	13
-ui/cli/src/editor/highlight.c	2
 ui/cli/src/editor/highlight.h	31
 ui/cli/src/editor/highlight_internal.h	16
 ui/cli/src/editor/highlight_line.c	37
@@ -853,7 +852,6 @@ ui/cli/src/requests/requests.h	38
 ui/cli/src/requests/requests_curl.c	13
 ui/cli/src/requests/requests_history.c	13
 ui/cli/src/requests/requests_internal.h	44
-ui/cli/src/requests/requests_parse.c	1
 ui/cli/src/runs/job_runs.c	29
 ui/cli/src/runs/job_runs_internal.h	2
 ui/cli/src/runs/protocol.h	9

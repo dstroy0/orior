@@ -459,7 +459,7 @@ EMBED_INLINE int parse_read(const RequestsParseCtx *args)
         args->parsed->full = 1;
         return 0;
     }
-    // a request is one part of the file, from its top or a line of `###`, so the parts counted are the max of them
+    // a request is one part of the file, from its top or a line of `###`. Thus the counted parts are the max of them
     unsigned long long parts = (lines > 0ULL) ? 1ULL : 0ULL;
     for (unsigned long long line = 1ULL; line < lines; line += 1ULL)
     {
