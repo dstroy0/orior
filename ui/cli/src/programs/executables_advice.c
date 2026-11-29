@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_advice.c: what a build that failed can be reported of its cause, where its lines show one impero
-// knows, and what a run of the program a build made can be reported of how it ended: on Windows, the codes the system
-// ends a program with that cannot load its DLLs; and a frozen Python program's module that is not in it, as one
-// PyInstaller found nowhere or as one the program imports by its name as it runs, which PyInstaller cannot see
+// executables_advice.c: what the call can report of the cause of a failed build, where its lines show one that impero
+// knows. Also what it can report of how a run of the program that a build made ended. On Windows, that is the codes
+// that the system ends a program with when it cannot load its DLLs. Also a frozen Python program's module that is not
+// in it. That is one that PyInstaller found nowhere, or one that the program imports by its name as it runs, which
+// PyInstaller cannot see
 #include "../command_line/callback_cfg.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -116,15 +117,15 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
     }
     if (type == CLI_TYPE_CARGO)
     {
-        // the target Rust's standard library is missing for, as the line that reports so names it
+        // the target that lacks Rust's standard library, as the line that reports so names it
         const char *target = NULL;
         unsigned long long target_length = 0ULL;
         const unsigned int count =
             EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = lines);
         const unsigned long long longest =
             EMBED_CALL(cli_runner_lines_index.lines_longest, CliRunnerLinesIndexCfg, .lines_read = lines);
-        // each line read out of the run's rings into one temporary cell sized for the longest, which holds the target's
-        // name until it is printed
+        // each line read out of the run's rings into one temporary cell sized for the longest. The cell holds the
+        // target's name until the call prints it
         char *const read =
             (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_cli_executables_owner) : NULL;
         for (unsigned int at = 0u; (target == NULL) && (read != NULL) && (at < count); at += 1u)

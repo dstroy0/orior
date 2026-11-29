@@ -6,8 +6,8 @@
 #include "../text/text.h"
 #include "trust_internal.h"
 
-// the nodes and the bytes of their texts the answers stored take past those read, the list, its two lists, the folder
-// answered and the names of the lists among them; and the bytes the answers are written in
+// the nodes and the bytes of their texts that the stored answers take past those read. That is the list, its two lists,
+// the answered folder, and the names of the lists among them. Also the bytes that the call writes the answers in
 #define CLI_TRUST_NODES_MORE 4u
 #define CLI_TRUST_TEXT_MORE 64u
 
@@ -44,8 +44,8 @@ EMBED_INLINE int cli_trust_file(const TrustCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// A folder as the answers are stored by into `key`, sized for CLI_PATH_MAX_LEN: its path with `/` between its parts,
-// and in lower case where the system does not distinguish the cases
+// A folder as the call stores the answers by it, into `key`, sized for CLI_PATH_MAX_LEN. That is its path with `/`
+// between its parts, in lower case where the system does not distinguish the cases
 EMBED_INLINE void cli_key(const TrustCtx *args)
 {
     VerbaLinea line = {args->key, CLI_PATH_MAX_LEN, 0ULL};
@@ -84,8 +84,8 @@ int cli_trust_under(const CliTrustFolderInnerCfg *args)
            ((args->inner[length] == '\0') || (args->inner[length] == '/'));
 }
 
-// the file of answers at `path` read into a tree in a cell of its own, released through persistent_buf_release, the
-// lock acquired: its `trusted` and `refused` lists, each none where the file has no such list
+// the file of answers at `path`, read into a tree in a cell of its own, with the lock taken. The call releases the cell
+// through persistent_buf_release. Its `trusted` and `refused` lists, each none where the file has no such list
 EMBED_INLINE void cli_state_read(const TrustCtx *args)
 {
     CliJson *json = args->json;
@@ -214,8 +214,8 @@ int cli_trust_answer_set(const CliTrustFolderCfg *args)
     unsigned int yes = CLI_JSON_NONE;
     unsigned int no = CLI_JSON_NONE;
     EMBED_CALL(cli_state_read, TrustCtx, .json = &json, .path_read = path, .trusted = &yes, .refused = &no);
-    // the answers written anew: each list's folders as they are, less this folder, and this folder in the list its
-    // answer names; each folder's bytes escape to six at max
+    // the answers written anew: each list's folders as they are, less this folder, and this folder in the list that its
+    // answer names. Each folder's bytes escape to six at max
     const unsigned long long capacity = (json.used * 6ULL) + (CLI_PATH_MAX_LEN * 6ULL) + 64ULL;
     char *const cell = g_platform_guard->temporary_buf_alloc(capacity, g_cli_machine_owner);
     if (cell == NULL)

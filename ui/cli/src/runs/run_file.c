@@ -13,8 +13,8 @@ typedef struct
     unsigned int tool;
     const char *line;
 } CliNamed;
-// A line being filled: the tree, the file, the toolchain, its program and the folder it is in, the file's stem, and
-// the language, which a failure names
+// A line as the call fills it: the tree, the file, the toolchain, its program and the folder that it is in. Also the
+// file's stem, and the language, which a failure names
 typedef struct
 {
     const char *root;
@@ -73,8 +73,8 @@ typedef struct
     unsigned int count;
     VerbaLinea *out;
 } RunFileCtx;
-// the file name of `path` as its stem and its extension, split at the last dot, a dot that starts the name splitting
-// nothing: the name's start into `name`, the stem's length into `stem`, and the extension, NULL where it has none
+// the file name of `path` as its stem and its extension, split at the last dot. A dot that starts the name splits
+// nothing. The name's start goes into `name`, the stem's length into `stem`, and the extension, NULL where it has none
 EMBED_INLINE const char *cli_name_split(const RunFileCtx *args)
 {
     const char **name = args->name;
@@ -246,8 +246,8 @@ EMBED_INLINE int cli_template_fill(const RunFileCtx *args)
     return 1;
 }
 
-// the line that runs the file found by the ways `named` names, the toolchains in `json` and the PATH's folders in
-// `folders`, `count` of them, into `out`: 1, or 0 with why given
+// the line that runs the file found by the ways that `named` names, into `out`. That is with the toolchains in `json`
+// and the PATH's folders in `folders`, `count` of them. 1, or 0 with why given
 EMBED_INLINE int run_file_find(const RunFileCtx *args)
 {
     const char *path = args->path;
@@ -294,7 +294,7 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
     }
     const CliFilling filling = {
         args->root, path, (tool_name != NULL) ? tool_name : "", found_tool.program, folder, name, stem, args->language};
-    // the line written straight into the answer's string as it is filled
+    // the call writes the line straight into the answer's string as it fills it
     mmgr_line_put(out, "{\"line\":");
     char piece[1024];
     CliJsonQuoting quoting;

@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// plugins_code.c: a script plugin's code: the file its plugin.json names as `main`, or each of the files it names there
-// in order, joined by a line's end, plugin.js where it names none, every one in the plugin's own folder. The code of a
-// script plugin that comes with orior is read the same way as the program is built, and built into it
+// plugins_code.c: a script plugin's code. That is the file that its plugin.json names as `main`, or each of the files
+// that it names there in order, joined by a line's end. Where it names none, plugin.js. Every one is in the plugin's
+// own folder. The build reads the code of a script plugin that comes with orior the same way, and builds it into the
+// program
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -27,7 +28,7 @@ typedef struct
     VerbaLinea *out;
     VerbaLinea *err_msg;
 } PluginsCodeCtx;
-// `name` recorded as one of the files the plugin's code is read from, where capacity is left
+// `name` recorded as one of the files that the call reads the plugin's code from, where capacity remains
 EMBED_INLINE void code_main_append(const PluginsCodeCtx *args)
 {
     CliCodeMains *mains = args->mains;
@@ -66,7 +67,7 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
     {
         const char *const name = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
                                             .json_read = &json, .node = item, .length_pointer = NULL);
-        // a name that is no string is recorded empty and refused as no file of the folder's
+        // the call records a name that is no string as empty, and refuses it as no file of the folder's
         EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains, .name = (name != NULL) ? name : "");
     }
     const char *const one = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,

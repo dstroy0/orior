@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// validate.c: a file validated with a tool plugin: the prover found, the file checked as a copy, and each barrier that
-// stops the check lifted a step and the copy checked again, as far as each barrier's ceiling
+// validate.c: a file validated with a tool plugin. That is the prover found, and the file checked as a copy. Then each
+// barrier that stops the check, lifted a step, and the copy checked again, as far as each barrier's ceiling
 #include "../command_line/pool.h"
 #include "validate_internal.h"
 
@@ -82,8 +82,8 @@ typedef struct
     VerbaLinea *err_msg;
     VerbaLinea *report;
 } ValidateCtx;
-// the folder above `path`, nearest first, that contains one of the files the tool's run names as marking a project,
-// into `project`, sized for CLI_PATH_MAX_LEN: 1, or 0 where none does
+// the folder above `path`, nearest first, that contains one of the files that the tool's run names as the mark of a
+// project. It goes into `project`, sized for CLI_PATH_MAX_LEN. 1, or 0 where none does
 EMBED_INLINE int validate_project_get(const ValidateCtx *args)
 {
     const char *path = args->path;
@@ -146,7 +146,7 @@ EMBED_INLINE void validate_check_print(const ValidateCtx *args)
     const GuiTool *const tool = &g_cli_validate->tool;
     for (unsigned int at = 0u; at < args->hits; at += 1u)
     {
-        // a name the one before it wrote is written once
+        // the call writes once a name that the one before it wrote
         if ((at > 0u) && (cellul.eq(&(CatenaFinitaCfg){.src = tool->barriers[args->hit[at]].name,
                                                        .other = tool->barriers[args->hit[at - 1u]].name,
                                                        .cap = CLI_POOL_BYTES})))
@@ -198,8 +198,8 @@ EMBED_INLINE int validate_grow(const ValidateCtx *args)
     return moved;
 }
 
-// the options the grown limits set, by their names, each limit's barrier lifting by `-D<name>=...`, a later of one
-// name located for an earlier, into `names` and `values`: their count
+// the options that the grown limits set, by their names, each limit's barrier lifted by `-D<name>=...`. A later one of
+// a name takes the place of an earlier one. They go into `names` and `values`. Their count
 EMBED_INLINE unsigned int validate_options(const ValidateCtx *args)
 {
     const GuiTool *const tool = &g_cli_validate->tool;
@@ -247,8 +247,9 @@ EMBED_INLINE unsigned int validate_options(const ValidateCtx *args)
     return count;
 }
 
-// the checks run on a copy of the file at `copy`, each barrier that stops one grown a step and the copy checked again,
-// until none stops it, none moves, one runs out of time, or CLI_VALIDATE_CHECKS have run: 1, or 0 with why given
+// the checks run on a copy of the file at `copy`. Each barrier that stops one grows a step, and the call checks the
+// copy again. That goes on until none stops it, none moves, or one runs out of time, or past CLI_VALIDATE_CHECKS
+// checks. 1, or 0 with why given
 EMBED_INLINE int validate_checks_run(const ValidateCtx *args)
 {
     const char *text = args->text;

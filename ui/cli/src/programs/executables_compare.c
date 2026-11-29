@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_compare.c: the program a build made compared with the last build of the same commit, and the command
-// that runs it, in the folder the job names, with the variables of the tree's .env
+// executables_compare.c: the program that a build made, compared with the last build of the same commit. Also the
+// command that runs it, in the folder that the job names, with the variables of the tree's .env
 #include "../code/git.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -12,8 +12,8 @@
 
 // the max ranges of difference reported, and the max bytes of a tree's .env read
 #define CLI_COMPARE_RANGES 3u
-// The places two builds of a program differ, as ranges of bytes, the first CLI_COMPARE_RANGES of them, and the count
-// of bytes that differ; files of two lengths differ from the shorter one's end as well
+// The places where two builds of a program differ, as ranges of bytes, the first CLI_COMPARE_RANGES of them. Also the
+// count of bytes that differ. Files of two lengths differ from the shorter one's end as well
 typedef struct
 {
     unsigned long long start[CLI_COMPARE_RANGES];
@@ -236,8 +236,8 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
     g_platform_guard->persistent_buf_release((void *)(embed_word)now, g_cli_executables_owner);
 }
 
-// each `NAME=value` line of a tree's .env passed to `each`, in order: a leading `export` taken off, a value in quotes
-// taken without them, and comments and blank lines passed over
+// each `NAME=value` line of a tree's .env passed to `each`, in order. The call takes off a leading `export`, takes a
+// value in quotes without them, and passes over comments and blank lines
 EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
 {
     const char *text = args->text;
@@ -323,7 +323,7 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
     }
 }
 
-// A command being made with the tree's .env: the command, and the line displayed for it
+// A command that the call makes with the tree's .env: the command, and the line shown for it
 typedef struct
 {
     CliCommand *command;
@@ -386,8 +386,8 @@ void cli_executables_run_command(const CliExecutablesValuesCfg *args)
     }
     if (args->system)
     {
-        // the system's folders read off the cell the process holds them in, joined into the PATH the program gets, in
-        // a cell of the temporary tier for the call
+        // the system's folders read off the cell that the process holds them in, joined into the PATH that the program
+        // gets. They go in a cell of the temporary tier for the call
         char *const path = g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_programs_owner);
         const CliToolchainsFolders folders = cli_toolchains_system_folders();
         VerbaLinea joined = {path, (path != NULL) ? CLI_PATH_TEXT : 0ULL, 0ULL};

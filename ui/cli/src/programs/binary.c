@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// binary.c: a Windows program's imports and delay-loaded imports, each looked for as Windows' loader looks for it, the
-// libraries those load in turn; what a report reports; and the libraries found through a PATH copied beside the program
+// binary.c: a Windows program's imports and delay-loaded imports, each looked for as Windows' loader looks for it. Also
+// the libraries that those load in turn, and what a report tells. Last, the libraries found through a PATH copied
+// beside the program
 #include "binary.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
@@ -17,8 +18,8 @@ static const char *const s_debug_runtime[7] = {"vcruntime140d.dll", "vcruntime14
                                                "msvcp140_1d.dll",   "msvcp140_2d.dll",     "ucrtbased.dll",
                                                "concrt140d.dll"};
 
-// a library to look for, its name and the file that loads it: a record of the queue, which is a movable cell of the
-// call grown as the libraries' imports fill it
+// a library to look for, its name and the file that loads it. It is a record of the queue, which is a movable cell of
+// the call that grows as the libraries' imports fill it
 typedef struct
 {
     char name[CLI_NAME_MAX_LEN];
@@ -103,8 +104,8 @@ EMBED_INLINE void cli_lower(const BinaryCtx *args)
                      .capacity = CLI_NAME_MAX_LEN, .text = args->name);
 }
 
-// the cell of `store` grown to `needed` bytes where it is less, doubled from its size, its records copied over, the
-// cell before given back: 1, or 0 where the cells cannot meet it
+// the cell of `store` grown to `needed` bytes where it is less, doubled from its size. The call copies its records
+// over, and gives the cell before back. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int cli_cell_grown(const BinaryCtx *args)
 {
     CliBinaryCell *const store = args->store;
@@ -299,8 +300,8 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
     return count;
 }
 
-// The folders Windows itself loads a program's DLLs from: System32, or SysWOW64 for a 32-bit program on a 64-bit
-// system, the old 16-bit System folder, and the Windows folder
+// The folders that Windows itself loads a program's DLLs from. That is System32, or SysWOW64 for a 32-bit program on a
+// 64-bit system. Also the old 16-bit System folder, and the Windows folder
 EMBED_INLINE unsigned int cli_windows_folders(const BinaryCtx *args)
 {
     char windows[CLI_PATH_MAX_LEN];
@@ -376,8 +377,8 @@ EMBED_INLINE int cli_in_cell(const BinaryCtx *args)
     return 0;
 }
 
-// A Windows program's libraries read into the report, each looked for and those found beside it or on a PATH read for
-// their own in turn
+// A Windows program's libraries, read into the report, each looked for. The call reads those found beside it or on a
+// PATH for their own in turn
 EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
 {
     const unsigned char *bytes = args->bytes;
@@ -440,7 +441,7 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
         EMBED_CALL(cli_lower, BinaryCtx, .name = one.name, .out = lower);
         int known = (cellul.starts(&(CatenaFinitaCfg){.src = lower, .other = "api-ms-", .cap = CLI_POOL_BYTES})) ||
                     (cellul.starts(&(CatenaFinitaCfg){.src = lower, .other = "ext-ms-", .cap = CLI_POOL_BYTES}));
-        // a library in the report is known, case aside
+        // the report knows a library, case aside
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one.name, .cap = CLI_NAME_MAX_LEN});
         for (unsigned int at = 0u; !known && (at < args->report->libraries); at += 1u)
         {

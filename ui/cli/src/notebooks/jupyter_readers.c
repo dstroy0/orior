@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// jupyter_readers.c: a kernel's readers, each on a thread of its own: its sockets' messages, each a reply passed to
-// the request waiting on it or received by whoever started the kernel, and the lines its process writes of itself
+// jupyter_readers.c: a kernel's readers, each on a thread of its own. That is its sockets' messages, each a reply
+// passed to the request that waits on it, or received by whoever started the kernel. Also the lines that its process
+// writes of itself
 #include "../command_line/callback_cfg.h"
 #include "jupyter_internal.h"
 
@@ -22,8 +23,8 @@ EMBED_INLINE void jupyter_reader_end(const JupyterReadersCtx *args)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &args->kernel->wake);
 }
 
-// a message received: a reply on the shell ending the request in flight there, a reply passed to the request waiting on
-// it where one waits, and any other to whoever started the kernel
+// a message received. A reply on the shell ends the request in flight there. A reply goes to the request that waits on
+// it, where one waits. Any other goes to whoever started the kernel
 EMBED_INLINE void jupyter_recv(const JupyterReadersCtx *args)
 {
     const char *parent = args->parent;
@@ -98,8 +99,8 @@ EMBED_INLINE void jupyter_line_recv(const JupyterReadersCtx *args)
     }
 }
 
-// what the kernel's process writes of itself read until the pipe closes, each line received; a line longer than
-// CLI_KERNEL_LINE is received in pieces of that length
+// what the kernel's process writes of itself, read until the pipe closes, each line received. The call receives a line
+// longer than CLI_KERNEL_LINE in pieces of that length
 static void jupyter_log_read(void *context)
 {
     CliKernelReader *const reader = (CliKernelReader *)context;

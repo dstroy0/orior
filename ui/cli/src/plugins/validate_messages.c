@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// validate_messages.c: the prover's messages as `lean --json` writes them, the barrier a message shows stopped the
-// check, the axioms a theorem rests on, and the copy of a file that is checked
+// validate_messages.c: the prover's messages as `lean --json` writes them, and the barrier that a message shows stopped
+// the check. Also the axioms that a theorem rests on, and the copy of a file that the call checks
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "validate_internal.h"
@@ -36,8 +36,8 @@ typedef struct
     VerbaLinea *out;
     VerbaLinea *changed;
 } ValidateMessagesCtx;
-// the next line of `size` bytes from `at`, split at "\n", a "\r" before it taken off: 1 with its start and size, or 0
-// where none is left
+// the next line of `size` bytes from `at`, split at "\n", with a "\r" before it taken off. 1 with its start and size,
+// or 0 where none remains
 EMBED_INLINE int messages_line(const ValidateMessagesCtx *args)
 {
     const char *text = args->text;
@@ -177,7 +177,7 @@ void cli_validate_messages_get(const CliValidateSizeCtx *args)
                          .part = "line", .value = &line);
         (void)EMBED_CALL(messages_position, ValidateMessagesCtx, .json = &json, .object = value, .key = "pos",
                          .part = "column", .value = &col);
-        // lines from 1 are read as lines from 0, a 32-bit number's wrapping as Rust's has it
+        // the call reads lines from 1 as lines from 0, with a 32-bit number's wrapping as Rust's has it
         CliProverMessage message;
         message.line = (unsigned int)((line > 1ULL) ? line : 1ULL) - 1u;
         message.col = (unsigned int)col;
@@ -332,8 +332,8 @@ int cli_validate_axioms_get(const CliValidateTextCtx *args)
     return 1;
 }
 
-// one line of the copy: each option it sets that is grown set to its grown value where that is larger, each change
-// reported, written into `out` with "\n" after it
+// one line of the copy, written into `out` with "\n" after it. Each grown option that it sets goes to its grown value,
+// where that is larger, and the call reports each change
 EMBED_INLINE void copy_line(const ValidateMessagesCtx *args)
 {
     char line_buf[8192];
