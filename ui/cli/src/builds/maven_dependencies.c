@@ -1,10 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_dependencies.c: the dependencies of a `<dependencies>` checked: each names its group and its artifact, is
-// listed once by its coordinates, type and classifier, takes a scope Maven knows, and has a version or a management
-// that gives it one, where the POM and its parents were all read and none of their managed dependencies imports a
-// POM; a version that is a snapshot is noted with the fix that fetches its newest build. Each value has the properties
-// it names given. The dependencies listed so far are held in cells of the call, grown as the list fills them
+// maven_dependencies.c: the dependencies of a `<dependencies>` checked. Each names its group and its artifact, shows
+// once by its coordinates, type and classifier, and takes a scope that Maven knows. Each has a version, or a management
+// that gives it one. That holds where the call read the POM and all its parents, and none of their managed dependencies
+// imports a POM.
+//
+// The call notes a version that is a snapshot with the fix that fetches its newest build. Each value gets the
+// properties that it names. The call holds the dependencies listed so far in cells of its own, grown as the list fills
+// them
 #include "maven_internal.h"
 
 // A movable cell of the call and its bytes
@@ -21,8 +24,9 @@ typedef struct
     unsigned long long size;
 } CliMavenPlace;
 
-// The dependencies listed above in one list, compared for being listed twice: their coordinates' texts in one cell
-// and each one's place in another, both grown as the list fills them, the count of them and the texts' bytes used
+// The dependencies listed above in one list, compared to find any listed twice. Their coordinates' texts go in one cell
+// and each one's place in another, both grown as the list fills them. Also the count of them, and the texts' bytes in
+// use
 typedef struct
 {
     CliMavenCell texts;
@@ -56,8 +60,8 @@ typedef struct
     unsigned long long first;
 } MavenDependenciesCtx;
 
-// the cell of `store` grown to `needed` bytes where it is less, doubled from its size or begun at `first`, its bytes
-// copied over a page at a time, the cell before given back: 1, or 0 where the cells cannot meet it
+// the cell of `store` grown to `needed` bytes where it is less, doubled from its size or begun at `first`. The call
+// copies its bytes over a page at a time, and gives the cell before back. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int dependencies_cell_grown(const MavenDependenciesCtx *args)
 {
     CliMavenCell *const store = args->store;
@@ -109,8 +113,8 @@ EMBED_INLINE int dependencies_get(const MavenDependenciesCtx *args)
     return 1;
 }
 
-// whether `size` bytes of `whole` were listed above in this list, among `seen`, compared in the texts' cell; recorded
-// where they were not, the cells grown to hold them
+// whether `size` bytes of `whole` came above in this list, among `seen`, compared in the texts' cell. The call records
+// them where they did not, and grows the cells to hold them
 EMBED_INLINE int dependencies_visit(const MavenDependenciesCtx *args)
 {
     CliMavenSeen *const seen = args->seen;

@@ -65,8 +65,8 @@ EMBED_INLINE unsigned int tests_action_size(const TestsCtx *args)
                                     .x = (int)GUI_TESTS_ACTION_SIZE);
 }
 
-// the rectangle of the action `which` in the bar, the head's `rect`: the buttons from the left, each its label's width
-// with its padding, the Parallel choice its box and label at the right
+// the rectangle of the action `which` in the bar, the head's `rect`. The buttons go from the left, each its label's
+// width with its padding. The Parallel choice, its box and label, goes at the right
 EMBED_INLINE GuiRect tests_action_rect(const TestsCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -105,7 +105,7 @@ EMBED_INLINE GuiRect tests_action_rect(const TestsCtx *args)
     return (GuiRect){0, 0, 0, 0};
 }
 
-// whether the action `which` can be taken: Run Failed where a test failed, Stop while a run goes, the rest always
+// whether the action `which` can act: Run Failed where a test failed, Stop while a run goes, and the rest always
 EMBED_INLINE int tests_action_enabled(const TestsCtx *args)
 {
     if (args->which == CLI_TESTS_RUN_FAILED)
@@ -119,9 +119,9 @@ EMBED_INLINE int tests_action_enabled(const TestsCtx *args)
     return 1;
 }
 
-// the bar drawn: each action a bordered button on the editor's ground, its label centered, lit where the pointer is
-// on it and dim where it cannot be taken; the Parallel choice its box, filled where on, and its label; and under the
-// bar the summary, in the error's color where the run's end counted a failure
+// the bar drawn. Each action is a bordered button on the editor's ground, with its label centered. It is lit where the
+// pointer is on it, and dim where it cannot act. The Parallel choice is its box, filled where on, and its label. Under
+// the bar goes the summary, in the error's color where the run's end counted a failure
 static void tests_head_draw(const GuiPaneCfg *args)
 {
     GuiRaster *raster = args->raster;
@@ -195,7 +195,7 @@ static void tests_head_draw(const GuiPaneCfg *args)
     }
 }
 
-// the action whose button or box the pixel at x, y is in, where it can be taken
+// the action whose button or box the pixel at x, y is in, where it can act
 static unsigned int tests_head_hit(const GuiPaneCfg *args)
 {
     for (unsigned int which = CLI_TESTS_RUN; which <= CLI_TESTS_PARALLEL; which += 1u)
@@ -238,8 +238,8 @@ static void tests_action(const GuiPaneCfg *args)
     }
 }
 
-// an outcome's mark, a dot of the mark's side about x, y: filled where passed, failed or skipped, a ring on `ground`
-// where running or not run, in the outcome's color
+// an outcome's mark, a dot of the mark's side about x, y, in the outcome's color. It is a full dot where the test
+// passed, failed or skipped, and a ring on `ground` where the test runs now or did not run
 EMBED_INLINE void tests_mark_draw(const TestsCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -311,8 +311,8 @@ EMBED_INLINE void tests_time_write(const TestsCtx *args)
     mmgr_line_put(line, " s");
 }
 
-// a row drawn: a file's arrow, mark, icon, name, folder and counts; a test's guide, mark, label and time; a message's
-// first line; the coverage's head; a covered file's path, bar and share
+// a row drawn: a file's arrow, mark, icon, name, folder and counts. Or a test's guide, mark, label and time, or a
+// message's first line. Or the coverage's head, or a covered file's path, bar and share
 static void tests_row_draw(const GuiPaneCfg *args)
 {
     GuiRaster *raster = args->raster;
@@ -498,8 +498,8 @@ static void tests_row_draw(const GuiPaneCfg *args)
     }
 }
 
-// a file's row pressed closes or opens its tests; a test's opens the file where it failed or where it is written; a
-// covered file's opens it at its first line missed
+// a pressed file's row closes or opens its tests. A test's row opens the file where the test failed or where it starts.
+// A covered file's row opens it at its first missed line
 static int tests_press(const GuiPaneCfg *args)
 {
     CliTestsRow row;

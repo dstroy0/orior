@@ -1,14 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 #include "../text/text.h"
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_xml.c: an XML file read as far as it goes: comments, CDATA, processing instructions and declarations passed
-// whole; each opening tag an element under the one left open, a tag ending `/>` closing itself; each closing tag
-// closing the nearest element of its name left open and those left open inside it, which are not closed; and an
-// element's text with its CDATA's markers and its entities read. Elements past CLI_XML_ELEMENTS, comments past
-// CLI_XML_COMMENTS and what prevented the file from reading past CLI_XML_ERRORS are not stored
+// maven_xml.c: an XML file read as far as it goes. The call passes over comments, CDATA, instructions for a processor
+// and declarations whole. Each opening tag is an element under the one left open, and a tag that ends `/>` closes
+// itself. Each closing tag closes the nearest open element of its name, and those open inside it, which stay unclosed.
+// Also an element's text, with its CDATA's markers and its entities read. The call does not store elements past
+// CLI_XML_ELEMENTS, comments past CLI_XML_COMMENTS, and what prevented the file from reading past CLI_XML_ERRORS
 #include "maven_internal.h"
 
-// what is passed whole: its opening and its closing
+// what the call passes over whole: its opening and its closing
 static const char *const s_skip_open[4] = {"<!--", "<![CDATA[", "<?", "<!"};
 static const char *const s_skip_close[4] = {"-->", "]]>", "?>", ">"};
 
@@ -36,15 +36,15 @@ typedef struct
     unsigned long long lt;
     unsigned long long gt;
 } MavenXmlCtx;
-// the capacity of a list a text containing `tags` `<`s can fill, no more than `max`
+// the capacity of a list that a text that holds `tags` `<`s can fill, no more than `max`
 EMBED_INLINE unsigned int xml_capacity(const MavenXmlCtx *args)
 {
     // a count no more than `max`, which an unsigned int stores
     return (args->tags < args->max) ? (unsigned int)args->tags : args->max;
 }
 
-// `xml` made to read `size` bytes of `text`, its lists' capacities in one cell sized to the `<`s the text contains,
-// each no more than its max: 1, or 0 with nothing to be stored where the cell is refused
+// `xml` made to read `size` bytes of `text`. Its lists' capacities go in one cell sized to the `<`s that the text
+// contains, each no more than its max. 1, or 0 with nothing to store where the pool refuses the cell
 EMBED_INLINE int xml_reserve(const MavenXmlCtx *args)
 {
     CliXml *xml = args->xml;
@@ -117,7 +117,7 @@ EMBED_INLINE int xml_tag_end(const MavenXmlCtx *args)
     return 0;
 }
 
-// whether the element at `element` is named as the bytes `from` to `to` of the text
+// whether the bytes `from` to `to` of the text name the element at `element`
 EMBED_INLINE int xml_same_name(const MavenXmlCtx *args)
 {
     const CliXmlElement *const one = &args->xml_read->element[args->element];

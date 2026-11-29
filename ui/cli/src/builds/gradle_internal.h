@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gradle_internal.h: Gradle's scripts, in Groovy or Kotlin, as their reader reads them: each byte code, a string's or
-// a comment's; their blocks read by their braces, each the name before its brace; each `dependencies` block's lines by
-// the configuration each names and the dependency it gives; the configurations a script declares; and the catalogs of
-// the build's `gradle` folder (gradle.c, gradle_build.c, gradle_check.c, gradle_references.c, gradle_complete.c)
+// gradle_internal.h: Gradle's scripts, in Groovy or Kotlin, as their reader reads them. That is each byte as code, a
+// string's or a comment's, and their blocks read by their braces, each the name before its brace. Also each
+// `dependencies` block's lines, by the configuration that each names and the dependency that it gives. Then the
+// configurations that a script declares, and the catalogs of the build's `gradle` folder (gradle.c, gradle_build.c,
+// gradle_check.c, gradle_references.c, gradle_complete.c)
 #ifndef GRADLE_INTERNAL_H
 #define GRADLE_INTERNAL_H
 #include "../command_line/callback_cfg.h"
@@ -42,10 +43,10 @@ typedef struct
     unsigned long long close;
 } CliGradleBlock;
 
-// A script as read, under the reader's lock: its text, each byte's class, its blocks in the order they open, the
-// braces that close none, and the configurations it declares, each a text of the script. The classes, the blocks and
-// the braces are cells counted to the reader, taken at the sizes the script gives as it is read and given back by
-// cli_gradle_release
+// A script as the call read it, under the reader's lock: its text, each byte's class, and its blocks in the order that
+// they open. Also the braces that close none, and the configurations that it declares, each a text of the script. The
+// classes, the blocks and the braces are cells counted to the reader. The call takes them at the sizes that the script
+// gives as it reads it, and cli_gradle_release gives them back
 typedef struct
 {
     const char *text;
@@ -62,17 +63,19 @@ typedef struct
 
 extern CliGradleScript g_cli_gradle;
 
-// the configurations Gradle's own plugins and the common ones of others declare, what a `dependencies` block calls
-// beside them, and the ends of the configurations a source set or a build variant declares (gradle.c)
+// the configurations that Gradle's own plugins and the common ones of others declare (gradle.c)
 extern const char *const g_cli_gradle_configurations[30];
+// what a `dependencies` block calls beside them
 extern const char *const g_cli_gradle_helpers[12];
+// the ends of the configurations that a source set or a build variant declares
 extern const char *const g_cli_gradle_suffixes[8];
 
-// each byte of the first `size` bytes of `text` classed; the script read: its classes, its blocks and its stray
-// braces, each a cell at the size the script gives, 1, or 0, nothing allocated, where it is larger than CLI_GRADLE_TEXT
-// or the cellblock cannot meet its cells; and the script read given back, its cells with it (gradle.c)
+// each byte of the first `size` bytes of `text`, classed (gradle.c)
 void cli_gradle_classes(const CliGradleTextSizeClassOfCtx *args);
+// the script read: its classes, its blocks and its stray braces, each a cell at the size that the script gives. 1, or
+// 0, with nothing allocated, where it is larger than CLI_GRADLE_TEXT or the cellblock cannot meet its cells
 int cli_gradle_read(const CliGradleTextSizeCtx *args);
+// the read script given back, with its cells
 void cli_gradle_release(void);
 
 // the words a block of `size` bytes of `name` takes, into `count`
@@ -84,8 +87,8 @@ unsigned int cli_gradle_block_at(const CliGradleTextCtx *args);
 // whether a block's name is `name`
 int cli_gradle_block_by_name(const CliGradleCtx *args);
 
-// each statement the block at `block` contains itself, not those of the blocks inside it, before `end`: its first word,
-// where the word starts, and what follows it on its line, passed to `each`
+// each statement that the block at `block` itself contains before `end`, not those of the blocks inside it. Its first
+// word, where the word starts, and what follows it on its line go to `each`
 typedef void (*CliGradleStatement)(const CliGradleStatementCfg *args);
 void cli_gradle_statements(const CliGradleLinesCtx *args);
 
@@ -96,9 +99,9 @@ void cli_gradle_declare(const CliGradleLinesCtx *args);
 // whether `size` bytes of `word` are a configuration Gradle or the script declares
 int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args);
 
-// the folder of the Gradle build the file at `path` belongs to: the nearest above it, in the tree, that contains a
-// settings script or a wrapper, a catalog's build being the one above its `gradle` folder; the file's own folder where
-// none does; into `out`, sized for CLI_PATH_MAX_LEN
+// the folder of the Gradle build that the file at `path` belongs to, into `out`, sized for CLI_PATH_MAX_LEN. That is
+// the nearest above it, in the tree, that contains a settings script or a wrapper. A catalog belongs to the build above
+// its `gradle` folder. Where none does, the file's own folder
 void cli_gradle_build_root(const CliGradleRootCtx *args);
 
 // the max catalogs of a build's `gradle` folder
@@ -118,8 +121,8 @@ void cli_gradle_catalogs(const CliGradleFolderCtx *args);
 // the findings of the script at `path` of the tree at `root`, `size` bytes of its text (gradle_check.c)
 void cli_gradle_check(const CliGradleTextSizeCtx *args);
 
-// what completes the word before byte `at` of the script at `path`: a catalog's aliases after its accessor, and at the
-// head of a statement, what the block it is in takes (gradle_complete.c)
+// what completes the word before byte `at` of the script at `path`. That is a catalog's aliases after its accessor, and
+// at the head of a statement, what the block that it is in takes (gradle_complete.c)
 void cli_gradle_complete(const CliGradleTextCtx *args);
 
 struct CliGradleTextCtx

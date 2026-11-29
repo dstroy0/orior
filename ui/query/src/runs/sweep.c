@@ -1,24 +1,27 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sweep.c: the host swept, in a run of its own: a list walk of the sizes the run's writer and the editor's file window
-// take, each entry timed on the run's one clock, the nanoseconds it took a MiB a word each in the run's blob `sweep`,
-// an entry's QUERY_SWEEP_ROUNDS words together. Each round starts one entry further along than the round before. Then
-// each entry's median over every sweep recorded, and qry_host.h written for the writer and files_host.js for the window
-// from the fastest, once QUERY_SWEEP_MIN sweeps report
+// sweep.c: the host swept, in a run of its own. That is a list walk of the sizes that the run's writer and the editor's
+// file window take. The call times each entry on the run's one clock. The nanoseconds that it took a MiB go a word each
+// in the run's blob `sweep`, with an entry's QUERY_SWEEP_ROUNDS words together. Each round starts one entry further
+// along than the round before.
+//
+// Then each entry's median over every recorded sweep. Once QUERY_SWEEP_MIN sweeps report, the call writes qry_host.h
+// for the writer and files_host.js for the window, from the fastest
 #include "../../../../includes/file_defs/qry/writer/qry_writer_internal.h"
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../../../cli/src/text/text.h"
 #include "retention_internal.h"
 
-// An entry of the sweep: what it times, its size, and what is done at that size, the bytes done or 0
+// An entry of the sweep: what it times, its size, and what it does at that size, the bytes done or 0
 typedef struct
 {
     const char *what;
     unsigned long long size;
     unsigned long long (*act)(const QuerySizeCfg *args);
 } QuerySweepEntry;
-// the sweeps' run folder, the files written from them, the rounds an entry is timed, the sweeps the files are written
-// from at least, how far past the fastest a smaller slice is still taken in parts a thousand, and the bytes timed over
+// the sweeps' run folder, and the files written from them. Also the rounds that the call times an entry, and the least
+// sweeps that it writes the files from. Then how far past the fastest a smaller slice still counts, in parts a
+// thousand. Last, the bytes that the call times over
 #define QUERY_SWEEPS "build/qry_sweep/qry"
 #define QUERY_SWEEP_HOST_HEADER "includes/file_defs/qry/writer/qry_host.h"
 #define QUERY_SWEEP_ROUNDS 3u
@@ -245,7 +248,7 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
     unsigned long long median[QUERY_SWEEP_ENTRIES] = {0ULL};
     for (unsigned int entry = 0u; (sweeps >= QUERY_SWEEP_MIN) && (entry < QUERY_SWEEP_ENTRIES); entry += 1u)
     {
-        // a timing of 0 is an entry that did nothing, left out of its median
+        // a time of 0 is an entry that did nothing, left out of its median
         unsigned int count = 0u;
         unsigned long long *const timed = rates + (entry * capacity);
         for (unsigned int at = 0u; at < (sweeps * QUERY_SWEEP_ROUNDS); at += 1u)
@@ -309,7 +312,7 @@ int query_sweep_run(const QueryLoopCfg *args)
             // the low byte of a scattered count
             s_bytes[at] = (unsigned char)((at * 2654435761ULL) >> 13u);
         }
-        // the first entry done once before any timing is recorded, to warm the pages and the caches
+        // the call does the first entry once before it records any time, to warm the pages and the caches
         (void)EMBED_CALL(sweep_time, SweepCtx, .entry = &s_entries[0]);
         for (unsigned int round = 0u; round < QUERY_SWEEP_ROUNDS; round += 1u)
         {

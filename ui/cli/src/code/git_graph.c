@@ -116,8 +116,9 @@ EMBED_INLINE unsigned int cli_lane_waiting(const GitGraphCtx *args)
     return CLI_GIT_LANES;
 }
 
-// the top half of the row of `drawn`, the commit whose id is `text` in column `lane_at`: each of the `count` columns of
-// `lanes` drawn on, those waiting for the commit bent into its column and ended there, and none `opened` yet
+// the top half of the row of `drawn`, the commit whose id is `text` in column `lane_at`. The call draws on each of the
+// `count` columns of `lanes`. It bends those that wait for the commit into its column and ends them there, and `opened`
+// holds none yet
 EMBED_INLINE void cli_lanes_met(const GitGraphCtx *args)
 {
     CliLane *const lanes = args->lanes;
@@ -143,8 +144,8 @@ EMBED_INLINE void cli_lanes_met(const GitGraphCtx *args)
 }
 
 // the `nth` parent `parent` of the commit of `drawn`, in column `lane_at` of `color`, drawn in the bottom half of its
-// row: joined to the column waiting for it; else the first parent carried on in the commit's column, and a further one
-// in a free column of its own with the next of the `colors`, each `opened`
+// row. The call joins it to the column that waits for it. Else the first parent goes on in the commit's column. A
+// further one goes in a free column of its own with the next of the `colors`. The call marks each one in `opened`
 EMBED_INLINE void cli_parent_joined(const GitGraphCtx *args)
 {
     CliLane *const lanes = args->lanes;
@@ -176,8 +177,8 @@ EMBED_INLINE void cli_parent_joined(const GitGraphCtx *args)
     }
 }
 
-// the bottom half of the row of `drawn` for each of the `count` columns of `lanes` that goes on past it: those waiting
-// that no parent `opened`
+// the bottom half of the row of `drawn` for each of the `count` columns of `lanes` that goes on past it. That is those
+// that wait, which no parent `opened`
 EMBED_INLINE void cli_lanes_carried(const GitGraphCtx *args)
 {
     for (unsigned int at = 0u; at < *args->count; at += 1u)
@@ -190,10 +191,10 @@ EMBED_INLINE void cli_lanes_carried(const GitGraphCtx *args)
     }
 }
 
-// Each commit given its column and the strokes of its row. Each column tracks the commit it waits for, the next on its
-// line, and the line's color. A commit takes the first column waiting for it, or the first free one where none waits,
-// a branch's newest commit; every other column waiting for it ends at it. Its first parent goes on in its column, or,
-// where another column already waits for that parent, joins that column; each further parent, a merge's, joins the
+// Each commit given its column and the strokes of its row. Each column tracks the commit that it waits for, the next on
+// its line, and the line's color. A commit takes the first column that waits for it, or the first free one where none
+// waits, as a branch's newest commit does. Every other column that waits for it ends at it. Its first parent goes on in
+// its column, or joins another column that already waits for that parent. Each further parent, a merge's, joins the
 // column that waits for it or opens one of its own
 void cli_git_layout_out(const CliGitFoundCtx *args)
 {
@@ -401,7 +402,7 @@ void cli_git_graph(const CliGitRootQueryCfg *args)
                            .size = (unsigned long long)(end - stop), .set = "\n");
         const char *const next = stop + 1;
         stop -= ((stop > line) && (stop[-1] == '\r')) ? 1 : 0;
-        // a commit the search does not find leaves its texts in place, and is taken back
+        // a commit that the search does not find leaves its texts in place, and the call takes it back
         const unsigned long long used = args->found_graph_pointer->text.used;
         if (EMBED_CALL(cli_draw_append, GitGraphCtx, .found = args->found_graph_pointer, .line_text = line,
                        .stop = stop))
