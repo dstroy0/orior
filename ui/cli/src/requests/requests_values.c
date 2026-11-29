@@ -1,20 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_values.c: the environment files of a file of requests, each the nearest beside it or in a folder above it
-// within the tree; the values of an environment they give, the private file's over the shared file's and `$shared`
-// under the environment's own; whether an environment checks the peer's certificate; and the reader's private file
-// made
+// within the tree. Also the values of an environment that they give, the private file's over the shared file's, and
+// `$shared` under the environment's own. Then whether an environment checks the peer's certificate. Last, the reader's
+// private file made
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
 #include "../text/text.h"
 
-// the bytes a values' pool is taken with, and a value written as JSON is written in
+// the bytes that the call takes a values' pool with, and that it writes a value as JSON in
 #define CLI_REQUESTS_OBJECT_CAPACITY (1ULL << 20u)
 
-// the environment file read, a tree in a cell sized to it, and the names of the environments, under the lock and
-// given back before it is
+// the environment file read, a tree in a cell sized to it, and the names of the environments. They are under the lock,
+// and go back before it does
 static CliJson s_json;
 static CliRequestsValues s_names;
 
@@ -182,8 +182,8 @@ EMBED_INLINE void values_full_err(const RequestsValuesCtx *args)
     mmgr_line_put(args->err_msg, "the values of the environment are larger than impero supports");
 }
 
-// the names of the environments of the file at `path` put in s_names, the lock acquired, and the tree's paths of the
-// shared file and the private one into `relative` where `has` shows it is there: 1, or 0 with why given
+// the names of the environments of the file at `path`, put in s_names, with the lock taken. Also the tree's paths of
+// the shared file and the private one into `relative`, where `has` shows it is there. 1, or 0 with why given
 EMBED_INLINE int values_list(const RequestsValuesCtx *args)
 {
     const char *root = args->root;
@@ -273,7 +273,7 @@ int cli_requests_environments(const CliRequestsTextCfg *args)
     return list_entries;
 }
 
-// a value of the tree, a string as its characters and any other as JSON on one line, put as `name` in `values`: 1, or 0
+// a value of the tree, a string as its characters and any other as JSON on one line, put as `name` in `values`. 1, or 0
 // where it does not fit
 EMBED_INLINE int values_member_append(const RequestsValuesCtx *args)
 {
@@ -422,8 +422,8 @@ EMBED_INLINE int values_ignore(const RequestsValuesCtx *args)
     return named;
 }
 
-// the reader's private file written at `file`, an empty set for each environment named in s_names, or for `dev`
-// where none is, as serde_json's pretty writer positions the object out: 1, or 0 where it could not be written
+// the reader's private file written at `file`: an empty set for each environment named in s_names, or for `dev` where
+// none is. It goes as serde_json's pretty writer lays out the object. 1, or 0 where the call could not write it
 EMBED_INLINE int values_private_write(const RequestsValuesCtx *args)
 {
     PlatformText object_grown;
@@ -500,7 +500,8 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     const char *failed = NULL;
     if (done && !EMBED_CALL(values_ignore, RequestsValuesCtx, .ignore = ignore, .joined = &joined))
     {
-        // a tree with no .gitignore is given one, which an empty file's `joined` leaves to the second write to make
+        // the call gives a tree with no .gitignore one, which an empty file's `joined` leaves to the second write to
+        // make
         const int fresh = !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = ignore);
         done = (joined || EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = ignore,
                                      .bytes = "\n", .size = 1ULL, .fresh = 0)) &&

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// files_paste.c: files and folders copied or moved into a folder of the tree, a name the folder contains already
-// numbered, and a file brought from another machine written a part at a time beside the file it becomes
+// files_paste.c: files and folders copied or moved into a folder of the tree, with a name that the folder already
+// contains numbered. Also a file brought from another machine, written a part at a time beside the file that it becomes
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -9,8 +9,8 @@
 #include "../text/text.h"
 #include "files_internal.h"
 
-// the bytes of the paths a paste's walk queues to go to, and the max of them; and the max numbers a free name is
-// looked for under
+// the bytes of the paths that a paste's walk queues to go to, and the max of them. Also the max numbers that the call
+// looks for a free name under
 #define CLI_PENDING_TEXT (1u << 23u)
 #define CLI_PENDING_MAX 65536u
 #define CLI_FREE_MAX 1000000u
@@ -128,8 +128,8 @@ void cli_paste_free(const CliFilesFolderCtx *args)
     }
 }
 
-// A walk's paths still to go to, each a pair, where it is and where it goes, the last put first taken; and the names a
-// folder contains as it is read
+// A walk's paths still to go to, each a pair, where it is and where it goes, the last put the first taken. Also the
+// names that a folder contains as the call reads it
 typedef struct
 {
     char text[CLI_PENDING_TEXT];
@@ -143,7 +143,7 @@ typedef struct
     int full;
 } CliPending;
 
-// the walk's pairs waiting, a cell taken with the walk's lock and given back with it
+// the walk's pairs that wait, a cell taken with the walk's lock and given back with it
 static CliPending *s_pending;
 
 // a pair put to go to: 1, or 0 where the walk has capacity for no more
@@ -181,7 +181,7 @@ static void cli_pending_name(const CliEachNameIsFolderCfg *args)
     s_pending->name_count += 1u;
 }
 
-// a folder's entries put to go to, the first last so it is taken first: 1, or 0 with why given
+// a folder's entries put to go to, the first last, for the walk to take it first. 1, or 0 with why given
 EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
 {
     s_pending->name_count = 0u;
@@ -260,13 +260,13 @@ int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
     return walked;
 }
 
-// What a paste's walk copies: the path it was requested, which a failure names
+// What a paste's walk copies: the path that the caller asked for, which a failure names
 typedef struct
 {
     const char *source;
 } CliCopying;
 
-// that a path could not be moved, reported
+// that the call could not move a path, reported
 EMBED_INLINE int cli_unmoved(const FilesPasteCtx *args)
 {
     mmgr_line_put(args->err_msg, args->path);

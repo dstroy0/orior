@@ -10,14 +10,14 @@
 // an own entry that is an include and not a rule: the top bit set on its name's text
 #define CLI_INCLUDE_MARK 0x80000000u
 
-// the work state the grammar under way is read into, the one the store passed the read
+// the work state that the call reads the grammar in progress into, the one that the store passed the read
 static CliGrammarWorkState *s_read;
 
-// 1 where what is read does not fit the work state
+// 1 where what the call reads does not fit the work state
 static int s_full;
 
-// the grammar's brackets, each pair two characters, the one that opens and the one that closes; none where it has none;
-// and the name the grammar's `bracketToken` gives a bracket's token, `delimiter.bracket` where it gives none
+// the grammar's brackets, each pair two characters, the one that opens and the one that closes, none where it has none.
+// Also the name that the grammar's `bracketToken` gives a bracket's token, `delimiter.bracket` where it gives none
 static unsigned int s_brackets;
 static char s_bracket_name[CLI_NAME_MAX_LEN];
 
@@ -174,9 +174,9 @@ EMBED_INLINE int cli_pair_split(const HighlightCtx *args)
     return ((*first + *second) == size) && (*second != 0ULL) && (opens != closes);
 }
 
-// the token `@brackets` names: a bracket the grammar's brackets give as a pair's first character the grammar's bracket
-// name with `.open`, one they give as its second that name with `.close`, and any other that name, the name alone
-// where no pair of two characters of its own gives one
+// the token that `@brackets` names. A bracket that the grammar's brackets give as a pair's first character takes the
+// grammar's bracket name with `.open`. One that they give as its second takes that name with `.close`, and any other
+// that name. The name goes alone where no pair of two characters of its own gives one
 EMBED_INLINE unsigned int cli_brackets_token(const HighlightCtx *args)
 {
     const CliJson *json = args->json;
@@ -534,8 +534,8 @@ static void cli_on_expand(const HighlightCtx *args)
     }
 }
 
-// the words of each member of the grammar that is a list, each once, lower case where the grammar ignores case, in
-// order so a word is found by halves
+// the words of each member of the grammar that is a list, each once, lower case where the grammar ignores case. They go
+// in order, for a search by halves to find a word
 EMBED_INLINE void cli_words_read(const HighlightCtx *args)
 {
     const CliJson *json = args->json;
@@ -603,9 +603,10 @@ EMBED_INLINE unsigned int cli_state_by_name(const HighlightCtx *args)
                           : CLI_HIGHLIGHT_NONE;
 }
 
-// the grammar's `indent` at `indent` read, none where it has none: each state it runs with the name its close takes,
-// the columns a tab reaches to the next multiple of, the pattern of a line it passes over as a rule of no state, and
-// the states a line begun with on top begins a statement. 1, or 0 with why given
+// the grammar's `indent` at `indent` read, none where it has none. That is each state that it runs with the name that
+// its close takes. Then the columns that a tab reaches to the next multiple of. Also the pattern of a line that it
+// passes over as a rule of no state. Last, the states that begin a statement where a line begins with them on top. 1,
+// or 0 with why given
 EMBED_INLINE int cli_indent_read(const HighlightCtx *args)
 {
     CliGrammar *grammar = args->grammar;
@@ -793,9 +794,9 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
                    .depth = 1u);
         args->grammar_out->state[state].count =
             args->grammar_out->listing_count - args->grammar_out->state[state].first;
-        // the characters a rule of the state that colors or changes the state starts at, each such rule's first
-        // characters joined, and whether any takes nothing; a rule with the plain token and no next is a skip, which a
-        // stride over its characters as plain is the same as, and it joins nothing
+        // the characters that a rule of the state that colors or changes the state starts at, with each such rule's
+        // first characters joined. Also whether any takes nothing. A rule with the plain token and no next is a skip,
+        // the same as a stride over its characters as plain. It joins nothing
         RegexpFirst *const starts = &args->grammar_out->state[state].starts;
         starts->ascii[0] = 0ULL;
         starts->ascii[1] = 0ULL;
@@ -831,7 +832,8 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
     {
         return 0;
     }
-    // each case's text read once here: `@default` is the fallback, and a text starting with `@` names a word list
+    // the call reads each case's text once here: `@default` is the fallback, and a text that starts with `@` names a
+    // word list
     for (unsigned int at = 0u; at < args->grammar_out->case_count; at += 1u)
     {
         CliHighlightCase *const entry = &args->grammar_out->cases[at];

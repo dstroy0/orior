@@ -1,21 +1,22 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests_parse.c: a file of requests read as JetBrains' HTTP Client writes one: each request from its line of `###`
-// or the top of the file, its name, its request line and the address that runs on under it, its headers, and its body
-// or the file it is read from; and the variables the file sets. Its lines are split as Rust's str::lines splits them
-// and trimmed of white characters as Rust's str::trim trims them
+// requests_parse.c: a file of requests read as JetBrains' HTTP Client writes one. That is each request from its line of
+// `###` or the top of the file, and its name. Also its request line and the address that runs on under it, and its
+// headers. Then its body or the file that the call reads it from. Last, the variables that the file sets. The call
+// splits its lines as Rust's str::lines splits them, and trims white characters as Rust's str::trim trims them
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "requests_internal.h"
 
-// the max lines of a file read, and the bytes its pool reserves past twice the file's, every text stored being of the
-// file and its address the only one stored twice
+// the max lines of a file read, and the bytes that its pool reserves past twice the file's. Every stored text is of the
+// file, and its address is the only one stored twice
 #define CLI_REQUESTS_LINES (1u << 18u)
 #define CLI_REQUESTS_POOL_MORE 64ULL
 
 CliRequestsParsed g_cli_requests_parsed;
 
-// where each line of the file being read starts and ends, cells of its count of lines allocated while it is read
+// where each line of the file that the call reads starts and ends, cells of its count of lines allocated while the call
+// reads it
 static unsigned long long *s_line_start;
 static unsigned long long *s_line_end;
 
@@ -300,8 +301,9 @@ EMBED_INLINE unsigned long long parse_headers(const RequestsParseCtx *args)
     return at;
 }
 
-// the body from line `at` to line `last`: its blank lines at the start and at the end passed over, cut at the first
-// handler, a line of `> ` or `>> `; a file named by its one line of `< `, else its lines joined
+// the body from line `at` to line `last`, with its blank lines at the start and at the end passed over. The call cuts
+// it at the first handler, a line of `> ` or `>> `. The body is a file named by its one line of `< `, else its lines
+// joined
 EMBED_INLINE void parse_body(const RequestsParseCtx *args)
 {
     const char *text = args->text;

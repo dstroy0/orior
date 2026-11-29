@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// settings_sync_import.c: what is synced here compared with orior's own folder, taken in as the reader chooses with
-// each file it writes over saved, and an import undone
+// settings_sync_import.c: what the sync holds here, compared with orior's own folder. The call takes it in as the
+// reader chooses, and saves each file that it writes over. Also an import undone
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "settings_sync_internal.h"
@@ -84,7 +84,7 @@ EMBED_INLINE void cli_keys_get(const SettingsSyncImportCtx *args)
     }
 }
 
-// a setting's value written as JSON in a string, or null where it is not set
+// a setting's value written as JSON in a string, or null where nothing sets it
 EMBED_INLINE void cli_value_write(const SettingsSyncImportCtx *args)
 {
     VerbaLinea *out = args->out;
@@ -292,8 +292,8 @@ EMBED_INLINE int cli_write_on_to(const SettingsSyncImportCtx *args)
     return 1;
 }
 
-// the settings of this machine retained and of `keys` taken from there, written into `out`: 1, or 0 where the settings'
-// tree is refused its cell or they do not fit
+// the settings of this machine kept and of `keys` taken from there, written into `out`. 1, or 0 where the pool refuses
+// the settings' tree its cell or they do not fit
 EMBED_INLINE int cli_settings_alloc(const SettingsSyncImportCtx *args)
 {
     VerbaLinea *out = args->out;
@@ -399,9 +399,9 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
         reserved = EMBED_CALL(cli_write_on_to, SettingsSyncImportCtx, .to = saved, .text = (const char *)before,
                               .size = before_size, .err_msg = args->err_msg);
     }
-    // the file is let go of before it is written over: a file still mapped is not truncated on Windows, and reading a
-    // view of one that was is a fault elsewhere; what the writing needs of it is in the settings written and the saved
-    // copy already
+    // the call lets the file go before it writes over it. Windows does not cut a file that is still mapped, and a read
+    // of a view of one that it cut is a fault elsewhere. What the write needs of it is in the written settings and the
+    // saved copy already
     const unsigned int existed = (before != NULL) ? 1u : 0u;
     g_platform_guard->persistent_buf_release((void *)(embed_word)before, g_cli_machine_owner);
     if (reserved && (text != NULL))

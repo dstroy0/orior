@@ -5,7 +5,7 @@
 #include "../text/text.h"
 #include "executables_internal.h"
 
-// the max [[bin]] tables a Cargo.toml is read for
+// the max [[bin]] tables that the call reads a Cargo.toml for
 #define CLI_SCAN_BINS 256u
 
 void cli_toml_value(const CliExecutablesLengthValueCtx *args)
@@ -85,9 +85,10 @@ static void cli_bin_each(const CliEachNameIsFolderCfg *args)
     }
 }
 
-// A Cargo.toml read for its binaries: its [[bin]] tables; the table a line is in, the package's name and whether
-// one is given, and whether Cargo finds binaries itself; a line, `length` bytes from `from`; the folder the manifest
-// is in; the names found, those Cargo finds itself, and the place of one of src/bin's binaries
+// A Cargo.toml read for its binaries: its [[bin]] tables, and the table that a line is in. Also the package's name and
+// whether the manifest gives one, and whether Cargo finds binaries itself. Then a line, `length` bytes from `from`, and
+// the folder that the manifest is in. Last, the names found, those that Cargo finds itself, and the place of one of
+// src/bin's binaries
 typedef struct
 {
     CliBins *bins;
@@ -102,8 +103,8 @@ typedef struct
     unsigned int place;
 } ExecutablesCargoCtx;
 
-// a line of the manifest that opens a table: the table's name, the lines after it are in, and a [[bin]] put after
-// those before it; 1, or 0 where the line opens none
+// a line of the manifest that opens a table: the table's name, which the lines after it are in. Also a [[bin]] put
+// after those before it. 1, or 0 where the line opens none
 EMBED_INLINE int cargo_table_opened(const ExecutablesCargoCtx *args)
 {
     const char *from = args->from;
@@ -131,8 +132,8 @@ EMBED_INLINE int cargo_table_opened(const ExecutablesCargoCtx *args)
     return 1;
 }
 
-// a line of the manifest that gives a key its value, read in the table it is in: the package's name and whether
-// Cargo finds binaries itself, and a [[bin]]'s name and path
+// a line of the manifest that gives a key its value, read in the table that it is in. That is the package's name and
+// whether Cargo finds binaries itself, and a [[bin]]'s name and path
 EMBED_INLINE void cargo_key_read(const ExecutablesCargoCtx *args)
 {
     const char *from = args->from;
@@ -178,8 +179,8 @@ EMBED_INLINE void cargo_key_read(const ExecutablesCargoCtx *args)
     }
 }
 
-// the binaries the [[bin]] tables name put among `names`, each table with a name, the path each is read from stored so
-// that none of src/bin's is named again
+// the binaries that the [[bin]] tables name, put among `names`, each table with a name. The call stores the path that
+// it reads each from, for none of src/bin's to get a name again
 EMBED_INLINE void cargo_bins_listed(const ExecutablesCargoCtx *args)
 {
     CliBins *const bins = args->bins;
@@ -259,8 +260,8 @@ EMBED_INLINE void cargo_more_swapped(const ExecutablesCargoCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = more->value[place - 1u], .src = value, .bytes = CLI_PATH_MAX_LEN});
 }
 
-// the binaries Cargo finds itself put among `names`: src/main.rs as the package's, then src/bin's files and folders in
-// the order of their names, then their paths, each a [[bin]] table reads passed over
+// the binaries that Cargo finds itself, put among `names`: src/main.rs as the package's, then src/bin's files and
+// folders in the order of their names. Then their paths, and the call passes over each that a [[bin]] table reads
 EMBED_INLINE void cargo_bins_found(const ExecutablesCargoCtx *args)
 {
     CliBins *const bins = args->bins;

@@ -796,12 +796,11 @@ ui/cli/src/editor/editorconfig_names.c	20
 ui/cli/src/editor/files.h	1
 ui/cli/src/editor/files_fuzzy.c	1
 ui/cli/src/editor/files_hits.c	10
-ui/cli/src/editor/files_paste.c	9
 ui/cli/src/editor/files_search.c	20
 ui/cli/src/editor/files_search_hits.h	14
 ui/cli/src/editor/files_search_pane.c	1
 ui/cli/src/editor/files_tracked.c	13
-ui/cli/src/editor/highlight.c	12
+ui/cli/src/editor/highlight.c	2
 ui/cli/src/editor/highlight.h	31
 ui/cli/src/editor/highlight_internal.h	16
 ui/cli/src/editor/highlight_line.c	37
@@ -825,7 +824,6 @@ ui/cli/src/machine/report_file.c	10
 ui/cli/src/machine/root.c	12
 ui/cli/src/machine/settings.c	15
 ui/cli/src/machine/settings.h	17
-ui/cli/src/machine/settings_sync_import.c	9
 ui/cli/src/machine/settings_sync_internal.h	11
 ui/cli/src/machine/state.h	16
 ui/cli/src/machine/state_save.c	19
@@ -843,13 +841,11 @@ ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate.h	16
 ui/cli/src/plugins/validate_internal.h	19
 ui/cli/src/preview/preview_markdown.c	1
-ui/cli/src/print/ipp_exchange.c	9
 ui/cli/src/print/page.c	25
 ui/cli/src/print/print.h	16
 ui/cli/src/print/raster.c	21
 ui/cli/src/programs/binary_elf.c	14
 ui/cli/src/programs/disasm_verify_read.c	25
-ui/cli/src/programs/executables_cargo.c	9
 ui/cli/src/programs/executables_cmake.c	1
 ui/cli/src/programs/executables_internal.h	31
 ui/cli/src/programs/executables_steps.c	1
@@ -857,8 +853,7 @@ ui/cli/src/requests/requests.h	38
 ui/cli/src/requests/requests_curl.c	13
 ui/cli/src/requests/requests_history.c	13
 ui/cli/src/requests/requests_internal.h	44
-ui/cli/src/requests/requests_parse.c	10
-ui/cli/src/requests/requests_values.c	9
+ui/cli/src/requests/requests_parse.c	1
 ui/cli/src/runs/job_runs.c	29
 ui/cli/src/runs/job_runs_internal.h	2
 ui/cli/src/runs/protocol.h	9

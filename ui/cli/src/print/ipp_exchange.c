@@ -1,18 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ipp_exchange.c: an ipp:// address read, and a message exchanged with a printer over HTTP/1.1, its answer read whole
-// as the printer sends it: by its length, in chunks, or to the end
+// ipp_exchange.c: an ipp:// address read, and a message exchanged with a printer over HTTP/1.1. The call reads its
+// answer whole as the printer sends it: by its length, in chunks, or to the end
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "ipp.h"
 
-// the max bytes of a printer's answer, its HTTP head and its body together; the bytes an answer and an encoded request
-// are written in; and the capacity made for each read of the answer
+// the max bytes of a printer's answer, its HTTP head and its body together. Also the bytes that the call writes an
+// answer and an encoded request in, and the capacity made for each read of the answer
 #define CLI_IPP_ANSWER (1u << 22u)
 
 #define CLI_IPP_REQUEST_CAPACITY (1ULL << 20u)
 
-// the answer read, a cell its body is put together in, in place, under the lock while one exchange runs
+// the read answer, a cell that the call puts its body together in, in place, under the lock while one exchange runs
 static unsigned char *s_answer;
 
 typedef struct
@@ -149,7 +149,7 @@ EMBED_INLINE int cli_same(const IppExchangeCtx *args)
                       .other_pointer = args->word_text);
 }
 
-// the line of the answer from `at`, its end into `stop` with its spaces after it left off: where the next starts, or
+// the line of the answer from `at`, its end into `stop` with its spaces after it left off. Where the next starts, or
 // the answer's size where it has no end
 EMBED_INLINE unsigned long long cli_line(const IppExchangeCtx *args)
 {
@@ -204,7 +204,7 @@ EMBED_INLINE int cli_chunk_size(const IppExchangeCtx *args)
     return at != digits;
 }
 
-// The request sent: the HTTP head, the message, the document; 1, or 0 where the printer could not be written to
+// The request sent: the HTTP head, the message, and the document. 1, or 0 where the call could not write to the printer
 EMBED_INLINE int cli_send(const IppExchangeCtx *args)
 {
     unsigned long long size = args->size;
@@ -246,8 +246,8 @@ EMBED_INLINE int cli_send(const IppExchangeCtx *args)
     return sent;
 }
 
-// The answer's body put together in place from what was read past its head, from `at` on: by its length, in chunks,
-// each moved down over the chunk sizes before it, or to the end; its size into `size`: 1, or 0 with why given
+// The answer's body put together in place from what the call read past its head, from `at` on. That is by its length,
+// in chunks each moved down over the chunk sizes before it, or to the end. Its size into `size`. 1, or 0 with why given
 EMBED_INLINE int cli_body(const IppExchangeCtx *args)
 {
     unsigned long long at = args->at;
@@ -434,7 +434,8 @@ int cli_ipp_exchange(const CliIppSizeCfg *args)
     const int done =
         EMBED_CALL(cli_exchange, IppExchangeCtx, .uri = args->uri, .request = args->request, .document = args->document,
                    .size = args->size, .answer = args->answer, .err_msg = args->err_msg);
-    // the answer's own texts are in its bytes; a document after them position in the answer read, which is given back
+    // the answer's own texts are in its bytes, and a document after them goes in the read answer, which the call gives
+    // back
     args->answer->data = NULL;
     args->answer->data_length = 0ULL;
     g_platform_guard->persistent_buf_release(s_answer, g_cli_print_owner);
