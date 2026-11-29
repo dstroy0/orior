@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// typed.h: the bytes typed into a box of the window, the Search pane's, the Git pane's, the prompt's and the database
-// form's, in one movable cell taken once at the box's max as the first is typed, read by a copy into the caller's
-// buffer, and given back as the box closes (typed.c)
+// typed.h: the typed bytes of a box of the window: the Search pane's, the Git pane's, the prompt's and the database
+// form's. They go in one movable cell, taken once at the box's max as the first byte comes. A copy reads them into the
+// caller's buffer, and the cell goes back as the box closes (typed.c)
 #ifndef TYPED_H
 #define TYPED_H
 #include "../command_line/pool.h"
@@ -10,21 +10,22 @@
 
 typedef struct CliTypedCfg CliTypedCfg;
 
-// The bytes typed: the cell they are in with their end, NULL while none was typed, and how many
+// The typed bytes: the cell that they are in with their end, NULL while the reader typed none, and how many
 typedef struct
 {
     const CarcerMovableEntry *cell;
     unsigned long long length;
 } CliTyped;
 
-// `size` bytes of `text` put after the bytes typed, up to `max` bytes with their end, a control character and what
-// follows it left out, the cell taken once at `max` as the first byte is put; the last character erased, its lead byte
-// and the continuation bytes after it; the cell given back, the bytes none; and the bytes of `typed_read`, or of
-// `typed` where that is NULL, copied with their end into `dst`, `capacity` at max: how many were copied. The cells
-// are `owner`'s
+// `size` bytes of `text` put after the typed bytes, up to `max` bytes with their end. The call leaves out a control
+// character and what follows it. It takes the cell once at `max` as the first byte comes. The cells are `owner`'s
 void cli_typed_put(const CliTypedCfg *args);
+// the last character erased: its lead byte and the continuation bytes after it
 void cli_typed_erase(const CliTypedCfg *args);
+// the cell given back, and the bytes none
 void cli_typed_release(const CliTypedCfg *args);
+// the bytes of `typed_read`, or of `typed` where that is NULL, copied with their end into `dst`, `capacity` at max. How
+// many the call copied
 unsigned long long cli_typed_copy(const CliTypedCfg *args);
 
 struct CliTypedCfg

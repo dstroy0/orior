@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cargo_scan.c: a file of Rust read as the search for tests reads it, off the leaves its grammar plugin's walk saves:
-// its tokens are the attributes that mark a test, the names functions and modules are declared by, the braces of
-// regions and the ends of statements; and the tests and the modules it contains
+// cargo_scan.c: a file of Rust read as the search for tests reads it, off the leaves that its grammar plugin's walk
+// saves. Its tokens are the attributes that mark a test, and the names that declare functions and modules. Also the
+// braces of regions and the ends of statements. Last, the tests and the modules that it contains
 #include "../code/symbols_internal.h"
 #include "../command_line/pool.h"
 #include "cargo_tests_internal.h"
@@ -31,8 +31,8 @@ typedef struct
     unsigned int *open_pointer;
     unsigned long long *depth_pointer;
 } CargoScanCtx;
-// what a leaf is to the search by its bits, CLI_RUST_NONE where it is no token: a mark of no bytes, a string, a comment
-// and every other leaf the search does not read
+// what a leaf is to the search by its bits, CLI_RUST_NONE where it is no token. That is a mark of no bytes, a string, a
+// comment, and every other leaf that the search does not read
 EMBED_INLINE unsigned int scan_type(const CargoScanCtx *args)
 {
     const unsigned long long is = args->leaf->is;
@@ -78,7 +78,7 @@ EMBED_INLINE void scan_tokens_append(const CargoScanCtx *args)
         }
         if (g_cli_cargo_scan.token_count < g_cli_cargo_scan.token_capacity)
         {
-            // a leaf's bytes fit an unsigned int, as a file's tokens are read whole
+            // a leaf's bytes fit an unsigned int, as the call reads a file's tokens whole
             g_cli_cargo_scan.tokens[g_cli_cargo_scan.token_count] =
                 (CliRustToken){type, leaf->from, (unsigned int)(leaf->to - leaf->from), leaf->line};
         }
@@ -115,7 +115,7 @@ EMBED_INLINE unsigned int scan_type_at(const CargoScanCtx *args)
     return (args->at < g_cli_cargo_scan.token_count) ? g_cli_cargo_scan.tokens[args->at].type : CLI_RUST_NONE;
 }
 
-// `length` bytes put in the names, ended by a 0, the names' cell containing them: where they start
+// `length` bytes put in the names, ended by a 0, in the names' cell. Where they start
 EMBED_INLINE unsigned long long scan_name_append(const CargoScanCtx *args)
 {
     const unsigned long long at = g_cli_cargo_scan.name_used;
@@ -149,8 +149,9 @@ EMBED_INLINE void scan_item_append(const CargoScanCtx *args)
     g_cli_cargo_scan.item_count += 1u;
 }
 
-// the module the name at `at` declares: one in a file of its own, ended by its statement's end, stored; one written
-// here, opened by its brace, opened, its name put among those open with the depth it opens at; where the tokens go on
+// the module that the name at `at` declares. The call stores one in a file of its own, ended by its statement's end. It
+// opens one written here, opened by its brace, and puts its name among the open ones with the depth that it opens at.
+// Where the tokens go on
 EMBED_INLINE unsigned int scan_module(const CargoScanCtx *args)
 {
     const unsigned int at = args->at;

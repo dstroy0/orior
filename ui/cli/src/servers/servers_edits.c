@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_edits.c: a server's workspace edit written as each file's edits, in a cell counted to the edit's files and
-// edits before they are read. An edit of a file given its server as a slice is an edit of the file its lines came from,
-// and one on a bracket the slice closes is none
+// servers_edits.c: a server's workspace edit written as each file's edits. They go in a cell counted to the edit's
+// files and edits before the call reads them. An edit of a file that its server gets as a slice is an edit of the file
+// that its lines came from. One on a bracket that the slice closes is none
 #include "../command_line/pool.h"
 #include "../text/sort.h"
 #include "servers_internal.h"
@@ -58,8 +58,8 @@ EMBED_INLINE unsigned int edits_on_count(const ServersEditsCtx *args)
     return count;
 }
 
-// the place of the file at `path` among those edited, put after them where it is not among them: `file_capacity` where
-// no capacity for it is left
+// the place of the file at `path` among those edited, put after them where it is not among them. `file_capacity` where
+// no capacity for it remains
 EMBED_INLINE unsigned int edits_file(const ServersEditsCtx *args)
 {
     unsigned int file = 0u;
@@ -156,7 +156,7 @@ EMBED_INLINE int edits_position_order(const ServersEditsCtx *args)
     return 0;
 }
 
-// two edits by their file, then their span, then the order they were given in
+// two edits by their file, then their span, then the order that the server gave them in
 static int edits_order(const void *one, const void *other)
 {
     const CliServersEdit *const left = one;
@@ -178,8 +178,9 @@ static int edits_order(const void *one, const void *other)
     return (left->order < right->order) ? -1 : 1;
 }
 
-// the capacity the edits of `edits` for the file of `uri`, `length` bytes, take counted with that before: one file, and
-// in a file given its server as a slice a file more for each edit, as each may be on a line of another file
+// the capacity that the edits of `edits` for the file of `uri`, `length` bytes, take, counted with that before. That is
+// one file. In a file that its server gets as a slice, it is a file more for each edit. Each edit there can be on a
+// line of another file
 EMBED_INLINE void edits_capacity_count(const ServersEditsCtx *args)
 {
     const char *uri = args->uri;
@@ -196,8 +197,8 @@ EMBED_INLINE void edits_capacity_count(const ServersEditsCtx *args)
     args->editing->file_capacity = (files < CLI_SERVERS_EDITED) ? files : CLI_SERVERS_EDITED;
 }
 
-// each file's edits of a workspace edit put, from its document changes or its changes, into `editing`; where
-// `editing` has no capacity, they are only counted, its capacities the counts after
+// each file's edits of a workspace edit put into `editing`, from its document changes or its changes. Where `editing`
+// has no capacity, the call only counts them, and its capacities are the counts after
 static void edits_walk(const ServersEditsCtx *args)
 {
     const CliJson *json = args->json;

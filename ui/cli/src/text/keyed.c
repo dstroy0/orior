@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// keyed.c: texts stored by a key, every store's entries in the modules' shared cells: each entry its key, the text
-// beside it and its text one after another in a movable cell of its own, each ended by a 0; the entries themselves in
-// pages, each a movable cell; an entry found by its key's hash and then its key
+// keyed.c: texts stored by a key, every store's entries in the modules' shared cells. Each entry holds its key, the
+// text beside it, and its text, each ended by a 0. They go one after another in a movable cell of its own. The entries
+// themselves go in pages, each a movable cell. The call finds an entry by its key's hash and then its key
 #include "keyed.h"
 #include "../command_line/callback_cfg.h"
 
@@ -67,9 +67,9 @@ static KeyedOrder keyed_order_at(const CliKeyed *keyed, unsigned int at)
     return record;
 }
 
-// The order of the store written again from its entries in use: their records in one temporary cell, with the room
-// that the sort's merges write, sorted once and then put into one movable cell at their count. The cell before goes
-// back. Where no cell is taken, the order is empty, and a find reports no entry
+// The order of the store written again from its entries in use. Their records go in one temporary cell, with the room
+// that the sort's merges write. The call sorts them once, and then puts them into one movable cell at their count. The
+// cell before goes back. Where the call takes no cell, the order is empty, and a find reports no entry
 EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
 {
     CliKeyed *const keyed = args->keyed_out;
@@ -132,8 +132,8 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
 }
 
 // The entry stored under `key`, whose hash is `hash`, `entries` where none is. A binary search of the order finds the
-// first record of the key's hash and size, and each record of that hash and size is then read against the key: an
-// entry's key is the same where its size and its bytes, 0 and all, are
+// first record of the key's hash and size. The call then reads each record of that hash and size against the key. An
+// entry's key is the same where its size and its bytes, 0 and all, are the same
 EMBED_INLINE unsigned int keyed_find(const KeyedCtx *args)
 {
     const CliKeyed *keyed = args->keyed;
@@ -177,7 +177,7 @@ EMBED_INLINE unsigned int keyed_find(const KeyedCtx *args)
     return keyed->entries;
 }
 
-// that `key` could not be stored by `keyed`, and why, reported on the standard error
+// that `keyed` could not store `key`, and why, reported on the standard error
 EMBED_INLINE void keyed_reject(const KeyedCtx *args)
 {
     char msg_buf[CLI_PATH_MAX_LEN + 256u];

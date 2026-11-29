@@ -932,18 +932,14 @@ ui/cli/src/runs/runner_run.c	21
 ui/cli/src/scripts/scripts.c	2
 ui/cli/src/servers/lsp_files.c	23
 ui/cli/src/servers/lsp_internal.h	16
-ui/cli/src/servers/servers_check_files.c	6
 ui/cli/src/servers/servers_check_one.c	1
 ui/cli/src/servers/servers_check_room.c	2
-ui/cli/src/servers/servers_edits.c	6
 ui/cli/src/servers/servers_emit.c	16
 ui/cli/src/servers/servers_files.c	13
-ui/cli/src/servers/servers_findings.c	6
+ui/cli/src/servers/servers_findings.c	1
 ui/cli/src/servers/servers_internal.h	7
 ui/cli/src/servers/servers_jobs.c	5
 ui/cli/src/servers/servers_launch.c	9
-ui/cli/src/servers/servers_offers.c	6
-ui/cli/src/servers/servers_panels.c	6
 ui/cli/src/servers/servers_problems.c	1
 ui/cli/src/servers/servers_recv.c	10
 ui/cli/src/servers/servers_shapes.c	10
@@ -952,7 +948,6 @@ ui/cli/src/terminal/terminal_tabs.h	15
 ui/cli/src/terminal/xterm.c	53
 ui/cli/src/tests/cargo_report.h	9
 ui/cli/src/tests/cargo_run.c	18
-ui/cli/src/tests/cargo_scan.c	6
 ui/cli/src/tests/cargo_targets.c	10
 ui/cli/src/tests/cargo_tests.h	18
 ui/cli/src/tests/cargo_tests_internal.h	11
@@ -966,7 +961,6 @@ ui/cli/src/text/edits.c	7
 ui/cli/src/text/json_number.c	14
 ui/cli/src/text/json_tree.c	2
 ui/cli/src/text/json_tree_write.c	8
-ui/cli/src/text/keyed.c	6
 ui/cli/src/text/patterns.c	10
 ui/cli/src/text/patterns.h	16
 ui/cli/src/text/reply.h	9
@@ -974,7 +968,6 @@ ui/cli/src/text/sift.c	2
 ui/cli/src/text/sort.c	8
 ui/cli/src/text/text.c	22
 ui/cli/src/text/text.h	21
-ui/cli/src/text/typed.h	6
 ui/cli/src/toolchains/checkers.h	10
 ui/cli/src/toolchains/checkers_internal.h	8
 ui/cli/src/toolchains/envs.h	10
@@ -993,8 +986,6 @@ ui/gui/src/diffview.c	12
 ui/gui/src/diffview.h	7
 ui/gui/src/editor.c	33
 ui/gui/src/explorer.h	8
-ui/gui/src/faces.c	6
-ui/gui/src/git.c	6
 ui/gui/src/minimap.h	6
 ui/gui/src/orior.rc	2
 ui/gui/src/pane.h	18

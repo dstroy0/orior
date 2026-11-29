@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_offers.c: what a server offers written in orior's own shapes: a call's signature, each parameter by its
-// span in the signature's text in UTF-16 units, and a quick fix or a refactoring with the server's own form of it,
-// which is given back to carry it out; and whether a span touches another
+// servers_offers.c: what a server offers, written in orior's own shapes. That is a call's signature, and each parameter
+// by its span in the signature's text in UTF-16 units. Also a quick fix or a refactor with the server's own form of it,
+// which the call gives back to carry it out. Last, whether a span touches another
 #include "servers_internal.h"
 
 typedef struct
@@ -38,8 +38,8 @@ EMBED_INLINE void offers_documentation_get(const ServersOffersCtx *args)
     }
 }
 
-// the span of the parameter `param` in the signature's text `label`, `size` bytes, into `from` and `to`: 1, or 0
-// where the parameter's text is not in it or its span is not whole
+// the span of the parameter `param` in the signature's text `label`, `size` bytes, into `from` and `to`. 1, or 0 where
+// the parameter's text is not in it or its span is not whole
 EMBED_INLINE int offers_param_span(const ServersOffersCtx *args)
 {
     const CliJson *json = args->json;
@@ -72,7 +72,7 @@ EMBED_INLINE int offers_param_span(const ServersOffersCtx *args)
                        .node = first, .otherwise = none);
     *to = EMBED_CALL(cli_servers_json_node_otherwise_internal.integer, CliServersJsonNodeOtherwiseCtx, .json = json,
                      .node = second, .otherwise = none);
-    // each end is cut to its low word, as the protocol's unsigned integer is read
+    // the call cuts each end to its low word, as it reads the protocol's unsigned integer
     *from &= 0xffffffffULL;
     *to &= 0xffffffffULL;
     return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = named,

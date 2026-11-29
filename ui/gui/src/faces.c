@@ -6,7 +6,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/print/font_families.h"
 
-// the families the interface face and the reading face are looked for among, in the order they are preferred
+// the families that the call looks for the interface face and the reading face among, in the order of preference
 static const char *const s_sans[6][4] = {
     {"segoeui.ttf", "segoeuib.ttf", "segoeuii.ttf", "segoeuiz.ttf"},
     {"DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans-Oblique.ttf", "DejaVuSans-BoldOblique.ttf"},
@@ -23,8 +23,8 @@ static const char *const s_serif[6][4] = {
      "LiberationSerif-BoldItalic.ttf"},
     {"Times New Roman.ttf", "", "", ""},
     {"times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"}};
-// the families the symbol face is looked for among, in the order they are preferred: the one the system's own text
-// falls back to for a character its face has none of
+// the families that the call looks for the symbol face among, in the order of preference. The system's own text falls
+// back to that face for a character that its face lacks
 static const char *const s_symbol[3][4] = {
     {"seguisym.ttf", "", "", ""}, {"DejaVuSans.ttf", "", "", ""}, {"NotoSansSymbols2-Regular.ttf", "", "", ""}};
 
@@ -37,8 +37,8 @@ typedef struct
     unsigned int face;
 } FacesCtx;
 
-// the path of `face` found: the code faces among the monospace fonts, the interface face and its bold among the sans
-// families, the reading face among the serif families and the symbol face among its own
+// the path of `face` found. The code faces are among the monospace fonts, and the interface face and its bold among the
+// sans families. The reading face is among the serif families, and the symbol face among its own
 static const char *faces_path(const FacesCtx *args)
 {
     if (args->face >= GUI_FACES)

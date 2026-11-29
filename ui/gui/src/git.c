@@ -149,8 +149,8 @@ static int git_row_height(const GuiPaneCfg *args)
     return branch ? GUI_GIT_BRANCH_ROW : GUI_PANE_ROW;
 }
 
-// a segment of a stroke from x0, y0 to x1, y1 in `color`, the stroke's width in page pixels: the line, and a second
-// beside it at the width's remainder in the color's share where the width passes a pixel
+// a segment of a stroke from x0, y0 to x1, y1 in `color`, the stroke's width in unscaled pixels. That is the line, and
+// a second line beside it at the width's remainder, in the color's share, where the width passes a pixel
 EMBED_INLINE void git_segment_draw(const GitCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -162,7 +162,7 @@ EMBED_INLINE void git_segment_draw(const GitCtx *args)
     const int y1 = (int)(args->y1_f32 + 0.5f);
     EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = pane->raster, .color = args->color, .x0 = x0,
                .y0 = y0, .x1 = x1, .y1 = y1, .clip = pane->clip);
-    // the width past the first pixel is drawn one pixel over at its share
+    // the call draws the width past the first pixel one pixel over, at its share
     const int whole = (int)width;
     const float rest = width - (float)whole;
     const GuiColor beside =
@@ -175,9 +175,9 @@ EMBED_INLINE void git_segment_draw(const GitCtx *args)
     }
 }
 
-// a stroke of the row drawn from the columns' left `x`: from its column at the row's top to its column at the middle,
-// or from the middle to the bottom where its half is set, straight where the columns are one and as a curve between
-// them where not
+// a stroke of the row drawn from the columns' left `x`. It goes from its column at the row's top to its column at the
+// middle. Where it has its half flag, it goes from the middle to the bottom instead. It is straight where the columns
+// are one, and a curve between them where not
 EMBED_INLINE void git_stroke_draw(const GitCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -217,9 +217,9 @@ EMBED_INLINE void git_stroke_draw(const GitCtx *args)
     }
 }
 
-// a row drawn: the branch's name bold with the commits counted after it; a commit's strokes and dot, the branches and
-// tags at it in pills, its subject cut before its author and its day at the right; a file's guide, mark, name, folder
-// and state character; or the notice
+// a row drawn. That is the branch's name in bold with the commits counted after it. Or a commit's strokes and dot, and
+// the branches and tags at it in pills. The commit's subject stops before its author and its day at the right. Or a
+// file's guide, mark, name, folder and state character. Or the notice
 static void git_row_draw(const GuiPaneCfg *args)
 {
     const GuiPalette *const palette = args->palette;
@@ -311,8 +311,8 @@ static void git_row_draw(const GuiPaneCfg *args)
                          .clip = (GuiRect){limit, rect.y, author_width, rect.height});
         limit -= gap;
     }
-    // the branches and tags at the commit, each in a pill between its least and max widths, HEAD's in signal and a
-    // tag's in the third mark
+    // the branches and tags at the commit, each in a pill between its least and max widths. HEAD's goes in signal, and
+    // a tag's in the third mark
     const int ref_pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_REF_PAD);
     const int ref_min = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_REF_MIN);
     const int ref_max = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_REF_MAX);

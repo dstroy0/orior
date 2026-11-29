@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_findings.c: a checker's findings stored, by file, each file's findings by the checkers' ids in order, and the
-// diagnostics of each file whose findings from that checker changed passed on whole
+// servers_findings.c: a checker's findings stored by file, each file's findings by the checkers' ids in order. Also the
+// diagnostics of each file whose findings from that checker changed, passed on whole
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 
@@ -18,8 +18,8 @@ typedef struct
     const char *id;
     unsigned int items;
 } ServersFindingsCtx;
-// the path of a pair of the findings, and its URI and key, each into what is sized for CLI_PATH_MAX_LEN: 1, or 0 where
-// the pair names no path
+// the path of a pair of the findings, and its URI and key, each into a capacity sized for CLI_PATH_MAX_LEN. 1, or 0
+// where the pair names no path
 EMBED_INLINE int findings_file_get(const ServersFindingsCtx *args)
 {
     char *uri = args->uri;
@@ -43,9 +43,10 @@ EMBED_INLINE int findings_file_get(const ServersFindingsCtx *args)
     return 1;
 }
 
-// the findings `items` of the checker `id` stored for the file of `key` and `uri`: 1 where they changed; under the
-// checks' lock. The file's entry is read into a tree with capacity over for the findings copied in, their key and an
-// object made where none was stored, and written into a cell of the max the tree writes to
+// the findings `items` of the checker `id` stored for the file of `key` and `uri`, under the checks' lock. 1 where they
+// changed. The call reads the file's entry into a tree with capacity over for the findings copied in, their key, and an
+// object. It makes that object where the store held none. Then it writes the entry into a cell of the max that the tree
+// writes to
 EMBED_INLINE int findings_append(const ServersFindingsCtx *args)
 {
     const char *key = args->key_read;

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_check_files.c: a batch of the tree's files passed to the tree's check: each file of a language with a server
-// queued for it, its server started where it is not running, at max CLI_SERVERS_LARGEST bytes of a file; a server
-// that checks its projects as a whole instructed once to check them, unless the tree's own code is disabled, as a check
-// of the projects as a whole builds them and runs the tree's own code
+// servers_check_files.c: a batch of the tree's files passed to the tree's check. Each file of a language with a server
+// goes in the queue for it, at max CLI_SERVERS_LARGEST bytes of a file. The call starts its server where it is not
+// running. It tells a server that checks its projects as a whole to check them once, unless the tree's own code stays
+// off. A check of the projects as a whole builds them and runs the tree's own code
 #include "../command_line/pool.h"
 #include "../machine/trust.h"
 #include "../plugins/plugins.h"
@@ -13,8 +13,8 @@
 #define CLI_SERVERS_BATCH (1u << 16u)
 #define CLI_SERVERS_BATCH_LANGUAGES 64u
 
-// A language of the batch: its id, whether a server serves it, the server, referenced, and its spec, and whether the
-// server was instructed to check its projects
+// A language of the batch: its id, whether a server serves it, and the server, referenced, and its spec. Also whether
+// the call told the server to check its projects
 typedef struct
 {
     char id[CLI_NAME_MAX_LEN];
@@ -24,15 +24,14 @@ typedef struct
     int reported;
 } CliServersBatchLanguage;
 
-// The batch, a cell taken with its lock and given back with it: its languages. Its files'
-// paths, packed one after another, the place of each, and what each goes to, are cells of their own, sized to the
-// batch's files
+// The batch, a cell taken with its lock and given back with it: its languages. Its files' paths, packed one after
+// another, the place of each, and what each goes to, are cells of their own. They have the size of the batch's files
 typedef struct
 {
     CliServersBatchLanguage language[CLI_SERVERS_BATCH_LANGUAGES];
 } CliServersBatch;
 
-// the batch and how many languages it is of, under its lock, and the cells a batch is allocated in
+// the batch and how many languages it is of, under its lock. Also the cells that the call allocates a batch in
 static CliServersBatch *s_batch;
 static unsigned int s_languages;
 

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_panels.c: the panels over the editor and the language server of the view displayed, on the window's thread.
-// The hover rests on the pointer's cell, the tree answering first and the server after; the completion ranks the file's
-// words at once and the server's items after; the signature waits on a bracket or a comma, the tree's first and the
-// server's over it. Where each panel is on the screen is the window's: these carry what each panel shows
+// servers_panels.c: the panels over the editor and the language server of the shown view, on the window's thread. The
+// hover rests on the pointer's cell, the tree first and the server after. The completion ranks the file's words at once
+// and the server's items after. The signature waits on a bracket or a comma, the tree's first and the server's over it.
+// Where each panel is on the screen is the window's. These carry what each panel shows
 #include "../text/sort.h"
 #include "servers.h"
 
@@ -1212,8 +1212,8 @@ typedef struct
 } PanelsLabel;
 
 // The words put into a completion list: the list's cell and its head in the caller's record. Then whether the cell has
-// room for one more. Then the labels of the items: an order of them sorted by their hash, `ordered` of them; a run of
-// the newest, `run_count` of them; and the room that a sort writes as it merges
+// room for one more. Then the labels of the items: an order of them sorted by their hash, `ordered` of them. Also a run
+// of the newest, `run_count` of them, and the room that a sort writes as it merges
 typedef struct
 {
     const CarcerMovableEntry *list;
@@ -1261,8 +1261,8 @@ static int panels_label_is(const PanelsWordsPut *put, unsigned int item, const c
                                                   .bytes = length}) == 0);
 }
 
-// 1 where the list holds an item of the label of `length` bytes of `label`: the run first, then the order from the
-// first label of the hash, which a binary search finds
+// 1 where the list holds an item of the label of `length` bytes of `label`. The call looks in the run first, then in
+// the order from the first label of the hash, which a binary search finds
 static int panels_seen(const PanelsWordsPut *put, const char *label, unsigned long long length)
 {
     const unsigned int hash = panels_label_hash(label, length);
@@ -1297,8 +1297,8 @@ static int panels_seen(const PanelsWordsPut *put, const char *label, unsigned lo
     return 0;
 }
 
-// the label of the item `item` noted: into the run, the run sorted once and merged into the order from its end first
-// where it is full
+// the label of the item `item` noted into the run. Where the run is full, the call sorts it once and merges it into the
+// order, from its end first
 static void panels_seen_noted(PanelsWordsPut *put, const char *label, unsigned long long length, unsigned int item)
 {
     if (put->run_count == PANELS_SEEN_RUN)
@@ -1363,8 +1363,8 @@ static void panels_word_put(const CliEachTextLengthCfg *args)
     }
 }
 
-// The items the list holds put in the order of labels, every one before the first word, and the order sorted once:
-// each label read out of the list's cell into this call's own array
+// The items that the list holds, put in the order of labels, every one before the first word, and the order sorted
+// once. The call reads each label out of the list's cell into this call's own array
 static void panels_seen_fill(PanelsWordsPut *put)
 {
     for (unsigned int at = 0u; at < put->head->items; at += 1u)
