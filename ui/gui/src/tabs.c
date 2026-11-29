@@ -81,7 +81,7 @@ EMBED_INLINE void tabs_tint_draw(const TabsCtx *args)
             const float share_x = arith_abs_f32(across) / half_width;
             const float share_y = arith_abs_f32(down) / half_height;
             const float share = (share_x > share_y) ? share_x : share_y;
-            // the share is within 1, so the alpha is within the color's own, a byte
+            // the share is within 1. Thus the alpha is within the color's own, a byte
             const unsigned int alpha = (unsigned int)(((float)edge_alpha * share) + 0.5f);
             row[(unsigned int)x] =
                 EMBED_CALL(gui_color.over, GuiRasterCfg, .color = (args->color & 0x00ffffffu) | (alpha << 24u),

@@ -830,7 +830,6 @@ ui/cli/src/tests/cargo_report.h	1
 ui/cli/src/tests/cargo_run.c	18
 ui/cli/src/tests/cargo_tests.h	18
 ui/cli/src/tests/test_runs_internal.h	27
-ui/cli/src/text/json_number.c	1
 ui/cli/src/text/json_tree.c	2
 ui/cli/src/text/patterns.h	16
 ui/cli/src/text/sift.c	2
@@ -847,7 +846,6 @@ ui/gui/src/orior.rc	2
 ui/gui/src/pane.h	18
 ui/gui/src/preferences.c	53
 ui/gui/src/system.h	19
-ui/gui/src/tabs.c	1
 ui/gui/src/terminal.c	22
 ui/gui/src/thread.c	8
 ui/gui/src/thread.h	2

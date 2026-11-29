@@ -253,7 +253,7 @@ void cli_json_double(const CliJsonTreeOutValueCfg *args)
     }
     else if ((point > 0) && (point <= 16))
     {
-        // the point is inside the digits, so it is below their count
+        // the point is inside the digits. Thus it is below their count
         mmgr_line_put_n(args->out, cut, (unsigned long long)point);
         mmgr_line_ch(args->out, '.');
         mmgr_line_put_n(args->out, cut + point, length - (unsigned int)point);
