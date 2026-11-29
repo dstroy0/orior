@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_coverage.c: a run's coverage: the shim pytest runs under, which marks each line of the tree's files that runs
-// and writes them with the lines each file could run, and what the run's processes wrote, put together by file and
-// reported
+// test_coverage.c: a run's coverage. That is the shim that pytest runs under, which marks each line of the tree's files
+// that runs. It writes them with the lines that each file could run. Also what the run's processes wrote, put together
+// by file and reported
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/sort.h"
@@ -11,8 +11,8 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
-// The counts a coverage file's bytes give before it is read: its quotes, two to each key, its runs of digits, one to
-// each line marked, and its bytes
+// The counts that a coverage file's bytes give before the call reads it: its quotes, two to each key. Also its runs of
+// digits, one to each marked line, and its bytes
 typedef struct
 {
     unsigned long long quotes;
@@ -26,7 +26,7 @@ typedef struct
     unsigned long long size;
     unsigned long long at;
 } CliCoverRead;
-// the bytes the coverage reported is written in
+// the bytes that the call writes the reported coverage in
 
 const char g_cli_test_shim[] =
     "\n"
@@ -92,9 +92,9 @@ typedef struct
     unsigned int line;
 } CliCoverLine;
 
-// The coverage put together: the files by name and the lines marked, parts of one cell sized by a count over the
-// run's coverage files before they are read, the files by their quotes, the lines by their numbers and the names by
-// their bytes
+// The coverage put together: the files by name and the marked lines. They are parts of one cell, sized by a count over
+// the run's coverage files before the call reads them. The files count by their quotes, the lines by their numbers, and
+// the names by their bytes
 typedef struct
 {
     void *capacity;
@@ -239,7 +239,7 @@ static int cover_string(const TestCoverageCtx *args)
     return 1;
 }
 
-// the place of a file's name among those covered, put where it is new: the max files where none is left
+// the place of a file's name among those covered, put where it is new. The max files where no room remains
 EMBED_INLINE unsigned int cover_file(const TestCoverageCtx *args)
 {
     for (unsigned int at = 0u; at < s_cover->files; at += 1u)
@@ -312,8 +312,8 @@ static void cover_skip(const TestCoverageCtx *args)
     }
 }
 
-// a file's lines that ran, or could run, at the reading: each whole number in it marked, a line counted
-// from 1 marked from 0 and cut to 32 bits as Rust's `as u32` cuts it, and any other value passed over
+// a file's lines that ran, or could run, at the reading. The call marks each whole number in it, and passes over any
+// other value. A line counted from 1 goes marked from 0, cut to 32 bits as Rust's `as u32` cuts it
 EMBED_INLINE void cover_lines(const TestCoverageCtx *args)
 {
     cover_white(args);
@@ -558,7 +558,7 @@ void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
         EMBED_CALL(cli_test_runs_text_worker_internal.test_file_let_go, CliTestRunsTextWorkerCtx, .text = text,
                    .size = size);
     }
-    // a name's byte is escaped to at max 6, a line's number takes at max 11 and its comma, and a file's words are few
+    // a name's byte escapes to at max 6, a line's number takes at max 11 and its comma, and a file's words are few
     const unsigned long long out_capacity = (s_cover->used * 6ULL) + ((unsigned long long)s_cover->files * 64ULL) +
                                             ((unsigned long long)s_cover->line_count * 12ULL) + 64ULL;
     char *const out_cell =

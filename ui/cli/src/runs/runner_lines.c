@@ -8,8 +8,8 @@
 
 #include "../text/text.h"
 
-// What one stream's carrier reads: its run, its pipe, its stream's name, whether it has ended, and the line it buffers
-// so far, in a cell of the max a line carried whole holds, and its size
+// What one stream's carrier reads: its run, its pipe, its stream's name, and whether it ended. Also the line that it
+// buffers so far, in a cell of the max that a whole carried line holds, and its size
 typedef struct
 {
     CliRun *run;
@@ -19,7 +19,7 @@ typedef struct
     char *pending;
     unsigned long long pending_size;
 } CliTransport;
-// the max bytes of one line carried whole: a longer one is printed in pieces of this size
+// the max bytes of one whole carried line: the call prints a longer one in pieces of this size
 #define CLI_TRANSFERRED_LINE (1u << 18u)
 
 void cli_run_line(const CliRunnerRunStreamCtx *args)
@@ -127,8 +127,9 @@ EMBED_INLINE void cli_line_emit(const RunnerLinesCtx *args)
     g_platform_guard->persistent_buf_release(text, g_cli_runs_owner);
 }
 
-// the line buffered, with `size` bytes of `bytes` after it, printed: from the bytes where none is buffered or no buffer
-// is held, else from the buffer, which holds both, a line ending at max it holds at the latest
+// the buffered line, with `size` bytes of `bytes` after it, printed. Where the call buffers no line or holds no buffer,
+// it prints from the bytes. Else it prints from the buffer, which holds both, with a line that ends at the latest at
+// the max that it holds
 EMBED_INLINE void cli_pending_emit(const RunnerLinesCtx *args)
 {
     const char *bytes = args->bytes;
@@ -147,8 +148,8 @@ EMBED_INLINE void cli_pending_emit(const RunnerLinesCtx *args)
 
 static CliWake s_transferred_wake = CLI_WAKE_INIT;
 
-// a stream read to its end, each line printed as it is whole, a line of CLI_TRANSFERRED_LINE bytes printed where it has
-// come to that many with no end
+// a stream read to its end, with each line printed as it is whole. The call prints a line of CLI_TRANSFERRED_LINE bytes
+// where it reached that many with no end
 EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
 {
     char piece[4096];
@@ -181,7 +182,7 @@ EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
         }
         else if (got > from)
         {
-            // a stream whose cell the pool could not meet is printed as it comes
+            // the call prints as it comes a stream whose cell the pool could not meet
             EMBED_CALL(cli_line_emit, RunnerLinesCtx, .transport = args->transport, .bytes = piece + from,
                        .length = got - from);
         }

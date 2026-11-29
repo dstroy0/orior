@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// servers_launch.c: a server started: its program found as its toolchain is, its options the projects it is given and
-// what a tree whose code is disabled or runs adds, its environment the PATH every step runs with; clangd given the
-// build's database and its compilers, and Visual Studio's environment where one is cl
+// servers_launch.c: a server started. The call finds its program the way that its toolchain finds programs. Its options
+// are the projects that it gets, and what a tree adds whose code runs or stays off. Its environment is the PATH that
+// every step runs with. Also clangd given the build's database and its compilers, and Visual Studio's environment where
+// one is cl
 #include "../builds/compile_db.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -12,8 +13,8 @@
 
 #include "../text/text.h"
 
-// how many folders below the top a search for projects goes; and the bytes the projects found and a server's options
-// are written in
+// how many folders below the top a search for projects goes. Also the bytes that the call writes the projects found and
+// a server's options in
 #define CLI_SERVERS_PROJECT_DEPTH 6u
 #define CLI_SERVERS_FOUND_CAPACITY (1ULL << 20u)
 #define CLI_SERVERS_OPTIONS_CAPACITY (1ULL << 20u)
@@ -22,8 +23,8 @@
 static CliServersSink s_server_sinks[64];
 static unsigned int s_server_sink_next;
 
-// The search for projects: the file name looked for, the folder read and its depth, and the projects found, their paths
-// one after another, each with its zero after it, in a line, and their count
+// The search for projects: the file name to look for, the folder read and its depth, and the projects found. Their
+// paths go one after another, each with its zero after it, in a line, with their count
 typedef struct
 {
     const char *name;
@@ -33,9 +34,9 @@ typedef struct
     unsigned int count;
 } CliServersProjects;
 
-// What a server is started with, a cell taken as it starts and given back once it has: its program's folder, its
-// words, the build's database clangd is given, and the PATH every step runs with. Then come the folders that its box
-// holds beside its own, and the folder of its builds, build/<tool> in the tree
+// What a server starts with, a cell taken as it starts and given back once it did: its program's folder, and its words.
+// Also the build's database that clangd gets, and the PATH that every step runs with. Then come the folders that its
+// box holds beside its own, and the folder of its builds, build/<tool> in the tree
 typedef struct
 {
     CliFound found;
@@ -137,7 +138,7 @@ typedef struct
     const CliServerSpec *spec;
     VerbaLinea *out;
 } ServersLaunchCtx;
-// the options a server starts with: the projects it is given, then what the tree adds, `null` where neither is
+// the options that a server starts with: the projects that it gets, then what the tree adds, `null` where neither is
 EMBED_INLINE void launch_options(const ServersLaunchCtx *args)
 {
     const char *root = args->root;

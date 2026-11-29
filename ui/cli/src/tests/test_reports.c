@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_reports.c: what a Python process reports of its tests read: pytest's report in JUnit's form, each test with how
-// long it took, a failure's and a skip's message and the line its traceback last names; and the reading of a report's
-// text both forms share
+// test_reports.c: what a Python process reports of its tests, read. That is pytest's report in JUnit's form, each test
+// with how long it took. Also a failure's and a skip's message, and the line that its traceback last names. Last, the
+// reading of a report's text that both forms share
 #include "test_runs_internal.h"
 
 #include "../text/text.h"
@@ -10,8 +10,9 @@
 
 // the max attributes a tag of the report contains, and the max bytes their values and a failure's text take
 #define CLI_REPORT_ATTRIBUTES 32u
-// The attributes of a tag: each name's start and size in the report, and its value, its entities read, in the values,
-// a cell of `capacity` bytes taken larger as a longer tag is read and given back as the report is
+// The attributes of a tag: each name's start and size in the report, and its value, with its entities read, in the
+// values. That is a cell of `capacity` bytes, taken larger as the call reads a longer tag, and given back with the
+// report
 typedef struct
 {
     const char *name[CLI_REPORT_ATTRIBUTES];
@@ -106,7 +107,7 @@ static void report_attributes(const TestReportsCtx *args)
     unsigned long long length = args->length;
     args->tag->count = 0u;
     args->tag->used = 0ULL;
-    // each value takes its characters, an entity read to one, and a terminator for the `="` and `"` about it, so the
+    // each value takes its characters, an entity read to one, and a terminator for the `="` and `"` about it. Thus the
     // values fit in the bytes of the tag's text and one more
     const unsigned long long capacity = (length < CLI_REPORT_VALUES) ? (length + 1ULL) : CLI_REPORT_VALUES;
     if (args->tag->capacity < capacity)
@@ -322,9 +323,9 @@ int cli_report_last_line(const CliTestRunsTextCtx *args)
     return found;
 }
 
-// the test's file, `text`, with its separators as slashes into `required_out`, sized for CLI_PATH_MAX_LEN, and its id
-// into `id_out`, sized for twice that: the file, its class past the module the file makes, each dot as `::`, where
-// `classname` names one, and its `name`, `::` between them
+// the test's file, `text`, with its separators as slashes, into `required_out`, sized for CLI_PATH_MAX_LEN. Also its id
+// into `id_out`, sized for twice that. The id is the file, then its class past the module that the file makes, each dot
+// as `::`, where `classname` names one. Then its `name`, with `::` between them
 EMBED_INLINE void report_case_named(const TestReportsCtx *args)
 {
     const char *const file = args->text;
@@ -373,9 +374,9 @@ EMBED_INLINE void report_case_named(const TestReportsCtx *args)
     mmgr_line_finish(&id_line);
 }
 
-// the outcome `type` of s_outcomes reported by `worker` for the test `id`, its tag at `at` of the `body_size` bytes of
-// `body`: the message the tag gives, else the last line of its text; the line the traceback gives in the test's file
-// `required`, else `own_line`; and its `seconds`
+// the outcome `type` of s_outcomes, reported by `worker` for the test `id`, with its tag at `at` of the `body_size`
+// bytes of `body`. That is the message that the tag gives, else the last line of its text. Also the line that the
+// traceback gives in the test's file `required`, else `own_line`, and its `seconds`
 EMBED_INLINE void report_outcome_emit(const TestReportsCtx *args)
 {
     const unsigned long long at = args->at;
@@ -389,7 +390,7 @@ EMBED_INLINE void report_outcome_emit(const TestReportsCtx *args)
                                                            .length = args->body_size - tag_end, .needle = "</")
                                     : args->body_size;
     const unsigned long long text_start = (tag_end + 1ULL < text_end) ? tag_end + 1ULL : text_end;
-    // the text read takes no more bytes than it is written in, an entity read to one character
+    // the read text takes no more bytes than the bytes that it came in, with an entity read to one character
     const unsigned long long text_capacity =
         ((text_end - text_start) < CLI_REPORT_TEXT) ? ((text_end - text_start) + 1ULL) : CLI_REPORT_TEXT;
     char *const text_cell = g_platform_guard->temporary_buf_alloc(text_capacity, g_cli_test_report_owner);
@@ -421,8 +422,8 @@ EMBED_INLINE void report_outcome_emit(const TestReportsCtx *args)
     g_platform_guard->persistent_buf_release(text_cell, g_cli_test_report_owner);
 }
 
-// one test case of the report reported: its outcome, the message and line of a failure, an error or a skip, and how
-// long it took; a test that passed is reported for how long it took
+// one test case of the report, reported: its outcome, and the message and line of a failure, an error or a skip. Also
+// how long it took. The call reports a test that passed for how long it took
 EMBED_INLINE void report_case_emit(const TestReportsCtx *args)
 {
     CliTestWorker *worker = args->worker;
