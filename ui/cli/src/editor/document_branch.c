@@ -21,10 +21,9 @@
 // it opens on to the last line that the fold hides. For a paged text, they are those that meet the lines that the view
 // mirrors.
 //
-// The walk runs on the owner of the texts only to claim lines and to put in what a coloring found. It claims each batch
-// of lines there, and copies out its lines and the state that the first enters in. Then it gives their read and their
-// coloring back to the thread of the caller of the step, in an own work of the coloring. It puts them in on the owner
-// again where the text did not move in that time.
+// Each step of the walk runs as a job of the store. It claims each batch of lines, and copies out its lines and the
+// state that the first enters in. Then it colors the copies in an own work of the coloring, inside the same job. It
+// puts what the coloring found in where the text did not move in that time.
 //
 // Thus the walk, the views and the reads color at once, each on its own thread. No call that reads a text waits on
 // them. The walk runs on as many threads as the machine has processors to spare, each on one text at a time. Every
@@ -65,7 +64,7 @@ typedef struct
 // A walker:
 //
 // - `thread`: a thread of its own, which walks one text at a time
-// - `walking`: whether it walks, on the owner of the texts
+// - `walking`: whether it walks, as a job of the store
 typedef struct
 {
     CliThread thread;
@@ -127,7 +126,7 @@ typedef struct
     unsigned int place;
     int moved;
 } CliBranchScope;
-// A bundle of lines as the walk colors it, on the thread of the caller of the step:
+// A bundle of lines as the walk colors it, inside the step's job:
 //
 // - `named`, `found` and their capacities: the work that the walk writes it into
 // - `filled`: whether the work is full. The lines past the capacity go to the next bundle.
@@ -747,7 +746,7 @@ EMBED_INLINE void branch_lines_write(const DocumentBranchCtx *args)
 
 // the lines from `first` to `end` of a text read whole, `lines`, measured. The call puts into `read` the line after
 // the last that `bytes` of their units reach, one at the least. Then the bytes that they take as UTF-8, with each unit
-// written as three bytes at max, and the NUL of each line. This runs on the owner of the texts
+// written as three bytes at max, and the NUL of each line. This runs as a job of the store
 EMBED_INLINE unsigned long long branch_lines_measure(const DocumentBranchCtx *args)
 {
     unsigned int *read = args->read;
@@ -983,7 +982,7 @@ static void branch_role_read(const CliNameEachCfg *args)
 
 // every name of the grammar of `one`, with its roles read from its segments and saved among the roles of the text by
 // its place. Above them goes one more than how many names before it count the depth of a pair, once for the grammar.
-// A coloring copies them as it claims its lines. This runs on the owner of the texts
+// A coloring copies them as it claims its lines. This runs as a job of the store
 EMBED_INLINE void branch_roles_read(const DocumentBranchCtx *args)
 {
     const unsigned int names = (args->one->names != 0u) ? args->one->names : 1u;
@@ -1468,7 +1467,8 @@ EMBED_INLINE CliLeaves branch_uses_by_name(const DocumentBranchCtx *args)
     return named;
 }
 
-// the leaves of one line, colored on the thread of the caller of the step. The call names its runs through the scope, and reads its regions.
+// the leaves of one line, colored inside the step's job. The call names its runs through the scope, and reads its
+// regions.
 // It writes the state that the colorer leaves it in, and the scope that it ends in, as a record of its own. That goes
 // after what the bundle found on the lines before it. It writes nothing where the cells refused the capacity for one
 // before it, or refuse it
@@ -1613,7 +1613,7 @@ EMBED_INLINE unsigned int branch_state_ended(const DocumentBranchCtx *args)
 //   names them
 //
 // Where `stopping` is 1, the call stops at the first line that the walk entered in the state that it entered it in
-// before, and sets `*stopped`. The return is the line after the last put. This runs on the owner of the texts
+// before, and sets `*stopped`. The return is the line after the last put. This runs as a job of the store
 EMBED_INLINE unsigned int branch_found_append(const DocumentBranchCtx *args)
 {
     unsigned int *entering = args->entering;
@@ -1775,7 +1775,7 @@ EMBED_INLINE unsigned int branch_lines_spent(const DocumentBranchCtx *args)
     return spend;
 }
 
-// One coloring of a bundle, given back to the thread of the caller of the step. It holds the grammar, the state that
+// One coloring of a bundle, inside the step's job. It holds the grammar, the state that
 // the first line enters in, and the lines and their count. Then whether the last ends the text, and what the coloring
 // finds. Last are the state that it ends in, why it refused, and whether it colored
 typedef struct
@@ -1791,8 +1791,8 @@ typedef struct
     int colored;
 } BranchColoring;
 
-// the lines of the bundle colored, on the thread of the caller of the step, from the copies that the step made
-static void branch_coloring_away(void *context)
+// the lines of the bundle colored inside the step's job, from the copies that the step made
+static void branch_bundle_colored(void *context)
 {
     // Explicit cast reads the context as the coloring that the step gave
     BranchColoring *const coloring = (BranchColoring *)context;
@@ -1807,12 +1807,12 @@ static void branch_coloring_away(void *context)
 // the bytes of the range reach no further. Of those, it is as many as its bytes reach, one at the least, with those
 // spent taken from them.
 //
-// The call claims the lines on the owner, and gives their coloring in `work` back to the thread of the caller of the
-// step. Then it puts them in on the owner again. Its caller saves the text across it.
+// The call claims the lines, colors them in `work`, and puts them in, all inside one job of the store. Its caller saves
+// the text across it.
 //
 // Where the text moved meanwhile, the call puts none in, and marks the range stale. Where the grammar or the cells
-// refused them, it puts none in, and marks the text refused. The return is the line after the last put. This runs on
-// the owner of the texts
+// refused them, it puts none in, and marks the text refused. The return is the line after the last put. This runs as
+// a job of the store
 EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
 {
     unsigned int to = args->to;
@@ -1822,7 +1822,7 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
         max = (args->range->bytes != CLI_DOC_ALL_BYTES) ? CLI_DOC_STEP : CLI_DOC_RUN;
     }
     const unsigned int end = ((to - args->first) > max) ? (args->first + max) : to;
-    // what the bundle reads off the owner, copied as the call claims its lines. It is the serial of the
+    // what the bundle reads outside the jobs of the store, copied as the call claims its lines. It is the serial of the
     // text, its key, and the key of its grammar. Then whether it is a paged text, whether its last line ends it, and
     // how many lines it counts
     const unsigned long long serial = args->one->serial;
@@ -1916,11 +1916,10 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
         VerbaLinea last = {ended, sizeof(ended), 0ULL};
         char why[CLI_NAME_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        // The coloring goes back to the thread of the caller of the step. Thus the bundle reads only what it copied as
-        // it claimed them, and the owner serves other calls meanwhile
+        // the coloring runs inside the step's job, from the copies that the step made as it claimed the lines
         BranchColoring coloring = {grammar, stated ? state : "root", line, spend,
                                    ((args->first + spend) == count) && whole, &finding, &last, &err_msg, 0};
-        cli_serial_away(cli_document_owner(), branch_coloring_away, &coloring);
+        branch_bundle_colored(&coloring);
         colored = coloring.colored;
     }
     g_platform_guard->persistent_buf_release(reserved, g_cli_editor_owner);
@@ -1954,9 +1953,8 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
 // past them, with those spent taken from them. It colors one bundle at a time, in a work claimed for them.
 //
 // The call passes on in it the runs of those that the range passes on. Those of each line go no further than the
-// columns of the range, where it names them. The return is the line after the last colored. This runs on the owner of
-// the texts, which gives the coloring of each bundle back to the caller of the step. Its caller saves the text across
-// it
+// columns of the range, where it names them. The return is the line after the last colored. This runs as a job of
+// the store, with the coloring of each bundle inside it. Its caller saves the text across it
 EMBED_INLINE unsigned int branch_color(const DocumentBranchCtx *args)
 {
     unsigned int word_2 = 0u;
@@ -2072,8 +2070,8 @@ EMBED_INLINE CliBranchRange branch_range_begin(const DocumentBranchCtx *args)
 // the last of the range. Where its columns are not 0, the call leaves the lines after them to the walk, unless `onward`
 // is 1. The own step of the walk colors them.
 //
-// This runs on the owner of the texts, which gives the coloring of each bundle back to the caller of the step. The call
-// marks the range stale where the text moved
+// This runs as a job of the store, with the coloring of each bundle inside it. The call marks the range stale where the
+// text moved
 EMBED_INLINE void branch_range_color(const DocumentBranchCtx *args)
 {
     const unsigned int line = EMBED_CALL(branch_color, DocumentBranchCtx, .one = args->one, .from = args->first,
@@ -2167,7 +2165,7 @@ void cli_document_telemetry_off(void)
 // else 0.
 //
 // The call counts the lines of a paged text again first, and walks it across the lines that the view mirrors alone.
-// This runs on the owner of the texts, which gives its coloring back to the caller. Its caller saves the text across it
+// This runs as a job of the store, with its coloring inside it. Its caller saves the text across it
 EMBED_INLINE int branch_step(const DocumentBranchCtx *args)
 {
     CliStoredText *one = args->one;
@@ -2274,8 +2272,8 @@ EMBED_INLINE unsigned int branch_fold_get(const DocumentBranchCtx *args)
 // the folds of `one` found, each passed to `each` with its first line and the last line that it hides. Then whether it
 // shows the line that it closes on after what it hides. Each fold is the widest of the regions that open on its first
 // line, in the order of their first lines. For a paged text, they are those of the lines that the view mirrors alone.
-// There are none where the cells cannot meet the capacity that the call finds them in. This runs on the owner of the
-// texts
+// There are none where the cells cannot meet the capacity that the call finds them in. This runs as a job of the
+// store
 static void branch_folds_each(const DocumentBranchCtx *args)
 {
     const CliStoredLines *const lines = &args->one_read->lines;
@@ -2362,7 +2360,7 @@ static int folds_each_locked(const CliDocumentContextCfg *args)
     return one != NULL;
 }
 
-// folds each, on the thread of the owner of the texts
+// folds each, as a job of the store
 static void folds_each_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -2374,7 +2372,7 @@ static void folds_each_owned(void *context)
 int cli_document_folds_each(const CliDocumentContextCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), folds_each_owned, &call);
+    cli_document_run(folds_each_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (int)call.answer;
 }
@@ -2439,7 +2437,7 @@ static unsigned int openers_locked(const CliDocumentKeyLineCfg *args)
     return count;
 }
 
-// openers, on the thread of the owner of the texts
+// openers, as a job of the store
 static void openers_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -2451,7 +2449,7 @@ static void openers_owned(void *context)
 unsigned int cli_document_openers(const CliDocumentKeyLineCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), openers_owned, &call);
+    cli_document_run(openers_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (unsigned int)call.answer;
 }
@@ -2493,7 +2491,7 @@ static unsigned int run_roles_locked(const CliDocumentKeyLineCfg *args)
     return roles & (CLI_DOC_ROLES_KNOWN - 1u);
 }
 
-// run roles, on the thread of the owner of the texts
+// run roles, as a job of the store
 static void run_roles_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -2505,7 +2503,7 @@ static void run_roles_owned(void *context)
 unsigned int cli_document_run_roles(const CliDocumentKeyLineCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), run_roles_owned, &call);
+    cli_document_run(run_roles_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (unsigned int)call.answer;
 }
@@ -2520,7 +2518,7 @@ EMBED_INLINE int branch_folds_ready(const DocumentBranchCtx *args)
            !branch_claims_any(args);
 }
 
-// One step of a walk given to the owner of the texts: the walker, and whether it walks on its own thread. Then whether
+// One step of a walk given to the store as a job: the walker, and whether it walks on its own thread. Then whether
 // the walk ended, whether the step passed runs on, and whom the step tells
 typedef struct
 {
@@ -2531,7 +2529,7 @@ typedef struct
     CliDocColored colored;
 } BranchWalkStep;
 
-// one step of the walk, on the thread of the owner, which gives the coloring of each bundle back to the walker
+// one step of the walk, as a job of the store, with the coloring of each bundle inside it
 static void branch_walk_step_owned(void *context)
 {
     // Explicit cast reads the context as the step that the walker gave
@@ -2577,7 +2575,7 @@ static void branch_walk(const DocumentBranchCtx *args)
     for (;;)
     {
         BranchWalkStep walk = {args->walker, args->own, 0, 0, NULL};
-        cli_serial_run(cli_document_owner(), branch_walk_step_owned, &walk);
+        cli_document_run(branch_walk_step_owned, &walk);
         if (walk.ended)
         {
             return;
@@ -2655,7 +2653,7 @@ static void colors_to_locked(const CliDocumentColoredCfg *args)
     }
 }
 
-// colors to, on the thread of the owner of the texts
+// colors to, as a job of the store
 static void colors_to_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -2667,10 +2665,10 @@ static void colors_to_owned(void *context)
 void cli_document_colors_to(const CliDocumentColoredCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), colors_to_owned, &call);
+    cli_document_run(colors_to_owned, &call);
 }
 
-// The grammar of a text set and its colors cleared, on the thread of the owner of the texts. The count of the names of
+// The grammar of a text set and its colors cleared, as a job of the store. The count of the names of
 // the grammar is in `count`, and the answer is 1 where the store holds the text
 static void colored_by_owned(void *context)
 {
@@ -2727,14 +2725,14 @@ static void colored_by_owned(void *context)
 
 int cli_document_colored_by(const CliDocumentKeyGrammarCfg *args)
 {
-    // the call counts the names that the tokens of the grammar take before it goes to the owner of the texts
+    // the call counts the names that the tokens of the grammar take before it goes to the store as a job
     const unsigned int names =
         (args->grammar[0] != '\0')
             ? EMBED_CALL(cli_highlight_key_context.names_each, CliHighlightKeyContextCfg, .key = args->grammar,
                          .each_name_each = branch_name_pass, .context = NULL)
             : 0u;
     CliDocumentCall call = {args, 0LL, names, NULL};
-    cli_serial_run(cli_document_owner(), colored_by_owned, &call);
+    cli_document_run(colored_by_owned, &call);
     // Explicit cast narrows the answer, 0 or 1
     return (int)call.answer;
 }
@@ -2801,7 +2799,7 @@ static int cache_locked(const CliDocumentKeyFromCfg *args)
     return one != NULL;
 }
 
-// cache, on the thread of the owner of the texts
+// cache, as a job of the store
 static void cache_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -2813,7 +2811,7 @@ static void cache_owned(void *context)
 int cli_document_cache(const CliDocumentKeyFromCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), cache_owned, &call);
+    cli_document_run(cache_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (int)call.answer;
 }
@@ -2925,7 +2923,7 @@ static int runs_walk_locked(const CliDocumentRunsCfg *args)
     return 1;
 }
 
-// the walk of the runs, on the thread of the owner of the texts, which gives the coloring of a bundle to the caller
+// the walk of the runs, as a job of the store, with the coloring of each bundle inside it
 static void runs_walk_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -2936,9 +2934,9 @@ static void runs_walk_owned(void *context)
 
 int cli_document_runs_walk(const CliDocumentRunsCfg *args)
 {
-    // the walk starts and ends on the owner, and the coloring of a bundle runs on the thread of this call
+    // the walk starts and ends as a job of the store, and the coloring of a bundle runs on the thread of this call
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), runs_walk_owned, &call);
+    cli_document_run(runs_walk_owned, &call);
     // Explicit cast narrows the answer, 0 or 1
     return (int)call.answer;
 }
@@ -3178,7 +3176,7 @@ static const CarcerMovableEntry *map_alloc_locked(const CliDocumentMapCfg *args)
     return map;
 }
 
-// map alloc, on the thread of the owner of the texts
+// map alloc, as a job of the store
 static void map_alloc_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -3190,7 +3188,7 @@ static void map_alloc_owned(void *context)
 const CarcerMovableEntry *cli_document_map_alloc(const CliDocumentMapCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), map_alloc_owned, &call);
+    cli_document_run(map_alloc_owned, &call);
     // Explicit cast reads the address of the answer as the type that the section gave
     return (const CarcerMovableEntry *)call.pointer;
 }
@@ -3449,7 +3447,7 @@ static unsigned int walkers_locked(void)
     return walking;
 }
 
-// walkers, on the thread of the owner of the texts
+// walkers, as a job of the store
 static void walkers_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -3460,12 +3458,12 @@ static void walkers_owned(void *context)
 unsigned int cli_document_walkers(void)
 {
     CliDocumentCall call = {NULL, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), walkers_owned, &call);
+    cli_document_run(walkers_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (unsigned int)call.answer;
 }
 
-// A text read whole copied out of its cells on the owner of the texts, in three reads. Its lines' starts and lengths go into one
+// A text read whole copied out of its cells as a job of the store, in three reads. Its lines' starts and lengths go into one
 // cell of the temporary tier, then all its units. The count of lines goes into `size_pointer`. Returns the cell, or
 // NULL where the key holds no text read whole or the cells cannot meet it
 static void *text_units_locked(const CliDocumentKeyCfg *args)
@@ -3530,7 +3528,7 @@ EMBED_INLINE char *text_from_units(const DocumentBranchCtx *args)
     return reserved;
 }
 
-// the copy of the cells of a text, on the thread of the owner of the texts
+// the copy of the cells of a text, as a job of the store
 static void text_units_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -3543,10 +3541,10 @@ int cli_document_text_each(const CliDocumentKeyCfg *args)
 {
     unsigned long long size = 0ULL;
     unsigned long long lines = 0ULL;
-    // the owner makes the copy of the cells alone; the text comes from the copy on the thread of this call
+    // a job of the store makes the copy of the cells alone; the text comes from the copy on the thread of this call
     const CliDocumentKeyCfg copied = {.key = args->key, .size_pointer = &lines, .owner = g_cli_editor_owner};
     CliDocumentCall call = {&copied, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), text_units_owned, &call);
+    cli_document_run(text_units_owned, &call);
     // Explicit cast drops the qualifier of the copy, which this call gives back
     void *const copy = (void *)(uintptr_t)call.pointer;
     char *const text = (copy != NULL) ? EMBED_CALL(text_from_units, DocumentBranchCtx, .copy_read = copy,
@@ -3585,7 +3583,7 @@ static int file_put_locked(const CliDocumentOutCfg *args)
     return mmgr_line_ok(args->out);
 }
 
-// file put, on the thread of the owner of the texts
+// file put, as a job of the store
 static void file_put_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -3597,7 +3595,7 @@ static void file_put_owned(void *context)
 int cli_document_file_put(const CliDocumentOutCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), file_put_owned, &call);
+    cli_document_run(file_put_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (int)call.answer;
 }
@@ -3605,8 +3603,8 @@ int cli_document_file_put(const CliDocumentOutCfg *args)
 // the lines asked of a stored text, `first_u64` to `last_u64` cut to the text, into `first_pointer` and `end_pointer`,
 // the last of them. The own state of the colorer that the walk enters the first in goes into `entered`, with the scope
 // after its mark left out. The call writes the lines into `out`, with a newline between each two. For a paged text, it
-// writes its key into `text_out`, CLI_NAME_MAX_LEN bytes. Then a reader reads its lines through the pages off the owner
-// of the texts
+// writes its key into `text_out`, CLI_NAME_MAX_LEN bytes. Then a reader reads its lines through the pages outside the
+// jobs of the store
 EMBED_INLINE void branch_lines_stored(const DocumentBranchCtx *args)
 {
     const CliStoredText *const one = args->one_read;
@@ -3673,7 +3671,7 @@ static int lines_put_locked(const CliDocumentKeyCfg *args, VerbaLinea *text)
 {
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     VerbaLinea entered = {args->state, args->capacity, 0ULL};
-    // a paged text's lines, read through the pages off the owner of the texts: its key, and the lines asked
+    // a paged text's lines, read through the pages outside the jobs of the store: its key, and the lines asked
     char paged[CLI_NAME_MAX_LEN];
     paged[0] = '\0';
     unsigned int from = 0u;
@@ -3695,7 +3693,7 @@ static int lines_put_locked(const CliDocumentKeyCfg *args, VerbaLinea *text)
     return one != NULL;
 }
 
-// the lines of the call put into its line, on the thread of the owner of the texts
+// the lines of the call put into its line, as a job of the store
 static void lines_read_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -3708,7 +3706,7 @@ static void lines_read_owned(void *context)
 int cli_document_lines_read(const CliDocumentKeyCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), lines_read_owned, &call);
+    cli_document_run(lines_read_owned, &call);
     return (call.answer != 0LL) && mmgr_line_ok(args->out);
 }
 
@@ -3733,7 +3731,7 @@ static char *lines_alloc_locked(const CliDocumentKeyCfg *args)
     return reserved ? written.cell : NULL;
 }
 
-// the lines of the call copied into a cell for the caller, on the thread of the owner of the texts
+// the lines of the call copied into a cell for the caller, as a job of the store
 static void lines_alloc_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -3748,7 +3746,7 @@ int cli_document_lines_each(const CliDocumentKeyCfg *args)
     const CliDocumentKeyCfg alloc = {.key = args->key, .first = args->first, .last = args->last, .size_pointer = &size,
                                      .state = args->state, .capacity = args->capacity, .owner = g_cli_editor_owner};
     CliDocumentCall call = {&alloc, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), lines_alloc_owned, &call);
+    cli_document_run(lines_alloc_owned, &call);
     // Explicit cast drops the qualifier of the lines, which this call gives back
     char *const text = (char *)(uintptr_t)call.pointer;
     // the lines go to the caller: the cell is this call's own
@@ -3776,7 +3774,7 @@ static int bounds_locked(const CliDocumentKeyLowCfg *args)
     return one != NULL;
 }
 
-// bounds, on the thread of the owner of the texts
+// bounds, as a job of the store
 static void bounds_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
@@ -3788,7 +3786,7 @@ static void bounds_owned(void *context)
 int cli_document_bounds(const CliDocumentKeyLowCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
-    cli_serial_run(cli_document_owner(), bounds_owned, &call);
+    cli_document_run(bounds_owned, &call);
     // Explicit cast narrows the answer to the type that the section gave, which it holds
     return (int)call.answer;
 }

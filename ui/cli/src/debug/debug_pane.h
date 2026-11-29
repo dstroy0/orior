@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane.h: the Debug pane as the window reads it (debug_pane.c, debug_pane_rows.c, debug_pane_bar.c). One sink
-// takes every session's events on the adapter's thread. It stores them under a lock and wakes the view's thread, whose
-// step reads them.
+// takes every session's events on the adapter's thread. It pushes them on a ticket ring and wakes the view's thread,
+// whose step pops them in order.
 //
 // A stop reads the stopped thread's frames, with the first chosen. Then it reads the chosen frame's scopes, the
 // variables of each open scope and variable, and each watch's value. Output runs into the console's lines. A continue,
@@ -175,7 +175,7 @@ EMBED_TABLE_STORAGE CliDebugPaneRequestsNs cli_debug_pane_requests EMBED_UNUSED 
 // `requests` is the table that the pane's requests go through. Every view is empty, and the status line is the opening
 // sentence
 void cli_debug_pane_begin(const CliDebugPaneViewCfg *args);
-// the sink that every session started for the pane gets. It stores each event under the lock, from the adapter's thread
+// the sink that every session started for the pane gets. It pushes each event on the ring, from the adapter's thread
 CliDebugSink cli_debug_pane_sink(const CliDebugPaneViewCfg *args);
 // the events stored since the last step, read at `now_ms` for the tree at `root`, with their requests sent then. 1
 // where a row, the bar or the status line changed

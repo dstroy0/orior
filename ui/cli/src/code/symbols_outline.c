@@ -175,15 +175,15 @@ static void outline_text_read(const CliEachTextLengthCfg *args)
 
 int cli_outline_read(const CliOutlineCfg *args)
 {
-    const CliStoredText *const stored =
-        (args->key != NULL) ? EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key) : NULL;
-    if ((stored == NULL) || (args->path == NULL))
+    CliDocumentMarks marks;
+    const int stored = (args->key != NULL) && cli_document_marks(args->key, &marks);
+    if (!stored || (args->path == NULL))
     {
         outline_released();
         return 0;
     }
     // the kept outline is of this text at this serial: it stays
-    if ((s_outline_key[0] != '\0') && (stored->serial == s_outline_serial) &&
+    if ((s_outline_key[0] != '\0') && (marks.serial == s_outline_serial) &&
         cellul.eq(&(CatenaFinitaCfg){.src = s_outline_key, .other = args->key, .cap = sizeof(s_outline_key)}))
     {
         return 0;
@@ -210,7 +210,7 @@ int cli_outline_read(const CliOutlineCfg *args)
         VerbaLinea key = {s_outline_key, sizeof(s_outline_key), 0ULL};
         mmgr_line_put(&key, args->key);
         (void)mmgr_line_finish(&key);
-        s_outline_serial = stored->serial;
+        s_outline_serial = marks.serial;
     }
     g_platform_guard->persistent_buf_release(s_outline, g_cli_code_owner);
     s_outline = NULL;

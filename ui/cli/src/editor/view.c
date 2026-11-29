@@ -857,12 +857,12 @@ int cli_view_open(const CliViewCfg *args)
 {
     const char *key = args->key;
     const char *path = args->path;
-    const CliStoredText *const stored = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = key);
-    const int paged = (stored != NULL) && stored->paged;
-    if (stored == NULL)
+    CliDocumentMarks marks;
+    if (!cli_document_marks(key, &marks))
     {
         return 0;
     }
+    const int paged = marks.paged;
     // the table taken once at its max as the first view opens, each record zero
     if (s_views == NULL)
     {
@@ -1498,34 +1498,22 @@ EMBED_INLINE void view_line_read(const ViewCtx *args)
         g_platform_guard->persistent_buf_release(cell, g_cli_views_owner);
         return;
     }
-    const CliStoredText *const one =
-        EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->view->key);
+    // The line's count first, then its units, each read as a job of the store. A line that changed between the two
+    // reads gives no more units than the first count made room for
     unsigned long long length = 0ULL;
-    if ((one != NULL) && (line < one->lines.lines))
-    {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = one->lines.lengths, .offset = line * sizeof(length), .dst = &length, .bytes = sizeof(length)});
-    }
-    if ((one != NULL) && (line < one->lines.lines) &&
-        EMBED_CALL(view_units_capacity, ViewCtx, .view = args->view, .units_u64 = length))
+    const int there = EMBED_CALL(cli_document_line_units, CliDocumentLineUnitsCfg, .key = args->view->key,
+                                 .line = line, .count = &length, .dst = NULL, .capacity = 0ULL, .from = 0ULL) != 0ULL;
+    if (there && EMBED_CALL(view_units_capacity, ViewCtx, .view = args->view, .units_u64 = length))
     {
         unsigned short *const units =
             g_platform_guard->temporary_buf_alloc((length + 1ULL) * sizeof(*units), g_cli_views_owner);
         if (units != NULL)
         {
-            {
-                unsigned long long line_start = 0ULL;
-                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = (&one->lines)->starts,
-                                                                             .offset = line * sizeof(line_start),
-                                                                             .dst = &line_start,
-                                                                             .bytes = sizeof(line_start)});
-                (void)g_platform_guard->movable_buf_read(
-                    &(CarcerMovableCfg){.cell = (&one->lines)->units,
-                                        .offset = line_start * sizeof(unsigned short),
-                                        .dst = units,
-                                        .bytes = length * sizeof(unsigned short)});
-            }
-            EMBED_CALL(view_units_store, ViewCtx, .view = args->view, .units_read = units, .count = length);
+            unsigned long long count = 0ULL;
+            (void)EMBED_CALL(cli_document_line_units, CliDocumentLineUnitsCfg, .key = args->view->key, .line = line,
+                             .count = &count, .dst = units, .capacity = length, .from = 0ULL);
+            EMBED_CALL(view_units_store, ViewCtx, .view = args->view, .units_read = units,
+                       .count = (count < length) ? count : length);
             g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
         }
     }
@@ -5231,7 +5219,8 @@ EMBED_INLINE void view_line_place(const CliStoredText *one, unsigned long long l
 // This function puts the selection on the system's clipboard. Where no selection is, it puts the cursor's line and
 // its line end. The clipboard reads each line's span from the text's cell, and puts its own line end between lines. It
 // writes the span it put into `from_pointer` and `to_pointer`. It gives 1, or 0 where the clipboard took nothing.
-EMBED_INLINE int view_copied(const ViewCtx *args)
+// The read runs as a job of the store
+EMBED_INLINE int view_copied_read(const ViewCtx *args)
 {
     const CliView *const view = args->view;
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = view->key);
@@ -5284,6 +5273,28 @@ EMBED_INLINE int view_copied(const ViewCtx *args)
     *args->from_pointer = from;
     *args->to_pointer = to;
     return cli_clipboard_units_put(&(CliClipboardUnitsCtx){.count = 0ULL});
+}
+
+// One read of the view that reads a stored text's record, given to the store as a job: its parameters and its answer
+typedef struct
+{
+    const ViewCtx *args;
+    int answer;
+} ViewStoreCall;
+
+// the copy, as a job of the store
+static void view_copied_job(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    ViewStoreCall *const call = (ViewStoreCall *)context;
+    call->answer = view_copied_read(call->args);
+}
+
+EMBED_INLINE int view_copied(const ViewCtx *args)
+{
+    ViewStoreCall call = {args, 0};
+    cli_document_run(view_copied_job, &call);
+    return call.answer;
 }
 
 // This function puts the clipboard's text in place of the selection, or at the cursor where no selection is. The
@@ -5924,9 +5935,10 @@ static void view_pair_answers_taken(void)
 EMBED_INLINE int view_pair_retained(const ViewCtx *args)
 {
     CliView *const view = args->view;
-    const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = view->key);
-    const unsigned long long serial = (one != NULL) ? one->serial : 0ULL;
-    const unsigned int states = (one != NULL) ? one->state_count : 0u;
+    CliDocumentMarks marks;
+    (void)cli_document_marks(view->key, &marks);
+    const unsigned long long serial = marks.serial;
+    const unsigned int states = marks.states;
     const int same = view->pair_known && (view->pair_serial == serial) && (view->pair_states == states) &&
                      (view->pair_cursor.line == view->cursor.line) && (view->pair_cursor.col == view->cursor.col);
     if (!same)
@@ -6049,8 +6061,9 @@ EMBED_INLINE void view_frame_paged(const ViewCtx *args)
     }
 }
 
-// the rows' texts of a text the store holds put in the frame after the bytes `out` holds, each cut at `width` units
-EMBED_INLINE void view_frame_stored(const ViewCtx *args)
+// The rows' texts of a text the store holds put in the frame after the bytes `out` holds, each cut at `width` units.
+// The read runs as a job of the store
+EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
 {
     const CliViewRows *const displayed = args->displayed;
     CliViewFrame *const frame = args->frame;
@@ -6093,6 +6106,20 @@ EMBED_INLINE void view_frame_stored(const ViewCtx *args)
             g_platform_guard->persistent_buf_release(copied, g_cli_views_owner);
         }
     }
+}
+
+// the rows' text, as a job of the store
+static void view_frame_stored_job(void *context)
+{
+    // Explicit cast reads the context as the call that the caller gave
+    ViewStoreCall *const call = (ViewStoreCall *)context;
+    view_frame_stored_read(call->args);
+}
+
+EMBED_INLINE void view_frame_stored(const ViewCtx *args)
+{
+    ViewStoreCall call = {args, 0};
+    cli_document_run(view_frame_stored_job, &call);
 }
 
 // The folds that open on the frame's rows put in it, each with whether the view has it closed. Where it shows the line
@@ -6353,9 +6380,9 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     const unsigned int stickies =
         EMBED_CALL(view_stickies, ViewCtx, .view = view, .displayed = &displayed, .sticky = sticky);
     // the text's colors serial, read before the rows' runs are, as the pair reads the text's serial
-    const CliStoredText *const colored =
-        EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = view->key);
-    const unsigned int colors_serial = (colored != NULL) ? EMBED_ATOMIC_LOAD(&colored->colors_serial) : 0u;
+    CliDocumentMarks marks;
+    (void)cli_document_marks(view->key, &marks);
+    const unsigned int colors_serial = marks.colors;
     // the folds that open on the rows
     CliViewFoldsSeen folds = {&displayed, seen, 0ULL};
     (void)EMBED_CALL(cli_document_context.folds_each, CliDocumentContextCfg, .key = view->key,

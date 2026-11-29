@@ -4,7 +4,6 @@
 // call has its entry in a table. An entry can need a right. Then the path or the host of its first argument must be in
 // the right's list of plugin.json, and the reader must allow the right. A call of a right that the reader did not
 // answer waits. The window asks the reader, and the answer goes back to the host when the reader answers
-#include "../command_line/serial.h"
 #include "../command_line/pool.h"
 #include "../editor/files.h"
 #include "../servers/lsp.h"
@@ -27,11 +26,21 @@
 // the bytes of the copy that a read of the keychain reads one secret into, its 0 with them
 #define CLI_SCRIPTS_SECRET_MAX 4096u
 
-// One call that waits on the reader: whether it holds its place, its plugin, and the right that it needs. Then the
-// server that waits on its answer, the request's id as JSON, and its params in a cell of the call's own
+// The states of a place of the calls that wait. A call that fills a place holds it in `CLI_SCRIPTS_HELD_FILLING`. A
+// place that waits on the reader is in `CLI_SCRIPTS_HELD_WAITING`. The window's thread holds a place that it copies
+// out in `CLI_SCRIPTS_HELD_TAKING`
+#define CLI_SCRIPTS_HELD_FREE 0u
+#define CLI_SCRIPTS_HELD_FILLING 1u
+#define CLI_SCRIPTS_HELD_WAITING 2u
+#define CLI_SCRIPTS_HELD_TAKING 3u
+
+// One call that waits on the reader: the state of its place, its plugin, and the right that it needs. Then the
+// server that waits on its answer, the request's id as JSON, and its params in a cell of the call's own. One
+// compare-and-swap or one store moves the state. Only the thread that moved it into `CLI_SCRIPTS_HELD_FILLING` or
+// `CLI_SCRIPTS_HELD_TAKING` reads or writes the rest of the place
 typedef struct
 {
-    int used;
+    embed_atomic_u32 state;
     char id[CLI_NAME_MAX_LEN];
     unsigned int right;
     CliLsp *lsp;
@@ -40,12 +49,11 @@ typedef struct
     unsigned long long size;
 } ScriptsHeld;
 
-// The tree; the calls that wait; and the question that shows now, its plugin and its right. The calls that wait and
-// the question are the state of one owner (serial.h), and each read or write of them runs on its thread
+// The tree; the calls that wait; and the question that shows now, its plugin and its right. The window's thread alone
+// reads and writes the question
 static char s_root[CLI_PATH_MAX_LEN];
 static int s_rooted;
 static ScriptsHeld s_held[CLI_SCRIPTS_HELD];
-static CliSerial s_held_owner = CLI_SERIAL_INIT(s_held_owner);
 static int s_asking;
 static char s_asking_id[CLI_NAME_MAX_LEN];
 static unsigned int s_asking_right;
@@ -493,39 +501,35 @@ static const ScriptsCallEntry s_calls[] = {
     {"process.kill", CLI_SCRIPTS_NO_RIGHT, calls_process_kill, 0, 0},
 };
 
-// one call to keep, given to the owner: the call, its right, its request and its params, and the place it took
-typedef struct
+// The call put in the first free place of the calls that wait. One compare-and-swap from free takes the place, and the
+// store of `CLI_SCRIPTS_HELD_WAITING` publishes it once its record is whole. The place it took, or CLI_SCRIPTS_HELD where none is free
+static unsigned int calls_held_added(const ScriptsCallsCtx *args, unsigned int right, const char *request,
+                                     char *params)
 {
-    const ScriptsCallsCtx *args;
-    unsigned int right;
-    const char *request;
-    char *params;
-    unsigned int at;
-} ScriptsHeldAdd;
-
-// the call put in the first free place of the calls that wait, on the thread of the owner
-static void calls_held_added_owned(void *context)
-{
-    // Explicit cast reads the context as the call that the caller gave
-    ScriptsHeldAdd *const add = (ScriptsHeldAdd *)context;
     unsigned int at = 0u;
-    while ((at < CLI_SCRIPTS_HELD) && s_held[at].used)
+    for (;;)
     {
+        if (at == CLI_SCRIPTS_HELD)
+        {
+            return at;
+        }
+        embed_u32 free_state = CLI_SCRIPTS_HELD_FREE;
+        if (EMBED_ATOMIC_CAS_32(&s_held[at].state, &free_state, CLI_SCRIPTS_HELD_FILLING))
+        {
+            break;
+        }
         at += 1u;
     }
-    if (at < CLI_SCRIPTS_HELD)
-    {
-        s_held[at].used = 1;
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_held[at].id, .src = add->args->id, .cap = CLI_NAME_MAX_LEN});
-        s_held[at].right = add->right;
-        s_held[at].lsp = add->args->lsp;
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = s_held[at].request, .src = add->request, .cap = sizeof(s_held[at].request)});
-        s_held[at].params = add->params;
-        s_held[at].size = add->args->size;
-        EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = add->args->lsp);
-    }
-    add->at = at;
+    ScriptsHeld *const held = &s_held[at];
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = held->id, .src = args->id, .cap = CLI_NAME_MAX_LEN});
+    held->right = right;
+    held->lsp = args->lsp;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = held->request, .src = request, .cap = sizeof(held->request)});
+    held->params = params;
+    held->size = args->size;
+    EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = args->lsp);
+    EMBED_ATOMIC_STORE(&held->state, CLI_SCRIPTS_HELD_WAITING);
+    return at;
 }
 
 // the call kept until the reader answers the right `right`: its params copied, the server kept, and the request left
@@ -546,9 +550,7 @@ EMBED_INLINE int calls_held(const ScriptsCallsCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = params, .src = args->params, .bytes = (embed_word)args->size});
     params[args->size] = '\0';
-    ScriptsHeldAdd add = {args, right, request, params, CLI_SCRIPTS_HELD};
-    cli_serial_run(&s_held_owner, calls_held_added_owned, &add);
-    if (add.at == CLI_SCRIPTS_HELD)
+    if (calls_held_added(args, right, request, params) == CLI_SCRIPTS_HELD)
     {
         g_platform_guard->persistent_buf_release(params, g_cli_scripts_owner);
         return 0;
@@ -735,58 +737,53 @@ void cli_scripts_set_tree(const CliScriptsTreeCfg *args)
         (cellul.copy(&(CatenaFinitaCfg){.dst = s_root, .src = args->root, .cap = CLI_PATH_MAX_LEN}) < CLI_PATH_MAX_LEN);
 }
 
-// the question of the first call that waits shown, where none shows, on the thread of the owner: 1 into the context
-// where it shows
-static void calls_question_picked_owned(void *context)
+// The question of the first call that waits shown, where none shows, on the window's thread. 1 where it shows now, 0
+// where one showed before or no call waits. The place moves to `CLI_SCRIPTS_HELD_TAKING` while the call reads its
+// plugin and right, and then back to `CLI_SCRIPTS_HELD_WAITING`
+static int calls_question_picked(void)
 {
-    // Explicit cast reads the context as the answer of the caller
-    int *const asked = (int *)context;
-    unsigned int at = 0u;
-    while (!s_asking && (at < CLI_SCRIPTS_HELD) && !s_held[at].used)
+    if (s_asking)
     {
-        at += 1u;
+        return 0;
     }
-    *asked = !s_asking && (at < CLI_SCRIPTS_HELD);
-    if (*asked)
+    for (unsigned int at = 0u; !s_asking && (at < CLI_SCRIPTS_HELD); at += 1u)
     {
-        s_asking = 1;
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_asking_id, .src = s_held[at].id, .cap = CLI_NAME_MAX_LEN});
-        s_asking_right = s_held[at].right;
+        embed_u32 waiting = CLI_SCRIPTS_HELD_WAITING;
+        if (EMBED_ATOMIC_CAS_32(&s_held[at].state, &waiting, CLI_SCRIPTS_HELD_TAKING))
+        {
+            s_asking = 1;
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_asking_id, .src = s_held[at].id, .cap = CLI_NAME_MAX_LEN});
+            s_asking_right = s_held[at].right;
+            EMBED_ATOMIC_STORE(&s_held[at].state, CLI_SCRIPTS_HELD_WAITING);
+        }
     }
+    return s_asking;
 }
 
-// one place of the calls that wait, given to the owner: the place, and the call taken out where the answer settles it
-typedef struct
+// The call at the place `at` taken out where it waits for the right of the question, on the window's thread: 1 with it
+// in `held_out`. One compare-and-swap from `CLI_SCRIPTS_HELD_WAITING` takes the place. A store of free gives it back
+// after the copy of the call. A call for another right goes back to `CLI_SCRIPTS_HELD_WAITING`
+static int calls_held_taken(unsigned int at, ScriptsHeld *held_out)
 {
-    unsigned int at;
-    int ours;
-    ScriptsHeld held;
-} ScriptsHeldTake;
-
-// the call at the place taken out where it waits for the right of the question, on the thread of the owner
-static void calls_held_taken_owned(void *context)
-{
-    // Explicit cast reads the context as the place that the caller gave
-    ScriptsHeldTake *const take = (ScriptsHeldTake *)context;
-    const unsigned int at = take->at;
-    take->ours = s_held[at].used && (s_held[at].right == s_asking_right) &&
-                 cellul.eq(&(CatenaFinitaCfg){.src = s_held[at].id, .other = s_asking_id, .cap = CLI_NAME_MAX_LEN});
-    take->held = take->ours ? s_held[at] : (ScriptsHeld){0};
-    s_held[at].used = take->ours ? 0 : s_held[at].used;
-}
-
-// the question ended, on the thread of the owner, and the next call that waits may show
-static void calls_question_ended_owned(void *context)
-{
-    (void)context;
-    s_asking = 0;
+    embed_u32 waiting = CLI_SCRIPTS_HELD_WAITING;
+    if (!EMBED_ATOMIC_CAS_32(&s_held[at].state, &waiting, CLI_SCRIPTS_HELD_TAKING))
+    {
+        return 0;
+    }
+    const int ours =
+        (s_held[at].right == s_asking_right) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = s_held[at].id, .other = s_asking_id, .cap = CLI_NAME_MAX_LEN});
+    if (ours)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = held_out, .src = &s_held[at], .bytes = sizeof(*held_out)});
+    }
+    EMBED_ATOMIC_STORE(&s_held[at].state, ours ? CLI_SCRIPTS_HELD_FREE : CLI_SCRIPTS_HELD_WAITING);
+    return ours;
 }
 
 int cli_scripts_question(const CliScriptsQuestionCfg *args)
 {
-    int asked = 0;
-    cli_serial_run(&s_held_owner, calls_question_picked_owned, &asked);
-    if (!asked)
+    if (!calls_question_picked())
     {
         return 0;
     }
@@ -823,10 +820,8 @@ void cli_scripts_question_answered(const CliScriptsQuestionCfg *args)
     unsigned int at = 0u;
     while (at < CLI_SCRIPTS_HELD)
     {
-        ScriptsHeldTake take = {at, 0, {0}};
-        cli_serial_run(&s_held_owner, calls_held_taken_owned, &take);
-        const ScriptsHeld held = take.held;
-        if (take.ours)
+        ScriptsHeld held;
+        if (calls_held_taken(at, &held))
         {
             VerbaLinea answer = mmgr_line_over(answer_text, (answer_text != NULL) ? CLI_LSP_ANSWERED : 0ULL);
             (void)EMBED_CALL(calls_read_run, ScriptsCallsCtx, .id = held.id, .lsp = held.lsp, .params = held.params,
@@ -841,5 +836,6 @@ void cli_scripts_question_answered(const CliScriptsQuestionCfg *args)
         at += 1u;
     }
     g_platform_guard->persistent_buf_release(answer_text, g_cli_scripts_owner);
-    cli_serial_run(&s_held_owner, calls_question_ended_owned, NULL);
+    // the question ends, and the next call that waits may show
+    s_asking = 0;
 }

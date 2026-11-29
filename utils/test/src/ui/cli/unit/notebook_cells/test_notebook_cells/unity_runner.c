@@ -87,11 +87,11 @@ int main(void)
   run_test(test_a_message_whose_run_is_not_yet_bound_is_until_it_is, "test_a_message_whose_run_is_not_yet_bound_is_until_it_is", 186);
   run_test(test_each_message_reaches_the_model_its_context_is, "test_each_message_reaches_the_model_its_context_is", 200);
   run_test(test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared, "test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared", 216);
-  run_test(test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes, "test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes", 248);
-  run_test(test_the_sentences_the_rows_show, "test_the_sentences_the_rows_show", 284);
-  run_test(test_the_save_writes_the_notebook_and_clears_the_changed_mark, "test_the_save_writes_the_notebook_and_clears_the_changed_mark", 342);
-  run_test(test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells, "test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells", 374);
-  run_test(test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row, "test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row", 397);
+  run_test(test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes, "test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes", 246);
+  run_test(test_the_sentences_the_rows_show, "test_the_sentences_the_rows_show", 282);
+  run_test(test_the_save_writes_the_notebook_and_clears_the_changed_mark, "test_the_save_writes_the_notebook_and_clears_the_changed_mark", 340);
+  run_test(test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells, "test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells", 372);
+  run_test(test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row, "test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row", 395);
 
   return UNITY_END();
 }

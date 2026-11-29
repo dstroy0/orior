@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "ui/cli/src/print/ipp.h"
 #include "ui/cli/src/text/text.h"
 
@@ -85,21 +86,21 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("utils/test/src/ui/cli/unit/ipp/test_ipp/test_ipp.c");
-  run_test(test_a_message_begins_with_its_version_code_and_id, "test_a_message_begins_with_its_version_code_and_id", 165);
-  run_test(test_a_message_reads_its_code_id_and_counts_back, "test_a_message_reads_its_code_id_and_counts_back", 173);
-  run_test(test_a_message_reads_its_groups_back, "test_a_message_reads_its_groups_back", 183);
-  run_test(test_a_message_reads_its_attributes_back, "test_a_message_reads_its_attributes_back", 193);
-  run_test(test_a_message_reads_its_values_back, "test_a_message_reads_its_values_back", 206);
-  run_test(test_a_messages_document_follows_it, "test_a_messages_document_follows_it", 225);
-  run_test(test_a_messages_memory_is_released_once_it_is_done, "test_a_messages_memory_is_released_once_it_is_done", 231);
-  run_test(test_an_address_with_no_port_uses_ipps, "test_an_address_with_no_port_uses_ipps", 244);
-  run_test(test_an_address_releases_its_port, "test_an_address_releases_its_port", 249);
-  run_test(test_an_ipv6_host_is_read_from_its_brackets, "test_an_ipv6_host_is_read_from_its_brackets", 254);
-  run_test(test_an_encrypted_address_is_refused, "test_an_encrypted_address_is_refused", 259);
-  run_test(test_a_job_is_accepted_and_its_state_reported, "test_a_job_is_accepted_and_its_state_reported", 269);
-  run_test(test_a_canceled_job_ended, "test_a_canceled_job_ended", 285);
-  run_test(test_a_group_is_found_by_its_tag_a_number_is_read_first_and_a_truth_is_put, "test_a_group_is_found_by_its_tag_a_number_is_read_first_and_a_truth_is_put", 300);
-  run_test(test_a_format_the_printer_does_not_accept_is_refused, "test_a_format_the_printer_does_not_accept_is_refused", 322);
+  run_test(test_a_message_begins_with_its_version_code_and_id, "test_a_message_begins_with_its_version_code_and_id", 186);
+  run_test(test_a_message_reads_its_code_id_and_counts_back, "test_a_message_reads_its_code_id_and_counts_back", 194);
+  run_test(test_a_message_reads_its_groups_back, "test_a_message_reads_its_groups_back", 204);
+  run_test(test_a_message_reads_its_attributes_back, "test_a_message_reads_its_attributes_back", 214);
+  run_test(test_a_message_reads_its_values_back, "test_a_message_reads_its_values_back", 227);
+  run_test(test_a_messages_document_follows_it, "test_a_messages_document_follows_it", 246);
+  run_test(test_a_messages_memory_is_released_once_it_is_done, "test_a_messages_memory_is_released_once_it_is_done", 252);
+  run_test(test_an_address_with_no_port_uses_ipps, "test_an_address_with_no_port_uses_ipps", 265);
+  run_test(test_an_address_releases_its_port, "test_an_address_releases_its_port", 270);
+  run_test(test_an_ipv6_host_is_read_from_its_brackets, "test_an_ipv6_host_is_read_from_its_brackets", 275);
+  run_test(test_an_encrypted_address_is_refused, "test_an_encrypted_address_is_refused", 280);
+  run_test(test_a_job_is_accepted_and_its_state_reported, "test_a_job_is_accepted_and_its_state_reported", 291);
+  run_test(test_a_canceled_job_ended, "test_a_canceled_job_ended", 310);
+  run_test(test_a_group_is_found_by_its_tag_a_number_is_read_first_and_a_truth_is_put, "test_a_group_is_found_by_its_tag_a_number_is_read_first_and_a_truth_is_put", 328);
+  run_test(test_a_format_the_printer_does_not_accept_is_refused, "test_a_format_the_printer_does_not_accept_is_refused", 356);
 
   return UNITY_END();
 }

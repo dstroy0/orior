@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // overseer.c: the overseer's records in one movable cell, and the states that the events give. Also the tick that reads
 // each process and holds each record to its limits (overseer.h)
-#include "../command_line/serial.h"
 #include "overseer.h"
 #include "../command_line/command_line.h"
 #include "../text/json_tree.h"
@@ -41,94 +40,147 @@ typedef struct
     VerbaLinea *line;
 } OverseerCtx;
 
-// The cell of the records, their count and the count the cell holds, and whether a state changed since the last tick.
-// They are the state of one owner (serial.h), whose thread runs each read and write of them. The time of the next tick is the
-// main thread's own
-static const CarcerMovableEntry *s_records;
-static unsigned int s_count;
-static unsigned int s_capacity;
-static int s_changed;
-static CliSerial s_records_owner = CLI_SERIAL_INIT(s_records_owner);
+// The token of the records' cell, a movable cell of their count and then the records, and 0 where there is none. The atomic word holds
+// the integer of the token's address. A reader reads the cell inside a pass of these turnstiles, and no call writes a
+// cell after its swap. Then whether a state changed since the last tick. The time of the next tick is the main
+// thread's own
+static embed_atomic_word s_records;
+static EmbedTurnstiles s_records_turnstiles;
+static embed_atomic_u32 s_changed;
 static unsigned long long s_next_tick_ms;
 
-// the record at `at` read into `record`, on the owner
-EMBED_INLINE void overseer_read(const OverseerCtx *args)
+// the records' cell as the word holds it now, NULL where there is none. The caller is in a pass
+static const CarcerMovableEntry *overseer_cell(void)
 {
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_records,
-                            .offset = (unsigned long long)args->at * sizeof(OverseerRecord),
-                            .dst = args->record,
-                            .bytes = sizeof(OverseerRecord)});
+    // the atomic word holds the integer of the token's address
+    return (const CarcerMovableEntry *)(embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                              .word = &s_records);
 }
 
-// the record `record` written at `at`, on the owner
-EMBED_INLINE void overseer_write(const OverseerCtx *args)
-{
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_records,
-                            .offset = (unsigned long long)args->at * sizeof(OverseerRecord),
-                            .src = args->record,
-                            .bytes = sizeof(OverseerRecord)});
-}
+// the bytes of the count at the head of the records' cell, before the records
+#define OVERSEER_HEAD sizeof(unsigned long long)
 
-// the place of the record `name`, on the owner, or the count where no record has that name
-EMBED_INLINE unsigned int overseer_find(const OverseerCtx *args)
+// the count of the records of the cell `cell`, read off its head, 0 for none
+static unsigned int overseer_count(const CarcerMovableEntry *cell)
 {
-    const unsigned long long bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN}) + 1ULL;
-    for (unsigned int at = 0u; at < s_count; at += 1u)
+    unsigned long long count = 0ULL;
+    if (cell != NULL)
     {
-        if (g_platform_guard->movable_buf_compare(
-                &(CarcerMovableCfg){.cell = s_records,
-                                    .offset = (unsigned long long)at * sizeof(OverseerRecord),
-                                    .src = args->name,
-                                    .bytes = bytes}) == 0)
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &count, .bytes = sizeof(count)});
+    }
+    // the count is far below what an unsigned int counts, as each record is a process that runs
+    return (unsigned int)count;
+}
+
+// The records copied out of the cell inside a pass, into a temporary cell of their count and `room` more, with their
+// count into `count_out`. The cell, or NULL where it holds no record and `room` is 0, or where the cells cannot meet it.
+// The caller gives the copy back
+static OverseerRecord *overseer_copied(const CarcerMovableEntry *cell, unsigned int room, unsigned int *count_out)
+{
+    const unsigned int count = overseer_count(cell);
+    *count_out = 0u;
+    if ((count + room) == 0u)
+    {
+        return NULL;
+    }
+    // Explicit cast reads the temporary cell as the records that the copy holds
+    OverseerRecord *const records = (OverseerRecord *)g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)(count + room) * sizeof(OverseerRecord), g_cli_overseer_owner);
+    if ((records != NULL) && (count != 0u))
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = cell,
+                                                                     .offset = OVERSEER_HEAD,
+                                                                     .dst = records,
+                                                                     .bytes = (unsigned long long)count *
+                                                                              sizeof(OverseerRecord)});
+    }
+    *count_out = (records != NULL) ? count : 0u;
+    return records;
+}
+
+// the place of the record `name` among `count` records, or `count` where no record has that name
+static unsigned int overseer_find(const OverseerRecord *records, unsigned int count, const char *name)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = records[at].name, .other = name, .cap = CLI_NAME_MAX_LEN}))
         {
             return at;
         }
     }
-    return s_count;
+    return count;
 }
 
-// room for one more record, on the owner: 1, or 0 where the pool refuses the larger cell
-EMBED_INLINE int overseer_room(void)
+// One change of the records: the call that makes it on a copy of `count` records with room for one more, and what it
+// reads. The call answers 1 where the records changed, and sets `state_changed` where a state moved
+typedef struct OverseerChange OverseerChange;
+struct OverseerChange
 {
-    if (s_count < s_capacity)
-    {
-        return 1;
-    }
-    const unsigned int capacity = s_capacity + OVERSEER_GROWTH;
-    const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
-        (unsigned long long)capacity * sizeof(OverseerRecord), g_cli_overseer_owner);
-    if (grown == NULL)
-    {
-        return 0;
-    }
-    for (unsigned int at = 0u; at < s_count; at += 1u)
-    {
-        OverseerRecord record;
-        EMBED_CALL(overseer_read, OverseerCtx, .at = at, .record = &record);
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = grown, .offset = (unsigned long long)at * sizeof(record), .src = &record, .bytes = sizeof(record)});
-    }
-    if (s_records != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(s_records, g_cli_overseer_owner);
-    }
-    s_records = grown;
-    s_capacity = capacity;
-    return 1;
-}
-
-// One read or write of the records, given to the owner: the call, the place that it names, a record, and what the
-// read found
-typedef struct
-{
+    int (*change)(OverseerChange *change, OverseerRecord *records, unsigned int *count);
     const CliOverseerCfg *args;
-    unsigned int at;
-    int found;
-    unsigned int value;
-    OverseerRecord record;
-} OverseerOwn;
+    const OverseerRecord *record;
+    int state_changed;
+};
+
+// The change made and put in place of the records. One pass holds the read of the cell, the copy and the
+// compare-and-swap of the word. Thus no write's drain gives the cell back while the swap compares against it. A swap
+// that lands drains the passes before it, then gives back the old cell. A swap that fails reads the new cell again. A
+// change that the cells cannot meet changes nothing
+static void overseer_changed(OverseerChange *change)
+{
+    for (;;)
+    {
+        // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+        const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_records_turnstiles,
+                                              (embed_atomic_uptr_value)(embed_word)&change);
+        const CarcerMovableEntry *const old = overseer_cell();
+        unsigned int count = 0u;
+        OverseerRecord *const records = overseer_copied(old, 1u, &count);
+        change->state_changed = 0;
+        const int changed = (records != NULL) && change->change(change, records, &count);
+        const unsigned long long counted = count;
+        const CarcerMovableEntry *const cell =
+            (changed && (count != 0u))
+                ? g_platform_guard->movable_buf_alloc(OVERSEER_HEAD + (counted * sizeof(OverseerRecord)),
+                                                      g_cli_overseer_owner)
+                : NULL;
+        const int made =
+            changed && ((count == 0u) ||
+                        ((cell != NULL) &&
+                         g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                             .cell = cell, .offset = 0ULL, .src = &counted, .bytes = sizeof(counted)}) &&
+                         g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                             .cell = cell, .offset = OVERSEER_HEAD, .src = records,
+                             .bytes = counted * sizeof(OverseerRecord)})));
+        // the atomic word holds the integer of the token's address
+        embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)old;
+        const int swapped = made && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg,
+                                               .word = &s_records, .expected = &expected,
+                                               .value = (embed_atomic_word_value)(embed_word)cell);
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_records_turnstiles, place);
+        g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+        if (!swapped)
+        {
+            (void)g_platform_guard->movable_buf_release(cell, g_cli_overseer_owner);
+        }
+        if (!made)
+        {
+            return;
+        }
+        if (swapped)
+        {
+            // the passes that began before the swap end before the old cell goes back
+            EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_records_turnstiles);
+            (void)g_platform_guard->movable_buf_release(old, g_cli_overseer_owner);
+            if (change->state_changed)
+            {
+                EMBED_ATOMIC_STORE(&s_changed, 1u);
+            }
+            return;
+        }
+    }
+}
 
 // the state that the event `event` gives a record in the state `state`; ASKED and ANSWERED leave it as it is
 EMBED_INLINE unsigned int overseer_state_after(unsigned int state, unsigned int event)
@@ -142,57 +194,47 @@ EMBED_INLINE unsigned int overseer_state_after(unsigned int state, unsigned int 
     return keeps ? state : s_states[event];
 }
 
-// the event of the call written into its record, on the thread of the owner
-static void overseer_report_owned(void *context)
+// the event of the call written into its record, on a copy of the records
+static int overseer_reported(OverseerChange *change, OverseerRecord *records, unsigned int *count)
 {
-    // Explicit cast reads the context as the report that the caller gave
-    const CliOverseerCfg *const args = (const CliOverseerCfg *)context;
-    unsigned int at = EMBED_CALL(overseer_find, OverseerCtx, .name = args->name);
+    const CliOverseerCfg *const args = change->args;
+    const unsigned int at = overseer_find(records, *count, args->name);
     if (args->event == CLI_OVERSEER_STOPPED)
     {
-        if (at < s_count)
+        if (at == *count)
         {
-            // the last record takes the place of the removed one
-            OverseerRecord last;
-            EMBED_CALL(overseer_read, OverseerCtx, .at = s_count - 1u, .record = &last);
-            EMBED_CALL(overseer_write, OverseerCtx, .at = at, .record = &last);
-            s_count -= 1u;
-            s_changed = 1;
+            return 0;
         }
-        return;
+        // the last record takes the place of the removed one
+        records[at] = records[*count - 1u];
+        *count -= 1u;
+        change->state_changed = 1;
+        return 1;
     }
-    OverseerRecord record;
-    if (at == s_count)
+    OverseerRecord *const record = &records[at];
+    if (at == *count)
     {
-        if (!overseer_room())
-        {
-            return;
-        }
-        memor.set(&(MemoriaCfg){.dst = &record, .val = 0, .bytes = sizeof(record)});
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = record.name, .src = args->name, .cap = sizeof(record.name)});
-        record.role = args->role;
-        s_count += 1u;
+        memor.set(&(MemoriaCfg){.dst = record, .val = 0, .bytes = sizeof(*record)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = record->name, .src = args->name, .cap = sizeof(record->name)});
+        record->role = args->role;
+        *count += 1u;
     }
-    else
-    {
-        EMBED_CALL(overseer_read, OverseerCtx, .at = at, .record = &record);
-    }
-    const unsigned int state = overseer_state_after(record.state, args->event);
-    s_changed = s_changed || (state != record.state);
-    record.state = state;
+    const unsigned int state = overseer_state_after(record->state, args->event);
+    change->state_changed = state != record->state;
+    record->state = state;
     if (args->event == CLI_OVERSEER_SPAWNED)
     {
-        record.pid = args->pid;
-        record.read_ms = 0ULL;
-        record.cpu_over = 0u;
+        record->pid = args->pid;
+        record->read_ms = 0ULL;
+        record->cpu_over = 0u;
     }
-    record.pid = ((args->event == CLI_OVERSEER_ENDED) || (args->event == CLI_OVERSEER_FAILED) ||
-                  (args->event == CLI_OVERSEER_LINK_LOST))
-                     ? 0ULL
-                     : record.pid;
-    record.asked_ms = (args->event == CLI_OVERSEER_ASKED) ? cli_clock_milliseconds() : record.asked_ms;
-    record.asked_ms = (args->event == CLI_OVERSEER_ANSWERED) ? 0ULL : record.asked_ms;
-    EMBED_CALL(overseer_write, OverseerCtx, .at = at, .record = &record);
+    record->pid = ((args->event == CLI_OVERSEER_ENDED) || (args->event == CLI_OVERSEER_FAILED) ||
+                   (args->event == CLI_OVERSEER_LINK_LOST))
+                      ? 0ULL
+                      : record->pid;
+    record->asked_ms = (args->event == CLI_OVERSEER_ASKED) ? cli_clock_milliseconds() : record->asked_ms;
+    record->asked_ms = (args->event == CLI_OVERSEER_ANSWERED) ? 0ULL : record->asked_ms;
+    return 1;
 }
 
 void cli_overseer_report(const CliOverseerCfg *args)
@@ -201,34 +243,31 @@ void cli_overseer_report(const CliOverseerCfg *args)
     {
         return;
     }
-    // Explicit cast drops the qualifier of the report for the context of the call, which only reads it
-    cli_serial_run(&s_records_owner, overseer_report_owned, (void *)(uintptr_t)args);
+    OverseerChange change = {overseer_reported, args, NULL, 0};
+    overseer_changed(&change);
 }
 
-// the limits of the call written into its record, on the thread of the owner
-static void overseer_limits_owned(void *context)
+// the limits of the call written into its record, on a copy of the records: 1 where the record is there
+static int overseer_limited(OverseerChange *change, OverseerRecord *records, unsigned int *count)
 {
-    // Explicit cast reads the context as the call that the caller gave
-    OverseerOwn *const own = (OverseerOwn *)context;
-    const CliOverseerCfg *const args = own->args;
-    const unsigned int at = EMBED_CALL(overseer_find, OverseerCtx, .name = args->name);
-    if (at < s_count)
+    const CliOverseerCfg *const args = change->args;
+    const unsigned int at = overseer_find(records, *count, args->name);
+    if (at == *count)
     {
-        OverseerRecord record;
-        EMBED_CALL(overseer_read, OverseerCtx, .at = at, .record = &record);
-        record.memory_bytes = args->memory_bytes;
-        record.cpu_percent = args->cpu_percent;
-        record.ask_ms = args->ask_ms;
-        record.end = args->end;
-        record.context = args->context;
-        EMBED_CALL(overseer_write, OverseerCtx, .at = at, .record = &record);
+        return 0;
     }
+    records[at].memory_bytes = args->memory_bytes;
+    records[at].cpu_percent = args->cpu_percent;
+    records[at].ask_ms = args->ask_ms;
+    records[at].end = args->end;
+    records[at].context = args->context;
+    return 1;
 }
 
 void cli_overseer_limits(const CliOverseerCfg *args)
 {
-    OverseerOwn own = {.args = args};
-    cli_serial_run(&s_records_owner, overseer_limits_owned, &own);
+    OverseerChange change = {overseer_limited, args, NULL, 0};
+    overseer_changed(&change);
 }
 
 // the reading of the process of `record` at `now_ms`: its working set, and its share of a processor since the last
@@ -311,53 +350,33 @@ EMBED_INLINE void overseer_telemetry(const OverseerCtx *args)
                .length = mmgr_line_finish(&line));
 }
 
-// the count of the records, on the thread of the owner
-static void overseer_counted_owned(void *context)
+// The reading of the tick written into the record of its name, on a copy of the records. A report between the read
+// and this write moves the record, and the write goes to its place by name: 1 where the record is there
+static int overseer_measured(OverseerChange *change, OverseerRecord *records, unsigned int *count)
 {
-    // Explicit cast reads the context as the read that the caller gave
-    OverseerOwn *const own = (OverseerOwn *)context;
-    own->value = s_count;
-}
-
-// the record at the place of the call copied out where the place holds one, on the thread of the owner
-static void overseer_copied_owned(void *context)
-{
-    // Explicit cast reads the context as the read that the caller gave
-    OverseerOwn *const own = (OverseerOwn *)context;
-    own->found = own->at < s_count;
-    if (own->found)
+    const OverseerRecord *const reading = change->record;
+    const unsigned int at = overseer_find(records, *count, reading->name);
+    if (at == *count)
     {
-        EMBED_CALL(overseer_read, OverseerCtx, .at = own->at, .record = &own->record);
+        return 0;
     }
+    records[at].working = reading->working;
+    records[at].cpu_now = reading->cpu_now;
+    records[at].cpu_over = reading->cpu_over;
+    records[at].processor_us = reading->processor_us;
+    records[at].read_ms = reading->read_ms;
+    return 1;
 }
 
-// The reading of the tick written into the record of its name, on the thread of the owner. A report between the read
-// and this write moves the record, and the write goes to its place by name
-static void overseer_measured_owned(void *context)
+// The records copied out inside one pass, with their count into `count_out`. The caller gives the copy back
+static OverseerRecord *overseer_read_whole(unsigned int *count_out)
 {
-    // Explicit cast reads the context as the reading that the caller gave
-    const OverseerOwn *const own = (const OverseerOwn *)context;
-    const unsigned int place = EMBED_CALL(overseer_find, OverseerCtx, .name = own->record.name);
-    if (place < s_count)
-    {
-        OverseerRecord now;
-        EMBED_CALL(overseer_read, OverseerCtx, .at = place, .record = &now);
-        now.working = own->record.working;
-        now.cpu_now = own->record.cpu_now;
-        now.cpu_over = own->record.cpu_over;
-        now.processor_us = own->record.processor_us;
-        now.read_ms = own->record.read_ms;
-        EMBED_CALL(overseer_write, OverseerCtx, .at = place, .record = &now);
-    }
-}
-
-// whether a state changed since the last tick, and the mark cleared, on the thread of the owner
-static void overseer_changed_owned(void *context)
-{
-    // Explicit cast reads the context as the read that the caller gave
-    OverseerOwn *const own = (OverseerOwn *)context;
-    own->found = s_changed;
-    s_changed = 0;
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_records_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&count_out);
+    OverseerRecord *const records = overseer_copied(overseer_cell(), 0u, count_out);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_records_turnstiles, place);
+    return records;
 }
 
 int cli_overseer_tick(const CliOverseerCfg *args)
@@ -367,18 +386,11 @@ int cli_overseer_tick(const CliOverseerCfg *args)
         return 0;
     }
     s_next_tick_ms = args->now_ms + CLI_OVERSEER_TICK_MS;
-    OverseerOwn counted = {.args = NULL};
-    cli_serial_run(&s_records_owner, overseer_counted_owned, &counted);
-    const unsigned int count = counted.value;
+    unsigned int count = 0u;
+    OverseerRecord *const records = overseer_read_whole(&count);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        OverseerOwn copied = {.at = at};
-        cli_serial_run(&s_records_owner, overseer_copied_owned, &copied);
-        if (!copied.found)
-        {
-            break;
-        }
-        OverseerRecord record = copied.record;
+        OverseerRecord record = records[at];
         // the process reads on the thread of the tick, because a system call can take a while
         const int read = EMBED_CALL(overseer_measure, OverseerCtx, .record = &record, .now_ms = args->now_ms);
         // the far end of a remote link that the system no longer lists lost the link
@@ -395,8 +407,8 @@ int cli_overseer_tick(const CliOverseerCfg *args)
         {
             EMBED_CALL(overseer_telemetry, OverseerCtx, .record = &record);
         }
-        OverseerOwn measured = {.record = record};
-        cli_serial_run(&s_records_owner, overseer_measured_owned, &measured);
+        OverseerChange measured = {overseer_measured, NULL, &record, 0};
+        overseer_changed(&measured);
         if (past)
         {
             // the end runs on the thread of the tick, because it can report the process's end back here
@@ -411,9 +423,10 @@ int cli_overseer_tick(const CliOverseerCfg *args)
             cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1, .name = record.name});
         }
     }
-    OverseerOwn marked = {.args = NULL};
-    cli_serial_run(&s_records_owner, overseer_changed_owned, &marked);
-    return marked.found;
+    g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+    // whether a state changed since the last tick, and the mark cleared, in one exchange
+    return EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg, .word = &s_changed, .value = 0u) !=
+           0u;
 }
 
 // whether the name `name` comes after the name `other`. The compare covers the shorter name and its end byte, which
@@ -426,17 +439,15 @@ EMBED_INLINE int overseer_after(const char *name, const char *other)
     return memor.cmp(&(MemoriaCfg){.src = name, .other = other, .bytes = bytes}) > 0;
 }
 
-// the records of the call's role put in their order into the call's place, on the thread of the owner
-static void overseer_seen_owned(void *context)
+unsigned int cli_overseer_seen(const CliOverseerCfg *args)
 {
-    // Explicit cast reads the context as the call that the caller gave
-    OverseerOwn *const own = (OverseerOwn *)context;
-    const CliOverseerCfg *const args = own->args;
+    // the records of the call's role put in their order into the call's place, from a copy of the records
+    unsigned int records_count = 0u;
+    OverseerRecord *const records = overseer_read_whole(&records_count);
     unsigned int count = 0u;
-    for (unsigned int at = 0u; (at < s_count) && (count < args->max); at += 1u)
+    for (unsigned int at = 0u; (at < records_count) && (count < args->max); at += 1u)
     {
-        OverseerRecord record;
-        EMBED_CALL(overseer_read, OverseerCtx, .at = at, .record = &record);
+        const OverseerRecord record = records[at];
         if (record.role != args->role)
         {
             continue;
@@ -456,37 +467,22 @@ static void overseer_seen_owned(void *context)
         seen->cpu_percent = record.cpu_now;
         count += 1u;
     }
-    own->value = count;
-}
-
-unsigned int cli_overseer_seen(const CliOverseerCfg *args)
-{
-    OverseerOwn own = {.args = args};
-    cli_serial_run(&s_records_owner, overseer_seen_owned, &own);
-    return own.value;
-}
-
-// the worst state of the records of the call's role, on the thread of the owner
-static void overseer_worst_owned(void *context)
-{
-    // Explicit cast reads the context as the call that the caller gave
-    OverseerOwn *const own = (OverseerOwn *)context;
-    const CliOverseerCfg *const args = own->args;
-    unsigned int worst = CLI_OVERSEER_NONE;
-    for (unsigned int at = 0u; at < s_count; at += 1u)
-    {
-        OverseerRecord record;
-        EMBED_CALL(overseer_read, OverseerCtx, .at = at, .record = &record);
-        worst = ((record.role == args->role) && (record.state > worst)) ? record.state : worst;
-    }
-    own->value = worst;
+    g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+    return count;
 }
 
 unsigned int cli_overseer_worst(const CliOverseerCfg *args)
 {
-    OverseerOwn own = {.args = args};
-    cli_serial_run(&s_records_owner, overseer_worst_owned, &own);
-    return own.value;
+    // the worst state of the records of the call's role, from a copy of the records
+    unsigned int count = 0u;
+    OverseerRecord *const records = overseer_read_whole(&count);
+    unsigned int worst = CLI_OVERSEER_NONE;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        worst = ((records[at].role == args->role) && (records[at].state > worst)) ? records[at].state : worst;
+    }
+    g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+    return worst;
 }
 
 // whether the state `state` blinks: `CLI_OVERSEER_STARTING`, `CLI_OVERSEER_STOPPING` and `CLI_OVERSEER_ERROR` do
@@ -504,33 +500,27 @@ int cli_overseer_lit(const CliOverseerCfg *args)
     return !overseer_blinks(args->state) || (((args->now_ms / CLI_OVERSEER_BLINK_MS) % 2ULL) == 0ULL);
 }
 
-// whether a record blinks, on the thread of the owner
-static void overseer_blinking_owned(void *context)
-{
-    // Explicit cast reads the context as the read that the caller gave
-    OverseerOwn *const own = (OverseerOwn *)context;
-    int blinking = 0;
-    for (unsigned int at = 0u; (at < s_count) && !blinking; at += 1u)
-    {
-        OverseerRecord record;
-        EMBED_CALL(overseer_read, OverseerCtx, .at = at, .record = &record);
-        blinking = overseer_blinks(record.state);
-    }
-    own->found = blinking;
-}
-
 int cli_overseer_blinking(void)
 {
-    OverseerOwn own = {.args = NULL};
-    cli_serial_run(&s_records_owner, overseer_blinking_owned, &own);
-    return own.found;
+    // whether a record blinks, from a copy of the records
+    unsigned int count = 0u;
+    OverseerRecord *const records = overseer_read_whole(&count);
+    int blinking = 0;
+    for (unsigned int at = 0u; (at < count) && !blinking; at += 1u)
+    {
+        blinking = overseer_blinks(records[at].state);
+    }
+    g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+    return blinking;
 }
 
 unsigned long long cli_overseer_due_ms(const CliOverseerCfg *args)
 {
-    OverseerOwn counted = {.args = NULL};
-    cli_serial_run(&s_records_owner, overseer_counted_owned, &counted);
-    const unsigned int count = counted.value;
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_records_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&args);
+    const unsigned int count = overseer_count(overseer_cell());
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_records_turnstiles, place);
     if (count == 0u)
     {
         return 0ULL;
@@ -545,9 +535,9 @@ unsigned long long cli_overseer_due_ms(const CliOverseerCfg *args)
 #define CLI_OVERSEER_LOG_MAX (4ULL << 20u)
 #define CLI_OVERSEER_LOG_LINE 2048u
 
-// The log's own owner, apart from the records', since a thread of any process's reader appends to it. One append of
-// one line runs at a time on its thread
-static CliSerial s_log_owner = CLI_SERIAL_INIT(s_log_owner);
+// The move of the full log to its kept copy, which one compare-and-swap claims. A thread of any process's reader
+// appends to the log, and the system puts each append whole at the end of the file
+static embed_atomic_u32 s_log_moving;
 
 // one append to the log given to its owner: its folder, its path and its kept copy, and the line
 typedef struct
@@ -559,24 +549,27 @@ typedef struct
     unsigned long long size;
 } OverseerLogLine;
 
-// The line appended to the log, on the thread of its owner. The append opens only a file that is there. A log that is
-// not there, or that became its kept copy, starts fresh
-static void overseer_logged_owned(void *context)
+// The line appended to the log. A log that is not there starts at the append. The thread whose claim lands moves a
+// full log to its kept copy first. Every other thread appends to the file that the path names then
+static void overseer_log_appended(const OverseerLogLine *log)
 {
-    // Explicit cast reads the context as the line that the caller gave
-    const OverseerLogLine *const log = (const OverseerLogLine *)context;
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = log->folder);
-    unsigned long long size = 0ULL;
-    int fresh = !EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = log->path, .size_pointer = &size);
-    if (!fresh && ((size + log->size) > CLI_OVERSEER_LOG_MAX))
+    embed_u32 still = 0u;
+    if (EMBED_ATOMIC_CAS_32(&s_log_moving, &still, 1u))
     {
-        char why[CLI_ERR_MSG_MAX_LEN];
-        VerbaLinea unmoved = {why, sizeof(why), 0ULL};
-        fresh = EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .err_msg = &unmoved, .from_text = log->path,
-                           .to = log->kept);
+        unsigned long long size = 0ULL;
+        if (EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = log->path, .size_pointer = &size) &&
+            ((size + log->size) > CLI_OVERSEER_LOG_MAX))
+        {
+            char why[CLI_ERR_MSG_MAX_LEN];
+            VerbaLinea unmoved = {why, sizeof(why), 0ULL};
+            (void)EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .err_msg = &unmoved,
+                             .from_text = log->path, .to = log->kept);
+        }
+        EMBED_ATOMIC_STORE(&s_log_moving, 0u);
     }
     (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = log->path, .bytes = log->text,
-                     .size = log->size, .fresh = fresh);
+                     .size = log->size, .fresh = 0);
 }
 
 void cli_overseer_logged(const CliOverseerCfg *args)
@@ -620,26 +613,16 @@ void cli_overseer_logged(const CliOverseerCfg *args)
         return;
     }
     const OverseerLogLine log = {folder, path, kept, text, line.at};
-    // Explicit cast drops the qualifier of the line for the context of the call, which only reads it
-    cli_serial_run(&s_log_owner, overseer_logged_owned, (void *)(uintptr_t)&log);
-}
-
-// the records given back and their count cleared, on the thread of the owner
-static void overseer_end_owned(void *context)
-{
-    (void)context;
-    if (s_records != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(s_records, g_cli_overseer_owner);
-    }
-    s_records = NULL;
-    s_count = 0u;
-    s_capacity = 0u;
-    s_changed = 0;
-    s_next_tick_ms = 0ULL;
+    overseer_log_appended(&log);
 }
 
 void cli_overseer_end(void)
 {
-    cli_serial_run(&s_records_owner, overseer_end_owned, NULL);
+    // the records' cell exchanged for none, the passes drained, and the cell given back
+    const CarcerMovableEntry *const old = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+        embed_atomic_word_table.exchange, EmbedAtomicWordExchangeCfg, .word = &s_records, .value = 0u);
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_records_turnstiles);
+    (void)g_platform_guard->movable_buf_release(old, g_cli_overseer_owner);
+    EMBED_ATOMIC_STORE(&s_changed, 0u);
+    s_next_tick_ms = 0ULL;
 }

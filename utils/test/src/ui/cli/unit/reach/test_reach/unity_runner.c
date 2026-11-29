@@ -6,6 +6,7 @@
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/comms/interface.h"
 #include "ui/cli/src/machine/reach.h"
+#include "../../../../../../../../includes/platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

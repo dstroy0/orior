@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_views.c: the files of the far tree that the window edits in the remote mode. The near end asks for a file's
 // text and sends each input and save, and the far end opens, edits and saves the file (remote_views.h)
-#include "../command_line/serial.h"
 #include "remote_views.h"
 #include "../command_line/command_line.h"
 #include "../editor/document.h"
@@ -26,35 +25,52 @@
 // the numbers of an input, eight bytes each
 #define VIEWS_NUMBERS 17u
 
-// The states of a file that the near end waits on: none, asked, its text came, and refused
+// The states of a file that the near end waits on. A caller that names a wait holds it in `VIEW_NAMING`. The mode's
+// thread holds a wait that it fills in `VIEW_FILLING`. A caller that reads a wait out holds it in `VIEW_TAKING`. The
+// thread that frees a wait holds it in `VIEW_FREEING`
 #define VIEW_NONE 0u
-#define VIEW_ASKED 1u
-#define VIEW_CAME 2u
-#define VIEW_REFUSED 3u
+#define VIEW_NAMING 1u
+#define VIEW_ASKED 2u
+#define VIEW_FILLING 3u
+#define VIEW_CAME 4u
+#define VIEW_REFUSED 5u
+#define VIEW_TAKING 6u
+#define VIEW_FREEING 7u
 
-// One file that the near end waits on: its path and its state. Then its text in a movable cell, the text's bytes, and
-// the reason of a refusal
+// One file that the near end waits on: the state of its wait and its path. Then its text in a movable cell, the
+// text's bytes, and the reason of a refusal. The thread that moved the state into one of the four that a thread holds
+// alone writes the rest of the wait
 typedef struct
 {
+    embed_atomic_u32 state;
     char path[CLI_PATH_MAX_LEN];
-    unsigned int state;
     const CarcerMovableEntry *cell;
     unsigned long long size;
     char why[CLI_ERR_MSG_MAX_LEN];
 } RemoteViewWait;
 
-// The near end's files, whether texts or answers came since the last ask, and the reason of the last refused save.
-// The gate of the mode holds each read and write
+// The states of the reason of the last refused save: none, written by the mode's thread, there, and read by a caller
+#define VIEW_REFUSAL_NONE 0u
+#define VIEW_REFUSAL_WRITING 1u
+#define VIEW_REFUSAL_THERE 2u
+#define VIEW_REFUSAL_READING 3u
+
+// The near end's files and the turnstiles of each read of a path. Then whether texts or answers came since the last
+// ask, and the wake that each name of a wait wakes. Then the reason of the last refused save and its state, which one
+// compare-and-swap moves. Last, the wake of the thread that waits for its read
 static struct
 {
     RemoteViewWait waits[CLI_REMOTE_VIEWS_MAX];
-    int changed;
-    int refused;
+    EmbedTurnstiles turnstiles;
+    embed_atomic_u32 changed;
+    CliWake named_wake;
+    embed_atomic_u32 refusal_state;
     char refusal[CLI_ERR_MSG_MAX_LEN];
-} s_views;
+    CliWake refusal_wake;
+} s_views = {.named_wake = CLI_WAKE_INIT, .refusal_wake = CLI_WAKE_INIT};
 
 // The far end's reports that wait for its step: the link of each, and its message in a movable cell with its bytes.
-// Then their count. The threads of the servers add them. A gate of its own holds them
+// The far host's loop alone reads and writes them, and their count
 typedef struct
 {
     CliRemoteLink *link;
@@ -63,17 +79,35 @@ typedef struct
     unsigned long long size;
 } RemoteViewQueued;
 
-// The messages of the far end that wait for its step, the state of an owner of their own (serial.h)
 static struct
 {
     RemoteViewQueued queued[VIEWS_QUEUED_MAX];
     unsigned int count;
 } s_far;
 
-static CliSerial s_far_owner = CLI_SERIAL_INIT(s_far_owner);
+// the places of the ring of the far reports as a shift, also the max reports in flight
+#define VIEWS_FAR_SHIFT 8u
 
-// a message of `kind` for the file `path` with `size` bytes of `field` after it, sent on `link`: 1 where the link took
-// it. The message lives in a temporary cell of the call
+// The far reports on their way to the far host's loop: a ticket ring of embedded_types over its places, behind its
+// turnstiles. A thread of the servers pushes each report's cell under the next ticket, and the loop pops them in
+// order. The wake moves at each pop. The loop alone reads and writes the next ticket that it pops
+static EmbedTicketRingSlot s_far_slots[1u << VIEWS_FAR_SHIFT];
+static EmbedTicketRing s_far_ring = {.mask = (1u << VIEWS_FAR_SHIFT) - 1u, .slots = s_far_slots};
+static EmbedTurnstiles s_far_turnstiles;
+static embed_atomic_u32 s_far_ticket;
+static embed_u32 s_far_taken;
+static CliWake s_far_wake = CLI_WAKE_INIT;
+
+// The head of a far report's cell: its link, its channel and the bytes of its message, which follow the head
+typedef struct
+{
+    CliRemoteLink *link;
+    unsigned long long channel;
+    unsigned long long size;
+} RemoteViewFarHead;
+
+// a message of `kind` for the file `path` with `size` bytes of `field` after it, sent on `link` by the far host's loop:
+// 1 where the link took it. The message lives in a temporary cell of the call
 static int views_sent(CliRemoteLink *link, unsigned int kind, const char *path, const void *field,
                       unsigned long long size)
 {
@@ -98,6 +132,29 @@ static int views_sent(CliRemoteLink *link, unsigned int kind, const char *path, 
     return sent;
 }
 
+// A message of `kind` for the file `path` with `size` bytes of `field` after it, put on the outbound ring of the near
+// end from any thread. 1 where the mode took it. The message lives in a temporary cell of the call
+static int views_given(unsigned int kind, const char *path, const void *field, unsigned long long size)
+{
+    const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+    unsigned char *const message =
+        g_platform_guard->temporary_buf_alloc(1ULL + path_bytes + size + 1ULL, g_cli_remote_owner);
+    if (message == NULL)
+    {
+        return 0;
+    }
+    // a kind is one byte
+    message[0] = (unsigned char)kind;
+    memor.cpy(&(MemoriaCfg){.dst = message + 1, .src = path, .bytes = path_bytes});
+    memor.cpy(&(MemoriaCfg){.dst = message + 1ULL + path_bytes, .src = field, .bytes = size});
+    char why[128];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int given =
+        cli_remote_mode_sent(CLI_REMOTE_VIEWS, message, 1ULL + path_bytes + size, &err_msg) == CLI_REMOTE_QUEUED;
+    g_platform_guard->persistent_buf_release(message, g_cli_remote_owner);
+    return given;
+}
+
 // the path of the file whose view is under `key`, NULL where the key is no file's
 static const char *views_path_of(const char *key)
 {
@@ -108,155 +165,167 @@ static const char *views_path_of(const char *key)
                : NULL;
 }
 
-// the wait of the file `path`, or a free one where none holds it and `free` is 1: its place, or NULL
-static RemoteViewWait *views_wait_of(const char *path, int free)
+// The wait below `below` of the file `path` that holds it, asked, come or refused, or NULL where none is. 1 into
+// `naming_out` where a wait below `below` is in `VIEW_NAMING`. The caller is in a pass
+static RemoteViewWait *views_wait_of(const char *path, unsigned int below, int *naming_out)
 {
-    RemoteViewWait *found = NULL;
-    RemoteViewWait *empty = NULL;
-    for (unsigned int at = 0u; (found == NULL) && (at < CLI_REMOTE_VIEWS_MAX); at += 1u)
+    *naming_out = 0;
+    for (unsigned int at = 0u; at < below; at += 1u)
     {
         RemoteViewWait *const wait = &s_views.waits[at];
-        const int used = wait->state != VIEW_NONE;
-        found = (used && cellul.eq(&(CatenaFinitaCfg){.src = wait->path, .other = path, .cap = CLI_PATH_MAX_LEN}))
-                    ? wait
-                    : NULL;
-        empty = ((empty == NULL) && !used) ? wait : empty;
+        const embed_u32 state = EMBED_ATOMIC_LOAD(&wait->state);
+        *naming_out = *naming_out || (state == VIEW_NAMING);
+        const int holds = (state == VIEW_ASKED) || (state == VIEW_FILLING) || (state == VIEW_CAME) ||
+                          (state == VIEW_REFUSED);
+        if (holds && cellul.eq(&(CatenaFinitaCfg){.src = wait->path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+        {
+            return wait;
+        }
     }
-    return (found != NULL) ? found : (free ? empty : NULL);
+    return NULL;
 }
 
-// the wait `wait` let go, its cell with it
+// the pass of this thread through the turnstiles of the waits begun, at the address of a local of its caller
+static unsigned int views_entered(const void *address)
+{
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    return EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_views.turnstiles,
+                      (embed_atomic_uptr_value)(embed_word)address);
+}
+
+// The wait of the file `path` that holds it taken from `from` to `to` with one compare-and-swap. The swap runs inside
+// the pass of its find. The wait, or NULL where none holds the path in `from`
+static RemoteViewWait *views_wait_moved(const char *path, embed_u32 from, embed_u32 to)
+{
+    int naming = 0;
+    const unsigned int place = views_entered(&naming);
+    RemoteViewWait *const found = views_wait_of(path, CLI_REMOTE_VIEWS_MAX, &naming);
+    const int moved = (found != NULL) && EMBED_ATOMIC_CAS_32(&found->state, &from, to);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_views.turnstiles, place);
+    return moved ? found : NULL;
+}
+
+// The caller's own wait `wait` of the file `path` taken from `from` to `to` with one compare-and-swap. The swap runs
+// inside a pass, where the wait still holds the path. 1 where it landed
+static int views_own_moved(RemoteViewWait *wait, const char *path, embed_u32 from, embed_u32 to)
+{
+    const unsigned int place = views_entered(&from);
+    const int moved = cellul.eq(&(CatenaFinitaCfg){.src = wait->path, .other = path, .cap = CLI_PATH_MAX_LEN}) &&
+                      EMBED_ATOMIC_CAS_32(&wait->state, &from, to);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_views.turnstiles, place);
+    return moved;
+}
+
+// The wait `wait`, which the caller holds in `VIEW_TAKING` or `VIEW_FREEING`, let go. The passes that may read its path
+// drain, its cell goes back, and the store of free gives it back last
 static void views_wait_freed(RemoteViewWait *wait)
 {
+    EMBED_ATOMIC_STORE(&wait->state, VIEW_FREEING);
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_views.turnstiles);
     if (wait->cell != NULL)
     {
         (void)g_platform_guard->movable_buf_release(wait->cell, g_cli_remote_owner);
     }
-    memor.set(&(MemoriaCfg){.dst = wait, .val = 0, .bytes = sizeof(*wait)});
+    wait->cell = NULL;
+    wait->size = 0ULL;
+    EMBED_ATOMIC_STORE(&wait->state, VIEW_NONE);
 }
 
-// One read of the text of a far file, given to the owner: its path, the reason of a refusal, and the answer. Then the
-// cell of the text that came, with its bytes. The cell leaves the wait to the caller. The caller gives it back
-typedef struct
+// The free wait taken for the file `path` with one compare-and-swap from free, named, and its open given to the
+// outbound ring. The wait keeps the path only where no lower wait holds it. CLI_REMOTE_VIEW_WAITS, or
+// CLI_REMOTE_VIEW_REFUSED with why given
+static int views_asked(const char *path, VerbaLinea *err_msg)
 {
-    const char *path;
-    VerbaLinea *err_msg;
-    int answer;
-    const CarcerMovableEntry *cell;
-    unsigned long long size;
-} RemoteViewRead;
-
-// the wait of the far file read, asked where none waits, on the thread of the owner
-static void views_text_owned(void *context)
-{
-    // Explicit cast reads the context as the read that the caller gave
-    RemoteViewRead *const read = (RemoteViewRead *)context;
-    RemoteViewWait *const wait = views_wait_of(read->path, 1);
-    read->answer = CLI_REMOTE_VIEW_WAITS;
-    if (wait == NULL)
+    unsigned int at = 0u;
+    for (;;)
     {
-        mmgr_line_put(read->err_msg, "the near end waits on too many files of the far host");
-        read->answer = CLI_REMOTE_VIEW_REFUSED;
-    }
-    else if (wait->state == VIEW_NONE)
-    {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = wait->path, .src = read->path, .cap = sizeof(wait->path)});
-        wait->state = VIEW_ASKED;
-        if (!views_sent(cli_remote_mode_link(), VIEWS_OPEN, read->path, NULL, 0ULL))
+        if (at == CLI_REMOTE_VIEWS_MAX)
         {
-            views_wait_freed(wait);
-            mmgr_line_put(read->err_msg, "the link to the far host takes no open now");
-            read->answer = CLI_REMOTE_VIEW_REFUSED;
+            mmgr_line_put(err_msg, "the near end waits on too many files of the far host");
+            return CLI_REMOTE_VIEW_REFUSED;
         }
+        embed_u32 free_state = VIEW_NONE;
+        if (EMBED_ATOMIC_CAS_32(&s_views.waits[at].state, &free_state, VIEW_NAMING))
+        {
+            break;
+        }
+        at += 1u;
     }
-    else if (wait->state == VIEW_REFUSED)
+    RemoteViewWait *const wait = &s_views.waits[at];
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = wait->path, .src = path, .cap = sizeof(wait->path)});
+    EMBED_ATOMIC_STORE(&wait->state, VIEW_ASKED);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_views.named_wake);
+    // A lower wait of the path keeps it, and this one goes back. The call reads a lower wait in `VIEW_NAMING` once it
+    // has its name, and sleeps on the wake of the names until then
+    int naming = 1;
+    RemoteViewWait *lower = NULL;
+    for (;;)
     {
-        mmgr_line_put(read->err_msg, wait->why);
-        views_wait_freed(wait);
-        read->answer = CLI_REMOTE_VIEW_REFUSED;
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_views.named_wake);
+        const unsigned int place = views_entered(&naming);
+        lower = views_wait_of(path, at, &naming);
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_views.turnstiles, place);
+        if ((lower != NULL) || !naming)
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_views.named_wake, .seen = seen);
     }
-    else if (wait->state == VIEW_CAME)
+    if ((lower != NULL) && views_own_moved(wait, path, VIEW_ASKED, VIEW_TAKING))
     {
-        // the movable cell of the text goes to the caller, and the wait ends without it
-        read->cell = wait->cell;
-        read->size = wait->size;
-        wait->cell = NULL;
         views_wait_freed(wait);
-        read->answer = CLI_REMOTE_VIEW_CAME;
+        return CLI_REMOTE_VIEW_WAITS;
     }
+    if ((lower == NULL) && !views_given(VIEWS_OPEN, path, NULL, 0ULL) &&
+        views_own_moved(wait, path, VIEW_ASKED, VIEW_TAKING))
+    {
+        views_wait_freed(wait);
+        mmgr_line_put(err_msg, "the link to the far host takes no open now");
+        return CLI_REMOTE_VIEW_REFUSED;
+    }
+    return CLI_REMOTE_VIEW_WAITS;
 }
 
 int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context, VerbaLinea *err_msg)
 {
-    RemoteViewRead read = {path, err_msg, CLI_REMOTE_VIEW_WAITS, NULL, 0ULL};
-    cli_serial_run(cli_remote_owner(), views_text_owned, &read);
-    // the call reads the text into a copy of its own, on its own thread, and passes the copy on
-    char *copy = NULL;
-    if (read.cell != NULL)
+    // the wait of the path found inside a pass, and taken out of refused or come with one compare-and-swap in that pass
+    int naming = 0;
+    const unsigned int place = views_entered(&naming);
+    const RemoteViewWait *const holder = views_wait_of(path, CLI_REMOTE_VIEWS_MAX, &naming);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_views.turnstiles, place);
+    if ((holder == NULL) && !naming)
     {
-        copy = g_platform_guard->temporary_buf_alloc(read.size + 1ULL, g_cli_remote_owner);
-        if (copy != NULL)
-        {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = read.cell, .offset = 0ULL, .dst = copy, .bytes = read.size});
-        }
-        (void)g_platform_guard->movable_buf_release(read.cell, g_cli_remote_owner);
-        read.answer = (copy != NULL) ? CLI_REMOTE_VIEW_CAME : CLI_REMOTE_VIEW_REFUSED;
+        return views_asked(path, err_msg);
     }
+    RemoteViewWait *const refused = views_wait_moved(path, VIEW_REFUSED, VIEW_TAKING);
+    if (refused != NULL)
+    {
+        mmgr_line_put(err_msg, refused->why);
+        views_wait_freed(refused);
+        return CLI_REMOTE_VIEW_REFUSED;
+    }
+    RemoteViewWait *const wait = views_wait_moved(path, VIEW_CAME, VIEW_TAKING);
+    if (wait == NULL)
+    {
+        return CLI_REMOTE_VIEW_WAITS;
+    }
+    // the call reads the text into a copy of its own, on its own thread, and passes the copy on
+    const unsigned long long size = wait->size;
+    char *const copy = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_remote_owner);
     if (copy != NULL)
     {
-        each(context, copy, read.size);
-        g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = wait->cell, .offset = 0ULL, .dst = copy, .bytes = size});
     }
-    else if ((read.answer == CLI_REMOTE_VIEW_REFUSED) && (err_msg->at == 0ULL))
+    views_wait_freed(wait);
+    if (copy == NULL)
     {
         mmgr_line_put(err_msg, "the cells cannot meet the text of the far file");
+        return CLI_REMOTE_VIEW_REFUSED;
     }
-    return read.answer;
-}
-
-// One message of the views given to the owner: its kind, its path, its field and its bytes. Then whether it went, and
-// the line that takes the reason of a refusal
-typedef struct
-{
-    unsigned int kind;
-    const char *path;
-    const unsigned char *field;
-    unsigned long long size;
-    int sent;
-    char *why;
-} RemoteViewSend;
-
-// the message sent to the far host, on the thread of the owner
-static void views_sent_owned(void *context)
-{
-    // Explicit cast reads the context as the message that the caller gave
-    RemoteViewSend *const send = (RemoteViewSend *)context;
-    send->sent = (send->path != NULL) &&
-                 views_sent(cli_remote_mode_link(), send->kind, send->path, send->field, send->size);
-}
-
-// whether a view changed since the last read, and the mark cleared, on the thread of the owner
-static void views_changed_owned(void *context)
-{
-    // Explicit cast reads the context as the answer of the caller
-    RemoteViewSend *const send = (RemoteViewSend *)context;
-    send->sent = s_views.changed;
-    s_views.changed = 0;
-}
-
-// whether the far host refused a view since the last read, its reason into the caller's line, on the thread of the
-// owner
-static void views_refused_owned(void *context)
-{
-    // Explicit cast reads the context as the answer of the caller
-    RemoteViewSend *const send = (RemoteViewSend *)context;
-    send->sent = s_views.refused;
-    if (s_views.refused)
-    {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = send->why, .src = s_views.refusal, .cap = CLI_ERR_MSG_MAX_LEN});
-    }
-    s_views.refused = 0;
+    each(context, copy, size);
+    g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
+    return CLI_REMOTE_VIEW_CAME;
 }
 
 void cli_remote_view_input(const char *key, const CliViewInput *input)
@@ -300,17 +369,14 @@ void cli_remote_view_input(const char *key, const CliViewInput *input)
     memor.cpy(&(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL), .src = name, .bytes = name_bytes});
     memor.cpy(
         &(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL) + name_bytes, .src = input->text, .bytes = text_bytes});
-    RemoteViewSend send = {VIEWS_INPUT, path, field, size, 0, NULL};
-    cli_serial_run(cli_remote_owner(), views_sent_owned, &send);
+    (void)views_given(VIEWS_INPUT, path, field, size);
     g_platform_guard->persistent_buf_release(field, g_cli_remote_owner);
 }
 
 int cli_remote_view_save(const char *key, VerbaLinea *err_msg)
 {
     const char *const path = views_path_of(key);
-    RemoteViewSend send = {VIEWS_SAVE, path, NULL, 0ULL, 0, NULL};
-    cli_serial_run(cli_remote_owner(), views_sent_owned, &send);
-    const int sent = send.sent;
+    const int sent = (path != NULL) && views_given(VIEWS_SAVE, path, NULL, 0ULL);
     if (!sent)
     {
         mmgr_line_put(err_msg, "the link to the far host takes no save now");
@@ -320,16 +386,50 @@ int cli_remote_view_save(const char *key, VerbaLinea *err_msg)
 
 int cli_remote_views_changed(void)
 {
-    RemoteViewSend read = {0u, NULL, NULL, 0ULL, 0, NULL};
-    cli_serial_run(cli_remote_owner(), views_changed_owned, &read);
-    return read.sent;
+    // whether a view changed since the last read, and the mark cleared, in one exchange
+    return EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg, .word = &s_views.changed,
+                      .value = 0u) != 0u;
 }
 
 int cli_remote_views_refused(char *why)
 {
-    RemoteViewSend read = {0u, NULL, NULL, 0ULL, 0, why};
-    cli_serial_run(cli_remote_owner(), views_refused_owned, &read);
-    return read.sent;
+    // The reason of the last refused save read out where one is there. One compare-and-swap takes it, and the store of
+    // none gives it back and wakes the mode's thread where it waits to write the next
+    embed_u32 there = VIEW_REFUSAL_THERE;
+    if (!EMBED_ATOMIC_CAS_32(&s_views.refusal_state, &there, VIEW_REFUSAL_READING))
+    {
+        return 0;
+    }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = why, .src = s_views.refusal, .cap = CLI_ERR_MSG_MAX_LEN});
+    EMBED_ATOMIC_STORE(&s_views.refusal_state, VIEW_REFUSAL_NONE);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_views.refusal_wake);
+    return 1;
+}
+
+// The reason `field` of the refused save of `path` written for the next read, on the mode's thread. One
+// compare-and-swap takes the reason from none or from one there, which this one takes the place of. The thread waits
+// on the wake while a caller reads one out
+static void views_refusal_written(const char *path, const unsigned char *field, unsigned long long field_size)
+{
+    for (;;)
+    {
+        const unsigned int seen =
+            EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_views.refusal_wake);
+        embed_u32 none = VIEW_REFUSAL_NONE;
+        embed_u32 there = VIEW_REFUSAL_THERE;
+        if (EMBED_ATOMIC_CAS_32(&s_views.refusal_state, &none, VIEW_REFUSAL_WRITING) ||
+            EMBED_ATOMIC_CAS_32(&s_views.refusal_state, &there, VIEW_REFUSAL_WRITING))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_views.refusal_wake, .seen = seen);
+    }
+    VerbaLinea why = {s_views.refusal, sizeof(s_views.refusal), 0ULL};
+    mmgr_line_put(&why, path);
+    mmgr_line_put(&why, ": ");
+    mmgr_line_put_n(&why, (const char *)field, field_size);
+    (void)mmgr_line_finish(&why);
+    EMBED_ATOMIC_STORE(&s_views.refusal_state, VIEW_REFUSAL_THERE);
 }
 
 void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
@@ -369,11 +469,13 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
         }
         return;
     }
-    RemoteViewWait *const wait = views_wait_of(path, 0);
-    if ((bytes[0] == VIEWS_TEXT) && (wait != NULL) && (wait->state == VIEW_ASKED))
+    // the asked wait of the path found and taken into `VIEW_FILLING` with one compare-and-swap, in one pass
+    RemoteViewWait *const wait = ((bytes[0] == VIEWS_TEXT) || (bytes[0] == VIEWS_REFUSED))
+                                     ? views_wait_moved(path, VIEW_ASKED, VIEW_FILLING)
+                                     : NULL;
+    if ((bytes[0] == VIEWS_TEXT) && (wait != NULL))
     {
         wait->cell = g_platform_guard->movable_buf_alloc(field_size + 1ULL, g_cli_remote_owner);
-        wait->state = (wait->cell != NULL) ? VIEW_CAME : VIEW_REFUSED;
         wait->size = field_size;
         if (wait->cell != NULL)
         {
@@ -385,33 +487,39 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
             (void)cellul.copy(&(CatenaFinitaCfg){
                 .dst = wait->why, .src = "the cells cannot meet the text of the far file", .cap = sizeof(wait->why)});
         }
+        EMBED_ATOMIC_STORE(&wait->state, (wait->cell != NULL) ? VIEW_CAME : VIEW_REFUSED);
     }
-    else if ((bytes[0] == VIEWS_REFUSED) && (wait != NULL) && (wait->state == VIEW_ASKED))
+    else if (wait != NULL)
     {
-        wait->state = VIEW_REFUSED;
         VerbaLinea why = {wait->why, sizeof(wait->why), 0ULL};
         mmgr_line_put_n(&why, (const char *)field, field_size);
         (void)mmgr_line_finish(&why);
+        EMBED_ATOMIC_STORE(&wait->state, VIEW_REFUSED);
     }
     else if (bytes[0] == VIEWS_REFUSED)
     {
-        s_views.refused = 1;
-        VerbaLinea why = {s_views.refusal, sizeof(s_views.refusal), 0ULL};
-        mmgr_line_put(&why, path);
-        mmgr_line_put(&why, ": ");
-        mmgr_line_put_n(&why, (const char *)field, field_size);
-        (void)mmgr_line_finish(&why);
+        views_refusal_written(path, field, field_size);
     }
-    s_views.changed = 1;
+    EMBED_ATOMIC_STORE(&s_views.changed, 1u);
 }
 
 void cli_remote_views_ended(void)
 {
+    // each wait that no caller holds taken out of asked, come or refused with one compare-and-swap, and freed
+    static const embed_u32 s_held_by_none[3] = {VIEW_ASKED, VIEW_CAME, VIEW_REFUSED};
     for (unsigned int at = 0u; at < CLI_REMOTE_VIEWS_MAX; at += 1u)
     {
-        views_wait_freed(&s_views.waits[at]);
+        for (unsigned int state = 0u; state < 3u; state += 1u)
+        {
+            embed_u32 expected = s_held_by_none[state];
+            if (EMBED_ATOMIC_CAS_32(&s_views.waits[at].state, &expected, VIEW_TAKING))
+            {
+                views_wait_freed(&s_views.waits[at]);
+            }
+        }
     }
-    memor.set(&(MemoriaCfg){.dst = &s_views, .val = 0, .bytes = sizeof(s_views)});
+    EMBED_ATOMIC_STORE(&s_views.changed, 0u);
+    EMBED_ATOMIC_STORE(&s_views.refusal_state, VIEW_REFUSAL_NONE);
 }
 
 // The bytes of a report's cell, as its layout gives them. The cell ends past the last of its head, its diagnostics,
@@ -437,42 +545,75 @@ static unsigned long long views_report_size(const CarcerMovableEntry *report)
     return end;
 }
 
-// one message given to the owner of the far end's queue, and whether the queue had room for it
-typedef struct
-{
-    RemoteViewQueued queued;
-    int room;
-} RemoteViewFarQueue;
-
-// the message put after the messages that wait, where the queue has room, on the thread of the owner
-static void views_far_queued_owned(void *context)
-{
-    // Explicit cast reads the context as the message that the caller gave
-    RemoteViewFarQueue *const queue = (RemoteViewFarQueue *)context;
-    queue->room = s_far.count < VIEWS_QUEUED_MAX;
-    if (queue->room)
-    {
-        s_far.queued[s_far.count] = queue->queued;
-        s_far.count += 1u;
-    }
-}
-
 void cli_remote_far_queued(CliRemoteLink *link, unsigned int channel, const unsigned char *bytes,
                            unsigned long long size)
 {
-    const CarcerMovableEntry *const message = g_platform_guard->movable_buf_alloc(size, g_cli_remote_owner);
+    // The report in a movable cell of its own after its head, pushed under the next ticket from the server's thread. The
+    // server waits while the place of its ticket holds the ticket of one lap before
+    const RemoteViewFarHead head = {link, channel, size};
+    const CarcerMovableEntry *const message = g_platform_guard->movable_buf_alloc(sizeof(head) + size, g_cli_remote_owner);
     if (message == NULL)
     {
         return;
     }
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .src = bytes, .bytes = size});
-    RemoteViewFarQueue queue = {{link, channel, message, size}, 0};
-    cli_serial_run(&s_far_owner, views_far_queued_owned, &queue);
-    const int room = queue.room;
-    if (!room)
+        &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = message, .offset = sizeof(head), .src = bytes, .bytes = size});
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_far_ticket, 1u);
+    for (;;)
     {
-        (void)g_platform_guard->movable_buf_release(message, g_cli_remote_owner);
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_far_wake);
+        if (cli_ticket_room(&s_far_ring, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_far_wake, .seen = seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)message;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_far_turnstiles, address,
+                     &s_far_ring, stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_far_turnstiles, address,
+                     &s_far_ring, stamp, (void *)(embed_word)message, &found);
+}
+
+// Each report on the ring popped in order into the far host's list, on its loop. A report past the list's room goes
+// back unsent, as the list takes no more
+static void views_far_moved(void)
+{
+    for (;;)
+    {
+        embed_word stamp = 0u;
+        if (!cli_ticket_pushed(&s_far_ring, s_far_taken, &stamp))
+        {
+            return;
+        }
+        // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+        const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+        void *popped = NULL;
+        embed_u64 found = 0u;
+        (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_far_turnstiles, address,
+                         &s_far_ring, stamp, &popped, &found);
+        (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_far_turnstiles,
+                         &s_far_ring, stamp, &found);
+        s_far_taken += 1u;
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_far_wake);
+        // Explicit cast reads the job of the place as the token of the cell that the server pushed
+        const CarcerMovableEntry *const message = (const CarcerMovableEntry *)popped;
+        RemoteViewFarHead head = {NULL, 0ULL, 0ULL};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = message, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
+        if ((message == NULL) || (s_far.count == VIEWS_QUEUED_MAX))
+        {
+            (void)g_platform_guard->movable_buf_release(message, g_cli_remote_owner);
+            continue;
+        }
+        // a channel of the link, below what an unsigned int counts
+        s_far.queued[s_far.count] = (RemoteViewQueued){head.link, (unsigned int)head.channel, message, head.size};
+        s_far.count += 1u;
     }
 }
 
@@ -550,10 +691,10 @@ static void views_served(CliRemoteLink *link, const char *root, const char *path
                      .context = (void *)(embed_word)&serve);
 }
 
-// The messages that wait sent in their order, on the thread of the owner of the queue, until the link is busy
-static void views_far_step_owned(void *context)
+void cli_remote_views_far_step(void)
 {
-    (void)context;
+    // the reports on the ring join the list, and the list's reports go in their order until the link is busy
+    views_far_moved();
     unsigned int sent = 0u;
     int busy = 0;
     while (!busy && (sent < s_far.count))
@@ -563,8 +704,8 @@ static void views_far_step_owned(void *context)
         unsigned int answer = CLI_REMOTE_REFUSED;
         if ((bytes != NULL) && (queued->link != NULL))
         {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = queued->message, .offset = 0ULL, .dst = bytes, .bytes = queued->size});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = queued->message, .offset = sizeof(RemoteViewFarHead), .dst = bytes, .bytes = queued->size});
             char why[128];
             VerbaLinea err_msg = {why, sizeof(why), 0ULL};
             answer = EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = queued->link, .channel = queued->channel,
@@ -586,26 +727,14 @@ static void views_far_step_owned(void *context)
     s_far.count -= sent;
 }
 
-void cli_remote_views_far_step(void)
+void cli_remote_views_far_ended(const CliRemoteLink *link)
 {
-    cli_serial_run(&s_far_owner, views_far_step_owned, NULL);
-}
-
-// the link of each message that waits on the ended link cleared, on the thread of the owner of the queue
-static void views_far_ended_owned(void *context)
-{
-    // Explicit cast reads the context as the link that ended
-    const CliRemoteLink *const link = (const CliRemoteLink *)context;
+    // the reports on the ring join the list first, and then each report of the ended link loses its link
+    views_far_moved();
     for (unsigned int at = 0u; at < s_far.count; at += 1u)
     {
         s_far.queued[at].link = (s_far.queued[at].link == link) ? NULL : s_far.queued[at].link;
     }
-}
-
-void cli_remote_views_far_ended(const CliRemoteLink *link)
-{
-    // Explicit cast drops the qualifier of the link for the context of the call, which only compares it
-    cli_serial_run(&s_far_owner, views_far_ended_owned, (void *)(uintptr_t)link);
 }
 
 // The refusal of `path` sent on `link` with the reason in `why`

@@ -19,10 +19,13 @@ typedef struct CliRemoteModeCfg CliRemoteModeCfg;
 int cli_remote_mode_begun(const CliRemoteModeCfg *args);
 // the mode ended: its thread waited for, its programs ended, its link and its ssh closed
 void cli_remote_mode_ended(void);
-// the state of the mode's link, CLI_REMOTE_NONE where no mode runs. Then the link, NULL where no mode runs. A caller
-// sends on it only on the owner of the remote mode
+// the state of the mode's link as its thread read it at the end of its last turn, CLI_REMOTE_NONE where no mode runs
 unsigned int cli_remote_mode_state(void);
-CliRemoteLink *cli_remote_mode_link(void);
+// `size` bytes of `bytes` given to the link on `channel`, from any thread: pushed on the outbound ring for the mode's
+// thread to send in its order. CLI_REMOTE_QUEUED, or CLI_REMOTE_REFUSED with why given where the mode does not run
+// or the cells cannot meet the message
+unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *bytes, unsigned long long size,
+                                  VerbaLinea *err_msg);
 
 struct CliRemoteModeCfg
 {
