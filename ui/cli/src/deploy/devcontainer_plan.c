@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// devcontainer_plan.c: a description's JSON read, its strings, members and lists, its variables read in, and the
-// plan's texts it is stored in
+// devcontainer_plan.c: a description's JSON read: its strings, members and lists, and its variables read in. Also the
+// plan's texts that the call stores it in
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
@@ -13,8 +13,8 @@
 
 #define CLI_DESCRIPTION_TOKENS 65536u
 
-// the description made plain, a cell of the bytes it was read in and one more, and its tokens, a cell of their count;
-// guarded by the plan's lock from the read to the plan made
+// the description made plain, a cell of the bytes that the call read it in and one more. Also its tokens, a cell of
+// their count. The plan's lock guards them from the read to the plan made
 static char *s_plain;
 static CfgJsonToken *s_tokens;
 
@@ -34,7 +34,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
         mmgr_line_put(args->err_msg, ": it could not be read");
         return 0;
     }
-    // plain JSON is the description with its comments and trailing commas left out, never longer
+    // plain JSON is the description with its comments and its commas at the end left out, never longer
     s_plain = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_devcontainer_owner);
     VerbaLinea plain = mmgr_line_over(s_plain, size + 1ULL);
     // the description's bytes read as the text they are
@@ -105,7 +105,7 @@ int cli_plan_overflow(void)
     return s_full;
 }
 
-// A string too long to decode is recorded as none and the plan refused
+// The call records a string too long to decode as none, and refuses the plan
 int cli_plan_string(const CliDevcontainerValueOutCtx *args)
 {
     if ((args->value == 0u) || (s_tokens[args->value].type != CFG_JSON_STRING))
@@ -168,7 +168,7 @@ typedef struct
     unsigned int *count;
     const CliPlanPositions *positions;
 } DevcontainerPlanCtx;
-// whether two keys are written the same
+// whether two keys have the same writing
 EMBED_INLINE int cli_same_key(const DevcontainerPlanCtx *args)
 {
     unsigned int other = args->other;
@@ -180,7 +180,7 @@ EMBED_INLINE int cli_same_key(const DevcontainerPlanCtx *args)
 }
 
 // each member of the object at token `object` once, as a JSON object contains it: where its key first is, with the
-// value of its last; the count, each key and value token into `keys` and `values`
+// value of its last. The count, and each key and value token into `keys` and `values`
 EMBED_INLINE unsigned int cli_members(const DevcontainerPlanCtx *args)
 {
     unsigned int count = 0u;
@@ -340,8 +340,8 @@ void cli_plan_join(const CliDevcontainerOutBaseCtx *args)
     mmgr_line_finish(&line);
 }
 
-// a command the description runs, as the value at token `value` writes it: a string a shell's line, an array a
-// program's words, an object each of its values in turn
+// a command that the description runs, as the value at token `value` writes it. A string is a shell's line, an array a
+// program's words, and an object each of its values in turn
 static void cli_commands_get(const DevcontainerPlanCtx *args)
 {
     CliPlan *plan = args->plan;

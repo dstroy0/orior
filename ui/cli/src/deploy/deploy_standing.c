@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// deploy_standing.c: what a place has against what was last sent there and what goes now: the files changed there
-// since they were sent, each displayed with its differences where both copies are text, and the files there the tree no
-// longer has; and the record of the hashes last sent to a place written after a send
+// deploy_standing.c: what a place has, against what the call last sent there and what goes now. That is the files
+// changed there since the call sent them, each shown with its differences where both copies are text. Also the files
+// there that the tree no longer has. Last, the record of the hashes last sent to a place, written after a send
 #include "../command_line/pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
@@ -44,7 +44,7 @@ typedef struct
     VerbaLinea *record;
 } DeployStandingCtx;
 // the lines of `size` bytes of `lines->text`, as Rust's str::lines splits them, into its starts and sizes where they
-// are not NULL, `max` at max: their count, or more than `max` where there are more
+// are not NULL, `max` at max. Their count, or more than `max` where there are more
 EMBED_INLINE unsigned int existing_lines(const DeployStandingCtx *args)
 {
     const char *const text = args->lines->text;
@@ -149,8 +149,9 @@ void cli_deploy_difference(const CliDeployOldCtx *args)
     g_platform_guard->persistent_buf_release(counted, g_cli_deploy_owner);
 }
 
-// the copy of `path` the place at `index` has read as text into a cell of the max that is compared and one byte past
-// it, its size into `size`, where it is text of 64 KB at max: the cell, or NULL where it is not
+// the copy of `path` that the place at `index` holds, read as text into a cell. The cell is the max that the call
+// compares, and one byte past it. Its size goes into `size`, where it is text of 64 KB at max. The cell, or NULL where
+// it is not
 EMBED_INLINE char *existing_theirs(const DeployStandingCtx *args)
 {
     const char *path = args->path;
@@ -248,7 +249,7 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
     g_platform_guard->persistent_buf_release(theirs, g_cli_deploy_owner);
 }
 
-// a file at the place at `index` that the tree no longer has printed, and what becomes of it
+// the call prints a file at the place at `index` that the tree no longer has, and what becomes of it
 EMBED_INLINE void existing_remove(const DeployStandingCtx *args)
 {
     char place[CLI_PATH_MAX_LEN * 2u];
@@ -266,8 +267,9 @@ EMBED_INLINE void existing_remove(const DeployStandingCtx *args)
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .line = &print_line);
 }
 
-// the files the place has that changed there since they were last sent, with their hashes there, or where `deleted`,
-// those the tree no longer has, into `list` where it is not NULL, their texts stored in the run's pool: their count
+// the files that the place has that changed there since the call last sent them, with their hashes there. Where
+// `deleted`, those that the tree no longer has. They go into `list` where it is not NULL, with their texts stored in
+// the run's pool. Their count
 EMBED_INLINE unsigned int existing_list(const DeployStandingCtx *args)
 {
     CliDeployRun *const run = &g_cli_deploy;

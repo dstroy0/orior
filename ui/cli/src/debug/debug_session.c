@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_session.c: the sessions in their places: a session taken for a request and let go, a place freed once its
-// session is no longer listed, its adapter has ended and no request uses it, the requests sent to an adapter in work
-// states of their own, the sessions listed, a file's breakpoints set in each session that debugs it, and sessions ended
+// debug_session.c: the sessions in their places. That is a session taken for a request and let go. Also a place freed
+// once its session is off the list, its adapter ended, and no request uses it. Then the requests sent to an adapter in
+// work states of their own, and the sessions listed. Last, a file's breakpoints set in each session that debugs it, and
+// sessions ended
 #include "debug_internal.h"
 
 CliDebugWorkState g_cli_debug = {.wake = CLI_WAKE_INIT};
@@ -14,8 +15,8 @@ typedef struct
 {
     CliDebugSession *session;
 } DebugSessionCtx;
-// a place freed where its session is no longer listed, its adapter's last event was received and nothing uses it, under
-// the sessions' lock
+// a place freed where its session is off the list, its adapter's last event came, and nothing uses it, under the
+// sessions' lock
 EMBED_INLINE void session_freed_where_finish(const DebugSessionCtx *args)
 {
     if (args->session->reserved && !args->session->list_entries && args->session->adapter_ended &&
@@ -270,7 +271,7 @@ void cli_debug_sessions(const CliDebugOutErrMsgIdStepCfg *args)
     unsigned long long last = 0ULL;
     int written = 0;
     mmgr_line_ch(args->out, '[');
-    // by number, the order they were started in
+    // by number, the order that they started in
     for (;;)
     {
         const CliDebugSession *next = NULL;
@@ -417,7 +418,7 @@ void cli_debug_breakpoints(const CliDebugRootJsonCfg *args)
         {
             continue;
         }
-        // the first session's lines are what is reported; the others are set and their lines passed over
+        // the call reports the first session's lines. It sets the others and passes over their lines
         const unsigned long long before = args->out->at;
         if (EMBED_CALL(cli_debug_session_internal.set, CliDebugSessionCtx, .session = reserved, .file = full,
                        .json = args->json, .breakpoints = args->breakpoints, .out = args->out, .err_msg = &err_msg) &&
@@ -451,8 +452,8 @@ void cli_debug_process(const CliDebugCfg *args)
     }
 }
 
-// the session's own use given back on a thread of its own, as an adapter's event, received on the adapter's reader,
-// ends it: the adapter waits on that reader as it is let go
+// the session's own use given back on a thread of its own ends it, as an adapter's event, received on the adapter's
+// reader. The adapter waits on that reader as the call lets it go
 static void session_free(void *context)
 {
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx,
