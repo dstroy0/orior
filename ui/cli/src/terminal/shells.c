@@ -5,8 +5,8 @@
 #include "../runs/runner.h"
 #include "../toolchains/toolchains.h"
 
-// the settings the reader's shell starts with, at max; the bytes read from a shell's pipe at once; and the reads
-// of one drain, at max, so a shell that writes without rest does not hold its owner's thread
+// the max settings that the reader's shell starts with, and the bytes that the call reads from a shell's pipe at once.
+// Also the max reads of one drain. Thus a shell that writes without rest does not hold its owner's thread
 #define SHELLS_SETTINGS 5u
 #define SHELLS_PIECE 4096u
 #define SHELLS_PIECES 64u
@@ -21,8 +21,8 @@ typedef struct
     const char *name;
 } ShellsCtx;
 
-// What the reader's shell starts with, on the owner's thread alone: its words, the program first, the program, the
-// PATH a run takes with orior's folder after it, orior's own path, and the settings of its environment
+// What the reader's shell starts with, on the owner's thread alone: its words, the program first, and the program. Also
+// the PATH that a run takes with orior's folder after it, orior's own path, and the settings of its environment
 typedef struct
 {
     const char *words[4];
@@ -156,7 +156,7 @@ void cli_terminal_shell_write(const CliTerminalShellCfg *args)
     const unsigned long long left = (unsigned long long)CLI_TERMINAL_WAITING_MAX - shell->waiting_size;
     const unsigned long long taken = (args->size < left) ? args->size : left;
     memor.cpy(&(MemoriaCfg){.dst = shell->waiting + shell->waiting_size, .src = args->bytes, .bytes = taken});
-    // what is taken is at max CLI_TERMINAL_WAITING_MAX, which an unsigned int counts
+    // the call takes at max CLI_TERMINAL_WAITING_MAX, which an unsigned int counts
     shell->waiting_size += (unsigned int)taken;
 }
 
@@ -183,8 +183,8 @@ void cli_terminal_shell_end(const CliTerminalShellCfg *args)
     shell->waiting_size = 0u;
 }
 
-// what waits in the shell's pipe read onto the xterm, or read past where there is none, each read no more than waits,
-// each answer the xterm has for the shell sent back after the bytes that asked: 1 where any came
+// what waits in the shell's pipe, read onto the xterm, or read past where there is none. Each read takes no more than
+// waits. The call sends each answer that the xterm has for the shell back after the bytes that asked. 1 where any came
 EMBED_INLINE int shells_pipe_read(const ShellsCtx *args)
 {
     CliTerminalShell *const shell = args->shell;
@@ -276,8 +276,8 @@ int cli_terminal_shell_drain(const CliTerminalShellCfg *args)
     if (!shell->ended &&
         EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &shell->spawned, .code = &code))
     {
-        // the process has ended, and the pseudo-console sends its last output once it is let go: the pipe is read on
-        // until it is quiet
+        // the process ended, and the pseudo-console sends its last output once the call lets it go. The call reads the
+        // pipe on until it is quiet
         shell->ended = 1;
         shell->code = code;
         shell->ended_ms = args->now_ms;

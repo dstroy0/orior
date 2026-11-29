@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// edits.c: edits written as the page reads them, and written over a text: each place found as a byte by one walk of
-// the text's lines, its places taken in the order of their lines, and the spans then written in the order of their
-// bytes, those of one span in the order they were given
+// edits.c: edits written as the page reads them, and written over a text. One walk of the text's lines finds each place
+// as a byte. The call takes its places in the order of their lines, then writes the spans in the order of their bytes.
+// It writes those of one span in the order that the caller gave them
 #include "edits.h"
 #include "../command_line/pool.h"
 #include "json_tree.h"
 #include "sort.h"
 
-// the places of the edits being written, each edit's from and then its to; their bytes; the order they are taken in,
-// one cell of twice the edits' count; and the lock they are guarded by, which the sorts read them through
+// the places of the edits that the call writes, each edit's from and then its to, and their bytes. Also the order that
+// the call takes them in, one cell of twice the edits' count. Last, the lock that guards them, which the sorts read
+// them through
 static CliTextPosition *s_position;
 static unsigned long long *s_byte;
 static unsigned int *s_order;

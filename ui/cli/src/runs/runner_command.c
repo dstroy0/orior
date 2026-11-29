@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// runner_command.c: a step's arguments made from the values given, its program found, its environment set, and the
-// line the window shows for it, each setting leading it as a shell writes it
+// runner_command.c: a step's arguments made from the given values, and its program found. Also its environment set, and
+// the line that the window shows for it, each setting before it as a shell writes it
 #include "../code/git.h"
 #include "../command_line/callback_cfg.h"
 #include "../programs/executables.h"
@@ -42,8 +42,8 @@ EMBED_INLINE const char *cli_first(const RunnerCommandCtx *args)
     return ((first != NULL) && (first[0] != '\0')) ? first : NULL;
 }
 
-// A path given to a bash script, written with forward slashes, which Git's bash reads on Windows and every other bash
-// reads already, into `out`, sized for CLI_PATH_MAX_LEN * 4
+// A path given to a bash script, written with forward slashes, into `out`, sized for CLI_PATH_MAX_LEN * 4. Git's bash
+// reads such a path on Windows, and every other bash reads it already
 EMBED_INLINE const char *cli_for_bash(const RunnerCommandCtx *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->out,
@@ -79,8 +79,8 @@ EMBED_INLINE void cli_arg_each(const RunnerCommandCtx *args)
     }
 }
 
-// the first value given of `key` split into words as a shell splits them, each put into `words`, a `--` before them
-// where `separated`: 1, or 0 with why given where the value does not split
+// the first given value of `key`, split into words as a shell splits them, each put into `words`. Where `separated`, a
+// `--` goes before them. 1, or 0 with why given where the value does not split
 EMBED_INLINE int cli_arg_words(const RunnerCommandCtx *args)
 {
     static CliWords s_split;
@@ -307,8 +307,8 @@ EMBED_INLINE void cli_source_date(const RunnerCommandCtx *args)
 // it leads displayed in `set`
 EMBED_INLINE void cli_unpath(const RunnerCommandCtx *args)
 {
-    // the PATH's folders read off the cell the process holds them in, each without the program joined into a PATH
-    // text in a cell of the temporary tier for the call
+    // the PATH's folders read off the cell that the process holds them in, each without the program, joined into a PATH
+    // text. It goes in a cell of the temporary tier for the call
     const CliToolchainsFolders folders = cli_toolchains_run_folders();
     char *const path = g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_runs_owner);
     if (path == NULL)
@@ -346,8 +346,8 @@ EMBED_INLINE void cli_unpath(const RunnerCommandCtx *args)
     mmgr_line_ch(args->set, '>');
 }
 
-// the settings a step's arguments give put on the command, each line after the one before in `set`, a `cd` first in
-// `moved` where the step runs in a folder of the tree
+// the settings that a step's arguments give, put on the command, each line after the one before in `set`. Where the
+// step runs in a folder of the tree, a `cd` goes first in `moved`
 EMBED_INLINE void cli_settings(const RunnerCommandCtx *args)
 {
     const char *root = args->root;
@@ -450,8 +450,8 @@ EMBED_INLINE void cli_displayed_set(const RunnerCommandCtx *args)
                       .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = CLI_POOL_BYTES}) + 1u});
 }
 
-// the program the step runs found into `out`, its text `word_text`, and the name its line shows into `displayed_out`,
-// each sized for CLI_PATH_MAX_LEN: 1, or 0 with why given where the program cannot be found
+// the program that the step runs, found into `out`, its text `word_text`, and the name that its line shows into
+// `displayed_out`. Each has room for CLI_PATH_MAX_LEN. 1, or 0 with why given where the call cannot find the program
 EMBED_INLINE int cli_step_program(const RunnerCommandCtx *args)
 {
     const char *const text = args->word_text;

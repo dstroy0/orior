@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sort.c: the sort of sort.h: the runs to sort retained on a stack, the larger half of a split pushed and the smaller
-// sorted first, so the stack holds at max a run a bit of the count; a short run finished by insertion and a deep one
-// by a heap
+// sort.c: the sort of sort.h. The call keeps the runs to sort on a stack, pushes the larger half of a split, and sorts
+// the smaller first. Thus the stack holds at max a run a bit of the count. Insertion finishes a short run, and a heap a
+// deep one
 #include "sort.h"
 
 #include "embed_dispatch_layout.h"
@@ -94,8 +94,8 @@ EMBED_INLINE void sort_sunk(const CliSortCtx *args, unsigned long long at)
     }
 }
 
-// the records from `first` through `last` put in order by a heap: the heap built from the last parent down, then its
-// top moved to the end and the heap shortened, until one record is left
+// the records from `first` through `last`, put in order by a heap. The call builds the heap from the last parent down.
+// Then it moves its top to the end and shortens the heap, until one record remains
 EMBED_INLINE void sort_heaped(const CliSortCtx *args)
 {
     CliSortCtx heap = *args;
@@ -113,8 +113,9 @@ EMBED_INLINE void sort_heaped(const CliSortCtx *args)
     }
 }
 
-// the records from `first` through `last` split about the middle of their first, middle and last records: the place
-// the pivot ends at, every record before it at or before the pivot in the order and every record after it at or after
+// the records from `first` through `last`, split about the middle of their first, middle and last records. The place
+// that the pivot ends at. Every record before it is at or before the pivot in the order, and every record after it at
+// or after
 EMBED_INLINE unsigned long long sort_split(const CliSortCtx *args)
 {
     const unsigned long long middle = args->first + ((args->last - args->first) / 2ULL);
@@ -160,7 +161,7 @@ EMBED_INLINE unsigned long long sort_split(const CliSortCtx *args)
     return high;
 }
 
-// A run waiting to be sorted: its bounds and how many splits made it
+// A run that waits for its sort: its bounds, and how many splits made it
 typedef struct
 {
     unsigned long long first;
@@ -210,7 +211,7 @@ void cli_sort(const CliSortCfg *args)
             }
             run.level += 1u;
             const unsigned long long pivot = sort_split(&bounds);
-            // the smaller side sorted next, the larger pushed; a side of no records is dropped
+            // the call sorts the smaller side next and pushes the larger. It drops a side of no records
             const unsigned long long before = pivot - bounds.first;
             const unsigned long long after = bounds.last - pivot;
             if (before < after)

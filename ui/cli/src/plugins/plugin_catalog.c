@@ -6,15 +6,16 @@
 //   { "orior": "plugin catalog", "plugins": [ { "id", "name", "version", "about", "package",
 //     "sha256", "reads", "writes", "reaches", "secrets", "starts" }, ... ] }
 //
-// and each plugin's package a JSON file, at `package`, an address of its own or one from the catalog's, containing the
+// and each plugin's package is a JSON file at `package`, an address of its own or one from the catalog's. It holds the
 // plugin's files by name:
 //
 //   { "orior": "plugin", "files": { "plugin.json": "...", "plugin.js": "..." } }
 //
-// A package whose catalog gives its `sha256` is installed only where its bytes hash to it, and one whose plugin.json
-// names another id or version than its catalog's entry is not installed. What a plugin reads, writes and reaches on
-// the network is what its own plugin.json declares (plugins.h); the window restricts it to that. Nothing is read from a
-// catalog or installed but when the reader requests it, and a plugin is updated only by installing it again
+// The call installs a package whose catalog gives its `sha256` only where its bytes hash to it. It does not install one
+// whose plugin.json names another id or version than its catalog's entry. What a plugin reads, writes and reaches on
+// the network is what its own plugin.json declares (plugins.h), and the window restricts it to that. The call reads
+// nothing from a catalog and installs nothing but when the reader requests it. A plugin gets an update only by a new
+// install
 #include "../command_line/pool.h"
 #include "plugin_catalog_internal.h"
 

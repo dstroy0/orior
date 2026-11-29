@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug.c: the Debug pane at the work's foot: its head, the bar's steps with the status line, the views' choices and
-// the field, and its rows, each positioned from what the debug module answers and nothing composed here
+// debug.c: the Debug pane at the work's foot: its head, the bar's steps with the status line, and the views' choices
+// and the field. Also its rows. The call lays out each from what the debug module answers, and composes nothing here
 #include "debug.h"
 
 #include "../../../includes/window/icons.h"
@@ -80,8 +80,8 @@ static int debug_head(const GuiPaneCfg *args)
     return GUI_PANE_CHOICE + GUI_PANE_CHOICE + GUI_PANE_BOX;
 }
 
-// the bar's step `at` drawn in its box: on the hover's ground where the pointer is on it, its icon where the icons
-// carry one and else its label, quieter where it cannot act
+// the bar's step `at` drawn in its box, on the hover's ground where the pointer is on it. That is its icon where the
+// icons carry one, else its label, quieter where it cannot act
 EMBED_INLINE void debug_step_draw(const DebugCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -119,8 +119,8 @@ EMBED_INLINE void debug_step_draw(const DebugCtx *args)
                      .text = item.label, .length = item.label_length, .color = color, .clip = box);
 }
 
-// the head drawn: the bar's steps, the status line after the last displayed, the views' choices with the one displayed
-// lit, and the field of the view displayed with its text or its placeholder
+// the head drawn: the bar's steps, and the status line after the last one shown. Also the views' choices with the shown
+// one lit, and the field of the shown view with its text or its placeholder
 static void debug_head_draw(const GuiPaneCfg *args)
 {
     const GuiPalette *const palette = args->palette;
@@ -162,8 +162,8 @@ static void debug_head_draw(const GuiPaneCfg *args)
     }
 }
 
-// the action at x, y: the field where the view displayed has one and the pixel is in it, a view's choice, or a step
-// displayed
+// the action at x, y. That is the field where the shown view has one and the pixel is in it, a view's choice, or a
+// shown step
 static unsigned int debug_head_hit(const GuiPaneCfg *args)
 {
     CliDebugPaneField field;
@@ -237,7 +237,7 @@ EMBED_INLINE float debug_text_draw(const DebugCtx *args)
                       .color = args->color, .clip = args->rect);
 }
 
-// the third text of the row, or its second where `at` is 1, drawn quieter against the row's right padding
+// the call draws the third text of the row, or its second where `at` is 1, quieter against the row's right padding
 EMBED_INLINE void debug_right_draw(const DebugCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -359,8 +359,8 @@ static void debug_row_draw(const GuiPaneCfg *args)
     }
 }
 
-// the row pressed: a frame chosen, its file opened where its path is in the tree; where the frame is known, a scope's
-// or a variable's arrow opens or closes it and a watch's box takes the watch out
+// the pressed row: a frame chosen, and its file opened where its path is in the tree. Where the call knows the frame, a
+// scope's or a variable's arrow opens or closes it. A watch's box takes the watch out
 static int debug_press(const GuiPaneCfg *args)
 {
     const unsigned int view = EMBED_CALL(cli_debug_pane_view.view, CliDebugPaneViewCfg, .at = 0u);

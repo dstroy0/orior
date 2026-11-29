@@ -870,7 +870,6 @@ ui/cli/src/notebooks/notebook_kernel.c	14
 ui/cli/src/notebooks/notebook_kernel.h	13
 ui/cli/src/notebooks/notebook_merge.c	12
 ui/cli/src/notebooks/zmtp.c	8
-ui/cli/src/plugins/plugin_catalog.c	7
 ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate.h	16
 ui/cli/src/plugins/validate_internal.h	19
@@ -900,7 +899,6 @@ ui/cli/src/runs/qry.c	12
 ui/cli/src/runs/qry.h	53
 ui/cli/src/runs/ran.c	13
 ui/cli/src/runs/runner.c	2
-ui/cli/src/runs/runner_command.c	7
 ui/cli/src/runs/runner_internal.h	11
 ui/cli/src/runs/runner_lines.c	10
 ui/cli/src/runs/runner_run.c	21
@@ -918,7 +916,6 @@ ui/cli/src/servers/servers_launch.c	9
 ui/cli/src/servers/servers_problems.c	1
 ui/cli/src/servers/servers_recv.c	10
 ui/cli/src/servers/servers_shapes.c	10
-ui/cli/src/terminal/shells.c	10
 ui/cli/src/terminal/terminal_tabs.h	15
 ui/cli/src/terminal/xterm.c	53
 ui/cli/src/tests/cargo_report.h	9
@@ -932,22 +929,18 @@ ui/cli/src/tests/test_reports.c	10
 ui/cli/src/tests/test_runs.c	11
 ui/cli/src/tests/test_runs.h	8
 ui/cli/src/tests/test_runs_internal.h	27
-ui/cli/src/text/edits.c	7
 ui/cli/src/text/json_number.c	14
 ui/cli/src/text/json_tree.c	2
 ui/cli/src/text/json_tree_write.c	8
 ui/cli/src/text/patterns.c	10
 ui/cli/src/text/patterns.h	16
-ui/cli/src/text/reply.h	9
 ui/cli/src/text/sift.c	2
-ui/cli/src/text/sort.c	8
 ui/cli/src/text/text.c	22
 ui/cli/src/text/text.h	21
 ui/cli/src/toolchains/checkers.h	10
 ui/cli/src/toolchains/checkers_internal.h	8
 ui/cli/src/toolchains/envs.h	10
 ui/cli/src/toolchains/envs_found.c	8
-ui/cli/src/toolchains/format_internal.h	8
 ui/cli/src/toolchains/toolchains.c	9
 ui/cli/src/toolchains/toolchains.h	50
 ui/cli/src/toolchains/toolchains_added.c	11
@@ -956,7 +949,6 @@ ui/cli/src/toolchains/toolchains_find.c	15
 ui/cli/src/toolchains/toolchains_internal.h	14
 ui/cli/src/toolchains/toolchains_path.c	13
 ui/gui/src/changes.c	22
-ui/gui/src/debug.c	7
 ui/gui/src/diffview.c	12
 ui/gui/src/diffview.h	7
 ui/gui/src/editor.c	33

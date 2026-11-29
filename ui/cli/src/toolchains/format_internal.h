@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// format_internal.h: what the format sources share: the manifest read and the toolchain that formats a language, and
-// the nearest settings file read, under the formatting's lock
+// format_internal.h: what the format sources share. That is the manifest read, and the toolchain that formats a
+// language. Also the nearest settings file read, under the formatting's lock
 #ifndef FORMAT_INTERNAL_H
 #define FORMAT_INTERNAL_H
 #include "../command_line/pool.h"
@@ -17,8 +17,8 @@ typedef struct CliFormatCtx CliFormatCtx;
 typedef struct CliFormatLanguageCtx CliFormatLanguageCtx;
 typedef struct CliFormatBytesCtx CliFormatBytesCtx;
 
-// The work state the formatting reads into: the manifest and a settings file's text, each a cell sized to what it
-// contains, the toolchain found, and the formatter's words
+// The work state that the formatting reads into: the manifest and a settings file's text, each a cell sized to what it
+// contains. Also the toolchain found, and the formatter's words
 typedef struct
 {
     CliJson json;
@@ -39,17 +39,19 @@ void cli_format_release(void);
 unsigned int cli_format_tool(const CliFormatLanguageCtx *args);
 
 // the first of the files `names`, `count` of them, in the folder of `path` or the nearest folder above it that contains
-// one, read whole into the work state's settings: 1, or 0 where none is there or reads as UTF-8 (format_width.c)
+// one. The call reads it whole into the work state's settings. 1, or 0 where none is there or it does not read as UTF-8
+// (format_width.c)
 int cli_format_nearest(const CliFormatPathCtx *args);
-// whether `size` bytes are UTF-8 whole; and that `program` could not format the file at `path` reported, with the first
-// six lines of what it printed, trimmed, or that it printed nothing (format_width.c)
+// whether `size` bytes are UTF-8 whole (format_width.c)
 int cli_format_utf8(const CliFormatBytesCtx *args);
+// that `program` could not format the file at `path`, reported with the first six lines of what it printed, trimmed, or
+// that it printed nothing
 void cli_format_fail(const CliFormatErrMsgCtx *args);
-// the whole number set for `key` in a settings file, TOML, YAML or JSON: within the TOML table `table` where one is
-// named, and before any table where none is: 1 with it into `number`, or 0 (format_width.c)
+// the whole number set for `key` in a settings file, TOML, YAML or JSON. That is within the TOML table `table` where
+// the caller names one, and before any table where it names none. 1 with it into `number`, or 0 (format_width.c)
 int cli_format_number_in(const CliFormatTextCtx *args);
 // the Rust edition of the crate that contains the file at `path`, as its Cargo.toml names it, or 2021 where the crate
-// names none of its own, into `edition`, sized for CLI_NAME_MAX_LEN, under the formatting's lock (format.c)
+// names none of its own. It goes into `edition`, sized for CLI_NAME_MAX_LEN, under the formatting's lock (format.c)
 void cli_format_edition_get(const CliFormatCtx *args);
 
 struct CliFormatErrMsgCtx

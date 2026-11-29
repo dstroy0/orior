@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// reply.h: a JSON reply, a build tool's or a kernel's, read off its bytes in one pass with no tree made: a member found
-// by its key in an object, an array's items taken in turn, a string decoded and a number read, every value not
-// requested for passed over by its brackets. CMake's file API and Meson's introspection write a known shape, so a
-// reader walks it by key and the reply's bytes are the only capacity it takes (reply.c)
+// reply.h: a JSON reply, a build tool's or a kernel's, read off its bytes in one pass with no tree made. That is a
+// member found by its key in an object, an array's items taken in turn, a string decoded, and a number read. The call
+// passes over every value that the caller did not request, by its brackets. CMake's file API and Meson's introspection
+// write a known shape. Thus a reader walks it by key, and the reply's bytes are the only capacity that it takes
+// (reply.c)
 #ifndef REPLY_H
 #define REPLY_H
 #include "../command_line/cli_internal.h"
@@ -16,8 +17,8 @@ typedef struct CliReplyAtCfg CliReplyAtCfg;
 typedef struct CliReplyCfg CliReplyCfg;
 typedef struct CliReplyPathCfg CliReplyPathCfg;
 
-// A reply: its bytes and their count, a file mapped or a program's output as it came; and no value: a member an
-// object does not contain, an item past an array's last, a reply with nothing in it
+// A reply: its bytes and their count, a file mapped or a program's output as it came. Also no value: a member that an
+// object does not contain, an item past an array's last, or a reply with nothing in it
 typedef struct
 {
     const char *text;
@@ -25,24 +26,31 @@ typedef struct
 } CliReply;
 #define CLI_REPLY_NONE 0xffffffffffffffffULL
 
-// the reply file at `path` mapped into `reply`: 1, or 0 with the reply empty where it cannot be read; and a reply
-// mapped so let go. The reply's value at its start; the value of member `key` of the object at `object`; the first item
-// of the array at `array`, the item after `item`, and the item at `index`; the place past the value at `at`; the
-// bytes a string at `at` is written in, a bound on its characters decoded; the string at `at` decoded into `out`, which
-// is sized for `capacity`: 1, or 0 where it is no string or does not fit; the whole number at `at`, all ones where none
-// is; whether the value at `at` is `true`; and whether the string at `at` is `word`
+// the reply file at `path` mapped into `reply`. 1, or 0 with the reply empty where the call cannot read it
 int cli_reply_read(const CliReplyPathCfg *args);
+// a reply mapped that way, let go
 void cli_reply_let_go(const CliReplyPathCfg *args);
+// the reply's value at its start
 unsigned long long cli_reply_root(const CliReplyCfg *args);
+// the value of member `key` of the object at `object`
 unsigned long long cli_reply_member(const CliReplyObjectCfg *args);
+// the first item of the array at `array`
 unsigned long long cli_reply_first(const CliReplyArrayCfg *args);
+// the item after `item`
 unsigned long long cli_reply_next(const CliReplyCfg *args);
+// the item at `index` of the array at `array`
 unsigned long long cli_reply_item(const CliReplyArrayCfg *args);
+// the place past the value at `at`
 unsigned long long cli_reply_value_end(const CliReplyAtCfg *args);
+// the bytes that a string at `at` takes, a bound on its decoded characters
 unsigned long long cli_reply_string_span(const CliReplyAtCfg *args);
+// the string at `at`, decoded into `out`, which has room for `capacity`. 1, or 0 where it is no string or does not fit
 int cli_reply_string(const CliReplyAtOutCfg *args);
+// the whole number at `at`, all ones where none is
 unsigned long long cli_reply_integer(const CliReplyAtCfg *args);
+// whether the value at `at` is `true`
 int cli_reply_true(const CliReplyAtCfg *args);
+// whether the string at `at` is `word`
 int cli_reply_string_is(const CliReplyAtCfg *args);
 
 struct CliReplyAtOutCfg
