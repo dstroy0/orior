@@ -806,7 +806,6 @@ ui/cli/src/machine/reach.c	42
 ui/cli/src/machine/reach.h	5
 ui/cli/src/machine/report.c	13
 ui/cli/src/machine/report.h	17
-ui/cli/src/machine/root.c	2
 ui/cli/src/machine/settings.c	15
 ui/cli/src/machine/settings.h	17
 ui/cli/src/machine/settings_sync_internal.h	11

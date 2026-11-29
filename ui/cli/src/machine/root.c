@@ -326,7 +326,7 @@ int cli_inside(const CliRootCtx *args)
     }
     else
     {
-        // no folder is open, so a path in the tree has no place
+        // no folder is open. Thus a path in the tree has no place
         mmgr_line_put(args->err_msg, "no folder is open in this window");
         return 0;
     }
