@@ -871,6 +871,28 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
     {
         return;
     }
+    // A block in Column Selection Mode: on each line the span between the anchor's and the cursor's units. A block of
+    // no width shows as a caret's bar on each of its lines
+    const CliViewFrame *const frame = args->editor->frame;
+    if (args->editor->column && (frame->anchor.line != frame->cursor.line))
+    {
+        const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
+        const unsigned long long high = (frame->anchor.col < frame->cursor.col) ? frame->cursor.col : frame->anchor.col;
+        const unsigned long long low_cell = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                       .line_line_pointer = args->stored_line, .col = low);
+        const unsigned long long high_cell = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                        .line_line_pointer = args->stored_line, .col = high);
+        const int block_left = (int)arith_round_f32(args->text_x + ((float)low_cell * args->cell));
+        const int block_right = (int)arith_round_f32(args->text_x + ((float)high_cell * args->cell));
+        const int bar = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = args->scale);
+        const int width = (block_right > block_left) ? block_right - block_left : bar;
+        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
+                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
+                                      .one = (GuiRect){block_left, args->row_rect.y, width, args->line_height},
+                                      .other = args->clip),
+                   .color = (block_right > block_left) ? args->palette->selection : args->palette->caret);
+        return;
+    }
     const unsigned long long start_cell =
         (line == args->selected_from.line)
             ? EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor, .line_line_pointer = args->stored_line,

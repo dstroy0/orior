@@ -97,6 +97,9 @@ typedef struct
     // the displayed file's path under the tree, NULL for none. A row of a line with a breakpoint shows a dot before its
     // number
     const char *path;
+    // whether Column Selection Mode is on. A selection across lines then shows as a block, on each of its lines the
+    // span between the anchor's and the cursor's units
+    int column;
 } GuiEditor;
 
 // an editor that shows nothing

@@ -5652,14 +5652,15 @@ EMBED_INLINE int view_input_taken(const ViewCtx *args)
         break;
     }
     case CLI_VIEW_POSITION: {
-        // the cursor put at the line `row` and the unit `column`, each cut to the text, and the top goes with it
+        // The cursor put at the line `row` and the unit `column`, each cut to the text, and the top goes with it. A place
+        // with `shift` keeps the anchor where it is, and the selection runs from it to the cursor
         const unsigned long long lines = EMBED_CALL(view_lines, ViewCtx, .view_read = view);
         const unsigned long long last = (lines > 0ULL) ? lines - 1ULL : 0ULL;
         const unsigned long long line = (args->input->row < lines) ? args->input->row : last;
         const unsigned long long length = EMBED_CALL(view_length, ViewCtx, .view = view, .line = line);
         EMBED_CALL(view_move, ViewCtx, .view = view,
                    .place = (CliPosition){line, (args->input->column < length) ? args->input->column : length},
-                   .extend = 0, .saved = 0);
+                   .extend = args->input->shift, .saved = 0);
         break;
     }
     default: {

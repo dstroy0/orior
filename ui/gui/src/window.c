@@ -83,9 +83,10 @@
 #define GUI_WINDOW_WORDMARK_KEY "wordmark.session"
 #define GUI_WINDOW_GROUP_KEY "panes.group"
 // the View menu's switches as settings: the sticky rows, the eased scroll, the whitespace marks and the claim. Then the
-// Go menu's switch of Go to File's match
+// Go menu's switch of Go to File's match, and the Selection menu's Column Selection Mode
 #define GUI_WINDOW_STICKY_KEY "sticky"
 #define GUI_WINDOW_FUZZY_KEY "fuzzy-files"
+#define GUI_WINDOW_COLUMN_KEY "column-mode"
 #define GUI_WINDOW_SMOOTH_KEY "smooth-scroll"
 #define GUI_WINDOW_WHITESPACE_KEY "whitespace"
 #define GUI_WINDOW_PANES_AUTO_KEY "panes.auto"
@@ -184,6 +185,8 @@ static embed_atomic_u32 s_colored;
 static void (*s_woken)(void);
 // the view located over the editor in its place, none while its table is NULL
 static GuiWork s_work;
+// whether Column Selection Mode is on, as its switch and the settings set it
+static int s_column_mode;
 
 static int window_begin_called(const GuiWindowWokenCfg *args)
 {
@@ -2918,6 +2921,11 @@ EMBED_INLINE void window_setting_apply(const GuiWindowCtx *args)
     {
         cli_quick_fuzzy_set(&(CliQuickCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_COLUMN_KEY))
+    {
+        s_column_mode = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        window->editor.column = s_column_mode;
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SMOOTH_KEY))
     {
         window->scroll_smooth = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
@@ -5197,6 +5205,172 @@ EMBED_INLINE void window_frame_telemetry(const GuiWindowCtx *args)
                .length = mmgr_line_finish(&line));
 }
 
+
+// the UTF-16 units of `length` bytes of `text`, a character past the basic plane two of them
+EMBED_INLINE unsigned long long window_units(const GuiWindowCtx *args)
+{
+    unsigned long long units = 0ULL;
+    for (unsigned long long at = 0ULL; at < args->row;)
+    {
+        unsigned long long step = 0ULL;
+        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->name, .at = at,
+                                                  .size = args->row, .length = &step);
+        units += (character >= 0x10000u) ? 2ULL : 1ULL;
+        at += (step != 0ULL) ? step : 1ULL;
+    }
+    return units;
+}
+
+// The block of Column Selection Mode set. The anchor goes at the unit `at` of the line `row`. The cursor goes at that
+// unit of the line `place`'s, and the selection runs between
+EMBED_INLINE void window_block_set(const GuiWindowCtx *args)
+{
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key,
+                     .input = &(CliViewInput){.type = CLI_VIEW_POSITION, .row = args->row, .column = args->at},
+                     .err_msg = &err_msg);
+    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key,
+                     .input = &(CliViewInput){.type = CLI_VIEW_POSITION, .row = args->place->line, .column = args->at,
+                                              .shift = 1},
+                     .err_msg = &err_msg);
+}
+
+// A block's copy into the clipboard: each line's span of the block as UTF-8, the lines joined by a line end. Where
+// `on`, the block's spans then go, as Cut takes them. The text is in a cell of the temporary tier for this call alone
+EMBED_INLINE void window_block_copied(const GuiWindowCtx *args)
+{
+    const CliViewFrame *const frame = args->window_read->editor.frame;
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    const unsigned long long first = (frame->anchor.line < frame->cursor.line) ? frame->anchor.line : frame->cursor.line;
+    const unsigned long long last = (frame->anchor.line < frame->cursor.line) ? frame->cursor.line : frame->anchor.line;
+    const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
+    const unsigned long long high = (frame->anchor.col < frame->cursor.col) ? frame->cursor.col : frame->anchor.col;
+    // a unit takes 3 bytes of UTF-8 at most, and each line its end
+    const unsigned long long bytes = ((last - first + 1ULL) * (((high - low) * 3ULL) + 1ULL)) + 1ULL;
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_view_owner);
+    unsigned short *const units = g_platform_guard->temporary_buf_alloc(((high - low) + 1ULL) * sizeof(unsigned short),
+                                                                         g_cli_view_owner);
+    if ((text != NULL) && (units != NULL))
+    {
+        VerbaLinea out = {text, bytes, 0ULL};
+        for (unsigned long long line = first; line <= last; line += 1ULL)
+        {
+            unsigned long long count = 0ULL;
+            (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = key,
+                             .line = line, .count = &count, .dst = units, .capacity = high - low, .from = low);
+            const unsigned long long taken = (count > low) ? (((count - low) < (high - low)) ? (count - low)
+                                                                                             : (high - low))
+                                                           : 0ULL;
+            EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .units = units, .count = taken,
+                       .out = &out);
+            mmgr_line_put(&out, (line < last) ? "\n" : "");
+        }
+        EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = (mmgr_line_finish(&out) != 0ULL) ? text : "");
+    }
+    g_platform_guard->persistent_buf_release(units, g_cli_view_owner);
+    g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+}
+
+// The input `view_input` taken by the block of Column Selection Mode, a selection across lines while the mode is on.
+// Text typed goes over each line's span, with spaces before it on a line shorter than the block's left. Backspace and
+// Delete take a block's spans, or one unit before or after a block of no width. Copy and Cut take the block's spans
+// into the clipboard. The edits go in as one step, and the block then stands after the text typed. 1 where the block
+// took the input
+EMBED_INLINE int window_column_input(const GuiWindowCtx *args)
+{
+    const CliViewInput *const input = args->view_input;
+    const CliViewFrame *const frame = args->window_read->editor.frame;
+    if (!s_column_mode || (frame == NULL) || (frame->anchor.line == frame->cursor.line))
+    {
+        return 0;
+    }
+    const int typed = input->type == CLI_VIEW_TEXT;
+    const int keyed = input->type == CLI_VIEW_KEY;
+    const int back = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Backspace");
+    const int forward = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Delete");
+    const int copy = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Mod+C");
+    const int cut = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Mod+X");
+    if (!typed && !back && !forward && !copy && !cut)
+    {
+        return 0;
+    }
+    if (copy || cut)
+    {
+        EMBED_CALL(window_block_copied, GuiWindowCtx, .window_read = args->window_read);
+        if (copy)
+        {
+            return 1;
+        }
+    }
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    const unsigned long long first = (frame->anchor.line < frame->cursor.line) ? frame->anchor.line : frame->cursor.line;
+    const unsigned long long last = (frame->anchor.line < frame->cursor.line) ? frame->cursor.line : frame->anchor.line;
+    const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
+    const unsigned long long high = (frame->anchor.col < frame->cursor.col) ? frame->cursor.col : frame->anchor.col;
+    const unsigned long long length = typed ? input->length : 0ULL;
+    // the edits and each line's text, spaces then what the reader typed, in one cell of the temporary tier
+    const unsigned long long lines = last - first + 1ULL;
+    const unsigned long long text_bytes = typed ? (lines * (low + length + 1ULL)) : 1ULL;
+    CliEdit *const edits = g_platform_guard->temporary_buf_alloc(
+        (lines * sizeof(CliEdit)) + text_bytes, g_cli_view_owner);
+    if (edits == NULL)
+    {
+        return 1;
+    }
+    char *const texts = (char *)(edits + lines);
+    unsigned long long used = 0ULL;
+    unsigned int count = 0u;
+    for (unsigned long long line = first; line <= last; line += 1ULL)
+    {
+        unsigned long long size = 0ULL;
+        (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = key, .line = line,
+                         .count = &size, .dst = NULL, .capacity = 0ULL, .from = 0ULL);
+        unsigned long long from = (low < size) ? low : size;
+        unsigned long long to = (high < size) ? high : size;
+        // a block of no width takes one unit before it or after it, where the line has one there
+        if ((low == high) && back)
+        {
+            from = ((low > 0ULL) && (low <= size)) ? low - 1ULL : from;
+        }
+        if ((low == high) && forward)
+        {
+            to = (low < size) ? low + 1ULL : to;
+        }
+        if (!typed && (from == to))
+        {
+            continue;
+        }
+        const unsigned long long pad = (typed && (size < low)) ? (low - size) : 0ULL;
+        char *const text = texts + used;
+        memor.set(&(MemoriaCfg){.dst = text, .val = ' ', .bytes = pad});
+        memor.cpy(&(MemoriaCfg){.dst = text + pad, .src = typed ? input->text : "", .bytes = length});
+        used += pad + length;
+        // the lines are no more than the view holds, which an unsigned int counts
+        edits[count] = (CliEdit){(CliPosition){line, from}, (CliPosition){line, to}, text, pad + length};
+        count += 1u;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int applied = (count == 0u) || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = key, .edit = edits,
+                                                    .count = count, .err_msg = &err_msg);
+    g_platform_guard->persistent_buf_release(edits, g_cli_view_owner);
+    if (!applied)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The edit was refused.",
+                                         .failed = 1});
+        return 1;
+    }
+    // the block stands after the text typed, or where its spans went
+    const unsigned long long at =
+        typed ? low + EMBED_CALL(window_units, GuiWindowCtx, .name = input->text, .row = length)
+              : (((low == high) && back && (low > 0ULL)) ? low - 1ULL : low);
+    const CliPosition end = {last, at};
+    EMBED_CALL(window_block_set, GuiWindowCtx, .row = first, .at = at, .place = &end);
+    return 1;
+}
+
 // `view_input` passed to the view displayed, its frame built anew; `edited` where it can edit the text
 EMBED_INLINE void window_view_input(const GuiWindowCtx *args)
 {
@@ -5207,8 +5381,11 @@ EMBED_INLINE void window_view_input(const GuiWindowCtx *args)
     }
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = args->view_input,
-                     .err_msg = &err_msg);
+    if (!EMBED_CALL(window_column_input, GuiWindowCtx, .window_read = args->window, .view_input = args->view_input))
+    {
+        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = args->view_input,
+                         .err_msg = &err_msg);
+    }
     EMBED_CALL(window_view_take, GuiWindowCtx, .window = args->window, .edited = args->edited);
     if (args->edited)
     {
@@ -5589,6 +5766,10 @@ static int window_item_checked(const CliItem *item)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FUZZY_KEY))
     {
         return cli_quick_fuzzy();
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_COLUMN_KEY))
+    {
+        return s_column_mode;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "line-history"))
     {
@@ -6262,6 +6443,15 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
         {
             cli_notice_post(&(CliNoticesCfg){.text = "Line History could not take its cell.", .failed = 1});
         }
+        window->pending = 1;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_COLUMN_KEY))
+    {
+        s_column_mode = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                   .on = s_column_mode);
+        window->editor.column = s_column_mode;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_COLUMN_KEY,
+                   .value = s_column_mode ? "true" : "false");
         window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "fuzzy-files"))
