@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pages.c: a file opened paged, its index read behind the page, and its lines read from the disk and from the lines
-// written over it, for the page and for the walk of its colors
+// pages.c: a file opened paged. The code reads its index behind the page, and its lines from the disk and from the
+// lines written over it. That is for the page and for the walk of its colors
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "pages_internal.h"
 
-// how many bytes the index reads at a time, how many of a file's first bytes determine its end of line, and the bytes a
-// reading's cell begins with for each line requested
+// how many bytes the index reads at a time, and how many of a file's first bytes set its end of line. Also the bytes
+// that a read's cell begins with for each line requested
 #define CLI_PAGE_CHUNK (1ULL << 20u)
 #define CLI_PAGE_HEAD (64ULL * 1024ULL)
 
@@ -53,12 +53,12 @@ typedef struct
 
 EMBED_INLINE int pages_cells_alloc(const PagesCtx *args)
 {
-    // a file of `size` bytes has no more than size + 1 lines, and the index contains no more than size / CLI_PAGE_STEP
-    // starts recorded by their lines, size / CLI_PAGE_SPAN by their bytes, and the first
+    // a file of `size` bytes has no more than size + 1 lines. The index holds no more than size / CLI_PAGE_STEP starts
+    // by their lines, size / CLI_PAGE_SPAN by their bytes, and the first
     const unsigned long long starts = (args->size / CLI_PAGE_STEP) + (args->size / CLI_PAGE_SPAN) + 2ULL;
     args->one->index.starts_max = (starts < CLI_PAGE_STARTS) ? starts : CLI_PAGE_STARTS;
-    // the index's two lists and the one piece a text opens with, each in a movable cell sized to it; the pieces are
-    // written anew sized to their count as an edit replaces them
+    // the index's two lists and the one piece that a text opens with, each in a movable cell sized to it. When an edit
+    // replaces the pieces, the code writes them again, sized to their count
     args->one->index.start = g_platform_guard->movable_buf_alloc(
         (embed_word)args->one->index.starts_max * sizeof(unsigned long long), g_cli_editor_owner);
     args->one->index.line = g_platform_guard->movable_buf_alloc(
@@ -78,8 +78,8 @@ EMBED_INLINE int pages_cells_alloc(const PagesCtx *args)
     return reserved;
 }
 
-// a paged text let go: taken off the texts stored, its index stopped before its cells are given back since its reader
-// writes into them, its shadow removed where it has one, and its own cell given back
+// a paged text let go: the code takes it off the texts stored. It stops its index before it gives the cells back, since
+// its reader writes into them. Then it removes its shadow where it has one, and gives its own cell back
 EMBED_INLINE void pages_let_go(const PagesCtx *args)
 {
     CliPaged **link = &g_cli_paged;
@@ -141,8 +141,8 @@ unsigned long long cli_page_length(const CliPagesCtx *args)
     return (to > args->piece->from) ? (to - args->piece->from) : 0ULL;
 }
 
-// the index of a file's lines read, a chunk at a time, each chunk's starts put in the index as it is read, until the
-// file ends or the reading is to stop
+// the index of a file's lines, read a chunk at a time. The code puts each chunk's starts in the index as it reads the
+// chunk, until the file ends or the read must stop
 static void cli_index_read(void *context)
 {
     CliPageIndex *const index = (CliPageIndex *)context;
@@ -151,8 +151,8 @@ static void cli_index_read(void *context)
         EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = index->path, .size_pointer = &size);
     unsigned long long lines = 1ULL;
     int stop = 0;
-    // a chunk at a time stored in a cell, its newlines found where it lies; a line that runs over a chunk's end is
-    // counted at its newline in the chunk after
+    // a chunk at a time in a cell, with its newlines found where it lies. The code counts a line that runs over a
+    // chunk's end at its newline in the next chunk
     unsigned long long offset = 0ULL;
     while (sized && !stop && (offset < size))
     {
@@ -171,7 +171,7 @@ static void cli_index_read(void *context)
             }
             // a newline found lies in the chunk, at or past `at`
             at = offset + (unsigned long long)(newline - chunk) + 1ULL;
-            // the line starting here recorded CLI_PAGE_STEP lines or CLI_PAGE_SPAN bytes after the last recorded
+            // the line that starts here, recorded CLI_PAGE_STEP lines or CLI_PAGE_SPAN bytes after the last recorded
             const unsigned long long last = index->starts - 1ULL;
             unsigned long long last_line = 0ULL;
             unsigned long long last_start = 0ULL;
@@ -231,7 +231,7 @@ EMBED_INLINE const char *cli_eol_get(const PagesCtx *args)
     return crlf ? "\r\n" : "\n";
 }
 
-// the text's lines in all as far as the index has read, and whether the index is whole into `done`
+// the text's lines in all as far as the index read them, and whether the index is whole, into `done`
 EMBED_INLINE unsigned long long pages_total(const PagesCtx *args)
 {
     int *done = args->done;
@@ -272,7 +272,7 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
         mmgr_line_put(args->err_msg, ": it could not be read");
         return 0;
     }
-    // a text stored under the key already is let go first, its index stopped and its shadow removed
+    // the code lets go a text stored under the key already first, and stops its index and removes its shadow
     CliPaged *one = g_cli_paged;
     while ((one != NULL) &&
            (!cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = CLI_POOL_BYTES})))
@@ -283,7 +283,7 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     {
         EMBED_CALL(pages_let_go, PagesCtx, .one = one);
     }
-    // a paged text's record carries the index its reader thread writes: the records are fixed outside the pool,
+    // a paged text's record carries the index that its reader thread writes. The records stay fixed outside the pool,
     // one place for each paged text open at once, where they punch no hole in the persistent tier
     static CliPaged s_places[CLI_PAGED_MAX];
     one = NULL;
@@ -405,9 +405,9 @@ EMBED_INLINE int cli_index_adjacent(const PagesCtx *args)
     return indexed;
 }
 
-// the byte the lines before `to` end by, in a file of `whole` bytes: the start of the first line the index records at
-// or past `to`; past the last it records, the max bytes it lets pass between two while it is read, and the file's end
-// once it has read the file or has no more places
+// the byte that the lines before `to` end by, in a file of `whole` bytes. That is the start of the first line that the
+// index records at or past `to`. Past the last that it records, it is the max bytes that it lets pass between two
+// during its read. It is the file's end once the index read the file or has no more places
 EMBED_INLINE unsigned long long cli_index_end(const PagesCtx *args)
 {
     const CliPageIndex *const index = &args->one->index;
@@ -451,8 +451,8 @@ EMBED_INLINE unsigned long long cli_index_end(const PagesCtx *args)
     return (end < args->whole) ? end : args->whole;
 }
 
-// the file's lines from `from` to before `to`, read from the disk from the nearest line the index records before
-// `from`, put after the lines read, as many as requested, empty past the file's end: 1, or 0 with why given
+// the file's lines from `from` to before `to`, read from the disk from the nearest line that the index records before
+// `from`. They go after the lines read, as many as requested, empty past the file's end. 1, or 0 with why given
 EMBED_INLINE int cli_file_lines(const PagesCtx *args)
 {
     unsigned long long from = args->from;
@@ -480,9 +480,9 @@ EMBED_INLINE int cli_file_lines(const PagesCtx *args)
     const unsigned long long end_at =
         EMBED_CALL(cli_index_end, PagesCtx, .one = args->one, .to = args->to, .whole = whole);
     const unsigned long long window = (end_at > begin) ? (end_at - begin) : 0ULL;
-    // The window read is no wider than the text the lines hold and one more word of the pool's alignment: what lies
-    // past that could not be kept. A window cut short ends the lines at the last whole line in it and marks them full,
-    // and the caller reads again with fewer lines
+    // The window read is no wider than the text that the lines hold and one more word of the pool's alignment. The code
+    // cannot keep what lies past that. A window cut short ends the lines at its last whole line and marks them full.
+    // The caller then reads again with fewer lines
     const unsigned long long cap =
         ((lines->text_max != 0ULL) ? lines->text_max : CLI_PAGE_READ_TEXT) + (unsigned long long)MMGR_CARCER_ALIGN;
     const int cut = window > cap;
@@ -502,7 +502,7 @@ EMBED_INLINE int cli_file_lines(const PagesCtx *args)
     {
         const unsigned char *const newline =
             (at < size) ? memor.chr(&(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = size - at}) : NULL;
-        // a line a cut window does not end is not read in part: the lines are full here
+        // the code reads no part of a line that a cut window does not end: the lines are full here
         if ((newline == NULL) && cut)
         {
             lines->full = 1;
@@ -579,8 +579,8 @@ EMBED_INLINE int cli_write_lines(const PagesCtx *args)
     return 1;
 }
 
-// the bytes the pieces of `one` that hold the lines from `from` to before `to` are known to read: a written piece's
-// own, and the window of the file a piece of it is read through
+// the bytes that the pieces of `one` that hold the lines from `from` to before `to` read, as the code knows them. That
+// is a written piece's own, and the window of the file that a piece of it reads through
 EMBED_INLINE unsigned long long pages_reach(const PagesCtx *args)
 {
     CliPaged *one = args->one;
@@ -669,7 +669,7 @@ EMBED_INLINE int pages_lines_resize(const PagesCtx *args)
 
 int cli_page_lines_get(const CliPagesLinesErrMsgCtx *args)
 {
-    // a byte read is written as at max 3 bytes of UTF-8
+    // the code writes a byte read as at max 3 bytes of UTF-8
     const unsigned long long count = (args->to_value > args->from) ? (args->to_value - args->from) : 1ULL;
     const unsigned long long bytes =
         (3ULL * EMBED_CALL(pages_reach, PagesCtx, .one = args->one, .from = args->from, .to = args->to_value)) + 1ULL;
@@ -683,8 +683,8 @@ int cli_page_lines_get(const CliPagesLinesErrMsgCtx *args)
                       .lines = args->lines, .err_msg = args->err_msg);
 }
 
-// the bytes of the first `cut` characters of the `size` bytes of UTF-8 at `text`, all of them where `cut` is 0 or they
-// hold no more; and the length of all of them in UTF-16's units into `units`
+// the bytes of the first `cut` characters of the `size` bytes of UTF-8 at `text`. That is all of them where `cut` is 0
+// or they hold no more. Also the length of all of them in UTF-16's units, into `units`
 EMBED_INLINE unsigned long long pages_cut_bytes(const PagesCtx *args)
 {
     unsigned long long *units = args->units;
@@ -764,9 +764,9 @@ EMBED_INLINE unsigned long long pages_max(const PagesCtx *args)
     return (args->one_u64 > args->other) ? args->one_u64 : args->other;
 }
 
-// the lines a step of `one`, a text of `total` lines, reads: as many as REST_BYTES reach at the text's bytes a line,
-// its size over its lines, a line cut after `cut` characters counting no more than those, from REST_LEAST to half of
-// SAVED
+// the lines that a step of `one`, a text of `total` lines, reads: as many as REST_BYTES reach at the text's bytes a
+// line. That is its size over its lines, with a line cut after `cut` characters that counts no more than those. The
+// count is from REST_LEAST to half of SAVED
 EMBED_INLINE unsigned long long pages_step(const PagesCtx *args)
 {
     const unsigned long long whole = (args->total != 0ULL) ? ((args->one_read->size / args->total) + 1ULL) : 1ULL;
@@ -787,8 +787,8 @@ EMBED_INLINE unsigned long long pages_rows_get(const PagesCtx *args)
     return ((args->width != 0ULL) && (units > args->width)) ? ((units + args->width - 1ULL) / args->width) : 1ULL;
 }
 
-// the lines of `one` from `from` to before `to` read into `lines`, reserved for them first: 1 where every one was read
-// whole, else 0, `lines` to be given back either way; under the pages' lock
+// the lines of `one` from `from` to before `to`, read into `lines`, which the code reserves for them first. Returns 1
+// where it read every one whole, else 0. The caller gives `lines` back either way
 EMBED_INLINE int pages_positioned_read(const PagesCtx *args)
 {
     CliPaged *one = args->one;
@@ -805,9 +805,9 @@ EMBED_INLINE int pages_positioned_read(const PagesCtx *args)
 }
 
 // the lines of `one` from `*from` to before `*to`, placed about the line `pivot` for a view that wraps at `width`
-// characters, trimmed to those its rows take: as many on either side of `pivot` as fill the rows placed on that side, a
-// line as many rows as its characters fill. As placed where the view does not wrap, or the lines cannot be read whole;
-// under the pages' lock
+// characters. The code trims them to those that its rows take. That is as many on either side of `pivot` as fill the
+// rows placed on that side, a line as many rows as its characters fill. They stay as placed where the view does not
+// wrap, or the code cannot read the lines whole
 EMBED_INLINE void pages_rows_trim(const PagesCtx *args)
 {
     unsigned long long *from = args->from_pointer;
@@ -837,11 +837,11 @@ EMBED_INLINE void pages_rows_trim(const PagesCtx *args)
     }
 }
 
-// the lines of `one` from `*from` to before `*to`, a step toward the ends of the page's lines below them where `below`
-// is 1 and above where 0, trimmed to those from the page's side that CLI_PAGE_REMAINDER_BYTES of their bytes reach, a
-// line cut after `cut` characters counting no more than those, and where the view moves and wraps at `width`
-// characters, that fill the rows placed, a line as many rows as its characters fill; one line at the least. As placed
-// where the lines cannot be read whole; under the pages' lock
+// the lines of `one` from `*from` to before `*to`, a step toward the ends of the page's lines. The step is below them
+// where `below` is 1, and above where it is 0. The code trims them to those from the page's side that
+// CLI_PAGE_REMAINDER_BYTES of their bytes reach. A line cut after `cut` characters counts no more than those. Where the
+// view moves and wraps at `width` characters, they fill the rows placed, a line as many rows as its characters fill.
+// The step is one line at the least, and stays as placed where the code cannot read the lines whole
 EMBED_INLINE void pages_step_trim(const PagesCtx *args)
 {
     unsigned long long *from = args->from_pointer;
@@ -873,14 +873,16 @@ EMBED_INLINE void pages_step_trim(const PagesCtx *args)
     }
 }
 
-// a moving view of `one`, reported at `last` before, placed in a text of `total` lines, cut at its reach. Where the
-// page's lines meet the rows it needs, its rows where it is and where it will be a report later as far on the
-// way it went as it went since `last` where the report follows it, EDGE and a SPREADth of that step about them, no more
-// than the lines a step reads on either side: a step of lines past the page's on the side it goes once those rows come
-// within ADJACENT lines of their end, or past their end; else nothing. Where they do not meet, as a view that jumped
-// away, those rows alone, only those of where it will be where it went farther than its rows. It saves half of SAVED
-// lines on either side of its rows and every line it is answered. A view that wraps is answered the lines its rows take
-// of those about them, and a step as many lines as fill its rows and CLI_PAGE_REMAINDER_BYTES of their bytes reach
+// a moving view of `one`, reported at `last` before, placed in a text of `total` lines and cut at its reach. Where the
+// page's lines meet the rows it needs, the code takes its rows now and a report later. Where the report follows it,
+// that is as far on its way as it went since `last`. About those rows go EDGE lines and a SPREADth of that step, no
+// more than the lines that a step reads on either side. The answer is a step of lines past the page's lines on the side
+// that it goes. That is once those rows come within ADJACENT lines of their end, or past it, else nothing
+//
+// Where they do not meet, as for a view that jumped away, the answer is those rows alone. Where the view went farther
+// than its rows, those are only the rows of where it will be. It saves half of SAVED lines on either side of its rows,
+// and every line in its answer. For a view that wraps, the answer is the lines that its rows take of those about them.
+// A step is as many lines as fill its rows and CLI_PAGE_REMAINDER_BYTES of their bytes reach
 EMBED_INLINE CliPagesPositioned pages_move_position(const PagesCtx *args)
 {
     const unsigned long long top = EMBED_CALL(pages_min, PagesCtx, .one_u64 = args->view->top,
@@ -953,12 +955,14 @@ EMBED_INLINE CliPagesPositioned pages_move_position(const PagesCtx *args)
     return positioned;
 }
 
-// a resting view of `one`, a text of `total` lines, placed: its rows whole, EDGE about them, where the page does not
-// hold them whole; then the lines it wants below them, then above, a step at a time; nothing where it holds them all.
-// It wants ADJACENT lines about its rows and the minimap's lines, within half of SAVED on either side of its rows, and
-// saves those and every line within half of SAVED. Its rows, where it wraps, are the lines they take of those about
-// them; its rows whole come from their first a step at a time, and each step is as many lines as
-// CLI_PAGE_REMAINDER_BYTES of their bytes reach
+// a view of `one` at rest, a text of `total` lines, placed. Where the page does not hold its rows whole, the answer is
+// its rows whole with EDGE about them. Then come the lines it wants below them, then above, a step at a time, and
+// nothing where the page holds them all. It wants ADJACENT lines about its rows and the minimap's lines, within half of
+// SAVED on either side of its rows. It saves those and every line within half of SAVED. Where it wraps, its rows are
+// the lines that they take of those about them
+//
+// Its rows whole come from their first a step at a time. Each step is as many lines as CLI_PAGE_REMAINDER_BYTES of
+// their bytes reach
 EMBED_INLINE CliPagesPositioned pages_remainder_position(const PagesCtx *args)
 {
     const unsigned long long top = EMBED_CALL(pages_min, PagesCtx, .one_u64 = args->view->top,
