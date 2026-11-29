@@ -6,8 +6,7 @@
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
-// The reader's file read with orior's own tools beside it, under the lock: 1, or 0 with why given where impero has
-// no folder of its own
+// The reader's file read with orior's own tools beside it: 1, or 0 with why given where impero has no folder of its own
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];

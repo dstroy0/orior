@@ -1,13 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// plugins_bundle.c: the program that builds into the command line what comes with orior: the plugins, each folder
-// under ui/plugins that contains a plugin.json by the folder's name, written as plugins_bundled.c, the table
-// g_cli_bundled of each one's id and bytes, and a script plugin's code read as the window reads a reader's, in the
-// order of their names; the toolchains impero knows, the bytes of toolchains.json as g_cli_toolchains_json; and the
-// menus and the command line's words, the bytes of commands.json as g_cli_commands_json; and the host that runs a
-// script plugin's code, the bytes of scripts/host.js as g_cli_scripts_host. Run as `plugins_bundle <plugins>
-// <toolchains.json> <commands.json> <host.js> <out.c>`. The file is written a piece at a time, each piece's text in a
-// cell of the temporary tier sized to the bytes it encodes
+// plugins_bundle.c: the program that builds into the command line what comes with orior. That is first the plugins:
+// each folder under ui/plugins that holds a plugin.json by the folder's name. The program writes them as
+// plugins_bundled.c, with the table g_cli_bundled of each one's id and bytes. It reads a script plugin's code as the
+// window reads a reader's, in the order of their names. Next come the toolchains that impero knows, the bytes of
+// toolchains.json as g_cli_toolchains_json. Then the menus and the command line's words, the bytes of commands.json as
+// g_cli_commands_json
+//
+// Last comes the host that runs a script plugin's code, the bytes of scripts/host.js as g_cli_scripts_host. Run it as
+// `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <out.c>`. The program writes the file a piece
+// at a time. Each piece's text goes in a cell of the temporary tier, sized to the bytes it encodes
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "../plugins/plugins.h"
@@ -18,8 +20,8 @@
 const CliBundled g_cli_bundled[1] = {{NULL, NULL, 0ULL, NULL, 0ULL}};
 const unsigned int g_cli_bundled_count = 0u;
 
-// A plugin found under the plugins' folder: its id; whether its plugin.json read and was bundled; and, for a script
-// plugin, whether its code was bundled and that code's bytes
+// A plugin found under the plugins' folder: its id, and whether its plugin.json read and went into the bundle. For a
+// script plugin, also whether its code went into the bundle, and that code's bytes
 typedef struct
 {
     char id[CLI_NAME_MAX_LEN];
@@ -65,17 +67,16 @@ typedef struct
     CliBundlePlugin *plugin;
 } PluginsBundleCtx;
 
-// The folder a script plugin's code is read from and the bytes of its files, summed as they are each found
+// The folder that the code reads a script plugin's code from, and the bytes of its files, summed as the code finds each
+// one
 typedef struct
 {
     const char *folder;
     unsigned long long bytes;
 } CliBundleFolder;
 
-// the plugin at `at` read out of the cell into `plugin`
-// `plugin` written into the cell at `at`
-// the plugins' cell grown to `needed` bytes where it is less, doubled from its size, its records copied over, the
-// cell before given back: 1, or 0 where the cells cannot meet it
+// the plugins' cell grown to `needed` bytes where it is less, doubled from its size: 1, or 0 where the cells cannot
+// meet it. The code copies its records over and gives back the cell from before
 EMBED_INLINE int cli_cell_grown(const PluginsBundleCtx *args)
 {
     if (args->needed <= s_plugins_bytes)
@@ -114,8 +115,8 @@ EMBED_INLINE unsigned long long cli_array_text_bytes(const PluginsBundleCtx *arg
            (2ULL * cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN})) + CLI_BUNDLE_ARRAY_MORE;
 }
 
-// the text of `out` put on the end of the file at `written`, or as its start where `fresh`: 1, or 0 where the text
-// overran its cell or the file refused it
+// the text of `out` put on the end of the file at `written`, or as its start where `fresh`. The call gives 1, or 0
+// where the text overran its cell or the file refused it
 EMBED_INLINE int cli_appended(const PluginsBundleCtx *args)
 {
     return mmgr_line_ok(args->out) &&
@@ -139,8 +140,8 @@ EMBED_INLINE void cli_bytes_write(const PluginsBundleCtx *args)
     mmgr_line_put(args->out, "\n    0x00};\n\n");
 }
 
-// `size` bytes written as the array `prefix` and `at` in a cell of their text's size, put on the end of the file at
-// `written`: 1, or 0 where the cells or the file refuse
+// the `size` bytes written as the array `prefix` and `at`, in a cell of their text's size. The code puts them on the
+// end of the file at `written`: 1, or 0 where the cells or the file refuse
 EMBED_INLINE int cli_array_appended(const PluginsBundleCtx *args)
 {
     const unsigned long long bytes =
@@ -207,9 +208,9 @@ static void cli_code_file_each(const CliEachNameIsFolderCfg *args)
     }
 }
 
-// the code of the script plugin at `at`, `plugin`, under `plugins`, whose plugin.json is `size` bytes of `text`, read
-// into a cell of its folder's files' size, written as the array s_code_ and `at` on the end of the file at `written`,
-// and recorded in `plugin` as written: 1, or 0 where it does not read
+// the code of the script plugin at `at`, `plugin`, under `plugins`, whose plugin.json is `size` bytes of `text`. The
+// code reads it into a cell of its folder's files' size. Then it writes it as the array s_code_ and `at` on the end of
+// the file at `written`. It records in `plugin` that it wrote the code: 1, or 0 where it does not read
 EMBED_INLINE int cli_code_bundle(const PluginsBundleCtx *args)
 {
     CliBundleFolder folder = {NULL, 0ULL};
@@ -297,8 +298,9 @@ EMBED_INLINE int cli_plugin_path(const PluginsBundleCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// the bytes of the file at `path_read` written as the array `name`, ended by a 0 its size leaves out, and its size as
-// `name`_size, on the end of the file at `written`: 1, or 0 where the file could not be read or the text refused
+// the bytes of the file at `path_read` written as the array `name`, ended by a 0 that its size leaves out. Its size
+// goes as `name`_size, on the end of the file at `written`: 1, or 0 where the code cannot read the file or the text
+// refused
 EMBED_INLINE int cli_file_bundle(const PluginsBundleCtx *args)
 {
     unsigned long long size = 0ULL;
@@ -337,9 +339,9 @@ EMBED_INLINE int cli_file_bundle(const PluginsBundleCtx *args)
     return appended;
 }
 
-// the plugin at `at` bundled: its plugin.json's bytes as the array s_plugin_ and `at`, then its code where it is a
-// script plugin's, on the end of the file at `written`: 1, or 0 where a script's code does not read, which stops the
-// build; a plugin.json that does not read is recorded as not bundled
+// the plugin at `at` bundled, on the end of the file at `written`. That is its plugin.json's bytes as the array
+// s_plugin_ and `at`, then its code where it is a script plugin's. The call gives 1, or 0 where a script's code does
+// not read, which stops the build. The code records a plugin.json that does not read as not in the bundle
 EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
 {
     CliBundlePlugin plugin;
@@ -367,7 +369,7 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
     }
     int done = EMBED_CALL(cli_array_appended, PluginsBundleCtx, .prefix = "s_plugin_", .at = args->at, .bytes = bytes,
                           .size = size, .written = args->written);
-    // a script plugin whose code does not read is not built
+    // the code does not build a script plugin whose code does not read
     if (done && EMBED_CALL(cli_script, PluginsBundleCtx, .text = bytes, .size = size))
     {
         done = EMBED_CALL(cli_code_bundle, PluginsBundleCtx, .plugins = args->plugins, .at = args->at,
@@ -383,8 +385,8 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
     return done;
 }
 
-// the table g_cli_bundled, a line for each plugin bundled, and its count, in a cell sized to the plugins' count, on the
-// end of the file at `written`: 1, or 0 where the cells or the file refuse
+// the table g_cli_bundled, a line for each bundled plugin, and its count, in a cell sized to the plugins' count. The
+// code puts it on the end of the file at `written`: 1, or 0 where the cells or the file refuse
 EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
 {
     const unsigned long long bytes =

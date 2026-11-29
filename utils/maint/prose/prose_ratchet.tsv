@@ -688,7 +688,7 @@ ui/cli/src/builds/version_catalog_cells.c	2
 ui/cli/src/builds/version_catalog_check.c	2
 ui/cli/src/builds/version_catalog_entries.c	1
 ui/cli/src/builds/version_catalog_internal.h	19
-ui/cli/src/bundle/plugins_bundle.c	16
+ui/cli/src/bundle/plugins_bundle.c	1
 ui/cli/src/code/diff_view_open.c	28
 ui/cli/src/code/git.h	1
 ui/cli/src/code/git_commit.c	23
@@ -696,7 +696,7 @@ ui/cli/src/code/git_internal.h	21
 ui/cli/src/code/git_written.c	1
 ui/cli/src/code/python_paths.c	1
 ui/cli/src/code/python_paths_internal.h	25
-ui/cli/src/code/references.c	17
+ui/cli/src/code/references.c	1
 ui/cli/src/code/schema.c	1
 ui/cli/src/code/schema.h	1
 ui/cli/src/code/schema_complete.c	18
@@ -782,8 +782,6 @@ ui/cli/src/notebooks/jupyter.h	23
 ui/cli/src/notebooks/jupyter_internal.h	28
 ui/cli/src/notebooks/notebook_cells.c	30
 ui/cli/src/notebooks/notebook_cells_internal.h	29
-ui/cli/src/notebooks/notebook_edit.h	14
-ui/cli/src/notebooks/notebook_kernel.c	14
 ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate.h	16
 ui/cli/src/plugins/validate_internal.h	19
@@ -791,7 +789,6 @@ ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/page.c	25
 ui/cli/src/print/print.h	16
 ui/cli/src/print/raster.c	21
-ui/cli/src/programs/binary_elf.c	14
 ui/cli/src/programs/disasm_verify_read.c	25
 ui/cli/src/programs/executables_cmake.c	1
 ui/cli/src/programs/executables_internal.h	31
@@ -814,7 +811,6 @@ ui/cli/src/servers/servers_findings.c	1
 ui/cli/src/servers/servers_internal.h	7
 ui/cli/src/servers/servers_jobs.c	5
 ui/cli/src/servers/servers_problems.c	1
-ui/cli/src/terminal/terminal_tabs.h	15
 ui/cli/src/terminal/xterm.c	53
 ui/cli/src/tests/cargo_report.h	1
 ui/cli/src/tests/cargo_run.c	18
@@ -828,7 +824,6 @@ ui/cli/src/text/text.h	21
 ui/cli/src/toolchains/toolchains.h	50
 ui/cli/src/toolchains/toolchains_chosen.c	25
 ui/cli/src/toolchains/toolchains_find.c	15
-ui/cli/src/toolchains/toolchains_internal.h	14
 ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/changes.c	22
 ui/gui/src/editor.c	33
