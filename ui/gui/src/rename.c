@@ -52,7 +52,21 @@ int gui_rename_open(const GuiRenameCfg *args)
 void gui_rename_open_empty(const GuiRenameCfg *args)
 {
     gui_rename_init(args);
-    args->rename->open = 1;
+    GuiRename *const rename = args->rename;
+    rename->open = 1;
+    if (args->text != NULL)
+    {
+        // the text goes in whole as the selection, which the first text typed replaces. The box opens empty where the
+        // text does not fit it
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = sizeof(rename->text)});
+        if (length < sizeof(rename->text))
+        {
+            memor.cpy(&(MemoriaCfg){.dst = rename->text, .src = args->text, .bytes = (embed_word)length});
+            rename->text[length] = '\0';
+            rename->length = length;
+            rename->selected = length != 0ULL;
+        }
+    }
 }
 
 void gui_rename_close(const GuiRenameCfg *args)

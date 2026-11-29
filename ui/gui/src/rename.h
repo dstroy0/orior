@@ -42,7 +42,8 @@ void gui_rename_init(const GuiRenameCfg *args);
 // the box opened over the word at the cursor of the view `key`, with the word as its text, selected. 1, or 0 where no
 // word is at the cursor or no view is open under the key
 int gui_rename_open(const GuiRenameCfg *args);
-// the box opened with no text, over no view, for the words that a command takes
+// the box opened over no view, for the words that a command takes. Its text is `text` selected where the caller passes
+// one, and empty where it passes NULL
 void gui_rename_open_empty(const GuiRenameCfg *args);
 void gui_rename_close(const GuiRenameCfg *args);
 // the key `name` pressed while the box is open: one of the answers above

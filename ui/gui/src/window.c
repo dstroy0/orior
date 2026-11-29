@@ -256,6 +256,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_suggest.init, GuiSuggestCfg, .suggest = &args->window->suggest);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->rename);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->remote);
+    EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->words);
     if (!EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &args->window->background_fill,
                     .now_ms = cli_clock_milliseconds()) ||
         !EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &args->window->preferences_ground,
@@ -343,6 +344,8 @@ typedef struct
     int make;
     GuiRect *rect_out;
     const unsigned long long *stamps;
+    const char **words_out;
+    char byte;
 } GuiWindowCtx;
 
 EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args);
@@ -1920,6 +1923,54 @@ EMBED_INLINE int window_is(const GuiWindowCtx *args)
     return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->key, .cap = CLI_LABEL_MAX_LEN});
 }
 
+// The text `name` copied into `value_out`, sized for CLI_PATH_MAX_LEN, and split there into words at each `byte`. The
+// words go into `words_out`, GUI_WINDOW_WORDS of them at max, each ended in place. A run of the byte parts no empty
+// words. How many words there are, 0 where the text does not fit the copy
+#define GUI_WINDOW_WORDS 8u
+EMBED_INLINE unsigned int window_words_split(const GuiWindowCtx *args)
+{
+    VerbaLinea line = {args->value_out, CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, args->name);
+    const unsigned long long length = mmgr_line_finish(&line);
+    char *const end = args->value_out + length;
+    char *word = args->value_out;
+    unsigned int count = 0u;
+    while ((word < end) && (count < GUI_WINDOW_WORDS))
+    {
+        // the word lies inside the copy, and the search stops at the copy's end
+        char *const found = (char *)cellul.chr(
+            &(CatenaFinitaCfg){.src = word, .cap = (unsigned long long)(end - word), .byte = (unsigned char)args->byte});
+        char *const stop = (found != NULL) ? found : end;
+        *stop = '\0';
+        if (stop != word)
+        {
+            args->words_out[count] = word;
+            count += 1u;
+        }
+        word = stop + 1;
+    }
+    return count;
+}
+
+// The box that asks for the words of the command `name`, opened where the command runs without the words it needs.
+// Its text is the catalog's pattern of the command's words, selected. Enter runs the command with the words typed, a
+// space between two of them. 1, as the command's run counts as done
+EMBED_INLINE int window_words_ask(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    CliItem item;
+    const int named = cli_menus_named(&(CliMenusCfg){.name = args->name, .item = &item});
+    VerbaLinea command = {window->words_command, sizeof(window->words_command), 0ULL};
+    mmgr_line_put(&command, args->name);
+    (void)mmgr_line_finish(&command);
+    VerbaLinea keys = {window->words_keys, sizeof(window->words_keys), 0ULL};
+    mmgr_line_put(&keys, named ? item.keys : "");
+    (void)mmgr_line_finish(&keys);
+    EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->words, .text = named ? item.args : NULL);
+    window->pending = 1;
+    return 1;
+}
+
 // the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
 EMBED_INLINE void window_setting_save(const GuiWindowCtx *args)
 {
@@ -3243,9 +3294,7 @@ EMBED_INLINE int window_theme_chosen_run(const GuiWindowCtx *args)
              : EMBED_CALL(gui_themes_name.find, GuiThemesNameCfg, .themes_read = &window->themes, .name = name);
     if (name[0] == '\0')
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Name the theme to choose: " GUI_THEME_BASE_NAME " or one of yours.",
-                                         .failed = 1});
-        return 0;
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = "theme-choose");
     }
     if (!base && (at == window->themes.count))
     {
@@ -3627,6 +3676,10 @@ EMBED_INLINE int window_view_run(const GuiWindowCtx *args)
         const unsigned int named = (args->count != 0u)
                                        ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0])
                                        : g_gui_tools_count;
+        if (args->count == 0u)
+        {
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+        }
         if ((named == g_gui_tools_count) || g_gui_tools[named].menu)
         {
             cli_notice_post(&(CliNoticesCfg){.text = "Name a tool that has a window.", .failed = 1});
@@ -4415,8 +4468,7 @@ EMBED_INLINE int window_jobs_run(const GuiWindowCtx *args)
     }
     if (args->count == 0u)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Name the job or the row.", .failed = 1});
-        return 0;
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
     }
     const char *const first = args->words[0];
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy"))
@@ -4704,8 +4756,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
     const int changes = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-file-changes");
     if ((compare || changes) && (args->count < 2u))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Name the file and the commit.", .failed = 1});
-        return 0;
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
     }
     if (compare || changes)
     {
@@ -4889,8 +4940,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
     {
         if (first == NULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Name the macro to retain it.", .failed = 1});
-            return 0;
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
         }
         if (window->macro_length == 0ULL)
         {
@@ -4910,8 +4960,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         // the macro retained under the name taken out of the settings
         if (first == NULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Name the macro to forget it.", .failed = 1});
-            return 0;
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
         }
         char key[CLI_PATH_MAX_LEN];
         VerbaLinea keyed = {key, sizeof(key), 0ULL};
@@ -4926,9 +4975,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         // the indents, calls, declarations and others, saved as one setting, the words a space apart
         if (first == NULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Give the continuation indents: calls, declarations and others.",
-                                             .failed = 1});
-            return 0;
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
         }
         char value[CLI_PATH_MAX_LEN];
         VerbaLinea line = {value, sizeof(value), 0ULL};
@@ -4952,8 +4999,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
     {
         if (first == NULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Give the margin's columns, or none.", .failed = 1});
-            return 0;
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
         }
         EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window, .key = name, .value = first);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = name, .value = first);
@@ -5005,8 +5051,7 @@ EMBED_INLINE int window_file_run(const GuiWindowCtx *args)
     {
         if (first[0] == '\0')
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Name the folder to make.", .failed = 1});
-            return 0;
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
         }
         EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
         if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path))
@@ -5082,9 +5127,7 @@ EMBED_INLINE int window_file_run(const GuiWindowCtx *args)
         // the template, the project's name and the folder for it, the tree's own parent where the words name none
         if (args->count < 2u)
         {
-            cli_notice_post(&(CliNoticesCfg){
-                .text = "Name the template and the project: create-project <template> <name> [folder].", .failed = 1});
-            return 0;
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
         }
         char parent[CLI_PATH_MAX_LEN];
         if (args->count > 2u)
@@ -5144,9 +5187,7 @@ EMBED_INLINE int window_file_run(const GuiWindowCtx *args)
     {
         if (first[0] == '\0')
         {
-            cli_notice_post(
-                &(CliNoticesCfg){.text = "Give the seconds auto save waits after the last edit.", .failed = 1});
-            return 0;
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
         }
         EMBED_CALL(window_autosave_after_apply, GuiWindowCtx, .window = window, .value = first);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_AUTOSAVE_AFTER_KEY, .value = first);
@@ -5186,8 +5227,7 @@ EMBED_INLINE int window_file_run(const GuiWindowCtx *args)
     // environment [place|none]: the tree's environment setting
     if (first[0] == '\0')
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Name the environment's place, or none.", .failed = 1});
-        return 0;
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
     }
     EMBED_CALL(window_setting_save, GuiWindowCtx, .key = "environment", .value = first);
     return 1;
@@ -7851,30 +7891,14 @@ EMBED_INLINE void window_menu_chosen(const GuiWindowCtx *args)
     if (args->on)
     {
         // A part's own row runs with the words its args carry, a tab between two of them. A path or an id holds no
-        // tab. The words go in a copy of the args, each ended where its tab was
+        // tab
         const char *const own_word = cli_menus_own_word(&(CliMenusCfg){.item_args = args->item->args});
-        char copied[CLI_PATH_MAX_LEN * 2u];
-        VerbaLinea line = {copied, sizeof(copied), 0ULL};
-        mmgr_line_put(&line, (own_word != NULL) ? own_word : "");
-        const char *words[4] = {NULL, NULL, NULL, NULL};
-        unsigned int count = 0u;
-        if ((own_word != NULL) && (mmgr_line_finish(&line) != 0ULL))
-        {
-            char *word = copied;
-            while ((word != NULL) && (count < 4u))
-            {
-                words[count] = word;
-                count += 1u;
-                // the word lies inside the copy, and the search stops at the copy's end
-                char *const tab = (char *)cellul.chr(&(CatenaFinitaCfg){
-                    .src = word, .cap = sizeof(copied) - (unsigned long long)(word - copied), .byte = '\t'});
-                if (tab != NULL)
-                {
-                    *tab = '\0';
-                }
-                word = (tab != NULL) ? tab + 1 : NULL;
-            }
-        }
+        char copied[CLI_PATH_MAX_LEN];
+        const char *words[GUI_WINDOW_WORDS];
+        const unsigned int count =
+            (own_word != NULL) ? EMBED_CALL(window_words_split, GuiWindowCtx, .name = own_word, .value_out = copied,
+                                            .words_out = words, .byte = '\t')
+                               : 0u;
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = args->item->command,
                          .value = args->item->keys, .words = words, .count = count);
     }
@@ -7907,7 +7931,7 @@ static void window_key_take(const GuiWindowCtx *args)
     // The quick open takes every key while it is open, and the keys of its commands open it. A choice opens its file
     // or runs its command
     CliQuickChoice choice = {CLI_QUICK_CHOSE_NONE, "", {0ULL, 0ULL}, 0, "", ""};
-    if (!window->rename.open && !window->remote.open &&
+    if (!window->rename.open && !window->remote.open && !window->words.open &&
         EMBED_CALL(gui_quick.key, GuiQuickCfg, .frame = &window->frame, .name = name, .root = cli_command_line_root(),
                    .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u),
                    .now_ms = cli_clock_milliseconds(), .choice_out = &choice))
@@ -7927,6 +7951,35 @@ static void window_key_take(const GuiWindowCtx *args)
         else if (answer == GUI_RENAME_CLOSES)
         {
             EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->rename);
+        }
+        window->pending = 1;
+        return;
+    }
+    // The box of a command's words takes every key while it is open. Enter closes it and runs the command with the
+    // words typed. The command can open the box again, and for that reason the box closes first
+    if (window->words.open)
+    {
+        const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .rename = &window->words, .name = name);
+        if ((answer == GUI_RENAME_ACCEPTS) || (answer == GUI_RENAME_CLOSES))
+        {
+            char typed[CLI_NAME_MAX_LEN];
+            char command[CLI_LABEL_MAX_LEN];
+            char keys[CLI_LABEL_MAX_LEN];
+            memor.cpy(&(MemoriaCfg){.dst = typed, .src = window->words.text, .bytes = sizeof(typed)});
+            memor.cpy(&(MemoriaCfg){.dst = command, .src = window->words_command, .bytes = sizeof(command)});
+            memor.cpy(&(MemoriaCfg){.dst = keys, .src = window->words_keys, .bytes = sizeof(keys)});
+            // the pattern the box opened with, still whole, is no words the reader typed
+            const int typed_some = !window->words.selected;
+            EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->words);
+            if ((answer == GUI_RENAME_ACCEPTS) && typed_some)
+            {
+                char copied[CLI_PATH_MAX_LEN];
+                const char *words[GUI_WINDOW_WORDS];
+                const unsigned int count = EMBED_CALL(window_words_split, GuiWindowCtx, .name = typed,
+                                                      .value_out = copied, .words_out = words, .byte = ' ');
+                (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command, .value = keys,
+                                 .words = words, .count = count);
+            }
         }
         window->pending = 1;
         return;
@@ -8507,6 +8560,16 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
             EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = frame->scale);
         const GuiRect top = {frame->inside.x + (frame->inside.width / 4), frame->inside.y + line, 0, line};
         EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->remote, .raster = args->window->raster,
+                   .glyphs = &args->window->glyphs, .palette = args->window->palette, .anchor = top,
+                   .bounds = frame->inside, .scale = frame->scale);
+    }
+    // the box of a command's words where the far tree's box goes
+    if (args->window->words.open)
+    {
+        const int line =
+            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = frame->scale);
+        const GuiRect top = {frame->inside.x + (frame->inside.width / 4), frame->inside.y + line, 0, line};
+        EMBED_CALL(gui_rename.draw, GuiRenameCfg, .rename = &args->window->words, .raster = args->window->raster,
                    .glyphs = &args->window->glyphs, .palette = args->window->palette, .anchor = top,
                    .bounds = frame->inside, .scale = frame->scale);
     }
@@ -10233,6 +10296,12 @@ static void window_press(const GuiInputHandlerCfg *args)
         EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->remote);
         window->pending = 1;
     }
+    if (window->words.open &&
+        !EMBED_CALL(gui_rename.hit, GuiRenameCfg, .rename_read = &window->words, .x = input->x, .y = input->y))
+    {
+        EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->words);
+        window->pending = 1;
+    }
     if (input->button == GUI_BUTTON_MIDDLE)
     {
         EMBED_CALL(window_middle_press, GuiWindowCtx, .window = window, .x = input->x, .y = input->y);
@@ -10846,12 +10915,15 @@ static void window_text(const GuiInputHandlerCfg *args)
     {
         return;
     }
-    // the quick open, the rename box and the box of the far tree take all text while one is open
+    // The quick open and the rename box take all text while one is open. The box of the far tree and the box of a
+    // command's words do too
     if (EMBED_CALL(gui_quick.text, GuiQuickCfg, .text = args->input->text, .length = args->input->size,
                    .now_ms = cli_clock_milliseconds()) ||
         EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->rename, .text = args->input->text,
                    .length = args->input->size) ||
         EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->remote, .text = args->input->text,
+                   .length = args->input->size) ||
+        EMBED_CALL(gui_rename.text, GuiRenameCfg, .rename = &window->words, .text = args->input->text,
                    .length = args->input->size))
     {
         window->pending = 1;
