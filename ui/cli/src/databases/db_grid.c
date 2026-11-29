@@ -2,25 +2,26 @@
 #include "../text/text.h"
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_grid.c: a statement's result as the grid draws it. The adopt reads the run's answer into a tree for the call
-// alone and positions two movable cells, each positioned in a cell of the call and written once: the head, a column a
-// slot of numbers and a message line a slot, then every label, type, line and the title as texts with their ends; and
-// the stretch, a start, a length and a null flag a cell, then every cell's bytes. Every reader copies out of the cells.
-// The result's sentence is in its own bytes, positioned again as the rows read or the end change. The step follows the
-// first row in view with its speed and the smoothed time a read takes, and reads the stretch the view heads into in one
-// read of the run, the rows outside it let go
+// alone, and lays out two movable cells. The code lays out each in a cell of the call and writes it once. The first is
+// the head: a column a slot of numbers, and a message line a slot. Then come every label, type, line and the title, as
+// texts with their ends. The second is the stretch: a start, a length and a null flag a cell, then every cell's bytes.
+//
+// Every reader copies out of the cells. The result's sentence is in its own bytes, laid out again as the rows read or
+// the end change. The step follows the first row in view with its speed and the smoothed time that a read takes. It
+// reads the stretch that the view heads into in one read of the run, and lets the rows outside it go
 #include "db_grid.h"
 
 #include "db_pane.h"
 
-// the bytes a read of rows may answer; the words a waiting row and the row past the read rows are as; and the word
-// a null cell is as
+// the bytes that a read of rows can answer. Also the words for a row that waits and for the row past the read rows, and
+// the word for a null cell
 #define GRID_ANSWER (1ULL << 22u)
 #define GRID_WAIT "\xE2\x80\xA6"
 #define GRID_MORE "reading more\xE2\x80\xA6"
 #define GRID_NULL "NULL"
 
-// A column's numbers: its label's and its type's places in the head's texts with their bytes, whether its values are
-// numbers, its width and its start in characters from the first column
+// A column's numbers: its label's and its type's places in the head's texts, with their bytes, and whether its values
+// are numbers. Also its width, and its start in characters from the first column
 typedef struct
 {
     unsigned long long label;
@@ -39,14 +40,16 @@ typedef struct
     unsigned long long length;
 } GridLine;
 
-// The grid: the head's movable cell, its columns from its start, its lines from `line_at`, whether they are a
-// failure's, its texts from `text_at`, and the head as it is positioned in a cell of the call with its columns, lines
-// and texts, NULL between layings; the title in its own bytes and its place and bytes in the head's texts, as the tag's
-// and the zone's; the run's connection; the stretch's movable cell, its first row, how many rows it stores, its cells'
-// starts from its start, their lengths from `length_at`, their null flags from `null_at` and its text from
-// `cell_text_at`; the rows read and whether the run ended, with its time; the sentence in its own bytes with its end,
-// and how many; the column panned to; the rows the view reached; and the motion's first row followed, when, its speed
-// in rows a second and the smoothed time a read takes
+// The grid: the head's movable cell, its columns from its start, and its lines from `line_at`, with whether they are a
+// failure's. Also its texts from `text_at`. Also the head as the code lays it out in a cell of the call, with its
+// columns, lines and texts, NULL between layouts. Also the title in its own bytes, and its place and bytes in the
+// head's texts, as for the tag and the zone. Also the run's connection.
+//
+// Then the stretch's movable cell, its first row, and how many rows it stores. Also its cells' starts from its start,
+// their lengths from `length_at`, their null flags from `null_at`, and its text from `cell_text_at`. Also the rows read
+// and whether the run ended, with its time. Also the sentence in its own bytes with its end, and how many. Also the
+// column panned to, and the rows that the view reached. Last are the motion's first row followed, when, its speed in
+// rows a second, and the smoothed time that a read takes
 typedef struct
 {
     const CarcerMovableEntry *head_cell;
@@ -196,9 +199,9 @@ EMBED_INLINE void stretch_released(const GridCtx *args)
     s_grid.cell_text_at = 0ULL;
 }
 
-// the rows array `node` of the tree, `rows` of them from the row `from`, positioned as the stretch in a cell of this
-// call and written once into a movable cell sized to them: 1, or 0 where the cells cannot meet them, the stretch as it
-// was
+// the rows array `node` of the tree, `rows` of them from the row `from`. The code lays them out as the stretch in a
+// cell of this call, and writes them once into a movable cell sized to them. The call gives 1, or 0 where the cells
+// cannot meet them, with the stretch as it was
 EMBED_INLINE int stretch_positioned(const GridCtx *args)
 {
     const unsigned long long cells = (unsigned long long)args->rows * s_grid.columns;
@@ -268,8 +271,8 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
     return cell != NULL;
 }
 
-// the result's sentence positioned again in its bytes: the title, the rows read with a plus while the server has more,
-// the time, the zone and the tag, or the title and the failure
+// the result's sentence laid out again in its bytes. That is the title, the rows read, with a plus while the server has
+// more, the time, the zone and the tag. Or it is the title and the failure
 EMBED_INLINE void sentence_positioned(const GridCtx *args)
 {
     (void)args;
@@ -305,8 +308,7 @@ EMBED_INLINE void sentence_positioned(const GridCtx *args)
     s_grid.sentence_length = mmgr_line_finish(&line);
 }
 
-// a text of `size` bytes put into the head's texts as they are positioned at `count` bytes in, with its end: the place
-// it is at
+// a text of `size` bytes put, with its end, into the laid-out head's texts at `count` bytes in: the place it is at
 EMBED_INLINE unsigned long long head_put(const GridCtx *args)
 {
     if (args->size != 0ULL)
@@ -317,8 +319,8 @@ EMBED_INLINE unsigned long long head_put(const GridCtx *args)
     return args->count;
 }
 
-// the head positioned in a cell of this call for `count` columns, `rows` lines and `size` bytes of texts, its columns,
-// lines and texts pointed into it until it is stored: 1, or 0 where the cell cannot meet it
+// the head laid out in a cell of this call for `count` columns, `rows` lines and `size` bytes of texts. Its columns,
+// lines and texts point into it until the code stores it: 1, or 0 where the cell cannot meet it
 EMBED_INLINE int head_taken(const GridCtx *args)
 {
     const unsigned long long columns = (args->count * sizeof(GridColumn) + 7ULL) & ~7ULL;
@@ -342,8 +344,8 @@ EMBED_INLINE int head_taken(const GridCtx *args)
     return 1;
 }
 
-// the head positioned written once into a movable cell sized to it, the one before released, and the cell of the call
-// released: 1, or 0 where the cell cannot meet it, the head gone
+// the laid-out head written once into a movable cell sized to it, with the cell from before and the cell of the call
+// released. The call gives 1, or 0 where the cell cannot meet it, with the head gone
 EMBED_INLINE int head_stored(const GridCtx *args)
 {
     (void)args;
@@ -452,8 +454,8 @@ EMBED_INLINE int failure_adopted(const CliDbGridCfg *args)
     return 1;
 }
 
-// each column's width positioned as the longest of its label and its first rows' cells, cut to the max, with the gap
-// after, and its start the widths before it, into the head as it is positioned
+// each column's width, laid out as the longest of its label and its first rows' cells, cut to the max, with the gap
+// after. Also its start, the widths before it, into the head as the code lays it out
 EMBED_INLINE void widths_positioned(const GridCtx *args)
 {
     (void)args;
@@ -474,7 +476,7 @@ EMBED_INLINE void widths_positioned(const GridCtx *args)
             unsigned char null = 0u;
             EMBED_CALL(cell_numbers_read, GridCtx, .count = at, .start_out = &cell_start,
                        .length_pointer = &cell_length, .null_out = &null);
-            // the width is cut to the max characters, which the cell's first bytes copied out hold
+            // the code cuts the width to the max characters, which the cell's first bytes that it copied out hold
             const unsigned long long characters =
                 (null != 0u)
                     ? sizeof(GRID_NULL) - 1ULL
@@ -483,7 +485,7 @@ EMBED_INLINE void widths_positioned(const GridCtx *args)
                                                     .dst = text, .capacity = sizeof(text)));
             widest = (characters > widest) ? characters : widest;
         }
-        // the width is cut to the max, far inside an unsigned int
+        // the code cuts the width to the max, far inside an unsigned int
         positioned->width =
             (unsigned int)((widest < CLI_DB_GRID_WIDTH_MAX) ? widest : CLI_DB_GRID_WIDTH_MAX) + CLI_DB_GRID_WIDTH_GAP;
         positioned->start = start;
@@ -936,7 +938,7 @@ int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
         g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
     }
     g_platform_guard->persistent_buf_release(answer, g_cli_db_pane_owner);
-    // a read that leaves the view uncovered, refused or short of it, is not tried again until the view moves
+    // the code does not try again a read that leaves the view uncovered, refused or short of it, until the view moves
     s_grid.refused = !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
     return changed;
 }

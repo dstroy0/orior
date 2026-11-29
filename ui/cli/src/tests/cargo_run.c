@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cargo_run.c: a run's Rust tests: the targets the tests given reach, a cargo test started for each on a thread of its
-// own, and the harness's report read: each result as it is printed, each failure's message and place, and the first
-// error of a build that failed
+// cargo_run.c: a run's Rust tests. That is the targets that the given tests reach, and a cargo test started for each on
+// a thread of its own. The code reads the harness's report: each result as the harness prints it, and each failure's
+// message and place. Also the first error of a build that failed
 #include "../command_line/callback_cfg.h"
 #include "../programs/executables.h"
 #include "cargo_report.h"
 #include "test_runs_internal.h"
 
-// A target the tests given reach: its first test found, how many tests it has, the tests requested of it by their
-// places among those found, and whether each was requested by its name
+// A target that the given tests reach: its first test found, and how many tests it has. Also the tests of it that the
+// run asks for, by their places among those found, and whether the run named each one
 typedef struct
 {
     unsigned int first;
@@ -18,13 +18,13 @@ typedef struct
     unsigned int count;
     int named;
 } CliCargoGroup;
-// the longest list of names a run gives the harness, in characters; past it a target runs whole and only the results
-// requested of it are reported
+// the longest list of names that a run gives the harness, in characters. Past it a target runs whole, and the code
+// reports only the results that the run asked for
 #define CLI_CARGO_NAMES_MAX 16000ULL
 
 static CliCargoTests s_tests;
-// the run's targets, the tests requested in their targets' order and each test's target: one take of the run sized to
-// the tests found, held until the run's workers are started
+// the run's targets, the tests asked for in their targets' order, and each test's target. That is one take of the run
+// sized to the tests found, kept until the run's workers start
 static char *s_run_cell;
 static CliCargoGroup *s_groups;
 static unsigned int *s_order;
@@ -94,8 +94,8 @@ EMBED_INLINE int run_free(const CargoRunCtx *args)
     return 0;
 }
 
-// the targets the tests given reach, under the run lock: each with the tests given of it, whether all of its tests are
-// and whether each was requested by its name: their count
+// the targets that the given tests reach: their count. Each has its given tests, whether the run gives all of its
+// tests, and whether the run named each one
 static unsigned int run_group(const CargoRunCtx *args)
 {
     const char *root = args->root;
@@ -163,8 +163,8 @@ unsigned int cli_cargo_targets_free(const CliCargoTestsInputCfg *args)
     return groups;
 }
 
-// a path a panic or an error is written with, from the workspace's folder where it is not whole, as a path of the tree
-// into `out`, sized for CLI_PATH_MAX_LEN
+// a path that a panic or an error writes, as a path of the tree into `out`, sized for CLI_PATH_MAX_LEN. Where the path
+// is not whole, it is from the workspace's folder
 EMBED_INLINE void run_tree_path(const CargoRunCtx *args)
 {
     const char *path = args->path;
@@ -256,7 +256,7 @@ static void run_failure_emit(const CliEachNameMessagePathLineCfg *args)
         {
             EMBED_CALL(run_tree_path, CargoRunCtx, .worker = worker, .path = path, .out = file);
             reported = file;
-            // a line of a panic counts from 1, and is reported from 0
+            // a line of a panic counts from 1, and the report counts from 0
             reported_line = (line > 0LL) ? line - 1LL : 0LL;
         }
         EMBED_CALL(cli_test_runs_outcome_internal.test_result_emit, CliTestRunsOutcomeCtx, .worker = worker,
@@ -305,8 +305,8 @@ EMBED_INLINE void run_build_fail(const CargoRunCtx *args)
                .length = length);
 }
 
-// a cargo process read until it ends: each result reported as the harness prints it, each failure as the process ends,
-// and a build that failed reported for each test given the target
+// a cargo process read until it ends. The code reports each result as the harness prints it, and each failure as the
+// process ends. It reports a build that failed for each test given the target
 static void run_worker(void *context)
 {
     CliTestWorker *const worker = (CliTestWorker *)context;
@@ -351,8 +351,8 @@ EMBED_INLINE void run_target_words(const CargoRunCtx *args)
     }
 }
 
-// the cargo test of one target started for the tests given of it, with the words rust-analyzer gives an editor, and
-// read on a thread of its own: 1, or 0 with why given
+// the cargo test of one target started for its given tests, with the words that rust-analyzer gives an editor. A thread
+// of its own reads it: 1, or 0 with why given
 EMBED_INLINE int run_target_start(const CargoRunCtx *args)
 {
     CliTestRun *run = args->run;
@@ -495,8 +495,8 @@ int cli_cargo_workers_start(const CliTestRunsRunInputCtx *args)
                              .err_msg = args->err_msg);
         group += 1u;
     }
-    // each worker took its tests' names into the run: the tests found and the run's take are given back once every one
-    // is started
+    // each worker took its tests' names into the run. The tests found and the run's take go back once every worker
+    // starts
     run_cell_release();
     CliCargoPiece *piece = s_tests.pieces;
     while (piece != NULL)

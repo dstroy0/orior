@@ -10,9 +10,9 @@
 #include "embed_atomic.h"
 #include "memoria_anularis/memoria_anularis.h"
 
-// the max parts, listeners and channels, and the places each of their tables is first taken with; how many of each
-// channel's last messages are stored, the segments of the ring that stores them, a power of two over that, and the
-// bytes past which a body stored among them is given by its size
+// the max parts, listeners and channels, and the places that each of their tables takes at first. Also how many of each
+// channel's last messages the code stores. Also the segments of the ring that stores them, a power of two over that.
+// Also the bytes past which the code gives a stored body by its size
 #define CLI_COMMS_PARTS 256u
 #define CLI_COMMS_LISTENERS 512u
 #define CLI_COMMS_CHANNELS 256u
@@ -22,9 +22,10 @@
 EMBED_STATIC_ASSERT(MMGR_RING_POW2(CLI_COMMS_STORED_RING) && (CLI_COMMS_STORED_RING >= CLI_COMMS_STORED_MAX),
                     "a channel's stored ring has a power of two of segments over the messages stored");
 
-// A part: whether the place is taken, its key, its name, the process it was given, whether the interface takes its key
-// from any process, its grants to listen and to send, both in one movable cell of their count, the grants to listen
-// first and those to send after them, each CLI_NAME_MAX_LEN bytes, and how many messages it sent and had refused
+// A part: whether the place is in use, its key, its name, and the process that got its key. Also whether the interface
+// takes its key from any process. Also its grants to listen and to send, both in one movable cell of their count. The
+// grants to listen come first and those to send after them, each CLI_NAME_MAX_LEN bytes. Also how many messages it
+// sent, and how many the layer refused
 typedef struct
 {
     int reserved;
@@ -40,8 +41,8 @@ typedef struct
     unsigned long long refused;
 } CliCommsPart;
 
-// A listener: whether the place is taken, the part it is of, the channel or grant it listens on, whether it is
-// passed each message under the lock, and where messages go
+// A listener: whether the place is in use, the part it is of, and the channel or grant it listens on. Also whether the
+// code passes it each message during the walk over the listeners, and not after it. Also where messages go
 typedef struct
 {
     int reserved;
@@ -52,9 +53,9 @@ typedef struct
     void *context;
 } CliCommsListener;
 
-// A message stored as a channel's last, in a movable cell of `capacity` bytes: the part that sent it, ended by a 0,
-// `from_size` bytes with the 0, and its body after, whole where it is shorter than CLI_COMMS_STORED_BODY_MAX and else
-// given by its size, `size` bytes
+// A message stored as a channel's last, in a movable cell of `capacity` bytes. That is the part that sent it, ended by
+// a 0, `from_size` bytes with the 0, and then its body. The body is whole where it is shorter than
+// CLI_COMMS_STORED_BODY_MAX, and else the code gives it by its size, `size` bytes
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -63,8 +64,8 @@ typedef struct
     unsigned long long capacity;
 } CliCommsStoredMsg;
 
-// A channel's traffic: its name, how many messages and bytes it carried, the bytes that went through the transfer
-// layer, and how many messages it refused; its last messages are in the stored ring at the traffic's place
+// A channel's traffic: its name, how many messages and bytes it carried, and the bytes that went through the transfer
+// layer. Also how many messages it refused. Its last messages are in the stored ring at the traffic's place
 typedef struct
 {
     char name[CLI_NAME_MAX_LEN];
@@ -74,8 +75,9 @@ typedef struct
     unsigned long long refused;
 } CliCommsTraffic;
 
-// A channel's last messages, MMgr's ring over its segments, a stored message each, the messages the channel's span of
-// the rings block; the bytes one channel's messages take, and the bytes every channel's take, the comms' part of it
+// A channel's last messages: MMgr's ring over its segments, a stored message each, and the messages, the channel's span
+// of the rings block. Also the bytes that one channel's messages take, and the bytes that every channel's take, the
+// comms' part of it
 typedef struct
 {
     mmgr_ring ring;
@@ -85,10 +87,10 @@ typedef struct
 #define CLI_COMMS_RING_BYTES ((unsigned long long)CLI_COMMS_CHANNELS * CLI_COMMS_STORED_BYTES)
 
 // The comms layer: its parts, listeners and channels, the three tables in one movable cell of `*_capacity` places at
-// their max, NULL until the first is needed; each channel's stored ring, CLI_COMMS_CHANNELS of them fixed outside the
-// pool and emptied with the tables, a ring positioned as its channel's traffic is made; and the change stamp, moved on
-// by every register, bind, leave, listen, unlisten, send and transfer, which the view compares with the stamp it last
-// read so that it lists the layer again only where the layer moved
+// their max. The cell is NULL until the first use. Also each channel's stored ring, CLI_COMMS_CHANNELS of them fixed
+// outside the pool and emptied with the tables. The code lays out a ring as it makes its channel's traffic. Also the
+// change stamp, which every register, bind, leave, listen, unlisten, send and transfer moves on. The view compares it
+// with the stamp it last read, and lists the layer again only where the layer moved
 typedef struct
 {
     const CarcerMovableEntry *tables;
@@ -103,7 +105,7 @@ typedef struct
 extern CliCommsWorkState g_cli_comms;
 
 // where each table starts in the tables' movable cell, and the cell's bytes: the parts, the listeners, then each
-// channel's traffic; a record is read and written at its place through the guard
+// channel's traffic. The code reads and writes a record at its place through the guard
 #define COMMS_PARTS_AT 0ULL
 #define COMMS_LISTENERS_AT (COMMS_PARTS_AT + ((unsigned long long)CLI_COMMS_PARTS * sizeof(CliCommsPart)))
 #define COMMS_TRAFFIC_AT (COMMS_LISTENERS_AT + ((unsigned long long)CLI_COMMS_LISTENERS * sizeof(CliCommsListener)))

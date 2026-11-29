@@ -3,18 +3,18 @@
 // report.h: error reports, filed as issues on orior's repository in the form its bug report template gives (report.c,
 // report_file.c, report_page.c).
 //
-// A report goes through the reporter's own GitHub CLI where it is signed in, filed with no prompt under the reporter's
-// account. Where it is not, the issue page opens in the browser with every field filled in, for the reporter to
-// submit. A report whose error is already an open issue files nothing and answers with that issue.
+// A report goes through the reporter's own GitHub CLI where that CLI has a login, and files with no prompt under the
+// reporter's account. Where it has none, the issue page opens in the browser with every field filled in, for the
+// reporter to submit. A report whose error is already an open issue files nothing and answers with that issue.
 //
-// A report's category is the part of orior it is about: the library the command line and the window are on, the
-// command line, the window, or unknown.
+// A report's category is the part of orior it is about. That is the library that the command line and the window are
+// on, the command line, the window, or unknown.
 //
-// Before anything leaves the machine the reporter's home folder, the tree's path and the reporter's name in a path are
-// struck from it. Errors file on their own once the reporter confirms they may, a setting stored in orior's own folder
-// and shared by the window and the command line, and nothing files before the reporter answers. The reporter is
-// prompted once, yes the answer given by default: by the Windows installer, and otherwise on the first run, in the
-// window or at the terminal. One error files once a run, and a run files at max five on its own.
+// Before anything leaves the machine, the code strikes from it the reporter's home folder, the tree's path and the
+// reporter's name in a path. Errors file on their own once the reporter confirms they can, and nothing files before the
+// reporter answers. That setting goes in orior's own folder, and the window and the command line share it. The code
+// asks the reporter once, with yes as the default answer. The Windows installer asks, or else the first run asks, in
+// the window or at the terminal. One error files once a run, and a run files at max five on its own.
 #ifndef REPORT_H
 #define REPORT_H
 #include "../command_line/cli_internal.h"
@@ -29,8 +29,8 @@ typedef struct CliReportErrMsgCfg CliReportErrMsgCfg;
 typedef struct CliReportOnCfg CliReportOnCfg;
 typedef struct CliReportCfg CliReportCfg;
 
-// the repository issues are filed on, and the question the reporter is prompted once, at installation or on the first
-// run
+// the repository that the reports go to as issues. Also the question that the code asks the reporter once, at
+// installation or on the first run
 #define CLI_REPORT_REPOSITORY "dstroy0/orior"
 
 #define CLI_REPORT_QUESTION                                                                                            \
@@ -41,8 +41,8 @@ typedef struct CliReportCfg CliReportCfg;
 #define CLI_REPORT_ADDRESS 7000u
 
 #define CLI_REPORT_URL 8192u
-// the errors of the run retained at max, the segments of their ring, a power of two over them, and the bytes the
-// ring's tokens take, the errors' part of the rings block
+// the max errors of the run that the code keeps, and the segments of their ring, a power of two over them. Also the
+// bytes that the ring's tokens take, the errors' part of the rings block
 #define CLI_REPORT_RETAIN_MAX 20u
 #define CLI_REPORT_RETAIN_RING 32u
 #define CLI_REPORT_ERRORS_RING_BYTES ((unsigned long long)CLI_REPORT_RETAIN_RING * sizeof(const CarcerMovableEntry *))
@@ -57,7 +57,7 @@ typedef struct
     const char *logs;
 } CliReport;
 
-// Where a report went: an issue filed for it, an open issue that already contains its error, or the filled-in page
+// Where a report went: an issue filed for it, or an open issue that already contains its error. Or the filled-in page,
 // opened for the reporter to submit
 enum
 {
@@ -74,34 +74,40 @@ typedef struct
 
 // whether `category` is one the template's dropdown names: "library", "cli", "ui" or "unknown"
 int cli_report_category_know(const CliReportCategoryTextCfg *args);
-// whether errors file on their own: as the reporter answered, and not where they have not answered; whether the
-// reporter has answered; the reporter prompted once at the terminal, where they have not answered, nothing turned
-// reports off, and the run is at a terminal that can answer, Enter answering yes; and the answer stored: 1, or 0 with
-// why given (report.c)
+// whether errors file on their own: as the reporter answered, and not where the reporter did not answer yet (report.c)
 int cli_report_auto(void);
+// whether the reporter answered (report.c)
 int cli_report_prompt(void);
+// the question put to the reporter once at the terminal. That is only where the reporter did not answer yet, nothing
+// turned reports off, and the run is at a terminal that can answer. Enter answers yes (report.c)
 void cli_report_prompt_once(void);
+// the answer stored: 1, or 0 with why given (report.c)
 int cli_report_set_auto(const CliReportOnCfg *args);
-// `text` with the reporter's home folder, the tree's path and the reporter's name in a path struck, each written either
-// way its slashes lean, into `out`; a short name for an error that stays the same each time it happens, its category
-// and its text with the numbers in it struck, hashed, sixteen hex digits into `out`, sized for 17; an error stored
-// among the run's recent ones, struck of what identifies the reporter; the run's recent errors, oldest first, into
-// `out`; and the category of a panic, from where its backtrace first enters orior's own code (report.c)
+// the text `text` with the reporter's home folder, the tree's path and the reporter's name in a path struck, into
+// `out`. The code strikes each with its slashes in either direction (report.c)
 void cli_report_scrub(const CliReportTextCfg *args);
+// a short name for an error that stays the same each time it happens, sixteen hex digits into `out`, sized for 17. That
+// is its category and its text, with the numbers in it struck, hashed (report.c)
 void cli_report_fingerprint(const CliReportCategoryTextCfg *args);
+// an error stored among the run's recent ones, struck of what identifies the reporter (report.c)
 void cli_report_save(const CliReportTextCfg *args);
+// the run's recent errors, oldest first, into `out` (report.c)
 void cli_report_recent(const CliReportRootOutCfg *args);
+// the category of a panic, from where its backtrace first enters orior's own code (report.c)
 const char *cli_report_panic_category(const CliReportCfg *args);
-// the new-issue page with the template's fields filled in, its logs cut to bring the address within CLI_REPORT_ADDRESS,
-// into `out`; a page of orior's repository opened in the browser, any other address refused; `url` opened in the
-// reader's browser, started outside orior's container so it stays as impero ends; a report filed, as an issue
-// through the reporter's GitHub CLI where it is signed in, as nothing where its error is already an open issue, and
-// otherwise as the filled-in page, opened; and an error filed on its own where the reporter lets errors file, where it
-// has not filed this run, and where the run has filed fewer than five, 1 where it went somewhere (report_file.c)
+// the new-issue page with the template's fields filled in, into `out`. The code cuts its logs to bring the address
+// within CLI_REPORT_ADDRESS (report_page.c)
 void cli_report_page(const CliReportRootOutCfg *args);
+// a page of orior's repository opened in the browser. The call refuses any other address (report_file.c)
 int cli_report_open_page(const CliReportErrMsgCfg *args);
+// the address `url` opened in the reader's browser, which starts outside orior's container. Thus it stays as impero
+// ends (report_file.c)
 int cli_report_open_url(const CliReportErrMsgCfg *args);
+// a report filed. That is an issue, through the reporter's GitHub CLI where that CLI has a login, or nothing where its
+// error is already an open issue. Else it is the filled-in page, opened (report_file.c)
 void cli_report_file(const CliReportRootCfg *args);
+// an error filed on its own: 1 where it went somewhere (report_file.c). That is where the reporter lets errors file,
+// where it did not file this run, and where the run filed fewer than five
 int cli_report_error(const CliReportCategoryCfg *args);
 
 struct CliReportCategoryCfg
