@@ -144,7 +144,8 @@ def toolchain():
     cuda = os.environ.get("CUDA_PATH", "")
     if not cuda:
         nvcc = shutil.which("nvcc")
-        cuda = os.path.dirname(os.path.dirname(nvcc)) if nvcc else ""
+        # the code follows a link to nvcc, such as /usr/local/bin/nvcc, to the toolkit's own bin folder
+        cuda = os.path.dirname(os.path.dirname(os.path.realpath(nvcc))) if nvcc else ""
     capability = ""
     try:
         answer = subprocess.run(["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],

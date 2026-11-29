@@ -92,6 +92,7 @@ import harness_cu  # noqa: E402
 import harness_docs  # noqa: E402
 import harness_evidence  # noqa: E402
 import harness_lng  # noqa: E402
+import harness_mirror  # noqa: E402
 import harness_wsl  # noqa: E402
 import harness_package  # noqa: E402
 import harness_sonarqube  # noqa: E402
@@ -815,7 +816,7 @@ def build_parser():
     p.add_argument("--at", metavar="HASH", help="run the suites of orior as it was at this commit (fetched from origin if need be)")
     p.add_argument("--idle", type=int, default=IDLE_SECONDS, metavar="SECONDS", help="end a suite whose log has not grown this long once admitted (0: never)")
     p.set_defaults(fn=cmd_run)
-    for module in (harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_evidence, harness_lng, harness_package, harness_sonarqube, harness_window, harness_wsl):
+    for module in (harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_evidence, harness_lng, harness_mirror, harness_package, harness_sonarqube, harness_window, harness_wsl):
         module.register(sub)
     return ap
 
