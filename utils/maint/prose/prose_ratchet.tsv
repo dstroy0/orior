@@ -793,7 +793,7 @@ ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/changes.c	22
 ui/gui/src/editor.c	32
 ui/gui/src/orior.rc	2
-ui/gui/src/preferences.c	53
+ui/gui/src/preferences.c	3
 ui/gui/src/terminal.c	22
 ui/gui/src/thread.c	8
 ui/gui/src/thread.h	2

@@ -20,11 +20,11 @@ static const char *const s_sections[GUI_PREFERENCES_SECTIONS] = {
     "Settings",      "Keyboard Shortcuts", "Fonts", "Files", "Modified",
     "Notifications", "Settings Sync",      "Theme", "Colors"};
 
-// the max bytes a color's value takes as it is typed, its mark and eight digits
+// the max bytes that a color's value takes while the reader types it, its mark and eight digits
 #define PREFERENCES_ENTERED_MAX 9u
 
-// a scrollbar's width, its arrows' height and the rounding of a field, a button, a tab and a thumb, unscaled pixels,
-// as the stylesheet's --radius and its tabs' 6px give them
+// in unscaled pixels: a scrollbar's width and its arrows' height. Also the rounding of a field, a button, a tab and a
+// thumb, as the stylesheet's --radius and its tabs' 6px give them
 #define PREFERENCES_SCROLLBAR 10u
 #define PREFERENCES_ARROW 10u
 #define PREFERENCES_RADIUS 6u
@@ -114,8 +114,8 @@ EMBED_INLINE unsigned int preferences_color_count(const PreferencesCtx *args)
     return (count > args->preferences->color_first) ? count - args->preferences->color_first : 0u;
 }
 
-// the name of the color `at` of the grid, into `text` of `size` bytes: a plugin's token's own name, its head to the
-// first dot cut, where the grid shows a plugin's palette
+// the name of the color `at` of the grid, into `text` of `size` bytes. Where the grid shows a plugin's palette, that is
+// a plugin's token's own name, with its head up to the first dot cut
 EMBED_INLINE void preferences_color_name(const PreferencesCtx *args)
 {
     char name[GUI_PREFERENCES_TEXT];
@@ -322,8 +322,8 @@ GuiRect gui_preferences_control_rect(const GuiPreferencesRowCfg *args)
                      row.height - (2 * pixels->inset)};
 }
 
-// the palettes' list's column at the left of what Colors shows: its width and the inset after it, none where no
-// palette is listed
+// the palettes' list's column at the left of what Colors shows: its width and the inset after it. It is none where the
+// list holds no palette
 EMBED_INLINE int preferences_list_width(const PreferencesCtx *args)
 {
     if (args->preferences->palettes == 0u)
@@ -335,9 +335,9 @@ EMBED_INLINE int preferences_list_width(const PreferencesCtx *args)
            args->preferences->pixels.inset;
 }
 
-// what the colors' grid is in: what a section shows, less the row over it that says which colors are under the
-// least contrast, the palettes' list's column at its left and the scrollbar's gutter at its right, which is
-// whether or not the bar shows, so the cells retain their places as the grid grows past the display
+// what the colors' grid is in: what a section shows, less the row over it that says which colors are under the least
+// contrast. Also less the palettes' list's column at its left, and the scrollbar's gutter at its right whether
+// the bar shows or not. Thus the cells keep their places as the grid grows past the display
 EMBED_INLINE GuiRect preferences_grid(const PreferencesCtx *args)
 {
     const GuiRect content = preferences_content(args);
@@ -452,8 +452,8 @@ EMBED_INLINE void preferences_mark_in_view(const PreferencesCtx *args)
     }
 }
 
-// The mask `disc` made a disc of the side `at`, no more than GUI_SCROLLBAR_SIDE_MAX, its coverage in `cover`. Each
-// pixel's coverage is counted from 4 by 4 points inside it
+// The mask `disc` made a disc of the side `at`, no more than GUI_SCROLLBAR_SIDE_MAX, with its coverage in `cover`. The
+// code counts each pixel's coverage from 4 by 4 points inside it
 EMBED_INLINE void preferences_disc_make(const PreferencesCtx *args)
 {
     GuiMask *const disc = args->disc;
@@ -519,9 +519,9 @@ EMBED_INLINE void preferences_pixels_scale(const PreferencesCtx *args)
     EMBED_CALL(preferences_disc_make, PreferencesCtx, .disc = &preferences->thumb_ring,
                .cover = preferences->thumb_ring_cover, .at = (unsigned int)ring_side);
     // The corners made as masks, in pairs: the outer edge's at a rounding and the inner edge's one pixel less. The
-    // roundings: a box's, half a box's and half the track's thickness. Each pixel of a corner's square is covered by
-    // its share inside the quarter circle, counted from 4 by 4 points inside it
-    // a rounding in pixels is far inside what an int represents
+    // roundings: a box's, half a box's and half the track's thickness. Each pixel of a corner's square has its share
+    // inside the quarter circle as its coverage, counted from 4 by 4 points inside it.
+    // A rounding in pixels is far inside what an int represents
     const int roundings[GUI_PREFERENCES_CORNER_EDGES / 2u] = {(int)pixels->radius, (int)pixels->radius / 2,
                                                               pixels->track / 2};
     for (unsigned int edge = 0u; edge < GUI_PREFERENCES_CORNER_EDGES; edge += 1u)
@@ -580,8 +580,8 @@ void gui_preferences_resize(const GuiPreferencesWidthCfg *args)
     {
         EMBED_CALL(preferences_pixels_scale, PreferencesCtx, .preferences_out = preferences);
     }
-    // Each tab is as wide as its name and the editor's tab's padding at its left and its right, and the space before
-    // the next tab follows it
+    // Each tab is as wide as its name and the editor's tab's padding at its left and its right. The space before the
+    // next tab follows it
     const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                                .pixels = GUI_TAB_PAD_LEFT + GUI_TAB_PAD_RIGHT, .scale = scale) +
                     EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
@@ -620,7 +620,7 @@ EMBED_INLINE void preferences_section_show(const PreferencesCtx *args)
     args->preferences_out->scrolling = 0;
 }
 
-// the keys while a value is being typed: a row's text, or a color's value
+// the keys while the reader types a value: a row's text, or a color's value
 EMBED_INLINE void preferences_entering_key(const PreferencesCtx *args)
 {
     const GuiPalette *palette = args->palette;
@@ -672,8 +672,8 @@ EMBED_INLINE void preferences_palette_choose(const PreferencesCtx *args)
     args->change->at = args->at;
 }
 
-// the keys over the colors' grid: the mark moved among the colors, no further than their ends; and Tab choosing the
-// palette after the one chosen, round to the first
+// the keys over the colors' grid. The keys move the mark among the colors, no further than their ends. Tab chooses the
+// palette after the chosen one, round to the first
 EMBED_INLINE void preferences_colors_key(const PreferencesCtx *args)
 {
     GuiPreferences *preferences = args->preferences_out;
@@ -715,7 +715,7 @@ EMBED_INLINE void preferences_colors_key(const PreferencesCtx *args)
     EMBED_CALL(preferences_mark_in_view, PreferencesCtx, .preferences_out = preferences);
 }
 
-// the first row of a section in view moved to retain the row marked in view
+// the first row of a section in view moved to keep the row marked in view
 EMBED_INLINE void preferences_row_in_view(const PreferencesCtx *args)
 {
     GuiPreferences *const preferences = args->preferences_out;
@@ -730,9 +730,9 @@ EMBED_INLINE void preferences_row_in_view(const PreferencesCtx *args)
     }
 }
 
-// The keys over a section's rows: Up and Down mark the row before or after; Right and Left move the row's value a step;
-// Enter presses a button, takes the next keys pressed as a row's keys, or moves the value on and round; Delete takes a
-// row's keys off
+// The keys over a section's rows: Up and Down mark the row before or after, and Right and Left move the row's value a
+// step. Enter presses a button, takes the next keys pressed as a row's keys, or moves the value on and round. Delete
+// takes a row's keys off
 EMBED_INLINE void preferences_settings_key(const PreferencesCtx *args)
 {
     GuiPreferences *const preferences = args->preferences_out;
@@ -783,7 +783,7 @@ EMBED_INLINE void preferences_settings_key(const PreferencesCtx *args)
     EMBED_CALL(preferences_row_in_view, PreferencesCtx, .preferences_out = preferences);
 }
 
-// a key pressed while a row takes its keys: Escape stops the taking, and any other key becomes the row's keys
+// a key pressed while a row takes its keys: Escape stops that, and any other key becomes the row's keys
 EMBED_INLINE void preferences_capturing_key(const PreferencesCtx *args)
 {
     GuiPreferences *const preferences = args->preferences_out;
@@ -876,8 +876,8 @@ int gui_preferences_type(const GuiPreferencesSizeCfg *args)
     return 1;
 }
 
-// a press on the displayed section's scrollbar: an arrow moves the rows a row, the track a view, and the thumb is taken
-// to be dragged; 1 where the press was on the bar
+// a press on the displayed section's scrollbar. An arrow moves the rows a row, and the track moves them a view. A press
+// on the thumb starts a drag. Returns 1 where the press was on the bar
 EMBED_INLINE int preferences_scrollbar_press(const GuiPreferencesPaletteChangeCfg *args)
 {
     GuiPreferences *const preferences = args->preferences;
@@ -1013,7 +1013,7 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
     return 0;
 }
 
-// a slider's track inside a row's control: the control less the room its percent is said in on the right
+// a slider's track inside a row's control: the control less the room on the right that shows its percent
 EMBED_INLINE GuiRect preferences_track(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
@@ -1168,9 +1168,9 @@ int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args)
         .rows = args->rows);
 }
 
-// A rectangle `rect` filled in `color` inside `clip`, the corners in `corners` rounded. The rounding is the outer
+// A rectangle `rect` filled in `color` inside `clip`, with the corners in `corners` rounded. The rounding is the outer
 // edge's or, where `edge` is GUI_PREFERENCES_CORNER_INNER, the inner edge's. Each rounded corner is its mask, made at
-// the scale; a corner not rounded is filled square, and a rectangle too small for its corners is filled square
+// the scale. The code fills a corner with no rounding square, and also a rectangle too small for its corners
 EMBED_INLINE void preferences_round_fill(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
@@ -1215,8 +1215,8 @@ EMBED_INLINE void preferences_round_fill(const PreferencesCtx *args)
     }
 }
 
-// A box with a line about it, every corner rounded: `rect` filled in the line's color `color`, and the box one pixel
-// inside it filled in the color `ground`. The outer edge's rounding is `edge`, GUI_PREFERENCES_CORNER_OUTER or
+// A box with a line about it, every corner rounded. The code fills `rect` in the line's color `color`, and the box one
+// pixel inside it in the color `ground`. The outer edge's rounding is `edge`, GUI_PREFERENCES_CORNER_OUTER or
 // GUI_PREFERENCES_CORNER_SMALL_OUTER, and the inner edge's the one after it. The corners rounded are those in
 // `corners`, every corner where it holds none
 EMBED_INLINE void preferences_box_draw(const PreferencesCtx *args)
@@ -1266,9 +1266,9 @@ EMBED_INLINE int preferences_text_width(const PreferencesCtx *args)
                            .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = args->text));
 }
 
-// A slider in the row `row`: its track, the part up to the thumb in the signal and the rest in the line, the thumb a
-// disc in the signal, and the value said at its right. The share is the percent of the whole, or the zoom's step of its
-// steps
+// A slider in the row `row`: its track, with the part up to the thumb in the signal and the rest in the line. Also the
+// thumb, a disc in the signal, and the value at its right. The share is the percent of the whole, or the zoom's step of
+// its steps
 EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
@@ -1326,8 +1326,8 @@ EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
                      .color = args->color, .clip = args->clip);
 }
 
-// A switch in the row `row`: a box, filled in the signal with a check in it where the switch is on, and a line about
-// an empty box where it is off
+// A switch in the row `row`. Where the switch is on, it is a box filled in the signal with a check in it. Where it is
+// off, it is a line about an empty box
 EMBED_INLINE void preferences_switch_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
@@ -1360,8 +1360,8 @@ EMBED_INLINE void preferences_switch_draw(const PreferencesCtx *args)
                .y1 = y2, .color = args->palette->surface);
 }
 
-// A field in the row `row`: a box with a line about it, the value inside, or the text being typed with the caret
-// after it. The line is in the hover's color on the row marked
+// A field in the row `row`: a box with a line about it, and the value inside. Or the text that the reader types, with
+// the caret after it. The line is in the hover's color on the row marked
 EMBED_INLINE void preferences_field_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
@@ -1400,7 +1400,8 @@ EMBED_INLINE void preferences_field_draw(const PreferencesCtx *args)
 }
 
 // A button in the row `row`: its text in a box with a line about it, as wide as the text and its insets. A row of keys
-// is such a button with the keys in the code's face, "Set" where it has none, and "Press the keys" while it takes them
+// is such a button with the keys in the code's face. It says "Set" where it has none, and "Press the keys" while it
+// takes them
 EMBED_INLINE void preferences_button_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
@@ -1426,8 +1427,8 @@ EMBED_INLINE void preferences_button_draw(const PreferencesCtx *args)
                                 .glyphs = args->glyphs, .face = face, .text = text) +
                      (2 * inset);
     const GuiRect button = {control.x, control.y, (wide < control.width) ? wide : control.width, control.height};
-    // the button a pane of glass, its lip the widget's line, the hover's while marked and the signal while it takes
-    // the keys; the corner's side is no more than GUI_PREFERENCES_CORNER_MAX
+    // the button a pane of glass, and its lip the widget's line, the hover's while marked and the signal while it takes
+    // the keys. The corner's side is no more than GUI_PREFERENCES_CORNER_MAX
     EMBED_CALL(gui_glass_button.draw, GuiGlassButtonCfg, .raster = args->raster,
                .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = button, .other = args->clip),
                .radius = preferences->corner[0][0].width, .tint = args->palette->button, .grain = args->palette->grain,
@@ -1527,7 +1528,8 @@ EMBED_INLINE void preferences_row_draw(const PreferencesCtx *args)
     }
 }
 
-// the color `at` in its cell: its swatch, its name and its value, or what is being typed for it with the caret after it
+// the color `at` in its cell: its swatch, its name and its value, or what the reader types for it with the caret after
+// it
 EMBED_INLINE void preferences_cell_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *preferences = args->preferences;
@@ -1626,8 +1628,8 @@ EMBED_INLINE void preferences_cell_draw(const PreferencesCtx *args)
     }
 }
 
-// the palette `at` of the list in its row: the chosen one's name in the text color on the displayed tab's ground, its
-// corners rounded; any other's in the third text color on the ground alone
+// the palette `at` of the list in its row. The chosen one has its name in the text color on the displayed tab's ground,
+// with its corners rounded. Any other has its name in the third text color on the ground alone
 EMBED_INLINE void preferences_list_row_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *preferences = args->preferences;
@@ -1665,8 +1667,8 @@ EMBED_INLINE void preferences_list_row_draw(const PreferencesCtx *args)
                      .color = chosen ? palette->text : palette->text_3, .clip = name_clip);
 }
 
-// the row over the grid: the least contrast and the colors under it, each with the color it is drawn on and its
-// contrast, as many whole as the row's width takes, and nothing where no color is under it
+// the row over the grid: the least contrast and the colors under it. Each has the color that the code draws it on and
+// its contrast, as many whole as the row's width takes. The row is empty where no color is under it
 EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
 {
     GuiRaster *raster = args->raster;
@@ -1752,10 +1754,10 @@ EMBED_INLINE void preferences_close_draw(const PreferencesCtx *args)
                .x1 = left, .y1 = top + side, .color = color);
 }
 
-// The tabs' beads of water in the tabs' own shape, one over each tab as the main window's buttons have theirs, drawn as
-// their presses are at `time_ms`, none where no buttons are passed in. The atlas is arranged for the widest tab, each
-// tab's bead its own width, lit from the window's own lights: the key light over the sheet's top left corner. A tab's
-// frames bake the first time it is drawn
+// The tabs' beads of water in the tabs' own shape, one over each tab as the main window's buttons have theirs. The code
+// draws them as their presses are at `time_ms`, none where the caller passes in no buttons. The code lays out the atlas
+// for the widest tab, and each tab's bead has its own width. The window's own lights light it: the key light over the
+// sheet's top left corner. A tab's frames bake the first time the code draws it
 EMBED_INLINE void preferences_tabs_beads_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const tabs = args->preferences;
@@ -1783,7 +1785,7 @@ EMBED_INLINE void preferences_tabs_beads_draw(const PreferencesCtx *args)
     const unsigned int light_count =
         EMBED_CALL(gui_lights_table.placed, GuiLightsCfg, .lights = lights, .width = tabs->width,
                    .height = tabs->height, .key_x = (double)tabs->pixels.edge, .key_y = (double)tabs->pixels.edge);
-    // the sides are a few pixels, which an unsigned int holds; the atlas's pixels over the first segment of the
+    // the sides are a few pixels, which an unsigned int holds. The atlas's pixels go over the first segment of the
     // block's tab beads part, the program's own
     const GuiButtonsBakeCfg sizes = {.width = (unsigned int)widest,
                                      .height = (unsigned int)tall,
@@ -1814,9 +1816,9 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
     const GuiPalette *palette = args->palette;
     const GuiRect clip = gui_preferences_palette_values.rect(args);
     const GuiPreferences *const tabs = args->preferences_read;
-    // The lattice every pane lies on: Preferences' own, or the deep color where none is positioned. The glass covers
-    // the whole window with the sheet's tint and grain, as the main window's glass lies about its work. The clear
-    // ground is the same lattice with no tint and no grain
+    // The lattice that every pane lies on: Preferences' own, or the deep color where it lays none. The glass covers the
+    // whole window with the sheet's tint and grain, as the main window's glass lies about its work. The clear ground is
+    // the same lattice with no tint and no grain
     const GuiUnder table = EMBED_CALL(gui_glass.table, GuiGlassCfg, .background_fill = args->ground,
                                       .color = palette->deep, .glass = palette->glass, .grain = palette->grain);
     const GuiUnder clear = {args->ground, 0u, NULL, 0u, palette->deep};
@@ -1825,11 +1827,11 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
                                                               .pixels = GUI_WORK_RADIUS, .scale = tabs->scale);
     EMBED_CALL(gui_raster_rect_radius_background.pane, GuiRasterRectRadiusBackgroundCfg, .raster = raster,
                .background_fill = table, .rect = clip, .radius = 0u, .inner = palette->glass);
-    // The sheet: one pane in the editor's ground at the editor's opacity on the clear lattice, so the controls are on
-    // it as the code is in the editor. It floats in from the window's sides over the glass, as the main window's
-    // work floats, and is in the work's lines. While Preferences holds the focus, the signal is along its head and
-    // the work's left line down its left, as the main window's work shows the focus; the window's own border is the
-    // compositor's, in the system's color
+    // The sheet: one pane in the editor's ground at the editor's opacity on the clear lattice. Thus the controls are on
+    // it as the code is in the editor. It floats in from the window's sides over the glass, as the main window's work
+    // floats, and is in the work's lines. While Preferences holds the focus, the signal is along its head and the
+    // work's left line goes down its left. That is how the main window's work shows the focus. The window's own border
+    // is the compositor's, in the system's color
     const int margin = tabs->pixels.edge / 2;
     const GuiRect sheet = {clip.x + margin, clip.y + margin, clip.width - (2 * margin), clip.height - (2 * margin)};
     EMBED_CALL(gui_raster_rect_radius_background.pane, GuiRasterRectRadiusBackgroundCfg, .raster = raster,
@@ -1853,8 +1855,8 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
     // a size in pixels is not negative; the names in the editor's tabs' face and size
     const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                                                        .pixels = (int)GUI_TAB_SIZE, .scale = tabs->scale);
-    // The tabs, as the editor's tabs are in the main window's work: a line along the row's foot and one at each
-    // tab's right, and the tab displayed on the tab's ground, its corners rounded, the tab's line along its top and
+    // The tabs, as the editor's tabs are in the main window's work: a line along the row's foot and one at each tab's
+    // right. The tab displayed is on the tab's ground, with its corners rounded, and the tab's line along its top and
     // down its left
     const int one = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = tabs->scale);
     const int space =
@@ -1876,8 +1878,8 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
         const GuiRect box = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
                                        .preferences_read = tabs, .at = section);
         const int displayed = section == tabs->section;
-        // each tab a box as the editor's tabs are: its top corners rounded, its foot open on the row's line, a line
-        // one pixel wide up its sides and over its top, and a gap before the next
+        // each tab a box as the editor's tabs are: its top corners rounded, and its foot open on the row's line. A line
+        // one pixel wide goes up its sides and over its top, and a gap comes before the next
         const GuiRect tab = {box.x, box.y, box.width - space, box.height};
         const unsigned int top = GUI_RASTER_CORNER_TOP_LEFT | GUI_RASTER_CORNER_TOP_RIGHT;
         if (displayed)
