@@ -13,9 +13,7 @@
 #include "../text/text.h"
 #include "files.h"
 
-// the head of the key that a file's text goes under. Also the key in orior's folder that holds the session, with the
-// tree's folder after it
-#define CLI_VIEW_KEY_HEAD "window:"
+// the key in orior's folder that holds the session, with the tree's folder after it
 #define CLI_VIEW_SESSION_KEY "window.session."
 
 typedef struct
@@ -170,6 +168,10 @@ int cli_view_file_open(const char *root, const char *path, unsigned int rows, un
     {
         const unsigned int opened = EMBED_CALL(cli_files_opening.open, CliFilesOpenCfg, .root = root, .file = relative,
                                                .key = key, .err_msg = err_msg);
+        if (opened == CLI_FILES_OPEN_WAITS)
+        {
+            return CLI_VIEW_FILE_WAITS;
+        }
         if ((opened != CLI_FILES_OPEN_WHOLE) && (opened != CLI_FILES_OPEN_PAGED))
         {
             return -1;

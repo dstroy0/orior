@@ -9,10 +9,12 @@
 // the token begins a new one. A link with no transport past its grace loses its session.
 //
 // The host takes each connection to the session that its hello names, and it echoes each body once over a new
-// connection. The remote mode refuses each start of a program
+// connection. Each tree and each build of imp starts its own host. The far tree crosses the link whole, and the near
+// end lists each folder from it. The remote mode refuses each start of a program
 #include "includes/codecs/blake3/blake3.h"
 #include "includes/codecs/zstd/zstd.h"
 #include "ui/cli/src/remote/remote.h"
+#include "ui/cli/src/remote/remote_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // One way of a transport in memory: its bytes, those put and those taken, and whether it ended. It holds 64 KiB at
@@ -604,6 +606,140 @@ void test_the_host_takes_each_connection_to_the_session_that_its_hello_names_and
     platform_stream_closed(s_host_stream);
     cli_remote_host_ended();
 #endif
+}
+
+void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names(void)
+{
+    char none[CLI_PATH_MAX_LEN];
+    char one[CLI_PATH_MAX_LEN];
+    char again[CLI_PATH_MAX_LEN];
+    char other[CLI_PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = none, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = one, .tree = "/srv/one",
+                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = again, .tree = "/srv/one",
+                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = other, .tree = "/srv/other",
+                                .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_STRING(one, again);
+    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = CLI_PATH_MAX_LEN}));
+    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = one, .other = none, .cap = CLI_PATH_MAX_LEN}));
+    // Each name of a socket is 32 hex digits and ".sock", in the folder "remote" of orior's own folder
+    const char *const named = cellul.chr_last(&(CatenaFinitaCfg){.src = one, .cap = CLI_PATH_MAX_LEN, .byte = '/'});
+    TEST_ASSERT_NOT_NULL(named);
+    // the last '/' lies inside the path
+    const size_t folder = (size_t)(named - one) + 1u;
+    CLI_TEST_ASSERT_CONTAINS("/remote/", one);
+    TEST_ASSERT_EQUAL_UINT64(folder + 32u + sizeof(".sock") - 1u,
+                             cellul.len(&(CatenaFinitaCfg){.src = one, .cap = CLI_PATH_MAX_LEN}));
+    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = none, .other = one, .bytes = folder}));
+    CLI_TEST_ASSERT_CONTAINS(".sock", one + folder + 32u);
+}
+
+// The tree that the far end of a case answers from. Then what a listing of the near tree passed on: how many children,
+// and whether the folder and the file that it looks for came. Each must come as a folder or a file as it is
+static const char *s_far_root;
+typedef struct
+{
+    unsigned int count;
+    const char *folder;
+    const char *file;
+    int folder_seen;
+    int file_seen;
+} TestRemoteSeen;
+
+static void tree_near_recv(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
+{
+    (void)context;
+    if (channel == CLI_REMOTE_TREE)
+    {
+        cli_remote_tree_taken(bytes, size);
+    }
+}
+
+static void tree_far_recv(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
+{
+    (void)context;
+    if (channel == CLI_REMOTE_TREE)
+    {
+        cli_remote_tree_far_taken(&s_far, s_far_root, bytes, size);
+    }
+}
+
+static void tree_child_seen(void *context, const char *name, const char *path, int folder)
+{
+    TestRemoteSeen *const seen = context;
+    (void)path;
+    seen->count += 1u;
+    seen->folder_seen = seen->folder_seen ||
+                        (folder && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = seen->folder, .cap = 256u}));
+    seen->file_seen =
+        seen->file_seen || (!folder && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = seen->file, .cap = 256u}));
+}
+
+// the file `relative` of `root` written with a line of text, its folders made first
+static void tree_file_written(const char *root, const char *relative)
+{
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = path);
+    char folder[CLI_PATH_MAX_LEN];
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = path, .cap = sizeof(folder)});
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = folder, .cap = sizeof(folder), .byte = '/'});
+    TEST_ASSERT_NOT_NULL(slash);
+    // the last '/' lies inside the path
+    folder[slash - folder] = '\0';
+    EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
+    static const char s_text[] = "a line\n";
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = s_text, .size = sizeof(s_text) - 1u));
+}
+
+void test_the_far_tree_crosses_the_link_and_the_near_end_lists_each_folder_from_it(void)
+{
+    char root[CLI_PATH_MAX_LEN];
+    cli_unity_folder("remote_tree", root);
+    tree_file_written(root, "top.txt");
+    tree_file_written(root, "inner/one.txt");
+    tree_file_written(root, "inner/deep/two.txt");
+    // Enough files that the tree's body passes CLI_REMOTE_SMALL, and so it crosses as a payload in pieces
+    for (unsigned int file = 0u; file < 1400u; file += 1u)
+    {
+        char relative[96];
+        VerbaLinea named = {relative, sizeof(relative), 0ull};
+        mmgr_line_put(&named, "many/a_file_with_a_name_long_enough_to_fill_the_body_");
+        mmgr_line_decimal(&named, file, 4u);
+        mmgr_line_put(&named, ".txt");
+        (void)mmgr_line_finish(&named);
+        tree_file_written(root, relative);
+    }
+    s_far_root = root;
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
+                                .recv = tree_near_recv, .context = NULL, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_far, .name = "remote_test_far", .far = 1,
+                                .recv = tree_far_recv, .context = NULL, .err_msg = &err_msg));
+    links_attached(1000ull);
+    TEST_ASSERT_TRUE(cli_remote_tree_asked(&s_near));
+    links_stepped(1000ull, 200u);
+    TestRemoteSeen top = {0u, "inner", "top.txt", 0, 0};
+    TEST_ASSERT_TRUE_MESSAGE(cli_remote_tree_children("", tree_child_seen, &top), "the far tree did not come");
+    TEST_ASSERT_EQUAL_UINT(3u, top.count);
+    TestRemoteSeen many = {0u, "none", "a_file_with_a_name_long_enough_to_fill_the_body_1399.txt", 0, 0};
+    TEST_ASSERT_TRUE(cli_remote_tree_children("many", tree_child_seen, &many));
+    TEST_ASSERT_EQUAL_UINT(1400u, many.count);
+    TEST_ASSERT_TRUE(many.file_seen);
+    TEST_ASSERT_TRUE(top.folder_seen);
+    TEST_ASSERT_TRUE(top.file_seen);
+    TestRemoteSeen inner = {0u, "deep", "one.txt", 0, 0};
+    TEST_ASSERT_TRUE(cli_remote_tree_children("inner", tree_child_seen, &inner));
+    TEST_ASSERT_EQUAL_UINT(2u, inner.count);
+    TEST_ASSERT_TRUE(inner.folder_seen);
+    TEST_ASSERT_TRUE(inner.file_seen);
+    cli_remote_tree_ended();
+    links_ended();
 }
 
 // The last case of the suite, as the remote mode holds for the rest of the process

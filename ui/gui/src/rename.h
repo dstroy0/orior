@@ -42,6 +42,8 @@ void gui_rename_init(const GuiRenameCfg *args);
 // the box opened over the word at the cursor of the view `key`, with the word as its text, selected. 1, or 0 where no
 // word is at the cursor or no view is open under the key
 int gui_rename_open(const GuiRenameCfg *args);
+// the box opened with no text, over no view, for the words that a command takes
+void gui_rename_open_empty(const GuiRenameCfg *args);
 void gui_rename_close(const GuiRenameCfg *args);
 // the key `name` pressed while the box is open: one of the answers above
 unsigned int gui_rename_key(const GuiRenameCfg *args);
@@ -74,16 +76,18 @@ typedef struct
 {
     void (*init)(const GuiRenameCfg *args);
     int (*open)(const GuiRenameCfg *args);
+    void (*open_empty)(const GuiRenameCfg *args);
     void (*close)(const GuiRenameCfg *args);
     unsigned int (*key)(const GuiRenameCfg *args);
     int (*text)(const GuiRenameCfg *args);
     void (*draw)(const GuiRenameCfg *args);
     int (*hit)(const GuiRenameCfg *args);
 } GuiRenameNs;
-EMBED_TABLE_LAYOUT(GuiRenameNs, init, open, close, key, text, draw, hit);
+EMBED_TABLE_LAYOUT(GuiRenameNs, init, open, open_empty, close, key, text, draw, hit);
 EMBED_TABLE_STORAGE GuiRenameNs gui_rename EMBED_UNUSED = {
     .init = gui_rename_init,
     .open = gui_rename_open,
+    .open_empty = gui_rename_open_empty,
     .close = gui_rename_close,
     .key = gui_rename_key,
     .text = gui_rename_text,

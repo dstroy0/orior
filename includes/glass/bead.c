@@ -13,6 +13,8 @@
 #include "../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 
+// The most pixels that an offset reaches. In eighths it is no more than a signed byte holds
+#define BEAD_OFFSET_MAX 15.0
 // the lanes of a spread pixel: blue at bit 0, red at 16, green at 32 and alpha at 48, a byte each
 #define BEAD_LANES 0x00ff00ff00ff00ffULL
 #define BEAD_LANE_CARRY 0x0001000100010001ULL
@@ -442,11 +444,16 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
                 const double factor = (eta * cosine) - arith_root((bent > 0.0) ? bent : 0.0);
                 const double ray_z = -eta + (factor * normal.z);
                 const double travel = (double)height[(y * stride) + x] / ((ray_z < -0.01) ? -ray_z : 0.01);
-                const double read_x = EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.x * travel, .low = -reach, .high = reach);
-                const double read_y = EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.y * travel, .low = -reach, .high = reach);
-                // an offset within the reach is a small int
-                offset_x = (int)arith_round_whole(read_x);
-                offset_y = (int)arith_round_whole(read_y);
+                // The read point stays a pixel inside the reach. Then the four pixels that the blit weighs round it lie
+                // on the patch
+                const double held = arith_min(reach - 1.0, BEAD_OFFSET_MAX);
+                const double read_x =
+                    EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.x * travel, .low = -held, .high = held);
+                const double read_y =
+                    EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.y * travel, .low = -held, .high = held);
+                // an offset in eighths within BEAD_OFFSET_MAX is a small int
+                offset_x = (int)arith_round_whole(read_x * (double)GUI_BEAD_EIGHTHS);
+                offset_y = (int)arith_round_whole(read_y * (double)GUI_BEAD_EIGHTHS);
             }
             // the light from each light. That is the glint where the dome mirrors it to the eye, and the caustic on
             // the edge away from it. Then the shadow that it casts. The lit point is at the height of the dome less the sink
@@ -768,13 +775,30 @@ void gui_bead_blit(const GuiBeadBlitCfg *args)
             {
                 continue;
             }
-            // the offsets at the opacity, toward 0 as it fades, each within the reach
-            const int offset_x = (GUI_BEAD_DX_OF(word) * (int)scale) / 256;
-            const int offset_y = (GUI_BEAD_DY_OF(word) * (int)scale) / 256;
-            const GuiColor read = center[((long long)offset_y * (long long)stride) + (long long)column + offset_x];
+            // The offsets in eighths at the opacity, toward 0 as it fades, each a pixel inside the reach. Each splits
+            // into its whole pixels, rounded down, and its eighths past them
+            const int eighths_x = (GUI_BEAD_DX_OF(word) * (int)scale) / 256;
+            const int eighths_y = (GUI_BEAD_DY_OF(word) * (int)scale) / 256;
+            const int whole_x = (eighths_x >= 0) ? (eighths_x / GUI_BEAD_EIGHTHS)
+                                                 : -((-eighths_x + (GUI_BEAD_EIGHTHS - 1)) / GUI_BEAD_EIGHTHS);
+            const int whole_y = (eighths_y >= 0) ? (eighths_y / GUI_BEAD_EIGHTHS)
+                                                 : -((-eighths_y + (GUI_BEAD_EIGHTHS - 1)) / GUI_BEAD_EIGHTHS);
+            // the eighths past a whole pixel are 0 to 7
+            const unsigned int part_x = (unsigned int)(eighths_x - (whole_x * GUI_BEAD_EIGHTHS));
+            const unsigned int part_y = (unsigned int)(eighths_y - (whole_y * GUI_BEAD_EIGHTHS));
+            const GuiColor *const corner =
+                center + (((long long)whole_y * (long long)stride) + (long long)column + whole_x);
+            // The four pixels round the read point, each weighed by the share of the point toward it. The weights add
+            // to 64, and a lane of 255 by 64 stays inside its 16 bits
+            const unsigned long long read =
+                (((bead_spread(corner[0]) * ((GUI_BEAD_EIGHTHS - part_x) * (GUI_BEAD_EIGHTHS - part_y))) +
+                  (bead_spread(corner[1]) * (part_x * (GUI_BEAD_EIGHTHS - part_y))) +
+                  (bead_spread(corner[stride]) * ((GUI_BEAD_EIGHTHS - part_x) * part_y)) +
+                  (bead_spread(corner[stride + 1u]) * (part_x * part_y))) >>
+                 6u) &
+                BEAD_LANES;
             const unsigned int mix = (GUI_BEAD_MIX_OF(word) * scale) >> 8u;
-            const unsigned long long ground =
-                ((bead_spread(read) * (256u - mix)) + (bead_spread(frosted[column]) * mix)) >> 8u;
+            const unsigned long long ground = ((read * (256u - mix)) + (bead_spread(frosted[column]) * mix)) >> 8u;
             const unsigned long long light = (bead_spread(lights[column]) * scale) >> 8u;
             const unsigned int alpha = (GUI_ALPHA_OF(lights[column]) * scale) >> 8u;
             unsigned long long lanes = (light & BEAD_LANES) + ((((ground & BEAD_LANES) * (256u - alpha)) >> 8u) & BEAD_LANES);

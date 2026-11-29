@@ -28,6 +28,9 @@ typedef struct GuiTopMenuCfg GuiTopMenuCfg;
 #define GUI_TOP_MENU_TOOL_DEFINITIONS 3u
 #define GUI_TOP_MENU_TOOL_NONE 4u
 #define GUI_TOP_MENU_TOOL_ICON 18
+// A tool's bead bends what is under it evenly out to two thirds of its side, and more past that
+_Static_assert((3 * GUI_TOP_MENU_TOOL_ICON) <= (2 * GUI_TOP_MENU_TOOL),
+               "GUI_TOP_MENU_TOOL_ICON passes two thirds of GUI_TOP_MENU_TOOL, where the bead bends the icon's edges");
 #define GUI_TOP_MENU_TOOL_STROKE 1.4f
 #define GUI_TOP_MENU_TOOL_CHARACTER 16u
 #define GUI_TOP_MENU_TOOL_MARK 6

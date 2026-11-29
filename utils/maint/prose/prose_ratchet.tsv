@@ -609,7 +609,7 @@ includes/window/sides.h	9
 includes/window/tip.c	1
 includes/window/tip.h	2
 includes/window/top_menu.c	3
-includes/window/top_menu.h	2
+includes/window/top_menu.h	1
 includes/window/wordmark.c	3
 includes/window/wordmark.h	7
 includes/window/work.c	1
@@ -755,7 +755,6 @@ ui/cli/src/editor/archive_internal.h	1
 ui/cli/src/editor/document.h	1
 ui/cli/src/editor/document_store.c	38
 ui/cli/src/editor/editorconfig_names.c	20
-ui/cli/src/editor/files.h	1
 ui/cli/src/editor/files_fuzzy.c	1
 ui/cli/src/editor/files_search.c	20
 ui/cli/src/editor/files_search_pane.c	1

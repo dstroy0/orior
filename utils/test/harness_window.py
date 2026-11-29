@@ -124,7 +124,8 @@ def windows_ended():
 
 
 def window_placed(process_id, display):
-    """The process's window waited for and moved onto the display's working area; True once it is there."""
+    """The process's window waited for, moved onto the display's working area and raised above the windows there;
+    True once it is there."""
     import harness_win32 as win
 
     areas = win.displays()
@@ -142,6 +143,7 @@ def window_placed(process_id, display):
         centre_x = (rect[0] + rect[2]) // 2
         centre_y = (rect[1] + rect[3]) // 2
         if left <= centre_x < right and top <= centre_y < bottom:
+            win.window_raised(handle)
             print("window %d on %s at %d,%d" % (process_id, display, rect[0], rect[1]))
             return True
         win.window_moved(handle, left, top)
@@ -864,7 +866,7 @@ def cmd_shot(a):
     found = window_of(a.id)
     if not found:
         return 1
-    process_id, _, rect = found
+    process_id, handle, rect = found
     if a.title:
         # another window of the process, as Preferences, pictured whole from its top-left
         handle, _ = win.titled_window(process_id, a.title)
@@ -875,7 +877,8 @@ def cmd_shot(a):
         a.width = rect[2] - rect[0]
         a.height = rect[3] - rect[1]
     path = os.path.join(HARNESS_BUILD, "window_shot.png")
-    win.png_written(path, win.screen_pixels(rect[0], rect[1], a.width, a.height))
+    # The window's own pixels. A window over it on the screen hides none of them
+    win.png_written(path, win.screen_pixels(rect[0], rect[1], a.width, a.height, handle))
     print("window %d at %d,%d to %d,%d, shot %d x %d: %s" % (process_id, *rect, a.width, a.height, path))
     return 0
 
@@ -912,9 +915,11 @@ def cmd_zoom(a):
     found = window_of(a.id)
     if not found:
         return 1
-    _, _, rect = found
+    _, handle, rect = found
     path = os.path.join(HARNESS_BUILD, "window_zoom.png")
-    rows = win.screen_pixels(rect[0] + a.x, rect[1] + a.y, a.width, a.height)
+    # The window's own pixels whole, cut to the part asked for. A window over it hides none of them
+    whole = win.screen_pixels(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], handle)
+    rows = [row[a.x * 3 : (a.x + a.width) * 3] for row in whole[a.y : a.y + a.height]]
     win.png_written(path, win.rows_scaled(rows, a.scale))
     print("zoomed %d,%d %d x %d by %d: %s" % (a.x, a.y, a.width, a.height, a.scale, path))
     return 0

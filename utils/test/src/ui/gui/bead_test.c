@@ -202,7 +202,17 @@ int main(void)
     cli_check((GUI_ALPHA_OF(under) > 0u) && (GUI_RED_OF(under) < GUI_ALPHA_OF(under) / 2u), "the shadow darkens the glass below the bead");
     cli_check(reach_max(atlas, idle) > 0, "the idle frame refracts");
     cli_check(reach_summed(atlas, GUI_BEAD_FRAMES - 1u) < reach_summed(atlas, idle), "the pressed frame refracts less than the idle one");
-    cli_check(reach_max(atlas, idle) <= (int)BEAD_TEST_REACH, "no pixel reads past the reach");
+    cli_check(reach_max(atlas, idle) <= (((int)BEAD_TEST_REACH - 1) * GUI_BEAD_EIGHTHS),
+              "no pixel reads past a pixel inside the reach, its offset in eighths of a pixel");
+    int eighths = 0;
+    for (unsigned int y = 0u; y < atlas->cell_height; y += 1u)
+    {
+        for (unsigned int x = 0u; x < atlas->cell_width; x += 1u)
+        {
+            eighths = eighths || ((GUI_BEAD_DX_OF(plane_a_at(atlas, 0u, idle, x, y)) % GUI_BEAD_EIGHTHS) != 0);
+        }
+    }
+    cli_check(eighths, "an offset holds eighths of a pixel, and so a line under the bead bends with no step");
     cli_check(glint_at(atlas, 0u, GUI_BEAD_FRAMES - 1u) != glint_at(atlas, 0u, idle), "the glint moves as the bead sinks under the press");
     cli_check(EMBED_CALL(gui_bead_blit_table.tool_bake, GuiBeadBlitCfg, .atlas = &atlas_store, .tool = 1u) &&
                   (glint_at(atlas, 1u, idle) != glint_at(atlas, 0u, idle)),
@@ -232,11 +242,12 @@ int main(void)
     cli_check(raster.pixels[((unsigned int)(at_y - 1) * 120u) + (unsigned int)line] == bright, "the line above the cell is");
     // the dome magnifies: a pixel between the line and the edge reads the line, and the line's own pixel reads
     // nearer the center
-    // the light over the read leaves the line's white near white
+    // The read lies between pixels. The line then reads over two of them, each a share of its white. One of them
+    // holds half the white at least
     unsigned int shifted = 0u;
     for (int x = line - (int)BEAD_TEST_REACH; x < line; x += 1)
     {
-        shifted = (GUI_GREEN_OF(raster.pixels[(row * 120u) + (unsigned int)x]) > 0xc0u) ? shifted + 1u : shifted;
+        shifted = (GUI_GREEN_OF(raster.pixels[(row * 120u) + (unsigned int)x]) > 0x80u) ? shifted + 1u : shifted;
     }
     cli_check(shifted > 0u, "a line inside the bead reads again outside itself, away from the center, magnified");
     const unsigned int glint_row = (unsigned int)at_y + BEAD_TEST_PAD + 4u;

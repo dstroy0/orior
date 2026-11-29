@@ -73,6 +73,8 @@ void cli_command_line_tree_begin(void (*woken)(void));
 void cli_command_line_catalog_alloc(void);
 void cli_command_line_tree_end(void);
 const char *cli_command_line_root(void);
+// 1 where the window's tree is a far host's, in the remote mode that ORIOR_REMOTE begins, else 0
+int cli_command_line_remote(void);
 const char *cli_command_line_tree_name(void);
 const CliOutcome *cli_command_line_launched(void);
 

@@ -375,15 +375,17 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     {
         *code = EMBED_CALL(console_report_page, CommandLineConsoleCtx, .named = named, .words = words, .count = count);
     }
-    // The far end of the remote mode: the host that holds its sessions, and the serve that the near end's ssh runs
+    // The far end of the remote mode: the host that holds its sessions, and the serve that the near end's ssh runs. The
+    // first word names the tree that they hold open, where one comes
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-host", .cap = CLI_POOL_BYTES}) ||
              cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-serve", .cap = CLI_POOL_BYTES}))
     {
         VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
         const int host =
             cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-host", .cap = CLI_POOL_BYTES});
-        const int ran = host ? EMBED_CALL(cli_remote_host_table.run, CliRemoteCfg, .err_msg = &err_msg)
-                             : EMBED_CALL(cli_remote_host_table.serve, CliRemoteCfg, .err_msg = &err_msg);
+        const char *const tree = (count > 0u) ? words[0] : NULL;
+        const int ran = host ? EMBED_CALL(cli_remote_host_table.run, CliRemoteCfg, .tree = tree, .err_msg = &err_msg)
+                             : EMBED_CALL(cli_remote_host_table.serve, CliRemoteCfg, .tree = tree, .err_msg = &err_msg);
         if (!ran)
         {
             EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);

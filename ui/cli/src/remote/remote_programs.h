@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_programs.h: the programs that the far host runs for the near end of the remote mode. The near end starts no
-// program. Each start of programs.c goes over the link instead, and the caller gets the ends of pipes of this process.
+// program. A start here goes over the link instead, and the caller gets the ends of pipes of this process.
 // The far host's output comes into them, and the caller's input goes out of them. A wait, a kill, an interrupt and a
 // new size go over the link too. The caller reads and writes the ends as the ends of a program on this machine.
 //
@@ -36,7 +36,7 @@ typedef struct CliRemoteProgramsCfg CliRemoteProgramsCfg;
 // The link of the near end given to the programs, or NULL where the mode ends. Its gate holds every call here and every
 // step of the link
 void cli_remote_programs_linked(const CliRemoteProgramsCfg *args);
-// 1 where the near end has a link, and each start goes over it
+// 1 where the near end has a link for its starts
 int cli_remote_programs_on(void);
 // 1 where `program` is one that the far host runs
 int cli_remote_program_is(const PlatformProgram *program);

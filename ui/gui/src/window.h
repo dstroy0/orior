@@ -183,6 +183,10 @@ typedef struct GuiWindow
     GuiSuggest suggest;
     GuiSignature signature;
     GuiRename rename;
+    // the box of the far tree that open-remote asks for where its words name none. Then the far file whose text the
+    // window waits on to open it, empty for none
+    GuiRename remote;
+    char remote_opening[CLI_PATH_MAX_LEN];
     GuiTip tip;
     GuiTerminal terminal;
     CliHoverPanel hover_panel;

@@ -49,6 +49,12 @@ int gui_rename_open(const GuiRenameCfg *args)
     return 1;
 }
 
+void gui_rename_open_empty(const GuiRenameCfg *args)
+{
+    gui_rename_init(args);
+    args->rename->open = 1;
+}
+
 void gui_rename_close(const GuiRenameCfg *args)
 {
     gui_rename_init(args);

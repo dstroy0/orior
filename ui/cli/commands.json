@@ -512,8 +512,8 @@
         { "label": "Send a Door Macro to Every Host…", "command": "door-send", "args": "<name> [times] [--as <sender>]" },
         { "label": "Pull the Served Tree", "command": "pull", "args": "[ref]", "console": true },
         { "label": "Relay", "command": "relay", "args": "[tree] [--git <address>]", "console": true, "hidden": true },
-        { "label": "Remote Host", "command": "remote-host", "console": true, "hidden": true },
-        { "label": "Remote Serve", "command": "remote-serve", "console": true, "hidden": true }
+        { "label": "Remote Host", "command": "remote-host", "console": true, "hidden": true, "args": "[tree]" },
+        { "label": "Remote Serve", "command": "remote-serve", "console": true, "hidden": true, "args": "[tree]" }
       ]
     },
     {

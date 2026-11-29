@@ -48,9 +48,10 @@ typedef struct GuiBeadBlitCfg GuiBeadBlitCfg;
 #define GUI_BEAD_COLORS 4u
 
 // Plane A packs a pixel as [mask:8 | mix:8 | dy:8 | dx:8]. The fields dx and dy are the signed offsets that the pixel
-// reads from. The field mix is the share of 255 of the frosted ground in the pixel, 255 outside the bead and 0 inside
-// it. The field mask is 0 where nothing touches the pixel, and the blit skips it. Plane B holds the light as
-// premultiplied 0xAARRGGBB
+// reads from, in eighths of a pixel. The blit weighs the four pixels round the point that they name. The field mix is
+// the share of 255 of the frosted ground in the pixel, 255 outside the bead and 0 inside it. The field mask is 0 where
+// nothing touches the pixel, and the blit skips it. Plane B holds the light as premultiplied 0xAARRGGBB
+#define GUI_BEAD_EIGHTHS 8
 #define GUI_BEAD_DX_OF(word_) ((int)(((word_) & 0xffu) ^ 0x80u) - 0x80)
 #define GUI_BEAD_DY_OF(word_) ((int)((((word_) >> 8u) & 0xffu) ^ 0x80u) - 0x80)
 #define GUI_BEAD_MIX_OF(word_) (((word_) >> 16u) & 0xffu)

@@ -4,7 +4,9 @@
 // files leave it out. Also an archive, and a folder within one, that lists what the archive contains
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
+#include "../command_line/command_line.h"
 #include "../command_line/commands.h"
+#include "../remote/remote_tree.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -276,6 +278,15 @@ static void cli_listing_each(const CliEachNameIsFolderCfg *args)
                .ignored = ignored, .archive = archive, .raw = NULL);
 }
 
+// One child of a folder of the far tree added to the listing. Each file of the far tree is one that git tracks or would
+// track, and git ignores none of them
+static void files_remote_child(void *context, const char *name, const char *path, int folder)
+{
+    (void)context;
+    EMBED_CALL(cli_entry_append, FilesListCtx, .name = name, .path = path, .dir = folder, .ignored = 0, .archive = 0,
+               .raw = NULL);
+}
+
 // the listing given back, the folders that hold its files with it, and the lock with it
 static void list_release(void)
 {
@@ -313,6 +324,21 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
     }
     s_listing->folders = (CliFiles){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
     CliFileEntries *entries = NULL;
+    // In the remote mode the far host's tree gives the folder's children, as its imp listed them
+    if (cli_command_line_remote())
+    {
+        if (cli_remote_tree_children(args->dir, files_remote_child, NULL))
+        {
+            EMBED_CALL(cli_entries_sort, FilesListCtx, .owner = NULL);
+            entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .owner = args->owner);
+        }
+        else
+        {
+            mmgr_line_put(err_msg, "the far host's tree has not come yet");
+        }
+        list_release();
+        return entries;
+    }
     // an archive, and a folder within one, lists what the archive contains, in its own order
     char file[CLI_PATH_MAX_LEN];
     char inner[CLI_PATH_MAX_LEN];

@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_host.c: the far end of the remote mode. The host holds the sessions and takes each connection to the session
 // that its hello names. The serve passes the standard streams of what ssh runs through to the host (remote.h)
+#include "../../../../includes/codecs/blake3/blake3.h"
 #include "remote_internal.h"
 #include "remote_programs.h"
+#include "remote_tree.h"
+#include "remote_views.h"
 
 // the bytes of a hello frame: its head, a token and a number
 #define REMOTE_HELLO_BYTES (REMOTE_HEAD + CLI_REMOTE_TOKEN + 8ULL)
@@ -35,9 +38,11 @@ typedef struct
     unsigned long long since_ms;
 } RemoteHostWaiting;
 
-// The host: its listener, its sessions and its connections that wait for their hellos. One host runs in a process
+// The host: the tree that it keeps open, empty for none, its listener, its sessions and its connections that wait for
+// their hellos. One host runs in a process
 static struct
 {
+    char tree[CLI_PATH_MAX_LEN];
     int listening;
     unsigned long long listener;
     RemoteHostSession sessions[CLI_REMOTE_SESSIONS];
@@ -66,8 +71,8 @@ static long long host_write(void *context, const unsigned char *bytes, unsigned 
     return platform_stream_written(session->stream, bytes, size);
 }
 
-// A body of a session that came. The echo sends it back, and the programs run it. A new session ends the programs of
-// the session before it
+// A body of a session that came. The echo sends it back, the programs run it, and the tree and the views answer it. A
+// new session ends the programs of the session before it
 static void host_recv(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
 {
     RemoteHostSession *const session = context;
@@ -81,6 +86,14 @@ static void host_recv(void *context, unsigned int channel, const unsigned char *
     else if (channel == CLI_REMOTE_PROGRAMS)
     {
         cli_remote_far_taken(&session->programs, &session->link, bytes, size);
+    }
+    else if (channel == CLI_REMOTE_TREE)
+    {
+        cli_remote_tree_far_taken(&session->link, cli_remote_host_tree(), bytes, size);
+    }
+    else if (channel == CLI_REMOTE_VIEWS)
+    {
+        cli_remote_views_far_taken(&session->link, cli_remote_host_tree(), bytes, size);
     }
     else if (channel == CLI_REMOTE_FRESH)
     {
@@ -100,7 +113,34 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     mmgr_line_put(&path, home);
     mmgr_line_put(&path, "/remote");
     const unsigned long long folder = path.at;
-    mmgr_line_put(&path, "/host.sock");
+    // The name of the socket is the first 16 bytes of a BLAKE3, in hex. It hashes the tree's path with its 0, then the
+    // size of this program's file and the second of its last change. A program built again starts its own host, and
+    // the host of the program before it ends once it holds no session
+    char program[CLI_PATH_MAX_LEN];
+    unsigned long long stamp[2] = {0ULL, 0ULL};
+    if (EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+                   .capacity_bytes = sizeof(program)))
+    {
+        (void)platform_file_size(program, &stamp[0]);
+        (void)EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = program,
+                         .seconds = &stamp[1]);
+    }
+    Blake3 hash;
+    blake3_begun(&hash);
+    if (args->tree != NULL)
+    {
+        blake3_taken(&hash, args->tree,
+                     cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = CLI_PATH_MAX_LEN}) + 1ULL);
+    }
+    blake3_taken(&hash, stamp, sizeof(stamp));
+    unsigned char name[BLAKE3_BYTES];
+    blake3_digest(&hash, name);
+    mmgr_line_ch(&path, '/');
+    for (unsigned int at = 0u; at < 16u; at += 1u)
+    {
+        mmgr_line_hex(&path, name[at], 2u);
+    }
+    mmgr_line_put(&path, ".sock");
     if (mmgr_line_finish(&path) == 0ULL)
     {
         mmgr_line_put(args->err_msg, "the path of the host's socket passes its bound");
@@ -325,12 +365,25 @@ void cli_remote_host_ended(void)
     memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
 }
 
+const char *cli_remote_host_tree(void)
+{
+    return (s_host.tree[0] != '\0') ? s_host.tree : NULL;
+}
+
 int cli_remote_host(const CliRemoteCfg *args)
 {
     char path[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .err_msg = args->err_msg) ||
+    if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = args->tree,
+                    .err_msg = args->err_msg) ||
         !EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = args->err_msg))
     {
+        return 0;
+    }
+    if ((args->tree != NULL) &&
+        (cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = args->tree, .cap = sizeof(s_host.tree)}) == 0u))
+    {
+        mmgr_line_put(args->err_msg, "the tree of the host passes its bound");
+        cli_remote_host_ended();
         return 0;
     }
     unsigned long long idle_from = cli_clock_milliseconds();
@@ -348,8 +401,9 @@ int cli_remote_host(const CliRemoteCfg *args)
     return 1;
 }
 
-// the host started apart from this process, with no input and no output, and it outlives the serve that starts it
-static int serve_host_started(VerbaLinea *err_msg)
+// The host of `tree` started apart from this process, with no input and no output. It outlives the serve that starts
+// it
+static int serve_host_started(const char *tree, VerbaLinea *err_msg)
 {
     char program[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
@@ -358,7 +412,7 @@ static int serve_host_started(VerbaLinea *err_msg)
         mmgr_line_put(err_msg, "the serve could not name its own program");
         return 0;
     }
-    const char *const words[4] = {program, "sessions", "remote-host", NULL};
+    const char *const words[5] = {program, "sessions", "remote-host", tree, NULL};
     const PlatformStart start = {.words = words, .output = PLATFORM_OUTPUT_NONE, .outlives = 1, .err_msg = err_msg};
     PlatformProgram host;
     return platform_program_started(&start, &host);
@@ -367,13 +421,14 @@ static int serve_host_started(VerbaLinea *err_msg)
 int cli_remote_serve(const CliRemoteCfg *args)
 {
     char path[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .err_msg = args->err_msg))
+    if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = args->tree,
+                    .err_msg = args->err_msg))
     {
         return 0;
     }
     unsigned long long host = 0ULL;
     int joined = platform_local_joined(path, &host);
-    if (!joined && !serve_host_started(args->err_msg))
+    if (!joined && !serve_host_started(args->tree, args->err_msg))
     {
         return 0;
     }

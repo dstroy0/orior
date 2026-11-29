@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // remote_mode.h: the near end of the remote mode. It holds the link to the far host, the ssh that carries it, and a
 // thread of its own that steps both and the programs. A connection that ends leaves the link whole, and the thread
-// joins the far host again after CLI_REMOTE_MODE_RETRY_MS. The session then goes on from where it left off. Each start
-// of programs.c goes over the link while the mode runs (remote_mode.c)
+// joins the far host again after CLI_REMOTE_MODE_RETRY_MS. The session then goes on from where it left off
+// (remote_mode.c)
 #ifndef REMOTE_MODE_H
 #define REMOTE_MODE_H
 #include "remote_ssh.h"
@@ -19,8 +19,10 @@ typedef struct CliRemoteModeCfg CliRemoteModeCfg;
 int cli_remote_mode_begun(const CliRemoteModeCfg *args);
 // the mode ended: its thread waited for, its programs ended, its link and its ssh closed
 void cli_remote_mode_ended(void);
-// the state of the mode's link, CLI_REMOTE_NONE where no mode runs
+// the state of the mode's link, CLI_REMOTE_NONE where no mode runs. Then the link, NULL where no mode runs. A caller
+// sends on it only while the gate of the programs holds it
 unsigned int cli_remote_mode_state(void);
+CliRemoteLink *cli_remote_mode_link(void);
 
 struct CliRemoteModeCfg
 {

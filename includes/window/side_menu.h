@@ -29,8 +29,12 @@ typedef struct GuiSideMenuInitCfg GuiSideMenuInitCfg;
 #define GUI_SIDE_MENU_TOOLS_MAX 24u
 #define GUI_SIDE_MENU_BUTTON_GAP 4
 #define GUI_SIDE_MENU_BUTTON_RADIUS 6
-#define GUI_SIDE_MENU_ICON 24
+#define GUI_SIDE_MENU_ICON 20
 #define GUI_SIDE_MENU_STROKE 1.1f
+// The bead over a button bends what is under it evenly out to two thirds of the bead's side, and more past that. An
+// icon wider than two thirds of the button bends at its edges
+_Static_assert((3 * GUI_SIDE_MENU_ICON) <= (2 * GUI_SIDE_MENU_BUTTON),
+               "GUI_SIDE_MENU_ICON passes two thirds of GUI_SIDE_MENU_BUTTON, where the bead bends the icon's edges");
 
 // the mark's side in the page's pixels and how far in from the button's corner it is
 #define GUI_SIDE_MENU_MARK 6
