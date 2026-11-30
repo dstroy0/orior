@@ -700,7 +700,6 @@ ui/cli/src/code/symbols_internal.h	2
 ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/cli_internal.h	3
-ui/cli/src/command_line/command_line_internal.h	26
 ui/cli/src/command_line/commands.c	1
 ui/cli/src/command_line/rings.h	11
 ui/cli/src/command_line/threads.c	2
