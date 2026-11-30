@@ -794,7 +794,6 @@ ui/plugins/sonarqube/status.js	3
 ui/query/src/learn/tables_internal.h	1
 ui/query/src/query_internal.h	27
 ui/query/src/runs/leaves.c	1
-ui/test/cli_sweep.py	32
 ui/test/docker/Dockerfile	10
 ui/test/docker/windows/Dockerfile	3
 ui/test/isolated.py	1
