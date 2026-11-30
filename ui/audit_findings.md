@@ -21,9 +21,10 @@ stop there, and no coverage comes out.
 
 - `ui/cli/src/builds/version_catalog_internal.h:130` declares `void cli_versions_release(void);`.
 - `ui/cli/src/plugins/validate_internal.h:218` declares `void cli_validate_release(void);`.
+- `ui/cli/src/code/schema_internal.h:201` declares `void cli_schema_release(void);`.
 
-Commit 25c1fe986 took out the bodies of both calls, and no file in the repository defines or calls them now. A call to
-either one links to nothing.
+Commit 25c1fe986 took out the bodies of these calls, and no file in the repository defines or calls them now. A call to
+any one of them links to nothing.
 
 ### An include between the license lines
 
