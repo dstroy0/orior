@@ -740,7 +740,6 @@ ui/cli/src/machine/reach.h	5
 ui/cli/src/machine/trust.h	22
 ui/cli/src/notebooks/jupyter.h	23
 ui/cli/src/notebooks/notebook_cells.c	26
-ui/cli/src/notebooks/notebook_cells_internal.h	27
 ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate_internal.h	1
 ui/cli/src/preview/preview_markdown.c	1
