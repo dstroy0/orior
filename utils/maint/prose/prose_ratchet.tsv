@@ -728,7 +728,6 @@ ui/cli/src/debug/debug.h	1
 ui/cli/src/debug/debug_start.h	1
 ui/cli/src/debug/recording_read.c	30
 ui/cli/src/debug/recording_serve.c	20
-ui/cli/src/deploy/deploy_internal.h	31
 ui/cli/src/editor/archive_internal.h	1
 ui/cli/src/editor/document.h	1
 ui/cli/src/editor/document_store.c	1
