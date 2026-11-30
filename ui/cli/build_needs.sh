@@ -4,7 +4,8 @@
 # the programs, headers and submodules that the build needs. When the machine does not have one, it gives the developer
 # a list and the command that installs each part. Then the build stops before it compiles a file.
 #
-# The script utils/test/window_host_probe.sh finds the package manager and the X11 headers. The table
+# The script utils/test/window_host_probe.sh finds the package manager. The window of Linux needs no X11 header: it
+# speaks the X protocol through includes/platform/posix/linux/x11_wire.c. The table
 # utils/test/window_packages.tsv gives the package for each program and header. The table utils/test/window_managers.tsv
 # gives the install command of each manager. The script harness_build.py shows each line that starts with NEEDS_MARK.
 # Thus the harness shows the full list.
@@ -68,13 +69,6 @@ build_needs_met() {
     local probed manager
     probed="$(bash "$TOP/utils/test/window_host_probe.sh")"
     manager="$(printf '%s\n' "$probed" | awk -F'\t' '$1 == "manager" { print $2 }')"
-    if [[ "$window" = 1 ]] && [[ "$(uname -s)" = Linux ]]; then
-        local header
-        while IFS= read -r header; do
-            [[ -n "$header" ]] || continue
-            names+=("$header"); reasons+=("the X11 body of the window")
-        done < <(printf '%s\n' "$probed" | awk -F'\t' '$1 == "header" && $3 == "no" { print $2 }')
-    fi
 
     # Without lld, clang links thin LTO through the system linker and the LTO plugin of clang. Not every system has
     # the plugin. Thus the check gives a note, and the build continues.

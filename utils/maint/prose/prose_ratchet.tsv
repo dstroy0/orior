@@ -509,7 +509,6 @@ includes/platform/posix/linux/linux_watch.c	4
 includes/platform/posix/linux/platform_linux.c	1
 includes/platform/posix/linux/platform_linux_programs.c	2
 includes/platform/posix/linux/tls_libssl.c	3
-includes/platform/posix/linux/x11_window.c	5
 includes/platform/posix/macos/macos_container.c	2
 includes/platform/posix/macos/macos_processes.c	2
 includes/platform/posix/macos/macos_sign.c	1
@@ -700,7 +699,6 @@ ui/cli/src/code/symbols_internal.h	2
 ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/cli_internal.h	3
-ui/cli/src/command_line/command_line_internal.h	26
 ui/cli/src/command_line/commands.c	1
 ui/cli/src/command_line/rings.h	11
 ui/cli/src/command_line/threads.c	2

@@ -472,6 +472,8 @@ KernelHandler kernel_signal(int number, KernelHandler handler);
 #define KERNEL_SOL_SOCKET 1
 #define KERNEL_SO_REUSEADDR 2
 #define KERNEL_SO_ERROR 4
+#define KERNEL_SO_SNDBUF 7
+#define KERNEL_SO_KEEPALIVE 9
 #define KERNEL_SO_PEERCRED 17
 #define KERNEL_SO_RCVTIMEO 20
 #define KERNEL_SO_SNDTIMEO 21
@@ -484,6 +486,8 @@ KernelHandler kernel_signal(int number, KernelHandler handler);
 #define KERNEL_AF_INET6 30
 #define KERNEL_SOL_SOCKET 0xFFFF
 #define KERNEL_SO_REUSEADDR 0x0004
+#define KERNEL_SO_KEEPALIVE 0x0008
+#define KERNEL_SO_SNDBUF 0x1001
 #define KERNEL_SO_ERROR 0x1007
 #define KERNEL_SO_RCVTIMEO 0x1006
 #define KERNEL_SO_SNDTIMEO 0x1005
@@ -508,6 +512,21 @@ typedef struct
     } sin_addr;
     unsigned char sin_zero[8];
 } KernelAddressIp;
+
+// the address of a socket of IPv6, its port and its 16 bytes in the order of the network, as sockaddr_in6 lays it
+typedef struct
+{
+#if defined(__APPLE__)
+    unsigned char sin6_len;
+    unsigned char sin6_family;
+#else
+    unsigned short sin6_family;
+#endif
+    unsigned short sin6_port;
+    embed_u32 sin6_flowinfo;
+    unsigned char sin6_addr[16];
+    embed_u32 sin6_scope_id;
+} KernelAddressIp6;
 
 // the address of a local socket, its path terminated, as sockaddr_un lays it
 typedef struct

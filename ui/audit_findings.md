@@ -49,6 +49,15 @@ file for the license can miss this one.
 
 No code uses these types now.
 
+### Two functions with one name
+
+- `ui/cli/src/command_line/command_line.c:60` defines `void cli_cut(const CliCommandLineTextSizeCtx *args)`, which
+  `command_line_internal.h` declares for the whole program. `ui/cli/src/editor/pages_edit.c:81` defines
+  `EMBED_INLINE CliPagePiece cli_cut(const PagesEditCtx *args)`, a different function with the same name. The build
+  compiles now, because `pages_edit.c` does not include `command_line_internal.h`. Where a file includes both
+  declarations, the build stops with a conflict of types. The library keeps one global namespace, and each name stands
+  for one function.
+
 ## Comments still to correct
 
 - About 240 comments in `ui/` name a lock. Commit 76c9f3583 took out every mutex, but some locks are real:
