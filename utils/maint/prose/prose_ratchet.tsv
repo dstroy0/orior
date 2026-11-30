@@ -733,7 +733,7 @@ ui/cli/src/debug/recording_serve.c	20
 ui/cli/src/deploy/deploy_internal.h	31
 ui/cli/src/editor/archive_internal.h	1
 ui/cli/src/editor/document.h	1
-ui/cli/src/editor/document_store.c	36
+ui/cli/src/editor/document_store.c	1
 ui/cli/src/editor/editorconfig_names.c	1
 ui/cli/src/editor/files_fuzzy.c	1
 ui/cli/src/editor/files_search_pane.c	1
