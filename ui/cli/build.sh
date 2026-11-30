@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# build.sh: impero built from the tree's C for the target given, the machine's own where none is, into
-# build/cli/<target>/imp. The bundler is built for this machine first and writes plugins_bundled.c from the
-# plugins, toolchains.json and commands.json; then every source is compiled for the target, 16 at once, each only
-# where it changed since its object was made. The compiler is CC where it is set, else clang; a musl target is linked
-# whole, with no library left to load. `build.sh library [target]` archives the same objects, but the program's entry,
-# into build/cli/<target>/lib$CLI_NAME.a, and $CLI_NAME.lib beside it for an MSVC target, for the checks to link.
-# `build.sh window [target]` builds the window, ui/gui/src, with the same objects into build/cli/<target>/$GUI_NAME.
-# MMgr is built for each target by orior's CMake into build/orior_cmake/<target>, and the objects of its modules join
-# the CLI's.
+# build.sh: builds impero from the tree's C for the target given, or the machine's own where the call names none, into
+# build/cli/<target>/imp. First it builds the bundler for this machine, which writes plugins_bundled.c from the plugins,
+# toolchains.json and commands.json. Then it compiles every source for the target, JOBS at once, 2 where JOBS has no
+# value. It compiles a source only where the source, or a header that it includes, is newer than its object. Where
+# build.sh is newer than the objects' folder, it compiles every source.
+#
+# The compiler is CC where CC has a value, else clang. The link of a musl target is whole, with no library left to load.
+#
+# `build.sh library [target]` archives all the same objects except the program's entry into
+# build/cli/<target>/lib$CLI_NAME.a, for the checks to link. For an MSVC target, it also writes $CLI_NAME.lib beside it.
+# `build.sh window [target]` builds the window, ui/gui/src, with the same objects into build/cli/<target>/$GUI_NAME. The
+# CMake of orior builds MMgr for each target into build/orior_cmake/<target>, and the objects of its modules join the
+# CLI's.
 set -u
-# A build is a guest of the machine: it runs niced, below the window and the host's own work, which take the
-# processor back from it the moment they want it.
+# A build is a guest of the machine: it runs niced, below the window and the host's own work. Those take the processor
+# back from it the moment they want it.
 if [[ -z "${ORIOR_GUEST:-}" ]]; then
     ORIOR_GUEST=1 exec nice -n 9 "$0" "$@"
 fi
@@ -20,7 +24,8 @@ fi
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 
-# the name of a program the tree builds, by its id in bin_names.tsv at the top of the tree, where every name is picked
+# the name of a program that the tree builds, by its id in bin_names.tsv at the top of the tree. That file holds every
+# name
 bin_named() {
     local id="$1"
     awk -F'\t' -v id="$id" '$1 == id { print $2 }' "$TOP/bin_names.tsv"
@@ -39,11 +44,11 @@ JOBS="${JOBS:-2}"
 source "$HERE/lto_words.sh"
 # the folder a build's objects and programs go in, beside the target's name
 BUILD_SUFFIX=""
-# ORIOR_SANITIZE=address or thread builds every object and link under that sanitizer, with frame pointers retained for
-# its stacks and the code position-independent, since the sanitizer's constructors retain every object's sections in
-# the window's shared library, into build/cli/<target>-<sanitizer> beside the plain build; the window's build links
-# the same. Every report is recoverable: a program run with halting off tells each one and goes on, and the
-# bundler here runs with halting off
+# ORIOR_SANITIZE=address or thread builds every object and link under that sanitizer, into
+# build/cli/<target>-<sanitizer> beside the plain build. It keeps frame pointers for its stacks, and builds
+# position-independent code. That is because the sanitizer's constructors keep every object's sections in the window's
+# shared library. The window's build links the same. Every report is recoverable: a program run with halting off tells
+# each one and goes on, and the bundler here runs with halting off
 SANITIZE="${ORIOR_SANITIZE:-}"
 SANITIZE_WORDS=()
 if [[ -n "$SANITIZE" ]]; then
@@ -59,9 +64,10 @@ if [[ -n "$SANITIZE" ]]; then
         esac
         SANITIZE_WORDS+=("-fsanitize-ignorelist=$IGNORED")
     fi
-    # clang refuses -fPIC for the Windows target, whose code is position-independent without it; there every object and
-    # link names the C runtime's DLL, since the runtime's thunk for the static one collides with what MMgr's objects link,
-    # and nothing is bitcode, since thin LTO on Windows reads the sanitizer's unused calls as undefined at the link
+    # clang refuses -fPIC for the Windows target, whose code is position-independent without it. There, every object and
+    # link names the C runtime's DLL, because the runtime's thunk for the static one collides with what MMgr's objects
+    # link. Also nothing is bitcode, because thin LTO on Windows reads the sanitizer's unused calls as undefined at the
+    # link
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*) SANITIZE_WORDS+=(-fms-runtime-lib=dll)
                               LTO_WORDS=()
@@ -72,9 +78,9 @@ if [[ -n "$SANITIZE" ]]; then
     export TSAN_OPTIONS="halt_on_error=0${TSAN_OPTIONS:+:$TSAN_OPTIONS}"
 fi
 # ORIOR_COVERAGE=1 builds the tree's own objects at -O0 with gcov's counters, updated atomically across threads, into
-# build/cli/<target>-coverage beside the plain build. Each object's .gcno is written beside it as it compiles and its
-# .gcda as a program that links it ends, which gcovr reads. Nothing is bitcode, since gcov reads the objects as they
-# were compiled. MMgr's objects carry no counters: MMgr's own suites and scan measure it
+# build/cli/<target>-coverage beside the plain build. The compiler writes each object's .gcno beside it, and a program
+# that links it writes its .gcda when it ends. The gcovr program reads both. Nothing is bitcode, because gcov reads the
+# objects as the compiler made them. MMgr's objects carry no counters: MMgr's own suites and scan measure it
 OPTIMIZE_WORD=-O2
 COVERAGE_WORDS=()
 if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
@@ -89,18 +95,18 @@ if [[ -n "${ORIOR_COVERAGE:-}" ]]; then
     esac
 fi
 
-# MMgr's two include roots and embedded_types' headers, and the capabilities MMgr is built with: a CLI source
-# reaching a module header sees the layouts the module was compiled to; each cellblock retains its high-water mark, in
-# the CLI's objects and in MMgr's alike, since the mark is a member of every cellblock's state, and the owner queue
-# and the temporary tier's regions have the room src/cu/CMakeLists.txt builds MMgr with
+# MMgr's two include roots, embedded_types' headers, and the capabilities that the CMake of orior builds MMgr with. Thus
+# a CLI source that reaches a module header sees the layouts that the compiler gave the module. Each cellblock keeps its
+# high-water mark, in the CLI's objects and in MMgr's alike, because the mark is a member of every cellblock's state.
+# The owner queue and the temporary tier's regions have the room that src/cu/CMakeLists.txt builds MMgr with
 MMGR="$TOP/includes/mmgr"
 EMBEDDED_TYPES="$TOP/includes/embedded_types"
 MMGR_HIGH_WATER=-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
 # the temporary tier at the top of the pool: sixteen regions of 4 MiB, one for each thread's place, which no other
-# thread shares, and one large region of 65 MiB that a take over 4 MiB goes to, sized for the print page of 64 MiB.
-# A region's depth never passes its size. 159 MiB of the pool stay with the persistent tier
+# thread shares. Also one large region of 65 MiB that a take over 4 MiB goes to, sized for the print page of 64 MiB. A
+# region's depth never passes its size. 159 MiB of the pool stay with the persistent tier
 MMGR_REGION_WORDS=(-DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
-# the program positions its owner table in pool.c, and MMgr's weak defaults for the table stay out of its build: a compiler
+# the program lays its owner table in pool.c, and MMgr's weak defaults for the table stay out of its build. A compiler
 # can fold a read of a weak const object to the default's own value, and that fold refuses every take
 MMGR_OWNERS_WORD=-DMMGR_OWNERS_IN_THIS_UNIT=1
 MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$EMBEDDED_TYPES/include" -DMMGR_ENABLE_DMA=0
@@ -134,7 +140,7 @@ build_needs_met "$WINDOW" "$TARGET" || exit 1
 
 SOURCES=()
 while IFS= read -r source; do
-    # the program's own source is compiled apart, for the program alone, not into the library
+    # the code compiles the program's own source apart, for the program alone, not into the library
     case "$source" in
         */command_line/impero.c) ;;
         *) SOURCES+=("$source") ;;
@@ -166,10 +172,9 @@ for source in "$TOP/includes/codecs/zstd"/*.c; do
     SOURCES+=("$source")
 done
 
-# the libraries a target's program links, and the name its program takes
-# the vector unit the target's code is built for, into VECTOR_WORDS: ORIOR_VECTOR names one, `avx2` on x86_64, or
-# `none` for the word walks alone; unset, the target's own baseline, SSE2 on x86_64 and NEON on aarch64, which MMgr
-# finds on its own and which needs no word
+# the vector unit that the code of the target is for, into VECTOR_WORDS. ORIOR_VECTOR names one, `avx2` on x86_64, or
+# `none` for the word walks alone. Unset, it is the target's own baseline, SSE2 on x86_64 and NEON on aarch64, which
+# MMgr finds on its own and which needs no word
 vector_words_of() {
     local target="$1"
     VECTOR_WORDS=()
@@ -180,6 +185,8 @@ vector_words_of() {
     esac
 }
 
+# the libraries that a target's program links, into LIBRARIES, and the end of its program's name, into SUFFIX. Also the
+# words that compile for the target, into WORDS
 words_of() {
     local target="$1"
     case "$target" in
@@ -193,16 +200,17 @@ words_of() {
            ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"})
 }
 
-# MMgr built for `target` by orior's CMake, src/cu, into build/orior_cmake/<target>, as orior builds it, with no CUDA
-# looked for; only its orior_mmgr target is built; the objects of its host environment's modules into MMGR_OBJECTS.
-# CMake links no program here, so its compiler check archives instead of linking, which a sanitizer's runtime would need
+# MMgr, built for `target` by the CMake of orior, src/cu, into build/orior_cmake/<target>, as orior builds it, with no
+# search for CUDA. The build takes only its orior_mmgr target, and puts the objects of its host environment's modules
+# into MMGR_OBJECTS. CMake links no program here. Thus its compiler check archives in place of a link, which a
+# sanitizer's runtime would need
 mmgr_built() {
     local target="$1"
     local into="$TOP/build/orior_cmake/$target$BUILD_SUFFIX"
     mkdir -p "$TOP/build/orior_cmake"
     vector_words_of "$target"
-    # A cache that another compiler configured goes first. CMake runs its configure again when the compiler changes. That
-    # run drops the flags of the command line, and MMgr's host entries stay unbuilt. On Windows CMake keeps the
+    # A cache that another compiler configured goes first. CMake runs its configure again when the compiler changes.
+    # That run drops the flags of the command line, and MMgr's host entries stay unbuilt. On Windows CMake keeps the
     # compiler's path in the system's form, which cygpath -m writes the shell's path in
     local cached
     cached="$(sed -n 's/^CMAKE_C_COMPILER:[A-Z]*=//p' "$into/CMakeCache.txt" 2>/dev/null)"
@@ -284,8 +292,8 @@ compiled() {
     fi
 }
 
-# the objects after `listed`, each as a path from the tree's top, one a line into the file `listed`, which a program
-# run from the top takes as @listed, which retains every command line inside what Windows takes
+# the objects after `listed`, each as a path from the tree's top, one to a line, into the file `listed`. A program run
+# from the top takes it as @listed, which keeps every command line inside what Windows takes
 listed_into() {
     local listed="$1"
     shift
@@ -361,9 +369,9 @@ if [[ "$LIBRARY" = 1 ]]; then
     echo "  built ${OUT#"$TOP/"}/lib$CLI_NAME.a"
     exit 0
 fi
-# the window: its own sources, the system's body for the target among them, compiled as the command line's are and
-# linked with the same objects and the system's own libraries; on Windows a program of the windows subsystem entered
-# at main, which opens no console with it
+# the window: its own sources, with the system's body for the target among them. The code compiles them as it compiles
+# the command line's, and links them with the same objects and the system's own libraries. On Windows, it is a program
+# of the windows subsystem that enters at main, which opens no console with it
 if [[ "$WINDOW" = 1 ]]; then
     case "$TARGET" in
         *windows*) BODY="windows/windows_window.c"; GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
