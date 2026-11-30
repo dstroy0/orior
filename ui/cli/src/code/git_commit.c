@@ -81,7 +81,7 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
         parts + pointers + marks + (many * CLI_PATH_MAX_LEN) + capacity, g_cli_git_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "a commit's work state could not be allocated");
+        mmgr_line_put(args->err_msg, "not enough memory for the commit");
         return 0;
     }
     // each list starts on a boundary its type requires: the cell's on MMGR_CARCER_ALIGN, the parts' and the pointers'
@@ -156,7 +156,7 @@ EMBED_INLINE int cli_commit_in(const GitCommitCtx *args)
     platform_text_begun(&run_result, CLI_GIT_OUTPUT_CAPACITY, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (run_result.cell == NULL)
     {
-        mmgr_line_put(err_msg, "a commit's work state could not be allocated");
+        mmgr_line_put(err_msg, "not enough memory for the commit");
         return 0;
     }
     s_committing.words[0] = "add";
@@ -232,7 +232,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     platform_text_begun(&run_result, CLI_GIT_OUTPUT_CAPACITY, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (run_result.cell == NULL)
     {
-        mmgr_line_put(err_msg, "a commit's work state could not be allocated");
+        mmgr_line_put(err_msg, "not enough memory for the commit");
         return 0;
     }
     static const char *const s_head[2] = {"read-tree", "HEAD"};

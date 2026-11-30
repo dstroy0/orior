@@ -156,7 +156,7 @@ static void calls_files_write(const ScriptsCallsCtx *args)
     else if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                          .size = length))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the file could not be written");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "cannot write the file");
     }
     else
     {

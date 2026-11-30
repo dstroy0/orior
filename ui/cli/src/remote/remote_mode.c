@@ -72,7 +72,7 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
     if (!written)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_cli_remote_owner);
-        mmgr_line_put(err_msg, "the cells cannot meet a message to the far host");
+        mmgr_line_put(err_msg, "not enough memory for a message to the remote host");
         return CLI_REMOTE_REFUSED;
     }
     // the sender waits while the place of its ticket holds the ticket of one lap before

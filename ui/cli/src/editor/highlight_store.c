@@ -681,7 +681,7 @@ static int cli_color(const HighlightStoreCtx *args)
     }
     if (region == NULL)
     {
-        mmgr_line_put(args->err_msg, "the grammar's copy could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the grammar");
         return 0;
     }
     CliHighlightWorkState reserved;
@@ -706,7 +706,7 @@ static int cli_color(const HighlightStoreCtx *args)
     g_platform_guard->persistent_buf_release(region, g_cli_grammars_owner);
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "the coloring could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the syntax colors");
         return 0;
     }
     return 1;

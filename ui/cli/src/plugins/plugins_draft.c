@@ -452,7 +452,7 @@ unsigned int cli_plugins_draft_tree(const CliPluginsErrMsgJsonSpecCfg *args)
                     .text_max = (2ULL * text) + work_state.text + CLI_DRAFT_TEXT_MORE, .what = "a plugin's draft",
                     .owner = g_cli_plugins_owner))
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet a plugin's draft");
+        mmgr_line_put(args->err_msg, "not enough memory for the plugin draft");
         return CLI_JSON_NONE;
     }
     return EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .to = args->draft, .from = args->json,

@@ -207,7 +207,7 @@ int cli_recording_run(const CliRecordingDapCtx *args)
         EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &s_running);
         (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &s_running);
         EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &s_running);
-        mmgr_line_put(args->err_msg, "the shim could not be given to ");
+        mmgr_line_put(args->err_msg, "cannot give the shim to ");
         mmgr_line_put(args->err_msg, python);
         return 0;
     }

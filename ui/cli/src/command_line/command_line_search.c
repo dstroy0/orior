@@ -108,7 +108,7 @@ int cli_console_search(const CliCommandLineWordsCountCtx *args)
     if (found.cell == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the hits of a search could not be given a cell");
+                   .text = "not enough memory for the search results");
         return CLI_WRONG;
     }
     if (!EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = s_root, .query = s_query,

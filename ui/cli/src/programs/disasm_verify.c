@@ -467,7 +467,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     {
         EMBED_CALL(
             cli_command_line_internal.err, CliCommandLineCtx,
-            .text = "the loop's paths do not fit, or its folder could not be made under build/harness/disasm_verify");
+            .text = "the paths of the loop are too long, or the loop cannot make its folder under build/harness/disasm_verify");
         return CLI_NO_CODE;
     }
     const int built = EMBED_CALL(cli_disasm_verify_compiler.disasm_build, CliDisasmVerifyCompilerCfg, .top = top,
@@ -492,7 +492,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     if (names == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the functions' names' cell could not be taken");
+                   .text = "not enough memory for the function names");
         return CLI_NO_CODE;
     }
     char (*const symbols)[CLI_NAME_MAX_LEN] = names + counted;

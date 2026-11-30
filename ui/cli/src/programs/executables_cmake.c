@@ -69,7 +69,7 @@ EMBED_INLINE int cli_reply_file(const ExecutablesCmakeCtx *args)
         return 1;
     }
     mmgr_line_put(args->err_msg, path);
-    mmgr_line_put(args->err_msg, ": it could not be read");
+    mmgr_line_put(args->err_msg, ": cannot read it");
     return 0;
 }
 
@@ -177,7 +177,7 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
                     .each = cli_index_each, .context_bytess = &index))
     {
         mmgr_line_put(args->err_msg, reply_folder);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     if (!index.has)

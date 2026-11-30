@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "../../../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/editor/watch_internal.h"
 #include "ui/cli/src/text/patterns.h"
@@ -77,13 +78,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("utils/test/src/ui/cli/unit/watch/test_watch/test_watch.c");
-  run_test(test_a_watch_started_passes_a_change_and_passes_none_once_stopped, "test_a_watch_started_passes_a_change_and_passes_none_once_stopped", 94);
-  run_test(test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 147);
-  run_test(test_a_burst_of_writes_under_a_folder_kept_open_calls_once, "test_a_burst_of_writes_under_a_folder_kept_open_calls_once", 165);
-  run_test(test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed, "test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed", 218);
-  run_test(test_a_hidden_file_written_is_left_out_whole, "test_a_hidden_file_written_is_left_out_whole", 228);
-  run_test(test_a_poll_finds_a_written_file, "test_a_poll_finds_a_written_file", 235);
-  run_test(test_a_poll_finds_a_new_file, "test_a_poll_finds_a_new_file", 241);
+  run_test(test_a_watch_started_passes_a_change_and_passes_none_once_stopped, "test_a_watch_started_passes_a_change_and_passes_none_once_stopped", 95);
+  run_test(test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 158);
+  run_test(test_a_burst_of_writes_under_a_folder_kept_open_calls_once, "test_a_burst_of_writes_under_a_folder_kept_open_calls_once", 176);
+  run_test(test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed, "test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed", 229);
+  run_test(test_a_hidden_file_written_is_left_out_whole, "test_a_hidden_file_written_is_left_out_whole", 239);
+  run_test(test_a_poll_finds_a_written_file, "test_a_poll_finds_a_written_file", 246);
+  run_test(test_a_poll_finds_a_new_file, "test_a_poll_finds_a_new_file", 252);
 
   return UNITY_END();
 }

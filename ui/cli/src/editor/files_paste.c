@@ -192,7 +192,7 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
                     .each = cli_pending_name, .context_bytess = NULL))
     {
         mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     for (unsigned int index = s_pending->name_count; !s_pending->full && (index > 0u); index -= 1u)
@@ -227,7 +227,7 @@ int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
     s_pending = g_platform_guard->temporary_buf_alloc(sizeof(*s_pending), g_cli_editor_owner);
     if (s_pending == NULL)
     {
-        mmgr_line_put(args->err_msg, "a paste's walk could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the paste");
         return 0;
     }
     s_pending->count = 0u;
@@ -272,7 +272,7 @@ typedef struct
 EMBED_INLINE int cli_unmoved(const FilesPasteCtx *args)
 {
     mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, ": it could not be moved");
+    mmgr_line_put(args->err_msg, ": cannot move it");
     return 0;
 }
 
@@ -315,7 +315,7 @@ static int cli_paste_copied(const CliPasteEachCfg *args)
     if (!made)
     {
         mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": it could not be copied");
+        mmgr_line_put(args->err_msg, ": cannot copy it");
     }
     return made;
 }
@@ -439,7 +439,7 @@ int cli_files_write_part(const CliFilesRootPathCfg *args)
          !EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = part, .size_pointer = &has)))
     {
         mmgr_line_put(args->err_msg, part);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     if (has != args->at)
@@ -456,7 +456,7 @@ int cli_files_write_part(const CliFilesRootPathCfg *args)
                     .size = args->size, .fresh = args->at == 0ULL))
     {
         mmgr_line_put(args->err_msg, part);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     if (args->last)

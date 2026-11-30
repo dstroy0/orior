@@ -200,7 +200,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     if (!EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = args->display_width,
                     .height = args->display_height))
     {
-        mmgr_line_put(err_msg, "the window's block could not be reserved");
+        mmgr_line_put(err_msg, "cannot reserve the memory block of the window");
         return 0;
     }
     // the themes' cell lasts until the window ends; with none the window refuses the theme commands
@@ -3763,7 +3763,7 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
         if (!written)
         {
             mmgr_line_put(&err_msg, args->name);
-            mmgr_line_put(&err_msg, ": it could not be written");
+            mmgr_line_put(&err_msg, ": cannot write it");
             (void)mmgr_line_finish(&err_msg);
         }
         return written;
@@ -3777,7 +3777,7 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
     if ((text == NULL) && (err_msg.at == 0ULL))
     {
         mmgr_line_put(&err_msg, args->name);
-        mmgr_line_put(&err_msg, ": it could not be read");
+        mmgr_line_put(&err_msg, ": cannot read it");
     }
     (void)mmgr_line_finish(&err_msg);
     g_platform_guard->persistent_buf_release(text, g_cli_view_owner);

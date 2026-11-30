@@ -370,7 +370,7 @@ EMBED_INLINE int cli_chain_step(const SettingsCtx *args)
         if (!*args->first || is_file)
         {
             EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = named,
-                       .detail = is_file ? ": it could not be read" : ": it is not there");
+                       .detail = is_file ? ": cannot read it" : ": it is not there");
         }
         return 0;
     }

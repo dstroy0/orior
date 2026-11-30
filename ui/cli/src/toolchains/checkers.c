@@ -408,7 +408,7 @@ int cli_checkers_check_file(const CliCheckersOutCfg *args)
 {
     if (!checkers_lock())
     {
-        mmgr_line_put(args->err_msg, "a check could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the check");
         return 0;
     }
     const unsigned int tool = EMBED_CALL(cli_checker_get, CheckersCtx, .manifest = cli_manifest(), .id = args->id);
@@ -480,7 +480,7 @@ int cli_checkers_check_tree(const CliCheckersOutCfg *args)
 {
     if (!checkers_lock())
     {
-        mmgr_line_put(args->err_msg, "a check could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the check");
         return 0;
     }
     const unsigned int tool = EMBED_CALL(cli_checker_get, CheckersCtx, .manifest = cli_manifest(), .id = args->id);

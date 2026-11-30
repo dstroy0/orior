@@ -183,7 +183,7 @@ int cli_qry_joined_bytes(const CliQryPathOutCfg *args)
     if ((bytes == NULL) || (at != size))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": the run could not be read whole");
+        mmgr_line_put(args->err_msg, ": cannot read all of the run");
         return 0;
     }
     return 1;

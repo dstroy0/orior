@@ -485,7 +485,7 @@ EMBED_INLINE int cli_step_program(const RunnerCommandCtx *args)
         if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = args->out,
                         .capacity_bytes = CLI_PATH_MAX_LEN))
         {
-            mmgr_line_put(args->err_msg, "impero itself: its program could not be found");
+            mmgr_line_put(args->err_msg, "cannot find the executable file of impero");
             return 0;
         }
         return 1;
@@ -663,7 +663,7 @@ int cli_runner_show(const CliRunnerErrMsgRootCfg *args)
         g_platform_guard->temporary_buf_alloc(sizeof(*command) + CLI_COMMAND_TEXT, g_cli_runs_owner);
     if (command == NULL)
     {
-        mmgr_line_put(err_msg, "the cells cannot meet the command the step shows");
+        mmgr_line_put(err_msg, "not enough memory for the command of the step");
         return 0;
     }
     char *const displayed_text = (char *)(void *)(command + 1);

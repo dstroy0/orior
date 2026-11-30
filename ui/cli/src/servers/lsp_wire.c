@@ -130,7 +130,7 @@ int cli_lsp_send_parts(const CliLspWriterLockCfg *args)
     }
     if (failed)
     {
-        mmgr_line_put(args->err_msg, "the server stopped: its input could not be written");
+        mmgr_line_put(args->err_msg, "the server stopped: cannot write to its input");
         return 0;
     }
     return 1;
@@ -310,9 +310,9 @@ char *cli_lsp_message_alloc(const CliLspReaderSizeCfg *args)
     char *const body = g_platform_guard->temporary_buf_alloc(length + 1ULL, args->owner);
     if (body == NULL)
     {
-        mmgr_line_put(args->err_msg, "no cell of ");
+        mmgr_line_put(args->err_msg, "not enough memory for a server message of ");
         mmgr_line_decimal(args->err_msg, length + 1ULL, 1u);
-        mmgr_line_put(args->err_msg, " bytes was free for the server's message, and it is refused");
+        mmgr_line_put(args->err_msg, " bytes, and impero refuses it");
         return NULL;
     }
     if (!EMBED_CALL(wire_bytes, LspWireCtx, .reader = args->reader, .into = body, .size = length))

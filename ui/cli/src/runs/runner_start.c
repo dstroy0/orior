@@ -37,7 +37,7 @@ int cli_run_cells_alloc(const CliRunnerRunCtx *args)
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_runs_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "a run's cells could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the run");
         return 0;
     }
     // the run's lines are rings over the run place's span of the rings block, where they punch no hole in the

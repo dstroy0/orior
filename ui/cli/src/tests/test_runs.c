@@ -372,7 +372,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     CliTestRun *const run = test_run_alloc();
     if (run == NULL)
     {
-        mmgr_line_put(args->err_msg, "a run of tests could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory to run the tests");
         return 0;
     }
     run->sink = sink;
@@ -423,7 +423,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     if (!going)
     {
         mmgr_line_put(args->err_msg, run->scratch);
-        mmgr_line_put(args->err_msg, ": it could not be made");
+        mmgr_line_put(args->err_msg, ": cannot make it");
         run->scratch[0] = '\0';
     }
     going = going && ((rust_count == 0u) ||

@@ -160,7 +160,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     args->path_out[folder] = '/';
     if (!made)
     {
-        mmgr_line_put(args->err_msg, "the folder of the host's socket could not be made");
+        mmgr_line_put(args->err_msg, "cannot make the folder of the socket of the host");
     }
     return made;
 }
@@ -170,7 +170,7 @@ int cli_remote_host_begun(const CliRemoteCfg *args)
     memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
     if (!platform_local_listened(args->path, &s_host.listener))
     {
-        mmgr_line_put(args->err_msg, "the host could not listen at ");
+        mmgr_line_put(args->err_msg, "the host cannot listen at ");
         mmgr_line_put(args->err_msg, args->path);
         return 0;
     }
@@ -428,7 +428,7 @@ static int serve_host_started(const char *tree, VerbaLinea *err_msg)
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        mmgr_line_put(err_msg, "the serve could not name its own program");
+        mmgr_line_put(err_msg, "the server cannot find its own executable file");
         return 0;
     }
     const char *const words[5] = {program, "sessions", "remote-host", tree, NULL};

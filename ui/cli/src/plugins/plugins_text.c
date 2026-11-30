@@ -255,7 +255,7 @@ int cli_plugins_json_write(const CliPluginsJsonWriteCfg *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": it could not be made");
+        mmgr_line_put(args->err_msg, ": cannot make it");
         return 0;
     }
     PlatformText text;
@@ -268,7 +268,7 @@ int cli_plugins_json_write(const CliPluginsJsonWriteCfg *args)
     if (!written)
     {
         mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
     }
     return written;
 }
@@ -309,7 +309,7 @@ EMBED_INLINE int plugins_write(const PluginsTextCtx *args)
     if (!sampled)
     {
         mmgr_line_put(args->err_msg, sample);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;

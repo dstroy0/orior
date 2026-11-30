@@ -121,7 +121,7 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
     if (size == QRY_MEMBER_UNREAD)
     {
         mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     args->out->at += size;

@@ -208,7 +208,7 @@ int cli_report_set_auto(const CliReportOnCfg *args)
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": it could not be made");
+        mmgr_line_put(args->err_msg, ": cannot make it");
         return 0;
     }
     CliJson json;
@@ -248,7 +248,7 @@ int cli_report_set_auto(const CliReportOnCfg *args)
     if (!written)
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
     }
     return written;
 }

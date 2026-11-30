@@ -367,7 +367,7 @@ int cli_profile_start(const CliProfileCfg *args)
         g_platform_guard->persistent_buf_release(path, g_cli_profile_owner);
         g_platform_guard->persistent_buf_release(words, g_cli_profile_owner);
         EMBED_CALL(profile_let_go, ProfileCtx, .profile = profile);
-        mmgr_line_put(args->err_msg, "the cells a profile is run in could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory to run the profiler");
         return 0;
     }
     words->count = 0u;
@@ -429,7 +429,7 @@ int cli_profile_start(const CliProfileCfg *args)
     s_running = profile;
     if (!supplied)
     {
-        mmgr_line_put(args->err_msg, "the shim could not be given to Python");
+        mmgr_line_put(args->err_msg, "cannot give the shim to Python");
         cli_profile_stop();
     }
     profile->error_thread = (CliThread){profile_errors_read, profile};

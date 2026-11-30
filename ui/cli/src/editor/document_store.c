@@ -1403,7 +1403,7 @@ static int find_locked(const CliDocumentOutNeedleCfg *args)
     CliLines work;
     if (!EMBED_CALL(stored_copy_enter, DocumentStoreCtx, .stored_read = &one->lines, .lines = &work))
     {
-        mmgr_line_put(args->err_msg, "the text could not be searched: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "not enough memory to search the text");
         return 0;
     }
     const int found = EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg, .lines = &work,

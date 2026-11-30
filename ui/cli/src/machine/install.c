@@ -291,7 +291,7 @@ EMBED_INLINE int install_copied(InstallCtx *args)
         if (!same && !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to))
         {
             mmgr_line_put(args->cfg->err_msg, to);
-            mmgr_line_put(args->cfg->err_msg, " could not be written");
+            mmgr_line_put(args->cfg->err_msg, ": cannot write it");
             return 0;
         }
         // the copy carries the bytes alone: the system makes the program runnable by its owner
@@ -473,7 +473,7 @@ int cli_install_run(const CliInstallCfg *args)
                     .size = size))
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, " could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "done: imp file uninstall takes it out again");
@@ -590,7 +590,7 @@ int cli_uninstall_run(const CliInstallCfg *args)
             if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = into))
             {
                 mmgr_line_put(args->err_msg, into);
-                mmgr_line_put(args->err_msg, " could not be removed whole");
+                mmgr_line_put(args->err_msg, ": cannot remove all of it");
                 return 0;
             }
             EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = into, .other = " is removed");
@@ -615,7 +615,7 @@ int cli_uninstall_run(const CliInstallCfg *args)
         if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = files))
         {
             mmgr_line_put(args->err_msg, files);
-            mmgr_line_put(args->err_msg, " could not be removed whole");
+            mmgr_line_put(args->err_msg, ": cannot remove all of it");
             return 0;
         }
         EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = files, .other = " is removed");

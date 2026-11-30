@@ -304,7 +304,7 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
     s_listing = g_platform_guard->temporary_buf_alloc(sizeof(*s_listing), g_cli_editor_owner);
     if (s_listing == NULL)
     {
-        mmgr_line_put(err_msg, "a folder's listing could not be taken");
+        mmgr_line_put(err_msg, "not enough memory for the folder list");
         return NULL;
     }
     const unsigned long long item_bytes = (unsigned long long)CLI_LIST_MAX * sizeof(*s_listing->item);
@@ -383,7 +383,7 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
     if (!read)
     {
         mmgr_line_put(err_msg, args->dir);
-        mmgr_line_put(err_msg, ": it could not be read");
+        mmgr_line_put(err_msg, ": cannot read it");
         list_release();
         return NULL;
     }
@@ -415,7 +415,7 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
     if ((entries->count != 0u) && (cell == NULL))
     {
         g_platform_guard->persistent_buf_release(entries, g_cli_editor_owner);
-        mmgr_line_put(args->err_msg, "a folder's entries could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the folder entries");
         return 0;
     }
     unsigned long long used = 0ULL;

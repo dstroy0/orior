@@ -96,7 +96,7 @@ EMBED_INLINE int ready_body_file(const RequestsReadyCtx *args)
     if (!whole)
     {
         mmgr_line_put(err_msg, args->name);
-        mmgr_line_put(err_msg, ": it could not be read");
+        mmgr_line_put(err_msg, ": cannot read it");
     }
     else if (!fits)
     {

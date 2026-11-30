@@ -162,7 +162,7 @@ int cli_symbols_complete(const CliSymbolsPathTextSizeCfg *args)
     }
     if (!done)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the names for the word");
+        mmgr_line_put(args->err_msg, "not enough memory for the completions");
     }
     if (leaved)
     {

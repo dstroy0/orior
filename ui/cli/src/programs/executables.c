@@ -502,7 +502,7 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
         if (spec == NULL)
         {
             mmgr_line_put(args->err_msg, script);
-            mmgr_line_put(args->err_msg, ": it could not be read");
+            mmgr_line_put(args->err_msg, ": cannot read it");
             return 0;
         }
         found = EMBED_CALL(cli_executables_text_exe_internal.spec_init, CliExecutablesTextExeCtx, .text = spec,

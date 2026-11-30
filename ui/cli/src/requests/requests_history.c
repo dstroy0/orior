@@ -226,7 +226,7 @@ int cli_requests_history_save(const CliRequestsErrMsgCtx *args)
     if (!done)
     {
         mmgr_line_put(args->err_msg, made ? file : folder);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
     }
     return done;
 }

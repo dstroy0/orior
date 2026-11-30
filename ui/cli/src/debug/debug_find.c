@@ -522,7 +522,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out_folder))
     {
         EMBED_CALL(find_release, DebugFindCtx, .manifest = &json);
-        mmgr_line_put(args->err_msg, "build/debug: the folder could not be made");
+        mmgr_line_put(args->err_msg, "build/debug: cannot make the folder");
         return 0;
     }
     char out[CLI_PATH_MAX_LEN];

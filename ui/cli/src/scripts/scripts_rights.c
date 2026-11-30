@@ -260,7 +260,7 @@ int cli_scripts_rights_answer_set(const CliScriptsRightsCfg *args)
     if (!EMBED_CALL(cli_path_bytes_internal.private_file_write, CliPathBytesCtx, .path = path,
                     .bytes = (const unsigned char *)text, .size = store.at, .fresh = 1))
     {
-        mmgr_line_put(args->err_msg, "the answer could not be written into orior's own folder");
+        mmgr_line_put(args->err_msg, "cannot write the answer into the orior folder");
         return 0;
     }
     return 1;

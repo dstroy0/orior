@@ -180,7 +180,7 @@ EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
         if ((mmgr_line_finish(&folder) == 0ULL) ||
             !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = made))
         {
-            mmgr_line_put(args->err_msg, "build/run: it could not be made");
+            mmgr_line_put(args->err_msg, "build/run: cannot make it");
             return 0;
         }
         char out[CLI_PATH_MAX_LEN];

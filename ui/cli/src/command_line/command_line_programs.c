@@ -114,7 +114,7 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
     if (read_state == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the cells cannot meet what a program's libraries are read with");
+                   .text = "not enough memory to read the libraries of the program");
         return CLI_WRONG;
     }
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = read_state->path,

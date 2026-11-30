@@ -55,7 +55,7 @@ int cli_jupyter_send(const CliJupyterErrMsgKernelCfg *args)
                     .socket = socket, .id_read = args->id, .msg_type = args->msg_type, .content = args->content,
                     .length = args->length))
     {
-        mmgr_line_put(args->err_msg, "the kernel's socket could not be written");
+        mmgr_line_put(args->err_msg, "cannot write to the socket of the kernel");
         return 0;
     }
     return 1;
@@ -101,7 +101,7 @@ int cli_jupyter_request(const CliJupyterErrMsgCfg *args)
     waiter->waiting = 0;
     if (!sent)
     {
-        mmgr_line_put(args->err_msg, "the kernel's socket could not be written");
+        mmgr_line_put(args->err_msg, "cannot write to the socket of the kernel");
         return 0;
     }
     if (!answered)

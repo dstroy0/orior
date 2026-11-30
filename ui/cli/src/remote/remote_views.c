@@ -320,7 +320,7 @@ int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context
     views_wait_freed(wait);
     if (copy == NULL)
     {
-        mmgr_line_put(err_msg, "the cells cannot meet the text of the far file");
+        mmgr_line_put(err_msg, "not enough memory for the text of the remote file");
         return CLI_REMOTE_VIEW_REFUSED;
     }
     each(context, copy, size);
@@ -485,7 +485,7 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
         else
         {
             (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = wait->why, .src = "the cells cannot meet the text of the far file", .cap = sizeof(wait->why)});
+                .dst = wait->why, .src = "not enough memory for the text of the remote file", .cap = sizeof(wait->why)});
         }
         EMBED_ATOMIC_STORE(&wait->state, (wait->cell != NULL) ? VIEW_CAME : VIEW_REFUSED);
     }

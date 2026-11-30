@@ -31,7 +31,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     {
         g_platform_guard->persistent_buf_release((void *)(embed_word)raw, g_cli_devcontainer_owner);
         mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     // plain JSON is the description with its comments and its commas at the end left out, never longer
@@ -73,7 +73,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     {
         cli_plan_description_free();
         mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, ": the cells cannot meet it");
+        mmgr_line_put(args->err_msg, ": not enough memory");
         return 0;
     }
     cli_plan_description_free();

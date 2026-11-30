@@ -341,7 +341,7 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     s_answer = (unsigned char *)answer_cell;
     if (s_answer == NULL)
     {
-        mmgr_line_put(err_msg, "a printer's answer could not be given a cell");
+        mmgr_line_put(err_msg, "not enough memory for the response of the printer");
         return 0;
     }
     unsigned long long stop = 0ULL;

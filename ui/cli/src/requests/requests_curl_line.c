@@ -99,7 +99,7 @@ int cli_requests_curl(const CliRequestsTextCfg *args)
     CliRequestsWorkState *const work_state = cli_requests_work_state_alloc();
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "the request's work state could not be allocated");
+        mmgr_line_put(args->err_msg, "not enough memory for the request");
         return 0;
     }
     const int ready =

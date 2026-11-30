@@ -44,7 +44,7 @@ int cli_commands_read(const CliCommandsCfg *args)
                                         (unsigned long long)tokens * sizeof(*s_tokens), g_cli_command_line_owner);
     if (s_tokens == NULL)
     {
-        mmgr_line_put(args->err_msg, "commands.json: the cells cannot meet its tokens");
+        mmgr_line_put(args->err_msg, "commands.json: not enough memory for its tokens");
         return 0;
     }
     CfgJsonParse parse;
@@ -62,7 +62,7 @@ int cli_commands_read(const CliCommandsCfg *args)
         ((unsigned long long)s_count * sizeof(*s_string)) + s_size + s_count, g_cli_command_line_owner);
     if (s_string == NULL)
     {
-        mmgr_line_put(args->err_msg, "commands.json: the cells cannot meet its texts");
+        mmgr_line_put(args->err_msg, "commands.json: not enough memory for its texts");
         s_count = 0u;
         return 0;
     }
@@ -96,7 +96,7 @@ int cli_commands_read(const CliCommandsCfg *args)
                  : s_menu;
     if ((s_menu == NULL) && (s_tokens[menus].count != 0u))
     {
-        mmgr_line_put(args->err_msg, "commands.json: the cells cannot meet its menus");
+        mmgr_line_put(args->err_msg, "commands.json: not enough memory for its menus");
         s_count = 0u;
         return 0;
     }

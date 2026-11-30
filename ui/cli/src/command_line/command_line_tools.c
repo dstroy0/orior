@@ -417,7 +417,7 @@ int cli_new_plugin(const CliCommandLineWordsCountCtx *args)
     if (!EMBED_CALL(tools_tree_reserve, CommandLineToolsCtx, .words = args->words, .count = args->count))
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the tree of the plugin's words could not be given a cell");
+                   .text = "not enough memory for the words of the plugin");
         return CLI_WRONG;
     }
     const int written = EMBED_CALL(tools_new_plugin, CommandLineToolsCtx, .words = args->words, .count = args->count);
@@ -439,7 +439,7 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
     }
     if (!tools_tree_reserve(args))
     {
-        mmgr_line_put(args->err_msg, "the tree of the toolchain's words could not be given a cell");
+        mmgr_line_put(args->err_msg, "not enough memory for the words of the toolchain");
         return CLI_JSON_NONE;
     }
     const unsigned int tool =

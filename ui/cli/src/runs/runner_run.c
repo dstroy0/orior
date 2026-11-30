@@ -513,7 +513,7 @@ void cli_run_steps(void *context)
     CliRunCommand *const run_command = g_platform_guard->temporary_buf_alloc(sizeof(CliRunCommand), g_cli_runs_owner);
     if (run_command == NULL)
     {
-        EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = run, .text = "a run's command could not be taken");
+        EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = run, .text = "not enough memory for the command of the run");
         EMBED_CALL(cli_run_end, RunnerRunCtx, .run = run, .has_code_value = 0, .code_value = 0LL, .pages_found = NULL,
                    .pages = 0u, .created_text = NULL);
         return;

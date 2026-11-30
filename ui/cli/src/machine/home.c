@@ -115,7 +115,7 @@ EMBED_INLINE int cli_home_ensure(const HomeCtx *args)
         if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
         {
             mmgr_line_put(args->err_msg, folder);
-            mmgr_line_put(args->err_msg, ": it could not be made");
+            mmgr_line_put(args->err_msg, ": cannot make it");
             return 0;
         }
     }
@@ -123,7 +123,7 @@ EMBED_INLINE int cli_home_ensure(const HomeCtx *args)
                     .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})))
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;
@@ -165,7 +165,7 @@ int cli_home_reveal(const CliPathErrMsgNameCtx *args)
     if (!EMBED_CALL(cli_words_id_internal.started_outside, CliWordsIdCtx, .words = words, .id = &id))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it could not be opened");
+        mmgr_line_put(args->err_msg, ": cannot open it");
         return 0;
     }
     return 1;

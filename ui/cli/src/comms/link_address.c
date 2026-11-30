@@ -269,7 +269,7 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
         else
         {
             EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = args->address, .out = args->err_msg);
-            mmgr_line_put(args->err_msg, " could not be reached");
+            mmgr_line_put(args->err_msg, ": cannot reach it");
         }
     }
     if (done)

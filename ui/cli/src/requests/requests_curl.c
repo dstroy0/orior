@@ -592,7 +592,7 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
     s_curl = g_platform_guard->temporary_buf_alloc(sizeof(*s_curl), g_cli_requests_owner);
     if (s_curl == NULL)
     {
-        mmgr_line_put(args->err_msg, "a curl line's reading could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory to read the curl line");
         return 0;
     }
     const int cmd = EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,

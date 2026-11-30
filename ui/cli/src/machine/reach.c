@@ -133,7 +133,7 @@ int cli_reach_store_in(const CliReachCfg *args)
     if (!EMBED_CALL(cli_words_err_msg_internal.private_folder_init, CliWordsErrMsgCtx, .folder = folder))
     {
         mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": the folder could not be made the reader's alone");
+        mmgr_line_put(args->err_msg, ": cannot make the folder private to you");
         return 0;
     }
     EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = args->process, .path = path);
@@ -153,7 +153,7 @@ int cli_reach_store_in(const CliReachCfg *args)
         !EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .from_text = adjacent, .to = path))
     {
         mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": the window's file could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write the file of the window");
         return 0;
     }
     return 1;

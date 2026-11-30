@@ -159,7 +159,7 @@ int cli_binary_copy_adjacent(const CliBinaryPathCfg *args)
             !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = one->at, .to = to))
         {
             mmgr_line_put(args->err_msg, one->at);
-            mmgr_line_put(args->err_msg, ": it could not be copied");
+            mmgr_line_put(args->err_msg, ": cannot copy it");
             return 0;
         }
         EMBED_CALL(args->copied, CliEachNameCfg, .context = args->context, .name = one->name);

@@ -23,7 +23,7 @@ EMBED_INLINE void cli_there_already(const FilesWriteCtx *args)
 EMBED_INLINE void cli_unwritten(const FilesWriteCtx *args)
 {
     mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, ": it could not be written");
+    mmgr_line_put(args->err_msg, ": cannot write it");
 }
 
 int cli_files_create_file(const CliFilesRootErrMsgTextCfg *args)

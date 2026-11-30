@@ -222,7 +222,7 @@ EMBED_INLINE int at_terminal_files_run(const AtTerminalCtx *args)
             : NULL;
     if (files == NULL)
     {
-        mmgr_line_put(err_msg, "the cells the tests' files are allocated in could not be taken");
+        mmgr_line_put(err_msg, "not enough memory for the test files");
         return 0;
     }
     unsigned long long at = 0ULL;

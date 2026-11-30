@@ -2583,7 +2583,7 @@ EMBED_INLINE CliViewEdit *view_edit_cell(const ViewCtx *args)
         sizeof(CliViewEdit) + append_capacity + 1ULL + consumed_capacity + 1ULL, g_cli_views_owner);
     if (made == NULL)
     {
-        mmgr_line_put(args->err_msg, "the edit's cell could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the edit");
         return NULL;
     }
     char *const cell = (char *)(made + 1);
@@ -2719,7 +2719,7 @@ static int view_edit_cell_write(const ViewCtx *args)
     if (!joined && !view_steps_room(args))
     {
         g_platform_guard->persistent_buf_release(args->made, g_cli_views_owner);
-        mmgr_line_put(args->err_msg, "the steps' cell could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the undo steps");
         return 0;
     }
     const CarcerMovableEntry *const retained =
@@ -2727,7 +2727,7 @@ static int view_edit_cell_write(const ViewCtx *args)
     if (retained == NULL)
     {
         g_platform_guard->persistent_buf_release(args->made, g_cli_views_owner);
-        mmgr_line_put(args->err_msg, "the edit's retained cell could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the edit");
         return 0;
     }
     if (!joined)
@@ -2803,7 +2803,7 @@ EMBED_INLINE int view_undone(const ViewCtx *args)
         char *const consumed = EMBED_CALL(view_edit_text_copy, ViewCtx, .entry = edit, .retained = &retained, .put = 0);
         if (consumed == NULL)
         {
-            mmgr_line_put(args->err_msg, "the edit's text could not be taken");
+            mmgr_line_put(args->err_msg, "not enough memory for the text of the edit");
             return 0;
         }
         const CliEdit back = {retained.from, retained.end, consumed, retained.consumed_length};
@@ -2846,7 +2846,7 @@ EMBED_INLINE int view_redone(const ViewCtx *args)
         char *const put = EMBED_CALL(view_edit_text_copy, ViewCtx, .entry = edit, .retained = &retained, .put = 1);
         if (put == NULL)
         {
-            mmgr_line_put(args->err_msg, "the edit's text could not be taken");
+            mmgr_line_put(args->err_msg, "not enough memory for the text of the edit");
             return 0;
         }
         const CliEdit again = {retained.from, retained.to, put, retained.append_length};
@@ -3309,7 +3309,7 @@ EMBED_INLINE int view_character_wrap(const ViewCtx *args)
     char *const cell = g_platform_guard->temporary_buf_alloc(capacity + args->length + 8ULL, g_cli_views_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "the wrap's cell could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the word wrap");
         return 0;
     }
     VerbaLinea wrapped = {cell, capacity + args->length + 8ULL, 0ULL};
@@ -6835,7 +6835,7 @@ int cli_view_save(const CliViewSaveCfg *args)
         if (!view->paged)
         {
             mmgr_line_put(args->err_msg, args->full);
-            mmgr_line_put(args->err_msg, ": it could not be written");
+            mmgr_line_put(args->err_msg, ": cannot write it");
         }
     }
     return written;

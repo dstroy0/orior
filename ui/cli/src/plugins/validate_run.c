@@ -169,7 +169,7 @@ int cli_validate_check(const CliValidateErrMsgCtx *args)
     if (g_cli_validate->output == NULL)
     {
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-        mmgr_line_put(args->err_msg, "a check's output could not be stored");
+        mmgr_line_put(args->err_msg, "cannot store the output of the check");
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = g_cli_validate->output, .src = run_result->out, .bytes = out});

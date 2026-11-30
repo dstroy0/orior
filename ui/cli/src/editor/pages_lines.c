@@ -54,7 +54,7 @@ int cli_page_lines_reserve(const CliPagesLinesLinesFirstCtx *args)
         EMBED_CALL(lines_heads, PagesLinesCtx, .lines_max = lines_max) + text_max, g_cli_editor_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "the lines a reading gives could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the lines");
         return 0;
     }
     EMBED_CALL(lines_layout, PagesLinesCtx, .lines = args->lines, .cell = cell, .lines_max = lines_max,

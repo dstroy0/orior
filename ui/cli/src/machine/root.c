@@ -36,7 +36,7 @@ int cli_tree_at(const CliPathErrMsgFullCtx *args)
                     .full = args->full, .capacity = CLI_PATH_MAX_LEN))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it could not be made a full path");
+        mmgr_line_put(args->err_msg, ": cannot make a full path of it");
         return 0;
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->full))

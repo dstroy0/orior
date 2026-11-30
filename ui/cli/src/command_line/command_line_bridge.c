@@ -401,7 +401,7 @@ int cli_bridge_words(const CliCommandLineWordCtx *args)
     if (s_work_state == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "a showing of the bridge could not be taken");
+                   .text = "not enough memory to show the bridge");
         return CLI_NO_CODE;
     }
     const int code = EMBED_CALL(bridge_words, CommandLineBridgeCtx, .root = args->root, .word_text = args->word_text);

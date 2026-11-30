@@ -309,7 +309,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     int found = 0;
     if (!read.whole)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the references");
+        mmgr_line_put(args->err_msg, "not enough memory for the references");
         found = -1;
     }
     else if (args->callers)
@@ -327,7 +327,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     s_references.callers = args->callers;
     if ((found == 1) && !read.whole)
     {
-        mmgr_line_put(args->err_msg, "the references are more than the cells hold");
+        mmgr_line_put(args->err_msg, "not enough memory for the references");
         found = -1;
     }
     if (found == 1)
@@ -338,7 +338,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
         s_references.cell = g_platform_guard->movable_buf_alloc(files_bytes + ones_bytes + bytes, g_cli_servers_owner);
         if (s_references.cell == NULL)
         {
-            mmgr_line_put(args->err_msg, "the cells cannot hold the references");
+            mmgr_line_put(args->err_msg, "not enough memory for the references");
             found = -1;
         }
         else

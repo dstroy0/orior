@@ -279,7 +279,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     const unsigned long long err_from = args->err_msg->at;
     if (!mmgr_line_ok(&params))
     {
-        mmgr_line_put(args->err_msg, "the server's initialize params could not be written: they do not fit");
+        mmgr_line_put(args->err_msg, "the initialize parameters of the server are too large");
     }
     const int initialized =
         mmgr_line_ok(&params) && EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = lsp,

@@ -289,7 +289,7 @@ static int cli_docker(const DevcontainerUpCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = line,
                     .folder = NULL, .output = QUERY_OUTPUT_OWN))
     {
-        mmgr_line_put(args->err_msg, "docker: it could not be started");
+        mmgr_line_put(args->err_msg, "docker: cannot start it");
         return 0;
     }
     const long long code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &process);

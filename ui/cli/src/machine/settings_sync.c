@@ -514,7 +514,7 @@ int cli_settings_sync_read(const CliSettingsSyncFromCfg *args)
     if (bytes == NULL)
     {
         mmgr_line_put(args->err_msg, args->from);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         EMBED_CALL(settings_sync_release, SettingsSyncCtx, .paths = &s_paths, .work_state = &s_work_state);
         return 0;
     }

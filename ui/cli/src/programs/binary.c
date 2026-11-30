@@ -552,7 +552,7 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     if (bytes == NULL)
     {
         mmgr_line_put(err_msg, path);
-        mmgr_line_put(err_msg, ": it could not be read");
+        mmgr_line_put(err_msg, ": cannot read it");
         return 0;
     }
     int read = 0;

@@ -272,7 +272,7 @@ EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
                                             .path = kernel->connection, .bytes = info, .size = line.at))
     {
         mmgr_line_put(err_msg, kernel->connection);
-        mmgr_line_put(err_msg, ": it could not be written");
+        mmgr_line_put(err_msg, ": cannot write it");
         kernel->connection[0] = '\0';
         return 0;
     }

@@ -212,9 +212,9 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (launching == NULL)
     {
-        mmgr_line_put(err_msg, "the cells cannot meet what ");
+        mmgr_line_put(err_msg, "not enough memory for the start of ");
         mmgr_line_put(err_msg, args->spec_read->program);
-        mmgr_line_put(err_msg, " is started with");
+        mmgr_line_put(err_msg, "");
         return NULL;
     }
     char program[CLI_PATH_MAX_LEN];

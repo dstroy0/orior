@@ -165,7 +165,7 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         s_work_state->output_size = 0ULL;
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, ": its answer could not be stored");
+        mmgr_line_put(err_msg, ": cannot store its answer");
         return 0;
     }
     s_work_state->output_size = run_result->out_size;
@@ -269,7 +269,7 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     s_work_state = g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state), g_cli_toolchains_owner);
     if (s_work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "an environment's resolving could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory to resolve the environment");
         return 0;
     }
     s_work_state->output = NULL;

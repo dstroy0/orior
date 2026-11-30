@@ -98,7 +98,7 @@ EMBED_INLINE int cli_copy(const TemplatesCtx *args);
 EMBED_INLINE int cli_uncopied(const TemplatesCtx *args)
 {
     mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, ": it could not be copied");
+    mmgr_line_put(args->err_msg, ": cannot copy it");
     return 0;
 }
 

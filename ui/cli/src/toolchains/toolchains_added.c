@@ -80,7 +80,7 @@ int cli_toolchains_file_save(const CliToolchainsPathCtx *args)
     if (!written || !ended)
     {
         mmgr_line_put(args->err_msg, args->path_read);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;

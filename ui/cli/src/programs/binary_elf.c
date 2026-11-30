@@ -637,7 +637,7 @@ int cli_binary_elf_read(const CliBinaryPathReportCfg *args)
         dynamics + ((unsigned long long)CLI_BINARY_LINUX_FOLDERS * CLI_PATH_MAX_LEN), g_cli_programs_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "a reading of a program's libraries could not be given a cell");
+        mmgr_line_put(args->err_msg, "not enough memory to read the libraries of the program");
         return 0;
     }
     CliElfReadState read_state = {(CliDynamic *)(void *)cell, ((CliDynamic *)(void *)cell) + 1,

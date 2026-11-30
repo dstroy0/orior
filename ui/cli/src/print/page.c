@@ -114,7 +114,7 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
     CliPrintListing **listing = args->listing_pointer;
     if (s_work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "the listing could not be read: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "not enough memory to read the listing");
         return 0;
     }
     CliPrintListing *const listing_at = &s_work_state->listing;

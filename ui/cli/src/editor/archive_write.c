@@ -198,14 +198,14 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
                              .bytes = g_cli_archive_levels->written[0].bytes, .size = written)))
     {
         mmgr_line_put(args->err_msg, adjacent);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         done = 0;
     }
     if (done && !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = adjacent, .to = file))
     {
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = adjacent);
         mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": it could not be replaced");
+        mmgr_line_put(args->err_msg, ": cannot replace it");
         done = 0;
     }
     cli_archive_release();

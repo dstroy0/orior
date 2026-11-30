@@ -116,13 +116,13 @@ EMBED_INLINE int send_here(const DeploySendCtx *args)
              !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = parent)))
         {
             mmgr_line_put(args->err_msg, to);
-            mmgr_line_put(args->err_msg, ": its folder could not be made");
+            mmgr_line_put(args->err_msg, ": cannot make its folder");
             return 0;
         }
         if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = full, .to = to))
         {
             mmgr_line_put(args->err_msg, to);
-            mmgr_line_put(args->err_msg, ": it could not be written");
+            mmgr_line_put(args->err_msg, ": cannot write it");
             return 0;
         }
     }
@@ -231,7 +231,7 @@ int cli_deploy_send_to(const CliDeployErrMsgCtx *args)
     if (bytes == NULL)
     {
         mmgr_line_put(args->err_msg, tar);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
     }
     else
     {
@@ -516,7 +516,7 @@ int cli_deploy_remove(const CliDeployErrMsgIndexCtx *args)
                 !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
             {
                 mmgr_line_put(args->err_msg, deleted[at].path);
-                mmgr_line_put(args->err_msg, ": it could not be removed");
+                mmgr_line_put(args->err_msg, ": cannot remove it");
                 return 0;
             }
         }

@@ -356,7 +356,7 @@ int cli_at_terminal_alloc(const CliAtTerminalCountCfg *args)
         g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, "the cell the places and settings taken are listed in could not be taken");
+        mmgr_line_put(err_msg, "not enough memory for the list of places and settings");
         return 0;
     }
     const char **const chosen_keys = chosen_positions + capacity;

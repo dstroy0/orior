@@ -247,7 +247,7 @@ EMBED_INLINE int cli_snapshot_save(const HistoryCtx *args)
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": it could not be made");
+        mmgr_line_put(args->err_msg, ": cannot make it");
         return 0;
     }
     HistoryStamps stamps = {NULL, 0u, 0u};
@@ -280,7 +280,7 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
                         .bytes = args->before, .size = args->before_size))
         {
             mmgr_line_put(args->err_msg, snapshot);
-            mmgr_line_put(args->err_msg, ": it could not be written");
+            mmgr_line_put(args->err_msg, ": cannot write it");
             return 0;
         }
         stamp_count += EMBED_CALL(history_stamp_add, HistoryCtx, .stamps = stamps, .stamp = at) ? 1u : 0u;
@@ -306,7 +306,7 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
                     .bytes = args->text, .size = size))
     {
         mmgr_line_put(args->err_msg, snapshot);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     // the written snapshot counts among the stamps, and the oldest past the kept count go

@@ -393,7 +393,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
         g_platform_guard->temporary_buf_alloc(directory_capacity + deflated_capacity + 1ULL, g_cli_editor_owner);
     if (writing == NULL)
     {
-        mmgr_line_put(args->err_msg, "a zip's writing could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory to write the zip");
         return 0;
     }
     unsigned char *const written_directory = writing;

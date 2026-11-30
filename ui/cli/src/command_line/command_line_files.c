@@ -37,7 +37,7 @@ static int files_work_state_init(void)
     s_work_state = g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state), g_cli_command_line_owner);
     if (s_work_state == NULL)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "a command on files could not be taken");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "not enough memory for the file command");
     }
     return s_work_state != NULL;
 }
@@ -486,7 +486,7 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
     if ((size == QRY_MEMBER_UNREAD) ||
         !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = s_work_state->read, .size = size))
     {
-        EMBED_CALL(files_err, CommandLineFilesCtx, .one = file, .two = ": it could not be read", .three = "");
+        EMBED_CALL(files_err, CommandLineFilesCtx, .one = file, .two = ": cannot read it", .three = "");
         return CLI_NO_CODE;
     }
     VerbaLinea formatted = {s_work_state->made, sizeof(s_work_state->made), 0ULL};
@@ -520,7 +520,7 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
     if ((text == NULL) || !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
                                       .bytes = text, .size = length))
     {
-        EMBED_CALL(files_err, CommandLineFilesCtx, .one = file, .two = ": it could not be written", .three = "");
+        EMBED_CALL(files_err, CommandLineFilesCtx, .one = file, .two = ": cannot write it", .three = "");
         return CLI_NO_CODE;
     }
     mmgr_line_put(&line, " formatted");

@@ -1534,7 +1534,7 @@ CliEffect *cli_effect_init(const CliSymbolsPathNameCtx *args)
     if (cell == NULL)
     {
         g_platform_guard->persistent_buf_release(effect, g_cli_code_owner);
-        mmgr_line_put(args->err_msg, "the cells cannot meet the walk");
+        mmgr_line_put(args->err_msg, "not enough memory for the analysis");
         return NULL;
     }
     effect->scale = scale;

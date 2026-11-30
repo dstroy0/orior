@@ -854,7 +854,7 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
     unsigned long long size = 0ULL;
     if (!platform_file_read(path, s_text, sizeof(s_text) - 1u, &size))
     {
-        mmgr_line_put(err_msg, "the key of the remote mode could not be read: ");
+        mmgr_line_put(err_msg, "cannot read the key of the remote mode: ");
         mmgr_line_put(err_msg, path);
         return 0;
     }

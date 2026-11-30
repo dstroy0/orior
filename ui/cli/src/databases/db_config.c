@@ -190,7 +190,7 @@ static int config_read(const DbConfigCtx *args)
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, "databases.json: the cells cannot meet its connections");
+        mmgr_line_put(err_msg, "databases.json: not enough memory for its connections");
         return -1;
     }
     if (bytes == NULL)
@@ -321,7 +321,7 @@ EMBED_INLINE int config_write(const DbConfigCtx *args)
     platform_text_ended(&out_grown);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, "databases.json: it could not be written");
+        mmgr_line_put(args->err_msg, "databases.json: cannot write it");
         return 0;
     }
     return 1;

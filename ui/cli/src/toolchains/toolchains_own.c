@@ -13,7 +13,7 @@ int cli_toolchains_own(const CliToolchainsErrMsgFolderOnPathCfg *args)
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        mmgr_line_put(args->err_msg, "orior's program could not be found");
+        mmgr_line_put(args->err_msg, "cannot find the executable file of orior");
         return 0;
     }
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = program, .full = full,
@@ -167,7 +167,7 @@ EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
                         .size = written))
         {
             mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": it could not be written");
+            mmgr_line_put(args->err_msg, ": cannot write it");
             return 0;
         }
     }

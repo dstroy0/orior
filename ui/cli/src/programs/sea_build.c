@@ -155,7 +155,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
     if ((mapped == NULL) || (script_size >= CLI_SEA_SCRIPT))
     {
         g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_sea_owner);
-        return EMBED_CALL(cli_fail, SeaBuildCtx, .path = args->main, .how = ": it could not be read",
+        return EMBED_CALL(cli_fail, SeaBuildCtx, .path = args->main, .how = ": cannot read it",
                           .err_msg = args->err_msg);
     }
     const unsigned int required = EMBED_CALL(cli_sea_table.outside, CliSeaCfg, .text = (const char *)mapped,
@@ -194,7 +194,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
     if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->made, .out = folder) &&
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
-        return EMBED_CALL(cli_fail, SeaBuildCtx, .path = folder, .how = ": it could not be made",
+        return EMBED_CALL(cli_fail, SeaBuildCtx, .path = folder, .how = ": cannot make it",
                           .err_msg = args->err_msg);
     }
     unsigned long long major = 0ULL;
@@ -246,7 +246,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
     if (!mmgr_line_ok(&text) || !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                             .path = config, .bytes = s_config_text, .size = text.at))
     {
-        return EMBED_CALL(cli_fail, SeaBuildCtx, .path = config, .how = ": it could not be written",
+        return EMBED_CALL(cli_fail, SeaBuildCtx, .path = config, .how = ": cannot write it",
                           .err_msg = args->err_msg);
     }
     const char *const arguments[2] = {builds_itself ? "--build-sea" : "--experimental-sea-config", config_slashed};
@@ -264,7 +264,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
                                                  .size_pointer = &data_size, .owner = g_cli_sea_owner);
     if (data == NULL)
     {
-        return EMBED_CALL(cli_fail, SeaBuildCtx, .path = blob, .how = ": it could not be read",
+        return EMBED_CALL(cli_fail, SeaBuildCtx, .path = blob, .how = ": cannot read it",
                           .err_msg = args->err_msg);
     }
     char print_line[CLI_PATH_MAX_LEN * 2u];
@@ -281,7 +281,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
     int done = program != NULL;
     if (!done)
     {
-        EMBED_CALL(cli_fail, SeaBuildCtx, .path = args->node, .how = ": it could not be read",
+        EMBED_CALL(cli_fail, SeaBuildCtx, .path = args->node, .how = ": cannot read it",
                    .err_msg = args->err_msg);
     }
     done =

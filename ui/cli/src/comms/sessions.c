@@ -219,7 +219,7 @@ int cli_sessions_join_words(const CliSessionsCfg *args)
         EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &session.child);
         (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &session.child);
         EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &session.child);
-        mmgr_line_put(args->err_msg, "no cell holds another session");
+        mmgr_line_put(args->err_msg, "not enough memory for another session");
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_STOPPED);
         return 0;
     }
@@ -608,7 +608,7 @@ EMBED_INLINE int sessions_run(const SessionsOpCtx *args)
     CliRunResult *const run_result = cli_run_result_alloc();
     if (run_result == NULL)
     {
-        mmgr_line_put(args->err_msg, "no cell holds what git reports");
+        mmgr_line_put(args->err_msg, "not enough memory for the output of git");
         return 0;
     }
     const int ran = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = args->words, .folder = args->root,

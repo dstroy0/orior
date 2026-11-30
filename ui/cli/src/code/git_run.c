@@ -210,7 +210,7 @@ int cli_git_result(const CliGitResultCtx *args)
     unsigned long long length = args->length;
     if (args->result == &s_refused)
     {
-        mmgr_line_put(args->err_msg, "git: the cells cannot meet a run of git");
+        mmgr_line_put(args->err_msg, "git: not enough memory to run git");
         return 0;
     }
     CliGitWorkState *const work_state = EMBED_CALL(cli_capacity_get, GitRunCtx, .result = args->result);
@@ -219,7 +219,7 @@ int cli_git_result(const CliGitResultCtx *args)
     platform_text_begun(&work_state->out, CLI_GIT_OUT, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (work_state->out.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "git: the cells cannot meet a run of git");
+        mmgr_line_put(args->err_msg, "git: not enough memory to run git");
         return 0;
     }
     args->result->out = work_state->out.cell;
@@ -358,7 +358,7 @@ int cli_git_on_run(const CliGitRootCtx *args)
     VerbaLinea joined = mmgr_line_over(joined_cell, joined_capacity);
     if (joined.out == NULL)
     {
-        mmgr_line_put(args->err_msg, "git: what it wrote and reported could not be joined: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "git: not enough memory for the output of git");
         EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
         return 0;
     }

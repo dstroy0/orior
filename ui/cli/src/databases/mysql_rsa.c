@@ -419,7 +419,7 @@ int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
     if (!EMBED_CALL(rsa_public_key, MysqlRsaCtx, .pem = args->pem, .size = args->pem_size, .modulus = &s_modulus,
                     .exponent = &s_exponent, .length = &length))
     {
-        mmgr_line_put(args->err_msg, "the server's RSA key could not be read");
+        mmgr_line_put(args->err_msg, "cannot read the RSA key of the server");
         return 0;
     }
     if ((args->size + 42u > length) ||

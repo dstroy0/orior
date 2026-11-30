@@ -279,7 +279,7 @@ EMBED_INLINE int validate_checks_run(const ValidateCtx *args)
                         .bytes = g_cli_validate->copy, .size = copied))
         {
             mmgr_line_put(err_msg, args->copy);
-            mmgr_line_put(err_msg, ": it could not be written");
+            mmgr_line_put(err_msg, ": cannot write it");
             return 0;
         }
         unsigned int from = 0u;
@@ -443,7 +443,7 @@ int cli_on_validate(const CliValidatePathCfg *args)
 {
     if (!cli_validate_lock())
     {
-        mmgr_line_put(args->err_msg, "the file could not be validated: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "not enough memory to validate the file");
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = g_cli_validate->has_grown, .val = 0, .bytes = sizeof(g_cli_validate->has_grown)});
@@ -472,7 +472,7 @@ int cli_on_validate(const CliValidatePathCfg *args)
             !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
         {
             mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": it could not be read");
+            mmgr_line_put(args->err_msg, ": cannot read it");
         }
         else
         {

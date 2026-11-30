@@ -334,7 +334,7 @@ EMBED_INLINE int cli_tables_list_write(const PluginsTablesCtx *args)
         g_platform_guard->temporary_buf_alloc(CLI_TABLES_PATTERNS * sizeof(RegexpWorkState), g_cli_plugins_owner);
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "a table's patterns could not be given a cell");
+        mmgr_line_put(args->err_msg, "not enough memory for the patterns of the table");
         return 0;
     }
     CliTableList read = {.json = json, .list = list, .rows_by = CLI_DEFS_CELLS, .out = out};
@@ -576,7 +576,7 @@ EMBED_INLINE int cli_tables_rules_write(const PluginsTablesCtx *args)
     mmgr_line_ch(out, '}');
     if (failed)
     {
-        mmgr_line_put(args->err_msg, "a pattern of a word list could not be given a cell");
+        mmgr_line_put(args->err_msg, "not enough memory for the pattern of the word list");
     }
     return !failed;
 }
@@ -587,7 +587,7 @@ int cli_plugins_grammar_resolved(const CliPluginsErrMsgJsonCfg *args)
     platform_text_begun(&lists, CLI_TABLES_CAPACITY, platform_place_g_cli_plugins_owner, PLATFORM_TIER_TEMPORARY);
     if (lists.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "a grammar could not be given a cell to be made whole in");
+        mmgr_line_put(args->err_msg, "not enough memory for the grammar");
         return 0;
     }
     int whole = EMBED_CALL(cli_tables_lists_write, PluginsTablesCtx, .json = args->json, .grammar = args->grammar,
