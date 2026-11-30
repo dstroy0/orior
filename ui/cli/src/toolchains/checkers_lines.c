@@ -19,26 +19,16 @@ typedef struct
     CliCheckRead *read;
 } CheckersLinesCtx;
 
-// whether a byte is ASCII's whitespace, and a span with that whitespace at either end left off
-EMBED_INLINE int cli_blank(const CheckersLinesCtx *args)
-{
-    return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r'));
-}
-
+// a span with ASCII's whitespace at either end left off
 EMBED_INLINE void cli_trim(const CheckersLinesCtx *args)
 {
     const char **at = args->at;
     unsigned long long *length = args->length;
-    while ((*length > 0ULL) && EMBED_CALL(cli_blank, CheckersLinesCtx, .read = args->read, .character = (*at)[0]))
-    {
-        *at += 1;
-        *length -= 1ULL;
-    }
-    while ((*length > 0ULL) &&
-           EMBED_CALL(cli_blank, CheckersLinesCtx, .read = args->read, .character = (*at)[*length - 1ULL]))
-    {
-        *length -= 1ULL;
-    }
+    const unsigned long long leading =
+        cellul.span(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = CLI_TEXT_WHITE});
+    *at += leading;
+    *length -= leading;
+    *length -= cellul.span_last(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = CLI_TEXT_WHITE});
 }
 
 // a line of findings, `path:line:col: rest`, read into a finding, with the column where the checker writes it. 1 with
@@ -159,11 +149,8 @@ EMBED_INLINE void cli_code_get(const CheckersLinesCtx *args)
             return;
         }
     }
-    unsigned long long first = 0ULL;
-    while ((first < length) && !EMBED_CALL(cli_blank, CheckersLinesCtx, .read = args->read, .character = rest[first]))
-    {
-        first += 1ULL;
-    }
+    const unsigned long long first =
+        cellul.span_not(&(CatenaFinitaCfg){.src = rest, .cap = length, .other = CLI_TEXT_WHITE});
     // Explicit cast reads the byte as its code point
     int code = (first >= 2ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)rest[0]});
     {

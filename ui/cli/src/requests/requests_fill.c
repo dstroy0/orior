@@ -24,12 +24,12 @@ typedef struct
 // where `needle`, two bytes, first is in `size` bytes of `text` from `at`: its place, or `size` where it does not
 EMBED_INLINE unsigned long long fill_find(const RequestsFillCtx *args)
 {
-    unsigned long long at = args->at;
-    while ((at + 1u < args->size) && ((args->text[at] != args->needle[0]) || (args->text[at + 1u] != args->needle[1])))
-    {
-        at += 1u;
-    }
-    return (at + 1u < args->size) ? at : args->size;
+    const char *const found =
+        (args->at < args->size)
+            ? cellul.find(&(CatenaFinitaCfg){
+                  .src = args->text + args->at, .cap = args->size - args->at, .other = args->needle, .other_cap = 2u})
+            : NULL;
+    return (found != NULL) ? (unsigned long long)(found - args->text) : args->size;
 }
 
 // the date and time `seconds` after 1970 began, as ISO 8601 in UTC

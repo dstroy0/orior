@@ -362,10 +362,8 @@ EMBED_INLINE int path_resolved(const PreviewCtx *args)
             const int up = (length == 2u) && (from[part] == '.') && (from[part + 1u] == '.');
             if (up)
             {
-                while ((used > 0u) && (path[used - 1u] != '/'))
-                {
-                    used -= 1u;
-                }
+                // the place past the last slash; the path is far shorter than an unsigned int counts
+                used -= (unsigned int)cellul.span_not_last(&(CatenaFinitaCfg){.src = path, .cap = used, .other = "/"});
                 used -= (used > 0u) ? 1u : 0u;
             }
             else if ((length != 0u) && !dot)

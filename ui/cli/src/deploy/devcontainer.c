@@ -12,12 +12,6 @@ typedef struct
     char character;
 } DevcontainerCtx;
 
-// whether a byte is one of ASCII's spaces
-EMBED_INLINE int cli_is_space(const DevcontainerCtx *args)
-{
-    return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r'));
-}
-
 void cli_plain_json(const CliDevcontainerTextCfg *args)
 {
     unsigned long long at = 0ULL;
@@ -66,11 +60,11 @@ void cli_plain_json(const CliDevcontainerTextCfg *args)
         }
         else if (character == ',')
         {
-            unsigned long long next = at + 1ULL;
-            while ((next < args->size) && EMBED_CALL(cli_is_space, DevcontainerCtx, .character = args->text[next]))
-            {
-                next += 1ULL;
-            }
+            const unsigned long long next =
+                (at + 1ULL) +
+                cellul.span(&(CatenaFinitaCfg){.src = args->text + at + 1ULL,
+                                               .cap = (args->size > at + 1ULL) ? (args->size - at - 1ULL) : 0ULL,
+                                               .other = CLI_TEXT_WHITE});
             if ((next >= args->size) || ((args->text[next] != ']') && (args->text[next] != '}')))
             {
                 mmgr_line_ch(args->plain, character);

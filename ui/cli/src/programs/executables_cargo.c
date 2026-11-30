@@ -16,11 +16,10 @@ void cli_toml_value(const CliExecutablesLengthValueCtx *args)
                .length_pointer = &length);
     if ((length > 0ULL) && ((value[0] == '"') || (value[0] == '\'')))
     {
-        unsigned long long end = 1ULL;
-        while ((end < length) && (value[end] != value[0]))
-        {
-            end += 1ULL;
-        }
+        // the quote that closes the value, else its end
+        const char *const closed =
+            (const char *)memor.chr(&(MemoriaCfg){.src = value + 1, .bytes = length - 1ULL, .val = (embed_u8)value[0]});
+        const unsigned long long end = (closed != NULL) ? (unsigned long long)(closed - value) : length;
         EMBED_CALL(cli_executables_length_text_internal.scan_copy, CliExecutablesLengthTextCtx, .text = value + 1,
                    .length = end - 1ULL, .out = args->out, .capacity = args->capacity);
         return;

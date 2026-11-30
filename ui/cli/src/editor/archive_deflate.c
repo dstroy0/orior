@@ -224,10 +224,20 @@ static int cli_codes(const ArchiveDeflateCtx *args)
             return 0;
         }
         const unsigned long long from = *size - distance;
-        for (unsigned long long step = 0ULL; step < length; step += 1ULL)
+        if (distance >= length)
         {
-            args->out[*size] = args->out[from + step];
-            *size += 1ULL;
+            // a match that ends before the place it goes to copies whole
+            memor.cpy(&(MemoriaCfg){.dst = args->out + *size, .src = args->out + from, .bytes = length});
+            *size += length;
+        }
+        else
+        {
+            // a match that runs into the place it goes to repeats the bytes it writes, each after the one before it
+            for (unsigned long long step = 0ULL; step < length; step += 1ULL)
+            {
+                args->out[*size] = args->out[from + step];
+                *size += 1ULL;
+            }
         }
     }
 }

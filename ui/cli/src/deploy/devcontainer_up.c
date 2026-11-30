@@ -346,11 +346,8 @@ static int cli_docker_read(const DevcontainerUpCtx *args)
                       .size = out_len, .set = CLI_TEXT_WHITE);
     out_len = (from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->out + from,
                                  .at = out_len - from, .set = CLI_TEXT_WHITE));
-    // moved down to the start, each byte from above where it goes
-    for (unsigned long long at = from; at < out_len; at += 1ULL)
-    {
-        args->out[at - from] = args->out[at];
-    }
+    // moved down to the start, a destination below its source
+    memor.move_down(&(MemoriaCfg){.dst = args->out, .src = args->out + from, .bytes = out_len - from});
     args->out[out_len - from] = '\0';
     return 1;
 }

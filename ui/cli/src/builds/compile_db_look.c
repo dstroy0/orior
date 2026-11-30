@@ -36,10 +36,8 @@ EMBED_INLINE int cli_clangd_names(const CompileDbLookCtx *args)
         const char *from = (const char *)bytes + at;
         const char *to = (const char *)bytes + end;
         at = end + 1ULL;
-        while ((from < to) && EMBED_CALL(cli_compile_db_internal.compile_white, CliCompileDbCtx, .character = from[0]))
-        {
-            from += 1;
-        }
+        // the line's white space before it, the bytes that cli_compile_white holds
+        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
         if (((to - from) < 20) ||
             (memor.cmp(&(MemoriaCfg){.src = from, .other = "CompilationDatabase:", .bytes = 20u}) != 0))
         {

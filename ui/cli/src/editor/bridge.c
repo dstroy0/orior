@@ -70,10 +70,6 @@ typedef struct
     const char *name;
     unsigned int (*made)(const CliJsonLineCfg *args);
 } BridgeCtx;
-EMBED_INLINE int cli_is_space(const BridgeCtx *args)
-{
-    return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r'));
-}
 
 // the next line from `*at` before `end` that contains something, `*number` counting lines as they pass: 1, or 0 at the
 // end
@@ -91,28 +87,20 @@ static int cli_next_line(const BridgeCtx *args)
         *at = (stop < args->end) ? (stop + 1) : stop;
         const unsigned int line = *number;
         *number += 1u;
-        while ((from < stop) && EMBED_CALL(cli_is_space, BridgeCtx, .character = from[0]))
-        {
-            from += 1;
-        }
-        while ((stop > from) && EMBED_CALL(cli_is_space, BridgeCtx, .character = stop[-1]))
-        {
-            stop -= 1;
-        }
+        // the line lies from `from` to `stop`, its white space at either end left off
+        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = CLI_TEXT_WHITE});
+        stop -=
+            cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = CLI_TEXT_WHITE});
         if ((from == stop) || (from[0] == '#'))
         {
             continue;
         }
-        const char *word_past = from;
-        while ((word_past < stop) && !EMBED_CALL(cli_is_space, BridgeCtx, .character = word_past[0]))
-        {
-            word_past += 1;
-        }
-        const char *rest = word_past;
-        while ((rest < stop) && EMBED_CALL(cli_is_space, BridgeCtx, .character = rest[0]))
-        {
-            rest += 1;
-        }
+        const char *const word_past =
+            from +
+            cellul.span_not(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = CLI_TEXT_WHITE});
+        const char *const rest =
+            word_past + cellul.span(&(CatenaFinitaCfg){
+                            .src = word_past, .cap = (size_t)(stop - word_past), .other = CLI_TEXT_WHITE});
         const CliBridgeLine found = {line, from, (unsigned long long)(word_past - from), rest,
                                      (unsigned long long)(stop - rest)};
         *parsed = found;
@@ -139,15 +127,10 @@ EMBED_INLINE unsigned long long cli_nth(const BridgeCtx *args)
     unsigned int each = 0u;
     while (at < end)
     {
-        while ((at < end) && EMBED_CALL(cli_is_space, BridgeCtx, .character = at[0]))
-        {
-            at += 1;
-        }
-        const char *stop = at;
-        while ((stop < end) && !EMBED_CALL(cli_is_space, BridgeCtx, .character = stop[0]))
-        {
-            stop += 1;
-        }
+        // the white space before the word, then the word
+        at += cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = CLI_TEXT_WHITE});
+        const char *const stop =
+            at + cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = CLI_TEXT_WHITE});
         if (each == args->index)
         {
             *word_text = at;

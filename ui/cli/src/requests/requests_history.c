@@ -115,11 +115,8 @@ EMBED_INLINE int history_file(const RequestsHistoryCtx *args)
     return (mmgr_line_finish(&line) != 0ULL) && (mmgr_line_finish(&writing_line) != 0ULL);
 }
 
-// whether a byte is white as JSON has it
-EMBED_INLINE int history_white(const RequestsHistoryCtx *args)
-{
-    return (args->byte == ' ') || (args->byte == '\t') || (args->byte == '\r') || (args->byte == '\n');
-}
+// the bytes that JSON has as white
+#define HISTORY_WHITE " \t\r\n"
 
 // the answers that the file at `file` stores, an array of them. Its bytes go mapped into `*bytes`, `*size` of them, and
 // where its first item can start goes into `*first`. 1, or 0 where there is none or it contains no array, with nothing
@@ -132,11 +129,11 @@ EMBED_INLINE int history_read(const RequestsHistoryCtx *args)
     *bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->file_read, .size_pointer = size,
                         .owner = g_cli_requests_owner);
     VerbaLinea none = {NULL, 0ULL, 0ULL};
-    unsigned long long at = 0ULL;
-    while ((*bytes != NULL) && (at < *size) && EMBED_CALL(history_white, RequestsHistoryCtx, .byte = (*bytes)[at]))
-    {
-        at += 1u;
-    }
+    // Explicit cast reads the file's bytes as its text
+    const unsigned long long at =
+        (*bytes != NULL)
+            ? cellul.span(&(CatenaFinitaCfg){.src = (const char *)*bytes, .cap = *size, .other = HISTORY_WHITE})
+            : 0ULL;
     if ((*bytes != NULL) && ((at == *size) || ((*bytes)[at] != '[') ||
                              !EMBED_CALL(cli_json_tree_text.json_compact, CliJsonTreeTextCfg,
                                          .text = (const char *)*bytes, .size = *size, .out = &none)))
@@ -170,10 +167,10 @@ EMBED_INLINE int history_before(const RequestsHistoryCtx *args)
             return 0;
         }
         at = end;
-        while ((at < size) && EMBED_CALL(history_white, RequestsHistoryCtx, .byte = args->bytes_bytes[at]))
-        {
-            at += 1u;
-        }
+        // Explicit cast reads the file's bytes as its text
+        at += cellul.span(&(CatenaFinitaCfg){.src = (const char *)args->bytes_bytes + at,
+                                             .cap = (size > at) ? (size - at) : 0ULL,
+                                             .other = HISTORY_WHITE});
         at += ((at < size) && (args->bytes_bytes[at] == ',')) ? 1u : 0u;
     }
     return 1;

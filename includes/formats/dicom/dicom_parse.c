@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // dicom_parse.c: the parse of a file and the gathering of a series
 #include "../../platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "dicom_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -269,11 +270,9 @@ void dicom_resident_release(void)
 
 static int dicom_prefix_length(const unsigned char *name, unsigned long long length, unsigned long long *prefix)
 {
-    unsigned long long last = length;
-    while ((last > 0ULL) && (name[last - 1ULL] != '/'))
-    {
-        last -= 1ULL;
-    }
+    // Explicit casts read the name's bytes as its text, and its length as a count in memory
+    const unsigned long long last = length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg,
+                                                        .src = (const char *)name, .cap = (size_t)length, .other = "/");
     *prefix = last;
     return (last != 0ULL) ? 1 : 0;
 }

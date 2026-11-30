@@ -53,13 +53,6 @@ EMBED_INLINE unsigned int cli_fold(const PatternsCtx *args)
                                           : character;
 }
 
-// whether a byte is one of ASCII's spaces
-EMBED_INLINE int cli_is_space(const PatternsCtx *args)
-{
-    return (args->character_character == ' ') ||
-           ((args->character_character >= '\t') && (args->character_character <= '\r'));
-}
-
 // whether the glob names the path from its first character to its last
 static int cli_glob(const PatternsCtx *args)
 {
@@ -155,14 +148,9 @@ EMBED_INLINE void cli_pattern_read(const PatternsCtx *args)
 {
     const char *from = args->from;
     const char *to = args->to;
-    while ((from < to) && EMBED_CALL(cli_is_space, PatternsCtx, .character_character = from[0]))
-    {
-        from += 1;
-    }
-    while ((to > from) && EMBED_CALL(cli_is_space, PatternsCtx, .character_character = to[-1]))
-    {
-        to -= 1;
-    }
+    // the line's white space at either end left off
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
     from += (((to - from) >= 2) && (from[0] == '.') && (from[1] == '/')) ? 2 : 0;
     const int folders = (to > from) && (to[-1] == '/');
     to = from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = from,
@@ -214,14 +202,9 @@ EMBED_INLINE void cli_line_read(const PatternsCtx *args)
 {
     const char *from = args->line;
     const char *to = args->line + args->size;
-    while ((from < to) && EMBED_CALL(cli_is_space, PatternsCtx, .character_character = from[0]))
-    {
-        from += 1;
-    }
-    while ((to > from) && EMBED_CALL(cli_is_space, PatternsCtx, .character_character = to[-1]))
-    {
-        to -= 1;
-    }
+    // the line's white space at either end left off
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
     if ((from == to) || (from[0] == '#'))
     {
         return;
@@ -249,14 +232,9 @@ EMBED_INLINE void cli_set_line_read(const PatternsCtx *args)
 {
     const char *from = args->line;
     const char *to = args->line + args->size;
-    while ((from < to) && EMBED_CALL(cli_is_space, PatternsCtx, .character_character = from[0]))
-    {
-        from += 1;
-    }
-    while ((to > from) && EMBED_CALL(cli_is_space, PatternsCtx, .character_character = to[-1]))
-    {
-        to -= 1;
-    }
+    // the line's white space at either end left off
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
     if ((from == to) || (from[0] == '#'))
     {
         return;

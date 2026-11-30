@@ -36,11 +36,9 @@ static void deflate_runs(DeflateTrees *trees)
     while (at < total)
     {
         const unsigned int value = joined[at];
-        unsigned int run = 1u;
-        while (((at + run) < total) && (joined[at + run] == value))
-        {
-            run += 1u;
-        }
+        // the run of one length, at most the codes that joined holds, which an unsigned int counts
+        const unsigned int run = (unsigned int)EMBED_CALL(memor.run, MemoriaCfg, .src = joined + at,
+                                                          .bytes = total - at, .val = (embed_u8)value);
         unsigned int rest = run;
         if (value == 0u)
         {

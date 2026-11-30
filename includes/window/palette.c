@@ -538,11 +538,8 @@ GuiColor gui_palette_token(const GuiPaletteLengthCfg *args)
                 return args->palette->token[at].color;
             }
         }
-        unsigned long long dot = length;
-        while ((dot != 0ULL) && (args->name_read[dot - 1ULL] != '.'))
-        {
-            dot -= 1ULL;
-        }
+        const unsigned long long dot = length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg,
+                                                           .src = args->name_read, .cap = length, .other = ".");
         length = (dot != 0ULL) ? (dot - 1ULL) : 0ULL;
     }
     return args->palette->editor_text;

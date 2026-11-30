@@ -185,11 +185,10 @@ EMBED_INLINE int latex_allocs_unicode(const LatexTextCtx *args)
                 continue;
             }
             unsigned long long rest = at + word_size;
-            unsigned long long from = rest;
-            while ((from < cut) && EMBED_CALL(cli_latex_internal.tex_white, CliLatexCtx, .character = args->line[from]))
-            {
-                from += 1ULL;
-            }
+            const unsigned long long from =
+                rest + cellul.span(&(CatenaFinitaCfg){.src = args->line + rest,
+                                                      .cap = (cut > rest) ? (cut - rest) : 0ULL,
+                                                      .other = CLI_TEXT_WHITE});
             if ((from < cut) && (args->line[from] == '['))
             {
                 const char *const closed =
@@ -197,10 +196,8 @@ EMBED_INLINE int latex_allocs_unicode(const LatexTextCtx *args)
                 // the options never closed leave nothing after them
                 rest = (closed != NULL) ? (unsigned long long)(closed - args->line) + 1ULL : cut;
             }
-            while ((rest < cut) && EMBED_CALL(cli_latex_internal.tex_white, CliLatexCtx, .character = args->line[rest]))
-            {
-                rest += 1ULL;
-            }
+            rest += cellul.span(&(CatenaFinitaCfg){
+                .src = args->line + rest, .cap = (cut > rest) ? (cut - rest) : 0ULL, .other = CLI_TEXT_WHITE});
             const char *const closed =
                 ((rest < cut) && (args->line[rest] == '{'))
                     ? memor.chr(&(MemoriaCfg){.src = args->line + rest, .val = '}', .bytes = cut - rest})
@@ -218,16 +215,12 @@ EMBED_INLINE int latex_allocs_unicode(const LatexTextCtx *args)
                 unsigned long long stop = name;
                 stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->line,
                                   .at = stop, .size = end, .set = ",");
-                unsigned long long first = name;
-                unsigned long long last = stop;
-                while ((first < last) &&
-                       EMBED_CALL(cli_latex_internal.tex_white, CliLatexCtx, .character = args->line[first]))
-                {
-                    first += 1ULL;
-                }
-                // the bytes that cli_tex_white holds
-                last -= cellul.span_last(
-                    &(CatenaFinitaCfg){.src = args->line + first, .cap = last - first, .other = " \t\n\r\f\v"});
+                const unsigned long long first =
+                    name + cellul.span(&(CatenaFinitaCfg){
+                               .src = args->line + name, .cap = stop - name, .other = CLI_TEXT_WHITE});
+                const unsigned long long last =
+                    stop - cellul.span_last(&(CatenaFinitaCfg){
+                               .src = args->line + first, .cap = stop - first, .other = CLI_TEXT_WHITE});
                 if (((last - first == 8ULL) &&
                      (memor.cmp(&(MemoriaCfg){.src = args->line + first, .other = "fontspec", .bytes = 8u}) == 0)) ||
                     ((last - first == 12ULL) &&
@@ -252,16 +245,11 @@ const char *cli_latex_engine_get(const CliLatexCfg *args)
     while (EMBED_CALL(cli_latex_text_internal.tex_line, CliLatexTextCtx, .text = args->text, .length = args->length,
                       .at = &at, .start = &start, .size_pointer = &size))
     {
-        while ((size > 0ULL) && EMBED_CALL(cli_latex_internal.tex_white, CliLatexCtx, .character = args->text[start]))
-        {
-            start += 1ULL;
-            size -= 1ULL;
-        }
-        while ((size > 0ULL) &&
-               EMBED_CALL(cli_latex_internal.tex_white, CliLatexCtx, .character = args->text[start + size - 1ULL]))
-        {
-            size -= 1ULL;
-        }
+        const unsigned long long leading =
+            cellul.span(&(CatenaFinitaCfg){.src = args->text + start, .cap = size, .other = CLI_TEXT_WHITE});
+        start += leading;
+        size -= leading;
+        size -= cellul.span_last(&(CatenaFinitaCfg){.src = args->text + start, .cap = size, .other = CLI_TEXT_WHITE});
         if (size == 0ULL)
         {
             continue;

@@ -51,12 +51,8 @@ typedef struct
     unsigned int count;
     CliSqlStatement *statement;
 } SqlCtx;
-// whether a byte is one of the spaces ASCII names: space, tab, line feed, form feed and carriage return
-EMBED_INLINE int cli_space(const SqlCtx *args)
-{
-    return (args->byte == ' ') || (args->byte == '\t') || (args->byte == '\n') || (args->byte == 0x0cu) ||
-           (args->byte == '\r');
-}
+// the spaces ASCII names that SQL passes over: space, tab, line feed, form feed and carriage return
+#define SQL_SPACES " \t\n\f\r"
 
 // what a leaf is to the reader, by its bits: a quoted name, a string, a number, a bare word, or any other mark.
 // CLI_SQL_UNREAD for a mark of no bytes, a blank or a comment
@@ -276,17 +272,13 @@ int cli_sql_statement_at(const CliSqlTextCfg *args)
     const char *from = args->text + finding.before.end;
     const char *const to = args->text + ((at < args->length) ? at : args->length);
     from += ((from < to) && (from[0] == ';')) ? 1 : 0;
-    for (const char *character = from; character < to; character += 1)
+    // the place lies at or past the statement's end
+    const size_t between = (from < to) ? (size_t)(to - from) : 0u;
+    if (memor.chr(&(MemoriaCfg){.src = from, .bytes = between, .val = '\n'}) != NULL)
     {
-        if (character[0] == '\n')
-        {
-            return 0;
-        }
+        return 0;
     }
-    while ((from < to) && EMBED_CALL(cli_space, SqlCtx, .byte = (unsigned char)from[0]))
-    {
-        from += 1;
-    }
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = between, .other = SQL_SPACES});
     if ((from == to) || ((to - from) >= 2 && (from[0] == '-') && (from[1] == '-')) || (from[0] == '#'))
     {
         *span = finding.before;

@@ -228,11 +228,11 @@ static unsigned int inflate_little_32(const unsigned char *bytes)
 static unsigned long long inflate_skip_string(const unsigned char *bytes, unsigned long long cursor,
                                               unsigned long long available)
 {
-    while ((cursor < available) && (bytes[cursor] != 0u))
-    {
-        cursor += 1ULL;
-    }
-    return (cursor < available) ? (cursor + 1ULL) : 0ULL;
+    // the string's terminator, past which the next field starts; 0 where the bytes hold none
+    const unsigned char *const ended =
+        (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + cursor,
+                                          .bytes = (cursor < available) ? (available - cursor) : 0ULL, .val = 0u);
+    return (ended != NULL) ? ((unsigned long long)(ended - bytes) + 1ULL) : 0ULL;
 }
 
 static long long inflate_error(const EngineBytesRequest *request, unsigned long long touched)

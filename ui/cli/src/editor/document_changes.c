@@ -87,10 +87,9 @@ static void changes_passed(const CliEachHunkCfg *args)
         const unsigned long long first = (from > pass->marks_from) ? from : pass->marks_from;
         const unsigned long long last = (to < end) ? to : end;
         const unsigned char mark = (unsigned char)EMBED_CALL(changes_mark, ChangesCtx, .change = &change);
-        for (unsigned long long line = first; line < last; line += 1ULL)
-        {
-            pass->marks[line - pass->marks_from] = mark;
-        }
+        memor.set(&(MemoriaCfg){.dst = pass->marks + (first - pass->marks_from),
+                                .val = mark,
+                                .bytes = (last > first) ? (last - first) : 0ULL});
     }
     pass->has_last = 1;
     pass->last = change;

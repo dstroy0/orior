@@ -73,11 +73,6 @@ const char *cli_notebook_comment(const CliNotebookCtx *args)
     return (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "m", .cap = CLI_POOL_BYTES})) ? "%" : "#";
 }
 
-EMBED_INLINE int cli_is_space(const NotebookCtx *args)
-{
-    return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r'));
-}
-
 // the line of `text` that starts at `at` before `end`: where it ends, its `\r` before `\n` left off, into `stop`;
 // where the next starts
 const char *cli_notebook_line(const CliNotebookAtCtx *args)
@@ -93,11 +88,10 @@ const char *cli_notebook_line(const CliNotebookAtCtx *args)
 // whether the line from `from` to `to`, its spaces before it left off, starts with `mark`: where after it, else NULL
 EMBED_INLINE const char *cli_on_mark(const NotebookCtx *args)
 {
-    const char *from = args->from;
-    while ((from < args->to) && EMBED_CALL(cli_is_space, NotebookCtx, .character = from[0]))
-    {
-        from += 1;
-    }
+    // the line's place lies at or before its end
+    const char *const from =
+        args->from + cellul.span(&(CatenaFinitaCfg){
+                         .src = args->from, .cap = (size_t)(args->to - args->from), .other = CLI_TEXT_WHITE});
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->mark, .cap = CLI_POOL_BYTES});
     return (((unsigned long long)(args->to - from) >= length) &&
             (memor.cmp(&(MemoriaCfg){.src = from, .other = args->mark, .bytes = length}) == 0))
@@ -341,14 +335,9 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
     const char *end = args->end;
     unsigned int *type = args->type_pointer;
     unsigned int *title = args->title_pointer;
-    while ((rest < end) && EMBED_CALL(cli_is_space, NotebookCtx, .character = rest[0]))
-    {
-        rest += 1;
-    }
-    while ((end > rest) && EMBED_CALL(cli_is_space, NotebookCtx, .character = end[-1]))
-    {
-        end -= 1;
-    }
+    // the rest lies at or before its end
+    rest += cellul.span(&(CatenaFinitaCfg){.src = rest, .cap = (size_t)(end - rest), .other = CLI_TEXT_WHITE});
+    end -= cellul.span_last(&(CatenaFinitaCfg){.src = rest, .cap = (size_t)(end - rest), .other = CLI_TEXT_WHITE});
     const char *word_text = NULL;
     const char *after = end;
     const char *found = NULL;
@@ -391,14 +380,12 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
                .length = (unsigned long long)(((found != NULL) ? found : end) - rest));
     EMBED_CALL(cli_piece, NotebookCtx, .json = json, .text = after, .length = (unsigned long long)(end - after));
     // the call trims the title where it makes it, before it puts anything else after it
-    unsigned long long from = start;
-    unsigned long long to = json->used;
-    while ((from < to) && EMBED_CALL(cli_is_space, NotebookCtx, .character = json->text[from]))
-    {
-        from += 1ULL;
-    }
-    // the bytes that cli_is_space holds
-    to -= cellul.span_last(&(CatenaFinitaCfg){.src = json->text + from, .cap = to - from, .other = " \t\n\v\f\r"});
+    const unsigned long long from =
+        start +
+        cellul.span(&(CatenaFinitaCfg){.src = json->text + start, .cap = json->used - start, .other = CLI_TEXT_WHITE});
+    const unsigned long long to =
+        json->used - cellul.span_last(&(CatenaFinitaCfg){
+                         .src = json->text + from, .cap = json->used - from, .other = CLI_TEXT_WHITE});
     json->used = to;
     *title = EMBED_CALL(cli_pieces_init, NotebookCtx, .json = json, .start = from);
 }
@@ -447,11 +434,9 @@ EMBED_INLINE unsigned int cli_script_read(const NotebookCtx *args)
         }
         else if (type != CLI_JSON_NONE)
         {
-            const char *from = at;
-            while ((from < stop) && EMBED_CALL(cli_is_space, NotebookCtx, .character = from[0]))
-            {
-                from += 1;
-            }
+            // the line's place lies at or before its stop
+            const char *const from =
+                at + cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(stop - at), .other = CLI_TEXT_WHITE});
             body_end = (from < stop) ? next : body_end;
         }
         at = next;

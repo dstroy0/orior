@@ -740,12 +740,7 @@ EMBED_INLINE char *requests_body_positioned(const RequestsPaneCtx *args)
     int is_json =
         (type != NULL) &&
         (cellul.find(&(CatenaFinitaCfg){.src = type, .cap = type_length, .other = "json", .other_cap = 4ULL}) != NULL);
-    unsigned long long first = 0ULL;
-    while ((first < length) &&
-           ((body[first] == ' ') || (body[first] == '\t') || (body[first] == '\r') || (body[first] == '\n')))
-    {
-        first += 1ULL;
-    }
+    const unsigned long long first = cellul.span(&(CatenaFinitaCfg){.src = body, .cap = length, .other = " \t\r\n"});
     is_json = is_json || ((first < length) && ((body[first] == '{') || (body[first] == '[')));
     s_requests.body_text = body;
     s_requests.body_length = length;

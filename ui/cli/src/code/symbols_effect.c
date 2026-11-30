@@ -773,9 +773,9 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
     }
     const unsigned int view_from = args->starting ? effect->view_from : 0u;
     const unsigned int view_to = args->starting ? ((effect->view_to < lines) ? effect->view_to : lines) : 0u;
-    for (unsigned int line = view_from; leaved && (line < view_to); line += 1u)
+    if (leaved && (view_from < view_to))
     {
-        taken[line] = 1u;
+        memor.set(&(MemoriaCfg){.dst = taken + view_from, .val = 1u, .bytes = view_to - view_from});
     }
     hit = (CliEffectSiftHit){&sifted, 0ULL, 0, args->starting ? args->upto : lines, view_from, view_to, NULL, 0ULL};
     for (unsigned int name = 0u; leaved && (name < effect->sift_names); name += 1u)
@@ -805,10 +805,7 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
         }
         const unsigned int end = EMBED_CALL(effect_sift_statement_end, EffectSiftCtx, .effect = effect,
                                             .path = args->path, .sifted = &sifted, .line = line);
-        for (unsigned int each = line; each <= end; each += 1u)
-        {
-            taken[each] = 1u;
-        }
+        memor.set(&(MemoriaCfg){.dst = taken + line, .val = 1u, .bytes = (end >= line) ? ((end - line) + 1u) : 0u});
         reached = end + 1u;
     }
     sifted.declares = NULL;
@@ -835,10 +832,9 @@ EMBED_INLINE void effect_sift_view_names(const EffectSiftCtx *args)
         return;
     }
     const unsigned int to = (effect->view_to < sifted.lines) ? effect->view_to : sifted.lines;
-    for (unsigned int line = effect->view_from; line < to; line += 1u)
-    {
-        sifted.taken[line] = 1u;
-    }
+    memor.set(&(MemoriaCfg){.dst = sifted.taken + effect->view_from,
+                            .val = 1u,
+                            .bytes = (to > effect->view_from) ? (to - effect->view_from) : 0u});
     unsigned char *const declares = sifted.declares;
     sifted.declares = NULL;
     CliLeafRead read;

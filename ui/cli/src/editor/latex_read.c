@@ -30,14 +30,11 @@ typedef struct
 static void latex_slash(const LatexReadCtx *args)
 {
     const char *text = args->text;
-    unsigned long long start = 0ULL;
-    unsigned long long end = args->length;
-    while ((start < end) && EMBED_CALL(cli_latex_internal.tex_white, CliLatexCtx, .character = text[start]))
-    {
-        start += 1ULL;
-    }
-    // the bytes that cli_tex_white holds
-    end -= cellul.span_last(&(CatenaFinitaCfg){.src = text + start, .cap = end - start, .other = " \t\n\r\f\v"});
+    const unsigned long long start =
+        cellul.span(&(CatenaFinitaCfg){.src = text, .cap = args->length, .other = CLI_TEXT_WHITE});
+    const unsigned long long end =
+        args->length -
+        cellul.span_last(&(CatenaFinitaCfg){.src = text + start, .cap = args->length - start, .other = CLI_TEXT_WHITE});
     VerbaLinea line = {args->out_capacity, CLI_PATH_MAX_LEN, 0ULL};
     unsigned long long at = start;
     while (at < end)

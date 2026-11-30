@@ -536,11 +536,12 @@ EMBED_INLINE void vim_played(const CliVimCtx *args)
     {
         const int keyed = text[at] == CLI_VIM_KEY_OPEN;
         const unsigned long long start = keyed ? at + 1ULL : at;
-        unsigned long long end = start;
-        while ((end < args->length) && (text[end] != (keyed ? CLI_VIM_KEY_CLOSE : CLI_VIM_KEY_OPEN)))
-        {
-            end += 1ULL;
-        }
+        // the mark that closes a key, or opens the next one, else the end of the text
+        const char *const ended =
+            (const char *)memor.chr(&(MemoriaCfg){.src = text + start,
+                                                  .bytes = (args->length > start) ? (args->length - start) : 0ULL,
+                                                  .val = (embed_u8)(keyed ? CLI_VIM_KEY_CLOSE : CLI_VIM_KEY_OPEN)});
+        const unsigned long long end = (ended != NULL) ? (unsigned long long)(ended - text) : args->length;
         char name[CLI_NAME_MAX_LEN];
         VerbaLinea named = {name, sizeof(name), 0ULL};
         mmgr_line_put_n(&named, keyed ? text + start : "", keyed ? end - start : 0ULL);

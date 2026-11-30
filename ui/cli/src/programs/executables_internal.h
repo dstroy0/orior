@@ -130,9 +130,8 @@ int cli_executables_vsenv(void);
 unsigned int cli_executables_dotnet_installed(const CliExecutablesSystemPositionsCtx *args);
 const char *cli_executables_unstarted(const CliExecutablesRootCfg *args);
 
-// whether a character is ASCII's whitespace; `*length` bytes from `*text` trimmed of whitespace at either end; and
-// `length` bytes of `text` into `out`, sized for `capacity` (executables_scan.c)
-int cli_scan_white(const CliExecutablesCtx *args);
+// `*length` bytes from `*text` trimmed of whitespace at either end; and `length` bytes of `text` into `out`, sized for
+// `capacity` (executables_scan.c)
 void cli_scan_trim(const CliExecutablesTextLengthCtx *args);
 void cli_scan_copy(const CliExecutablesLengthTextCtx *args);
 
@@ -542,15 +541,6 @@ typedef struct
 EMBED_TABLE_LAYOUT(CliExecutablesNameNamesNs, names_append);
 EMBED_TABLE_STORAGE CliExecutablesNameNamesNs cli_executables_name_names_internal EMBED_UNUSED = {
     .names_append = cli_names_append,
-};
-
-typedef struct
-{
-    int (*scan_white)(const CliExecutablesCtx *args);
-} CliExecutablesNsTable;
-EMBED_TABLE_LAYOUT(CliExecutablesNsTable, scan_white);
-EMBED_TABLE_STORAGE CliExecutablesNsTable cli_executables_internal EMBED_UNUSED = {
-    .scan_white = cli_scan_white,
 };
 
 typedef struct

@@ -1351,19 +1351,17 @@ EMBED_INLINE void xterm_command(const XtermCtx *args)
     // the path starts past the host where the place is a file URL, else at the place's start
     static const char s_file_scheme[] = "file://";
     unsigned int from = 2u;
-    unsigned int matched = 0u;
-    while ((matched < (sizeof(s_file_scheme) - 1u)) && ((from + matched) < size) &&
-           (body[from + matched] == (unsigned char)s_file_scheme[matched]))
+    // Explicit cast narrows the scheme's length, seven bytes, to the width the body's places take
+    const unsigned int scheme = (unsigned int)(sizeof(s_file_scheme) - 1u);
+    if (((from + scheme) <= size) &&
+        (memor.cmp(&(MemoriaCfg){.src = body + from, .other = s_file_scheme, .bytes = scheme}) == 0))
     {
-        matched += 1u;
-    }
-    if (matched == (sizeof(s_file_scheme) - 1u))
-    {
-        from += matched;
-        while ((from < size) && (body[from] != (unsigned char)'/'))
-        {
-            from += 1u;
-        }
+        // the path starts at the first slash past the host, else at the end
+        from += scheme;
+        const unsigned char *const slash =
+            (const unsigned char *)memor.chr(&(MemoriaCfg){.src = body + from, .bytes = size - from, .val = '/'});
+        // the slash lies in the body, whose bytes an unsigned int counts
+        from = (slash != NULL) ? (unsigned int)(slash - body) : size;
     }
     VerbaLinea folder = {xterm->folder, xterm->folder_size, 0ULL};
     for (unsigned int at = from; at < size; at += 1u)

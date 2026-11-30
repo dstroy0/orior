@@ -37,11 +37,6 @@ unsigned int cli_calls_alloc(const CliExecutablesCodeCommandCtx *args)
                             : 0u;
 }
 
-int cli_scan_white(const CliExecutablesCtx *args)
-{
-    return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r'));
-}
-
 typedef struct
 {
     char character;
@@ -66,17 +61,12 @@ void cli_scan_trim(const CliExecutablesTextLengthCtx *args)
 {
     const char **text = args->text_pointer;
     unsigned long long *length = args->length_pointer;
-    while ((*length > 0ULL) &&
-           EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = (*text)[0]))
-    {
-        *text += 1;
-        *length -= 1ULL;
-    }
-    while ((*length > 0ULL) &&
-           EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = (*text)[*length - 1ULL]))
-    {
-        *length -= 1ULL;
-    }
+    // ASCII's white space at either end left off
+    const unsigned long long leading =
+        cellul.span(&(CatenaFinitaCfg){.src = *text, .cap = *length, .other = CLI_TEXT_WHITE});
+    *text += leading;
+    *length -= leading;
+    *length -= cellul.span_last(&(CatenaFinitaCfg){.src = *text, .cap = *length, .other = CLI_TEXT_WHITE});
 }
 
 void cli_scan_copy(const CliExecutablesLengthTextCtx *args)
@@ -209,16 +199,10 @@ EMBED_INLINE int cli_cmake_word(const ExecutablesScanCtx *args)
     unsigned int word_text = 0u;
     while (at < end)
     {
-        while ((at < end) && EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = at[0]))
-        {
-            at += 1;
-        }
-        const char *stop = at;
-        while ((stop < end) &&
-               !EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = stop[0]))
-        {
-            stop += 1;
-        }
+        // the white space before the word, then the word
+        at += cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = CLI_TEXT_WHITE});
+        const char *const stop =
+            at + cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = CLI_TEXT_WHITE});
         if (stop == at)
         {
             return 0;

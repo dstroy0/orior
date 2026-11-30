@@ -61,10 +61,9 @@ unsigned int cli_json_tokens_count(const CliJsonTreeTextCfg *args)
         }
         else if (EMBED_CALL(json_word_character, JsonTakenCtx, .character = character))
         {
-            while ((at < args->size) && EMBED_CALL(json_word_character, JsonTakenCtx, .character = args->text[at]))
-            {
-                at += 1ULL;
-            }
+            // the bytes that json_word_character holds, letters and digits as classes and the rest as a set
+            at = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->text, .at = at,
+                            .size = args->size, .classes = CLI_TEXT_CHARACTERS | CLI_TEXT_DIGITS, .set = ".+-");
             count += 1u;
         }
         else

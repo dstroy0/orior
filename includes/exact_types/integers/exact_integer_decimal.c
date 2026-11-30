@@ -1,6 +1,5 @@
 
 // exact_integer_decimal.c: small scaling and decimal reading
-#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "exact_integer_internal.h"
@@ -125,28 +124,28 @@ OriorExactStatus orior_exact_scale_by_ten(OriorExactInteger *value, embed_u32 po
 }
 
 /**
- * @brief Whether a byte is one of the four whitespace characters that can pad decimal text.
+ * @brief The four whitespace characters that can pad decimal text: a space, a tab, a carriage return and a line feed.
  *
- * @param[in] one The byte.
- * @return        1 for a space, tab, carriage return or line feed, 0 otherwise.
  * @note ASCII only, matching representation.exact. A locale dependent isspace would let the two
  *       arms accept different text on different machines.
  */
-static int decimal_is_space(char one)
-{
-    return ((one == ' ') || (one == '\t') || (one == '\r') || (one == '\n')) ? 1 : 0;
-}
+#define DECIMAL_SPACES " \t\r\n"
+
+/** @brief The ASCII decimal digits, '0' through '9'. */
+#define DECIMAL_DIGITS "0123456789"
 
 /**
- * @brief Whether a byte is an ASCII decimal digit.
+ * @brief The place past the bytes from at that the set holds, within length.
  *
- * @param[in] one The byte.
- * @return        1 for '0' through '9', 0 otherwise.
+ * @param[in] text   Decimal text [BORROWS].
+ * @param[in] at     Where the run starts, at or below length.
+ * @param[in] length How many bytes of text.
+ * @param[in] set    The bytes of the run [BORROWS].
+ * @return           The first place from at whose byte the set does not hold, or length.
  */
-static int decimal_is_digit(char one)
+static size_t decimal_run(const char *text, size_t at, size_t length, const char *set)
 {
-    // Explicit cast reads the byte as its code point
-    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)one) ? 1 : 0;
+    return at + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = length - at, .other = set);
 }
 
 /**
@@ -162,11 +161,7 @@ static int decimal_is_digit(char one)
  */
 static OriorExactStatus decimal_layout(const char *text, size_t length, DecimalLayout *layout)
 {
-    size_t at = 0u;
-    while ((at < length) && (decimal_is_space(text[at]) != 0))
-    {
-        at++;
-    }
+    size_t at = decimal_run(text, 0u, length, DECIMAL_SPACES);
 
     layout->sign = 1;
     if ((at < length) && ((text[at] == '+') || (text[at] == '-')))
@@ -176,10 +171,7 @@ static OriorExactStatus decimal_layout(const char *text, size_t length, DecimalL
     }
 
     layout->integer_from = at;
-    while ((at < length) && (decimal_is_digit(text[at]) != 0))
-    {
-        at++;
-    }
+    at = decimal_run(text, at, length, DECIMAL_DIGITS);
     layout->integer_to = at;
 
     layout->fraction_from = at;
@@ -188,10 +180,7 @@ static OriorExactStatus decimal_layout(const char *text, size_t length, DecimalL
     {
         at++;
         layout->fraction_from = at;
-        while ((at < length) && (decimal_is_digit(text[at]) != 0))
-        {
-            at++;
-        }
+        at = decimal_run(text, at, length, DECIMAL_DIGITS);
         layout->fraction_to = at;
     }
 
@@ -207,10 +196,7 @@ static OriorExactStatus decimal_layout(const char *text, size_t length, DecimalL
     {
         at++;
         layout->uncertainty_from = at;
-        while ((at < length) && (decimal_is_digit(text[at]) != 0))
-        {
-            at++;
-        }
+        at = decimal_run(text, at, length, DECIMAL_DIGITS);
         layout->uncertainty_to = at;
         if ((layout->uncertainty_to == layout->uncertainty_from) || (at >= length) || (text[at] != ')'))
         {
@@ -220,10 +206,7 @@ static OriorExactStatus decimal_layout(const char *text, size_t length, DecimalL
         layout->carried = 1;
     }
 
-    while ((at < length) && (decimal_is_space(text[at]) != 0))
-    {
-        at++;
-    }
+    at = decimal_run(text, at, length, DECIMAL_SPACES);
     return (at == length) ? ORIOR_EXACT_OK : ORIOR_EXACT_NOT_DECIMAL;
 }
 

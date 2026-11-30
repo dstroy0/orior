@@ -4,6 +4,7 @@
 // rasterizer (coverage.h) as the glyph's mask
 #include "../arith/arith.h"
 #include "font.h"
+#include "memoria_operor/memoria_operor.h"
 
 #include "../coverage/coverage.h"
 
@@ -148,13 +149,11 @@ EMBED_INLINE unsigned long long outline_flags_read(const FontOutlineCtx *args)
         }
         const unsigned int repeats = (cursor < font->size) ? font->data[cursor] : 0u;
         cursor += 1ULL;
-        unsigned int each = 0u;
-        while ((each < repeats) && (flag_count < args->points))
-        {
-            args->flags[flag_count] = flag;
-            flag_count += 1u;
-            each += 1u;
-        }
+        // the flag repeated, as many times as the outline has points left for
+        const unsigned int room = args->points - flag_count;
+        const unsigned int each = (repeats < room) ? repeats : room;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->flags + flag_count, .val = flag, .bytes = each);
+        flag_count += each;
     }
     return cursor;
 }

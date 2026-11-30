@@ -13,22 +13,19 @@ static const unsigned char *s_zip_sorting;
 static void zip_folder_of(const unsigned char *name, unsigned long long length, unsigned long long *start,
                           unsigned long long *span)
 {
-    unsigned long long last = length;
-    while ((last > 0ULL) && (name[last - 1ULL] != '/'))
-    {
-        last -= 1ULL;
-    }
+    // Explicit casts read the name's bytes as its text, and its length as a count in memory
+    const unsigned long long last = length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg,
+                                                        .src = (const char *)name, .cap = (size_t)length, .other = "/");
     if (last == 0ULL)
     {
         *start = 0ULL;
         *span = 0ULL;
         return;
     }
-    unsigned long long before = last - 1ULL;
-    while ((before > 0ULL) && (name[before - 1ULL] != '/'))
-    {
-        before -= 1ULL;
-    }
+    // Explicit casts read the name's bytes as its text, and its length as a count in memory
+    const unsigned long long before =
+        (last - 1ULL) - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = (const char *)name,
+                                   .cap = (size_t)(last - 1ULL), .other = "/");
     *start = before;
     *span = (last - 1ULL) - before;
 }

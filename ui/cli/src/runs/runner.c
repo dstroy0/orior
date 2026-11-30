@@ -3,6 +3,7 @@
 // runner.c: the programs that a job's steps run, and a step's command made from its arguments and the given values.
 // Also the line that the window shows for it, and whether values suit a job
 #include "runner.h"
+#include "../text/text.h"
 #include "../toolchains/toolchains.h"
 
 void cli_command_begin(const CliRunnerCfg *args)
@@ -376,16 +377,13 @@ EMBED_INLINE int cli_runner_text_words(const RunnerCtx *args)
     {
         return 0;
     }
-    const char *from = text;
-    char *to = text + cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
-    while ((from < to) && EMBED_CALL(cli_space, RunnerCtx, .character = from[0]))
-    {
-        from += 1;
-    }
-    while ((to > from) && EMBED_CALL(cli_space, RunnerCtx, .character = to[-1]))
-    {
-        to -= 1;
-    }
+    // the path's white space at either end left off, the bytes that cli_space holds
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+    const char *const from =
+        text + cellul.span(&(CatenaFinitaCfg){.src = text, .cap = length, .other = CLI_TEXT_WHITE});
+    char *const to = text + length -
+                     cellul.span_last(&(CatenaFinitaCfg){
+                         .src = from, .cap = length - (size_t)(from - text), .other = CLI_TEXT_WHITE});
     to[0] = '\0';
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = from))
     {

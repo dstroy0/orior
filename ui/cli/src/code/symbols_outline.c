@@ -135,11 +135,8 @@ EMBED_INLINE void outline_depths_read(const OutlineCtx *args)
     while ((row < outline->count) && (at <= args->length))
     {
         // the indent of the line that starts at `at`: its spaces and tabs
-        unsigned long long indent = 0ULL;
-        while ((at + indent < args->length) && ((args->text[at + indent] == ' ') || (args->text[at + indent] == '\t')))
-        {
-            indent += 1ULL;
-        }
+        const unsigned long long indent = cellul.span(&(CatenaFinitaCfg){
+            .src = args->text + at, .cap = (args->length > at) ? (args->length - at) : 0ULL, .other = " \t"});
         while ((row < outline->count) && (outline->row[row].line <= line))
         {
             // an indent is far shorter than an unsigned int counts

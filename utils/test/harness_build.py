@@ -688,7 +688,8 @@ BYTE_LOOP_MATCHERS = [
     'ignoringParenImpCasts(declRefExpr(to(varDecl().bind("v"))))), hasRHS(ignoringParenImpCasts(integerLiteral(equals(1))))))',
     'let named expr(anyOf(ignoringParenImpCasts(declRefExpr(to(varDecl(equalsBoundNode("v"))))), hasDescendant(declRefExpr('
     'to(varDecl(equalsBoundNode("v")))))))',
-    'let access expr(anyOf(arraySubscriptExpr(hasBase(hasType(pointsTo(isAnyCharacter()))), hasIndex(named)), unaryOperator('
+    'let access expr(anyOf(arraySubscriptExpr(hasBase(hasType(pointsTo(isAnyCharacter()))), hasIndex(named)), '
+    'arraySubscriptExpr(hasBase(allOf(hasType(pointsTo(isAnyCharacter())), named))), unaryOperator('
     'hasOperatorName("*"), hasUnaryOperand(allOf(hasType(pointsTo(isAnyCharacter())), named)))))',
     "let reads anyOf(access, hasDescendant(access))",
     "match stmt(isExpansionInMainFile(), anyOf(forStmt(hasIncrement(step), anyOf(hasCondition(reads), hasBody(reads))), "

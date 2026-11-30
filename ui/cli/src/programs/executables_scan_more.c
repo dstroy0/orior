@@ -51,19 +51,14 @@ int cli_go_package(const CliExecutablesTextOutCtx *args)
         {
             return 0;
         }
-        const char *word_text = from + 8;
         const char *const end = from + length;
-        while ((word_text < end) &&
-               EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = word_text[0]))
-        {
-            word_text += 1;
-        }
-        const char *word_past = word_text;
-        while ((word_past < end) &&
-               !EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = word_past[0]))
-        {
-            word_past += 1;
-        }
+        // the white space after `package `, then the word
+        const char *const word_text = from + 8 +
+                                      cellul.span(&(CatenaFinitaCfg){
+                                          .src = from + 8, .cap = (size_t)(end - (from + 8)), .other = CLI_TEXT_WHITE});
+        const char *const word_past =
+            word_text + cellul.span_not(&(CatenaFinitaCfg){
+                            .src = word_text, .cap = (size_t)(end - word_text), .other = CLI_TEXT_WHITE});
         EMBED_CALL(cli_executables_length_text_internal.scan_copy, CliExecutablesLengthTextCtx, .text = word_text,
                    .length = (unsigned long long)(word_past - word_text), .out = args->out,
                    .capacity = CLI_NAME_MAX_LEN);
@@ -212,32 +207,27 @@ int cli_keyword(const CliExecutablesLengthCtx *args)
         {
             continue;
         }
-        unsigned long long rest = from;
-        while ((rest < args->length) &&
-               EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = args->call[rest]))
-        {
-            rest += 1ULL;
-        }
+        unsigned long long rest =
+            from + cellul.span(&(CatenaFinitaCfg){.src = args->call + from,
+                                                  .cap = (args->length > from) ? (args->length - from) : 0ULL,
+                                                  .other = CLI_TEXT_WHITE});
         if ((rest >= args->length) || (args->call[rest] != '='))
         {
             continue;
         }
         rest += 1ULL;
-        while ((rest < args->length) &&
-               EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = args->call[rest]))
-        {
-            rest += 1ULL;
-        }
+        rest += cellul.span(&(CatenaFinitaCfg){.src = args->call + rest,
+                                               .cap = (args->length > rest) ? (args->length - rest) : 0ULL,
+                                               .other = CLI_TEXT_WHITE});
         if ((rest >= args->length) || ((args->call[rest] != '"') && (args->call[rest] != '\'')))
         {
             return 0;
         }
         const char quote = args->call[rest];
-        unsigned long long end = rest + 1ULL;
-        while ((end < args->length) && (args->call[end] != quote))
-        {
-            end += 1ULL;
-        }
+        // the quote that closes the value, else the end of the call
+        const char *const closed = (const char *)memor.chr(&(MemoriaCfg){
+            .src = args->call + rest + 1ULL, .bytes = args->length - rest - 1ULL, .val = (embed_u8)quote});
+        const unsigned long long end = (closed != NULL) ? (unsigned long long)(closed - args->call) : args->length;
         EMBED_CALL(cli_executables_length_text_internal.scan_copy, CliExecutablesLengthTextCtx,
                    .text = args->call + rest + 1ULL, .length = end - rest - 1ULL, .out = args->out,
                    .capacity = CLI_NAME_MAX_LEN);
@@ -282,14 +272,11 @@ void cli_zig_exes(const CliExecutablesNamesCtx *args)
                    .command = "addExecutable", .calls_pointer = &calls);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *call = calls[at].text;
-        unsigned long long length = calls[at].length;
-        while ((length > 0ULL) &&
-               EMBED_CALL(cli_executables_internal.scan_white, CliExecutablesCtx, .character = call[0]))
-        {
-            call += 1;
-            length -= 1ULL;
-        }
+        // the call's white space before it left off
+        const unsigned long long leading =
+            cellul.span(&(CatenaFinitaCfg){.src = calls[at].text, .cap = calls[at].length, .other = CLI_TEXT_WHITE});
+        const char *const call = calls[at].text + leading;
+        const unsigned long long length = calls[at].length - leading;
         char name[CLI_NAME_MAX_LEN];
         name[0] = '\0';
         if ((length > 0ULL) && (call[0] == '"'))

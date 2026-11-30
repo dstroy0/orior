@@ -757,20 +757,16 @@ EMBED_INLINE void inline_positioned(const MarkdownCtx *args)
         }
         if (character == '`')
         {
-            unsigned int ticks = 0u;
-            while ((at + ticks < to) && (text[at + ticks] == '`'))
-            {
-                ticks += 1u;
-            }
+            // the run of ticks is in the text, whose places an unsigned int counts
+            const unsigned int ticks =
+                (unsigned int)memor.run(&(MemoriaCfg){.src = text + at, .bytes = to - at, .val = '`'});
             unsigned int close = at + ticks;
             unsigned int found = MARKDOWN_NONE_AT;
             while ((found == MARKDOWN_NONE_AT) && (close < to))
             {
-                unsigned int run = 0u;
-                while ((close + run < to) && (text[close + run] == '`'))
-                {
-                    run += 1u;
-                }
+                // the run of ticks is in the text, whose places an unsigned int counts
+                const unsigned int run =
+                    (unsigned int)memor.run(&(MemoriaCfg){.src = text + close, .bytes = to - close, .val = '`'});
                 found = (run == ticks) ? close : MARKDOWN_NONE_AT;
                 close += (run != 0u) ? run : 1u;
             }
@@ -906,11 +902,12 @@ EMBED_INLINE unsigned int slice_run(const MarkdownCtx *args)
     {
         return 0u;
     }
-    unsigned int at = first[0][0];
-    while ((at < args->slice->to) && ((unsigned char)args->text[at] == args->character))
-    {
-        at += 1u;
-    }
+    const unsigned int from = first[0][0];
+    // the run of the mark is in the text, whose places an unsigned int counts
+    unsigned int at =
+        from + (unsigned int)memor.run(&(MemoriaCfg){.src = args->text + from,
+                                                     .bytes = (args->slice->to > from) ? (args->slice->to - from) : 0u,
+                                                     .val = (embed_u8)args->character});
     if (args->range_out != NULL)
     {
         args->range_out[0][0] = at;

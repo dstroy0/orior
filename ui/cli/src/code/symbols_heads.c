@@ -387,14 +387,11 @@ EMBED_INLINE void cli_head_label(const SymbolsHeadsCtx *args)
         {
             length = 4u;
         }
-        unsigned int more = 0u;
-        while ((more < length) && (byte < to))
-        {
-            args->head->label[at] = text[byte];
-            at += 1u;
-            byte += 1ULL;
-            more += 1u;
-        }
+        // the character's bytes, as many as remain before `to`: four at most, which an unsigned int counts
+        const unsigned int more = ((to - byte) < length) ? (unsigned int)(to - byte) : length;
+        memor.cpy(&(MemoriaCfg){.dst = args->head->label + at, .src = text + byte, .bytes = more});
+        at += more;
+        byte += more;
         units += (length == 4u) ? 2u : 1u;
     }
     args->head->label[at] = '\0';

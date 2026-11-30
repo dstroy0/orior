@@ -49,18 +49,6 @@ EMBED_INLINE unsigned long long read_line_end(const DisasmVerifyReadCtx *args)
     return end;
 }
 
-// whether `character` is one of a symbol's name as IR and the linker spell one
-EMBED_INLINE int read_by_name(const DisasmVerifyReadCtx *args)
-{
-    // Explicit cast reads the byte as its code point
-    const int lower = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->character});
-    // Explicit cast reads the byte as its code point
-    const int upper = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character});
-    // Explicit cast reads the byte as its code point
-    const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character});
-    return lower || upper || digit || (args->character == '_') || (args->character == '.') || (args->character == '$');
-}
-
 // `length` bytes of `text` copied into `into`, sized for `capacity`: 1, or 0 where they do not fit
 EMBED_INLINE int read_copy(const DisasmVerifyReadCtx *args)
 {
@@ -94,11 +82,11 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
         if (defines && (name < end))
         {
             name += 1ULL;
-            unsigned long long name_end = name;
-            while ((name_end < end) && EMBED_CALL(read_by_name, DisasmVerifyReadCtx, .character = args->ir[name_end]))
-            {
-                name_end += 1ULL;
-            }
+            // the bytes of a symbol's name as IR and the linker write one: letters and digits as classes, and the
+            // rest as a set
+            const unsigned long long name_end =
+                EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->ir, .at = name,
+                           .size = end, .classes = CLI_TEXT_CHARACTERS | CLI_TEXT_DIGITS, .set = "_.$");
             if (name_end > name)
             {
                 // with no names to write, the code counts every function

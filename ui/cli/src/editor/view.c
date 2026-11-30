@@ -4119,10 +4119,8 @@ EMBED_INLINE unsigned long long view_indent_line(const ViewCtx *args)
     }
     else
     {
-        while ((cut < args->width) && (read + cut < end) && (text[read + cut] == ' '))
-        {
-            cut += 1ULL;
-        }
+        const unsigned long long room = ((end - read) < args->width) ? (end - read) : args->width;
+        cut = cellul.span(&(CatenaFinitaCfg){.src = text + read, .cap = room, .other = " "});
     }
     memor.cpy(&(MemoriaCfg){.dst = args->mark + at, .src = text + read + cut, .bytes = end - read - cut});
     at += end - read - cut;

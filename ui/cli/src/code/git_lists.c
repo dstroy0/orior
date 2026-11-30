@@ -83,11 +83,10 @@ EMBED_INLINE void cli_records(const GitListsCtx *args)
     const char *const end = args->out + size;
     while (record < end)
     {
-        const char *stop = record;
-        while ((stop < end) && (stop[0] != '\x1e'))
-        {
-            stop += 1;
-        }
+        // the record's separator, else the end of the output
+        const char *const separator =
+            (const char *)memor.chr(&(MemoriaCfg){.src = record, .bytes = (size_t)(end - record), .val = 0x1eu});
+        const char *const stop = (separator != NULL) ? separator : end;
         const char *const next = stop + 1;
         record += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = record, .at = 0ULL,
                              .size = (unsigned long long)(stop - record), .set = "\n");
@@ -132,10 +131,10 @@ static void cli_elsewhere_each(const CliIdWhenCreatedCfg *args)
     const char *message = args->made;
     for (unsigned int seen = 0u; seen < 2u; seen += 1u)
     {
-        while ((message < (args->made + args->created_length)) && (message[0] != '\x1f'))
-        {
-            message += 1;
-        }
+        // the field's separator, else the end of the output
+        const char *const separator = (const char *)memor.chr(&(MemoriaCfg){
+            .src = message, .bytes = (size_t)((args->made + args->created_length) - message), .val = 0x1fu});
+        message = (separator != NULL) ? separator : (args->made + args->created_length);
         message += (message < (args->made + args->created_length)) ? 1 : 0;
     }
     const char *line_end = message;

@@ -8,6 +8,7 @@
 
 #include "x11_wire.h"
 #include "../posix_kernel.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "memoria_operor/memoria_operor.h"
 #include "x11_case_tables.h"
@@ -134,23 +135,16 @@ EMBED_INLINE unsigned int x11_pad(unsigned long long bytes)
 // the bytes before the 0 of `text`, at max `max`
 static unsigned int x11_length(const char *text, unsigned int max)
 {
-    unsigned int length = 0u;
-    while ((length < max) && (text[length] != '\0'))
-    {
-        length += 1u;
-    }
-    return length;
+    // Explicit cast narrows the length, at most max, to the width that max takes
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = max);
 }
 
 // whether `length` bytes of `text` are the 0-ended `word`
 static int x11_equal(const char *text, unsigned int length, const char *word)
 {
-    unsigned int at = 0u;
-    while ((at < length) && (word[at] != '\0') && (text[at] == word[at]))
-    {
-        at += 1u;
-    }
-    return (at == length) && (word[at] == '\0');
+    // the word is the text where it is as long as the text and no byte of the two differs
+    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = (size_t)length + 1u) == length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = word, .bytes = length) == 0);
 }
 
 // The decimal number of `length` bytes at `text`, below 2^31, into `value`: 1, or 0 where the bytes are not digits
@@ -684,11 +678,9 @@ static int x11_display_path(const char *name, X11Display *display)
         {
             return 0;
         }
-        unsigned int dot = length;
-        while ((dot > 0u) && (display->host[dot - 1u] != '.'))
-        {
-            dot -= 1u;
-        }
+        // the place past the last dot, 0 where none is. Explicit cast narrows the count, at most length
+        const unsigned int dot = length - (unsigned int)EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg,
+                                                                   .src = display->host, .cap = length, .other = ".");
         if ((dot == 0u) || (display->host[dot] < '1') || (display->host[dot] > '9') ||
             !x11_decimal(display->host + dot, length - dot, &display->screen))
         {
@@ -747,11 +739,11 @@ static int x11_display_parsed(X11Display *display)
     {
         return 0;
     }
-    unsigned int dot = colon + 1u;
-    while ((dot < length) && (name[dot] >= '0') && (name[dot] <= '9'))
-    {
-        dot += 1u;
-    }
+    // the digits after the colon. Explicit cast narrows the count, at most length
+    const unsigned int dot =
+        (colon + 1u) + (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = name + colon + 1u,
+                                                .cap = (length > colon + 1u) ? (length - colon - 1u) : 0u,
+                                                .other = "0123456789");
     if (!x11_decimal(name + colon + 1u, dot - colon - 1u, &display->display))
     {
         return 0;

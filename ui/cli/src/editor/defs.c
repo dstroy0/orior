@@ -78,24 +78,17 @@ EMBED_INLINE const char *cli_line(const DefsCtx *args)
     return (next < args->end) ? (next + 1) : next;
 }
 
-EMBED_INLINE int cli_is_space(const DefsCtx *args)
-{
-    return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r'));
-}
-
 // whether a line contains no table: a comment, or blank
 EMBED_INLINE int cli_skip(const DefsCtx *args)
 {
-    const char *from = args->from;
+    const char *const from = args->from;
     if ((from < args->to) && (from[0] == '#'))
     {
         return 1;
     }
-    while ((from < args->to) && EMBED_CALL(cli_is_space, DefsCtx, .character = from[0]))
-    {
-        from += 1;
-    }
-    return from == args->to;
+    // the line lies at or before its end
+    const size_t length = (size_t)(args->to - from);
+    return cellul.span(&(CatenaFinitaCfg){.src = from, .cap = length, .other = CLI_TEXT_WHITE}) == length;
 }
 
 // a line's cells between tabs, from `from` before `to`, into `line`
