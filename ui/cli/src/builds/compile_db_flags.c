@@ -1,20 +1,23 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// compile_db_flags.c: the defines and the include folders and files the tree's compilation database gives, read again
-// each time its file changes. Each entry's `-D` and `/D` words are defines, the entry's file a node of the tree: a
-// define every entry under a folder gives with the same value is given to that folder, the highest such, and an
-// entry's file saves those its folder does not give it; a branch inherits the top's defines, then each folder's down to
-// its own, each passed on in that order so a lower one is in for one it inherits. Each entry's `-iquote`, `-I`,
-// `/I`, `-isystem` and `-idirafter` words are its include folders, a folder named from the entry's own folder made
-// whole, and its `-include` and `/FI` words the files the compiler includes before its first line; a file no entry
-// names takes those of the entry nearest it in the tree
+// compile_db_flags.c: the defines, the include folders and the include files that the tree's compilation database
+// gives. The code reads them again each time its file changes.
+//
+// Each entry's `-D` and `/D` words are defines, and the entry's file is a node of the tree. Where every entry under a
+// folder gives a define with the same value, the code gives it to that folder, the highest such. An entry's file saves
+// the defines that its folder does not give it. A branch inherits the top's defines, then each folder's down to its
+// own. The code passes them on in that order, and thus a lower one stands in for one that it inherits.
+//
+// Each entry's `-iquote`, `-I`, `/I`, `-isystem` and `-idirafter` words are its include folders. The code makes whole
+// each folder that the entry names from its own folder. Its `-include` and `/FI` words are the files that the compiler
+// includes before its first line. A file that no entry names takes those of the entry nearest it in the tree
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "compile_db_internal.h"
 
-// A file or folder read: its path from the tree's top, a place among the texts, its defines, a run among the ids, and
-// for a file its include folders and files, a run among the includes saved
+// A file or folder read: its path from the tree's top, a place among the texts, its defines, and a run among the ids.
+// For a file, also its include folders and files, a run among the saved includes
 typedef struct
 {
     unsigned int path;
@@ -23,9 +26,9 @@ typedef struct
     unsigned int include_first;
     unsigned int includes;
 } CliDefineNode;
-// What a read works with and gives back as it ends: the folders read and the ids of the files' and folders' defines;
-// the folder of the entry being read; what the last word awaits, and of an include, its type; and whether the cells
-// refused it
+// What a read works with, and gives back at its end: the folders read, and the ids of the files' and folders' defines.
+// Also the folder of the entry that the code reads now, what the last word waits for, and of an include, its type. Also
+// whether the cells refused it
 typedef struct
 {
     const char *root;
@@ -41,7 +44,8 @@ typedef struct
     int refused;
 } CliFlagsReadState;
 // the max files, distinct defines, folders, defines of the files and folders together, defines given, and include
-// folders and files read; and the bytes the texts, and the nodes and bytes the database's tree, are taken with
+// folders and files read. Also the bytes that the code takes for the texts, and the nodes and bytes for the database's
+// tree
 #define CLI_FLAGS_FILES 65536u
 #define CLI_FLAGS_DISTINCT 65536u
 #define CLI_FLAGS_FOLDERS 65536u
@@ -119,10 +123,10 @@ typedef struct
     unsigned int type;
 } CliIncludeWord;
 
-// What a read saves, under the lock: the tree and the database file it read with that file's time, the texts, the
+// What a read saves: the tree and the database file that it read, with that file's time, and the texts. Also the
 // distinct defines, those given, the files read with their include runs, and the include folders and files. While a
-// read positions them, each list is a part of a cell of that call, which the pointers name; once positioned they are in
-// the movable cell `cell` at the places `*_at`, the pointers NULL, and a reader reads them out of it
+// read lays them, each list is a part of a cell of that call, which the pointers name. Once laid, they stand in the
+// movable cell `cell` at the places `*_at`, with the pointers NULL, and a reader reads them out of it
 typedef struct
 {
     char root[CLI_PATH_MAX_LEN];
@@ -154,7 +158,7 @@ static CliFlagsSaved s_saved;
 // the max bytes of one saved text a reader reads onto the stack
 #define CLI_FLAGS_TEXT_BYTES 4096u
 
-// the text at `at` among the saved texts, an empty one where no texts are saved
+// the text at `at` among the saved texts, or an empty one where the code saved no texts
 EMBED_INLINE const char *cli_flags_text(const CompileDbFlagsCtx *args)
 {
     return (s_saved.text.out != NULL) ? (s_saved.text.out + args->at) : "";
@@ -206,8 +210,8 @@ EMBED_INLINE unsigned int cli_flags_word(const CompileDbFlagsCtx *args)
     return s_saved.words - 1u;
 }
 
-// the define `id` put after the ids of the run that begins at `first`, located in for a define of the same name the
-// run holds
+// the define `id` put after the ids of the run that begins at `first`. It stands in for a define of the same name that
+// the run holds
 EMBED_INLINE void cli_flags_id_append(const CompileDbFlagsCtx *args)
 {
     const char *const name = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = s_saved.word_text[args->id].name);
@@ -257,8 +261,8 @@ EMBED_INLINE void cli_flags_define(const CompileDbFlagsCtx *args)
     }
 }
 
-// an include folder or file of the entry, `length` bytes, of `type`, made whole from the entry's own folder where it
-// is named from it, its slashes made `/`, put after the entry's others
+// an include folder or file of the entry, `length` bytes, of `type`, put after the entry's others. Where the entry
+// names it from its own folder, the code makes it whole from that folder. The code makes its slashes `/`
 EMBED_INLINE void cli_flags_include(const CompileDbFlagsCtx *args)
 {
     if ((args->length == 0ULL) || (args->length >= CLI_PATH_MAX_LEN))
@@ -317,8 +321,8 @@ static const CliFlagWord s_flags[] = {
     {"/D", 2ULL, CLI_JSON_NONE},
 };
 
-// One word of an entry's command line read: a flag alone awaits what it gives in the word after it, and a flag joined
-// to what it gives, or the word a flag awaited, is a define or an include folder or file of the entry
+// One word of an entry's command line, read. A flag alone waits for what it gives in the word after it. That word,
+// or a flag joined to what it gives, is a define or an include folder or file of the entry
 static void cli_flags_word_read(const CliEachWordSizeCfg *args)
 {
     unsigned long long size = args->size;
@@ -366,8 +370,8 @@ static void cli_flags_word_read(const CliEachWordSizeCfg *args)
     }
 }
 
-// the path of the entry's file from the tree's top into `path`, its slashes made `/`, sized for CLI_PATH_MAX_LEN: 1,
-// or 0 where the entry names no file inside the tree
+// the path of the entry's file from the tree's top into `path`, with its slashes made `/`, sized for CLI_PATH_MAX_LEN.
+// Returns 1, or 0 where the entry names no file inside the tree
 EMBED_INLINE int cli_flags_file_get(const CompileDbFlagsCtx *args)
 {
     const CliJson *json = args->json;
@@ -434,8 +438,9 @@ EMBED_INLINE int cli_flags_holds(const CompileDbFlagsCtx *args)
     return 0;
 }
 
-// the folder `path`, `length` bytes, made to hold the defines of `file` with those it had: each it had that `file`
-// has saved, and where it is new, a copy of `file`'s; its place, or CLI_JSON_NONE where the cells cannot meet it
+// the folder `path`, `length` bytes, made to hold the defines of `file` with those that it had. It keeps each define
+// that it had and that `file` also saves, and where it is new, a copy of `file`'s. Returns its place, or CLI_JSON_NONE
+// where the cells cannot meet it
 EMBED_INLINE unsigned int cli_flags_folder_intersect(const CompileDbFlagsCtx *args)
 {
     for (unsigned int at = 0u; at < args->read_state->folders; at += 1u)
@@ -557,8 +562,8 @@ EMBED_INLINE void cli_flags_arguments_read(const CompileDbFlagsCtx *args)
     }
 }
 
-// the entries of the database read into the saved files, each with its defines and include folders and files, under
-// the lock; an entry of a file read before passed over
+// the entries of the database read into the saved files, each with its defines and include folders and files. The code
+// passes over an entry of a file that it read before
 EMBED_INLINE void cli_flags_entries(const CompileDbFlagsCtx *args)
 {
     const CliJson *json = args->json;
@@ -628,14 +633,15 @@ EMBED_INLINE void cli_flags_entries(const CompileDbFlagsCtx *args)
     }
 }
 
-// each file's folders, from the one that holds it up to the top's own, made to hold the defines every file under
-// each holds, and then the defines given: each folder's its folder does not give it, and each file's the same
+// each file's folders, from the one that holds it up to the top's own, made to hold the defines that every file under
+// each holds. Then the defines given: for each folder, those that the folder above it does not give it, and the same
+// for each file
 EMBED_INLINE void cli_flags_lift(const CompileDbFlagsCtx *args)
 {
     for (unsigned int at = 0u; !args->read_state->refused && (at < s_saved.files); at += 1u)
     {
         const CliDefineNode file = s_saved.file[at];
-        // the file's path copied out of the saved texts, which move as the folders' paths are put after them
+        // the file's path copied out of the saved texts, which move when the code puts the folders' paths after them
         char path[CLI_PATH_MAX_LEN];
         const char *const saved = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = file.path);
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = CLI_POOL_BYTES});
@@ -689,8 +695,8 @@ static void cli_flags_let_go(void)
     s_saved.include_capacity = 0u;
 }
 
-// the database of the tree at `root` read into the saved flags where it or the tree is not the one read last, under
-// the lock: the tree's own database, or the one gathered from its builds
+// the database of the tree at `root`, read into the saved flags where it or the tree is not the one read last. That is
+// the tree's own database, or the one gathered from its builds
 static void cli_flags_read(const CompileDbFlagsCtx *args)
 {
     const char *root = args->root;
@@ -732,7 +738,7 @@ static void cli_flags_read(const CompileDbFlagsCtx *args)
     {
         return;
     }
-    // the flags' texts are among the database's own bytes
+    // the flags' texts stand among the database's own bytes
     s_flags_entries = (database_size / CLI_FLAGS_ENTRY_BYTES) + CLI_FLAGS_ENTRIES_MORE;
     const unsigned long long text_capacity = database_size + CLI_FLAGS_TEXT_MORE;
     const unsigned int word_capacity = EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_DISTINCT);
@@ -743,8 +749,8 @@ static void cli_flags_read(const CompileDbFlagsCtx *args)
     const unsigned long long input_bytes = (unsigned long long)input_capacity * sizeof(CliDefineNodeInput);
     const unsigned long long file_bytes = (unsigned long long)file_capacity * sizeof(CliDefineNode);
     const unsigned long long include_bytes = (unsigned long long)include_capacity * sizeof(CliIncludeWord);
-    // the lists and the texts are positioned in a cell of this call, then written into a movable cell that stays until
-    // the tree or its database changes
+    // the code lays the lists and the texts in a cell of this call, then writes them into a movable cell. That cell
+    // stands until the tree or its database changes
     char *const saved = g_platform_guard->temporary_buf_alloc(
         word_bytes + input_bytes + file_bytes + include_bytes + text_capacity, g_cli_compile_owner);
     if (saved == NULL)
@@ -789,8 +795,8 @@ static void cli_flags_read(const CompileDbFlagsCtx *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->persistent_buf_release(work, g_cli_compile_owner);
-    // the lists as positioned written into the saved cell, each list's place retained, the pointers into the call's
-    // cell dropped
+    // the lists as laid, written into the saved cell, with each list's place kept and the pointers into the call's cell
+    // dropped
     s_saved.word_at = 0ULL;
     s_saved.input_at = word_bytes;
     s_saved.file_at = word_bytes + input_bytes;
@@ -821,9 +827,9 @@ static void cli_flags_read(const CompileDbFlagsCtx *args)
     }
 }
 
-// the define of the `-D` word's `name`, `NAME` or `NAME(PARAMS)`, and `value`, given to `node`, passed to `each`: a
-// name with brackets one called with arguments, its parameters the names between commas within them, white space
-// about each left off, and a `...` among them taking the arguments past them
+// the define of the `-D` word's `name`, `NAME` or `NAME(PARAMS)`, and `value`, given to `node`, passed to `each`. A
+// name with brackets takes arguments, and its parameters are the names between commas within them, with the white space
+// about each left off. A `...` among them takes the arguments past them
 EMBED_INLINE void cli_flags_define_dispatch(const CompileDbFlagsCtx *args)
 {
     char named[CLI_NAME_MAX_LEN];
@@ -984,7 +990,8 @@ void cli_compile_db_includes_get(const CliCompileDbRootPathCfg *args)
     static const unsigned int s_order[5] = {CLI_INCLUDE_QUOTE, CLI_INCLUDE_FOLDER, CLI_INCLUDE_SYSTEM,
                                             CLI_INCLUDE_AFTER, CLI_INCLUDE_FORCED};
     EMBED_CALL(cli_flags_read, CompileDbFlagsCtx, .root = args->root);
-    // the file's own entry, else the entry sharing the max of its folders, the first of those that share as many
+    // the file's own entry, else the entry that shares more of its folders than any other, the first of those that
+    // share as many
     unsigned int nearest = CLI_JSON_NONE;
     unsigned long long max = 0ULL;
     for (unsigned int at = 0u; (s_saved.cell != NULL) && (at < s_saved.files); at += 1u)
