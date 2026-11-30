@@ -129,9 +129,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_connection_that_matters_does_not_prompt_before_a_read, "test_a_connection_that_matters_does_not_prompt_before_a_read", 182);
   run_test(test_a_read_only_connections_server_refuses_a_write, "test_a_read_only_connections_server_refuses_a_write", 190);
   run_test(test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends, "test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends", 197);
-  run_test(test_mysql_reads_the_sessions_zone, "test_mysql_reads_the_sessions_zone", 234);
-  run_test(test_mysql_reads_the_databases, "test_mysql_reads_the_databases", 243);
-  run_test(test_mysql_reads_a_tables_columns_and_indexes, "test_mysql_reads_a_tables_columns_and_indexes", 250);
+  run_test(test_mysql_reads_the_sessions_zone, "test_mysql_reads_the_sessions_zone", 235);
+  run_test(test_mysql_reads_the_databases, "test_mysql_reads_the_databases", 244);
+  run_test(test_mysql_reads_a_tables_columns_and_indexes, "test_mysql_reads_a_tables_columns_and_indexes", 251);
 
   return UNITY_END();
 }

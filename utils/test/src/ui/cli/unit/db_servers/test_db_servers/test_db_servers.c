@@ -213,9 +213,10 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
     TEST_ASSERT_NOT_NULL(pg);
     char value[64];
     VerbaLinea line = {value, sizeof(value), 0ull};
-    const int answered = EMBED_CALL(cli_pg_failure_sql.all, CliPgFailureSqlCfg, .pg = pg, .sql = "select 'through ssh'", .size = 19ull, .each_row = first_value_recorded, .context = &line, .failure = &s_failure);
+    static const char s_through[] = "select 'through ssh'";
+    const int answered = EMBED_CALL(cli_pg_failure_sql.all, CliPgFailureSqlCfg, .pg = pg, .sql = s_through, .size = sizeof(s_through) - 1u, .each_row = first_value_recorded, .context = &line, .failure = &s_failure);
     EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = pg);
-    TEST_ASSERT_TRUE(answered);
+    TEST_ASSERT_TRUE_MESSAGE(answered, s_failure.message);
     CLI_TEST_ASSERT_TEXT("through ssh", value, line.at);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_host_internal.tunnel_alive, CliDbHostCtx, .tunnel = &s_tunnel));
     EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &s_tunnel.child);
