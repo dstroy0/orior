@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_serve.c: the interface's container side: the processes that join, each in a place of its own with a thread
-// reading what it requests and a thread sending it what it receives, the messages on its channels queued between them,
-// a body past the capacity a message is queued in stored in a region of the transfer layer
+// interface_serve.c: the interface's container side. That is the processes that join, each in a place of its own. Each
+// has a thread that reads what it asks and a thread that sends it what it gets. The messages on its channels go in a
+// queue between them. A body past the capacity of a queued message goes in a region of the transfer layer
 #include "interface_serve.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/rings.h"
@@ -11,7 +11,7 @@
 
 CliIpcServed g_cli_ipc_served = {0};
 
-// the listener the interface is joined through
+// the listener that the interface joins through
 static CliIpcListener s_listener;
 
 typedef struct
@@ -24,7 +24,7 @@ typedef struct
     const char *key;
     const char *name;
 } InterfaceServeCtx;
-// an answer passed to the writer of the process's end, once the one before it has gone: 1, or 0 where its end is broken
+// an answer passed to the writer of the process's end, once the one before it went: 1, or 0 where its end is broken
 EMBED_INLINE int serve_answer(const InterfaceServeCtx *args)
 {
     CliIpcJoined *const joined = args->joined;
@@ -49,7 +49,7 @@ EMBED_INLINE int serve_answer(const InterfaceServeCtx *args)
     return 1;
 }
 
-// a refusal answered, why it was refused given
+// a refusal answered, with the reason given
 EMBED_INLINE int serve_reject(const InterfaceServeCtx *args)
 {
     char answer[CLI_ERR_MSG_MAX_LEN + 8u];
@@ -59,8 +59,9 @@ EMBED_INLINE int serve_reject(const InterfaceServeCtx *args)
     return EMBED_CALL(serve_answer, InterfaceServeCtx, .joined = args->joined, .bytes = out.out, .size = out.at);
 }
 
-// a message sent on a channel the process listens on queued for it, from any thread, a ticket taken and its slot
-// granted before the entry is written and pushed: 1, 0 where the process is gone, -1 where every slot is in flight
+// a message sent on a channel that the process listens on, queued for it from any thread. The code takes a ticket, and
+// gets its slot before it writes and pushes the entry. Returns 1, 0 where the process no longer exists, or -1 where
+// every slot is in flight
 static int serve_recv(const CliCommsRecvCfg *args)
 {
     unsigned long long size = args->size;
@@ -84,8 +85,8 @@ static int serve_recv(const CliCommsRecvCfg *args)
     // Explicit cast carries the entry's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)entry;
     embed_word seen = 0u;
-    // the slot is granted once the entry a lap before it is sent and released; this thread sleeps on the queue's
-    // wake until then, and a message that comes once a thread of the place has ended is let go
+    // the queue grants the slot once it sends and releases the entry a lap before it. This thread sleeps on the queue's
+    // wake until then. The code lets go a message that comes once a thread of the place ended
     for (;;)
     {
         const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &joined->queue_wake);
@@ -182,7 +183,7 @@ EMBED_INLINE void serve_thread_end(const InterfaceServeCtx *args)
     g_cli_ipc_served.joined[args->joined->place] = NULL;
 }
 
-// what the process's end has stopped taking told: its reader let go, and nothing more written
+// the process's end, which takes no more: the code lets its reader go, and writes nothing more
 EMBED_INLINE void serve_end_broken(const InterfaceServeCtx *args)
 {
     EMBED_ATOMIC_STORE(&args->joined->sending, 0u);
@@ -191,8 +192,9 @@ EMBED_INLINE void serve_end_broken(const InterfaceServeCtx *args)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &args->joined->queue_wake);
 }
 
-// the end's one writer: the answer waiting and the messages queued sent to the process, one at a time, until the
-// process is gone and nothing waits; what does not go ends the sending, and what waits after it is let go
+// the end's one writer. It sends the answer that waits and the queued messages to the process, one at a time. That goes
+// on until the process no longer exists and nothing waits. What does not go ends the send, and the code lets go what
+// waits after it
 static void serve_drain(void *context)
 {
     CliIpcJoined *const joined = (CliIpcJoined *)context;
@@ -246,8 +248,8 @@ static void serve_drain(void *context)
     EMBED_CALL(serve_thread_end, InterfaceServeCtx, .joined = joined);
 }
 
-// whether the process at the other end may take the key's part: a persistent part's key from any process, else only the
-// process the key was given to or one it is under; refused where it may not
+// whether the process at the other end may take the key's part. That is a persistent part's key from any process, else
+// only the process that the key went to or one under it. The code refuses it where it may not
 EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
 {
     const char *key = args->key;
@@ -286,8 +288,8 @@ EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
     return under;
 }
 
-// a joined process served: its first frame names its key, and each frame after requests to listen or to send, until its
-// end breaks; its channels are let go and its queue drained as it goes
+// a joined process served. Its first frame names its key, and each frame after asks to listen or to send, until its end
+// breaks. The code lets its channels go and drains its queue as it goes
 static void serve_read(void *context)
 {
     CliIpcJoined *const joined = (CliIpcJoined *)context;
@@ -333,8 +335,8 @@ static void serve_read(void *context)
     EMBED_CALL(serve_thread_end, InterfaceServeCtx, .joined = joined);
 }
 
-// the processes that join taken, each into a place of its own, a cell, with its two threads, one refused where every
-// place is taken or the cellblock cannot meet one
+// the processes that join, taken each into a place of its own, a cell, with its two threads. The code refuses one where
+// every place is in use or the cellblock cannot meet one
 static void serve_accept(void *context)
 {
     (void)context;
@@ -361,8 +363,8 @@ static void serve_accept(void *context)
                 at += 1u;
             }
         }
-        // a joined process's record, frame, queued bodies and answer are its two threads' buffers, so they are
-        // fixed outside the pool, one set for each place, where they punch no hole in the persistent tier
+        // a joined process's record, frame, queued bodies and answer are the buffers of its two threads. Thus they
+        // stand fixed outside the pool, one set for each place, where they punch no hole in the persistent tier
         static CliIpcJoined s_places[CLI_IPC_JOINED];
         static char s_bytes[CLI_IPC_JOINED]
                            [CLI_IPC_FRAME + (CLI_IPC_ENTRIES * CLI_IPC_ENTRY_BODY) + CLI_IPC_SERVE_ANSWER];

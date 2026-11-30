@@ -711,7 +711,7 @@ ui/cli/src/comms/comms.h	1
 ui/cli/src/comms/comms_view.c	1
 ui/cli/src/comms/interface_client.c	5
 ui/cli/src/comms/interface_internal.h	27
-ui/cli/src/comms/interface_serve.c	37
+ui/cli/src/comms/interface_serve.c	7
 ui/cli/src/comms/interface_serve.h	3
 ui/cli/src/comms/sessions.h	25
 ui/cli/src/databases/db.h	28
