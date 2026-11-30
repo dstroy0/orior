@@ -354,7 +354,7 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
                                             .path = kernel->connection, .bytes = info, .size = line.at))
     {
         mmgr_line_put(err_msg, kernel->connection);
-        mmgr_line_put(err_msg, ": it could not be written");
+        mmgr_line_put(err_msg, ": cannot write it");
         kernel->connection[0] = '\0';
         return 0;
     }
@@ -384,7 +384,7 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
     }
     if (kernel->words.count == 0u)
     {
-        mmgr_line_put(err_msg, "the kernel's spec names no program");
+        mmgr_line_put(err_msg, "the kernel spec has no program");
         return 0;
     }
     unsigned int count = 0u;

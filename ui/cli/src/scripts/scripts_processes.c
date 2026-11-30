@@ -263,7 +263,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         !processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args, .index = 3u}, &key))
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = (args->root == NULL) ? "no tree is open" : "the start names no program or no key");
+                   .text = (args->root == NULL) ? "no project is open" : "the start names no program or no key");
         return;
     }
     // the program, then each word of the list, then the NULL that ends the words
@@ -279,7 +279,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         if (words[count] == NULL)
         {
             EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                       .text = "a word of the start is no string");
+                       .text = "an argument of the start is not a string");
             return;
         }
         node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = args->json,
@@ -289,7 +289,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     if (node != CLI_JSON_NONE)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = "the start has more words than orior takes");
+                   .text = "the start has too many arguments");
         return;
     }
     words[count] = NULL;
@@ -362,7 +362,7 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
     if ((data == NULL) || !processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args}, &key))
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = "the write names no key or no bytes");
+                   .text = "the write has no key or no bytes");
         return;
     }
     const unsigned long long capacity = ((length / 4ULL) + 1ULL) * 3ULL;

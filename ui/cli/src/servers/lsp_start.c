@@ -159,7 +159,7 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
     {
         mmgr_line_put(args->err_msg, "the server's ");
         mmgr_line_put(args->err_msg, args->rows);
-        mmgr_line_put(args->err_msg, " are past the max of ");
+        mmgr_line_put(args->err_msg, " are more than the maximum of ");
         mmgr_line_decimal(args->err_msg, args->max, 1u);
         return 0;
     }
@@ -172,7 +172,7 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
         {
             mmgr_line_put(args->err_msg, "one of the server's ");
             mmgr_line_put(args->err_msg, args->rows);
-            mmgr_line_put(args->err_msg, " is past the max of ");
+            mmgr_line_put(args->err_msg, " is more than the maximum of ");
             mmgr_line_decimal(args->err_msg, args->width - 1u, 1u);
             mmgr_line_put(args->err_msg, " bytes");
             return 0;
@@ -280,7 +280,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     const unsigned long long err_from = args->err_msg->at;
     if (!mmgr_line_ok(&params))
     {
-        mmgr_line_put(args->err_msg, "the server's initialize params could not be written: they do not fit");
+        mmgr_line_put(args->err_msg, "the initialize parameters of the server are too large");
     }
     const int initialized =
         mmgr_line_ok(&params) && EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = lsp,

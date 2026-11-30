@@ -158,14 +158,14 @@ int cli_install_options(const CliInstallCfg *args)
             }
             if (mmgr_line_finish(&host) == 0ULL)
             {
-                mmgr_line_put(args->err_msg, "--checks-host takes the host after it, as user@host");
+                mmgr_line_put(args->err_msg, "--checks-host needs a host after it, as user@host");
                 return 0;
             }
         }
         else if ((given[0] == '-') || (options->folder[0] != '\0'))
         {
             mmgr_line_put(args->err_msg, given);
-            mmgr_line_put(args->err_msg, " is not a word install takes: [folder] [--accept] [--yes] [--no-imp] "
+            mmgr_line_put(args->err_msg, " is not an install option: [folder] [--accept] [--yes] [--no-imp] "
                                          "[--no-tab] [--aliases] [--checks-host user@host] [--files]");
             return 0;
         }
@@ -310,7 +310,7 @@ EMBED_INLINE int install_copied(InstallCtx *args)
         if (!same && !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to))
         {
             mmgr_line_put(args->cfg->err_msg, to);
-            mmgr_line_put(args->cfg->err_msg, " could not be written");
+            mmgr_line_put(args->cfg->err_msg, ": cannot write it");
             return 0;
         }
         // the copy carries the bytes alone: the system makes the program runnable by its owner
@@ -492,10 +492,10 @@ int cli_install_run(const CliInstallCfg *args)
                     .size = size))
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, " could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
-    EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "done: imp file uninstall takes it out again");
+    EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "done: imp file uninstall removes it");
     return 1;
 }
 
@@ -586,7 +586,7 @@ int cli_uninstall_run(const CliInstallCfg *args)
     }
     if (into[0] == '\0')
     {
-        mmgr_line_put(args->err_msg, "the record names no install folder");
+        mmgr_line_put(args->err_msg, "the install record has no folder");
         return 0;
     }
     char question[CLI_PATH_MAX_LEN + 64u];
@@ -609,7 +609,7 @@ int cli_uninstall_run(const CliInstallCfg *args)
             if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = into))
             {
                 mmgr_line_put(args->err_msg, into);
-                mmgr_line_put(args->err_msg, " could not be removed whole");
+                mmgr_line_put(args->err_msg, ": cannot remove all of it");
                 return 0;
             }
             EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = into, .other = " is removed");
@@ -634,7 +634,7 @@ int cli_uninstall_run(const CliInstallCfg *args)
         if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = files))
         {
             mmgr_line_put(args->err_msg, files);
-            mmgr_line_put(args->err_msg, " could not be removed whole");
+            mmgr_line_put(args->err_msg, ": cannot remove all of it");
             return 0;
         }
         EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = files, .other = " is removed");

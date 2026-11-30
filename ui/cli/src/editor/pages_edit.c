@@ -106,7 +106,7 @@ EMBED_INLINE int cli_on_replace(const PagesEditCtx *args)
         0u};
     if (pieces.piece == NULL)
     {
-        mmgr_line_put(args->err_msg, "the pieces a replace retains could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the replace");
         return 0;
     }
     const unsigned long long indexed = EMBED_CALL(cli_pages_one_internal.page_index, CliPagesOneCtx, .one = one);
@@ -163,7 +163,7 @@ EMBED_INLINE int cli_on_replace(const PagesEditCtx *args)
     if (retained == NULL)
     {
         g_platform_guard->persistent_buf_release(pieces.piece, g_cli_editor_owner);
-        mmgr_line_put(args->err_msg, "the pieces a replace retains could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the replace");
         return 0;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -209,7 +209,7 @@ EMBED_INLINE CliPagePiece cli_write_append(const PagesEditCtx *args)
         (void)EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = args->one->shadow,
                          .size_pointer = &args->one->shadow_used);
         mmgr_line_put(args->err_msg, args->one->shadow);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return (CliPagePiece){1, from, from, 0, 0ULL};
     }
     unsigned long long lines = 0ULL;
@@ -269,7 +269,7 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     char *const text = g_platform_guard->temporary_buf_alloc(size, g_cli_editor_owner);
     if (text == NULL)
     {
-        mmgr_line_put(err_msg, "an edit's lines as written could not be taken");
+        mmgr_line_put(err_msg, "not enough memory for the edit");
         return 0;
     }
     VerbaLinea written = {text, size, 0ULL};
@@ -280,7 +280,7 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     if (!mmgr_line_ok(&written))
     {
         g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
-        mmgr_line_put(err_msg, "an edit's lines as written do not fit the cell sized to them");
+        mmgr_line_put(err_msg, "not enough memory for the edit");
         return 0;
     }
     const CliPagePiece put =
@@ -493,7 +493,7 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
         (one != NULL) ? g_platform_guard->temporary_buf_alloc(CLI_PAGE_FOUND, g_cli_editor_owner) : NULL;
     if ((one != NULL) && (found_text == NULL))
     {
-        mmgr_line_put(err_msg, "the matches find writes could not be taken");
+        mmgr_line_put(err_msg, "not enough memory for the find results");
     }
     CliPageLines lines = {0};
     int read = found_text != NULL;
@@ -526,7 +526,7 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
                 block_max /= 2ULL;
                 continue;
             }
-            mmgr_line_put(err_msg, "a block's units for find could not be taken");
+            mmgr_line_put(err_msg, "not enough memory for the find");
             read = 0;
         }
         if (read)
@@ -607,7 +607,7 @@ static int cli_pages_save_run(const CliPagesPathCfg *args)
                                                 .bytes = "", .size = 0ULL, .fresh = 1);
     if (stage == NULL)
     {
-        mmgr_line_put(err_msg, "the stage a save writes through could not be taken");
+        mmgr_line_put(err_msg, "not enough memory to save the file");
     }
     VerbaLinea block = mmgr_line_over(stage, CLI_PAGE_SAVE_STAGE);
     const unsigned long long eol_size = cellul.len(&(CatenaFinitaCfg){.src = one->eol, .cap = CLI_POOL_BYTES});
@@ -652,7 +652,7 @@ static int cli_pages_save_run(const CliPagesPathCfg *args)
         if (err_msg->at == 0ULL)
         {
             mmgr_line_put(err_msg, adjacent);
-            mmgr_line_put(err_msg, ": it could not be written");
+            mmgr_line_put(err_msg, ": cannot write it");
         }
         return 0;
     }

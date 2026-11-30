@@ -277,7 +277,7 @@ int cli_remote_begun(const CliRemoteCfg *args)
     link->ring = g_platform_guard->movable_buf_alloc(CLI_REMOTE_RING, g_cli_remote_owner);
     if (link->ring == NULL)
     {
-        mmgr_line_put(args->err_msg, "the pool cannot meet the ring of the link");
+        mmgr_line_put(args->err_msg, "not enough memory for the ring of the link");
         return 0;
     }
     link->tail_number = 1ULL;

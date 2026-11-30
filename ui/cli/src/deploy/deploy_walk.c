@@ -193,7 +193,7 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
         mmgr_line_put(args->err_msg, run->deployment.name);
         mmgr_line_put(args->err_msg, " names ");
         mmgr_line_put(args->err_msg, run->deployment.from);
-        mmgr_line_put(args->err_msg, ", which is no folder of the tree");
+        mmgr_line_put(args->err_msg, ", which is not a folder of the project");
         return 0;
     }
     EMBED_CALL(walk_from, DeployWalkCtx, .work = args->work, .run = args->run, .from = run->deployment.from);

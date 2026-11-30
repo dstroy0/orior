@@ -177,7 +177,7 @@ int cli_disasm_lifted(const CliDisasmVerifyIrCfg *args)
     if (!written)
     {
         mmgr_line_put(err_msg, args->ir);
-        mmgr_line_put(err_msg, " could not be written");
+        mmgr_line_put(err_msg, ": cannot write it");
     }
     return written;
 }
@@ -279,7 +279,7 @@ CliRunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args)
     char *const symbol_list = g_platform_guard->temporary_buf_alloc(list_bytes, g_cli_programs_owner);
     if (symbol_list == NULL)
     {
-        mmgr_line_put(err_msg, "the symbols' list could not be taken");
+        mmgr_line_put(err_msg, "not enough memory for the symbol list");
         return NULL;
     }
     VerbaLinea list_entries = {symbol_list, list_bytes, 0ULL};
@@ -357,7 +357,7 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     if (script_text == NULL)
     {
         mmgr_line_put(err_msg, source);
-        mmgr_line_put(err_msg, " could not be read");
+        mmgr_line_put(err_msg, ": cannot read it");
         return NULL;
     }
     const int made = EMBED_CALL(cli_words_err_msg_internal.private_folder_init, CliWordsErrMsgCtx, .folder = scripts) &&
@@ -370,7 +370,7 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     char *const names_text = g_platform_guard->temporary_buf_alloc(names_bytes, g_cli_programs_owner);
     if (names_text == NULL)
     {
-        mmgr_line_put(err_msg, "the names' list could not be taken");
+        mmgr_line_put(err_msg, "not enough memory for the name list");
         return NULL;
     }
     VerbaLinea list_entries = {names_text, names_bytes, 0ULL};
@@ -388,7 +388,7 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     g_platform_guard->persistent_buf_release(names_text, g_cli_programs_owner);
     if (!listed)
     {
-        mmgr_line_put(err_msg, "the script and the names could not be written under ");
+        mmgr_line_put(err_msg, "cannot write the script and the names under ");
         mmgr_line_put(err_msg, folder);
         return NULL;
     }

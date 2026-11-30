@@ -21,14 +21,14 @@
 #include "view.h"
 
 // the sentences of the rows that go nowhere, the details, and the field's sentences while the text is empty
-#define QUICK_READING "Reading the tree's files: more may be found."
+#define QUICK_READING "The window reads the project's files. More results can show."
 #define QUICK_LINE_NONE "Open a file to go to a line in it."
 #define QUICK_LINE_ASKED "Type a line number from 1 to "
 #define QUICK_LINE_ASKED_END " to go to it."
 #define QUICK_LINE_GO "Go to line "
 #define QUICK_LINE_COLUMN ", column "
-#define QUICK_SYMBOLS_NONE "Open a file to go to what it declares."
-#define QUICK_TREE_NONE "Open a tree to go to what its files declare."
+#define QUICK_SYMBOLS_NONE "Open a file to go to its symbols."
+#define QUICK_TREE_NONE "Open a project to go to its symbols."
 #define QUICK_OPENED "recently opened"
 #define QUICK_USED "recently used"
 #define QUICK_LINE_AT ", line "
@@ -41,7 +41,7 @@
 #define QUICK_PLACEHOLDER_COMMANDS "Type the name of a command to run."
 #define QUICK_PLACEHOLDER_FILES                                                                                        \
     "Search files by name (append :line to go to a line, or type > for commands, : for a line, @ for a symbol here, "  \
-    "# for one in the tree)"
+    "# for one in the project)"
 
 // The max bytes of one row's texts, the max commands the menus carry, and the max lists of rows a read holds at once.
 // Then the score a command run lately has over one run before it, with nothing typed

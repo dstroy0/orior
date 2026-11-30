@@ -25,7 +25,8 @@ typedef struct GuiRenameCfg GuiRenameCfg;
 #define GUI_RENAME_ACCEPTS 3u
 
 // The box: whether it is open, and whether its text is whole as the selection, as it is until the first edit. Also the
-// name's span in the view, its line and its units, and the text with its bytes. Last, the box as the call drew it last
+// name's span in the view, its line and its units, and the text with its bytes. Then the box as the call drew it last.
+// Last, the label over the text and the example that shows in the empty field, each empty for none
 typedef struct
 {
     int open;
@@ -35,6 +36,8 @@ typedef struct
     char text[CLI_NAME_MAX_LEN];
     unsigned long long length;
     GuiRect rect;
+    char label[CLI_NAME_MAX_LEN];
+    char hint[CLI_NAME_MAX_LEN];
 } GuiRename;
 
 // the box closed
@@ -42,7 +45,9 @@ void gui_rename_init(const GuiRenameCfg *args);
 // the box opened over the word at the cursor of the view `key`, with the word as its text, selected. 1, or 0 where no
 // word is at the cursor or no view is open under the key
 int gui_rename_open(const GuiRenameCfg *args);
-// the box opened with no text, over no view, for the words that a command takes
+// the box opened over no view, for the words that a command takes. Its text is `text` selected where the caller passes
+// one, and empty where it passes NULL. A row over the text shows `label`, and the empty field shows `hint`, where the
+// caller passes them
 void gui_rename_open_empty(const GuiRenameCfg *args);
 void gui_rename_close(const GuiRenameCfg *args);
 // the key `name` pressed while the box is open: one of the answers above
@@ -61,6 +66,8 @@ struct GuiRenameCfg
     const char *key;
     const char *name;
     const char *text;
+    const char *label;
+    const char *hint;
     unsigned long long length;
     GuiRaster *raster;
     GuiGlyphs *glyphs;

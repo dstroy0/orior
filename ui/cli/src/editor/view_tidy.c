@@ -326,7 +326,7 @@ int cli_view_format(const CliViewFormatCfg *args)
     int replaced = 0;
     if (text.ran && !text.fits)
     {
-        mmgr_line_put(args->err_msg, "the formatted text does not fit the cells taken for it");
+        mmgr_line_put(args->err_msg, "not enough memory for the formatted text");
     }
     else if (text.ran)
     {

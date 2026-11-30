@@ -117,7 +117,7 @@ EMBED_INLINE int cli_probe_zero(const FilesReadCtx *args)
 EMBED_INLINE void cli_unread(const FilesReadCtx *args)
 {
     mmgr_line_put(args->err_msg, args->file);
-    mmgr_line_put(args->err_msg, ": it could not be read");
+    mmgr_line_put(args->err_msg, ": cannot read it");
 }
 
 // the file at `file` inside the tree mapped whole, its full path into `path`: its bytes, or NULL with why given
@@ -298,7 +298,7 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
     if (text && !stored)
     {
         mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, ": the cells cannot meet its text");
+        mmgr_line_put(args->err_msg, ": not enough memory for its text");
     }
     if (!text)
     {

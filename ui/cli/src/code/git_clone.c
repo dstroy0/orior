@@ -82,7 +82,7 @@ int cli_git_clone_folder(const CliGitErrMsgFolderCfg *args)
         ((length == 2ULL) && (name[0] == '.') && (name[1] == '.')))
     {
         mmgr_line_put(args->err_msg, args->url);
-        mmgr_line_put(args->err_msg, " names no repository");
+        mmgr_line_put(args->err_msg, " is not a repository");
         return 0;
     }
     VerbaLinea line = {args->folder, CLI_PATH_MAX_LEN, 0ULL};
@@ -188,7 +188,7 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
         has_entries)
     {
         mmgr_line_put(err_msg, args->target);
-        mmgr_line_put(err_msg, " is there already and contains files");
+        mmgr_line_put(err_msg, " is already there and contains files");
         return 0;
     }
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->run_path,

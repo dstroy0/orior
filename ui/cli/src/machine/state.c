@@ -574,7 +574,8 @@ const char *cli_state_entry_text(const CliStateEntryCfg *args)
 int cli_state_value_save(const CliStateValueCfg *args)
 {
     const unsigned long long key_size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES});
-    const unsigned long long value_size = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_POOL_BYTES});
+    const unsigned long long value_size =
+        (args->value != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_POOL_BYTES}) : 4ULL;
     // each byte escaped to six at max, and the marks about them
     const unsigned long long capacity = ((key_size + value_size) * 6ULL) + 16ULL;
     char *const changes_cell = g_platform_guard->temporary_buf_alloc(capacity, g_cli_state_owner);
@@ -583,8 +584,16 @@ int cli_state_value_save(const CliStateValueCfg *args)
     EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &changes, .text = args->key,
                .length = key_size);
     mmgr_line_ch(&changes, ':');
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &changes, .text = args->value,
-               .length = value_size);
+    // no value takes the entry out
+    if (args->value == NULL)
+    {
+        mmgr_line_put(&changes, "null");
+    }
+    else
+    {
+        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &changes,
+                   .text = args->value, .length = value_size);
+    }
     mmgr_line_ch(&changes, '}');
     const int saved =
         mmgr_line_ok(&changes) && EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = args->folder,

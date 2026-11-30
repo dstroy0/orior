@@ -287,7 +287,7 @@ static int cli_docker(const DevcontainerUpCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = line,
                     .folder = NULL, .output = QUERY_OUTPUT_OWN))
     {
-        mmgr_line_put(args->err_msg, "docker: it could not be started");
+        mmgr_line_put(args->err_msg, "docker: cannot start it");
         return 0;
     }
     const long long code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &process);
@@ -526,7 +526,7 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
         if (!EMBED_CALL(cli_devcontainer_plan_words.plan_build_words, CliDevcontainerPlanWordsCfg, .plan = plan,
                         .words = &words_read, .image = image))
         {
-            mmgr_line_put(args->err_msg, "the description names no image");
+            mmgr_line_put(args->err_msg, "the description has no image");
             return 0;
         }
         if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,

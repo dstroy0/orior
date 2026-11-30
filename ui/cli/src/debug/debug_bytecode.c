@@ -57,7 +57,7 @@ EMBED_INLINE void bytecode_fail(const DebugBytecodeCtx *args)
     }
     if (end == start)
     {
-        mmgr_line_put(args->err_msg, "the bytecode could not be read");
+        mmgr_line_put(args->err_msg, "cannot read the bytecode");
         return;
     }
     unsigned long long last = end;

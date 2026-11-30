@@ -94,8 +94,8 @@ const char *cli_state_entry_key(const CliStateEntryCfg *args);
 // the text of the entry `at`, read into `out` as the text of `key` is
 const char *cli_state_entry_text(const CliStateEntryCfg *args);
 
-// the text `value` stored under `key`, without `orior.`, in `folder`, written as the file's JSON here at its edge: 1,
-// or 0 with why given
+// the text `value` stored under `key`, without `orior.`, in `folder`, written as the file's JSON here at its edge. A
+// `value` of NULL takes the entry out. 1, or 0 with why given
 typedef struct
 {
     const char *folder;

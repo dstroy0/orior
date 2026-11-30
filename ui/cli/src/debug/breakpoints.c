@@ -166,7 +166,7 @@ EMBED_INLINE int breakpoints_staged(const BreakpointsCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = args->node,
                     .type = CFG_JSON_OBJECT))
     {
-        mmgr_line_put(args->err_msg, "the breakpoints are no JSON object of files");
+        mmgr_line_put(args->err_msg, "the breakpoints are not a JSON object of files");
         return 0;
     }
     static const char *const s_names[3] = {"condition", "hits", "log"};
@@ -301,7 +301,7 @@ int cli_breakpoints_set(const CliBreakpointsCfg *args)
     unsigned int at = EMBED_CALL(breakpoints_at, BreakpointsCtx, .path = args->path, .line = args->line);
     if ((at == s_count) && (s_count == CLI_BREAKPOINTS_MAX))
     {
-        mmgr_line_put(args->err_msg, "the tree has as many breakpoints as the table holds");
+        mmgr_line_put(args->err_msg, "the project has the maximum number of breakpoints");
         return 0;
     }
     // the breakpoint staged first, and the table takes it only where every text fits

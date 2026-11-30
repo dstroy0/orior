@@ -309,7 +309,7 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
     if (place == NULL)
     {
         EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key,
-                   .why = "the cells have no capacity left for it");
+                   .why = "not enough memory for it");
         EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
         return 0;
     }

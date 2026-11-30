@@ -465,7 +465,7 @@ static int cli_mysql_rsa_seal_with(const CliMysqlSizeCtx *args, CliMysqlRsaSealC
     if (!EMBED_CALL(rsa_public_key, MysqlRsaCtx, .pem = args->pem, .size = args->pem_size, .modulus = &cell->modulus,
                     .exponent = &cell->exponent, .length = &length))
     {
-        mmgr_line_put(args->err_msg, "the server's RSA key could not be read");
+        mmgr_line_put(args->err_msg, "cannot read the RSA key of the server");
         return 0;
     }
     if ((args->size + 42u > length) ||
@@ -489,7 +489,7 @@ static int cli_mysql_rsa_seal_with(const CliMysqlSizeCtx *args, CliMysqlRsaSealC
     }
     if (!sealed)
     {
-        mmgr_line_put(args->err_msg, "the server's RSA key is longer than impero takes");
+        mmgr_line_put(args->err_msg, "the RSA key of the server is too long");
     }
     return sealed;
 }

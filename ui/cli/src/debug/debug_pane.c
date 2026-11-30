@@ -11,7 +11,7 @@
 
 // the opening sentence, the status line once the followed session ends, and the bytes of a scratch that the code writes
 // a session's answer into
-#define PANE_OPENING "Debug File (Shift+F9) runs the file in the editor under its debugger."
+#define PANE_OPENING "Debug File (Shift+F9) starts the debugger for the file in the editor."
 #define PANE_ENDED "Ended"
 #define PANE_ANSWER (1ULL << 20u)
 

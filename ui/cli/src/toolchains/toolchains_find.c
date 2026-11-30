@@ -357,7 +357,7 @@ static int cli_version_get(const ToolchainsFindCtx *args)
                     .type = CFG_JSON_ARRAY))
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is not queried for its version: running it opens a window or takes long");
+        mmgr_line_put(err_msg, ": impero does not ask for its version, because it opens a window or takes a long time");
         return 0;
     }
     if (!args->found_read->has_program)

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// jupyter_internal.h: what the kernel sources share: the kernels running, each with its sockets, its readers and the
-// requests waiting on replies, and the wire: keys, ids, frames signed and messages read back
+// jupyter_internal.h: what the kernel sources share. That is the kernels that run, each with its sockets, its readers
+// and the requests that wait on replies. Also the wire: keys, ids, frames signed and messages read back
 #ifndef JUPYTER_INTERNAL_H
 #define JUPYTER_INTERNAL_H
 #include "../text/json_tree.h"
@@ -22,9 +22,9 @@ typedef struct CliJupyterCtx CliJupyterCtx;
 typedef struct CliJupyterKeyCtx CliJupyterKeyCtx;
 typedef struct CliJupyterSystemCtx CliJupyterSystemCtx;
 
-// the max requests that wait on replies at once, the bytes a reader of published messages and a reader of replies
-// each contains, half for the frames read and half for the message written, the longest line a kernel writes of itself,
-// the max frames a message has, and the max nodes and bytes of a header read
+// the max requests that wait on replies at once, and the bytes that a reader of published messages and a reader of
+// replies each hold. That is half for the frames read and half for the message written. Also the longest line that a
+// kernel writes of itself, and the max frames of a message. Also the max nodes and bytes of a header read
 #define CLI_KERNEL_WAITERS 16u
 #define CLI_KERNEL_IOPUB_CAPACITY (1u << 22u)
 #define CLI_KERNEL_REPLY_CAPACITY (1u << 19u)
@@ -35,16 +35,16 @@ typedef struct CliJupyterSystemCtx CliJupyterSystemCtx;
 #define CLI_KERNEL_HEADER_NODES 512u
 #define CLI_KERNEL_HEADER_TEXT (1u << 14u)
 
-// the max bytes of content a request impero makes carries, and how long a kernel's readers are waited for as it is
-// let go, in milliseconds
+// the max bytes of content that a request of impero carries. Also how long the code waits for a kernel's readers when
+// it lets the kernel go, in milliseconds
 #define CLI_KERNEL_CONTENT (1u << 20u)
 #define CLI_KERNEL_READERS_WAIT 5000ULL
 
-// the readers a kernel has: what it publishes, its replies on the shell and the control sockets, and the lines its
-// process writes to its output and its errors
+// the readers that a kernel has: what it publishes, and its replies on the shell and the control sockets. Also the
+// lines that its process writes to its output and its errors
 #define CLI_KERNEL_READERS 5u
 
-// A request waiting on its reply: its id, where the reply is written, and whether it came
+// A request that waits on its reply: its id, where the reply goes, and whether it came
 typedef struct
 {
     int waiting;
@@ -53,8 +53,8 @@ typedef struct
     embed_atomic_u32 answered;
 } CliKernelWaiter;
 
-// A reader of a kernel's: the kernel, the channel it reads, its socket or its pipe, its capacity and the capacity's
-// size, whether what it reads are replies, and its thread
+// A reader of a kernel's: the kernel, the channel it reads, and its socket or its pipe. Also its capacity and the
+// capacity's size, whether what it reads are replies, and its thread
 typedef struct
 {
     CliKernel *kernel;
@@ -70,14 +70,15 @@ typedef struct
     char text[CLI_KERNEL_HEADER_TEXT];
 } CliKernelReader;
 
-// A kernel: whether its place is taken and how many reference it; its spec; the words, settings, PATH and interrupt
-// event's number its process is started with; its process, whether it has ended and its code; its sockets, each
-// written in a job of the wire; the id of the request in flight on the shell, "" for none, and the requests queued
-// behind it, each its id, its size and its message whole, a line read from `shell_queue_from`, in jobs of the wire;
-// its key, session and connection file; the requests waiting on replies, in jobs of the kernels, and its readers still
-// reading, an atomic word, woken by its wake; the port debugpy listens at, in a job of the debug ring; its interrupt
-// event on Windows; who receives
-// it; its readers and their capacities
+// A kernel: whether its place is in use, how many refer to it, and its spec. Also the words, settings, PATH and
+// interrupt event's number that its process starts with. Also its process, whether it ended, and its code. Also its
+// sockets, each written in a job of the wire, and the id of the request in flight on the shell, `""` for none. Also
+// the requests queued behind it, each its id, its size and its message whole, a line read from `shell_queue_from`, in
+// jobs of the wire.
+//
+// Also its key, session and connection file, and the requests that wait on replies, in jobs of the kernels. Also its
+// readers still at work, an atomic word, woken by its wake. Also the port that debugpy listens at, in a job of the
+// debug ring. Also its interrupt event on Windows, who gets it, and its readers and their capacities
 struct CliKernel
 {
     int reserved;
@@ -125,17 +126,18 @@ void cli_kernel_run(void (*run)(void *context), void *context);
 // a text of a spec by its place, "" for none (jupyter_specs.c)
 const char *cli_kernel_text(const CliJupyterSpecCtx *args);
 
-// the max folders Jupyter's data is read from and Pythons found
+// the max folders that the code reads Jupyter's data from, and the max Pythons that it finds
 #define CLI_KERNEL_FOLDERS 64u
 #define CLI_KERNEL_PYTHONS 8u
 
-// the Pythons a notebook can run on, the tree's environment's, then the one the toolchains find, each into
-// `pythons`, sized for CLI_KERNEL_PYTHONS: their count, and whether the tree has an environment; the folders
-// Jupyter stores its data in, in the order it reads them, the Pythons' own following the reader's, each into
-// `folders`, sized for CLI_KERNEL_FOLDERS: their count; and whether a Python contains ipykernel, by the package's
-// folder in its site-packages (jupyter_folders.c)
+// the Pythons that a notebook can run on, the tree's environment's, then the one that the toolchains find, each into
+// `pythons`, sized for CLI_KERNEL_PYTHONS. Returns their count, and whether the tree has an environment
+// (jupyter_folders.c)
 unsigned int cli_kernel_pythons(const CliJupyterPythonsCtx *args);
+// the folders that Jupyter stores its data in, in the order that it reads them. The Pythons' own come after the
+// reader's. Each goes into `folders`, sized for CLI_KERNEL_FOLDERS. Returns their count (jupyter_folders.c)
 unsigned int cli_kernel_data_folders(const CliJupyterPythonsPythonCountCtx *args);
+// whether a Python holds ipykernel, by the package's folder in its site-packages (jupyter_folders.c)
 int cli_kernel_has_ipykernel(const CliJupyterCtx *args);
 // `name` joined under `folder` into the next of `folders` from `count`, where the list has room: the count after
 unsigned int cli_kernel_folder_append(const CliJupyterSystemCtx *args);
@@ -159,28 +161,32 @@ int cli_jupyter_kernel_interrupt(const CliJupyterSystemCtx *args);
 // the reader `at` of the kernel's started on a thread of its own, counted while it reads (jupyter_readers.c)
 void cli_kernel_reader_start(const CliJupyterAtCtx *args);
 
-// the kernel's process ended where it runs, the whole tree on Windows, as a kernel's own children would outlive it, and
-// the process elsewhere, and waited on; and its connection file and interrupt event let go (jupyter_requests.c)
+// the kernel's process ended where it runs, and waited on. On Windows the code ends the whole tree, since a kernel's
+// own children would outlive it, and elsewhere it ends the process (jupyter_requests.c)
 void cli_kernel_end(const CliJupyterAtCtx *args);
+// the kernel's connection file and interrupt event, let go (jupyter_requests.c)
 void cli_kernel_forgotten(const CliJupyterAtCtx *args);
 
-// a key no other process can guess, 64 hex digits, into `key`, sized for 65; the next of the numbers ids and
-// connection files are made with, from 1; an id made of the session and the next number into `id`, which is sized for
-// CLI_KERNEL_ID; and the time now written as Jupyter's headers write it, in UTC to the microsecond (jupyter_wire.c)
+// a key that no other process can guess, 64 hex digits, into `key`, sized for 65 (jupyter_wire.c)
 void cli_kernel_key_init(const CliJupyterKeyCtx *args);
+// the next of the numbers that the code makes ids and connection files with, from 1 (jupyter_wire.c)
 unsigned long long cli_kernel_next(void);
+// an id made of the session and the next number, into `id`, sized for CLI_KERNEL_ID (jupyter_wire.c)
 void cli_kernel_id_init(const CliJupyterSessionCtx *args);
+// the time now, written as Jupyter's headers write it, in UTC to the microsecond (jupyter_wire.c)
 void cli_kernel_now_write(const CliJupyterOutCtx *args);
 
-// A message of `msg_type` with `length` bytes of JSON content, signed and sent whole on `socket` in a job of the
-// kernels. Its header holds `id`. On the shell it goes in the queue where a request is in flight there. 1, or 0 where
-// the connection failed or the cells cannot meet it. Then the reply to `parent` received on the shell. The request in
-// flight there ends where it is `parent`'s, and the next queued goes out. Then a message's frames read back, past the
-// routing frames before the mark, and its signature checked. The page reads it as a message with `channel`, and its
-// parent's id goes into `parent`, sized for CLI_KERNEL_ID, "" where it is longer. 1, or 0 where the frames are not a
-// whole message signed with the kernel's key, or what they contain is no JSON (jupyter_wire.c)
+// a message of `msg_type` with `length` bytes of JSON content, signed and sent whole on `socket` in a job of the wire.
+// Its header carries `id`. On the shell, the code queues it where a request is in flight there. Returns 1, or 0 where
+// the connection failed or the cells cannot meet it (jupyter_wire.c)
 int cli_kernel_frames_send(const CliJupyterKernelCtx *args);
+// the reply to `parent`, received on the shell. Where the request in flight there is `parent`'s, that request ends, and
+// the code sends the next queued one (jupyter_wire.c)
 void cli_kernel_shell_answer(const CliJupyterKernelParentCtx *args);
+// a message's frames read back, past the routing frames before the mark, with its signature checked. The code writes it
+// as the page reads a message with `channel`. Its parent's id goes into `parent`, sized for CLI_KERNEL_ID, `""` where
+// it is longer. Returns 1, or 0 where the frames are not a whole message signed with the kernel's key, or what they
+// hold is no JSON (jupyter_wire.c)
 int cli_kernel_message_write(const CliJupyterOutCtx *args);
 
 struct CliJupyterKernelCtx

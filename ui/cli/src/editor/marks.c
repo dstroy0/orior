@@ -139,7 +139,7 @@ int cli_marks_toggle(const CliMarksCfg *args)
     }
     if (s_count == CLI_MARKS_MAX)
     {
-        mmgr_line_put(args->err_msg, "the tree has as many marked files as the list holds");
+        mmgr_line_put(args->err_msg, "the project has the maximum number of marked files");
         return -1;
     }
     VerbaLinea kept = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};

@@ -242,7 +242,7 @@ void test_a_part_may_not_grant_a_channel_it_does_not_have(void)
 {
     under_run_result();
     TEST_ASSERT_FALSE(s_greedy_created);
-    CLI_TEST_ASSERT_CONTAINS("may not grant lsp/rust", s_greedy_error);
+    CLI_TEST_ASSERT_CONTAINS("cannot grant lsp/rust", s_greedy_error);
 }
 
 void test_a_part_may_not_grant_every_channel(void)

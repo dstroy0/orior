@@ -245,7 +245,7 @@ int cli_run_result_within(const CliWordsCtx *args)
     unsigned long long length = args->length;
     if (args->run_result == &s_refused)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet a program run");
+        mmgr_line_put(args->err_msg, "not enough memory to run the program");
         return 0;
     }
     CliRunResultWorkState *const work_state = EMBED_CALL(cli_capacity_get, RanCtx, .run_result = args->run_result);

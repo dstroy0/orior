@@ -47,7 +47,7 @@ CliLevels *cli_archive_levels_taken(VerbaLinea *err_msg)
     CliLevels *const levels = g_platform_guard->temporary_buf_alloc(sizeof(*levels), g_cli_editor_owner);
     if (levels == NULL)
     {
-        mmgr_line_put(err_msg, "the archives a path runs through could not be taken");
+        mmgr_line_put(err_msg, "not enough memory for the archives in the path");
         return NULL;
     }
     for (unsigned int at = 0u; at < CLI_ARCHIVE_BUFFERS; at += 1u)
@@ -85,7 +85,7 @@ int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args)
     if (cell == NULL)
     {
         mmgr_line_put(args->err_msg, args->what);
-        mmgr_line_put(args->err_msg, " could not be taken");
+        mmgr_line_put(args->err_msg, ": not enough memory");
         return 0;
     }
     g_platform_guard->persistent_buf_release(buffer->bytes, g_cli_editor_owner);
@@ -448,7 +448,7 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
     if (args->descent->bytes == NULL)
     {
         mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->descent->name,
@@ -558,7 +558,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
             &(CarcerMovableCfg){.cell = cell, .offset = data_size, .src = &s_end, .bytes = sizeof(s_end)});
     if (done && !written)
     {
-        mmgr_line_put(args->err_msg, "the file read out of the archive could not be stored");
+        mmgr_line_put(args->err_msg, "cannot store the file from the archive");
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
     cli_archive_release(levels);

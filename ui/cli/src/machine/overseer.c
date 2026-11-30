@@ -40,10 +40,10 @@ typedef struct
     VerbaLinea *line;
 } OverseerCtx;
 
-// The token of the records' cell, a movable cell of their count and then the records, and 0 where there is none. The atomic word holds
-// the integer of the token's address. A reader reads the cell inside a pass of these turnstiles, and no call writes a
-// cell after its swap. Then whether a state changed since the last tick. The time of the next tick is the main
-// thread's own
+// The token of the records' cell, a movable cell of their count and then the records, and 0 where there is none. The
+// atomic word holds the integer of the token's address. A reader reads the cell inside a pass of these turnstiles, and
+// no call writes a cell after its swap. Then whether a state changed since the last tick. The time of the next tick is
+// the main thread's own
 static embed_atomic_word s_records;
 static EmbedTurnstiles s_records_turnstiles;
 static embed_atomic_u32 s_changed;
@@ -74,8 +74,8 @@ static unsigned int overseer_count(const CarcerMovableEntry *cell)
 }
 
 // The records copied out of the cell inside a pass, into a temporary cell of their count and `room` more, with their
-// count into `count_out`. The cell, or NULL where it holds no record and `room` is 0, or where the cells cannot meet it.
-// The caller gives the copy back
+// count into `count_out`. The cell, or NULL where it holds no record and `room` is 0, or where the cells cannot meet
+// it. The caller gives the copy back
 static OverseerRecord *overseer_copied(const CarcerMovableEntry *cell, unsigned int room, unsigned int *count_out)
 {
     const unsigned int count = overseer_count(cell);
@@ -89,11 +89,11 @@ static OverseerRecord *overseer_copied(const CarcerMovableEntry *cell, unsigned 
         (unsigned long long)(count + room) * sizeof(OverseerRecord), g_cli_overseer_owner);
     if ((records != NULL) && (count != 0u))
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = cell,
-                                                                     .offset = OVERSEER_HEAD,
-                                                                     .dst = records,
-                                                                     .bytes = (unsigned long long)count *
-                                                                              sizeof(OverseerRecord)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = OVERSEER_HEAD,
+                                .dst = records,
+                                .bytes = (unsigned long long)count * sizeof(OverseerRecord)});
     }
     *count_out = (records != NULL) ? count : 0u;
     return records;
@@ -141,23 +141,22 @@ static void overseer_changed(OverseerChange *change)
         const int changed = (records != NULL) && change->change(change, records, &count);
         const unsigned long long counted = count;
         const CarcerMovableEntry *const cell =
-            (changed && (count != 0u))
-                ? g_platform_guard->movable_buf_alloc(OVERSEER_HEAD + (counted * sizeof(OverseerRecord)),
-                                                      g_cli_overseer_owner)
-                : NULL;
+            (changed && (count != 0u)) ? g_platform_guard->movable_buf_alloc(
+                                             OVERSEER_HEAD + (counted * sizeof(OverseerRecord)), g_cli_overseer_owner)
+                                       : NULL;
         const int made =
-            changed && ((count == 0u) ||
-                        ((cell != NULL) &&
-                         g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                             .cell = cell, .offset = 0ULL, .src = &counted, .bytes = sizeof(counted)}) &&
-                         g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                             .cell = cell, .offset = OVERSEER_HEAD, .src = records,
-                             .bytes = counted * sizeof(OverseerRecord)})));
+            changed &&
+            ((count == 0u) ||
+             ((cell != NULL) &&
+              g_platform_guard->movable_buf_write(
+                  &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &counted, .bytes = sizeof(counted)}) &&
+              g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                  .cell = cell, .offset = OVERSEER_HEAD, .src = records, .bytes = counted * sizeof(OverseerRecord)})));
         // the atomic word holds the integer of the token's address
         embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)old;
-        const int swapped = made && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg,
-                                               .word = &s_records, .expected = &expected,
-                                               .value = (embed_atomic_word_value)(embed_word)cell);
+        const int swapped =
+            made && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_records,
+                               .expected = &expected, .value = (embed_atomic_word_value)(embed_word)cell);
         EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_records_turnstiles, place);
         g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
         if (!swapped)

@@ -216,8 +216,8 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
                    .message = "no Python is found to read SQLite with");
         memor.cpy(&(MemoriaCfg){
             .dst = args->failure->hint,
-            .src = "File, Toolchains finds Python, or takes its folder.",
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "File, Toolchains finds Python, or takes its folder.",
+            .src = "Use File > Toolchains to find Python or to set its folder.",
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "Use File > Toolchains to find Python or to set its folder.",
                                                    .cap = CLI_POOL_BYTES}) +
                      1u});
         return NULL;
@@ -317,7 +317,7 @@ int cli_db_lite_interrupt(const CliDbErrMsgCtx *args)
                    .bytes = s_interrupt, .size = sizeof(s_interrupt) - 1u);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, "SQLite's process takes no more");
+        mmgr_line_put(args->err_msg, "the SQLite process does not accept more requests");
     }
     return written;
 }

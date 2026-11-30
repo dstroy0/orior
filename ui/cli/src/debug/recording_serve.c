@@ -161,7 +161,7 @@ int cli_recording_run(const CliRecordingDapCtx *args)
     }
     else if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(args->err_msg, "no Python is found: File, Toolchains takes its folder");
+        mmgr_line_put(args->err_msg, "cannot find Python: set its folder in File > Toolchains");
         return 0;
     }
     cli_recording_run_end();
@@ -207,7 +207,7 @@ int cli_recording_run(const CliRecordingDapCtx *args)
         EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &s_running);
         (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &s_running);
         EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &s_running);
-        mmgr_line_put(args->err_msg, "the shim could not be given to ");
+        mmgr_line_put(args->err_msg, "cannot give the shim to ");
         mmgr_line_put(args->err_msg, python);
         return 0;
     }
@@ -279,7 +279,7 @@ void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
     VerbaLinea line = {line_buf, sizeof(line_buf), 0ULL};
     if (recording->step_count == 0u)
     {
-        mmgr_line_put(&line, "The run ran no line of the tree's own code; there is nothing to step through.\n");
+        mmgr_line_put(&line, "The run did not run a line of the project's own code. There is nothing to step through.\n");
     }
     else if (recording->cut)
     {

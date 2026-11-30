@@ -330,7 +330,7 @@ int cli_toolchains_choose(const CliToolchainsIdCfg *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if ((path[0] == '\0') && !saved)
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store toolchains in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store toolchains");
     }
     return saved;
 }

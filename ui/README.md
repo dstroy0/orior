@@ -78,7 +78,7 @@ Clone with `--recurse-submodules`, because MMgr comes from two submodules. Befor
 
 | system | the build needs |
 | --- | --- |
-| Linux | clang, CMake, Ninja and binutils. The window also needs the X11 headers of `libx11`, `libxext` and `libxi`. Install lld also: without lld, the link needs the LTO plugin of clang. |
+| Linux | clang, CMake, Ninja and binutils. The window needs no X11 library: it speaks the X protocol itself. Install lld also: without lld, the link needs the LTO plugin of clang. |
 | Windows | Git for Windows, LLVM, CMake and Ninja |
 | macOS | the Xcode command line tools, CMake and Ninja. The window does not build on macOS. |
 
@@ -97,7 +97,7 @@ and `ORIOR_NO_REPORTS` turns it off for a run.
 | --- | --- |
 | Windows | Git for Windows for the bash the scripts run in |
 | macOS | the Xcode command line tools |
-| Linux | the X11 headers `libx11`, `libxext` and `libxi`, and `libssl`, by their names in the distribution |
+| Linux | `libssl`, by its name in the distribution |
 
 The app works on the tree it is started in, or the one `ORIOR_ROOT` names. `ORIOR_BASH` and
 `ORIOR_PYTHON` name the bash and the Python the jobs run with, where the ones on the path are not the

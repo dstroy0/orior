@@ -194,7 +194,7 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
                     .each = cli_pending_name, .context_bytess = args->pending))
     {
         mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     for (unsigned int index = args->pending->name_count; !args->pending->full && (index > 0u); index -= 1u)
@@ -217,7 +217,7 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
     if (args->pending->full)
     {
         mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": it contains more than a paste takes");
+        mmgr_line_put(args->err_msg, ": it is too large to paste");
         return 0;
     }
     return 1;
@@ -229,7 +229,7 @@ int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
     CliPending *const pending = g_platform_guard->temporary_buf_alloc(sizeof(*pending), g_cli_editor_owner);
     if (pending == NULL)
     {
-        mmgr_line_put(args->err_msg, "a paste's walk could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the paste");
         return 0;
     }
     pending->count = 0u;
@@ -274,7 +274,7 @@ typedef struct
 EMBED_INLINE int cli_unmoved(const FilesPasteCtx *args)
 {
     mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, ": it could not be moved");
+    mmgr_line_put(args->err_msg, ": cannot move it");
     return 0;
 }
 
@@ -288,7 +288,7 @@ int cli_paste_begin(const CliFilesRootOutCtx *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->folder_out))
     {
         mmgr_line_put(args->err_msg, args->into);
-        mmgr_line_put(args->err_msg, " is no folder");
+        mmgr_line_put(args->err_msg, " is not a folder");
         return 0;
     }
     mmgr_line_ch(args->out, '[');
@@ -317,7 +317,7 @@ static int cli_paste_copied(const CliPasteEachCfg *args)
     if (!made)
     {
         mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": it could not be copied");
+        mmgr_line_put(args->err_msg, ": cannot copy it");
     }
     return made;
 }
@@ -399,7 +399,7 @@ int cli_files_free_in(const CliFilesRootErrMsgCfg *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = folder))
     {
         mmgr_line_put(args->err_msg, args->into);
-        mmgr_line_put(args->err_msg, " is no folder");
+        mmgr_line_put(args->err_msg, " is not a folder");
         return 0;
     }
     char free_path[CLI_PATH_MAX_LEN];
@@ -441,7 +441,7 @@ int cli_files_write_part(const CliFilesRootPathCfg *args)
          !EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = part, .size_pointer = &has)))
     {
         mmgr_line_put(args->err_msg, part);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     if (has != args->at)
@@ -458,7 +458,7 @@ int cli_files_write_part(const CliFilesRootPathCfg *args)
                     .size = args->size, .fresh = args->at == 0ULL))
     {
         mmgr_line_put(args->err_msg, part);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     if (args->last)

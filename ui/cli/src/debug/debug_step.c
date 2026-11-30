@@ -83,7 +83,7 @@ int cli_debug_lldb_script(const CliDebugSessionErrMsgCtx *args)
                     .bytes = g_cli_debug_lldb_script,
                     .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_debug_lldb_script, .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(args->err_msg, "orior's script for lldb could not be written at ");
+        mmgr_line_put(args->err_msg, "cannot write the lldb script of orior at ");
         mmgr_line_put(args->err_msg, script);
         return 0;
     }

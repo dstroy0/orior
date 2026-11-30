@@ -366,7 +366,7 @@ static int cli_found_pattern(const DocumentCtx *args)
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_editor_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(err_msg, "the text could not be searched: the cells cannot meet it");
+        mmgr_line_put(err_msg, "not enough memory to search the text");
         return 0;
     }
     unsigned int *const characters = (unsigned int *)(void *)(cell + sizeof(RegexpWorkState));
@@ -447,7 +447,7 @@ int cli_document_find_each(const CliDocumentLinesCfg *args)
         0ULL};
     if (work_state.required == NULL)
     {
-        mmgr_line_put(args->err_msg, "the text could not be searched: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "not enough memory to search the text");
         return 0;
     }
     unsigned long long size = 0ULL;
@@ -482,7 +482,7 @@ int cli_document_find_each(const CliDocumentLinesCfg *args)
     const int with_capacity = !needle_any || (joined && (work_state.match != NULL));
     if (!with_capacity)
     {
-        mmgr_line_put(args->err_msg, "the text could not be searched: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "not enough memory to search the text");
     }
     const int done =
         with_capacity &&

@@ -11,8 +11,8 @@
 #define CLI_INCLUDE_MARK 0x80000000u
 
 // One read of a grammar, a record of the call that reads it. That is the work state that the call reads the grammar
-// in progress into, and the one that the store passed the read. Also 1 where what the call reads does not fit it. Then the
-// grammar's brackets, each pair two characters, the one that opens and the one that closes, none where it has none.
+// in progress into, and the one that the store passed the read. Also 1 where what the call reads does not fit it. Then
+// the grammar's brackets, each pair two characters, the one that opens and the one that closes, none where it has none.
 // Last, the name that the grammar's `bracketToken` gives a bracket's token, `delimiter.bracket` where it gives none
 typedef struct
 {
@@ -446,7 +446,7 @@ EMBED_INLINE int cli_rule_read(const HighlightCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = args->value,
                     .type = CFG_JSON_ARRAY))
     {
-        mmgr_line_put(args->err_msg, "a rule that is no list");
+        mmgr_line_put(args->err_msg, "a rule that is not a list");
         return 0;
     }
     const unsigned int pattern = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
@@ -706,7 +706,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = args->def,
                     .type = CFG_JSON_OBJECT))
     {
-        mmgr_line_put(args->err_msg, "a grammar that is no object");
+        mmgr_line_put(args->err_msg, "a grammar that is not an object");
         return 0;
     }
     CliGrammarReading record = {args->grammar_work_state_pointer, 0, 0u, ""};
@@ -774,7 +774,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
         if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = state,
                         .type = CFG_JSON_ARRAY))
         {
-            mmgr_line_put(args->err_msg, "a state that is no list");
+            mmgr_line_put(args->err_msg, "a state that is not a list");
             return 0;
         }
         if (args->grammar_out->states >= reading->read->states_max)

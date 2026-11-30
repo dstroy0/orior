@@ -63,7 +63,7 @@ int cli_tests_list(const CliCommandLineRootCtx *args)
         if (work_state == NULL)
         {
             EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                       .text = "a listing of tests could not be taken");
+                       .text = "not enough memory for the list of tests");
             return CLI_NO_CODE;
         }
         VerbaLinea found = {work_state->found, sizeof(work_state->found), 0ULL};
@@ -98,7 +98,7 @@ int cli_tests_list(const CliCommandLineRootCtx *args)
     if (list_entries == 0u)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the tree contains no test that pytest or unittest finds");
+                   .text = "the project contains no test that pytest or unittest finds");
         return CLI_NO_CODE;
     }
     return 0;

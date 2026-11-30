@@ -241,7 +241,7 @@ static int views_asked(const char *path, VerbaLinea *err_msg)
     {
         if (at == CLI_REMOTE_VIEWS_MAX)
         {
-            mmgr_line_put(err_msg, "the near end waits on too many files of the far host");
+            mmgr_line_put(err_msg, "this window waits on too many files of the remote host");
             return CLI_REMOTE_VIEW_REFUSED;
         }
         embed_u32 free_state = VIEW_NONE;
@@ -280,7 +280,7 @@ static int views_asked(const char *path, VerbaLinea *err_msg)
         views_own_moved(wait, path, VIEW_ASKED, VIEW_TAKING))
     {
         views_wait_freed(wait);
-        mmgr_line_put(err_msg, "the link to the far host takes no open now");
+        mmgr_line_put(err_msg, "the link to the remote host cannot open a file now");
         return CLI_REMOTE_VIEW_REFUSED;
     }
     return CLI_REMOTE_VIEW_WAITS;
@@ -320,7 +320,7 @@ int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context
     views_wait_freed(wait);
     if (copy == NULL)
     {
-        mmgr_line_put(err_msg, "the cells cannot meet the text of the far file");
+        mmgr_line_put(err_msg, "not enough memory for the text of the remote file");
         return CLI_REMOTE_VIEW_REFUSED;
     }
     each(context, copy, size);
@@ -379,7 +379,7 @@ int cli_remote_view_save(const char *key, VerbaLinea *err_msg)
     const int sent = (path != NULL) && views_given(VIEWS_SAVE, path, NULL, 0ULL);
     if (!sent)
     {
-        mmgr_line_put(err_msg, "the link to the far host takes no save now");
+        mmgr_line_put(err_msg, "the link to the remote host cannot save a file now");
     }
     return sent;
 }
@@ -485,7 +485,7 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
         else
         {
             (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = wait->why, .src = "the cells cannot meet the text of the far file", .cap = sizeof(wait->why)});
+                .dst = wait->why, .src = "not enough memory for the text of the remote file", .cap = sizeof(wait->why)});
         }
         EMBED_ATOMIC_STORE(&wait->state, (wait->cell != NULL) ? VIEW_CAME : VIEW_REFUSED);
     }
@@ -810,7 +810,7 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
         !EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = root, .relative = path, .joined = full,
                     .err_msg = &err_msg))
     {
-        mmgr_line_put(&err_msg, "the path lies outside the far tree");
+        mmgr_line_put(&err_msg, "the path is outside the remote folder");
         views_refused(link, path, &err_msg);
         return;
     }

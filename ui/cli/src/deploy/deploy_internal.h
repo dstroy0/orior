@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// deploy_internal.h: what the deployment's sources share: the deployments deploy.json names, the places one sends to,
-// the files it sends and leaves out, and what each place has against what goes
+// deploy_internal.h: what the sources of the deployment share. That is the deployments that deploy.json names, the
+// places that one sends to, and the files that it sends and leaves out. Also what each place has against what goes
 #ifndef DEPLOY_INTERNAL_H
 #define DEPLOY_INTERNAL_H
 #include "../comms/link.h"
@@ -32,13 +32,13 @@ typedef struct CliDeployCtx CliDeployCtx;
 // the bytes a pool holds, fixed, outside the cellblock
 #define CLI_DEPLOY_POOL_BYTES (8u << 20u)
 
-// the max bytes of a shell line a deployment runs and of the listing of a machine's releases, and of the hashes of the
-// files a place has
+// the max bytes of a shell line that a deployment runs and of the listing of a machine's releases. Also the max bytes
+// of the hashes of the files that a place has
 #define CLI_DEPLOY_LINE (1ULL << 20u)
 #define CLI_DEPLOY_HASHES (32ULL << 20u)
 
-// A deployment: its name, the folder whose files go, the patterns of the files that stay, the places, how many
-// releases each place retains, and whether its files go into each place's folder itself
+// A deployment: its name, the folder whose files go, the patterns of the files that stay, and the places. Also how many
+// releases each place keeps, and whether its files go into each place's folder itself
 typedef struct
 {
     const char *name;
@@ -59,8 +59,8 @@ typedef struct
     char path[CLI_PATH_MAX_LEN];
 } CliDeployPosition;
 
-// A file a deployment sends: its path under the folder sent, its mode, and the SHA-256 of its bytes, empty where they
-// could not be read
+// A file that a deployment sends: its path under the folder sent, and its mode. Also the SHA-256 of its bytes, empty
+// where the code could not read them
 typedef struct
 {
     const char *path;
@@ -68,7 +68,8 @@ typedef struct
     char hash[65];
 } CliDeploySent;
 
-// A path and a text beside it: a file left out and the pattern that leaves it out, or a file at a place and its hash
+// A path and a text beside it. That is a file that the deployment leaves out and the pattern that leaves it out, or a
+// file at a place and its hash
 typedef struct
 {
     const char *path;
@@ -82,8 +83,8 @@ typedef struct CliDeployPairNodeStruct
     CliDeployPair pair;
 } CliDeployPairNode;
 
-// A pool: its bytes, fixed and located with the pool outside the cellblock, so they punch no hole in the persistent
-// tier, those used, and whether a place did not fit
+// A pool: its bytes, fixed, with the pool, outside the cellblock. Thus they punch no hole in the persistent tier. Also
+// those used, and whether a place did not fit
 typedef struct
 {
     char bytes[CLI_DEPLOY_POOL_BYTES];
@@ -91,10 +92,10 @@ typedef struct
     int refused;
 } CliDeployPool;
 
-// A run of a deployment: the deployment; its places; the patterns every file is matched against; the files it sends, by
-// their paths, and those it leaves out; for each place, the files changed there since they were last sent with their
-// hashes there, and the files there the tree no longer has; each list in the run's pool at its count; and the pool,
-// given back as the next run begins and as this one ends
+// A run of a deployment: the deployment, its places, and the patterns that every file goes against. Also the files that
+// it sends, by their paths, and those that it leaves out. For each place, also the files changed there since the last
+// send, with their hashes there. Also the files there that the tree no longer has. Each list is in the run's pool at
+// its count. Also the pool, which the code gives back when the next run begins and when this one ends
 typedef struct
 {
     CliJson json;
@@ -162,90 +163,98 @@ typedef struct CliDeployWork
     PlatformText releases_listing;
 } CliDeployWork;
 
-// the work of a place taken, empty, or NULL where the cells cannot meet it; and the work given back (deploy_there.c)
+// the work of a place taken, empty, or NULL where the cells cannot meet it. Then the work given back (deploy_there.c)
 CliDeployWork *cli_deploy_work_taken(void);
 void cli_deploy_work_released(CliDeployWork *work);
 
-// A tree that the read of deploy.json fills, taken to the file's size, and the pool that holds its deployments
-
-// a line printed through the teller of the run (deploy_run.c)
+// a line printed through the run's teller (deploy_run.c)
 void cli_deploy_print(const CliDeployCtx *args);
-// the lines of `new_text` that differ from `old`, each printed through the run's teller marked `-` for a line taken
-// out and `+` for a line put in, around the run of lines the two do not share at their heads and tails
-// (deploy_existing.c)
+// the lines of `new_text` that differ from `old`, each printed through the run's teller. A `-` marks a line taken out
+// and a `+` a line put in. That is around the run of lines that the two do not share at their heads and tails
+// (deploy_standing.c)
 void cli_deploy_difference(const CliDeployOldCtx *args);
 
-// `size` bytes placed in `pool` at a multiple of 8: where they are, NULL with the pool marked refused where a page
-// could not be taken; `size` bytes of `text` stored there with a 0 after, an empty text where they could not be; and
-// every page of a pool given back, the pool left empty (deploy_read.c)
+// the `size` bytes placed in `pool` at a multiple of 8. Returns where they stand, or NULL with the pool marked refused
+// where the code could not take a page (deploy_read.c)
 void *cli_deploy_on_position(const CliDeployPoolCtx *args);
+// the `size` bytes of `text` stored there with a 0 after. Returns an empty text where the code could not store them
+// (deploy_read.c)
 const char *cli_deploy_text_store(const CliDeployPoolCtx *args);
 // two texts in the order of their bytes: below 0 where `left` comes first, 0 where they are the same, above 0 where
 // `right` does (deploy_read.c)
 int cli_deploy_order(const CliDeployLeftCtx *args);
-// the deployments deploy.json at the tree's top folder names read into `tree`, `*count` of them from `*deployments`:
-// 1, or 0 with why given, none where it is not there; the tree given back; a place read from `text`, a folder on this
-// machine where it is a path, against the tree at `root`: 1, or 0 with why given; the place's name; the place's folder;
-// and a shell line run at a place, `size` bytes of `input` given it, what it wrote into `out`, a machine that prompts
-// for a password informed how a key reaches it (deploy_read.c)
+// the deployments that deploy.json at the tree's top folder names, read into `tree`, `*count` of them from
+// `*deployments`. Returns 1, or 0 with why given, and none where it is not there (deploy_read.c)
 int cli_deploy_read(const CliDeployRootCtx *args);
+// a place read from `text`, a folder on this machine where it is a path, against the tree at `root`: 1, or 0 with why
+// given (deploy_read.c)
 int cli_deploy_position(const CliDeployTextCtx *args);
+// the place's name (deploy_read.c)
 void cli_deploy_position_name(const CliDeploySizeCtx *args);
+// the place's folder (deploy_read.c)
 const char *cli_deploy_position_folder(const CliDeploySizeCtx *args);
+// a shell line run at a place, with `size` bytes of `input` given to it, and what it wrote into `out`. The code tells a
+// machine that asks for a password how a key reaches it (deploy_read.c)
 int cli_deploy_remote_run(const CliDeploySizeCtx *args);
 
-// whether `name` fits the glob `pattern`, `*` taking any run of characters and `?` any one; the pattern of `patterns`,
-// `count` of them, that leaves out the file at `path` under the folder sent, NULL where none does; and the name of the
-// release made `seconds` after 1970 began, in UTC, which sorts as the releases were made (deploy_gather.c)
+// whether `name` fits the glob `pattern`, with `*` for any run of characters and `?` for any one (deploy_gather.c)
 int cli_deploy_fits(const CliDeploySizePatternCtx *args);
+// the pattern of `patterns`, `count` of them, that leaves out the file at `path` under the folder sent, NULL where none
+// does (deploy_gather.c)
 const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args);
+// the name of the release made `seconds` after 1970 began, in UTC, which sorts in the order that the releases came
+// (deploy_gather.c)
 void cli_deploy_release_name(const CliDeployOutSecondsCtx *args);
-// the modes git's index gives the run's tree's files read into `pool`; and the mode of the file at `in_tree` in the
-// tree, at `full` here, while that pool has them: `0755` where it runs and `0644` where not, as the index gives it,
-// else as it is here (deploy_gather.c)
+// the modes that git's index gives the run's tree's files, read into `pool` (deploy_gather.c)
 void cli_deploy_modes_read(const CliDeployPoolCtx *args);
+// the mode of the file at `in_tree` in the tree, at `full` here, while that pool has them. That is `0755` where it runs
+// and `0644` where not, as the index gives it, else as it is here (deploy_gather.c)
 unsigned int cli_deploy_mode(const CliDeployInTreeCtx *args);
-// the files the run's deployment sends and those it leaves out, each hashed, sorted by path: 1, or 0 with why given;
-// and the full path of the file the run sends at `index` into `out` (deploy_walk.c)
+// the files that the run's deployment sends and those that it leaves out, each hashed and sorted by path: 1, or 0 with
+// why given (deploy_walk.c)
 int cli_deploy_gather(const CliDeployTextCtx *args);
+// the full path of the file that the run sends at `index`, into `out` (deploy_walk.c)
 void cli_deploy_full(const CliDeployOutIndexCtx *args);
-// the tar stream of the files the run sends but the paths of `preserved`, `preserved_count` of them, each with its mode
-// and the time `time`, a path longer than a ustar header fits in a PAX header before it, written to the file at `path`:
-// 1, or 0 with why given (deploy_tar.c)
+// the tar stream of the files that the run sends, but not the paths of `preserved`, `preserved_count` of them. Each has
+// its mode and the time `time`, and a PAX header comes before a path longer than a ustar header holds. The code writes
+// it to the file at `path`. 1, or 0 with why given (deploy_tar.c)
 int cli_deploy_tar(const CliDeployErrMsgPathCtx *args);
 
-// what a place has and what was last sent there, in the work `work`, given back (deploy_there.c)
+// what a place has and what the code last sent there, in the work `work`, given back (deploy_there.c)
 void cli_deploy_there_free(CliDeployWork *work);
 
-// the text beside `path` among `count` pairs sorted by path, NULL where it is not among them; the hash the run sends
-// `path` with, NULL where it does not send it; the file of the record of the hashes last sent by the run's deployment
-// to the place at `index` into `path`, sized for CLI_PATH_MAX_LEN: 1, or 0 where orior's own folder is not known;
-// that record read into the work's `last`, none where it is not there or reads as no object of texts; and the hashes of
-// the files under `folder` of the place at `index` read into the work's `there`: 1, or 0 with why given
-// (deploy_there.c)
+// the text beside `path` among `count` pairs sorted by path, NULL where it is not among them (deploy_there.c)
 const char *cli_deploy_find(const CliDeployCountCtx *args);
+// the hash that the run sends `path` with, NULL where it does not send it (deploy_there.c)
 const char *cli_deploy_ours(const CliDeployCountCtx *args);
+// the file of the record of the hashes that the run's deployment last sent to the place at `index`, into `path`, sized
+// for CLI_PATH_MAX_LEN. Returns 1, or 0 where the code does not know orior's own folder (deploy_there.c)
 int cli_deploy_record_path(const CliDeployIndexPathCtx *args);
+// that record read into the work's `last`, none where it is not there or reads as no object of texts (deploy_there.c)
 void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args);
+// the hashes of the files under `folder` of the place at `index`, read into the work's `there`: 1, or 0 with why given
+// (deploy_there.c)
 int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args);
 
-// what the place at `index` has under `folder` against what was last sent there and what goes now, recorded in the run,
-// and printed as it is found: 1, or 0 with why given; and the record of the hashes last sent to a place written after a
-// send, the files it retained there recorded as they are there (deploy_existing.c)
+// what the place at `index` has under `folder` against what the code last sent there and what goes now. The code
+// records it in the run, and prints it as it finds it. 1, or 0 with why given (deploy_standing.c)
 int cli_deploy_existing(const CliDeployErrMsgIndexCtx *args);
+// the record of the hashes last sent to a place, written after a send. It records the files that it kept there as they
+// are there (deploy_standing.c)
 void cli_deploy_record(const CliDeployErrMsgIndexCtx *args);
 
-// the files sent to the place at `index`, into a new release `release` where `releases`, else into its folder itself,
-// those retained there and those gone retained, carried over from the release it runs: 1, or 0 with why given
+// the files sent to the place at `index`, into a new release `release` where `releases`, else into its folder itself.
+// The code carries over those kept there and those gone, from the release that it runs. 1, or 0 with why given
 // (deploy_send.c)
 int cli_deploy_send_to(const CliDeployErrMsgCtx *args);
-// the shell line that turns a machine's `current` in `folder` to `release`; a place's releases past the newest `retain`
-// taken away; and each place's `current` turned back to the release before it: 1, or 0 with why given (deploy_send.c)
+// the shell line that turns a machine's `current` in `folder` to `release` (deploy_send.c)
 void cli_deploy_switch_line(const CliDeployOutCtx *args);
+// a place's releases past the newest `retain`, taken away (deploy_send.c)
 void cli_deploy_prune(const CliDeployIndexCtx *args);
+// each place's `current` turned back to the release before it: 1, or 0 with why given (deploy_send.c)
 int cli_deploy_roll_back(const CliDeployTextCtx *args);
-// the files at the place at `index` that the tree no longer has deleted, in its folder itself, each printed: 1, or 0
-// with why given (deploy_send.c)
+// the code deletes the files at the place at `index` that the tree no longer has, in its folder itself. It prints
+// each: 1, or 0 with why given (deploy_send.c)
 int cli_deploy_remove(const CliDeployErrMsgIndexCtx *args);
 
 struct CliDeployErrMsgCtx

@@ -260,18 +260,6 @@ static int resolver_asked(embed_u32 server, const char *host, size_t length, emb
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &to, .bytes = sizeof(to), .val = 0);
 #if defined(__APPLE__)
     to.sin_len = sizeof(to);
-    int kernel_host_address(const char *host, unsigned int port, KernelAddressIp *address)
-    {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = address, .bytes = sizeof(*address), .val = 0);
-#if defined(__APPLE__)
-        address->sin_len = sizeof(*address);
-#endif
-        address->sin_family = KERNEL_AF_INET;
-        // Explicit cast narrows the port, which a port of the internet holds in 16 bits
-        address->sin_port = kernel_htons((unsigned short)port);
-        return kernel_address_found(host, &address->sin_addr.s_addr);
-    }
-
 #endif
     to.sin_family = KERNEL_AF_INET;
     // the port of DNS, in the order of the network

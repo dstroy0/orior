@@ -245,19 +245,19 @@ static int cli_block_stored(const ArchiveDeflateCtx *args)
     const unsigned long long at = args->bits->at;
     if ((at + 4ULL) > args->data_size)
     {
-        mmgr_line_put(args->err_msg, "a stored block's header is cut");
+        mmgr_line_put(args->err_msg, "the header of a stored block ends too early");
         return 0;
     }
     const unsigned int length = args->data[at] | ((unsigned int)args->data[at + 1ULL] << 8u);
     const unsigned int check = args->data[at + 2ULL] | ((unsigned int)args->data[at + 3ULL] << 8u);
     if (length != ((~check) & 0xffffu))
     {
-        mmgr_line_put(args->err_msg, "a stored block's length does not check");
+        mmgr_line_put(args->err_msg, "the length of a stored block is not valid");
         return 0;
     }
     if ((at + 4ULL + length) > args->data_size)
     {
-        mmgr_line_put(args->err_msg, "a stored block is cut");
+        mmgr_line_put(args->err_msg, "a stored block ends too early");
         return 0;
     }
     if ((*args->size + length) > args->capacity)

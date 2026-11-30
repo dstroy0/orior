@@ -41,7 +41,7 @@ void test_the_checks_host_without_a_host_is_refused(void)
     CliInstallOptions options;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_install.options, CliInstallCfg, .words = words, .count = 1u, .options = &options,
                                  .err_msg = &s_err_msg));
-    CLI_TEST_ASSERT_CONTAINS("--checks-host takes the host", s_why);
+    CLI_TEST_ASSERT_CONTAINS("--checks-host needs a host", s_why);
 }
 
 void test_a_word_not_taken_is_refused(void)

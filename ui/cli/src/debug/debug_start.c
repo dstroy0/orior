@@ -664,7 +664,7 @@ int cli_debug_plan(const CliDebugStartCfg *args)
                     .nodes_max = CLI_DEBUG_START_NODES, .text_max = CLI_DEBUG_START_TEXT,
                     .what = "the tree a debug session starts with", .owner = g_cli_debug_owner))
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the tree a debug session starts with");
+        mmgr_line_put(args->err_msg, "not enough memory to start the debug session");
         return 0;
     }
     const int planned =

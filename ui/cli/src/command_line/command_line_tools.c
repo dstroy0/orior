@@ -284,7 +284,7 @@ EMBED_INLINE unsigned int tools_block_comment(const CommandLineToolsCtx *args)
     if (args->at + 2u >= args->count)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "--block-comment takes two words, the opening and the closing");
+                   .text = "--block-comment needs two words: the start and the end of a comment");
         return CLI_TOOLS_REFUSED;
     }
     const unsigned int block =
@@ -417,7 +417,7 @@ int cli_new_plugin(const CliCommandLineWordsCountCtx *args)
     if (!EMBED_CALL(tools_tree_reserve, CommandLineToolsCtx, .words = args->words, .count = args->count))
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the tree of the plugin's words could not be given a cell");
+                   .text = "not enough memory for the words of the plugin");
         return CLI_WRONG;
     }
     const int written = EMBED_CALL(tools_new_plugin, CommandLineToolsCtx, .words = args->words, .count = args->count);
@@ -434,12 +434,12 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
     if ((args->count == 0u) ||
         (cellul.starts(&(CatenaFinitaCfg){.src = args->words[0], .other = "--", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(args->err_msg, "add takes the toolchain's name first");
+        mmgr_line_put(args->err_msg, "add needs the toolchain name first");
         return CLI_JSON_NONE;
     }
     if (!tools_tree_reserve(args))
     {
-        mmgr_line_put(args->err_msg, "the tree of the toolchain's words could not be given a cell");
+        mmgr_line_put(args->err_msg, "not enough memory for the words of the toolchain");
         return CLI_JSON_NONE;
     }
     const unsigned int tool =
@@ -457,7 +457,7 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
         if (at + 1u >= args->count)
         {
             mmgr_line_put(args->err_msg, args->words[at]);
-            mmgr_line_put(args->err_msg, " takes a value");
+            mmgr_line_put(args->err_msg, " needs a value");
             return CLI_JSON_NONE;
         }
         const char *const flag = args->words[at];
@@ -493,7 +493,7 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
         }
         else
         {
-            mmgr_line_put(args->err_msg, "add knows no ");
+            mmgr_line_put(args->err_msg, "add does not know ");
             mmgr_line_put(args->err_msg, flag);
             return CLI_JSON_NONE;
         }

@@ -194,7 +194,7 @@ static int cli_qry_joined_bytes_run(const CliQryPathOutCfg *args)
     if ((bytes == NULL) || (at != size))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": the run could not be read whole");
+        mmgr_line_put(args->err_msg, ": cannot read all of the run");
         return 0;
     }
     return 1;
@@ -308,7 +308,7 @@ static int cli_qry_append_run(const CliQryPathCfg *args)
     if (!appended)
     {
         mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " is not a record the run takes, or larger than half its ring");
+        mmgr_line_put(args->err_msg, " is not a record type of the run, or is larger than half its ring");
     }
     return appended;
 }

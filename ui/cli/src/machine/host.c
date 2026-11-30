@@ -84,7 +84,7 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->into))
     {
         mmgr_line_put(args->err_msg, args->into);
-        mmgr_line_put(args->err_msg, ": it could not be made");
+        mmgr_line_put(args->err_msg, ": cannot make it");
         return -1LL;
     }
     long long count = 0LL;
@@ -126,7 +126,7 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
                 !EMBED_CALL(cli_path_file_internal.file_runnable, CliPathFileCtx, .path = path))
             {
                 mmgr_line_put(args->err_msg, path);
-                mmgr_line_put(args->err_msg, ": it could not be written");
+                mmgr_line_put(args->err_msg, ": cannot write it");
                 return -1LL;
             }
             count += 1LL;
@@ -158,7 +158,7 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &list_entries, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED))
     {
-        mmgr_line_put(args->err_msg, "flatpak-spawn: it could not be started");
+        mmgr_line_put(args->err_msg, "flatpak-spawn: cannot start it");
         return -1LL;
     }
     unsigned long long length = 0ULL;

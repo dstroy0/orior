@@ -286,7 +286,7 @@ EMBED_INLINE int cli_write_on_to(const SettingsSyncImportCtx *args)
                     .bytes = args->text, .size = size))
     {
         mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;
@@ -359,7 +359,7 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
                         PLATFORM_TIER_TEMPORARY);
     if (settings.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "the settings written could not be given a cell");
+        mmgr_line_put(args->err_msg, "not enough memory for the settings");
         return 0;
     }
     char path[CLI_PATH_MAX_LEN];
@@ -378,7 +378,7 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
                        .there = args->there, .keys = args->keys, .key_count = args->key_count, .out = &settings.line);
         if (!reserved)
         {
-            mmgr_line_put(args->err_msg, "the settings taken could not be given cells");
+            mmgr_line_put(args->err_msg, "not enough memory for the settings");
         }
         text = settings.cell;
         size = platform_text_size(&settings);
@@ -427,7 +427,7 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
                         PLATFORM_TIER_TEMPORARY);
     if (written.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "an import written could not be given a cell");
+        mmgr_line_put(args->err_msg, "not enough memory for the import");
         return 0;
     }
     EMBED_CALL(cli_settings_sync_capacity_object_internal.capacity_begin, CliSettingsSyncWorkStateObjectCtx,
@@ -436,7 +436,7 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
     allocating->place = g_platform_guard->temporary_buf_alloc(CLI_ALLOCATING_BYTES, g_cli_machine_owner);
     if (allocating->place == NULL)
     {
-        mmgr_line_put(args->err_msg, "an import written could not be given a cell");
+        mmgr_line_put(args->err_msg, "not enough memory for the import");
         platform_text_ended(&written);
         return 0;
     }

@@ -68,7 +68,7 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
             cli_command_line_internal.err, CliCommandLineCtx,
             .text =
                 "deploy takes a deployment's name and what to do, preview, send or roll back, and then what to do of "
-                "files changed there and of files gone from the tree");
+                "files changed there and of files gone from the project");
         return CLI_WRONG;
     }
     char root_text[CLI_PATH_MAX_LEN];
@@ -106,7 +106,7 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
                                           "system_path", "orior_path", "build_path",      "missing"};
     if (args->count < 2u)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "libraries takes the program to read");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "libraries needs the program to read");
         return CLI_WRONG;
     }
     CliProgramsReadState *const read_state =
@@ -114,7 +114,7 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
     if (read_state == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the cells cannot meet what a program's libraries are read with");
+                   .text = "not enough memory to read the libraries of the program");
         return CLI_WRONG;
     }
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = read_state->path,
@@ -188,7 +188,7 @@ int cli_line_program(const CliCommandLineWordsCtx *args)
         if (args->count < 3u)
         {
             EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                       .text = "write-raised takes the file staged and the file to write");
+                       .text = "write-raised needs the staged file and the file to write");
             *code = CLI_WRONG;
             return 1;
         }

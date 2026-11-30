@@ -486,7 +486,7 @@ int cli_lsp_request(const CliLspErrMsgLengthCfg *args)
         (void)EMBED_CALL(cli_lsp_err_msg_length.notify, CliLspErrMsgLengthCfg, .lsp = args->lsp,
                          .method = "$/cancelRequest", .params = cancel, .length = cancel_line.at, .err_msg = &unsent);
         mmgr_line_put(args->err_msg, args->method);
-        mmgr_line_put(args->err_msg, " had no answer in ");
+        mmgr_line_put(args->err_msg, " did not answer in ");
         mmgr_line_decimal(args->err_msg, args->wait / 1000ULL, 1u);
         mmgr_line_put(args->err_msg, " s");
         return 0;

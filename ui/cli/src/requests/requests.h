@@ -1,29 +1,31 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// requests.h: Requests: a file of HTTP requests, `.http` or `.rest`, as JetBrains' HTTP Client writes them, each sent
-// from this process and its answers stored.
+// requests.h: Requests, a file of HTTP requests, `.http` or `.rest`, as JetBrains' HTTP Client writes them. The code
+// sends each from this process and stores its answers.
 //
-// A file contains requests one after another, each starting at a line of `###`, the rest of which names it, or at the
-// top of the file. A request is its request line, the method and the address, GET where no method is written, an
-// address that runs on in indented lines; the lines of its headers under it; and after a blank line its body, or `<
-// path` for a body read from a file beside it. A line of `#` or `//` before the body is a comment, `# @name x` names
-// the request, and `# @no-redirect` prevents it from following a redirect. A line `@name = value` outside a request's
-// body sets a variable of the file, and a line of `> ` after a body, a handler of JetBrains' that runs a script, is
-// passed over: a request here runs nothing.
+// A file holds requests one after another. Each starts at a line of `###`, whose rest names it, or at the top of the
+// file. A request is its request line, the method and the address, GET where it names no method. The address can run on
+// in indented lines. The lines of its headers come under it. After a blank line comes its body, or `< path` for a body
+// that the code reads from a file beside it.
 //
-// `{{name}}` is for the value of a variable: of the file, or of the environment chosen, read from
-// http-client.env.json and the reader's own http-client.private.env.json, each the nearest beside the file or in a
-// folder above it within the tree, the private values over the shared ones and `$shared` giving values to every
-// environment; or it is one of `{{$uuid}}`, `{{$timestamp}}`, `{{$isoTimestamp}}` and `{{$randomInt}}`. The private
-// file is the reader's alone: impero adds its name to the tree's .gitignore as it makes it.
+// A line of `#` or `//` before the body is a comment. The line `# @name x` names the request, and `# @no-redirect`
+// stops its redirects. A line `@name = value` outside a request's body sets a variable of the file. The code passes
+// over a line of `> ` after a body, a handler of JetBrains' that runs a script: a request here runs nothing.
 //
-// A request goes out over HTTP/1.1 from this process, through the system's TLS for https (tls.h), and its answer is
-// read whole: chunked, gzip and deflate are undone, and a redirect is followed up to ten times. Each request's last
-// answers are stored in orior's own folder, the last first, each with what was sent, for the reader to look back on and
-// compare. A curl line becomes a request, and a request a curl line. What a call gives is written as JSON, as the
-// window reads it (requests_parse.c, requests_written.c, requests_values.c, requests_fill.c, requests_ready.c,
-// requests_url.c, requests_head.c, requests_http.c, requests_send.c, requests_answer.c, requests_history.c,
-// requests_words.c, requests_curl.c, requests_curl_line.c)
+// The text `{{name}}` stands for the value of a variable: of the file, or of the environment chosen. The code reads the
+// environment from http-client.env.json and the reader's own http-client.private.env.json. Each is the nearest beside
+// the file, or in a folder above it in the tree. The private values go over the shared ones, and `$shared` gives values
+// to every environment. Else the text is one of `{{$uuid}}`, `{{$timestamp}}`, `{{$isoTimestamp}}` and
+// `{{$randomInt}}`. The private file is the reader's alone: impero adds its name to the tree's .gitignore when it makes
+// it.
+//
+// A request goes out over HTTP/1.1 from this process, through the system's TLS for https (tls.h). The code reads its
+// answer whole: it undoes chunked, gzip and deflate, and follows a redirect up to ten times. It stores each request's
+// last answers in orior's own folder, the last first, each with what the code sent, for the reader to compare. A curl
+// line becomes a request, and a request a curl line. The code writes what a call gives as JSON, as the window reads it.
+// The sources are these (requests_parse.c, requests_white.c, requests_written.c, requests_values.c, requests_fill.c,
+// requests_ready.c, requests_url.c, requests_head.c, requests_http.c, requests_send.c, requests_answer.c,
+// requests_history.c, requests_words.c, requests_curl.c, requests_curl_line.c, requests_pane.c)
 #ifndef REQUESTS_H
 #define REQUESTS_H
 #include "../command_line/cli_internal.h"
@@ -37,30 +39,30 @@ typedef struct CliRequestsCfg CliRequestsCfg;
 #define CLI_REQUESTS_PUBLIC "http-client.env.json"
 #define CLI_REQUESTS_PRIVATE "http-client.private.env.json"
 
-// the requests of `size` bytes of `text`, a file of requests, and the variables it sets, written into `out`; and the
-// key the answers of the request whose part contains line `line`, or the last before it, are stored under, its name,
-// else its method and address as written, into `out`. Each 1, or 0 with why given (requests_written.c)
+// the requests of `size` bytes of `text`, a file of requests, and the variables that it sets, written into `out`. 1, or
+// 0 with why given (requests_written.c)
 int cli_requests_on_parse(const CliRequestsTextCfg *args);
+// the key that the answers of a request go under, into `out`. That is the request whose part holds line `line`, or the
+// last before it. The key is its name, else its method and address as the file has them. 1, or 0 with why given
+// (requests_written.c)
 int cli_requests_key_at(const CliRequestsTextCfg *args);
 
-// the environment files of the file at `path`, the names of their environments and the tree's paths of the shared
-// file and the private one, written into `out`; the reader's private environment file made beside the file at `path`
-// where none is there, with its name added to the tree's .gitignore, its path in the tree into `out` as a JSON string.
-// Each 1, or 0 with
-// why given (requests_values.c)
+// the environment files of the file at `path`, written into `out`. That is the names of their environments, and the
+// tree's paths of the shared file and the private one. 1, or 0 with why given (requests_values.c)
 int cli_requests_environments(const CliRequestsTextCfg *args);
+// the reader's private environment file, made beside the file at `path` where none is there, with its name added to the
+// tree's .gitignore. Its path in the tree goes into `out` as a JSON string. 1, or 0 with why given (requests_values.c)
 int cli_requests_private_init(const CliRequestsTextCfg *args);
 
-// the answer the request at line `line` of the file at `path`, whose text is `size` bytes of `text`, gets in
-// environment `env`, none where it is NULL, stored with its last answers and written into `out`: 1, or 0 with why given
-// (requests_send.c); the answers stored for the request named `key` of the file at `path`, the last first, written into
-// `out`, with the key (requests_history.c)
+// the answers stored for the request named `key` of the file at `path`, the last first, written into `out` with the key
+// (requests_history.c)
 int cli_requests_answers(const CliRequestsTextCfg *args);
 
-// the curl line that sends the request at line `line`, for bash and the shells that read quotes as it does; and the
-// request a curl line sends, written as a request of a file. Each written into `out` as a JSON string: 1, or 0 with
-// why given (requests_curl_line.c, requests_curl.c)
+// the curl line that sends the request at line `line`, for bash and the shells that read quotes as it does. It goes
+// into `out` as a JSON string. 1, or 0 with why given (requests_curl_line.c)
 int cli_requests_curl(const CliRequestsTextCfg *args);
+// the request that a curl line sends, written as a request of a file. It goes into `out` as a JSON string. 1, or 0 with
+// why given (requests_curl.c)
 int cli_requests_from_curl(const CliRequestsCfg *args);
 
 struct CliRequestsTextCfg
@@ -112,17 +114,26 @@ EMBED_TABLE_STORAGE CliRequestsTextNs cli_requests_text_table EMBED_UNUSED = {
     .curl = cli_requests_curl,
 };
 
-// The Requests view of the Comms pane as the window reads it (requests_pane.c): for the file of requests displayed, the
-// answers stored for the request its cursor is in, read again where the cursor moves into another request. Over
-// the rows the head's choices: Send, which reads Sending and is inert while a send runs, Copy as curl, then No
-// environment and each environment of the file, the one chosen lit. The rows: where the last send was refused, its
-// refusal; the displayed answer's status, colored good, moved or failed by its class, with its total time, its size and
-// its redirects, or why it failed; its times; a group row Headers opening to a row each header; a group row Sent
-// opening to what was sent; its body a row a line, arranged where it is JSON, with a row that reads so where it is cut
-// or not text; and with two answers or more a group row Last answers, a row each answer with its box lit where it is
-// checked and the one displayed marked, and a Compare row inert unless two are checked, the two compared after it a row
-// a line with a sign: a space for a line both have, a minus for one only the older has, a plus for one only the newer
-// has. With no answer, one row reads so. Every text is copied into the row's own bytes with its length, cut to
+// The Requests view of the Comms pane as the window reads it (requests_pane.c). For the file of requests displayed, it
+// holds the answers stored for the request that its cursor is in. The code reads them again where the cursor moves into
+// another request. Over the rows are the head's choices: Send, which reads `Sending` and does nothing while a send
+// runs, and Copy as curl. Then come No environment and each environment of the file, with the chosen one lit. The rows
+// are these:
+//
+// - where the code refused the last send, its refusal
+// - the displayed answer's status, colored good, moved or failed by its class, with its total time, its size and its
+//   redirects, or why it failed
+// - its times
+// - a group row Headers, which opens to a row for each header
+// - a group row Sent, which opens to what the code sent
+// - its body, a row for each line, laid out where it is JSON. A row says so where the code cut the body or it is not
+//   text
+// - with two answers or more, a group row Last answers, with a row for each answer. Each answer's box is lit where the
+//   reader checked it, and the displayed one has a mark. A Compare row does nothing unless the reader checked two.
+//   After it come the two compared, a row for each line with a sign. The sign is a space for a line that both have. It
+//   is a minus for one that only the older has, and a plus for one that only the newer has
+//
+// With no answer, one row says so. The code copies every text into the row's own bytes with its length, cut to
 // CLI_REQUESTS_ROW_TEXT
 #define CLI_REQUESTS_ROW_REFUSAL 0u
 #define CLI_REQUESTS_ROW_STATUS 1u
@@ -135,7 +146,7 @@ EMBED_TABLE_STORAGE CliRequestsTextNs cli_requests_text_table EMBED_UNUSED = {
 #define CLI_REQUESTS_ROW_ANSWER 8u
 #define CLI_REQUESTS_ROW_COMPARE 9u
 #define CLI_REQUESTS_ROW_SIGN 10u
-// a group row's group: the headers, what was sent, the last answers
+// a group row's group: the headers, what the code sent, and the last answers
 #define CLI_REQUESTS_GROUP_HEADERS 0u
 #define CLI_REQUESTS_GROUP_SENT 1u
 #define CLI_REQUESTS_GROUP_ANSWERS 2u
@@ -170,36 +181,45 @@ typedef struct
 } CliRequestsRow;
 
 typedef struct CliRequestsPaneCfg CliRequestsPaneCfg;
-// the pane begun, `woken` waking the view's thread as an answer comes in; the request the cursor of the view `key` at
-// `path` is in at `line`, the displayed view's where `key` is NULL, in the tree at `root`, the command line's where it
-// is NULL, sent on a worker of its own and its stored answers read again there: 1 where it started,
-// 0 where a send runs or nothing is to send; whether a send runs; and the answer of a send taken in where one came in,
-// and while `displayed` the answers followed to the request the displayed view's cursor is in: 1 where the rows changed
+// the pane begun, with `woken` to wake the view's thread when an answer comes in (requests_pane.c)
 void cli_requests_pane_begin(const CliRequestsPaneCfg *args);
+// the request that the cursor of the view `key` at `path` is in at `line`, sent on a worker of its own. Where `key` is
+// NULL, that is the displayed view's request. The tree is at `root`, the command line's where `root` is NULL. The
+// worker reads the stored answers again. Returns 1 where the send started, or 0 where a send runs or nothing is to send
+// (requests_pane.c)
 int cli_requests_pane_send(const CliRequestsPaneCfg *args);
+// whether a send runs (requests_pane.c)
 int cli_requests_pane_sending(const CliRequestsPaneCfg *args);
+// the answer of a send, taken in where one came in. While `displayed`, the answers follow the request that the
+// displayed view's cursor is in. Returns 1 where the rows changed (requests_pane.c)
 int cli_requests_pane_step(const CliRequestsPaneCfg *args);
-// the answers stored for the request the line `line` of the view `key` at `path` is in read where its request is
-// another than the one displayed, or where `force`, with the file's environments: 1 where the rows changed
+// the answers stored for the request that the line `line` of the view `key` at `path` is in, with the file's
+// environments. The code reads them where that request is another than the one displayed, or where `force`. Returns 1
+// where the rows changed (requests_pane.c)
 int cli_requests_pane_follow(const CliRequestsPaneCfg *args);
-// the environment chosen, `at` among the head's choices; how many rows there are; the row `at` into `row`: 1, or 0 past
-// the last; the group of the row `at` opened or closed; the answer of the row `at` displayed; its box checked, or not
-// where it is; and the two answers checked compared: 1 where they were
+// the environment chosen, `at` among the head's choices (requests_pane.c)
 void cli_requests_pane_env(const CliRequestsPaneCfg *args);
+// how many rows there are (requests_pane.c)
 unsigned int cli_requests_pane_rows(const CliRequestsPaneCfg *args);
+// the row `at` into `row`: 1, or 0 past the last (requests_pane.c)
 int cli_requests_pane_row(const CliRequestsPaneCfg *args);
+// the group of the row `at`, opened or closed (requests_pane.c)
 void cli_requests_pane_toggle(const CliRequestsPaneCfg *args);
+// the answer of the row `at`, displayed (requests_pane.c)
 void cli_requests_pane_show(const CliRequestsPaneCfg *args);
+// the box of the row `at`, checked, or cleared where the reader checked it (requests_pane.c)
 void cli_requests_pane_check(const CliRequestsPaneCfg *args);
+// the two checked answers compared: 1 where the code compared them (requests_pane.c)
 int cli_requests_pane_compare(const CliRequestsPaneCfg *args);
-// the curl line of the request at `line` of the view `key` at `path`, the displayed view's where `key` is NULL as for a
-// send, in the environment chosen written into `out`: 1,
-// or 0 with why written; the same put on the system's clipboard: 1 where it went; how many choices the head has; and
-// the choice `at` into `row`, its text, lit where it is the environment chosen, inert where it can do nothing: 1, or 0
-// past the last
+// the curl line of the request at `line` of the view `key` at `path`, in the environment chosen, written into `out`.
+// Where `key` is NULL, that is the displayed view's request, as for a send. 1, or 0 with why written (requests_pane.c)
 int cli_requests_pane_curl(const CliRequestsPaneCfg *args);
+// the same curl line put on the system's clipboard: 1 where it went (requests_pane.c)
 int cli_requests_pane_copy(const CliRequestsPaneCfg *args);
+// how many choices the head has (requests_pane.c)
 unsigned int cli_requests_pane_choices(const CliRequestsPaneCfg *args);
+// the choice `at` into `row`, with its text. It is lit where it is the environment chosen, and inert where it can do
+// nothing. Returns 1, or 0 past the last (requests_pane.c)
 int cli_requests_pane_choice(const CliRequestsPaneCfg *args);
 struct CliRequestsPaneCfg
 {

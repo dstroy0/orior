@@ -24,7 +24,7 @@ int cli_servers_plugin_program(const CliServersErrMsgJsonCtx *args)
     args->folder_out[0] = '\0';
     if (name == NULL)
     {
-        mmgr_line_put(err_msg, "the plugin's server names no program");
+        mmgr_line_put(err_msg, "the plugin server has no program");
         return 0;
     }
     if (toolchain == NULL)

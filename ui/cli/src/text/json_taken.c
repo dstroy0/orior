@@ -203,7 +203,7 @@ EMBED_INLINE unsigned int json_alloc_in(const JsonTakenCtx *args)
                     .text_max = size + args->text_more, .what = "a tree's nodes and texts", .owner = args->owner))
     {
         g_platform_guard->persistent_buf_release(tokens, args->owner);
-        mmgr_line_put(err_msg, "the cells a tree is read into could not be taken");
+        mmgr_line_put(err_msg, "not enough memory to read the JSON tree");
         return CLI_JSON_NONE;
     }
     const unsigned int root =
@@ -255,7 +255,7 @@ unsigned int cli_json_file_alloc(const CliJsonTreeErrMsgCfg *args)
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return CLI_JSON_NONE;
     }
     // the tree stores its texts of its own, and the call lets the file go as the read ends

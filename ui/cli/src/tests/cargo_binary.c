@@ -264,7 +264,7 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
     if (one == NULL)
     {
         mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is no Rust test of this tree");
+        mmgr_line_put(args->err_msg, " is not a Rust test of this project");
     }
     else
     {

@@ -96,7 +96,7 @@ EMBED_INLINE int run_positions(const DeployRunCtx *args)
     if (tos == 0u)
     {
         mmgr_line_put(err_msg, run->deployment.name);
-        mmgr_line_put(err_msg, " names no place to send to");
+        mmgr_line_put(err_msg, " has no destination");
         return 0;
     }
     run->place = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
@@ -119,7 +119,7 @@ EMBED_INLINE int run_positions(const DeployRunCtx *args)
                               .size = ((unsigned long long)run->deployment.excludes + 1u) * sizeof(run->pattern[0]));
     if (run->pool.refused)
     {
-        mmgr_line_put(err_msg, "deploy.json: to names more than impero supports");
+        mmgr_line_put(err_msg, "deploy.json: to has more entries than impero supports");
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = run->changed_list, .bytes = tos * sizeof(run->changed_list[0]), .val = 0u});
@@ -428,7 +428,7 @@ int cli_deploy_run(const CliDeployRootCfg *args)
     }
     if (done && (found == count))
     {
-        mmgr_line_put(args->err_msg, "deploy.json names no deployment ");
+        mmgr_line_put(args->err_msg, "deploy.json has no deployment ");
         mmgr_line_put(args->err_msg, args->name);
         done = 0;
     }

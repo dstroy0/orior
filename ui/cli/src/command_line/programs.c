@@ -40,13 +40,13 @@ int cli_box_made(const char *root, const char *program, const char *name, const 
     const PlatformBox *const added = (more != NULL) ? more : &none;
     if ((added->read_count > CLI_BOX_MORE) || (added->write_count > CLI_BOX_MORE) || (added->run_count > CLI_BOX_MORE))
     {
-        mmgr_line_put(err_msg, "the box of a plugin's process names more folders than it holds");
+        mmgr_line_put(err_msg, "the plugin process sandbox has more folders than it can hold");
         return 0;
     }
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(err_msg, "orior has no folder of its own for the cache of a plugin's process");
+        mmgr_line_put(err_msg, "cannot find the orior folder for the plugin process cache");
         return 0;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = box_out->tree, .src = root, .cap = CLI_PATH_MAX_LEN});
@@ -70,11 +70,12 @@ int cli_box_made(const char *root, const char *program, const char *name, const 
     {
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = box_out->cache);
     }
+    // The finish ended the text in place and left `at` where it was. The next part goes over the end
     mmgr_line_ch(&cache, '/');
     mmgr_line_put(&cache, name);
     if ((mmgr_line_finish(&built) == 0ULL) || !cached || (mmgr_line_finish(&cache) == 0ULL))
     {
-        mmgr_line_put(err_msg, "the box of a plugin's process names a path past its bound");
+        mmgr_line_put(err_msg, "a path of the plugin process sandbox is too long");
         return 0;
     }
     // The kernel grants a folder only where it is there, and so the call makes both folders that the box writes
@@ -90,7 +91,8 @@ int cli_box_made(const char *root, const char *program, const char *name, const 
         programs += (folders[at][0] != '\0') ? 1u : 0u;
     }
     box_out->reads[0] = box_out->tree;
-    memor.cpy(&(MemoriaCfg){.dst = &box_out->reads[1], .src = box_out->runs, .bytes = programs * sizeof(box_out->runs[0])});
+    memor.cpy(
+        &(MemoriaCfg){.dst = &box_out->reads[1], .src = box_out->runs, .bytes = programs * sizeof(box_out->runs[0])});
     box_out->writes[0] = box_out->built;
     box_out->writes[1] = box_out->cache;
     memor.cpy(&(MemoriaCfg){.dst = &box_out->reads[1u + programs],

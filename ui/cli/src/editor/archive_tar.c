@@ -254,7 +254,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     }
     if (args->size < 10ULL)
     {
-        mmgr_line_put(args->err_msg, "the archive is cut");
+        mmgr_line_put(args->err_msg, "the archive ends too early");
         return 0;
     }
     const unsigned char flags = bytes[3];
@@ -279,7 +279,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
         at = (zero != NULL) ? (unsigned long long)(zero - bytes) : args->size;
         if (at >= args->size)
         {
-            mmgr_line_put(args->err_msg, "a gzip's header is cut");
+            mmgr_line_put(args->err_msg, "the gzip header ends too early");
             return 0;
         }
         at += 1ULL;
@@ -287,7 +287,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     at += ((flags & 2u) != 0u) ? 2ULL : 0ULL;
     if (at > args->size)
     {
-        mmgr_line_put(args->err_msg, "a gzip is cut");
+        mmgr_line_put(args->err_msg, "the gzip ends too early");
         return 0;
     }
     unsigned long long used = 0ULL;
@@ -306,7 +306,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     if (check !=
         EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = args->out, .size = *args->out_size))
     {
-        mmgr_line_put(args->err_msg, "the gzip does not check");
+        mmgr_line_put(args->err_msg, "the gzip checksum is not correct");
         return 0;
     }
     return 1;

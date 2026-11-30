@@ -8,7 +8,7 @@
 
 // what the pane reads where the tree has no run
 #define RUNS_EMPTY_TEXT                                                                                                \
-    "No query runs in this tree. A run's .qry shows here from the moment its writer creates it, wherever its script "  \
+    "No query runs in this project. A run's .qry shows here from the moment its writer creates it, wherever its script "  \
     "was started."
 
 typedef struct

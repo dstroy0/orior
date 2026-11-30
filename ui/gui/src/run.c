@@ -350,6 +350,12 @@ static int run_press(const GuiPaneCfg *args)
     return 0;
 }
 
+// the row's own menu, which the CLI builds: a job's rows, or a line's
+static int run_menu(const GuiPaneCfg *args)
+{
+    return EMBED_CALL(cli_job_runs_row.menu, CliJobRunsRowCfg, .row_at = args->row);
+}
+
 // text typed goes to the field that takes the keys
 static int run_text(const GuiPaneCfg *args)
 {
@@ -437,6 +443,7 @@ const GuiPaneTable gui_run_table = {
     .action = run_action,
     .row_draw = run_row_draw,
     .press = run_press,
+    .menu = run_menu,
     .text = run_text,
     .key = run_key,
     .read = run_read,

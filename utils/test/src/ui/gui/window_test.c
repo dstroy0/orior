@@ -2334,7 +2334,7 @@ static void run_keys_checked(void)
                .request = s_run_args, .args_max = 4u, .lists = s_run_lists, .lists_max = 8u, .text_out = s_run_text,
                .text_max = sizeof(s_run_text));
     (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_run_catalog, .id = "build/alpha",
-                     .group = "build", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
+                     .group = "assemble", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
                      .opens = "");
     EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_run_catalog, .key = "name",
                .type = "word", .required = 1);
@@ -2348,11 +2348,11 @@ static void run_keys_checked(void)
                                          .pane_read = &s_window.panes[(unsigned int)s_window.side_menu.foot],
                                          .frame = &s_window.frame, .row = 0u);
     s_window.driven_count = 0u;
-    const char *const to_row[5] = {"to", "row", "build", "--speed", "0"};
+    const char *const to_row[5] = {"to", "row", "assemble", "--speed", "0"};
     cli_check(asked_words("pointer", to_row, 5u) && (s_window.driven_count == 1u) &&
                   EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = group_row, .x = s_window.driven[0].x,
                              .y = s_window.driven[0].y),
-              "to row build queues a move inside the group's row");
+              "to row assemble queues a move inside the group's row");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = &gui_run_table, .frame = &s_window.frame);
     s_window.driven_count = 0u;
     const char *const to_start[5] = {"to", "action", "Start", "--speed", "0"};

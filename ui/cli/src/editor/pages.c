@@ -278,7 +278,7 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     if (!EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = args->path, .size_pointer = &size))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     // the code lets go a text stored under the key already first, and stops its index and removes its shadow
@@ -302,7 +302,7 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     }
     if (one == NULL)
     {
-        mmgr_line_put(args->err_msg, "the paged text's cells could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the paged text");
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(*one)});
@@ -310,7 +310,7 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     if (!EMBED_CALL(pages_cells_alloc, PagesCtx, .one = one, .size = size))
     {
         one->reserved = 0;
-        mmgr_line_put(args->err_msg, "the paged text's cells could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the paged text");
         return 0;
     }
     {
@@ -520,14 +520,14 @@ EMBED_INLINE int cli_file_lines(const PagesCtx *args)
     if (!EMBED_CALL(cli_index_adjacent, PagesCtx, .one = args->one, .from = from, .start = &start,
                     .first_line = &first_line))
     {
-        mmgr_line_put(args->err_msg, "the index has not read that far yet");
+        mmgr_line_put(args->err_msg, "the index did not read that far yet");
         return 0;
     }
     // The lines from the start stored in a cell of a window of the file from there to the byte they end by
     unsigned long long whole = 0ULL;
     if (!EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = args->one->path, .size_pointer = &whole))
     {
-        mmgr_line_put(args->err_msg, "it could not be read");
+        mmgr_line_put(args->err_msg, "cannot read it");
         return 0;
     }
     const unsigned long long begin = (start < whole) ? start : whole;
@@ -546,7 +546,7 @@ EMBED_INLINE int cli_file_lines(const PagesCtx *args)
                    .count_u64 = cut ? cap : window, .size_pointer = &size, .owner = g_cli_editor_owner);
     if (bytes == NULL)
     {
-        mmgr_line_put(args->err_msg, "it could not be read");
+        mmgr_line_put(args->err_msg, "cannot read it");
         return 0;
     }
     // the lines from the start, those from `from` on put after the lines read
@@ -612,7 +612,7 @@ EMBED_INLINE int cli_write_lines(const PagesCtx *args)
     {
         g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
         mmgr_line_put(args->err_msg, args->one_read->shadow);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     unsigned long long at = 0ULL;

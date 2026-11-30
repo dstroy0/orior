@@ -293,7 +293,7 @@ static int cli_on_check(const CheckersCtx *args)
     if (EMBED_CALL(cli_trust_tree_words.block, CliTrustTreeWordsCfg, .tree = root))
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " does not run in a tree whose own code is disabled");
+        mmgr_line_put(err_msg, " does not run in a project that you do not trust");
         return 0;
     }
     unsigned int folders = 0u;
@@ -308,7 +308,7 @@ static int cli_on_check(const CheckersCtx *args)
                     .count = 1u, .path = program))
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is not found: File, Toolchains opens its install page or takes its folder");
+        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
         return 0;
     }
     const char *words[CLI_WORDS_MAX + 2u] = {program};
@@ -414,7 +414,7 @@ int cli_checkers_check_file(const CliCheckersOutCfg *args)
     CliCheckWorkState *const work = checkers_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(args->err_msg, "a check could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the check");
         return 0;
     }
     const unsigned int tool =
@@ -485,7 +485,7 @@ int cli_checkers_check_tree(const CliCheckersOutCfg *args)
     CliCheckWorkState *const work = checkers_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(args->err_msg, "a check could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the check");
         return 0;
     }
     const unsigned int tool =

@@ -1223,7 +1223,7 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
         (path_bytes > sizeof(model->path_text)))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": the cells cannot meet the notebook");
+        mmgr_line_put(args->err_msg, ": not enough memory for the notebook");
         return 0;
     }
     *model = (CliNotebookModel){0};
@@ -1252,7 +1252,7 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
         if (model->root != CLI_JSON_NONE)
         {
             mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": the cells cannot meet the notebook");
+            mmgr_line_put(args->err_msg, ": not enough memory for the notebook");
         }
         EMBED_CALL(model_released, NotebookCellsCtx, .model = model);
         return 0;
@@ -1437,7 +1437,7 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     if (texts == NULL)
     {
         mmgr_line_put(args->err_msg, args->full);
-        mmgr_line_put(args->err_msg, ": the cells cannot meet the notebook");
+        mmgr_line_put(args->err_msg, ": not enough memory for the notebook");
         return 0;
     }
     if (model->output_used != 0ULL)
@@ -1484,7 +1484,7 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
         g_platform_guard->persistent_buf_release(token, g_cli_notebook_open_owner);
         g_platform_guard->persistent_buf_release(texts, g_cli_notebook_open_owner);
         mmgr_line_put(args->err_msg, args->full);
-        mmgr_line_put(args->err_msg, ": the cells cannot meet the notebook");
+        mmgr_line_put(args->err_msg, ": not enough memory for the notebook");
         return 0;
     }
     const unsigned int root = EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .node = model->root,
@@ -1530,7 +1530,7 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     if (!saved)
     {
         mmgr_line_put(args->err_msg, args->full);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     model->dirty = 0;

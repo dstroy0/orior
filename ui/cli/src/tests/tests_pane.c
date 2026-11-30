@@ -558,7 +558,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
         {
             g_platform_guard->persistent_buf_release(text, g_cli_tests_pane_owner);
             cli_notice_post(&(CliNoticesCfg){
-                .text = "No test is found to run: Run, Find Tests says what is taken as one.", .failed = 1});
+                .text = "There are no tests to run. Use Run > Find Tests to see which tests the window finds.", .failed = 1});
             return 0;
         }
     }
@@ -576,7 +576,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
     {
         EMBED_ATOMIC_STORE(&s_running, 0u);
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The tests could not be run.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot run the tests.", .failed = 1});
         return 0;
     }
     return 1;

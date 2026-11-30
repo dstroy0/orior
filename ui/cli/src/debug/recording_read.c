@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// recording_read.c: a recorded run read from the recorder's lines, its steps, frames, files, threads and raises
-// positioned in one movable cell the replay owns with the lines they came from, and what the replay reads of it by
-// index: a step, a frame, a step by frame, a file, a thread, a raise, a name and a line record
+// recording_read.c: a recorded run, read from the recorder's lines. The code lays its steps, frames, files, threads and
+// raises in one movable cell that the replay owns, with the lines they came from. Also what the replay reads of it by
+// index. That is a step, a frame, a step by frame, a file, a thread, a raise, a name and a line record
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "recording_internal.h"
 
-// The counts a recording's lines give by their types, read off the text before the lines are read whole: the steps,
-// the frames by the largest number a call or a line names, the files by the largest number a file record names, the
-// threads and the raises
+// The counts that a recorded run's lines give by their types, read off the text before the code reads the lines whole.
+// That is the steps, and the frames by the largest number that a call or a line names. Also the files by the largest
+// number that a file record names, the threads and the raises
 typedef struct
 {
     unsigned int steps;
@@ -22,12 +22,12 @@ typedef struct
 } ReadCounts;
 CliReplay *g_cli_replay;
 
-// the max bytes of one line of the recording read
+// the max bytes of one line of the recorded run that the code reads
 #define CLI_RECORDING_LINE_TEXT (1ULL << 20u)
 
-// The tables of a recording as it is read, in a cell of the read's own with the text the lines are read from in
-// another: each table's start, and where each is from the cell's start, which the recording's cell retains; the
-// tables and the text are written into the recording's movable cell as the read ends
+// The tables of a recorded run during its read, in a cell of the read's own, with the text of the lines in another.
+// That is each table's start, and where each stands from the cell's start, which the run's cell keeps. The code writes
+// the tables and the text into the run's movable cell when the read ends
 typedef struct
 {
     unsigned char *cell;
@@ -44,8 +44,8 @@ typedef struct
     unsigned long long size;
 } ReadWork;
 
-// each thread's stack of frames as the recording is read, in a cell of its own of `s_capacities` frames, its depth, and
-// whether it has one; each cell given back once the recording is read
+// each thread's stack of frames during the read of a recorded run, in a cell of its own of `s_capacities` frames. Also
+// its depth, and whether it has one. The code gives each cell back once it read the run
 static unsigned int *s_stacks[CLI_RECORDING_THREADS];
 static unsigned int s_capacities[CLI_RECORDING_THREADS];
 static unsigned int s_depths[CLI_RECORDING_THREADS];
@@ -74,7 +74,7 @@ typedef struct
     ReadWork *work;
 } RecordingReadCtx;
 
-// `bytes` of the recording's cell at `offset` read into `dst`, which is left zero where the recording has no cell
+// the `bytes` of the recorded run's cell at `offset`, read into `dst`, which stays zero where the run has no cell
 EMBED_INLINE void part_read(const RecordingReadCtx *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->dst, .val = 0, .bytes = (embed_word)args->bytes});
@@ -159,8 +159,8 @@ const char *cli_recording_name(const CliRecordingAtFramesCtx *args)
     return out;
 }
 
-// the whole number written at `at` of `size` bytes of `text`, read up to its first character that is no digit: the
-// number, all ones where none is written or it passes an unsigned int
+// the whole number written at `at` of `size` bytes of `text`, read up to its first character that is no digit. Returns
+// the number, or all ones where the text holds none or it passes an unsigned int
 EMBED_INLINE unsigned int read_digits(const RecordingReadCtx *args)
 {
     const char *text = args->text;
@@ -210,8 +210,8 @@ EMBED_INLINE void read_on_count(const RecordingReadCtx *args)
     }
 }
 
-// the next part of the work cell, `bytes` long, taken from `*at`, its start aligned to a word's boundary and written
-// into `*part_at` as its place from the cell's start: its start
+// the next part of the work cell, `bytes` long, taken from `*at`, with its start on a word's boundary. Its place from
+// the cell's start goes into `*part_at`. Returns its start
 EMBED_INLINE void *read_part(const RecordingReadCtx *args)
 {
     unsigned char **at = args->at_u8s;
@@ -221,9 +221,9 @@ EMBED_INLINE void *read_part(const RecordingReadCtx *args)
     return part;
 }
 
-// the work cell taken for the counts of its `size` bytes of `text` and its parts set into it, the frames and files
-// zero and the names one empty name, each part's place retained on the recording: 1, or 0 with the read holding no
-// tables
+// the work cell taken for the counts of its `size` bytes of `text`, with its parts set into it. The frames and files
+// are zero, and the names are one empty name. The code keeps each part's place on the recorded run. Returns 1, or 0
+// with no tables in the read
 EMBED_INLINE int read_work_alloc(const RecordingReadCtx *args)
 {
     CliRecording *const recording = args->recording;
@@ -282,8 +282,8 @@ EMBED_INLINE int read_work_alloc(const RecordingReadCtx *args)
     return 1;
 }
 
-// `size` bytes of `text`, one line of the recording, read into `json`, a tree sized to it: its array, CLI_JSON_NONE
-// where the line is none or passes the max a line holds
+// the `size` bytes of `text`, one line of the recorded run, read into `json`, a tree sized to it. Returns its array, or
+// CLI_JSON_NONE where the line is none or passes the max that a line holds
 EMBED_INLINE unsigned int record_read(const RecordingReadCtx *args)
 {
     CliJson *const json = args->json;
@@ -313,7 +313,8 @@ void cli_recording_record(const CliRecordingCtx *args)
     {
         return;
     }
-    // the line is zero-ended in the recording's cell, copied into a cell of this call for the tree's read
+    // the line ends with a zero in the recorded run's cell. The code copies it into a cell of this call for the tree's
+    // read
     const unsigned long long length = g_platform_guard->movable_buf_measure(
         &(CarcerMovableCfg){.cell = recording->cell, .offset = recording->text_at + args->at_u64});
     char *const line = (length <= CLI_RECORDING_LINE_TEXT)
@@ -504,7 +505,7 @@ EMBED_INLINE void read_return(const RecordingReadCtx *args)
     }
 }
 
-// a raise read: an exception passing up through frames is raised again in each, and the first is where it began
+// a raise read: an exception that passes up through frames rises again in each, and the first is where it began
 EMBED_INLINE void read_raise(const RecordingReadCtx *args)
 {
     CliRecording *const recording = &g_cli_replay->recording;
@@ -589,7 +590,7 @@ void cli_recording_let_go(void)
     recording->used = 1u;
 }
 
-// a record of the recording read by its type
+// a record of the recorded run, read by its type
 EMBED_INLINE void read_store(const RecordingReadCtx *args)
 {
     CliRecording *const recording = &g_cli_replay->recording;
@@ -663,8 +664,8 @@ EMBED_INLINE void read_store(const RecordingReadCtx *args)
     }
 }
 
-// the tables and the text written into one movable cell of the recording's, the text after the tables: 1, or 0 where
-// the cell cannot be taken
+// the tables and the text, written into one movable cell of the recorded run's, with the text after the tables. Returns
+// 1, or 0 where the code cannot take the cell
 EMBED_INLINE int read_stored(const RecordingReadCtx *args)
 {
     CliRecording *const recording = args->recording;
@@ -696,8 +697,8 @@ void cli_recording_read(const CliRecordingPathCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = recording->path,
                             .src = args->path,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
-    // the recording's file read into a cell of this call, its lines ended with zero bytes in place of their ends so
-    // each is as one text in the recording's cell
+    // the recorded run's file read into a cell of this call. Its lines end with zero bytes in place of their ends. Thus
+    // each is one text in the run's cell
     unsigned long long size = 0ULL;
     char *text = EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = args->path, .size_pointer = &size)
                      ? g_platform_guard->temporary_buf_alloc(size + CLI_FILE_SLACK, g_cli_debug_owner)

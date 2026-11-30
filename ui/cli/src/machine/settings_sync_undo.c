@@ -296,7 +296,7 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
     CliAllocations *const allocations = &record;
     if (!undo_lock(allocations))
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the imports saved");
+        mmgr_line_put(args->err_msg, "not enough memory for the saved imports");
         return 0;
     }
     char synced[CLI_PATH_MAX_LEN];
@@ -347,7 +347,7 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
             if (!back)
             {
                 mmgr_line_put(args->err_msg, (bytes == NULL) ? saved : path);
-                mmgr_line_put(args->err_msg, (bytes == NULL) ? ": it could not be read" : ": it could not be written");
+                mmgr_line_put(args->err_msg, (bytes == NULL) ? ": cannot read it" : ": cannot write it");
                 g_platform_guard->persistent_buf_release(
                     allocations->work_state.json.node,
                     mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));
@@ -363,7 +363,7 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
                  !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
         {
             mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": it could not be taken out");
+            mmgr_line_put(args->err_msg, ": cannot remove it");
             g_platform_guard->persistent_buf_release(
                 allocations->work_state.json.node,
                 mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));
@@ -378,7 +378,7 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
     if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = backup_dir))
     {
         mmgr_line_put(args->err_msg, backup_dir);
-        mmgr_line_put(args->err_msg, ": it could not be taken out");
+        mmgr_line_put(args->err_msg, ": cannot remove it");
         g_platform_guard->persistent_buf_release(
             allocations->work_state.json.node,
             mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));

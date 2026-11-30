@@ -263,7 +263,7 @@ int cli_debug_request(const CliDebugSessionCommandCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     if (!mmgr_line_ok(&answer->args.line))
     {
-        mmgr_line_put(err_msg, "the request's arguments could not be stored: they do not fit");
+        mmgr_line_put(err_msg, "the arguments of the request are too large");
         return 0;
     }
     // the arguments as written, an empty object where none are; and the work state emptied for a request after this one

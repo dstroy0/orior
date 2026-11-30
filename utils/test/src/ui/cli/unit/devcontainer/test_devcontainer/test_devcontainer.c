@@ -292,7 +292,7 @@ void test_a_description_with_nothing_to_build_reports_it(void)
     tree_written("devcontainer_empty", "{ \"name\": \"empty\" }", ".devcontainer/devcontainer.json");
     TEST_ASSERT_FALSE(EMBED_CALL(cli_devcontainer_root.plan, CliDevcontainerRootCfg, .root = s_dir, .plan_out = &s_plan, .err_msg = &s_err_msg));
     TEST_ASSERT_GREATER_THAN_UINT64(0ull, mmgr_line_finish(&s_err_msg));
-    CLI_TEST_ASSERT_CONTAINS("names no image", s_error);
+    CLI_TEST_ASSERT_CONTAINS("has no image", s_error);
 }
 
 void test_a_description_uses_memory_sized_to_it_and_releases_it(void)

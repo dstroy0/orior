@@ -257,7 +257,7 @@ static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
     }
     else if (!EMBED_CALL(cli_trust_file, TrustCtx, .path = path))
     {
-        mmgr_line_put(args->err_msg, "impero finds no folder of its own");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder");
         return 0;
     }
     char key[CLI_PATH_MAX_LEN];
@@ -273,7 +273,7 @@ static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
     if (cell == NULL)
     {
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        mmgr_line_put(args->err_msg, "the cellblock could not meet the answers");
+        mmgr_line_put(args->err_msg, "not enough memory for the answers");
         return 0;
     }
     VerbaLinea out = mmgr_line_over(cell, capacity);
@@ -290,7 +290,7 @@ static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
                                          .bytes = out.out, .size = out.at);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, "the answers could not be written to ");
+        mmgr_line_put(args->err_msg, "cannot write the answers to ");
         mmgr_line_put(args->err_msg, path);
     }
     g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);

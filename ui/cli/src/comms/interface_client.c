@@ -214,7 +214,7 @@ static int client_request(const InterfaceClientCtx *args)
     const int answered = EMBED_ATOMIC_LOAD(&args->client->answered) != 0u;
     if (!answered)
     {
-        mmgr_line_put(args->err_msg, "the container gave no answer");
+        mmgr_line_put(args->err_msg, "the container did not answer");
         return 0;
     }
     if ((args->client->answer_size != 0ULL) && (args->client->answer[0] == CLI_IPC_TYPE_REFUSED))
@@ -247,7 +247,7 @@ CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
     }
     if (client == NULL)
     {
-        mmgr_line_put(args->err_msg, "this process has as many ends of the interface as it can");
+        mmgr_line_put(args->err_msg, "this process has the maximum number of interface ends");
         return NULL;
     }
     // an end's answer, frame and queued bodies are the buffers of the reader's thread. Thus they stay fixed outside the

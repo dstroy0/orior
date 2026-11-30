@@ -33,7 +33,7 @@
 // bytes of a file's text as the last commit has it, and the key of a file stored for its changes alone. Last, no place,
 // the max parts open at once, and the max paths out that the list's reads keep
 #define CHANGES_EMPTY "The commit message is empty."
-#define CHANGES_NONE "No file is taken."
+#define CHANGES_NONE "Select a file to commit."
 #define CHANGES_OUT 4096ULL
 #define CHANGES_TEXT_MAX (1ULL << 20u)
 #define CHANGES_KEY "changes:"
@@ -1329,6 +1329,11 @@ int cli_changes_menu(const CliGitChangesCfg *args)
     cli_menus_own_begin();
     cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){"Open File", "file-open", "", read.path,
                                                         (read.state == 'D') ? "never" : "", "", 0, 0, 0, 0, 0u}});
+    // a file that is there shows its changes against the last commit, with the catalog's label
+    if (read.state != 'D')
+    {
+        (void)cli_menus_own_named(&(CliMenusCfg){.command = "change-show", .item_args = read.path});
+    }
     cli_menus_own_line();
     cli_menus_own_row(
         &(CliMenusCfg){.item = &(CliItem){"Copy Path", "file-copy-path", "", read.path, "", "", 0, 0, 0, 0, 0u}});

@@ -400,7 +400,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     if (region == NULL)
     {
         g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, "the grammars stored take more than impero supports");
+        mmgr_line_put(err_msg, "the stored grammars are larger than impero supports");
         return 0;
     }
     CliGrammarEntry grammar;
@@ -414,7 +414,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     {
         (void)g_platform_guard->movable_buf_release(region, g_cli_grammars_owner);
         g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, "the grammars stored take more than impero supports");
+        mmgr_line_put(err_msg, "the stored grammars are larger than impero supports");
         return 0;
     }
     EMBED_CALL(cli_copy, HighlightStoreCtx, .read = &read, .region = arranged, .copy = &grammar.grammar);
@@ -427,7 +427,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     {
         (void)g_platform_guard->movable_buf_release(grammar.region, g_cli_grammars_owner);
         (void)g_platform_guard->movable_buf_release(grammar.name_table, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, "the grammars stored take more than impero supports");
+        mmgr_line_put(err_msg, "the stored grammars are larger than impero supports");
         return 0;
     }
     return 1;
@@ -681,7 +681,7 @@ static int cli_color(const HighlightStoreCtx *args)
     }
     if (region == NULL)
     {
-        mmgr_line_put(args->err_msg, "the grammar's copy could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the grammar");
         return 0;
     }
     CliHighlightWorkState reserved;
@@ -706,7 +706,7 @@ static int cli_color(const HighlightStoreCtx *args)
     g_platform_guard->persistent_buf_release(region, g_cli_grammars_owner);
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "the coloring could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the syntax colors");
         return 0;
     }
     return 1;

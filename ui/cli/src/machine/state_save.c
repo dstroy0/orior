@@ -48,7 +48,7 @@ EMBED_INLINE int cli_atomic_write(const StateSaveCtx *args)
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": it could not be made");
+        mmgr_line_put(args->err_msg, ": cannot make it");
         return 0;
     }
     // the file's path with its extension put as `saving`
@@ -75,7 +75,7 @@ EMBED_INLINE int cli_atomic_write(const StateSaveCtx *args)
         !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = adjacent, .to = path))
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;
@@ -98,7 +98,7 @@ EMBED_INLINE int cli_map_write(const StateSaveCtx *args)
     {
         g_platform_guard->persistent_buf_release(written, g_cli_state_owner);
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it is larger than a stored file reads back, or its cell could not be taken");
+        mmgr_line_put(args->err_msg, ": it is too large, or there is not enough memory for it");
         return 0;
     }
     const int whole = EMBED_CALL(cli_atomic_write, StateSaveCtx, .path = args->path, .text = out.out, .size = out.at,
@@ -342,14 +342,14 @@ EMBED_INLINE int cli_map_changed(const StateSaveCtx *args)
             (stored > 3ULL))
         {
             mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": its entries could not be read whole, and a save over them would lose them");
+            mmgr_line_put(args->err_msg, ": cannot read all its entries, and a save would lose them");
             return 0;
         }
     }
     if (*map == CLI_JSON_NONE)
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": the cells it is read into could not be taken");
+        mmgr_line_put(args->err_msg, ": not enough memory to read it");
         return 0;
     }
     if (args->text != NULL)
@@ -390,7 +390,7 @@ EMBED_INLINE int cli_backup_saved(const StateSaveCtx *args)
                     .owner = g_cli_state_owner))
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": the cells it is written from could not be taken");
+        mmgr_line_put(args->err_msg, ": not enough memory to write it");
         return 0;
     }
     const unsigned int object =

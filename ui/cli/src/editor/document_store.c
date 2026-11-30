@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// document_store.c: the branches here, by key: stored whole as a branch is read, written by the page's edits, marked
-// against the last commit's file, and searched. Each text's lines live in MMgr's movable cells sized to the text: the
-// units, each line's start and length, and each line's four words. An edit reads the text into a work cell of the
-// temporary tier sized to the result, writes the result there and takes new cells sized to it, the old given back; a
-// read copies the span it works on out through the entry. The last commit's file is stored the same way. A paged text
-// is a branch too, its lines in the pages and only their words here, carried through each edit the pages write
+// document_store.c: the branches here, by key. The code stores each whole when it reads a branch, and writes it with
+// the page's edits. It marks it against the last commit's file, and searches it. Each text's lines live in MMgr's
+// movable cells sized to the text: the units, each line's start and length, and each line's four words. An edit reads
+// the text into a work cell of the temporary tier sized to the result, and writes the result there. Then it takes new
+// cells sized to it, and gives the old back.
+//
+// A read copies the span that it works on out through the entry. The code stores the last commit's file the same way. A
+// paged text is a branch too, with its lines in the pages and only their words here. The code carries the words through
+// each edit that the pages write
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "document_internal.h"
@@ -201,8 +204,8 @@ EMBED_INLINE unsigned long long stored_lines_in(const DocumentStoreCtx *args)
     return count;
 }
 
-// A work cell of the temporary tier arranged as `lines`: `units_max` units, then each line's start and length, then
-// each line's four words, `lines_max` lines of each; `lines` empty where the cells cannot meet it: 1, or 0
+// A work cell of the temporary tier laid out as `lines`: `units_max` units, then each line's start and length. Then
+// each line's four words, `lines_max` lines of each. Returns 1, or 0 with `lines` empty where the cells cannot meet it
 EMBED_INLINE int stored_work_enter(const DocumentStoreCtx *args)
 {
     CliLines *lines = args->lines;
@@ -220,7 +223,7 @@ EMBED_INLINE int stored_work_enter(const DocumentStoreCtx *args)
     }
     unsigned long long *const start = (unsigned long long *)(void *)(cell + unit_bytes);
     unsigned int *const begun = (unsigned int *)(void *)(start + (2ULL * count));
-    // the lines a work cell holds are bounded by CLI_DOC_LINES, which an unsigned int counts
+    // CLI_DOC_LINES sets the max lines that a work cell holds, which an unsigned int counts
     *lines = (CliLines){(unsigned short *)(void *)cell, units, 0ULL, start, start + count, (unsigned int)count, 0u, 0};
     lines->begun = begun;
     lines->ended = begun + count;
@@ -374,8 +377,8 @@ EMBED_INLINE int stored_copy_enter(const DocumentStoreCtx *args)
     return 1;
 }
 
-// a paged text's words taken for `count` lines, those it holds carried over and each line past them not colored: 1, or
-// 0 where the cells cannot meet it, the words as they were
+// a paged text's words taken for `count` lines. The code carries over those that it holds, and colors no line past
+// them. Returns 1, or 0 where the cells cannot meet it, with the words as they were
 static int stored_states_grow(const DocumentStoreCtx *args)
 {
     CliStoredLines *stored = args->stored;
@@ -400,9 +403,9 @@ static int stored_states_grow(const DocumentStoreCtx *args)
         work.regions[line] = 0u;
         work.runs[line] = CLI_DOC_NO_RUNS;
     }
-    // the count is bounded by CLI_DOC_LINES, which an unsigned int counts
+    // CLI_DOC_LINES sets the max of the count, which an unsigned int counts
     work.lines = (unsigned int)args->count;
-    // a paged text's words alone are stored: the work cell starts at its units, none of which are taken
+    // the code stores only a paged text's words: the work cell starts at its units, and it takes none of them
     unsigned short *const cell = work.unit;
     work.unit = NULL;
     const int taken = EMBED_CALL(stored_cells_take, DocumentStoreCtx, .stored = stored, .lines_read = &work);
@@ -444,8 +447,9 @@ EMBED_INLINE CliStoredText *cli_stored_init(const DocumentStoreCtx *args)
     {
         return there;
     }
-    // a stored text's record carries the claims and the readers' count its threads pin it by, so the records are
-    // fixed outside the pool, one place for each text stored at once, where they punch no hole in the persistent tier
+    // a stored text's record carries the claims and the readers' count that its threads pin it by. Thus the records
+    // stand fixed outside the pool, one place for each text stored at once, where they punch no hole in the persistent
+    // tier
     static CliStoredText s_places[CLI_STORED_MAX];
     CliStoredText *one = NULL;
     for (unsigned int at = 0u; (one == NULL) && (at < CLI_STORED_MAX); at += 1u)
@@ -491,8 +495,8 @@ EMBED_INLINE void stored_cells_free(const DocumentStoreCtx *args)
     args->one->reserved = 0;
 }
 
-// a text stored let go: taken off the texts stored, and its cells released, at once where nothing pins it, else as
-// the last to pin it ends
+// a text stored, let go: the code takes it off the texts stored, and releases its cells. It does that at once where
+// nothing pins it, else when the last that pins it ends
 EMBED_INLINE void cli_stored_let_go(const DocumentStoreCtx *args)
 {
     CliStoredText **link = &s_stored;
@@ -520,12 +524,12 @@ void cli_document_holder_end(const CliDocumentCtx *args)
     }
 }
 
-// `size` bytes of `text` positioned as lines in a work cell sized to them and stored in `stored`, in place of what it
-// held: 1, or 0 where the cells cannot meet them
+// the `size` bytes of `text`, laid as lines in a work cell sized to them, and stored in `stored` in place of what it
+// held. Returns 1, or 0 where the cells cannot meet them
 EMBED_INLINE int stored_text_take(const DocumentStoreCtx *args)
 {
     CliLines work;
-    // a unit of the text takes a byte at the least, and every line is counted
+    // a unit of the text takes a byte at the least, and the code counts every line
     if (!EMBED_CALL(stored_work_enter, DocumentStoreCtx, .lines = &work, .units_max = args->size,
                     .lines_max = EMBED_CALL(stored_lines_in, DocumentStoreCtx, .text = args->text, .size = args->size)))
     {
@@ -559,7 +563,7 @@ EMBED_INLINE int stored_lines_init(const DocumentStoreCtx *args)
     return 1;
 }
 
-// the text stored under `key` where it is read whole, NULL where none is or it is a paged text's branch
+// the text stored under `key` where the code read it whole, NULL where none is or it is a paged text's branch
 EMBED_INLINE CliStoredText *stored_full_text_get(const DocumentStoreCtx *args)
 {
     CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
@@ -640,9 +644,10 @@ int cli_document_page(const CliDocumentKeyFromCfg *args)
     return (int)call.answer;
 }
 
-// the words of a paged text's lines carried through one edit the pages wrote, in the work `lines`: the lines from its
-// first to its last taken out and those its text writes put in their place, not colored, and the lines after moved
-// with them. The work holds the lines the edit adds: 1, or 0 where the edit lies past the lines
+// the words of a paged text's lines, carried through one edit that the pages wrote, in the work `lines`. The code takes
+// out the lines from its first to its last, and puts in their place those that its text writes, with no color. The
+// lines after move with them. The work holds the lines that the edit adds. Returns 1, or 0 where the edit lies past the
+// lines
 EMBED_INLINE int stored_states_edit(const DocumentStoreCtx *args)
 {
     CliLines *lines = args->lines;
@@ -722,7 +727,7 @@ static int paged_edit_locked(const CliDocumentOutCfg *args)
     const CliEdit *const *changes = args->changes;
     CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     CliStoredText *const branch = ((one != NULL) && one->paged) ? one : NULL;
-    // the words counted as far as the pages are before the edits, which are placed against those lines
+    // the words counted as far as the pages are before the edits, which the code places against those lines
     int carried = (branch == NULL) || EMBED_CALL(cli_document_internal.paged_count, CliDocumentCtx, .one = branch);
     const int written =
         EMBED_CALL(cli_pages_out_err_msg.edit, CliPagesOutErrMsgCfg, .key = args->key, .changes = changes,
@@ -746,7 +751,7 @@ static int paged_edit_locked(const CliDocumentOutCfg *args)
         }
         if (work.unit != NULL)
         {
-            // a paged text's words alone are stored: the work cell starts at its units, none of which are taken
+            // the code stores only a paged text's words: the work cell starts at its units, and it takes none of them
             unsigned short *const cell = work.unit;
             work.unit = NULL;
             carried = carried &&
@@ -880,8 +885,8 @@ int cli_document_shape(const CliDocumentTextCfg *args)
     return (int)call.answer;
 }
 
-// the units of the line `line` of `stored` from its unit `from` on copied into `dst`, `capacity` of them at max: the
-// line's units, 0 where the text holds no such line
+// the units of the line `line` of `stored` from its unit `from` on, copied into `dst`, `capacity` of them at max.
+// Returns the line's units, 0 where the text holds no such line
 EMBED_INLINE unsigned long long stored_line_read(const DocumentStoreCtx *args)
 {
     if ((args->stored_read->units == NULL) || (args->line >= args->stored_read->lines))
@@ -981,8 +986,8 @@ EMBED_INLINE void cli_units_move(const DocumentStoreCtx *args)
     }
 }
 
-// the starts or the lengths of `count` lines moved from the line `from` to the line `to`, the way the move needs where
-// the two overlap; and so their states, their regions or the places of their runs
+// the starts or the lengths of `count` lines moved from the line `from` to the line `to`, in the way that the move
+// needs where the two overlap. Also the same for their states, their regions or the places of their runs
 EMBED_INLINE void cli_line_positions_move(const DocumentStoreCtx *args)
 {
     const MemoriaCfg moving = {.dst = args->place + args->to,
@@ -1012,9 +1017,9 @@ EMBED_INLINE void cli_line_states_move(const DocumentStoreCtx *args)
     }
 }
 
-// one edit written over the work's lines: the units after the edit moved to where its text ends and its text put
-// between, split at each "\n", each line it writes not colored and each line after it carried with its states: 1, or 0
-// with the work as it was where the result does not fit its capacity
+// one edit written over the work's lines. The units after the edit move to where its text ends, and its text goes
+// between, split at each "\n". Each line that it writes has no color, and each line after it keeps its states. Returns
+// 1, or 0 with the work as it was where the result does not fit its capacity
 EMBED_INLINE int cli_edit_position(const DocumentStoreCtx *args)
 {
     // the units and the line breaks the edit's text puts in, counted on a first pass over it
@@ -1052,7 +1057,7 @@ EMBED_INLINE int cli_edit_position(const DocumentStoreCtx *args)
     const unsigned long long tail = args->now->length[args->edit->to.line] - args->edit->to.col;
     EMBED_CALL(cli_units_move, DocumentStoreCtx, .unit = args->now->unit, .from = to, .to = from + units,
                .count = args->now->used - to);
-    // the lines after the edit moved to be after the lines it writes, each starting as many units on
+    // the lines after the edit moved to stand after the lines it writes, each with its start as many units on
     const unsigned long long after = args->edit->to.line + 1ULL;
     const unsigned long long after_to = args->edit->from.line + breaks + 1ULL;
     const unsigned long long after_count = args->now->lines - after;
@@ -1137,7 +1142,7 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
         mmgr_line_put(args->err_msg, args->key);
         return 0;
     }
-    // the text in a work copy with capacity for every edit's units and lines; a unit of an edit's text takes a byte of
+    // the text in a work copy with capacity for every edit's units and lines. A unit of an edit's text takes a byte of
     // it at the least
     unsigned long long more_units = 0ULL;
     for (unsigned int change = 0u; change < args->count_u32; change += 1u)
@@ -1185,7 +1190,7 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
     }
     *args->shape = (CliShape){one->lines.lines, one->lines.used};
     EMBED_CALL(cli_document_internal.serial_move, CliDocumentCtx, .one = one);
-    // a coloring the cells or the grammar refused is tried again from the edit on
+    // the code tries a coloring that the cells or the grammar refused again from the edit on
     one->refused = 0;
     one->regions_moved = 1;
     EMBED_CALL(cli_document_internal.wake, CliDocumentCtx, .one = one);
@@ -1232,8 +1237,8 @@ int cli_document_has_head(const CliDocumentCfg *args)
     return (int)call.answer;
 }
 
-// The changes the diff passes on as they are positioned for the save: the reader they are passed on to with its
-// context, the words of this call they are positioned in, how many changes, and how many the words hold
+// The changes that the diff passes on as the code lays them for the save. That is the reader that gets them, with its
+// context, and the words of this call that the code lays them in. Also how many changes, and how many the words hold
 typedef struct
 {
     void (*each)(const CliEachHunkCfg *args);
@@ -1285,14 +1290,15 @@ EMBED_INLINE void hunks_replayed(const DocumentStoreCtx *args)
     g_platform_guard->persistent_buf_release(hunk_words, g_cli_editor_owner);
 }
 
-// the diff of the head against the lines run, each change passed to `each` as it is found, and the changes saved in a
-// movable cell sized to them at the text's serial where they all fit the words of this call: 1 where the diff ran
+// the diff of the head against the lines run, with each change passed to `each` when the diff finds it. Where they all
+// fit the words of this call, the code saves the changes in a movable cell sized to them at the text's serial. Returns
+// 1 where the diff ran
 EMBED_INLINE int hunks_found(const DocumentStoreCtx *args)
 {
     CliStoredText *const one = args->one;
     EMBED_CALL(hunks_forgotten, DocumentStoreCtx, .one = one);
-    // the two texts copied out for the diff, which reads them whole; a change takes a line of one text at the least,
-    // so the words hold as many changes as the two have lines
+    // the two texts copied out for the diff, which reads them whole. A change takes a line of one text at the least.
+    // Thus the words hold as many changes as the two have lines
     CliLines then;
     CliLines now;
     memor.set(&(MemoriaCfg){.dst = &then, .val = 0, .bytes = sizeof(then)});
@@ -1402,7 +1408,7 @@ static int find_locked(const CliDocumentOutNeedleCfg *args)
     CliLines work;
     if (!EMBED_CALL(stored_copy_enter, DocumentStoreCtx, .stored_read = &one->lines, .lines = &work))
     {
-        mmgr_line_put(args->err_msg, "the text could not be searched: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "not enough memory to search the text");
         return 0;
     }
     const int found = EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg, .lines = &work,

@@ -302,7 +302,7 @@ static char *slice_cut(const ServersSliceCtx *args)
         // a walk that could not cut it gave why already
         if (!made || cut)
         {
-            mmgr_line_put(err_msg, "the slice could not be cut: the cells cannot meet it");
+            mmgr_line_put(err_msg, "not enough memory to cut the slice");
         }
         platform_text_ended(&slicing.text);
         return NULL;
@@ -546,7 +546,7 @@ int cli_servers_slices_cut(const CliServersPathSizeRootErrMsgCtx *args)
     CliServersCut *const cut = g_platform_guard->temporary_buf_alloc(sizeof(CliServersCut), g_cli_servers_owner);
     if (cut == NULL)
     {
-        mmgr_line_put(args->err_msg, "the slices could not be cut: the cells cannot meet them");
+        mmgr_line_put(args->err_msg, "not enough memory to cut the slices");
         return 0;
     }
     cut->root = root;
@@ -573,7 +573,7 @@ int cli_servers_slices_cut(const CliServersPathSizeRootErrMsgCtx *args)
     // a walk that could not cut them gave why already
     if (!made || cut->refused)
     {
-        mmgr_line_put(args->err_msg, "the slices could not be cut: the cells cannot meet them");
+        mmgr_line_put(args->err_msg, "not enough memory to cut the slices");
     }
     platform_text_ended(&cut->slicing.text);
     platform_text_ended(&cut->slicing.map);
@@ -610,7 +610,7 @@ static int cli_servers_cut_send_run(const CliServersErrMsgServerCtx *args)
     }
     if (!saved)
     {
-        mmgr_line_put(err_msg, "the slice could not be retained: the cells cannot meet it");
+        mmgr_line_put(err_msg, "not enough memory to keep the slice");
     }
     return sent;
 }
@@ -848,7 +848,7 @@ static char *slice_view_cut(const ServersSliceCtx *args)
     platform_text_ended(&slicing.paths);
     if (!saved)
     {
-        mmgr_line_put(args->err_msg, "the slice could not be cut: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "not enough memory to cut the slice");
         platform_text_ended(&slicing.text);
         return NULL;
     }

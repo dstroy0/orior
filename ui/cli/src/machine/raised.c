@@ -41,7 +41,7 @@ int cli_raised_copy_over(const CliRaisedFromCfg *args)
     if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = args->from, .to = args->to))
     {
         mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;
@@ -70,7 +70,7 @@ int cli_raised_write(const CliRaisedErrMsgCfg *args)
                     .bytes = args->text, .size = args->size))
     {
         mmgr_line_put(args->err_msg, staged);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     const int done = EMBED_CALL(cli_err_msg_from_internal.raised_platform, CliErrMsgFromCtx, .from_text = staged,

@@ -99,7 +99,7 @@ EMBED_INLINE int cli_source_read(const DevcontainerReadCtx *args)
                     .out = text_read))
     {
         mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, " names no image, build.dockerfile or dockerComposeFile");
+        mmgr_line_put(args->err_msg, " has no image, build.dockerfile or dockerComposeFile");
         return 0;
     }
     plan->source = CLI_SOURCE_BUILD;

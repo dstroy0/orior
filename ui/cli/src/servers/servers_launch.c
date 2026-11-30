@@ -212,9 +212,9 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (launching == NULL)
     {
-        mmgr_line_put(err_msg, "the cells cannot meet what ");
+        mmgr_line_put(err_msg, "not enough memory for the start of ");
         mmgr_line_put(err_msg, args->spec_read->program);
-        mmgr_line_put(err_msg, " is started with");
+        mmgr_line_put(err_msg, "");
         return NULL;
     }
     char program[CLI_PATH_MAX_LEN];
@@ -224,9 +224,9 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
                     .count = 1u, .path = program))
     {
         mmgr_line_put(err_msg, args->spec_read->program);
-        mmgr_line_put(err_msg, " is not found: File, Toolchains opens ");
+        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to open the install page of ");
         mmgr_line_put(err_msg, args->spec_read->name);
-        mmgr_line_put(err_msg, "'s install page or takes its folder");
+        mmgr_line_put(err_msg, " or to set its folder");
         g_platform_guard->persistent_buf_release(launching, g_cli_servers_launch_owner);
         return NULL;
     }

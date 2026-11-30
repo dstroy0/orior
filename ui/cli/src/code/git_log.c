@@ -26,7 +26,7 @@
 // branch. Also the notice under a commit that changed no file under the tree, and the words of the commits' count
 #define GIT_LOG_AUTHORS_KEY "git.authors"
 #define GIT_LOG_NO_BRANCH "no branch"
-#define GIT_LOG_NONE "No file under the tree changed."
+#define GIT_LOG_NONE "No files changed."
 #define GIT_LOG_COMMITS " commits "
 #define GIT_LOG_FOUND "found"
 // the bytes the label `name: branch` and the commits' count as text take at max, each with its end
@@ -1034,6 +1034,30 @@ int cli_git_log_menu(const CliGitLogCfg *args)
     cli_menus_own_begin();
     if (row.type == CLI_GIT_LOG_ROW_FILE)
     {
+        // A file's rows show the file in its commit against the file as it is. They also show the commit's changes to
+        // the file. Each row has the catalog's label. A tab parts the row's two words, and the row copies them. Copy
+        // Path comes after them
+        char file_commit_words[CLI_PATH_MAX_LEN];
+        char commit_file_words[CLI_PATH_MAX_LEN];
+        VerbaLinea file_commit = {file_commit_words, sizeof(file_commit_words), 0ULL};
+        mmgr_line_put(&file_commit, row.path);
+        mmgr_line_ch(&file_commit, '\t');
+        mmgr_line_put(&file_commit, row.id);
+        VerbaLinea commit_file = {commit_file_words, sizeof(commit_file_words), 0ULL};
+        mmgr_line_put(&commit_file, row.id);
+        mmgr_line_ch(&commit_file, '\t');
+        mmgr_line_put(&commit_file, row.path);
+        if ((mmgr_line_finish(&file_commit) != 0ULL) && (mmgr_line_finish(&commit_file) != 0ULL))
+        {
+            const int compared =
+                cli_menus_own_named(&(CliMenusCfg){.command = "commit-compare", .item_args = file_commit_words});
+            const int changed =
+                cli_menus_own_named(&(CliMenusCfg){.command = "commit-file-changes", .item_args = commit_file_words});
+            if (compared || changed)
+            {
+                cli_menus_own_line();
+            }
+        }
         cli_menus_own_row(
             &(CliMenusCfg){.item = &(CliItem){"Copy Path", "file-copy-path", "", row.path, "", "", 0, 0, 0, 0, 0u}});
         return 1;

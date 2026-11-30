@@ -93,7 +93,7 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
     {
         g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
         mmgr_line_put(err_msg, args->file);
-        mmgr_line_put(err_msg, ": it could not be read");
+        mmgr_line_put(err_msg, ": cannot read it");
         return CLI_JSON_NONE;
     }
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -564,7 +564,7 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     if (failed != NULL)
     {
         mmgr_line_put(args->err_msg, failed);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
     }
     if (done)
     {

@@ -23,7 +23,7 @@ void test_a_path_is_scrubbed_whatever_its_case(void)
     VerbaLinea line = {scrubbed, sizeof(scrubbed), 0ull};
     EMBED_CALL(cli_report_text.scrub, CliReportTextCfg, .text = "at D:\\Git\\Tree\\x.rs", .root = "d:\\git\\tree", .out = &line);
     (void)mmgr_line_finish(&line);
-    TEST_ASSERT_EQUAL_STRING("at <tree>\\x.rs", scrubbed);
+    TEST_ASSERT_EQUAL_STRING("at <project>\\x.rs", scrubbed);
 }
 
 void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void)
@@ -43,7 +43,7 @@ void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void)
     EMBED_CALL(cli_report_root_out.recent, CliReportRootOutCfg, .out = &line);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = recent, .cap = CLI_POOL_BYTES, .other = "error 00", .other_cap = CLI_POOL_BYTES}));
-    CLI_TEST_ASSERT_CONTAINS("error 01 in <tree>\\x.rs\n\nerror 02", recent);
+    CLI_TEST_ASSERT_CONTAINS("error 01 in <project>\\x.rs\n\nerror 02", recent);
     CLI_TEST_ASSERT_CONTAINS("error 20", recent);
 }
 

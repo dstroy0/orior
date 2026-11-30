@@ -45,7 +45,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
     if (args->depth >= CLI_ARCHIVE_DEPTH)
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " lies deeper in archives than impero writes back");
+        mmgr_line_put(err_msg, " is too deep in archives for impero to write back");
         return 0;
     }
     char inner[CLI_NAME_MAX_LEN];
@@ -82,7 +82,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
             if (args->depth >= (CLI_ARCHIVE_DEPTH - 1u))
             {
                 mmgr_line_put(err_msg, path);
-                mmgr_line_put(err_msg, " lies deeper in archives than impero writes back");
+                mmgr_line_put(err_msg, " is too deep in archives for impero to write back");
                 return 0;
             }
             unsigned long long nested_size = 0ULL;
@@ -200,14 +200,14 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
                              .bytes = levels->written[0].bytes, .size = written)))
     {
         mmgr_line_put(args->err_msg, adjacent);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         done = 0;
     }
     if (done && !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = adjacent, .to = file))
     {
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = adjacent);
         mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": it could not be replaced");
+        mmgr_line_put(args->err_msg, ": cannot replace it");
         done = 0;
     }
     cli_archive_release(levels);

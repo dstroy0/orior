@@ -241,7 +241,7 @@ int cli_document_change_revert(const CliChangeCfg *args)
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_editor_owner);
     if (text == NULL)
     {
-        mmgr_line_put(args->err_msg, "the revert's cell could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the revert");
         return 0;
     }
     // The older lines, each with a line end after it, replace the newer lines from their first line's start to the
@@ -301,7 +301,7 @@ int cli_document_change_revert(const CliChangeCfg *args)
     if (cell == NULL)
     {
         g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
-        mmgr_line_put(args->err_msg, "the revert's cell could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the revert");
         return 0;
     }
     (void)g_platform_guard->movable_buf_write(

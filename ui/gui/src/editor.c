@@ -1159,6 +1159,16 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                    .marks_count = marks_count);
     }
     g_platform_guard->persistent_buf_release(marks, g_cli_views_owner);
+    // the formatter's line width: a line down the text at its cell column, in the color of the editor's lines
+    if (args->editor->margin_line && (args->editor->margin != 0u))
+    {
+        const int margin_x = (int)(text_x + ((float)args->editor->margin * cell));
+        const GuiRect margin_rect =
+            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = text_clip,
+                       .other = (GuiRect){margin_x, args->place.y, 1, args->place.height});
+        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = margin_rect,
+                   .color = args->palette->line);
+    }
     // The sticky rows pinned over the rows at the editor's top, each on the widget's ground with its number and its
     // runs as a row displayed, a line along their foot; they are whole whatever part of a row the view has scrolled
     for (unsigned int pinned = 0u; pinned < args->editor->frame->stickies; pinned += 1u)

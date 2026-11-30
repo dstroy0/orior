@@ -123,7 +123,7 @@ void test_a_request_with_no_answer_positions_the_row_that_reads_so(void)
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(cli_requests_pane.rows, CliRequestsPaneCfg, .at = 0u));
     const CliRequestsRow *const none = row_at(0u);
     TEST_ASSERT_EQUAL_UINT(CLI_REQUESTS_ROW_NOTE, none->type);
-    CLI_TEST_ASSERT_TEXT("No answer yet. Ctrl+Enter sends the request the cursor is in.", none->text,
+    CLI_TEST_ASSERT_TEXT("No response yet. Press Ctrl+Enter to send the request at the cursor.", none->text,
                          none->text_length);
     CliRequestsRow past;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_requests_pane.row, CliRequestsPaneCfg, .at = 1u, .row = &past));

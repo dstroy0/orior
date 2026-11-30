@@ -420,7 +420,7 @@ int cli_symbols_spans(const CliSymbolsPathTextSizeContextErrMsgFromSymbolPositio
     read.capacity = 0u;
     if (refused)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the text's leaves");
+        mmgr_line_put(args->err_msg, "not enough memory for the syntax tree of the text");
     }
     return !refused;
 }

@@ -214,7 +214,7 @@ EMBED_INLINE int files_text_save(const LspFilesCtx *args)
     if (!written)
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;

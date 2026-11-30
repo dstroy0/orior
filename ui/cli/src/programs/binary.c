@@ -216,7 +216,7 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
                                              .size = size, .at = 0x3cu, .width = 4u);
     if (((pe + 4ULL) > size) || (memor.cmp(&(MemoriaCfg){.src = bytes + pe, .other = "PE\0\0", .bytes = 4u}) != 0))
     {
-        mmgr_line_put(args->err_msg, "the file is no Windows program");
+        mmgr_line_put(args->err_msg, "the file is not a Windows executable");
         return -1;
     }
     // a machine and a count of sections are 16 bits
@@ -231,7 +231,7 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
                                                 .size = size, .at = optional, .width = 2u);
     if ((magic != 0x20bu) && (magic != 0x10bu))
     {
-        mmgr_line_put(args->err_msg, "the file's optional header is of no type impero reads");
+        mmgr_line_put(args->err_msg, "impero does not support the type of the optional header");
         return -1;
     }
     const unsigned long long directories = optional + ((magic == 0x20bu) ? 112ULL : 96ULL);
@@ -552,7 +552,7 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     if (bytes == NULL)
     {
         mmgr_line_put(err_msg, path);
-        mmgr_line_put(err_msg, ": it could not be read");
+        mmgr_line_put(err_msg, ": cannot read it");
         return 0;
     }
     int read = 0;
@@ -579,7 +579,7 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     else
     {
         mmgr_line_put(err_msg, path);
-        mmgr_line_put(err_msg, " is no program impero reads");
+        mmgr_line_put(err_msg, " is not an executable that impero supports");
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_programs_owner);
     return read;

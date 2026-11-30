@@ -1,15 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// highlight_line.c: a line colored by a grammar: its tokens as runs, each a column in UTF-16 units and the place of
-// its name, running to the next run's column or the line's end, and the state the line ends in. Run on any thread,
-// each coloring in a work state of its own that each context passes down, and the grammar saved for it until it ends
+// highlight_line.c: a line colored by a grammar. That is its tokens as runs, each a column in UTF-16 units and the
+// place of its name. Each runs to the next run's column or the line's end. Also the state that the line ends in. It
+// runs on any thread with no lock, each coloring in a work state of its own that each context passes down. It keeps
+// the grammar for the coloring until it ends
 #include "../text/text.h"
 #include "highlight_internal.h"
 
-// One line's work: its characters, how many are colored, its runs, the states stacked, each stacked state's place among
-// the grammar's states, found once as it is stacked, and root's place; each stacked state's indent, that of the
-// statement it was entered in; the indent of the statement under way; and the runs before the last mark put, which no
-// run put at a mark's column takes the place of
+// One line's work: its characters, how many have a color, and its runs. Also the states stacked, and the place of each
+// among the grammar's states, found once when the code stacks it, and root's place. Also each stacked state's indent,
+// that of the statement that the line entered it in. Also the indent of the statement under way. Also the runs before
+// the last mark put, which no run put at a mark's column takes the place of
 typedef struct
 {
     unsigned long long characters;
@@ -76,7 +77,8 @@ EMBED_INLINE unsigned long long cli_text_get(const HighlightLineCtx *args)
     return mmgr_line_finish(&line);
 }
 
-// The name a token takes for the matched text, from `from` to `to`, which is read only where the token picks by it
+// The name that a token takes for the matched text, from `from` to `to`. The code reads that text only where the token
+// picks by it
 static unsigned int cli_resolve(const HighlightLineCtx *args)
 {
     const CliGrammar *grammar = args->grammar;
@@ -89,8 +91,8 @@ static unsigned int cli_resolve(const HighlightLineCtx *args)
     {
         return (token_at->type == CLI_TOKEN_NAME) ? token_at->name : 0u;
     }
-    // the matched text as UTF-8, and the key the word lists are searched with: the text itself, or lowered where the
-    // grammar sets case aside
+    // the matched text as UTF-8, and the key that the code searches the word lists with. That is the text itself, or
+    // the text lowered where the grammar sets case aside
     const unsigned long long text_length =
         EMBED_CALL(cli_text_get, HighlightLineCtx, .work_state = args->work_state, .from = args->from, .to = args->to,
                    .out = args->work_state->picked, .lower = 0);
@@ -117,8 +119,8 @@ static unsigned int cli_resolve(const HighlightLineCtx *args)
         }
         else if (name[0] != '@')
         {
-            // the case's text is terminated and the matched text contains no terminator, so a compare over the matched
-            // text's length with the byte after it distinguishes the two in one pass
+            // the case's text has a terminator and the matched text holds none. Thus a compare over the matched text's
+            // length, with the byte after it, tells the two apart in one pass
             hit =
                 (memor.cmp(&(MemoriaCfg){.src = name, .other = args->work_state->picked, .bytes = text_length}) == 0) &&
                 (name[text_length] == '\0');
@@ -133,8 +135,8 @@ static unsigned int cli_resolve(const HighlightLineCtx *args)
                       .token = fallback, .from = args->from, .to = args->to);
 }
 
-// a run put at character `at` with `name`: each token a run of its own, but plain text, which joins the plain run
-// before it, and the run before taken off where it starts at the same column, a mark never
+// a run put at character `at` with `name`. Each token is a run of its own, but plain text joins the plain run before
+// it. The code takes off the run before where it starts at the same column, but never a mark
 EMBED_INLINE void cli_push(const HighlightLineCtx *args)
 {
     const unsigned int col = args->work_state->cols[args->at];
@@ -168,8 +170,8 @@ EMBED_INLINE void cli_mark(const HighlightLineCtx *args)
     args->coloring->marked = args->coloring->runs;
 }
 
-// the state stacked changed by a next: none, `@pop` leaving the one entered last, `@popall` returning to root, or a
-// state entered
+// the state stacked, changed by a next. That is none, `@pop`, which leaves the one entered last, `@popall`, which
+// returns to root, or a state entered
 EMBED_INLINE void cli_step(const HighlightLineCtx *args)
 {
     const CliGrammar *grammar = args->grammar;
@@ -208,8 +210,8 @@ EMBED_INLINE void cli_step(const HighlightLineCtx *args)
     }
 }
 
-// the place among the names of the name the close of the state on top takes, none where it is none of the states of
-// the grammar's `indent`
+// the place among the names of the name that the close of the state on top takes. That is none where it is none of the
+// states of the grammar's `indent`
 EMBED_INLINE unsigned int cli_top_close(const HighlightLineCtx *args)
 {
     const unsigned int state = (args->coloring_read->depth != 0u)
@@ -233,8 +235,8 @@ EMBED_INLINE void cli_close(const HighlightLineCtx *args)
     }
 }
 
-// the rules of the state on top, its place found as it was stacked; root's where the grammar has no such state, none
-// where it has neither
+// the rules of the state on top, with its place found when the code stacked it. Else root's, where the grammar has no
+// such state, or none where it has neither
 EMBED_INLINE const CliHighlightList *cli_rules(const HighlightLineCtx *args)
 {
     unsigned int state = (args->coloring_read->depth != 0u)
@@ -301,10 +303,10 @@ EMBED_INLINE unsigned long long cli_on_alloc(const HighlightLineCtx *args)
     return size;
 }
 
-// a line written in a grammar with an `indent`, where its `skip` does not match the line: each state of its `states` on
-// top of the stack whose indent is as deep as the line's or deeper left, a mark of its close put at the line's start,
-// and the line's indent made the statement's where the state on top is one of its `begins`. A line's indent counts a
-// space one column and a tab to the next multiple of the grammar's `tab`
+// a line written in a grammar with an `indent`, where its `skip` does not match the line. The code exits each state of
+// its `states` on top of the stack whose indent is as deep as the line's or deeper. It puts a mark of its close at the
+// line's start. Where the state on top is one of its `begins`, the line's indent becomes the statement's. A line's
+// indent counts a space one column, and a tab to the next multiple of the grammar's `tab`
 EMBED_INLINE void cli_line_indent(const HighlightLineCtx *args)
 {
     RegexpSpan found[REGEXP_GROUPS + 1u];
@@ -343,9 +345,9 @@ EMBED_INLINE void cli_line_indent(const HighlightLineCtx *args)
     }
 }
 
-// the end of the run of plain characters from `at` to before `to` that no rule of `rules` can start at, each an ASCII
-// character the state's table names no rule for: `at` where none is plain there, or where a rule starts at a character
-// outside ASCII or takes nothing
+// the end of the run of plain characters from `at` to before `to` that no rule of `rules` can start at. Each is an
+// ASCII character that the state's table names no rule for. Returns `at` where none is plain there, or where a rule
+// starts at a character outside ASCII or takes nothing
 EMBED_INLINE unsigned long long cli_plain_stride(const HighlightLineCtx *args)
 {
     const CliHighlightList *const rules = args->rules;
@@ -363,10 +365,10 @@ EMBED_INLINE unsigned long long cli_plain_stride(const HighlightLineCtx *args)
     return stride;
 }
 
-// the first rule of `*rules_pointer` that matches at `*at_pointer` taken: its tokens put, `*at_pointer` moved past
-// what it matched, and the state it steps to entered, its rules into `*rules_pointer`; a rule that cannot start at the
-// character is passed over before its pattern is made, and one that matches nothing is taken only where it steps and
-// the line has not stalled on such rules. Whether one is taken
+// the first rule of `*rules_pointer` that matches at `*at_pointer`, taken. The code puts its tokens, moves
+// `*at_pointer` past what it matched, and enters the state that it steps to, with its rules into `*rules_pointer`. The
+// code passes over a rule that cannot start at the character before it makes its pattern. It takes one that matches
+// nothing only where it steps and the line did not stall on such rules. Returns whether it took one
 EMBED_INLINE int cli_rule_taken(const HighlightLineCtx *args)
 {
     const CliHighlightList *const rules = *args->rules_pointer;
@@ -406,8 +408,9 @@ EMBED_INLINE int cli_rule_taken(const HighlightLineCtx *args)
     return 0;
 }
 
-// a rule of the state the line ends in that matches nothing at its end and changes the state or names a token applied
-// there, once: it is how a state that lasts to the end of its line ends, and a mark at a line's end is put
+// a rule of the state that the line ends in, applied there once. It matches nothing at its end, and changes the state
+// or names a token. That is how a state that lasts to the end of its line ends, and how the code puts a mark at a
+// line's end
 EMBED_INLINE void cli_line_ending(const HighlightLineCtx *args)
 {
     RegexpSpan *const found = args->found;
@@ -472,9 +475,9 @@ static void cli_line(const HighlightLineCtx *args)
     unsigned int stalled = 0u;
     while (at < length)
     {
-        // the characters no rule of the state can start at are plain, taken in one stride, the state's table read once
-        // a character and no rule tried at any of them; where a rule starts at a character outside ASCII, or takes
-        // nothing, every character is tried
+        // the characters that no rule of the state can start at are plain, and the code takes them in one stride. It
+        // reads the state's table once a character and tries no rule at any of them. Where a rule starts at a character
+        // outside ASCII, or takes nothing, the code tries every character
         const unsigned long long stride = EMBED_CALL(cli_plain_stride, HighlightLineCtx, .work_state = args->work_state,
                                                      .rules = rules, .at = at, .to = length);
         if (stride > at)
@@ -503,8 +506,8 @@ static void cli_line(const HighlightLineCtx *args)
     }
 }
 
-// the states stacked written joined by `/`, or root where the grammar starts every line in root; in a grammar with an
-// `indent`, after the statement's indent and `|`, each state of its `states` followed by `:` and its indent
+// the states stacked, written joined by `/`, or root where the grammar starts every line in root. In a grammar with an
+// `indent`, the statement's indent and `|` come first. Then each state of its `states` follows, with `:` and its indent
 EMBED_INLINE void cli_state_write(const HighlightLineCtx *args)
 {
     if (args->grammar->per_line)
@@ -542,8 +545,8 @@ EMBED_INLINE unsigned long long cli_digits_read(const HighlightLineCtx *args)
     return value;
 }
 
-// a coloring begun with the state given stacked, each of its names between `/` one state, an indent after `:` its
-// indent, and an indent before `|` the statement's
+// a coloring begun with the state given stacked. Each of its names between `/` is one state, an indent after `:` is its
+// indent, and an indent before `|` is the statement's
 static void cli_stack(const HighlightLineCtx *args)
 {
     const CliGrammar *grammar = args->grammar;
@@ -631,7 +634,7 @@ void cli_highlight_leaves_get(const CliHighlightWorkStateStateCtx *args)
         VerbaLinea state_line = {inner_state, sizeof(inner_state), 0ULL};
         EMBED_CALL(cli_state_write, HighlightLineCtx, .work_state = args->work_state, .grammar = args->grammar,
                    .coloring_read = &coloring, .line_verba_linea_pointer = &state_line);
-        // a state longer than its work state is read as root, as a request's last line's is
+        // the code reads a state longer than its work state as root, as it reads a request's last line's
         const char *const inner_ended = (mmgr_line_finish(&state_line) != 0ULL) ? inner_state : "root";
         const CliLeaves leaves = {args->lines[line],
                                   coloring.runs,

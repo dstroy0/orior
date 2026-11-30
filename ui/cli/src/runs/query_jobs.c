@@ -94,7 +94,7 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     {
         err_msg->at = from;
         mmgr_line_put(err_msg, EMBED_CALL(query_table.role_name, QueryCfg, .role = role));
-        mmgr_line_put(err_msg, " is not found: File, Toolchains opens its install page or takes its folder");
+        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
     }
     return 0;
 }

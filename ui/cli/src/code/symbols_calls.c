@@ -285,7 +285,7 @@ static int cli_symbols_function_at_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the file's functions");
+        mmgr_line_put(args->err_msg, "not enough memory for the functions of the file");
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
@@ -469,7 +469,7 @@ static int cli_symbols_callers_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the function's callers");
+        mmgr_line_put(args->err_msg, "not enough memory for the callers of the function");
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
@@ -601,7 +601,7 @@ static int cli_symbols_callees_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the function's callees");
+        mmgr_line_put(args->err_msg, "not enough memory for the callees of the function");
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;

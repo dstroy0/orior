@@ -119,7 +119,7 @@ unsigned int remote_payload_sent(CliRemoteLink *link, unsigned int channel, cons
     g_platform_guard->persistent_buf_release(packed, g_cli_remote_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(err_msg, "the pool cannot meet the packed bytes of a payload");
+        mmgr_line_put(err_msg, "not enough memory for the payload");
         return CLI_REMOTE_REFUSED;
     }
     // a count that zstd_encode gave, above 0

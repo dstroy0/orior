@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_runs_internal.h: what the test run sources share: a run, its processes each read on a thread of its own, the
-// results each has received, and what a run reports
+// test_runs_internal.h: what the sources of a test run share. That is a run, and its processes, each read on a thread
+// of its own. Also the results that each received, and what a run reports
 #ifndef TEST_RUNS_INTERNAL_H
 #define TEST_RUNS_INTERNAL_H
 #include "../text/json_tree.h"
@@ -31,10 +31,10 @@ typedef struct CliTestRunsPathCtx CliTestRunsPathCtx;
 typedef struct CliTestRunsPythonCtx CliTestRunsPythonCtx;
 typedef struct CliTestRunsWorkerLineCtx CliTestRunsWorkerLineCtx;
 
-// the runs open at once, a run going and the one before it ending; the max processes a run starts; the longest line
-// a process writes that is read whole, and the max bytes one thing a run reports takes; the bytes the names a run is
-// given take; the max tests a cargo run names, the results received and the bytes their names take; and the bytes of
-// what a run reports at its end
+// the runs open at once, with a run under way and the one before it at its end. Also the max processes that a run
+// starts, and the longest line of a process that the code reads whole. Also the max bytes that one thing a run reports
+// takes, and the bytes of the names that a run gets. Also the max tests that a cargo run names, the results received,
+// and the bytes of their names. Also the bytes of what a run reports at its end
 #define CLI_TEST_RUNS 2u
 #define CLI_TEST_WORKERS 64u
 #define CLI_TEST_LINE (1u << 16u)
@@ -56,11 +56,12 @@ typedef struct
 
 typedef struct CliTestRun CliTestRun;
 
-// A process of a run: its run and place in it; whether it is cargo's, and pytest's where it is Python's; the process;
-// the files in the run's folder its report, coverage, errors and output go to; for cargo, the tests it runs by name,
-// for Python its share of the tests given, as their first place and count, and for cargo the folder their paths are
-// written from; its threads, whether its errors are read and how many results it received; the line being read, the
-// output read and not yet written, and what it reports being written
+// A process of a run: its run and its place in it, whether it is cargo's, and pytest's where it is Python's. Also the
+// process, and the files in the run's folder that its report, coverage, errors and output go to. For cargo, also the
+// tests that it runs by name, and the folder that the code writes their paths from. For Python, its share of the tests
+// given, as their first place and count. Also its threads, whether the code reads its errors, and how many results it
+// received. Also the line that the code reads now, the output read and not yet written, and what it reports while the
+// code writes it
 typedef struct
 {
     CliTestRun *run;
@@ -86,11 +87,11 @@ typedef struct
     char event[CLI_TEST_EVENT];
 } CliTestWorker;
 
-// A run: whether a run holds its place, its number, where it reports, its tree and own folder and when it started.
-// Then the threads that still go, an atomic word. Then, in jobs of the tests ring, its counts of passed, failed and
-// skipped, and what it reports at its end. Then its processes, and the tests its cargo processes run by name. Then the
-// Python tests given, by their place in the order the shares take them, and each share's first place and size. Last,
-// the texts it stores, and the results received, each by its process and name, with its outcome
+// A run: whether its place is in use, its number, where it reports, its tree and own folder, and when it started. Also
+// the threads still at work, an atomic word. In jobs of the tests ring, its counts of passed, failed and skipped, and
+// what it reports at its end. Also its processes, and the tests that its cargo processes run by name. Also the Python
+// tests given, by their place in the order that the shares take them, and each share's first place and size. Also the
+// texts that it stores, and the results received, each by its process and name, with its outcome
 struct CliTestRun
 {
     unsigned int place;
@@ -123,25 +124,27 @@ struct CliTestRun
     CliThread terminator;
 };
 
-// whether a reader stopped the run that goes, an atomic word (test_runs.c)
+// whether the run under way stopped, an atomic word (test_runs.c)
 extern embed_atomic_u32 g_cli_test_stopped;
 
-// whether the run going was stopped; `length` bytes put in the run's texts, ended by a 0, "" where they do not fit;
-// an outcome counted; what the run reports at its end, where it reports nothing yet; a result received of a process, by
-// its name: 1 where it is new, 0 where it was received before, its first outcome recorded; the outcome a process
-// received of a name, NULL for none; and whether a process received any result (test_runs.c)
+// whether the run under way stopped (test_runs.c)
 int cli_test_stop(void);
+// the `length` bytes put in the run's texts, ended by a 0, `""` where they do not fit (test_runs.c)
 const char *cli_test_append(const CliTestRunsRunTextCtx *args);
+// an outcome counted (test_runs.c)
 void cli_test_outcome_count(const CliTestRunsRunLengthCtx *args);
+// what the run reports at its end, where it reports nothing yet (test_runs.c)
 void cli_test_message_set(const CliTestRunsRunTextCtx *args);
+// a result that a process received, by its name: 1 where it is new, 0 where the process received it before. The code
+// records its first outcome (test_runs.c)
 int cli_test_visit(const CliTestRunsRunLengthCtx *args);
+// the outcome that a process received of a name, NULL for none (test_runs.c)
 const char *cli_test_seen_outcome(const CliTestRunsRunLengthCtx *args);
+// whether a process received any result (test_runs.c)
 int cli_test_seen_any(const CliTestRunsRunLengthCtx *args);
 
-// a result reported, `{"type": "result", "run", "outcome": {...}}`, its file NULL and its line -1 where it has none;
-// the lines a process writes to its output read until its end or the run's stop, each stored in its output file and
-// passed to `line`; its errors read whole into its errors file, on a thread of their own, waited for; and a file of the
-// run's folder read whole, NULL where it is not there (test_runs.c, test_read.c)
+// a result reported, `{"type": "result", "run", "outcome": {...}}`, with its file NULL and its line -1 where it has
+// none (test_runs.c)
 void cli_test_result_emit(const CliTestRunsOutcomeCtx *args);
 typedef struct
 {
@@ -150,48 +153,62 @@ typedef struct
     unsigned long long size;
 } CliWorkerTextSizeCfg;
 
+// the lines that a process writes to its output, read until its end or the run's stop. The code stores each in its
+// output file and passes it to `line` (test_read.c)
 void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args);
+// its errors read whole into its errors file, on a thread of their own (test_read.c)
 void cli_test_errors_start(const CliTestRunsWorkerLineCtx *args);
+// that thread waited for (test_read.c)
 void cli_test_errors_wait(const CliTestRunsWorkerLineCtx *args);
+// a file of the run's folder read whole, NULL where it is not there (test_read.c)
 const char *cli_test_file_read(const CliTestRunsPathCtx *args);
+// the text that cli_test_file_read gave, let go (test_read.c)
 void cli_test_file_let_go(const CliTestRunsTextWorkerCtx *args);
 
 // the cargo processes a run starts for the Rust tests `supplied`, `count` of them, each with a thread of its own: 1, or
 // 0 with why given (cargo_run.c)
 int cli_cargo_workers_start(const CliTestRunsRunInputCtx *args);
 
-// whether `python` has pytest, queried in the tree at `root`; and the shares the Python tests given, `count` of them,
-// are spread over, at max `max`: whole files to a share, the files of max first, each to the share that has the
-// fewest so far, into the run's order and shares (test_python.c)
+// whether `python` has pytest, asked in the tree at `root` (test_python.c)
 int cli_test_has_pytest(const CliTestRunsPythonCtx *args);
+// the shares that the Python tests given, `count` of them, spread over, at max `max`, into the run's order and shares.
+// Each share takes whole files, the files of most tests first, each to the share that has the fewest so far
+// (test_python.c)
 void cli_test_shares(const CliTestRunsRunCountCtx *args);
 
 // the Python processes a run starts, a share of `supplied` to each, with pytest where `pytest` and coverage where
 // `cover`: 1, or 0 with why given (test_python.c)
 int cli_python_workers_start(const CliTestRunsRunCtx *args);
 
-// the outcomes of pytest's report in JUnit's form each reported, and the cells the report's tags and texts occupy
+// the outcomes of pytest's report in JUnit's form, each reported, with the cells that the report's tags and texts take
+// (test_reports.c)
 void cli_test_report_emit(const CliTestRunsWorkerCtx *args);
+// each failure block of unittest's output, between its rules of `=`, reported as a failed result
+// (test_unittest_report.c)
 void cli_test_unittest_failures_emit(const CliTestRunsTextWorkerCtx *args);
-// where `needle` is first found in `length` bytes of `text`, `length` where it is not; a whole text read as a 32-bit
-// count, a + before it as Rust takes one: 1, or 0 where it is none; whether `length` bytes of a path, its backslashes
-// read as slashes, end with `required`; the next line of `size` bytes from `at`, a "\r" before its "\n" taken off: 1
-// with its start and end, or 0 where none is left; and the last line of a text that is not blank, trimmed, a line of
-// `---` passed over where `skip_rules`, as its start and size: 1, or 0 where every line is blank (test_reports.c)
+// where `needle` first comes in `length` bytes of `text`, `length` where it does not (test_reports.c)
 unsigned long long cli_report_find(const CliTestRunsTextLengthNeedleCtx *args);
+// a whole text read as a 32-bit count, with a + before it as Rust takes one: 1, or 0 where it is none (test_reports.c)
 int cli_report_count(const CliTestRunsTextLengthCtx *args);
+// whether `length` bytes of a path, with its backslashes read as slashes, end with `required` (test_reports.c)
 int cli_report_ends_with(const CliTestRunsLengthPathCtx *args);
+// the next line of `size` bytes from `at`, with a "\r" before its "\n" taken off: 1 with its start and end, or 0 where
+// no line remains (test_reports.c)
 int cli_report_line(const CliTestRunsTextSizeCtx *args);
+// the last line of a text that is not blank, trimmed, as its start and size. Where `skip_rules`, the code passes over a
+// line of `---`. Returns 1, or 0 where every line is blank (test_reports.c)
 int cli_report_last_line(const CliTestRunsTextCtx *args);
-// a line pytest prints in its verbose report as a test ends: the test's name, its start and size in the line, and its
-// outcome: 1, or 0 where the line is no such line; a line unittest prints so, `test_x (pkg.test_a.Case.test_x) ...
-// ok`: the test's name as pytest gives it into `id`, sized for `capacity`, and its outcome, the same way; a pytest
-// name as unittest takes it, `pkg/test_a.py::Case::test_x` as `pkg.test_a.Case.test_x`, put after the words; and a
-// unittest name, `pkg.test_a.Case.test_x`, as pytest names it, into `id`, sized for `capacity`: 1, or 0 where it has
-// no class (test_lines.c)
+// a line that pytest prints in its verbose report when a test ends. That is the test's name, its start and size in the
+// line, and its outcome. Returns 1, or 0 where the line is no such line (test_lines.c)
 int cli_test_pytest_line(const CliTestRunsSizeCtx *args);
+// a line that unittest prints so, `test_x (pkg.test_a.Case.test_x) ... ok`. The test's name as pytest gives it goes
+// into `id`, sized for `capacity`, with its outcome. Returns 1, or 0 where the line is no such line (test_lines.c)
 int cli_test_unittest_line(const CliTestRunsSizeLineCtx *args);
+// a pytest name as unittest takes it, `pkg/test_a.py::Case::test_x` as `pkg.test_a.Case.test_x`, put after the words
+// (test_lines.c)
 void cli_test_dot(const CliTestRunsCtx *args);
+// a unittest name, `pkg.test_a.Case.test_x`, as pytest names it, into `id`, sized for `capacity`: 1, or 0 where it has
+// no class (test_lines.c)
 int cli_test_unittest_id(const CliTestRunsLengthCtx *args);
 
 // the shim a run that records its coverage runs pytest under; and the coverage the run's Python processes wrote, put

@@ -240,7 +240,7 @@ int cli_plugins_json_write(const CliPluginsJsonWriteCfg *args)
     mmgr_line_put(&named, "/plugin.json");
     if (!folder_fits || (mmgr_line_finish(&named) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, "the plugin's folder is a longer path than impero takes");
+        mmgr_line_put(args->err_msg, "the path of the plugin folder is too long");
         return 0;
     }
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = file) && !args->replace)
@@ -255,7 +255,7 @@ int cli_plugins_json_write(const CliPluginsJsonWriteCfg *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": it could not be made");
+        mmgr_line_put(args->err_msg, ": cannot make it");
         return 0;
     }
     PlatformText text;
@@ -268,7 +268,7 @@ int cli_plugins_json_write(const CliPluginsJsonWriteCfg *args)
     if (!written)
     {
         mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
     }
     return written;
 }
@@ -309,7 +309,7 @@ EMBED_INLINE int plugins_write(const PluginsTextCtx *args)
     if (!sampled)
     {
         mmgr_line_put(args->err_msg, sample);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;
@@ -340,7 +340,7 @@ int cli_plugins_create(const CliPluginsErrMsgCfg *args)
     char dir[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_plugins, CliFolderCtx, .folder_out = dir))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store plugins in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store plugins");
         return 0;
     }
     return EMBED_CALL(cli_plugins_err_msg.create_in, CliPluginsErrMsgCfg, .dir = dir, .json = args->json,

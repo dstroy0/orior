@@ -69,7 +69,7 @@ EMBED_INLINE int cli_reply_file(const ExecutablesCmakeCtx *args)
         return 1;
     }
     mmgr_line_put(args->err_msg, path);
-    mmgr_line_put(args->err_msg, ": it could not be read");
+    mmgr_line_put(args->err_msg, ": cannot read it");
     return 0;
 }
 
@@ -177,7 +177,7 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
                     .each = cli_index_each, .context_bytess = &index))
     {
         mmgr_line_put(args->err_msg, reply_folder);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        mmgr_line_put(args->err_msg, ": cannot read it");
         return 0;
     }
     if (!index.has)
@@ -246,7 +246,7 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
     EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .reply_out = &target);
     if (!found)
     {
-        mmgr_line_put(args->err_msg, "CMake names no file for ");
+        mmgr_line_put(args->err_msg, "CMake has no file for ");
         mmgr_line_put(args->err_msg, args->name);
         return 0;
     }
@@ -308,7 +308,7 @@ int cli_meson_artifact(const CliExecutablesNameOutCtx *args)
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     if (found != 1)
     {
-        mmgr_line_put(args->err_msg, "Meson names no executable ");
+        mmgr_line_put(args->err_msg, "Meson has no executable ");
         mmgr_line_put(args->err_msg, args->name);
         return 0;
     }

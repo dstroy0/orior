@@ -16,7 +16,7 @@
 // the boxes' words and the sentence for two texts the diff will not set side by side, as the page shows them
 #define DIFF_VIEW_SPACE_WORDS "Set white space aside"
 #define DIFF_VIEW_STRUCTURE_WORDS "Compare by structure"
-#define DIFF_VIEW_FAR "The two texts are too far apart to set side by side."
+#define DIFF_VIEW_FAR "The two files are too different to show side by side."
 
 typedef struct
 {

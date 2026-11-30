@@ -63,7 +63,7 @@ int main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
                          .size = sizeof(s_text) - 1ULL, .shape = &shape) &&
                   EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = s_key,
-                             .grammar = grammar, .named = 0),
+                             .grammar = grammar),
               "the text is stored and colored by the C grammar");
     cli_document_walk();
     cli_check(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = "src/words.c"),

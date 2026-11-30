@@ -114,7 +114,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, "orior has no folder of its own for the host of the remote mode");
+        mmgr_line_put(args->err_msg, "cannot find the orior folder for the remote mode host");
         return 0;
     }
     VerbaLinea path = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
@@ -151,7 +151,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     mmgr_line_put(&path, ".sock");
     if (mmgr_line_finish(&path) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the path of the host's socket passes its bound");
+        mmgr_line_put(args->err_msg, "the socket path of the host is too long");
         return 0;
     }
     // the folder that only the reader can open, made where it is not there
@@ -160,7 +160,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     args->path_out[folder] = '/';
     if (!made)
     {
-        mmgr_line_put(args->err_msg, "the folder of the host's socket could not be made");
+        mmgr_line_put(args->err_msg, "cannot make the folder of the socket of the host");
     }
     return made;
 }
@@ -170,7 +170,7 @@ int cli_remote_host_begun(const CliRemoteCfg *args)
     memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
     if (!platform_local_listened(args->path, &s_host.listener))
     {
-        mmgr_line_put(args->err_msg, "the host could not listen at ");
+        mmgr_line_put(args->err_msg, "the host cannot listen at ");
         mmgr_line_put(args->err_msg, args->path);
         return 0;
     }
@@ -396,7 +396,7 @@ int cli_remote_host(const CliRemoteCfg *args)
     if ((args->tree != NULL) &&
         (cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = args->tree, .cap = sizeof(s_host.tree)}) == 0u))
     {
-        mmgr_line_put(args->err_msg, "the tree of the host passes its bound");
+        mmgr_line_put(args->err_msg, "the folder of the host is too long");
         cli_remote_host_ended();
         return 0;
     }
@@ -430,7 +430,7 @@ static int serve_host_started(const char *tree, VerbaLinea *err_msg)
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        mmgr_line_put(err_msg, "the serve could not name its own program");
+        mmgr_line_put(err_msg, "the server cannot find its own executable file");
         return 0;
     }
     const char *const words[5] = {program, "sessions", "remote-host", tree, NULL};

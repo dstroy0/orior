@@ -64,7 +64,7 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
     const char *message = args->message;
     if (args->count > CLI_GIT_CHOSEN)
     {
-        mmgr_line_put(args->err_msg, "more files are chosen than one commit takes");
+        mmgr_line_put(args->err_msg, "too many files for one commit");
         return 0;
     }
     const char *from = message;
@@ -81,7 +81,7 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
         parts + pointers + marks + (many * CLI_PATH_MAX_LEN) + capacity, g_cli_git_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "a commit's work state could not be allocated");
+        mmgr_line_put(args->err_msg, "not enough memory for the commit");
         return 0;
     }
     // each list starts on a boundary its type requires: the cell's on MMGR_CARCER_ALIGN, the parts' and the pointers'
@@ -156,7 +156,7 @@ EMBED_INLINE int cli_commit_in(const GitCommitCtx *args)
     platform_text_begun(&run_result, CLI_GIT_OUTPUT_CAPACITY, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (run_result.cell == NULL)
     {
-        mmgr_line_put(err_msg, "a commit's work state could not be allocated");
+        mmgr_line_put(err_msg, "not enough memory for the commit");
         return 0;
     }
     args->committing->words[0] = "add";
@@ -234,7 +234,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     platform_text_begun(&run_result, CLI_GIT_OUTPUT_CAPACITY, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (run_result.cell == NULL)
     {
-        mmgr_line_put(err_msg, "a commit's work state could not be allocated");
+        mmgr_line_put(err_msg, "not enough memory for the commit");
         return 0;
     }
     static const char *const s_head[2] = {"read-tree", "HEAD"};
@@ -580,7 +580,7 @@ int cli_git_rollback(const CliGitRootErrMsgPathCfg *args)
     if (!exists)
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, " is not in the last commit: delete it from the tree to take it back");
+        mmgr_line_put(args->err_msg, " is not in the last commit: delete it from the working tree to take it back");
         return 0;
     }
     const char *const arguments[6] = {"restore", "--source=HEAD", "--staged", "--worktree", "--", displayed};

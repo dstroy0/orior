@@ -180,8 +180,8 @@ int main(int word_count, char **words)
               "a press in the field lands on it");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                          .glyphs = &glyphs, .x = frame.side.x + frame.side.width - GUI_PANE_PAD_LEFT - 8,
-                         .y = field_y) == CLI_SEARCH_REGEX,
-              "a press at the field's right end lands on the regular expression choice");
+                         .y = field_y) == CLI_SEARCH_SHAPE,
+              "a press at the field's right end lands on the structural search choice");
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = CLI_SEARCH_FIELD, .root = s_root);
     cli_check(pane.keys, "the field pressed takes the keys");
     cli_check(

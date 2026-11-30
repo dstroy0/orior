@@ -199,7 +199,7 @@ void test_with_no_session_the_views_show_their_notices_and_no_step_acts(void)
     CliDebugPaneRow frames;
     row_of(CLI_DEBUG_VIEW_FRAMES, 0u, &frames);
     TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_ROW_NOTICE, frames.type);
-    CLI_TEST_ASSERT_TEXT("Frames show here when the program stops.", frames.text, frames.text_length);
+    CLI_TEST_ASSERT_TEXT("The call stack shows when the program stops.", frames.text, frames.text_length);
     TEST_ASSERT_EQUAL_UINT(1u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
     CliDebugPaneRow variables;
     row_of(CLI_DEBUG_VIEW_VARIABLES, 0u, &variables);
@@ -209,7 +209,7 @@ void test_with_no_session_the_views_show_their_notices_and_no_step_acts(void)
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_debug_pane_view.row, CliDebugPaneViewCfg, .view = CLI_DEBUG_VIEW_FRAMES,
                                         .at = 1u, .row = &none));
     const CliDebugPaneStatus status = status_of();
-    CLI_TEST_ASSERT_TEXT("Debug File (Shift+F9) runs the file in the editor under its debugger.", status.text,
+    CLI_TEST_ASSERT_TEXT("Debug File (Shift+F9) starts the debugger for the file in the editor.", status.text,
                          status.length);
     for (unsigned int at = 0u; at < CLI_DEBUG_STEPS; at += 1u)
     {
@@ -467,7 +467,7 @@ void test_the_bar_flags_follow_the_session(void)
     TEST_ASSERT_EQUAL_INT(0, item_of(CLI_DEBUG_STEP_RESTART).enabled);
     CliDebugPaneRow frames;
     row_of(CLI_DEBUG_VIEW_FRAMES, 0u, &frames);
-    CLI_TEST_ASSERT_TEXT("Running.", frames.text, frames.text_length);
+    CLI_TEST_ASSERT_TEXT("The program runs.", frames.text, frames.text_length);
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     TEST_ASSERT_EQUAL_INT(0, item_of(CLI_DEBUG_STEP_PAUSE).enabled);
     TEST_ASSERT_EQUAL_INT(1, item_of(CLI_DEBUG_STEP_CONTINUE).enabled);
@@ -541,7 +541,7 @@ void test_continued_exited_and_terminated_change_the_rows_and_the_status_line(vo
     CLI_TEST_ASSERT_TEXT("Ended", ended.text, ended.length);
     CliDebugPaneRow frames;
     row_of(CLI_DEBUG_VIEW_FRAMES, 0u, &frames);
-    CLI_TEST_ASSERT_TEXT("Frames show here when the program stops.", frames.text, frames.text_length);
+    CLI_TEST_ASSERT_TEXT("The call stack shows when the program stops.", frames.text, frames.text_length);
     TEST_ASSERT_EQUAL_INT(0, item_of(CLI_DEBUG_STEP_PAUSE).enabled);
 }
 

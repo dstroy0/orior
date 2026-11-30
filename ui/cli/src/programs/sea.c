@@ -185,7 +185,7 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
     unsigned long long pe = 0ULL;
     if ((args->size < 2ULL) || (args->program[0] != 'M') || (args->program[1] != 'Z'))
     {
-        mmgr_line_put(args->err_msg, "node is no Windows program");
+        mmgr_line_put(args->err_msg, "node is not a Windows executable");
         return -1;
     }
     if (!EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x3cULL, .width = 4u,
@@ -197,7 +197,7 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
     if (((pe + 4ULL) > args->size) ||
         (memor.cmp(&(MemoriaCfg){.src = args->program + pe, .other = "PE\0\0", .bytes = 4u}) != 0))
     {
-        mmgr_line_put(args->err_msg, "node is no Windows program");
+        mmgr_line_put(args->err_msg, "node is not a Windows executable");
         return -1;
     }
     const unsigned long long optional = pe + 24ULL;
@@ -246,7 +246,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
                                  .bytes = 4u}) != 0) ||
         (args->program[4] != 2u) || (args->program[5] != 1u))
     {
-        mmgr_line_put(args->err_msg, "node is no 64-bit little-endian Linux program");
+        mmgr_line_put(args->err_msg, "node is not a 64-bit little-endian Linux executable");
         return 0;
     }
     unsigned long long phoff = 0ULL;

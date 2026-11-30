@@ -278,7 +278,7 @@ EMBED_INLINE int validate_checks_run(const ValidateCtx *args)
                         .bytes = args->work->copy, .size = copied))
         {
             mmgr_line_put(err_msg, args->copy);
-            mmgr_line_put(err_msg, ": it could not be written");
+            mmgr_line_put(err_msg, ": cannot write it");
             return 0;
         }
         unsigned int from = 0u;
@@ -379,7 +379,7 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
                                           .object = chain, .name = "name"),
                        .length_pointer = NULL);
         mmgr_line_put(args->err_msg, (name != NULL) ? name : tool->toolchain);
-        mmgr_line_put(args->err_msg, " is not found: File, Toolchains opens its install page or takes its folder");
+        mmgr_line_put(args->err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
         return 0;
     }
     char project[CLI_PATH_MAX_LEN];
@@ -447,7 +447,7 @@ int cli_on_validate(const CliValidatePathCfg *args)
     CliValidateWorkState *const work = cli_validate_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(args->err_msg, "the file could not be validated: the cells cannot meet it");
+        mmgr_line_put(args->err_msg, "not enough memory to validate the file");
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = work->has_grown, .val = 0, .bytes = sizeof(work->has_grown)});
@@ -476,7 +476,7 @@ int cli_on_validate(const CliValidatePathCfg *args)
             !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
         {
             mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": it could not be read");
+            mmgr_line_put(args->err_msg, ": cannot read it");
         }
         else
         {

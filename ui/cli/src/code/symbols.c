@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// symbols.c: how well a query names a name, and the tree: the filesystem is its trunk and its files are its branches.
-// It is listed one time as it opens, each file a branch under its closest parent, and walked one time on a thread of
-// its own, each branch's grammar applied as it is read and its declarations saved in a cell of its own, searched in
-// symbols_find.c. Each change after that joins, leaves or walks the one branch it names. The files of each mount beside
-// the tree are walked as the tree's own, by their mounts' names
+// symbols.c: how well a query names a name, and the tree. The filesystem is its trunk, and its files are its branches.
+// The code lists the tree one time when it opens, each file a branch under its closest parent. It walks the tree one
+// time on a thread of its own, and applies each branch's grammar as it reads it. It saves the declarations in a cell of
+// their own, which symbols_find.c searches. Each change after that joins, leaves or walks the one branch that it names.
+//
+// The code walks the files of each mount beside the tree as the tree's own, by their mounts' names
 #include "../command_line/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
@@ -12,12 +13,13 @@
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 
-// the max types of declaration of one file whose texts are read once and shared by its declarations
+// the max types of declaration of one file whose texts the code reads once and shares among its declarations
 #define CLI_SYMBOLS_TYPES 16u
-// The storage a walk goes through: one file's declarations as read, before they are stored, their names and types and
-// the declarations each in a cell at their max, how many and their bytes, and the place of each type read among those
-// texts; the one cell each file is read into, of the max a file read holds and the slack; and the folders and files
-// mounted beside the tree as it started, each its name and its whole path, how many
+// The storage that a walk goes through: one file's declarations as read, before the code stores them. That is their
+// names and types and the declarations, each in a cell at their max, how many and their bytes. Also the place of each
+// type read among those texts. Also the one cell that the code reads each file into, of the max that a file read holds
+// and the slack. Also the folders and files mounted beside the tree when it started, each with its name and its whole
+// path, and how many
 typedef struct
 {
     char *read_text;
@@ -33,12 +35,13 @@ typedef struct
     const char **mount_path;
     unsigned int mounts;
 } CliTreeWalk;
-// a file larger than this is not walked for its declarations
+// the code does not walk a file larger than this for its declarations
 #define CLI_SYMBOLS_LARGEST (1u << 20u)
 
 // The tree's state. The top, whether the store holds that tree, and the table are the store's, and only a job of the
 // tree reads and writes them. The rest are atomic words that a caller reads between its jobs. That is the generation
 // that a listing goes for, 0 for none, whether a listing ended, whether git listed it, and when it was last listed.
+//
 // Then whether a walk goes, whether one ended, and the mounts it went over. Then how far it went, and whether a
 // caller asks for a stop. Then which opening of the tree it is, and whether the thread of the walk runs
 char g_cli_tree_root[CLI_PATH_MAX_LEN];
@@ -57,7 +60,7 @@ static embed_atomic_u64 s_generation;
 static embed_atomic_u32 s_running;
 static CliWake s_wake = CLI_WAKE_INIT;
 
-// the thread of the walk
+// the thread that walks the tree
 static CliThread s_thread;
 
 // The jobs of the tree, on a claim and job ring of their own
@@ -151,9 +154,9 @@ static void cli_leaf_declare(const CliDeclaredCfg *args)
     read_state->read_used += (unsigned int)(args->length + type_length);
 }
 
-// the declarations read put as the branch at `path`, stamped `written`, in a cell of its own, which takes the place of
-// the one it was in: 1, or 0 where the table fits no more branches or the cells cannot meet it. The call runs as
-// a job of the tree
+// the declarations read, put as the branch at `path`, stamped `written`, in a cell of their own, which takes the place
+// of the one they were in. Returns 1, or 0 where the table fits no more branches or the cells cannot meet it. The call
+// runs as a job of the tree
 EMBED_INLINE int cli_branch_join_run(const SymbolsCtx *args)
 {
     const char *path = args->path;
@@ -261,10 +264,10 @@ EMBED_INLINE int cli_branch_seen(const SymbolsCtx *args)
     return call.result;
 }
 
-// the branch at `path` of the tree, a path from its top or under a mount's name, walked where its stamp moved since it
-// was last walked or where `changed` says it did, its declarations stored. Each read and write of the table is a job of
-// the tree, and the stamp and the read of the file run between them: 1, or 0 where the walk was asked to stop or the
-// tree it walks was let go
+// the branch at `path` of the tree, a path from its top or under a mount's name. The code walks it where its stamp
+// moved since the last walk, or where `changed` says it did, and stores its declarations. Returns 1, or 0 where a
+// request stopped the walk or the code let go the tree that it walks. Each read and write of the table is a job of the
+// tree, and the stamp and the read of the file run between them
 static int cli_branch_walk(const SymbolsCtx *args)
 {
     const char *root = args->root;
@@ -303,7 +306,7 @@ static int cli_branch_walk(const SymbolsCtx *args)
     if (read != QRY_MEMBER_UNREAD)
     {
         memor.set(&(MemoriaCfg){.dst = args->walk->file_bytes + read, .val = 0, .bytes = CLI_FILE_SLACK});
-        // the file's bytes are read as its text
+        // the code reads the file's bytes as its text
         EMBED_CALL(cli_symbols_path_read_languages_internal.declared_in, CliSymbolsPathReadLanguagesCtx, .path = path,
                    .text = (const char *)args->walk->file_bytes, .size = read, .each = cli_leaf_declare,
                    .context = args->walk);
@@ -319,8 +322,8 @@ static int cli_branch_walk(const SymbolsCtx *args)
     return 1;
 }
 
-// A mount's files being walked: the walk, the tree's top, the mount's name, which opening of the tree it is, and
-// whether it was stopped
+// A mount's files in a walk: the walk, the tree's top, the mount's name, and which opening of the tree it is. Also
+// whether a request stopped it
 typedef struct
 {
     CliTreeWalk *walk;
@@ -330,8 +333,8 @@ typedef struct
     int stopped;
 } CliMountWalk;
 
-// One file of a mounted folder, its path from the mount's top, walked as the tree's own under the mount's name where
-// its language is one read here
+// One file of a mounted folder, its path from the mount's top. The code walks it as the tree's own, under the mount's
+// name, where its language is one read here
 static void cli_mount_branch_walk(const CliEachPathLengthCfg *args)
 {
     const char *path = args->path;
@@ -575,7 +578,7 @@ static void cli_tree_listed_job(void *context)
     }
 }
 
-// A listing going: which opening of the tree it is for, and who is told of each path it joins
+// A listing that goes on: which opening of the tree it is for, and whom the code tells of each path that it joins
 typedef struct
 {
     unsigned long long generation;
@@ -1146,7 +1149,7 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
         return;
     }
     EMBED_ATOMIC_STORE(&s_stop, 0u);
-    // the storage of the walk before is let go only once it has ended
+    // the code lets go the storage of the last walk only once that walk ended
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
     while (EMBED_ATOMIC_LOAD(&s_running))
     {
@@ -1161,8 +1164,8 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
         return;
     }
     const CliMounts mounts = cli_capacity_names_internal.mounts();
-    // the mounts' names and paths in one cell sized to them, each mount read out of the process's cell twice: for
-    // its size, then for its text
+    // the mounts' names and paths in one cell sized to them. The code reads each mount out of the process's cell twice:
+    // for its size, then for its text
     CliMount mount;
     unsigned long long mount_bytes = 2ULL * mounts.count * sizeof(*walk->mount_name);
     for (unsigned int at = 0u; at < mounts.count; at += 1u)
@@ -1228,8 +1231,8 @@ void cli_tree_branches_walk(const CliSymbolsRootCfg *args)
     {
         return;
     }
-    // a temporary cell is passed out as the last cell there left it, and every member the walk does not set reads 0:
-    // no mounts, and nothing of theirs for the walk's free to release
+    // the code passes out a temporary cell as the last cell there left it, and every member that the walk does not set
+    // reads 0. That is no mounts, and nothing of theirs for symbols_walk_released to release
     *walk = (CliTreeWalk){0};
     walk->file_bytes = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST + CLI_FILE_SLACK, g_cli_code_owner);
     for (unsigned int at = 0u; (EMBED_ATOMIC_LOAD(&s_generation) == generation) && (at < args->count); at += 1u)

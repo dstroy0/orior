@@ -149,7 +149,7 @@ int cli_scripts_path(const CliScriptsPathCtx *args)
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, "orior's own folder could not be found");
+        mmgr_line_put(args->err_msg, "cannot find the orior folder");
         return 0;
     }
     VerbaLinea folder = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
@@ -159,9 +159,9 @@ int cli_scripts_path(const CliScriptsPathCtx *args)
     if ((mmgr_line_finish(&folder) == 0ULL) ||
         !EMBED_CALL(cli_words_err_msg_internal.private_folder_init, CliWordsErrMsgCtx, .folder = args->path_out))
     {
-        mmgr_line_put(args->err_msg, "the folder ");
+        mmgr_line_put(args->err_msg, "cannot make the folder ");
         mmgr_line_put(args->err_msg, args->leaf);
-        mmgr_line_put(args->err_msg, " could not be made in orior's own folder");
+        mmgr_line_put(args->err_msg, " in the orior folder");
         return 0;
     }
     mmgr_line_put(&folder, "/");
@@ -345,7 +345,7 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     if (ready && !EMBED_CALL(cli_path_bytes_internal.private_file_write, CliPathBytesCtx, .path = host_path,
                              .bytes = g_cli_scripts_host, .size = g_cli_scripts_host_size, .fresh = 1))
     {
-        mmgr_line_put(args->err_msg, "the host could not be written into orior's own folder");
+        mmgr_line_put(args->err_msg, "cannot write the host into the orior folder");
         ready = 0;
     }
     ScriptsResources resources = {CLI_SCRIPTS_MEMORY_MIB << 20u, CLI_SCRIPTS_CPU_PERCENT,

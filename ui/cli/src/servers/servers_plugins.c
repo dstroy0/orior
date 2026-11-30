@@ -228,7 +228,7 @@ static int plugins_methods_read(const CliJson *json, unsigned int server, const 
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = methods,
                     .type = CFG_JSON_ARRAY))
     {
-        mmgr_line_put(err_msg, "the methods of the plugin's server are no array");
+        mmgr_line_put(err_msg, "the methods of the plugin server are not an array");
         return 0;
     }
     for (unsigned int item = json->node[methods].first; item != CLI_JSON_NONE; item = json->node[item].next)
@@ -237,12 +237,12 @@ static int plugins_methods_read(const CliJson *json, unsigned int server, const 
                                             .json_read = json, .node = item, .length_pointer = NULL);
         if (name == NULL)
         {
-            mmgr_line_put(err_msg, "a method of the plugin's server is no string");
+            mmgr_line_put(err_msg, "a method of the plugin server is not a string");
             return 0;
         }
         if (*count == CLI_LSP_METHODS)
         {
-            mmgr_line_put(err_msg, "the methods of the plugin's server are past the max of ");
+            mmgr_line_put(err_msg, "the methods of the plugin server are more than the maximum of ");
             mmgr_line_decimal(err_msg, CLI_LSP_METHODS, 1u);
             return 0;
         }

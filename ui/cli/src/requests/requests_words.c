@@ -251,7 +251,7 @@ int cli_requests_words(const CliRequestsSizeCtx *args)
     }
     else if (read == 0)
     {
-        mmgr_line_put(args->err_msg, "the curl line is larger than impero supports");
+        mmgr_line_put(args->err_msg, "the curl command is larger than impero supports");
     }
     return read == 1;
 }

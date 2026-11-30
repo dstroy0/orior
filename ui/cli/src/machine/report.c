@@ -252,7 +252,7 @@ static int cli_report_set_auto_run(const CliReportOnCfg *args)
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_settings_path, ReportCtx, .path = path))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store settings in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store settings");
         return 0;
     }
     char folder[CLI_PATH_MAX_LEN];
@@ -260,7 +260,7 @@ static int cli_report_set_auto_run(const CliReportOnCfg *args)
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": it could not be made");
+        mmgr_line_put(args->err_msg, ": cannot make it");
         return 0;
     }
     CliJson json;
@@ -300,7 +300,7 @@ static int cli_report_set_auto_run(const CliReportOnCfg *args)
     if (!written)
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
     }
     return written;
 }
@@ -406,7 +406,7 @@ void cli_report_scrub(const CliReportTextCfg *args)
     }
     if (args->root != NULL)
     {
-        EMBED_CALL(cli_strike, ReportCtx, .struck = &struck, .found = args->root, .put = "<tree>");
+        EMBED_CALL(cli_strike, ReportCtx, .struck = &struck, .found = args->root, .put = "<project>");
     }
     static const char *const s_homes[2] = {"USERPROFILE", "HOME"};
     for (unsigned int at = 0u; at < 2u; at += 1u)

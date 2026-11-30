@@ -237,8 +237,8 @@ static int open_with(const DbOpenCtx *args)
         if (args->runs)
         {
             memor.cpy(&(MemoriaCfg){.dst = args->failure->hint,
-                                    .src = "The next statement connects again.",
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = "The next statement connects again.",
+                                    .src = "The next statement opens a new connection.",
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = "The next statement opens a new connection.",
                                                                            .cap = CLI_POOL_BYTES}) +
                                              1u});
         }

@@ -264,7 +264,7 @@ int cli_plugins_grammar_store(const CliPluginsIdKeyCfg *args)
                         PLATFORM_TIER_TEMPORARY);
     if (whole.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "a plugin's grammar could not be given a cell to be made whole in");
+        mmgr_line_put(args->err_msg, "not enough memory for the grammar of the plugin");
         return 0;
     }
     char tree[CLI_PATH_MAX_LEN];

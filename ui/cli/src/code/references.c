@@ -309,7 +309,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     int found = 0;
     if (!read.whole)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the references");
+        mmgr_line_put(args->err_msg, "not enough memory for the references");
         found = -1;
     }
     else if (args->callers)
@@ -327,7 +327,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     s_references.callers = args->callers;
     if ((found == 1) && !read.whole)
     {
-        mmgr_line_put(args->err_msg, "the references are more than the cells hold");
+        mmgr_line_put(args->err_msg, "not enough memory for the references");
         found = -1;
     }
     if (found == 1)
@@ -338,7 +338,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
         s_references.cell = g_platform_guard->movable_buf_alloc(files_bytes + ones_bytes + bytes, g_cli_servers_owner);
         if (s_references.cell == NULL)
         {
-            mmgr_line_put(args->err_msg, "the cells cannot hold the references");
+            mmgr_line_put(args->err_msg, "not enough memory for the references");
             found = -1;
         }
         else
@@ -493,7 +493,7 @@ int cli_references_rename(const CliReferencesPlaceCfg *args)
     const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN});
     if (!EMBED_CALL(references_is_name, ReferencesCtx, .name = args->name, .name_length = name_length))
     {
-        mmgr_line_put(args->err_msg, "the new name is no name");
+        mmgr_line_put(args->err_msg, "the new name is not valid");
         return 0;
     }
     const int found = EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line,

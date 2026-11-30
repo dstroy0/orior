@@ -49,7 +49,7 @@ int cli_servers_request(const CliServersErrMsgCtx *args)
     *answer = (CliLspAnswer){NULL, NULL, 0ULL};
     if (!mmgr_line_ok(params))
     {
-        mmgr_line_put(err_msg, "the request could not be written: its params do not fit");
+        mmgr_line_put(err_msg, "the parameters of the request are too large");
         return 0;
     }
     // the call waits on a server that gets the tree's slices until it answers

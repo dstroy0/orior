@@ -161,7 +161,7 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
                     .fresh = 1))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     for (unsigned int index = 0u; index < run->sents; index += 1u)
@@ -183,7 +183,7 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
         if (bytes == NULL)
         {
             mmgr_line_put(args->err_msg, full);
-            mmgr_line_put(args->err_msg, ": it could not be read");
+            mmgr_line_put(args->err_msg, ": cannot read it");
             return 0;
         }
         unsigned char header[CLI_DEPLOY_BLOCK];
@@ -200,7 +200,7 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
         if (!written)
         {
             mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": it could not be written");
+            mmgr_line_put(args->err_msg, ": cannot write it");
             return 0;
         }
     }
@@ -208,7 +208,7 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
                     .size = sizeof(s_zeros), .fresh = 0))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;

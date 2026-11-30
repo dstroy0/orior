@@ -427,7 +427,7 @@ int cli_dap_wait(const CliDapErrMsgCommandSeqCfg *args)
     if (!answered)
     {
         mmgr_line_put(args->err_msg, args->command);
-        mmgr_line_put(args->err_msg, " had no answer in ");
+        mmgr_line_put(args->err_msg, " did not answer in ");
         mmgr_line_decimal(args->err_msg, args->wait / 1000ULL, 1u);
         mmgr_line_put(args->err_msg, " s");
     }

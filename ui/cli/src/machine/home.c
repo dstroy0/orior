@@ -115,7 +115,7 @@ EMBED_INLINE int cli_home_ensure(const HomeCtx *args)
         if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
         {
             mmgr_line_put(args->err_msg, folder);
-            mmgr_line_put(args->err_msg, ": it could not be made");
+            mmgr_line_put(args->err_msg, ": cannot make it");
             return 0;
         }
     }
@@ -123,7 +123,7 @@ EMBED_INLINE int cli_home_ensure(const HomeCtx *args)
                     .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})))
     {
         mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;
@@ -133,7 +133,7 @@ int cli_home_ensure_menus(const CliPathErrMsgTypeCtx *args)
 {
     if (!cli_path_err_msg_type_internal.home_menus(args))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store menus in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store menus");
         return 0;
     }
     return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = CLI_MENUS,
@@ -150,7 +150,7 @@ int cli_home_ensure_user_css(const CliPathErrMsgTypeCtx *args)
 {
     if (!cli_path_err_msg_type_internal.home_user_css(args))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store a stylesheet in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store a stylesheet");
         return 0;
     }
     return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = CLI_USER_CSS,
@@ -165,7 +165,7 @@ int cli_home_reveal(const CliPathErrMsgNameCtx *args)
     if (!EMBED_CALL(cli_words_id_internal.started_outside, CliWordsIdCtx, .words = words, .id = &id))
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it could not be opened");
+        mmgr_line_put(args->err_msg, ": cannot open it");
         return 0;
     }
     return 1;

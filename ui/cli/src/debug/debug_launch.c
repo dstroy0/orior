@@ -37,7 +37,7 @@ EMBED_INLINE CliDap *launch_adapter_from(const DebugLaunchCtx *args)
         void *const replay = EMBED_CALL(cli_recording.begin, CliRecordingCfg, .root = root);
         if (replay == NULL)
         {
-            mmgr_line_put(err_msg, "a recording's replay could not be taken");
+            mmgr_line_put(err_msg, "not enough memory to replay the recording");
             return NULL;
         }
         return EMBED_CALL(cli_dap_emit.within, CliDapEmitCfg, .serve = cli_recording_serve, .serve_context = replay,
@@ -103,7 +103,7 @@ EMBED_INLINE CliDap *launch_adapter(const DebugLaunchCtx *args)
     if (!EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg, .stored_read = &args->place->start,
                     .json = &start))
     {
-        mmgr_line_put(args->err_msg, "the session's start could not be read");
+        mmgr_line_put(args->err_msg, "cannot read the start of the session");
         return NULL;
     }
     CliDap *const adapter = EMBED_CALL(launch_adapter_from, DebugLaunchCtx, .place = args->place, .root = args->root,
@@ -404,7 +404,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
     if (!EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg, .stored_read = &place->start,
                     .json = &start))
     {
-        mmgr_line_put(err_msg, "the session's start could not be read");
+        mmgr_line_put(err_msg, "cannot read the start of the session");
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
     }
     CliDebugAnswer *const answer = cli_debug_answer_alloc();
@@ -439,7 +439,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
             // another client
             err_msg->at = before;
             mmgr_line_put(err_msg, plan.name);
-            mmgr_line_put(err_msg, " took the connection and did not answer; it may be serving another debugger");
+            mmgr_line_put(err_msg, " accepted the connection and did not answer. Another debugger can have it");
         }
         g_platform_guard->persistent_buf_release(start.node, g_cli_debug_owner);
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);

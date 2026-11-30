@@ -483,7 +483,7 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
         }
         else if ((served != NULL) && (tree == NULL))
         {
-            mmgr_line_put(&err_msg, "the served tree needs a folder to go to");
+            mmgr_line_put(&err_msg, "the served project needs a folder to go to");
             EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
             *code = CLI_WRONG;
         }
@@ -511,7 +511,7 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
         {
             if (err_msg.at == 0ULL)
             {
-                mmgr_line_put(&err_msg, "no tree is here to pull into");
+                mmgr_line_put(&err_msg, "no project is here to pull into");
             }
             EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
             *code = CLI_WRONG;
@@ -588,7 +588,7 @@ static int cli_console_setting_with(const CliCommandLineWordsCountCtx *args, Cli
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "impero finds no folder of its own");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "impero cannot find its settings folder");
         return CLI_NO_CODE;
     }
     const char *const key = args->command;
@@ -787,7 +787,7 @@ int cli_file_word(const CliCommandLineOutCtx *args)
         (!separated && (full[root] != '/') && (full[root] != '\\') && (full[root] != '\0')))
     {
         mmgr_line_put(err_msg, full);
-        mmgr_line_put(err_msg, " is not in the tree ");
+        mmgr_line_put(err_msg, " is not in the project ");
         mmgr_line_put(err_msg, root_text);
         return 0;
     }

@@ -86,7 +86,7 @@ EMBED_INLINE int fill_dynamic(const RequestsFillCtx *args)
     if ((uuid || number) &&
         !EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
     {
-        mmgr_line_put(args->err_msg, "the system gave no randomness");
+        mmgr_line_put(args->err_msg, "the system did not give random data");
         return -1;
     }
     if (uuid)

@@ -84,7 +84,7 @@ int cli_print_faces(const CliPrintJsonCfg *args)
     s_typefaces = g_platform_guard->temporary_buf_alloc(sizeof(*s_typefaces), g_cli_print_owner);
     if (s_typefaces == NULL)
     {
-        mmgr_line_put(args->err_msg, "the faces drawn with could not be taken");
+        mmgr_line_put(args->err_msg, "not enough memory for the fonts");
         return 0;
     }
     // the cover cache lives for the program: a persistent cell, not a stack's

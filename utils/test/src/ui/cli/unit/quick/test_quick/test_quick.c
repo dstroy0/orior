@@ -219,7 +219,7 @@ void test_an_at_lists_the_views_declarations_with_type_and_line(void)
     TEST_ASSERT_EQUAL_UINT(4u, best.label_marks[1]);
     opened("symbol", 0, NULL);
     const CliQuickRow none = row_at(0u);
-    TEST_ASSERT_TRUE(text_is(none.label, none.label_length, "Open a file to go to what it declares."));
+    TEST_ASSERT_TRUE(text_is(none.label, none.label_length, "Open a file to go to its symbols."));
 }
 
 void test_a_hash_lists_the_trees_declarations_with_path_and_line(void)
@@ -238,7 +238,7 @@ void test_a_hash_lists_the_trees_declarations_with_path_and_line(void)
     TEST_ASSERT_EQUAL_UINT64(0ULL, choice.place.line);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.open, CliQuickCfg, .command = "symbol-tree", .root = NULL));
     const CliQuickRow none = row_at(0u);
-    TEST_ASSERT_TRUE(text_is(none.label, none.label_length, "Open a tree to go to what its files declare."));
+    TEST_ASSERT_TRUE(text_is(none.label, none.label_length, "Open a project to go to its symbols."));
 }
 
 void test_a_path_with_line_and_column_opens_the_place_counted_from_0(void)

@@ -1,13 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// diff_view_open.c: the view opened from its source. The sources are copied into the view's own bytes with the bar's
-// label, the sides sentence and the sentence for two texts that do not differ, the clipboard's text into a movable
-// cell; each side's text is read, a file's from the open view on it or else from the file stored under a key of the
-// view's own for the read alone, a commit's, the last commit's or a snapshot's from git or the history into a cell of
-// the read alone, and positioned as lines of units in a cell of the read alone; the lines are compared, with white
-// space set aside where the option is on, the changes passed by the diff positioned into a cell of the read alone, and
-// the rows positioned from them into a cell of the read alone with the changes' first rows after them; the lines and
-// the rows are then each written once into a movable cell of the view
+// diff_view_open.c: the view, opened from its source. The code copies the sources into the view's own bytes with the
+// bar's label and the sides sentence. Also the sentence for two texts that do not differ, and the clipboard's text into
+// a movable cell. It reads each side's text. A file's comes from the open view on it, else from the file under a key of
+// the view's own for the read alone. A commit's, the last commit's or a snapshot's text comes from git or the history
+// into a cell of the read alone.
+//
+// The code lays each side as lines of units in a cell of the read alone. It compares the lines, with white space set
+// aside where the option is on. It lays the changes that the diff passes into a cell of the read alone. It lays the
+// rows from them into a cell of the read alone, with the changes' first rows after them. Then it writes the lines and
+// the rows each once into a movable cell of the view
 #include "../command_line/pool.h"
 #include "../editor/document.h"
 #include "../editor/files.h"
@@ -16,8 +18,8 @@
 #include "diff_view_internal.h"
 #include "git.h"
 
-// the max bytes a text read from git or the history may take, the start of the key a file is stored under for the
-// view alone, a commit's id as its bar shows it, and the max bytes of the bar's sentences
+// the max bytes that a text read from git or the history may take. Also the start of the key that a file goes under for
+// the view alone. Also a commit's id as its bar shows it, and the max bytes of the bar's sentences
 #define DIFF_VIEW_TEXT_MAX (1ULL << 20u)
 #define DIFF_VIEW_KEY "diff:"
 #define DIFF_VIEW_SHORT_ID 7ULL
@@ -26,16 +28,17 @@
 // the sentences the bar and the body show, as the page shows them
 #define DIFF_VIEW_HEAD_SIDES "last commit, then as it is"
 #define DIFF_VIEW_UNTRACKED_SIDES "not in the last commit"
-#define DIFF_VIEW_HEAD_SAME "No change from the last commit."
-#define DIFF_VIEW_SAME "The two are the same."
+#define DIFF_VIEW_HEAD_SAME "There are no changes since the last commit."
+#define DIFF_VIEW_SAME "The two texts are the same."
 #define DIFF_VIEW_CLIPBOARD_SIDES "the clipboard, then the file"
 #define DIFF_VIEW_NOTHING "nothing"
-#define DIFF_VIEW_NO_FILE "No file is displayed to compare."
+#define DIFF_VIEW_NO_FILE "Open a file to compare."
 
 CliDiffView g_cli_diff_view;
 
-// A side as it is read: the key its text is stored under, else `size` bytes of `text`, none where `absent`; whether
-// the key is the view's own, let go once the side is positioned; and the cell of the read alone its text is in
+// A side as the code reads it: the key that its text is under, else `size` bytes of `text`, none where `absent`. Also
+// whether the key is the view's own, let go once the code lays the side out. Also the cell of the read alone that its
+// text is in
 typedef struct
 {
     const char *key;
@@ -47,8 +50,8 @@ typedef struct
     char keyed[CLI_PATH_MAX_LEN + sizeof(DIFF_VIEW_KEY)];
 } DiffViewSide;
 
-// The changes passed by the diff: each four numbers, the newer text's first line and the line after its last then the
-// older's, how many, and how many fit
+// The changes that the diff passes: four numbers each, the newer text's first line and the line after its last, then
+// the older's. Also how many, and how many fit
 typedef struct
 {
     unsigned int *hunk;
@@ -207,8 +210,8 @@ EMBED_INLINE void stamp_put(const DiffViewCtx *args)
     mmgr_line_decimal(args->out, civil.minute, 2u);
 }
 
-// the bar's label, the sides sentence and the sentence for texts that do not differ written for `source` and `path`,
-// each ended by a 0, one after another into `out`; whether commit `id` is the older of two into `on`
+// the bar's label, the sides sentence and the sentence for texts that do not differ, written for `source` and `path`.
+// Each ends with a 0, one after another, into `out`. Also whether commit `id` is the older of two, into `on`
 EMBED_INLINE void sentences_written(const DiffViewCtx *args)
 {
     const CliDiffViewSourceErrMsgCfg *const source = args->source;
@@ -272,13 +275,13 @@ EMBED_INLINE void sentences_written(const DiffViewCtx *args)
     mmgr_line_ch(out, '\0');
 }
 
-// the sources of `source` with the file `path` copied into the view's own bytes with the sentences written into
-// `out`, `out->at` bytes, and the clipboard's text into a movable cell of the view: 1, or 0 where the cells cannot
-// meet it
+// the sources of `source` with the file `path`, copied into the view's own bytes, with the sentences written into
+// `out`, `out->at` bytes. Also the clipboard's text, in a movable cell of the view. Returns 1, or 0 where the cells
+// cannot meet it
 EMBED_INLINE int sources_copied(const DiffViewCtx *args)
 {
     const CliDiffViewSourceErrMsgCfg *const source = args->source;
-    // the view open before goes before its sources are copied; a view positioned again passes copies of its own
+    // the view open before goes before the code copies its sources. A view laid out again passes copies of its own
     EMBED_CALL(view_released, DiffViewCtx, .on = 0);
     CliDiffView *const view = &g_cli_diff_view;
     if (source->size != 0ULL)
@@ -317,8 +320,8 @@ EMBED_INLINE int sources_copied(const DiffViewCtx *args)
     return 1;
 }
 
-// the side of the file `path` as it is: the open view's text where one is open on it, else the file stored under a
-// key of the view's own, else an empty text where it cannot be read
+// the side of the file `path` as it is. That is the open view's text where one is open on it, else the file stored
+// under a key of the view's own. Else an empty text where the code cannot read it
 EMBED_INLINE void file_side(const DiffViewCtx *args)
 {
     DiffViewSide *const side = args->side;
@@ -354,9 +357,10 @@ EMBED_INLINE void file_side(const DiffViewCtx *args)
     side->size = 0ULL;
 }
 
-// the side of a text git or the history reads, `file` the source it is read for: the file as the last commit has it,
-// as commit `id` has it, or as its first parent has it, or the open view's snapshot; into a cell of the read alone: 1
-// where it was read, or 0 with the side absent and why in `err_msg`, which may be NULL
+// the side of a text that git or the history reads, with `file` the source that it reads it for. That is the file as
+// the last commit has it, as commit `id` has it, or as its first parent has it. Else the open view's snapshot. It goes
+// into a cell of the read alone. Returns 1 where the code read it, or 0 with the side absent and the reason in
+// `err_msg`, which may be NULL
 EMBED_INLINE int read_side(const DiffViewCtx *args)
 {
     DiffViewSide *const side = args->side;
@@ -422,8 +426,8 @@ EMBED_INLINE void clipboard_side(const DiffViewCtx *args)
     side->size = view->size;
 }
 
-// the side positioned as lines of units into a cell of the read alone, into `lines` with the cell into `cell_out`: 1,
-// or 0 where the cells cannot meet it; an absent side has no line and no cell
+// the side laid as lines of units into a cell of the read alone, into `lines`, with the cell into `cell_out`. Returns
+// 1, or 0 where the cells cannot meet it. An absent side has no line and no cell
 EMBED_INLINE int side_positioned(const DiffViewCtx *args)
 {
     const DiffViewSide *const side = args->side;
@@ -495,8 +499,8 @@ EMBED_INLINE int side_positioned(const DiffViewCtx *args)
     return 1;
 }
 
-// the side's lines `lines_read` written into the view's lines cell from `offset`, its starts and lengths then its
-// units, their places into `side_out` and the place after them into `offset`
+// the side's lines `lines_read`, written into the view's lines cell from `offset`: its starts and lengths, then its
+// units. Their places go into `side_out`, and the place after them into `offset`
 EMBED_INLINE void side_written(const DiffViewCtx *args)
 {
     const CliLines *const from = args->lines_read;
@@ -527,8 +531,8 @@ EMBED_INLINE void side_written(const DiffViewCtx *args)
     *args->offset = at + (((2ULL * from->used) + 7ULL) & ~7ULL);
 }
 
-// the two sides read for the view's source: the older into `side[0]` and the newer into `side[1]`, `on` where the
-// last commit contains the file: 1, or 0 with why in `err_msg`
+// the two sides read for the view's source: the older into `side[0]` and the newer into `side[1]`. The field `on` says
+// whether the last commit holds the file. 1, or 0 with why in `err_msg`
 EMBED_INLINE int sides_read(const DiffViewCtx *args)
 {
     const CliDiffView *const view = &g_cli_diff_view;
@@ -594,9 +598,9 @@ EMBED_INLINE void sides_released(const DiffViewCtx *args)
     }
 }
 
-// the two sides read and positioned as lines into two cells of the read alone, the older into `lines[0]` from
-// `cell_out[0]` and the newer into `lines[1]` from `cell_out[1]`, and the view's sides' counts set: 1, or 0 with why in
-// `err_msg`
+// the two sides read and laid as lines into two cells of the read alone. The older goes into `lines[0]` from
+// `cell_out[0]`, and the newer into `lines[1]` from `cell_out[1]`. The code sets the counts of the view's sides. 1, or
+// 0 with why in `err_msg`
 EMBED_INLINE int lines_positioned(const DiffViewCtx *args)
 {
     DiffViewSide sides[2];
@@ -611,7 +615,7 @@ EMBED_INLINE int lines_positioned(const DiffViewCtx *args)
     EMBED_CALL(sides_released, DiffViewCtx, .side = sides);
     if (read && !fits)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the two texts of ");
+        mmgr_line_put(args->err_msg, "not enough memory for the two texts of ");
         mmgr_line_put(args->err_msg, g_cli_diff_view.path);
     }
     g_cli_diff_view.left.lines = args->lines[0].lines;
@@ -621,8 +625,8 @@ EMBED_INLINE int lines_positioned(const DiffViewCtx *args)
     return fits;
 }
 
-// the two sides' lines `lines`, the older then the newer, written once into the view's lines cell, sized to the two,
-// each side's starts and lengths then its units: 1, or 0 where the cells cannot meet it
+// the two sides' lines `lines`, the older then the newer, written once into the view's lines cell, sized to the two.
+// That is each side's starts and lengths, then its units. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int lines_stored(const DiffViewCtx *args)
 {
     const CliLines *const positioned = args->lines;
@@ -642,8 +646,8 @@ EMBED_INLINE int lines_stored(const DiffViewCtx *args)
     return 1;
 }
 
-// the lines `lines_read` with white space set aside into `lines` from a cell of the read alone, into `cell_out`: each
-// run of white space one space and none at a line's ends: 1, or 0 where the cells cannot meet it
+// the lines `lines_read` with white space set aside, into `lines` from a cell of the read alone, into `cell_out`. Each
+// run of white space becomes one space, and none stays at a line's ends. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int lines_loosened(const DiffViewCtx *args)
 {
     const CliLines *const from = args->lines_read;
@@ -707,9 +711,9 @@ static void hunk_found(const CliEachHunkCfg *args)
     found->hunks += 1u;
 }
 
-// the rows positioned from the changes `found` passed, the lines both sides share level, each change's lines paired,
-// its first row among the changes' first rows, in a cell of the read alone and then written once into the view's rows
-// cell sized to them: 1, or 0 where the cells cannot meet it
+// the rows laid from the changes that `found` passed. The lines that both sides share stay level, and each change's
+// lines go in pairs. Its first row goes among the changes' first rows, in a cell of the read alone. Then the code
+// writes them once into the view's rows cell, sized to them. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int rows_positioned(const DiffViewCtx *args)
 {
     const DiffViewHunks *const found = (const DiffViewHunks *)(const void *)args->lines_read;
@@ -793,8 +797,8 @@ EMBED_INLINE int rows_positioned(const DiffViewCtx *args)
     return view->rows_cell != NULL;
 }
 
-// the two sides' lines `lines` compared, white space set aside where the option is on, and the rows positioned from the
-// changes: 1, or 0 where the cells cannot meet it; texts too far apart position no row and mark the view refused
+// the two sides' lines `lines` compared, with white space set aside where the option is on, and the rows laid from the
+// changes. 1, or 0 where the cells cannot meet it. Texts too far apart lay no row, and mark the view refused
 EMBED_INLINE int compared(const DiffViewCtx *args)
 {
     CliDiffView *const view = &g_cli_diff_view;
@@ -835,7 +839,7 @@ int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args)
 {
     // the file: the one asked for, else the displayed view's
     const int displayed = cli_view_displayed();
-    // the view displayed is among the views; its path is copied out of the views table
+    // the view displayed is among the views. The code copies its path out of the views table
     char displayed_path[CLI_PATH_MAX_LEN];
     const int displayed_named =
         (args->path == NULL) && (displayed >= 0) &&
@@ -858,7 +862,7 @@ int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args)
     char *const scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_SENTENCE_MAX, g_cli_diff_view_owner);
     if (scratch == NULL)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the view's sentences");
+        mmgr_line_put(args->err_msg, "not enough memory for the sentences of the view");
         return 0;
     }
     VerbaLinea sentences = {scratch, DIFF_VIEW_SENTENCE_MAX, 0ULL};
@@ -881,7 +885,7 @@ int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args)
     {
         if (copied && (args->err_msg->at == 0ULL))
         {
-            mmgr_line_put(args->err_msg, "the cells cannot meet the changes of ");
+            mmgr_line_put(args->err_msg, "not enough memory for the changes of ");
             mmgr_line_put(args->err_msg, g_cli_diff_view.path);
         }
         EMBED_CALL(view_released, DiffViewCtx, .on = 0);

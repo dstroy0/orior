@@ -491,7 +491,7 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
     if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = kernel_code_sent,
                     .context = &send))
     {
-        mmgr_line_put(args->err_msg, "the cell's text cannot be read");
+        mmgr_line_put(args->err_msg, "cannot read the text of the cell");
         return 0;
     }
     const int sent = send.sent;

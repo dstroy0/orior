@@ -154,7 +154,7 @@ unsigned int cli_toolchains_tool(const CliToolchainsJsonManifestCfg *args)
             return tool;
         }
     }
-    mmgr_line_put(args->err_msg, "impero knows no toolchain ");
+    mmgr_line_put(args->err_msg, "impero does not know the toolchain ");
     mmgr_line_put(args->err_msg, args->id);
     mmgr_line_put(args->err_msg, ": imp file toolchains lists them");
     return CLI_JSON_NONE;

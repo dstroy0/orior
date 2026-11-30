@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pages_internal.h: what the pages sources share: the paged texts, each with its index, its pieces and the lines
-// written over it, and the lines a reading of them gives. Only a job of the pages reads and writes the texts
+// pages_internal.h: what the pages sources share. That is the paged texts, each with its index, its pieces and the
+// lines written over it. Also the lines that a read of them gives. Only a job of the pages reads and writes the texts
 #ifndef PAGES_INTERNAL_H
 #define PAGES_INTERNAL_H
 #include "../command_line/pool.h"
@@ -19,10 +19,10 @@ typedef struct CliPagesPieceCtx CliPagesPieceCtx;
 typedef struct CliPagesCtx CliPagesCtx;
 typedef struct CliPagesOneCtx CliPagesOneCtx;
 
-// how many lines apart the index records the byte a line starts at, and how many bytes apart at max, so a reading
-// of a file of long lines starts near the lines it reads; the max starts it records; how many lines find and a save
-// read at a time; the max pieces of a text; the max lines and bytes one reading gives; and the max bytes of text
-// find searches at a time, its units and its search each taking cells of several times that
+// how many lines apart the index records the byte that a line starts at, and how many bytes apart at max. Thus a read
+// of a file of long lines starts near the lines that it reads. Also the max starts that it records, and how many lines
+// find and a save read at a time. Also the max pieces of a text, and the max lines and bytes that one read gives. Also
+// the max bytes of text that find searches at a time, with its units and its search each in cells of several times that
 #define CLI_PAGE_STEP 1024ULL
 #define CLI_PAGE_SPAN (64ULL * 1024ULL)
 #define CLI_PAGE_STARTS (1u << 18u)
@@ -35,11 +35,13 @@ typedef struct CliPagesOneCtx CliPagesOneCtx;
 // the end of the shadow's name, after a dot and the file's name, beside the file
 #define CLI_PAGE_SHADOW ".~"
 
-// A view's placing (cli_pages_on_view): the lines about a moving view's rows it is answered, and one more for each
-// SPREAD lines of the step it moved, as far as its next step can differ from the last, no more than the lines a step
-// reads; the lines about a resting view's rows and the minimap's it saves; the bytes of whole lines a step toward those
-// reads, 16 lines at the least; the max lines it saves; and the milliseconds within which a report follows the last
-// for the view to be moving at the step between them
+// The numbers of a view's place (cli_pages_on_view). That is the lines about a moving view's rows that the code gives
+// it. Also one more for each SPREAD lines of the step that it moved. That reaches as far as its next step can differ
+// from the last, no more than the lines that a step reads.
+//
+// Also the lines about the rows of a view at rest and the minimap's that it saves. Also the bytes of whole lines that a
+// step toward those reads, 16 lines at the least, and the max lines that it saves. Also the milliseconds within which a
+// report follows the last, so that the view moves at the step between them
 #define CLI_PAGE_EDGE 8ULL
 #define CLI_PAGE_SPREAD 4ULL
 #define CLI_PAGE_ADJACENT 100ULL
@@ -48,11 +50,10 @@ typedef struct CliPagesOneCtx CliPagesOneCtx;
 #define CLI_PAGE_SAVED 2000ULL
 #define CLI_PAGE_STILL 100ULL
 
-// The index of a file's lines as far as it has been read: the byte a line starts at, recorded CLI_PAGE_STEP lines or
-// CLI_PAGE_SPAN bytes after the one recorded before, whichever comes first, and the line each is, in order, each a
-// movable cell of `starts_max` sized to the file and no more than CLI_PAGE_STARTS; how many lines there are, whether it
-// is whole,
-// whether its reading is going on or is to stop, and the file it reads
+// The index of a file's lines as far as the code read it. That is the byte that a line starts at, recorded
+// CLI_PAGE_STEP lines or CLI_PAGE_SPAN bytes after the one recorded before, whichever comes first. Also the line that
+// each is, in order. Each is a movable cell of `starts_max`, sized to the file, at most CLI_PAGE_STARTS. Also
+// how many lines there are, whether it is whole, whether its read goes on or must stop, and the file that it reads
 typedef struct
 {
     const CarcerMovableEntry *start;
@@ -67,9 +68,9 @@ typedef struct
     CliThread reader;
 } CliPageIndex;
 
-// A run of lines: of the file, from a line to before another, `open` for to the end of the file however many lines
-// the index finds; or `lines` lines written in the shadow, from its byte `from` to before its byte `to`, each ended
-// by "\n"
+// A run of lines. Of the file, it is from a line to before another, with `open` for up to the file's end, however many
+// lines the index finds. Else it is `lines` lines written in the shadow, from its byte `from` to before its byte `to`,
+// each ended by "\n"
 typedef struct
 {
     int written;
@@ -79,14 +80,17 @@ typedef struct
     unsigned long long lines;
 } CliPagePiece;
 
-// A paged text, a cell of its own, taken as it is opened and given back once it is let go and its index has stopped,
-// as many stored as the cells meet: the next stored, its key, its file and the shadow beside it the lines written over
-// it are put after, the shadow's bytes, the file's size and the end of line its first line ends with, its index, its
-// pieces in a movable cell sized to them, no more than CLI_PAGE_PIECES, and the view the page reported last: whether
-// it has reported one, the line at its top and the millisecond it was reported
 // the max paged texts open at once
 #define CLI_PAGED_MAX 64u
 
+// A paged text, a cell of its own, taken when it opens. The code gives it back once the caller lets it go and its index
+// stopped. The code stores as many as the cells meet. That is the next stored, its key, its file and the shadow beside
+// it, where the code puts the lines written over it. Also the shadow's bytes, the file's size and the end of line that
+// its first line ends with, and its index. Also its pieces in a movable cell sized to them, no more than
+// CLI_PAGE_PIECES.
+//
+// Also the view that the page reported last: whether it reported one, the line at its top and the millisecond of the
+// report
 typedef struct CliPaged
 {
     int reserved;
@@ -105,9 +109,9 @@ typedef struct CliPaged
     unsigned long long view_at;
 } CliPaged;
 
-// Lines a reading of a text gives, each where it starts in the text and its bytes: one cell containing the starts, the
-// lengths and the text, sized to the lines requested and the bytes they take, up to CLI_PAGE_READ_LINES lines and
-// CLI_PAGE_READ_TEXT bytes, past which the reading is full
+// Lines that a read of a text gives, each with where it starts in the text and its bytes. One cell holds the starts,
+// the lengths and the text, sized to the lines requested and the bytes they take. That is up to CLI_PAGE_READ_LINES
+// lines and CLI_PAGE_READ_TEXT bytes, past which the read is full
 typedef struct
 {
     unsigned char *cell;
@@ -121,40 +125,47 @@ typedef struct
     int full;
 } CliPageLines;
 
-// the lines stored in a cell of `lines_first` lines and `text_first` bytes: 1, or 0 with why given; the lines emptied,
-// their cell retained; whether `lines_more` lines and `text_more` bytes fit: 1, or 0 with the lines full; a line of
-// `size` bytes put after the lines, the lines full where it does not fit; and the cell given back (pages_lines.c)
+// the lines stored in a cell of `lines_first` lines and `text_first` bytes. 1, or 0 with why given (pages_lines.c)
 int cli_page_lines_reserve(const CliPagesLinesLinesFirstCtx *args);
+// the lines emptied, with their cell kept (pages_lines.c)
 void cli_page_lines_clear(const CliPagesLinesLinesFirstCtx *args);
+// whether `lines_more` lines and `text_more` bytes fit: 1, or 0 with the lines full (pages_lines.c)
 int cli_page_lines_capacity(const CliPagesLinesLinesMoreCtx *args);
+// a line of `size` bytes put after the lines, with the lines full where it does not fit (pages_lines.c)
 void cli_page_lines_append(const CliPagesLinesBytesCtx *args);
+// the cell given back (pages_lines.c)
 void cli_page_lines_free(const CliPagesLinesLinesFirstCtx *args);
-// the lines of `one` from `from`, up to `*block_max` of them and none past `total`, read whole into `lines`,
-// `*block_max` halved while a reading of that many is full, the line after the last read into `to`: 1, or 0 with why
-// given, a single line a reading cannot contain among the whys (pages_lines.c)
+// the lines of `one` from `from`, up to `*block_max` of them and none past `total`, read whole into `lines`. The code
+// halves `*block_max` while a read of that many is full, and reads the line after the last into `to`. 1, or 0 with why
+// given, and a single line that a read cannot hold is among the reasons (pages_lines.c)
 int cli_page_block_read(const CliPagesLinesCtx *args);
 
-// the first of the paged texts stored, which only a job of the pages reads and writes. Then the wake that each index
-// moves as its reader reads on. Then the run of a job of the pages (pages.c)
+// the first of the paged texts stored, which only a job of the pages reads and writes (pages.c)
 extern CliPaged *g_cli_paged;
+// the wake of the indexes (pages.c)
 extern CliWake g_cli_index_wake;
+// `run` with `context` run as one job of the pages (pages.c)
 void cli_pages_run(void (*run)(void *context), void *context);
 
-// the paged text stored under `key`, or NULL with why given; how many lines the index has read; how many lines a piece
-// contains, as far as the index has read; the text's lines from `from` to before `to`, as far as it contains them, into
-// `lines`: 1, or 0 with why given; the text's shape written; and the file at `path` opened as the text `key`, its index
-// read behind where `behind` is set and whole before it answers where not: 1, or 0 with why given. The caller runs in a
+// the paged text stored under `key`, or NULL with why given. The callers of this and of the calls below run in a
 // job of the pages (pages.c)
 CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args);
+// how many lines the index read (pages.c)
 unsigned long long cli_page_index(const CliPagesOneCtx *args);
+// how many lines a piece holds, as far as the index read (pages.c)
 unsigned long long cli_page_length(const CliPagesCtx *args);
+// the text's lines from `from` to before `to`, as far as it holds them, into `lines`. 1, or 0 with why given (pages.c)
 int cli_page_lines_get(const CliPagesLinesErrMsgCtx *args);
+// the text's shape, written (pages.c)
 void cli_page_shape_write(const CliPagesOneCtx *args);
+// the file at `path`, opened as the text `key`. Its index reads behind where `behind` asks for it, and is whole before
+// the call answers where not. 1, or 0 with why given (pages.c)
 int cli_page_open_read_state(const CliPagesErrMsgCtx *args);
 
-// the path beside `path` named a dot, its file's name and `ending`; and the byte of the shadow line `line` of a written
-// piece of `one` starts at, its end past its last line (pages_shadow.c)
+// the path beside `path` named a dot, its file's name and `ending` (pages_shadow.c)
 void cli_page_adjacent(const CliPagesPathCtx *args);
+// the byte of the shadow that line `line` of a written piece of `one` starts at, and its end past its last line
+// (pages_shadow.c)
 unsigned long long cli_page_write_at(const CliPagesPieceCtx *args);
 
 struct CliPagesLinesCtx

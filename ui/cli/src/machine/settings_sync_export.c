@@ -47,7 +47,7 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     if (file.out == NULL)
     {
         mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, ": no cell could be taken to write it in");
+        mmgr_line_put(args->err_msg, ": not enough memory to write it");
         return 0;
     }
     mmgr_line_put(&file, "{\n  \"orior\": \"" CLI_SETTINGS_SYNC_MARK "\",\n  \"files\": {");
@@ -72,7 +72,7 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     if (!written)
     {
         mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, ": it could not be written");
+        mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
     return 1;
@@ -120,7 +120,7 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
             !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
         {
             mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": it could not be taken out");
+            mmgr_line_put(args->err_msg, ": cannot remove it");
             return 0;
         }
     }
@@ -142,7 +142,7 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
                         .size = s_send.packed.size[at]))
         {
             mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": it could not be written");
+            mmgr_line_put(args->err_msg, ": cannot write it");
             return 0;
         }
     }

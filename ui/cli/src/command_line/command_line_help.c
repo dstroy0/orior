@@ -229,7 +229,7 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp list | show <job> | bridge [key]",
                .desc = "as imp run list, run show and go bridge");
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp <file>[:line[:column]]",
-               .desc = "* open a file of the tree in the window, at a line and column");
+               .desc = "* open a file of the project in the window, at a line and column");
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp --completions <shell>",
                .desc = "the completions for bash, zsh, fish or powershell");
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp help", .desc = "this");
@@ -261,10 +261,10 @@ void cli_help(const CliCommandLineOutErrMsgShellCtx *args)
                   "commands are the words for it here. A command marked * acts in the window, which it opens.\n\n");
     EMBED_CALL(help_rows, CommandLineHelpCtx, .made = &made);
     mmgr_line_put(out,
-                  "\n  --root <folder>  the orior tree to work on; else ORIOR_ROOT, else the tree the working\n"
+                  "\n  --root <folder>  the orior project to work on; else ORIOR_ROOT, else the project the working\n"
                   "                   folder or the program sits in\n\n"
                   "Driving the window from here: a command marked * goes through the window's door to the window\n"
-                  "open on the tree, which runs it as its menu does and answers; with no window open, impero runs\n"
+                  "open on the project, which runs it as its menu does and answers; with no window open, impero runs\n"
                   "it here where the terminal can, else opens the window. `imp <menu>` lists a menu's commands.\n"
                   "  imp help pointer <x> <y>               the window's own pointer moved to a place\n"
                   "  imp help pointer press|release|click [left|middle|right]\n"
@@ -278,7 +278,7 @@ void cli_help(const CliCommandLineOutErrMsgShellCtx *args)
                   "Over ssh, as text: a session is `imp sessions relay` started on the host, and one window holds\n"
                   "any number of them. The far end is impero: where a window is open on the host the command goes\n"
                   "to it, else impero runs it there.\n"
-                  "  imp sessions session-join user@host[:tree]       a host joined, the tree its window is on\n"
+                  "  imp sessions session-join user@host[:folder]     a host joined, the folder its window is on\n"
                   "  imp sessions session-send <menu> <command> [words]\n"
                   "                                         one command sent to every host, each answering on a\n"
                   "                                         line under its address\n"
@@ -292,12 +292,12 @@ void cli_help(const CliCommandLineOutErrMsgShellCtx *args)
                   "                                         the steps sent to every host in order, as often as\n"
                   "                                         asked; a pointer step moves the hand named for the\n"
                   "                                         sender, this machine unless --as names another\n"
-                  "With `--git` on the join the tree goes with the session: this window's tree is served from a\n"
+                  "With `--git` on the join the project goes with the session: this window's project is served from a\n"
                   "file server here, git daemon on the loopback, led to the host over ssh, and the far end clones\n"
-                  "it into the address's folder, or names the server as the remote `session` of the tree there.\n"
+                  "it into the address's folder, or names the server as the remote `session` of the project there.\n"
                   "  imp sessions session-join user@host:folder --git\n"
                   "  imp sessions session-send sessions pull [ref]\n"
-                  "                                         every host fetches a state of the tree, HEAD where\n"
+                  "                                         every host fetches a state of the project, HEAD where\n"
                   "                                         none is named, checks it out and answers the commit\n\n"
                   "A job is named by its id, by the end of its id after a slash, or by its title, where that\n"
                   "names only one. A run exits with the code of its last step. A key given twice gives two "

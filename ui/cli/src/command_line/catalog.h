@@ -1,16 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// catalog.h: every job the app can start, read from the tree each time it is requested (catalog.c stores the jobs,
-// catalog_read.c reads them from the tree, catalog_scan.c reads what a file declares of itself).
+// catalog.h: every job that the app can start, read from the tree at each request. The file catalog.c stores the jobs,
+// catalog_lists.c takes their lists and texts, and catalog_read.c and catalog_jobs.c read them from the tree. The file
+// catalog_scan.c reads what a file declares of itself
 //
-// Nothing here stores a list of sims, parts, programs, viewers or stages. Each is read from the file that defines it:
-// the sims from the case in src/sims/run.sh, the driver's parts from its own usage text, the viewers and the stage
-// scripts from where they sit. A sim added to run.sh is a job the next time the catalog is read, and a job whose file
-// is gone is gone with it.
+// Nothing here stores a list of sims, parts, programs, viewers or stages. The code reads each from the file that
+// defines it. The sims come from the case in src/sims/run.sh, and the driver's parts from its own usage text. The
+// viewers and the stage scripts come from where they are. A sim added to run.sh is a job at the next read of the
+// catalog, and a job goes when its file goes
 //
-// A catalog stores its jobs, their params, steps and arguments, and every text they contain in the storage its holder
-// passes it, so the whole catalog and a run's one job are each stored in a capacity of their own and nothing is
-// allocated
+// A catalog stores its jobs, their params, steps and arguments, and every text they hold in the storage that its holder
+// passes it. Thus the whole catalog and a run's one job each have a capacity of their own, and the code allocates
+// nothing
 #ifndef CATALOG_H
 #define CATALOG_H
 #include "cli_internal.h"
@@ -38,38 +39,41 @@ typedef struct CliCatalogTextValuesCfg CliCatalogTextValuesCfg;
 // none: no text, no job
 #define CLI_CATALOG_NONE 0xffffffffu
 
-// how much of what a build does it prints as it runs: every command it runs, as it runs it, where verbose, the first
-// choice and so the one a build takes where none is given, and what its tools print of their own, where quiet
+// how much of what a build does it prints as it runs. Where verbose, that is every command it runs, as it runs it. That
+// is the first choice, and so the one that a build takes where the caller gives none. Where quiet, it is what its tools
+// print of their own
 #define CLI_TRACE "trace"
 #define CLI_TRACE_VERBOSE "verbose"
 #define CLI_TRACE_QUIET "quiet"
 
-// How a step's argument list is made from the values given. Each type names the texts it contains in turn:
-//   LIT text          written as it is
-//   VALUE key         the value of a param, where one is given
-//   FLAG flag key     a flag and then the value of a param, where one is given
-//   EACH flag key     the flag before each value chosen of a param
-//   WORDS key         the words of a param, split as a shell splits them, after `--` where the given text is not empty
-//                     and `separated` is set
-//   ENV key           no argument: the value of a param, where one is given, set in the step's environment under the
-//                     param's key as the variable's name
-//   AROUND before key after   the value of a param, where one is given, between the two texts, as one word
-//   WHEN key value    the words listed, where the param's value is the value named
-//   SET variable value        no argument: the variable set to the value in the step's environment
-//   SET_WHEN param value variable setting   no argument: the variable set where the param's value is the value named
-//   UNPATH name       no argument: the step's PATH without the folders that contain the program named
-//   ONLY key value    no argument: the step runs only where the param's value is the value named
-//   INPUT key         no argument: the step runs only where a value of the param is given
-//   SET_FROM variable key     no argument: the value of a param, where one is given, set under the variable named
-//   FORMAT text       the text with each {key} in it filled with that param's value, as one word
-//   FLAG_BUT flag key but     a flag and then the value of a param, where one is given other than the value named
-//   ENV_BUT key but   no argument: the value of a param, where one is given other than the value named, set under the
-//                     param's key
-//   FOLDER folder     no argument: the step runs in the folder named, a path in the tree, and not its top folder
-//   SOURCE_DATE       no argument: SOURCE_DATE_EPOCH set to the time of the commit the tree is at, where the tree
-//                     is in git and it is not set
-//   CROSS type        no argument: the C compiler and linker for the system and processor the job's params choose,
-//                     set in the step's environment where they are another machine's, for a build of the type named
+// How the code makes a step's argument list from the values given. Each type names the texts that it holds in turn:
+//
+// - LIT text: the text as it is
+// - VALUE key: the value of a param, where the caller gives one
+// - FLAG flag key: a flag and then the value of a param, where the caller gives one
+// - EACH flag key: the flag before each value chosen of a param
+// - WORDS key: the words of a param, split as a shell splits them. They come after `--` where the given text is not
+//   empty and `separated` asks for the separator
+// - ENV key: no argument. The value of a param, where the caller gives one, goes in the step's environment under the
+//   param's key as the variable's name
+// - AROUND before key after: the value of a param, where the caller gives one, between the two texts, as one word
+// - WHEN key value: the words listed, where the param's value is the value named
+// - SET variable value: no argument. The variable gets the value in the step's environment
+// - SET_WHEN param value variable setting: no argument. The variable gets the setting where the param's value is the
+//   value named
+// - UNPATH name: no argument. The step's PATH loses the folders that hold the program named
+// - ONLY key value: no argument. The step runs only where the param's value is the value named
+// - INPUT key: no argument. The step runs only where the caller gives a value of the param
+// - SET_FROM variable key: no argument. The value of a param, where the caller gives one, goes under the variable named
+// - FORMAT text: the text with each {key} in it filled with that param's value, as one word
+// - FLAG_BUT flag key but: a flag and then the value of a param, where the caller gives one other than the value named
+// - ENV_BUT key but: no argument. The value of a param, where the caller gives one other than the value named, goes
+//   under the param's key
+// - FOLDER folder: no argument. The step runs in the folder named, a path in the tree, and not in its top folder
+// - SOURCE_DATE: no argument. SOURCE_DATE_EPOCH gets the time of the commit that the tree is at, where the tree is in
+//   git and the variable has no value
+// - CROSS type: no argument. The C compiler and linker for the system and processor that the job's params choose go in
+//   the step's environment, where they are another machine's. That is for a build of the type named
 enum
 {
     CLI_ARG_LIT,
@@ -94,10 +98,10 @@ enum
     CLI_ARG_CROSS
 };
 
-// What a step runs: a bash script or a Python script by its path in the tree; a program a build job writes under one
-// of the build folders, by its name; the program `program` of the toolchain `tool`; impero itself; or the program
-// the job's build made, found once the steps before it end, run with the PATH a program opened on its own gets where
-// `system`
+// What a step runs: a bash script or a Python script by its path in the tree. Also a program that a build job writes
+// under one of the build folders, by its name. Also the program `program` of the toolchain `tool`, and impero itself.
+// Also the program that the job's build made, found once the steps before it end. That program runs with the PATH that
+// a program opened on its own gets, where `system` asks for it
 enum
 {
     CLI_PROGRAM_BASH,
@@ -119,8 +123,8 @@ typedef struct
     unsigned int words;
 } CliArg;
 
-// A step: its program's type, its texts (the script, the name or the toolchain, and the toolchain's program), whether
-// a made program runs with the system's PATH, and its arguments, `args` from `first`
+// A step: its program's type, and its texts: the script, the name or the toolchain, and the toolchain's program. Also
+// whether a program that the build made runs with the system's PATH, and its arguments, `args` from `first`
 typedef struct
 {
     unsigned int program;
@@ -131,9 +135,9 @@ typedef struct
     unsigned int args;
 } CliStep;
 
-// One input a job takes: its key; its type, how the app prompts for it: one of `choices`, several of them, a file, a
-// folder, a path to write, a word, or free words added to the end; its choices, `choices` of the list from `first`;
-// its default; and whether it is required
+// One input that a job takes: its key, and its type, the way that the app asks for it. That is one of `choices`,
+// several of them, a file, a folder, a path to write, a word, or free words added to the end. Also its choices,
+// `choices` of the list from `first`, its default, and whether the job needs it
 typedef struct
 {
     unsigned int key;
@@ -144,8 +148,8 @@ typedef struct
     int required;
 } CliParam;
 
-// A job: its id, group, title, file and what it declares of itself; its params and steps; and what it writes for a
-// reader to open, "views" where it writes pages, "program" where it builds one, else empty
+// A job: its id, group, title, file and what it declares of itself, and its params and steps. Also what it writes for a
+// reader to open: `"views"` where it writes pages, `"program"` where it builds one, else empty
 typedef struct
 {
     unsigned int id;
@@ -160,9 +164,9 @@ typedef struct
     unsigned int steps;
 } CliJob;
 
-// A catalog: its jobs, params, steps, arguments, lists of texts and texts in the storage passed it, each with how many
-// it contains and how many it may; 1 in `full` where one did not fit; and the count its cell is taken under, NULL where
-// its storage was passed
+// A catalog: its jobs, params, steps, arguments, lists of texts and texts in the storage passed to it. Each has how
+// many it holds and how many it may hold. The field `full` is 1 where one did not fit. Also the count that the code
+// takes its cell under, NULL where the caller passed its storage
 typedef struct
 {
     CliJob *job;
@@ -187,8 +191,8 @@ typedef struct
     const CellOwner *cells;
 } CliCatalog;
 
-// The values a job is run with, by param: each key, and its values, `count` of the list from `first`, all texts in the
-// storage passed them
+// The values that a job runs with, by param: each key, and its values, `count` of the list from `first`. All texts are
+// in the storage passed to them
 #define CLI_VALUES_KEYS 64u
 
 #define CLI_VALUES_ITEMS 1024u
@@ -207,30 +211,38 @@ typedef struct
     unsigned int used;
 } CliValues;
 
-// a catalog made empty whose lists and texts are taken at their max in one cell counted to `cells`, `jobs_max` jobs
-// at max; and a catalog emptied of its jobs with its cell retained, for the tree's jobs read into it again
+// a catalog made empty, whose lists and texts the code takes at their max in one cell counted to `cells`. It holds
+// `jobs_max` jobs at max (catalog.c)
 void cli_catalog_alloc(const CliCatalogCellsCfg *args);
+// a catalog emptied of its jobs, with its cell kept for the tree's jobs that the code reads into it again (catalog.c)
 void cli_catalog_emptied(const CliCatalogCellsCfg *args);
 // a catalog made empty over the storage passed it
 void cli_catalog_begin(const CliCatalogJobsMaxCfg *args);
-// a text stored in the catalog: where it starts; and the text at a place, the empty text for none
+// a text stored in the catalog. Returns where it starts (catalog.c)
 unsigned int cli_catalog_text(const CliCatalogTextProgramCfg *args);
+// the text at a place, the empty text for none (catalog.c)
 const char *cli_catalog_at(const CliCatalogTextCfg *args);
-// a job begun with its id, group, title, file and about: its place, CLI_CATALOG_NONE where the catalog is full; a
-// param put on the last job; a choice put on the last param; a step put on the last job; an argument put on the last
-// step, its texts NULL past the last it contains; and a word put on the last argument's list
+// a job begun with its id, group, title, file and about. Returns its place, or CLI_CATALOG_NONE where the catalog is
+// full (catalog.c)
 unsigned int cli_catalog_job(const CliCatalogIdGroupCfg *args);
+// a param put on the last job (catalog.c)
 void cli_catalog_param(const CliCatalogKeyTypeCfg *args);
+// a choice put on the last param (catalog.c)
 void cli_catalog_choice(const CliCatalogChoiceCfg *args);
+// a step put on the last job (catalog.c)
 void cli_catalog_step(const CliCatalogTextProgramCfg *args);
+// an argument put on the last step, with its texts NULL past the last that it holds (catalog.c)
 void cli_catalog_arg(const CliCatalogTypeCfg *args);
+// a word put on the last argument's list (catalog.c)
 void cli_catalog_word(const CliCatalogWordCfg *args);
-// the params of a free-words input, and of the build's trace, a choice of verbose or quiet, verbose the first
+// the params of a free-words input (catalog.c)
 void cli_catalog_words(const CliCatalogChoiceCfg *args);
+// the params of the build's trace, a choice of verbose or quiet, with verbose first (catalog.c)
 void cli_catalog_trace(const CliCatalogChoiceCfg *args);
-// the job of `id`, CLI_CATALOG_NONE where none is; and the job at `index` of `from` copied whole into `to`: its place
-// there, CLI_CATALOG_NONE where it does not fit
+// the job of `id`, CLI_CATALOG_NONE where none is (catalog.c)
 unsigned int cli_catalog_find(const CliCatalogIdCfg *args);
+// the job at `index` of `from`, copied whole into `to`. Returns its place there, or CLI_CATALOG_NONE where it does not
+// fit (catalog.c)
 unsigned int cli_catalog_copy(const CliCatalogFromCfg *args);
 // The capacity a job copied takes: its params, steps, args and list entries, and the bytes of its texts
 typedef struct
@@ -243,23 +255,28 @@ typedef struct
 } CliCatalogExtent;
 // the capacity the job at `index` of `from` takes copied into a catalog of its own
 void cli_catalog_job_extent(const CliCatalogFromIndexCfg *args);
-// the values made empty; `value` put after the values of `key`; the values of `key`, `count` of them into `count`,
-// NULL where it has none; and the first value of `key`, NULL where it has none
+// the values made empty (catalog.c)
 void cli_values_begin(const CliCatalogKeyValuesCfg *args);
+// the `value` put after the values of `key` (catalog.c)
 void cli_values_append(const CliCatalogKeyValuesCfg *args);
+// the values of `key`, with their count into `count`, NULL where it has none (catalog.c)
 const unsigned int *cli_values_get(const CliCatalogKeyCfg *args);
+// the first value of `key`, NULL where it has none (catalog.c)
 const char *cli_values_first(const CliCatalogKeyCfg *args);
+// the text of the values at the place that the caller gives (catalog.c)
 const char *cli_values_at(const CliCatalogTextValuesCfg *args);
 
-// The whole catalog read from the tree at `root` into `catalog`, in the order the engine's own steps run
-// (catalog_read.c); and the opening paragraph a file gives of itself: a Python module's docstring, or the comment
-// lines a script or a source file opens with, past its license lines, into `out` (catalog_scan.c)
+// the whole catalog read from the tree at `root` into `catalog`, in the order that the engine's own steps run
+// (catalog_jobs.c)
 void cli_catalog_read(const CliCatalogRootCfg *args);
+// the opening paragraph that a file gives of itself, into `out`. That is a Python module's docstring, or the comment
+// lines that a script or a source file opens with, past its license lines (catalog_scan.c)
 void cli_catalog_about(const CliCatalogCfg *args);
-// the jobs of the programs a tree's builds make, of deploying them, and of the query, put after the catalog's
-// (executables_jobs.c, deploy.c, query_jobs.c)
+// the jobs of the programs that a tree's builds make, put after the catalog's (executables_jobs.c)
 void cli_executables_jobs(const CliCatalogRootCfg *args);
+// the jobs that deploy those programs, put after the catalog's (deploy_jobs.c)
 void cli_deploy_jobs(const CliCatalogRootCfg *args);
+// the jobs of the query, put after the catalog's (query_jobs.c)
 void cli_query_jobs(const CliCatalogRootCfg *args);
 
 struct CliCatalogJobsMaxCfg

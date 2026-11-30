@@ -103,7 +103,7 @@ static void print_laid_job(void *context)
         laying->printed = mmgr_line_ok(laying->pdf_line) && (laying->pdf_line->at != 0ULL);
         if (!laying->printed)
         {
-            mmgr_line_put(laying->err_msg, "the PDF is larger than its cell");
+            mmgr_line_put(laying->err_msg, "not enough memory for the PDF");
         }
     }
     cli_print_release();
@@ -120,7 +120,7 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     if (pdf == NULL)
     {
         g_platform_guard->persistent_buf_release(json_text, g_cli_print_owner);
-        mmgr_line_put(args->err_msg, "the print could not be given its cells");
+        mmgr_line_put(args->err_msg, "not enough memory for the print");
         return 0;
     }
     VerbaLinea json_line = {json_text, json_bytes, 0ULL};
@@ -162,7 +162,7 @@ int cli_print_document(const CliPrintTextOutCfg *args)
         if (!printed)
         {
             mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": it could not be written");
+            mmgr_line_put(args->err_msg, ": cannot write it");
         }
     }
     if (args->pages_out != NULL)
