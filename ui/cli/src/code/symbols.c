@@ -414,10 +414,29 @@ static void cli_walk_ended_job(void *context)
     EMBED_ATOMIC_STORE(&s_read, 1u);
 }
 
+// The end of a walk that the close of the pool refused a pass: the walk's running word cleared and its waiters woken.
+// Both are static. Thus a waiter that holds a pass of its own ends, and the drain of the close ends with it. The walk
+// gives back none of its cells, since the process ends
+static void cli_tree_walk_refused(void)
+{
+    EMBED_ATOMIC_STORE(&s_running, 0u);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+}
+
 // The walk: each file branch of the tree, then each file of each folder mounted beside it and each file mounted. Past
-// the last, the mounted branches it did not see go where it did not stop
+// the last, the mounted branches it did not see go where it did not stop.
+//
+// The walk runs on its own thread. No caller waits for it, and it works in cells of the pool for as long as the tree
+// takes. Thus it holds a pass of the pool, and it lets the pass go and takes a new one between files. A close of the
+// pool then waits for one file at most. Where the pool refuses a pass, the walk ends (cli_tree_walk_refused)
 static void cli_tree_walk(void *context)
 {
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        cli_tree_walk_refused();
+        return;
+    }
     CliTreeWalk *const walk = (CliTreeWalk *)context;
     const unsigned long long generation = EMBED_ATOMIC_LOAD(&s_generation);
     char root[CLI_PATH_MAX_LEN];
@@ -432,6 +451,12 @@ static void cli_tree_walk(void *context)
                   !EMBED_CALL(cli_branch_walk, SymbolsCtx, .walk = walk, .root = root, .path = path,
                               .generation = generation, .changed = 0);
         stopped = stopped || EMBED_ATOMIC_LOAD(&s_stop) || (EMBED_ATOMIC_LOAD(&s_generation) != generation);
+        platform_pool_pass_left(&pass);
+        if (!platform_pool_pass_entered(&pass))
+        {
+            cli_tree_walk_refused();
+            return;
+        }
     }
     for (unsigned int mounted = 0u; !stopped && (mounted < walk->mounts); mounted += 1u)
     {
@@ -454,10 +479,17 @@ static void cli_tree_walk(void *context)
                        .each = cli_mount_branch_walk, .context = &mount);
         }
         stopped = mount.stopped || EMBED_ATOMIC_LOAD(&s_stop) || (EMBED_ATOMIC_LOAD(&s_generation) != generation);
+        platform_pool_pass_left(&pass);
+        if (!platform_pool_pass_entered(&pass))
+        {
+            cli_tree_walk_refused();
+            return;
+        }
     }
     CliWalkEnd end = {generation, stopped};
     cli_tree_run(cli_walk_ended_job, &end);
     EMBED_CALL(symbols_walk_released, SymbolsCtx, .walk = walk);
+    platform_pool_pass_left(&pass);
     EMBED_ATOMIC_STORE(&s_running, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }

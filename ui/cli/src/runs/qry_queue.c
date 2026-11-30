@@ -80,10 +80,19 @@ static void cli_channel_run(void *context)
         const char *const path = (const char *)(at + CLI_QUEUE_HEAD);
         const char *const name = path + item->path_length + 1u;
         const unsigned char *const bytes = (const unsigned char *)(name + item->name_length + 1u);
-        char why[CLI_ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = path, .name = name, .bytes = bytes,
-                         .size = item->size, .priority = item->priority, .err_msg = &err_msg);
+        // No caller waits for the channel's thread, and the append works in cells of the pool. Thus each append holds
+        // a pass of the pool, and the thread holds none while it sleeps. Where the pool refuses a pass, the process
+        // ends. The thread then appends nothing, but it still gives the item's bytes back. The ring is static. Thus a
+        // putter that waits for its room does not wait on the end of the process
+        PlatformPoolPass pass;
+        if (platform_pool_pass_entered(&pass))
+        {
+            char why[CLI_ERR_MSG_MAX_LEN];
+            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+            (void)EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = path, .name = name, .bytes = bytes,
+                             .size = item->size, .priority = item->priority, .err_msg = &err_msg);
+            platform_pool_pass_left(&pass);
+        }
         channel->tail += item->total;
         (void)EMBED_ATOMIC_ADD_64(&channel->used, 0ULL - item->total);
         channel->tail = (channel->tail == CLI_QUEUE_BYTES) ? 0ULL : channel->tail;

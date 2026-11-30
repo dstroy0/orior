@@ -211,23 +211,38 @@ static void processes_ended(ScriptsProcess *process)
 }
 
 // One reader of a program: each piece of its stream sent to the host in base64 as it comes, until the stream ends.
-// The last reader to end ends the program
+// The last reader to end ends the program.
+//
+// No caller waits for a reader, and the read blocks while the program runs. Thus the reader reads each piece onto its
+// own stack with no pass of the pool, and the send of each piece takes a pass. Where the pool refuses a pass, the
+// process ends. The last reader then marks its program ended and drains the programs' turnstiles, both static, and so
+// no use of the program waits on it
 static void processes_read(void *context)
 {
     const ScriptsStream *const stream = (const ScriptsStream *)context;
     ScriptsProcess *const process = stream->process;
     const unsigned long long pipe = stream->errors ? process->spawned.err : process->spawned.out;
-    // the cells are temporary: the reader takes them as it starts and gives them back as it ends
-    char *const piece = g_platform_guard->temporary_buf_alloc(CLI_SCRIPTS_PROCESS_PIECE, g_cli_scripts_owner);
+    char piece[CLI_SCRIPTS_PROCESS_PIECE];
     const unsigned long long capacity = ((CLI_SCRIPTS_PROCESS_PIECE / 3ULL) + 1ULL) * 4ULL + 96ULL;
-    char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_scripts_owner);
-    unsigned long long got = ((piece != NULL) && (text != NULL))
-                                 ? EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
-                                              .pipe_handle = pipe, .piece = piece,
-                                              .capacity = CLI_SCRIPTS_PROCESS_PIECE)
-                                 : 0ULL;
-    while (got != 0ULL)
+    // the text that the reader sends is a temporary cell, which it takes as it starts and gives back as it ends
+    PlatformPoolPass pass;
+    int open = platform_pool_pass_entered(&pass);
+    char *const text = open ? g_platform_guard->temporary_buf_alloc(capacity, g_cli_scripts_owner) : NULL;
+    if (open)
     {
+        platform_pool_pass_left(&pass);
+    }
+    unsigned long long got = (text != NULL)
+                                 ? EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+                                              .pipe_handle = pipe, .piece = piece, .capacity = sizeof(piece))
+                                 : 0ULL;
+    while (open && (got != 0ULL))
+    {
+        open = platform_pool_pass_entered(&pass);
+        if (!open)
+        {
+            break;
+        }
         VerbaLinea told = mmgr_line_over(text, capacity);
         mmgr_line_put(&told, "{\"key\":");
         mmgr_line_decimal(&told, process->key, 1u);
@@ -239,14 +254,30 @@ static void processes_read(void *context)
         {
             EMBED_CALL(processes_told, ScriptsProcessesCtx, .process = process, .text = text);
         }
+        platform_pool_pass_left(&pass);
         got = EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx, .pipe_handle = pipe,
-                         .piece = piece, .capacity = CLI_SCRIPTS_PROCESS_PIECE);
+                         .piece = piece, .capacity = sizeof(piece));
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_scripts_owner);
-    g_platform_guard->persistent_buf_release(piece, g_cli_scripts_owner);
+    open = open && platform_pool_pass_entered(&pass);
+    if (open)
+    {
+        g_platform_guard->persistent_buf_release(text, g_cli_scripts_owner);
+    }
     if (processes_reader_ended(process))
     {
-        processes_ended(process);
+        if (open)
+        {
+            processes_ended(process);
+        }
+        else
+        {
+            EMBED_ATOMIC_STORE(&process->state, SCRIPTS_PROCESS_ENDED);
+            EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_processes_turnstiles);
+        }
+    }
+    if (open)
+    {
+        platform_pool_pass_left(&pass);
     }
 }
 

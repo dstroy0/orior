@@ -382,6 +382,16 @@ static void cli_batch(void *context)
             going = 0;
             continue;
         }
+        // No caller waits for the batcher, and a bundle works in cells of the pool. Thus each bundle holds a pass of
+        // the pool, and the batcher holds none while it sleeps. Where the pool refuses the pass, the process ends. The
+        // batcher then counts its end alone, which is static. Thus a stop of the watch ends
+        PlatformPoolPass pass;
+        if (!platform_pool_pass_entered(&pass))
+        {
+            (void)EMBED_ATOMIC_ADD_32(&s_watching.ended, 1u);
+            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_watching.wake);
+            return;
+        }
         batch->lost = 0;
         EMBED_CALL(cli_waiting_alloc, WatchCtx, .batch = batch);
         // more changes taken while they come within CLI_WATCH_QUIET of one another, for at max CLI_WATCH_BATCH_MAX
@@ -420,6 +430,7 @@ static void cli_batch(void *context)
         EMBED_CALL(cli_files_bytes_internal.clear, CliFilesBytesCtx, .files = &batch->folders);
         EMBED_CALL(cli_files_bytes_internal.clear, CliFilesBytesCtx, .files = &batch->written);
         EMBED_CALL(cli_changes_clear, WatchCtx, .changes = &batch->changes);
+        platform_pool_pass_left(&pass);
         if (stopping)
         {
             going = 0;

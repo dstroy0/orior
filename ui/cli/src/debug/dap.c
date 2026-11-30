@@ -14,8 +14,38 @@ CliDap g_cli_daps[CLI_DAPS_MAX];
 // the sequence number that the call refuses the adapter's own requests from, past any that the client sends
 #define CLI_DAP_REFUSED 1000000ULL
 
+// The hook that the close of the pool runs before it drains the passes. Each adapter that still runs ends: its socket
+// ends, and its program's whole group ends. The reader of an adapter holds a pass of the pool across its reads
+// (dap_read), and the end of the adapter's output ends them. Thus the drain waits for the end and not for a message
+// that never comes. The hook waits on no process
+static void dap_places_closed(void)
+{
+    for (unsigned int at = 0u; at < CLI_DAPS_MAX; at += 1u)
+    {
+        CliDap *const dap = &g_cli_daps[at];
+        if (!dap->reserved)
+        {
+            continue;
+        }
+        if (dap->socket.handle != 0ULL)
+        {
+            EMBED_CALL(cli_sock_internal.socket_end, CliSockCtx, .sock = &dap->socket);
+        }
+        if ((dap->type == CLI_DAP_PROGRAM) && !dap->ended && (dap->spawned.process != 0ULL))
+        {
+            EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &dap->spawned);
+        }
+    }
+}
+
 CliDap *cli_dap_position_alloc(void)
 {
+    // the hook that ends each adapter as the pool closes, added once
+    static int s_close_hooked;
+    if (!s_close_hooked)
+    {
+        s_close_hooked = platform_at_close(dap_places_closed);
+    }
     CliDap *dap = NULL;
     unsigned int at = 0u;
     while ((at < CLI_DAPS_MAX) && (dap == NULL))
@@ -37,7 +67,7 @@ CliDap *cli_dap_position_alloc(void)
         dap->next = 1ULL;
         memor.set(&(MemoriaCfg){.dst = dap->waiters, .val = 0, .bytes = sizeof(dap->waiters)});
         dap->complaint_size = 0ULL;
-        dap->read_state = 0u;
+        EMBED_ATOMIC_STORE(&dap->read_state, 0u);
     }
     return dap;
 }
@@ -200,12 +230,23 @@ EMBED_INLINE void dap_reject(const DapCtx *args)
                      .count = 7u, .err_msg = &unsent);
 }
 
-// what the adapter writes, read until it ends. The call receives each event, passes each response to its request, and
+// What the adapter writes, read until it ends. The call receives each event, passes each response to its request, and
 // refuses each request of the adapter's own. Then it tells every request that still waits that the adapter stopped, and
-// receives its stop
+// receives its stop.
+//
+// No caller waits for the reader, and a read of a message reads into a cell of the pool. Thus the reader holds a pass
+// of the pool across its reads, and the close of the pool ends the adapter first (dap_places_closed). Where the pool
+// refuses the pass, the process ends, and the reader counts its end alone in the adapter's static place
 static void dap_read(void *context)
 {
     CliDap *const dap = (CliDap *)context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        (void)EMBED_ATOMIC_ADD_32(&dap->read_state, 0xffffffffu);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &dap->wake);
+        return;
+    }
     unsigned long long refused = CLI_DAP_REFUSED;
     unsigned long long size = 0ULL;
     char *message = NULL;
@@ -269,7 +310,8 @@ static void dap_read(void *context)
     }
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &dap->wake);
     dap->emit(dap->context, "adapterStopped", "null", 4ULL);
-    dap->read_state -= 1u;
+    platform_pool_pass_left(&pass);
+    (void)EMBED_ATOMIC_ADD_32(&dap->read_state, 0xffffffffu);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &dap->wake);
 }
 
@@ -321,7 +363,7 @@ static void dap_complaints_read(void *context)
     char line[CLI_DAP_COMPLAINT];
     EMBED_CALL(cli_spawn_lines_internal.read, CliSpawnLinesCtx, .pipe_handle = dap->spawned.err, .line = line,
                .capacity = sizeof(line), .each = dap_complaint_each, .context = dap);
-    dap->read_state -= 1u;
+    (void)EMBED_ATOMIC_ADD_32(&dap->read_state, 0xffffffffu);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &dap->wake);
 }
 
@@ -331,7 +373,7 @@ void cli_dap_readers_start(const CliDapCtx *args)
     void (*const runs[2])(void *context) = {dap_read, dap_complaints_read};
     for (unsigned int at = 0u; at < (args->complaints ? 2u : 1u); at += 1u)
     {
-        args->dap->read_state += 1u;
+        (void)EMBED_ATOMIC_ADD_32(&args->dap->read_state, 1u);
         *threads[at] = (CliThread){runs[at], args->dap};
         if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = threads[at]))
         {
@@ -511,12 +553,12 @@ void cli_dap_unref(const CliDapCfg *args)
     }
     EMBED_CALL(cli_dap_internal.end, CliDapCtx, .dap = args->dap);
     const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
-    while ((args->dap->read_state > 0u) && (cli_clock_milliseconds() < until))
+    while ((EMBED_ATOMIC_LOAD(&args->dap->read_state) > 0u) && (cli_clock_milliseconds() < until))
     {
         (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &args->dap->wake,
                          .milliseconds_u64 = until - cli_clock_milliseconds());
     }
-    const int read = (args->dap->read_state == 0u);
+    const int read = (EMBED_ATOMIC_LOAD(&args->dap->read_state) == 0u);
     if (!read)
     {
         return;

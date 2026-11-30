@@ -59,9 +59,16 @@ static void adapter_ended_job(void *context)
     }
 }
 
-// the breakpoints a step across set on the native session taken away, on a thread of their own
+// The breakpoints a step across set on the native session taken away, on a thread of their own. No caller waits for
+// the thread, and the request works in cells of the pool. Thus it holds a pass of the pool, and
+// CLI_DEBUG_REQUEST_TIMEOUT_MS bounds the wait of a close. Where the pool closed first, the process ends
 static void step_across_clear(void *context)
 {
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     CliDebugSession *const session = (CliDebugSession *)context;
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -79,6 +86,7 @@ static void step_across_clear(void *context)
         EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = native);
     }
     cli_debug_run(across_cleared_job, session);
+    platform_pool_pass_left(&pass);
 }
 
 typedef struct

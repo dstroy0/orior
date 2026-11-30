@@ -572,9 +572,8 @@ EMBED_INLINE void cli_created_written(const RunnerRunCtx *args)
 }
 
 // A run's steps taken in turn on its thread, its end reported after the last
-void cli_run_steps(void *context)
+static void cli_run_steps_within(CliRun *run)
 {
-    CliRun *const run = (CliRun *)context;
     // the job read out of the run's cell for what it opens
     char opens[CLI_NAME_MAX_LEN];
     opens[0] = '\0';
@@ -677,4 +676,23 @@ void cli_run_steps(void *context)
                .pages_found = (const char (*)[CLI_PATH_MAX_LEN])pages_found, .pages = pages,
                .created_text = has_created ? created_text : NULL);
     g_platform_guard->persistent_buf_release(pages_found, g_cli_runs_owner);
+}
+
+void cli_run_steps(void *context)
+{
+    // Explicit cast reads the context as the run that the thread takes
+    CliRun *const run = (CliRun *)context;
+    // No caller waits for the run's thread, and its steps work in cells of the pool. Thus the run holds a pass of the
+    // pool, and the close of the pool stops the run first (runs_closed in runner_start.c). Where the pool refuses the
+    // pass, the process ends. The run then takes no step. It still marks itself ended in the static places of the runs.
+    // Thus a wait on it ends
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        cli_runs_run(run_ended_job, run);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_runs_wake);
+        return;
+    }
+    cli_run_steps_within(run);
+    platform_pool_pass_left(&pass);
 }

@@ -51,7 +51,7 @@ struct CliLsp
     CliLspWaiter waiters[CLI_LSP_WAITERS];
     char complaint[CLI_LSP_COMPLAINT * 2u];
     unsigned long long complaint_size;
-    unsigned int read_state;
+    embed_atomic_u32 read_state;
     const CarcerMovableEntry *capabilities;
     unsigned long long capabilities_size;
     CliLspRecvFn recv;

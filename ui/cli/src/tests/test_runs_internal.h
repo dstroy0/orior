@@ -78,7 +78,6 @@ typedef struct
     char workspace[CLI_PATH_MAX_LEN];
     CliThread thread;
     CliThread error_thread;
-    int errors_read;
     unsigned int seen_count;
     char line[CLI_TEST_LINE];
     unsigned long long line_size;

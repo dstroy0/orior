@@ -77,19 +77,24 @@ EMBED_INLINE void jupyter_recv(const JupyterReadersCtx *args)
                .size = args->size);
 }
 
-// a socket's messages read until it closes, each received; half the reader's capacity stores the frames read and half
-// the message written
+// A socket's messages read until it closes, each received; half the reader's capacity stores the frames read and half
+// the message written.
+//
+// No caller waits for a reader, and a receive blocks. The capacity lies in the kernel's static place, outside the
+// pool, and so the reader holds no pass while it blocks. The work on each message takes a pass. Where the pool refuses
+// it, the process ends, and the reader ends with its static end signal alone
 static void jupyter_socket_read(void *context)
 {
     CliKernelReader *const reader = (CliKernelReader *)context;
     const unsigned long long half = reader->capacity_bytes / 2ULL;
     CliZmtpFrame frames[CLI_KERNEL_FRAMES];
+    PlatformPoolPass pass;
     for (;;)
     {
         const unsigned int count = EMBED_CALL(cli_zmtp_socket.receive, CliZmtpSocketCfg, .socket = reader->socket,
                                               .capacity = reader->capacity, .capacity_bytes = half,
                                               .frames_out = frames, .max = CLI_KERNEL_FRAMES);
-        if (count == 0u)
+        if ((count == 0u) || !platform_pool_pass_entered(&pass))
         {
             break;
         }
@@ -102,6 +107,7 @@ static void jupyter_socket_read(void *context)
             EMBED_CALL(jupyter_recv, JupyterReadersCtx, .reader = reader, .message = out.out, .size = out.at,
                        .parent = parent);
         }
+        platform_pool_pass_left(&pass);
     }
     EMBED_CALL(jupyter_reader_end, JupyterReadersCtx, .kernel = reader->kernel);
 }
@@ -122,14 +128,18 @@ EMBED_INLINE void jupyter_line_recv(const JupyterReadersCtx *args)
     }
 }
 
-// what the kernel's process writes of itself, read until the pipe closes, each line received. The call receives a line
-// longer than CLI_KERNEL_LINE in pieces of that length
+// What the kernel's process writes of itself, read until the pipe closes, each line received. The call receives a line
+// longer than CLI_KERNEL_LINE in pieces of that length. The read blocks onto the reader's own stack with no pass of
+// the pool, and the work on each piece takes a pass. Where the pool refuses it, the process ends, and the reader ends
+// with its static end signal alone
 static void jupyter_log_read(void *context)
 {
     CliKernelReader *const reader = (CliKernelReader *)context;
     unsigned char *const line = reader->capacity;
     unsigned long long line_start = 0ULL;
     char piece[4096];
+    PlatformPoolPass pass;
+    int open = 1;
     for (;;)
     {
         const unsigned long long count =
@@ -137,6 +147,11 @@ static void jupyter_log_read(void *context)
                        .pipe_handle = reader->pipe, .piece = piece, .capacity = sizeof(piece));
         if (count == 0ULL)
         {
+            break;
+        }
+        if (!platform_pool_pass_entered(&pass))
+        {
+            open = 0;
             break;
         }
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
@@ -157,10 +172,12 @@ static void jupyter_log_read(void *context)
             line[line_start] = (unsigned char)piece[at];
             line_start += 1ULL;
         }
+        platform_pool_pass_left(&pass);
     }
-    if (line_start > 0ULL)
+    if (open && (line_start > 0ULL) && platform_pool_pass_entered(&pass))
     {
         EMBED_CALL(jupyter_line_recv, JupyterReadersCtx, .reader = reader, .line = line, .size = line_start);
+        platform_pool_pass_left(&pass);
     }
     EMBED_CALL(jupyter_reader_end, JupyterReadersCtx, .kernel = reader->kernel);
 }

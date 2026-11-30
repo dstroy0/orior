@@ -27,6 +27,44 @@ static void runs_taken_job(void *context)
     }
 }
 
+// The numbers of the runs that still go, which the close of the pool stops
+typedef struct
+{
+    unsigned long long number[CLI_RUNS_MAX];
+    unsigned int count;
+} CliRunsClosing;
+
+// the number of each run that still goes read, as a job of the runs
+static void runs_closing_job(void *context)
+{
+    // Explicit cast reads the context as the numbers that the close stops
+    CliRunsClosing *const closing = (CliRunsClosing *)context;
+    for (unsigned int at = 0u; at < CLI_RUNS_MAX; at += 1u)
+    {
+        const CliRun *const run = &g_cli_runs[at];
+        if (run->used && !run->ended)
+        {
+            closing->number[closing->count] = run->run;
+            closing->count += 1u;
+        }
+    }
+}
+
+// The hook that the close of the pool runs before it drains the passes. The hook stops each run that still goes, its
+// processes with it. The thread of a run holds a pass of the pool for its run (cli_run_steps). Thus the drain waits
+// for the stop and not for the run's programs
+static void runs_closed(void)
+{
+    CliRunsClosing closing = {{0ULL}, 0u};
+    cli_runs_run(runs_closing_job, &closing);
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    for (unsigned int at = 0u; at < closing.count; at += 1u)
+    {
+        (void)cli_runs_stop(&(CliRunnerErrMsgRunNumberCfg){.err_msg = &err_msg, .run_number = closing.number[at]});
+    }
+}
+
 // the place of a run that did not start given back, as a job of the runs
 static void runs_given_back_job(void *context)
 {
@@ -283,6 +321,12 @@ static int cli_runs_start_with(const CliRunnerErrMsgCfg *args, CliRunsStartCell 
         EMBED_CALL(cli_runner_run_internal.run_unpinned, CliRunnerRunCtx, .pinned = &pinned);
     }
     *run_number = run->run;
+    // the hook that stops each run as the pool closes, added once
+    static int s_close_hooked;
+    if (!s_close_hooked)
+    {
+        s_close_hooked = platform_at_close(runs_closed);
+    }
     run->thread.run = cli_run_steps;
     run->thread.context = run;
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &run->thread))

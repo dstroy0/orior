@@ -128,15 +128,28 @@ static void server_work(void *context)
                          &popped, &found);
         // Explicit cast reads the job of the place as the message that its emitter pushed
         ScriptsServerMessage *const message = (ScriptsServerMessage *)popped;
-        if (message != NULL)
+        // No caller waits for the worker, and a message works in cells of the pool. Thus each message holds a pass of
+        // the pool, and the worker holds none while it waits. Where the pool refuses the pass, the process ends. The
+        // worker then releases the ticket's place alone, which is static, and ends
+        PlatformPoolPass pass;
+        const int open = platform_pool_pass_entered(&pass);
+        if (open && (message != NULL))
         {
             EMBED_CALL(server_taken, ScriptsServerCtx, .body = message->json, .size = message->size);
             g_platform_guard->persistent_buf_release(message->json, g_cli_scripts_owner);
             g_platform_guard->persistent_buf_release(message, g_cli_scripts_owner);
         }
+        if (open)
+        {
+            platform_pool_pass_left(&pass);
+        }
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_turnstiles, &s_ring, stamp,
                          &found);
         s_taken += 1u;
+        if (!open)
+        {
+            return;
+        }
     }
 }
 

@@ -290,14 +290,22 @@ EMBED_INLINE int scripts_options(const ScriptsCtx *args)
     return read && mmgr_line_ok(out);
 }
 
-// the watcher: each host quiet for CLI_SCRIPTS_QUIET_MS stopped, once a CLI_SCRIPTS_LOOK_MS
+// The watcher: each host quiet for CLI_SCRIPTS_QUIET_MS stopped, once a CLI_SCRIPTS_LOOK_MS. No caller waits for the
+// watcher, and a look works in cells of the pool. Thus each look holds a pass of the pool, and the watcher holds none
+// while it pauses. Where the pool refuses the pass, the process ends, and the watcher ends with it
 static void scripts_watch(void *context)
 {
     (void)context;
+    PlatformPoolPass pass;
     for (;;)
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = CLI_SCRIPTS_LOOK_MS);
+        if (!platform_pool_pass_entered(&pass))
+        {
+            return;
+        }
         EMBED_CALL(cli_scripts.quiet, CliScriptsCfg, .now_ms = cli_clock_milliseconds());
+        platform_pool_pass_left(&pass);
     }
 }
 

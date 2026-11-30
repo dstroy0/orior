@@ -479,11 +479,18 @@ int cli_db_pane_row(const CliDbPaneCfg *args)
     return 1;
 }
 
-// the run on its own thread: the statement run on the query link into the answer's cell, the end set and the view's
-// thread woken
+// The run on its own thread: the statement run on the query link into the answer's cell, the end set and the view's
+// thread woken. No caller waits for the thread, and the statement runs in cells of the pool. Thus the run holds a pass
+// of the pool, and a close of the pool stops the statement first (pane_closed). Where the pool closed before the run
+// began, the process ends, and the run does nothing
 static void pane_run_work(void *context)
 {
     CliDbPaneRunning *const run = context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     run->ran = EMBED_CALL(cli_db_out_failure.run, CliDbOutFailureCfg, .open = run->open, .statement = run->statement,
                           .size = run->size, .answered = run->answered, .page = CLI_DB_PANE_PAGE, .out = &run->out,
                           .failure = &run->failure);
@@ -491,6 +498,20 @@ static void pane_run_work(void *context)
     if (g_cli_db_pane_state.woken != NULL)
     {
         g_cli_db_pane_state.woken();
+    }
+    platform_pool_pass_left(&pass);
+}
+
+// The hook that the close of the pool runs before it drains the passes. The hook stops a statement that still runs.
+// Thus the drain waits for the stop and not for the server's answer
+static void pane_closed(void)
+{
+    CliDbPaneRunning *const run = &g_cli_db_pane_state.run;
+    if (run->located && (EMBED_ATOMIC_LOAD(&run->ended) == 0u) && (run->open != NULL))
+    {
+        char why[CLI_NAME_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .err_msg = &err_msg, .open = run->open);
     }
 }
 
@@ -541,6 +562,12 @@ int cli_db_pane_run(const CliDbPaneCfg *args)
     run->located = 1;
     EMBED_ATOMIC_STORE(&run->ended, 0u);
     EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = connection.name);
+    // the hook that stops a statement as the pool closes, added once
+    static int s_close_hooked;
+    if (!s_close_hooked)
+    {
+        s_close_hooked = platform_at_close(pane_closed);
+    }
     run->thread = (CliThread){pane_run_work, run, 0u};
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &run->thread))
     {

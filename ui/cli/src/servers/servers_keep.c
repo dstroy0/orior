@@ -106,27 +106,34 @@ static void save_going_job(void *context)
     }
 }
 
-// the watcher: every CLI_SERVERS_SAVE_LOOK, it looks at the servers that get the tree's slices. It lets each go once
-// nothing waits on it and it was quiet for long enough
+// The watcher: every CLI_SERVERS_SAVE_LOOK, it looks at the servers that get the tree's slices. It lets each go once
+// nothing waits on it and it was quiet for long enough. No caller waits for the watcher, and a look works in cells of
+// the pool. Thus each look holds a pass of the pool, and the watcher holds none while it pauses. Where the pool refuses
+// the pass, the process ends, and the watcher ends with it
 static void save_watch(void *context)
 {
     (void)context;
+    PlatformPoolPass pass;
     for (;;)
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx,
                    .milliseconds = (unsigned int)CLI_SERVERS_SAVE_LOOK);
+        if (!platform_pool_pass_entered(&pass))
+        {
+            return;
+        }
         // a slice that owes its diagnostics, or a check of the tree that runs, keeps every one
-        if (cli_servers_slices_pending() || cli_servers_checking())
+        if (!cli_servers_slices_pending() && !cli_servers_checking())
         {
-            continue;
+            // the quiet servers taken out of their places in a job, and each stopped after it
+            SaveGoing going = {{NULL}, 0u};
+            cli_servers_table_run(save_going_job, &going);
+            for (unsigned int at = 0u; at < going.goes; at += 1u)
+            {
+                EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = going.going[at]);
+            }
         }
-        // the quiet servers taken out of their places in a job, and each stopped after it
-        SaveGoing going = {{NULL}, 0u};
-        cli_servers_table_run(save_going_job, &going);
-        for (unsigned int at = 0u; at < going.goes; at += 1u)
-        {
-            EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = going.going[at]);
-        }
+        platform_pool_pass_left(&pass);
     }
 }
 

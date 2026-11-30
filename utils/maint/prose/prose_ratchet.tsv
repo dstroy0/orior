@@ -718,7 +718,7 @@ ui/cli/src/debug/dap_internal.h	2
 ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	1
 ui/cli/src/debug/debug_start.h	1
-ui/cli/src/debug/recording_serve.c	14
+ui/cli/src/debug/recording_serve.c	12
 ui/cli/src/editor/archive_internal.h	1
 ui/cli/src/editor/document.h	1
 ui/cli/src/editor/document_store.c	1

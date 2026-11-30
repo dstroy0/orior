@@ -27,7 +27,7 @@ typedef struct
     EmbedTicketRing ring;
     embed_atomic_u32 ticket;
     embed_u32 taken;
-    int closed;
+    embed_atomic_u32 closed;
 } CliDapQueue;
 
 // The adapter in orior, one at a time: the adapter, the requests it gets, and the messages it sends the client, woken
@@ -54,7 +54,7 @@ static unsigned long long s_pending_at;
 static CliDapServe s_serve;
 static void *s_serve_context;
 static CliThread s_serve_thread;
-static int s_serving;
+static embed_atomic_u32 s_serving;
 
 typedef struct
 {
@@ -92,7 +92,7 @@ EMBED_INLINE int within_queue(const DapWithinCtx *args)
     for (;;)
     {
         const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_queue_wake);
-        if (queue->closed)
+        if (EMBED_ATOMIC_LOAD(&queue->closed) != 0u)
         {
             (void)g_platform_guard->movable_buf_release(args->message, g_cli_debug_owner);
             return 0;
@@ -138,7 +138,7 @@ EMBED_INLINE const CarcerMovableEntry *within_pop(const DapWithinCtx *args)
         {
             break;
         }
-        if (queue->closed)
+        if (EMBED_ATOMIC_LOAD(&queue->closed) != 0u)
         {
             return NULL;
         }
@@ -160,7 +160,7 @@ EMBED_INLINE const CarcerMovableEntry *within_pop(const DapWithinCtx *args)
 // a queue notified no more comes
 EMBED_INLINE void within_close(const DapWithinCtx *args)
 {
-    args->queue->closed = 1;
+    EMBED_ATOMIC_STORE(&args->queue->closed, 1u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_queue_wake);
 }
 
@@ -190,7 +190,7 @@ EMBED_INLINE void within_clear(const DapWithinCtx *args)
     EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &queue->ring, slots, CLI_DAP_RING_SHIFT);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &queue->ticket, .value = 0u);
     queue->taken = 0u;
-    queue->closed = 0;
+    EMBED_ATOMIC_STORE(&queue->closed, 0u);
 }
 
 int cli_dap_send(const CliDapMessageCfg *args)
@@ -381,8 +381,16 @@ static void within_serve(void *context)
 {
     CliDap *const dap = (CliDap *)context;
     const CarcerMovableEntry *request = NULL;
+    // No caller waits for the serve, and a request works in cells of the pool. Thus each request holds a pass of the
+    // pool, and the serve holds none while it waits on the queue. Where the pool refuses the pass, the process ends,
+    // and the serve ends with its static end alone
+    PlatformPoolPass pass;
     while ((request = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming)) != NULL)
     {
+        if (!platform_pool_pass_entered(&pass))
+        {
+            break;
+        }
         unsigned long long size = 0ULL;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = request, .offset = 0ULL, .dst = &size, .bytes = sizeof(size)});
@@ -397,6 +405,7 @@ static void within_serve(void *context)
         }
         g_platform_guard->persistent_buf_release(bytes, g_cli_debug_owner);
         (void)g_platform_guard->movable_buf_release(request, g_cli_debug_owner);
+        platform_pool_pass_left(&pass);
         if (!goes_on)
         {
             break;
@@ -404,7 +413,7 @@ static void within_serve(void *context)
     }
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_incoming);
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_outgoing);
-    s_serving = 0;
+    EMBED_ATOMIC_STORE(&s_serving, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_queue_wake);
 }
 
@@ -420,7 +429,7 @@ CliDap *cli_dap_within(const CliDapEmitCfg *args)
     CliDapEventFn emit = args->emit;
     void *context = args->context;
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_queue_wake);
-    while (s_serving)
+    while (EMBED_ATOMIC_LOAD(&s_serving) != 0u)
     {
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_queue_wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_queue_wake);
@@ -463,11 +472,11 @@ CliDap *cli_dap_within(const CliDapEmitCfg *args)
     dap->reader.source = dap;
     dap->reader.start = 0ULL;
     dap->reader.end = 0ULL;
-    s_serving = 1;
+    EMBED_ATOMIC_STORE(&s_serving, 1u);
     s_serve_thread = (CliThread){within_serve, dap};
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_serve_thread))
     {
-        s_serving = 0;
+        EMBED_ATOMIC_STORE(&s_serving, 0u);
         dap->reserved = 0;
         mmgr_line_put(args->err_msg, "the adapter's thread did not start");
         return NULL;

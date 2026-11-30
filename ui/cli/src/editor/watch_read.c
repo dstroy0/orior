@@ -83,7 +83,16 @@ void cli_watch_poll(void *context)
         {
             break;
         }
+        // No caller waits for the poller, and a read of the tree works in cells of the pool. Thus each read holds a
+        // pass of the pool, and the poller holds none while it pauses. Where the pool refuses the pass, the process
+        // ends, and the poller ends with its static end count alone
+        PlatformPoolPass pass;
+        if (!platform_pool_pass_entered(&pass))
+        {
+            break;
+        }
         EMBED_CALL(cli_watch_internal.read_again, CliWatchCtx, .root = root, .emit = cli_watch_change, .context = NULL);
+        platform_pool_pass_left(&pass);
     }
     cli_watch_poll_end();
 }

@@ -283,6 +283,13 @@ static void test_end(void *context)
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &run->wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->wake);
     }
+    // No caller waits for the terminator, and its report works in cells, and so the report takes a pass of the pool.
+    // Where the pool closed, the process ends, and the run reports nothing
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     EMBED_CALL(cli_test_runs_run_text_internal.test_coverage_emit, CliTestRunsRunTextCtx, .run = run);
     for (unsigned int at = 0u; at < run->worker_count; at += 1u)
     {
@@ -320,6 +327,7 @@ static void test_end(void *context)
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = run->scratch);
     }
     tests_run(test_placed_free_job, run);
+    platform_pool_pass_left(&pass);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_runs_wake);
 }
 

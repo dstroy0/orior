@@ -123,8 +123,6 @@ typedef struct
     void *context;
     CliDeployTree tree;
     struct CliDeploySending *sending;
-    embed_atomic_u32 going;
-    CliWake send_wake;
     const char *release;
     unsigned long long time;
     int replace;

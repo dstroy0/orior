@@ -62,7 +62,7 @@ struct CliDap
     CliDapWaiter waiters[CLI_DAP_WAITERS];
     char complaint[CLI_DAP_COMPLAINT * 2u];
     unsigned long long complaint_size;
-    unsigned int read_state;
+    embed_atomic_u32 read_state;
     CliDapEventFn emit;
     void *context;
     CliThread reader_thread;

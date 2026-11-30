@@ -1020,10 +1020,17 @@ static void requests_send_text(const CliEachTextLengthCfg *args)
 }
 
 // A send's worker reads the text through the document and stores the answers. It passes them to the view's thread
-// through the arrived word and wakes the view's thread
+// through the arrived word and wakes the view's thread. No caller waits for the worker, and the send works in cells
+// of the pool. Thus it holds a pass of the pool, and a close of the pool waits for the send. The limits of
+// requests_http.c bound that wait. Where the pool closed before the send began, the process ends, and it sends nothing
 static void requests_send_run(void *context)
 {
     RequestsSend *const send = context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     send->answer = NULL;
     send->answer_length = 0ULL;
     send->why_length = 0ULL;
@@ -1034,6 +1041,7 @@ static void requests_send_run(void *context)
     {
         s_woken();
     }
+    platform_pool_pass_left(&pass);
 }
 
 // where `asked` names no view, the call puts in it the displayed view's key, its path and its cursor's line. It also

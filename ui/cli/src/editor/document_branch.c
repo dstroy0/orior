@@ -2572,17 +2572,26 @@ static void branch_walk_step_owned(void *context)
 // is 1. The call then marks the walker as one that walks no more as it ends
 static void branch_walk(const DocumentBranchCtx *args)
 {
+    // No caller waits for a walker of its own thread, and each step works on the texts in the pool. Thus each step
+    // holds a pass of the pool, and the walker holds none between its steps. Where the pool closed, the process ends,
+    // and the walk ends with it
+    PlatformPoolPass pass;
     for (;;)
     {
-        BranchWalkStep walk = {args->walker, args->own, 0, 0, NULL};
-        cli_document_run(branch_walk_step_owned, &walk);
-        if (walk.ended)
+        if (!platform_pool_pass_entered(&pass))
         {
             return;
         }
-        if (walk.transferred && (walk.colored != NULL))
+        BranchWalkStep walk = {args->walker, args->own, 0, 0, NULL};
+        cli_document_run(branch_walk_step_owned, &walk);
+        if (!walk.ended && walk.transferred && (walk.colored != NULL))
         {
             walk.colored();
+        }
+        platform_pool_pass_left(&pass);
+        if (walk.ended)
+        {
+            return;
         }
     }
 }

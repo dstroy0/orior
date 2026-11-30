@@ -77,6 +77,14 @@ void cli_ipc_requests_serve(const CliIpcServeCfg *args)
             }
             continue;
         }
+        // No caller waits for the reader, and a request works in cells of the pool. Thus each request holds a pass of
+        // the pool, and the reader holds none while it reads into its static frame. Where the pool refuses the pass,
+        // the process ends, and the serve ends
+        PlatformPoolPass pass;
+        if (!platform_pool_pass_entered(&pass))
+        {
+            return;
+        }
         const char type = (size != 0ULL) ? frame[0] : '\0';
         const unsigned long long channel_end =
             cli_ipc_field_end(&(CliIpcFrameCfg){.frame = frame, .size = size, .at = 1ULL});
@@ -114,6 +122,7 @@ void cli_ipc_requests_serve(const CliIpcServeCfg *args)
                                                .bytes = out.out, .size = out.at)
                                   : EMBED_CALL(cli_ipc_serve_error.ipc_reject, CliIpcServeErrorCfg,
                                                .joined = args->joined, .why = err_msg.out, .size = err_msg.at);
+        platform_pool_pass_left(&pass);
         if (!answered)
         {
             return;

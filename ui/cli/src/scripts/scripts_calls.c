@@ -707,10 +707,17 @@ EMBED_INLINE int calls_read_run(const ScriptsCallsCtx *args)
     return answered;
 }
 
-// the thread of one call: the call run, its answer sent to the server that waits on it, and the record given back
+// The thread of one call: the call run, its answer sent to the server that waits on it, and the record given back. No
+// caller waits for the thread, and the call works in cells of the pool. Thus it holds a pass of the pool. Where the
+// pool closed before the call began, the process ends, and the call does nothing
 static void calls_later_run(void *context)
 {
     ScriptsLater *const later = (ScriptsLater *)context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     char *const answer_text = g_platform_guard->temporary_buf_alloc(CLI_LSP_ANSWERED, g_cli_scripts_owner);
     VerbaLinea answer = mmgr_line_over(answer_text, (answer_text != NULL) ? CLI_LSP_ANSWERED : 0ULL);
     (void)EMBED_CALL(calls_read_run, ScriptsCallsCtx, .id = later->id, .lsp = later->lsp, .params = later->params,
@@ -722,6 +729,7 @@ static void calls_later_run(void *context)
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = later->lsp);
     g_platform_guard->persistent_buf_release(answer_text, g_cli_scripts_owner);
     g_platform_guard->persistent_buf_release(later, g_cli_scripts_owner);
+    platform_pool_pass_left(&pass);
 }
 
 void cli_scripts_call(const CliScriptsCallCtx *args)

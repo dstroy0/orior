@@ -81,8 +81,6 @@ static void run_send(void *context)
     cli_deploy_work_released(work);
     sending->sent = sent;
     sending->error_size = why.at;
-    (void)EMBED_ATOMIC_ADD_32(&sending->run->going, 0xffffffffu);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &sending->run->send_wake);
 }
 
 // the deployment's places read, with each place's lists and send placed in the run's pool at the count of the places.
@@ -234,22 +232,21 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
 // the files sent to every place at once, each on a thread of its own: 1 where every place took them
 static int run_sends(CliDeployRun *run)
 {
-    EMBED_ATOMIC_STORE(&run->going, run->positions);
+    // Each place's send runs as a job of its own, or here where no thread starts. The run waits on each ticket before
+    // it reads the sends' ends, and before its call gives the run's cell back
     for (unsigned int index = 0u; index < run->positions; index += 1u)
     {
         run->sending[index].index = index;
         run->sending[index].run = run;
         run->sending[index].thread = (CliThread){run_send, &run->sending[index]};
-        if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &run->sending[index].thread))
+        if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &run->sending[index].thread))
         {
             run_send(&run->sending[index]);
         }
     }
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->send_wake);
-    while (EMBED_ATOMIC_LOAD(&run->going) > 0u)
+    for (unsigned int index = 0u; index < run->positions; index += 1u)
     {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &run->send_wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->send_wake);
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &run->sending[index].thread);
     }
     int every = 1;
     for (unsigned int index = 0u; index < run->positions; index += 1u)
@@ -412,7 +409,6 @@ int cli_deploy_run(const CliDeployRootCfg *args)
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = run, .val = 0, .bytes = sizeof(*run)});
-    run->send_wake = (CliWake)CLI_WAKE_INIT;
     run->root = root;
     run->print = print;
     run->context = context;

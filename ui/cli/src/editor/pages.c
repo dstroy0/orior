@@ -150,10 +150,28 @@ unsigned long long cli_page_length(const CliPagesCtx *args)
     return (to > args->piece->from) ? (to - args->piece->from) : 0ULL;
 }
 
-// the index of a file's lines, read a chunk at a time. The code puts each chunk's starts in the index as it reads the
-// chunk, until the file ends or the read must stop
+// The end of a read that the close of the pool refused a pass: the read marked as ended, and the waiters on it woken.
+// The index lies in a static place of the paged texts, outside the pool. Thus a close of the text that waits on the
+// read ends, and the drain of the pool's close ends with it. The read gives back no cell, since the process ends
+static void cli_index_refused(CliPageIndex *index)
+{
+    EMBED_ATOMIC_STORE(&index->read_state, 0u);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_index_wake);
+}
+
+// The index of a file's lines, read a chunk at a time. The code puts each chunk's starts in the index as it reads the
+// chunk, until the file ends or the read must stop. A reader behind the view is a thread that no caller waits for,
+// and it works in cells of the pool. Thus it holds a pass of the pool, and it lets the pass go and takes a new one
+// between chunks. Where the pool refuses a pass, the read ends (cli_index_refused)
 static void cli_index_read(void *context)
 {
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        // Explicit cast reads the context as the index that the reader writes
+        cli_index_refused((CliPageIndex *)context);
+        return;
+    }
     CliPageIndex *const index = (CliPageIndex *)context;
     unsigned long long size = 0ULL;
     const int sized =
@@ -218,10 +236,17 @@ static void cli_index_read(void *context)
         stop = EMBED_ATOMIC_LOAD(&index->cancel) || (chunk == NULL) || (len == 0ULL);
         g_platform_guard->persistent_buf_release((void *)(embed_word)chunk, g_cli_editor_owner);
         offset += CLI_PAGE_CHUNK;
+        platform_pool_pass_left(&pass);
+        if (!platform_pool_pass_entered(&pass))
+        {
+            cli_index_refused(index);
+            return;
+        }
     }
     EMBED_ATOMIC_STORE(&index->lines, lines);
     EMBED_ATOMIC_STORE(&index->done, 1u);
     EMBED_ATOMIC_STORE(&index->read_state, 0u);
+    platform_pool_pass_left(&pass);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_index_wake);
 }
 

@@ -66,12 +66,17 @@ static void jobs_worker(void *context)
         (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_turnstiles, address, &s_ring, stamp,
                          &popped, &seen_word);
         const CarcerMovableEntry *const cell = popped;
-        // No caller waits for a worker, and so each job holds a pass of the pool from its read to the release of its
+        // No caller waits for a worker. Thus each job holds a pass of the pool from its read to the release of its
         // cells. A worker holds no pass while it sleeps, and the close of the pool drains the jobs that run alone.
-        // Where the pool closed first, the process ends, and the worker takes no cell
+        // Where the pool closed first, the process ends, and the worker takes no cell. It still releases the ticket's
+        // place and counts the job as done, both static. Thus no dispatcher and no wait for an idle queue waits on it
         PlatformPoolPass pass;
         if (!platform_pool_pass_entered(&pass))
         {
+            (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_turnstiles, &s_ring,
+                             stamp, &seen_word);
+            (void)EMBED_ATOMIC_ADD_32(&s_done, 1u);
+            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
             return;
         }
         JobsCell job = {NULL, 0ULL};

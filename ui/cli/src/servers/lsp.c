@@ -282,10 +282,22 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
 
 // What the server writes read until it ends or the reader refuses a message: each message passed on. A refused message
 // ends the server's whole group at once, and its reason goes to every request that still waits and to the overseer.
-// Else every request that still waits reads that the server stopped
+// Else every request that still waits reads that the server stopped.
+//
+// No caller waits for the reader, and a read of a message reads into a cell of the pool. Thus the reader holds a pass
+// of the pool across its reads, and the close of the pool ends the server first (lsp_places_closed in lsp_start.c).
+// The end of the server's output then ends the reads. Where the pool refuses the pass, the process ends. The reader
+// then counts its end alone in the server's static place, and so the let-go of the server ends
 static void lsp_read(void *context)
 {
     CliLsp *const lsp = (CliLsp *)context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        (void)EMBED_ATOMIC_ADD_32(&lsp->read_state, 0xffffffffu);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &lsp->wake);
+        return;
+    }
     unsigned long long size = 0ULL;
     char *body = NULL;
     char refusal[CLI_ERR_MSG_MAX_LEN];
@@ -324,7 +336,8 @@ static void lsp_read(void *context)
         EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp,
                    .event = was_refused ? CLI_OVERSEER_FAILED : CLI_OVERSEER_ENDED);
     }
-    lsp->read_state -= 1u;
+    platform_pool_pass_left(&pass);
+    (void)EMBED_ATOMIC_ADD_32(&lsp->read_state, 0xffffffffu);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &lsp->wake);
 }
 
@@ -388,7 +401,7 @@ static void lsp_complaints_read(void *context)
     char line[CLI_LSP_COMPLAINT];
     EMBED_CALL(cli_spawn_lines_internal.read, CliSpawnLinesCtx, .pipe_handle = lsp->spawned.err, .line = line,
                .capacity = sizeof(line), .each = lsp_complaint_each, .context = lsp);
-    lsp->read_state -= 1u;
+    (void)EMBED_ATOMIC_ADD_32(&lsp->read_state, 0xffffffffu);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &lsp->wake);
 }
 
@@ -402,7 +415,7 @@ void cli_lsp_readers_start(const CliLspCtx *args)
     void (*const runs[2])(void *context) = {lsp_read, lsp_complaints_read};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        args->lsp->read_state += 1u;
+        (void)EMBED_ATOMIC_ADD_32(&args->lsp->read_state, 1u);
         *threads[at] = (CliThread){runs[at], args->lsp};
         if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = threads[at]))
         {
@@ -649,12 +662,12 @@ void cli_lsp_unref(const CliLspContextCfg *args)
     EMBED_CALL(cli_lsp_internal.end, CliLspCtx, .lsp = args->lsp);
     EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &args->lsp->spawned);
     const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
-    while ((args->lsp->read_state > 0u) && (cli_clock_milliseconds() < until))
+    while ((EMBED_ATOMIC_LOAD(&args->lsp->read_state) > 0u) && (cli_clock_milliseconds() < until))
     {
         (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &args->lsp->wake,
                          .milliseconds_u64 = until - cli_clock_milliseconds());
     }
-    const int read = (args->lsp->read_state == 0u);
+    const int read = (EMBED_ATOMIC_LOAD(&args->lsp->read_state) == 0u);
     EMBED_CALL(cli_lsp_type_internal.files_let_go, CliLspTypeCtx, .lsp_read = args->lsp);
     if (!read)
     {

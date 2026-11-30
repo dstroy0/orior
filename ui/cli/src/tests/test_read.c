@@ -53,6 +53,9 @@ void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
     int stopped = 0;
     worker->line_size = 0ULL;
     worker->batch_size = 0ULL;
+    // The read blocks while the process runs, onto the reader's own stack with no pass of the pool. The work on each
+    // piece takes a pass. Where the pool closed, the process ends, and the reader touches no cell again
+    PlatformPoolPass pass;
     while (!stopped)
     {
         const unsigned long long count =
@@ -61,6 +64,10 @@ void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
         if (count == 0ULL)
         {
             break;
+        }
+        if (!platform_pool_pass_entered(&pass))
+        {
+            return;
         }
         unsigned long long at = 0ULL;
         while ((at < count) && !stopped)
@@ -79,20 +86,29 @@ void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
             }
             at += 1ULL;
         }
+        platform_pool_pass_left(&pass);
+    }
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
     }
     if ((worker->line_size > 0ULL) && !stopped && !cli_test_stop())
     {
         EMBED_CALL(read_line_on_end, TestReadCtx, .worker = worker, .line = line, .fresh_pointer = &fresh);
     }
     EMBED_CALL(read_batch_write, TestReadCtx, .worker = worker, .fresh = fresh);
+    platform_pool_pass_left(&pass);
 }
 
-// a process's errors read whole into its errors file, then reported read
+// A process's errors read whole into its errors file, then its count of the run's threads let go. The read blocks
+// while the process runs, onto the reader's own stack with no pass of the pool. The write of each piece takes a pass.
+// Where the pool closed, the process ends, and the reader writes nothing again
 static void read_errors(void *context)
 {
     CliTestWorker *const worker = (CliTestWorker *)context;
     char piece[4096];
     int fresh = 1;
+    PlatformPoolPass pass;
     for (;;)
     {
         const unsigned long long count =
@@ -102,17 +118,26 @@ static void read_errors(void *context)
         {
             break;
         }
+        if (!platform_pool_pass_entered(&pass))
+        {
+            return;
+        }
         (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = worker->errors, .bytes = piece,
                          .size = count, .fresh = fresh);
+        platform_pool_pass_left(&pass);
         fresh = 0;
+    }
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
     }
     if (fresh)
     {
         (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = worker->errors, .bytes = "",
                          .size = 0ULL, .fresh = 1);
     }
+    platform_pool_pass_left(&pass);
     CliTestRun *const run = worker->run;
-    worker->errors_read = 1;
     (void)EMBED_ATOMIC_ADD_32(&run->going, 0xffffffffu);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &run->wake);
 }
@@ -120,10 +145,9 @@ static void read_errors(void *context)
 void cli_test_errors_start(const CliTestRunsWorkerLineCtx *args)
 {
     CliTestRun *const run = args->worker->run;
-    args->worker->errors_read = 0;
     (void)EMBED_ATOMIC_ADD_32(&run->going, 1u);
     args->worker->error_thread = (CliThread){read_errors, args->worker};
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &args->worker->error_thread))
+    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &args->worker->error_thread))
     {
         read_errors(args->worker);
     }
@@ -131,13 +155,8 @@ void cli_test_errors_start(const CliTestRunsWorkerLineCtx *args)
 
 void cli_test_errors_wait(const CliTestRunsWorkerLineCtx *args)
 {
-    CliTestRun *const run = args->worker->run;
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->wake);
-    while (!args->worker->errors_read)
-    {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &run->wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->wake);
-    }
+    // A reader that ran here has a released ticket, and the wait returns at once
+    EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &args->worker->error_thread);
 }
 
 const char *cli_test_file_read(const CliTestRunsPathCtx *args)

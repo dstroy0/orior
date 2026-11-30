@@ -55,10 +55,31 @@ static int lsp_input_write(const CliSinkBytesSizeCfg *args)
 // a server's place taken, referenced once, numbered apart from every other started, and made empty. The server, or NULL
 // where no place is free. A server's record holds the wake that its readers wait on. Thus the records stay fixed
 // outside the pool, one for each server that runs at once. There they punch no hole in the persistent tier
+static CliLsp s_places[CLI_LSP_PLACES];
+
+// The hook that the close of the pool runs before it drains the passes. Each server that still runs ends, its whole
+// group with it. The reader of a server holds a pass of the pool across its reads (lsp.c), and the end of the server's
+// output ends them. Thus the drain waits for the kill and not for a message that never comes
+static void lsp_places_closed(void)
+{
+    for (unsigned int at = 0u; at < CLI_LSP_PLACES; at += 1u)
+    {
+        if (s_places[at].reserved)
+        {
+            cli_lsp_kill(&(CliLspContextCfg){.lsp = &s_places[at]});
+        }
+    }
+}
+
 static CliLsp *lsp_position_alloc(void)
 {
     static embed_atomic_u32 s_started;
-    static CliLsp s_places[CLI_LSP_PLACES];
+    // the hook that ends each server as the pool closes, added once
+    static int s_close_hooked;
+    if (!s_close_hooked)
+    {
+        s_close_hooked = platform_at_close(lsp_places_closed);
+    }
     CliLsp *lsp = NULL;
     for (unsigned int at = 0u; (lsp == NULL) && (at < CLI_LSP_PLACES); at += 1u)
     {
@@ -78,7 +99,7 @@ static CliLsp *lsp_position_alloc(void)
         lsp->next = 1ULL;
         memor.set(&(MemoriaCfg){.dst = lsp->waiters, .val = 0, .bytes = sizeof(lsp->waiters)});
         lsp->complaint_size = 0ULL;
-        lsp->read_state = 0u;
+        EMBED_ATOMIC_STORE(&lsp->read_state, 0u);
         lsp->capabilities = NULL;
         lsp->capabilities_size = 0ULL;
         // the ring that each message to the server goes out whole on, begun empty

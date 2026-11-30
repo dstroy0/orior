@@ -648,12 +648,21 @@ void cli_debug_process(const CliDebugCfg *args)
     cli_debug_run(cli_debug_process_job, &call);
 }
 
-// the session's own use given back on a thread of its own ends it, as an adapter's event, received on the adapter's
-// reader. The adapter waits on that reader as the call lets it go
+// The session's own use given back on a thread of its own ends it, as an adapter's event, received on the adapter's
+// reader. The adapter waits on that reader as the call lets it go.
+//
+// No caller waits for the thread, and the release works in cells of the pool. Thus it holds a pass of the pool. Where
+// the pool closed first, the process ends, and the thread gives back nothing
 static void session_free(void *context)
 {
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx,
                .session = (CliDebugSession *)context);
+    platform_pool_pass_left(&pass);
 }
 
 // The sessions that an end or a stop takes off the list: the session asked for, and whether its sessions go with

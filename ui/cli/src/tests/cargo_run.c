@@ -313,6 +313,13 @@ static void run_worker(void *context)
     EMBED_CALL(cli_test_runs_worker_line_internal.test_lines_read, CliTestRunsWorkerLineCtx, .worker = worker,
                .line_callback = run_line);
     EMBED_CALL(cli_test_runs_worker_line_internal.test_errors_wait, CliTestRunsWorkerLineCtx, .worker = worker);
+    // the report of the worker reads its files into cells, and so it takes a pass of the pool. Where the pool closed,
+    // the process ends, and the worker reports nothing
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     unsigned long long errors_size = 0ULL;
     unsigned long long seen_size = 0ULL;
     const char *const errors = EMBED_CALL(cli_test_runs_path_internal.test_file_read, CliTestRunsPathCtx,
@@ -332,6 +339,7 @@ static void run_worker(void *context)
                .size = errors_size);
     EMBED_CALL(cli_test_runs_text_worker_internal.test_file_let_go, CliTestRunsTextWorkerCtx, .text = seen,
                .size = seen_size);
+    platform_pool_pass_left(&pass);
     CliTestRun *const run = worker->run;
     (void)EMBED_ATOMIC_ADD_32(&run->going, 0xffffffffu);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &run->wake);

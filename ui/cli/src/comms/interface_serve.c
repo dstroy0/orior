@@ -288,18 +288,26 @@ EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
     return under;
 }
 
-// a joined process served. Its first frame names its key, and each frame after asks to listen or to send, until its end
-// breaks. The code lets its channels go and drains its queue as it goes
+// A joined process served. Its first frame names its key, and each frame after asks to listen or to send, until its end
+// breaks. The code lets its channels go and drains its queue as it goes.
+//
+// No caller waits for the reader. Thus the join holds a pass of the pool, and the let-go of the channels holds
+// another. The reader holds none while it reads into its static frame. Where the pool refuses a pass, the process
+// ends, and the reader ends with its static end signal
 static void serve_read(void *context)
 {
     CliIpcJoined *const joined = (CliIpcJoined *)context;
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long size = 0ULL;
-    if (EMBED_CALL(cli_ipc_err_msg_end_internal.frame_read, CliIpcErrMsgEndCtx, .end = &joined->end,
-                   .frame = joined->frame, .capacity = CLI_IPC_FRAME, .size_pointer = &size,
-                   .err_msg = &err_msg) == CLI_IPC_FRAME_READ)
+    PlatformPoolPass pass;
+    int held = 0;
+    if ((EMBED_CALL(cli_ipc_err_msg_end_internal.frame_read, CliIpcErrMsgEndCtx, .end = &joined->end,
+                    .frame = joined->frame, .capacity = CLI_IPC_FRAME, .size_pointer = &size,
+                    .err_msg = &err_msg) == CLI_IPC_FRAME_READ) &&
+        platform_pool_pass_entered(&pass))
     {
+        held = 1;
         joined->key[0] = '\0';
         if ((size != 0ULL) && (joined->frame[0] == CLI_IPC_TYPE_JOIN) &&
             (cli_ipc_field_end(&(CliIpcFrameCfg){.frame = joined->frame, .size = size, .at = 1ULL}) != 0ULL))
@@ -322,13 +330,24 @@ static void serve_read(void *context)
             mmgr_line_put(&out, name);
             if (EMBED_CALL(serve_answer, InterfaceServeCtx, .joined = joined, .bytes = out.out, .size = out.at))
             {
+                // the requests take a pass of their own for each frame, and none while they read
+                platform_pool_pass_left(&pass);
                 EMBED_CALL(cli_ipc_serve.ipc_requests_serve, CliIpcServeCfg, .joined = joined);
+                held = platform_pool_pass_entered(&pass);
             }
         }
+        if (held)
+        {
+            platform_pool_pass_left(&pass);
+        }
     }
-    for (unsigned int at = 0u; at < joined->listens; at += 1u)
+    if (platform_pool_pass_entered(&pass))
     {
-        EMBED_CALL(cli_comms_listener.unlisten, CliCommsListenerCfg, .listener_value = joined->listeners[at]);
+        for (unsigned int at = 0u; at < joined->listens; at += 1u)
+        {
+            EMBED_CALL(cli_comms_listener.unlisten, CliCommsListenerCfg, .listener_value = joined->listeners[at]);
+        }
+        platform_pool_pass_left(&pass);
     }
     EMBED_ATOMIC_STORE(&joined->read_state, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &joined->queue_wake);

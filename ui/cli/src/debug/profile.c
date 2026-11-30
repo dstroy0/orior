@@ -12,15 +12,16 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 
-// A profile: whether its place is in use, where it reports, its process, and whether a wait on it is still due. Also
-// its readers that still read, and the code that the shim reported the program ended with
+// A profile: 1 in `reserved` while its place is in use, where it reports, its process, and whether a wait on it is
+// still due. Also the count of its readers that still read, which each reader lowers once, and the code that the shim
+// reported the program ended with
 typedef struct
 {
-    int reserved;
+    embed_atomic_u32 reserved;
     CliJsonSink sink;
     PlatformProgram spawned;
     int running;
-    unsigned int going;
+    embed_atomic_u32 going;
     int has_code;
     long long code;
     CliThread output_thread;
@@ -154,11 +155,22 @@ static void profile_line(const CliProfileLineSizeCfg *args)
     g_platform_guard->persistent_buf_release(json_buf, g_cli_profile_owner);
 }
 
-// the lines of a pipe, read until it ends, each in one cell of CLI_PROFILE_LINE. The code passes each on with its "\r"
-// before "\n" taken off, and passes a longer line on in pieces of that length
-static void profile_lines(const ProfileCtx *args)
+// The lines of a pipe, read until it ends, each in one cell of CLI_PROFILE_LINE. The code passes each on with its "\r"
+// before "\n" taken off, and passes a longer line on in pieces of that length. 1 where the pipe ended, 0 where the
+// pool closed first.
+//
+// No caller waits for the reader, and the read blocks while the program runs. Thus the reader reads each piece onto its
+// own stack with no pass of the pool. It takes a pass for the work on the cells after each read, and holds none while
+// it blocks. Where the pool closed, the process ends, and the reader touches no cell again
+static int profile_lines(const ProfileCtx *args)
 {
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return 0;
+    }
     char *const line = g_platform_guard->temporary_buf_alloc(CLI_PROFILE_LINE, g_cli_profile_owner);
+    platform_pool_pass_left(&pass);
     const unsigned long long capacity = (line != NULL) ? CLI_PROFILE_LINE : 0ULL;
     unsigned long long used = 0ULL;
     char piece[4096];
@@ -170,6 +182,10 @@ static void profile_lines(const ProfileCtx *args)
         if (count == 0ULL)
         {
             break;
+        }
+        if (!platform_pool_pass_entered(&pass))
+        {
+            return 0;
         }
         unsigned long long at = 0ULL;
         while ((capacity != 0ULL) && (at < count))
@@ -196,12 +212,19 @@ static void profile_lines(const ProfileCtx *args)
                 at = stop + 1ULL;
             }
         }
+        platform_pool_pass_left(&pass);
+    }
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return 0;
     }
     if (used > 0ULL)
     {
         EMBED_CALL(args->each_line, CliProfileLineSizeCfg, .profile = args->profile, .line = line, .size = used);
     }
     g_platform_guard->persistent_buf_release(line, g_cli_profile_owner);
+    platform_pool_pass_left(&pass);
+    return 1;
 }
 
 // a line the program wrote to its errors reported as output
@@ -213,25 +236,28 @@ static void profile_error_line(const CliProfileLineSizeCfg *args)
     EMBED_CALL(profile_output_emit, ProfileCtx, .profile = profile, .line = line, .size = size, .error = 1);
 }
 
-// a reader's end: reported to the profile, and its place given back with the last
+// A reader's end, reported to the profile. One fetch-sub lowers the count, and so the reader that takes it to 0 alone
+// gives the place back. The wake of the waiters on it goes after either end
 EMBED_INLINE void profile_reader_end(const ProfileCtx *args)
 {
-    args->profile->going -= 1u;
-    if (args->profile->going == 0u)
+    if (EMBED_CALL(embed_atomic_u32_table.fetch_sub, EmbedAtomicU32FetchSubCfg, .word = &args->profile->going,
+                   .value = 1u) == 1u)
     {
         EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &args->profile->spawned);
-        args->profile->reserved = 0;
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+        EMBED_ATOMIC_STORE(&args->profile->reserved, 0u);
     }
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
-// what the program writes to its errors read until it ends
+// what the program writes to its errors read until it ends. Where the pool closed first, the process ends
 static void profile_errors_read(void *context)
 {
     CliProfile *const profile = (CliProfile *)context;
-    EMBED_CALL(profile_lines, ProfileCtx, .profile = profile, .pipe = profile->spawned.err,
-               .each_line = profile_error_line);
-    EMBED_CALL(profile_reader_end, ProfileCtx, .profile = profile);
+    if (EMBED_CALL(profile_lines, ProfileCtx, .profile = profile, .pipe = profile->spawned.err,
+                   .each_line = profile_error_line))
+    {
+        EMBED_CALL(profile_reader_end, ProfileCtx, .profile = profile);
+    }
 }
 
 // what the program writes, read until it ends. Then the code waits for its errors, and waits on its process where
@@ -240,9 +266,13 @@ static void profile_errors_read(void *context)
 static void profile_output_read(void *context)
 {
     CliProfile *const profile = (CliProfile *)context;
-    EMBED_CALL(profile_lines, ProfileCtx, .profile = profile, .pipe = profile->spawned.out, .each_line = profile_line);
+    if (!EMBED_CALL(profile_lines, ProfileCtx, .profile = profile, .pipe = profile->spawned.out,
+                    .each_line = profile_line))
+    {
+        return;
+    }
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    while (profile->going > 1u)
+    while (EMBED_ATOMIC_LOAD(&profile->going) > 1u)
     {
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
@@ -284,8 +314,15 @@ static void profile_output_read(void *context)
         mmgr_line_ch(&out, '.');
     }
     mmgr_line_put(&out, "\"}");
+    // the sink reports through the cells of its owner, and so the report takes a pass of the pool
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     EMBED_CALL(profile->sink.emit, CliEachJsonSizeCfg, .context = profile->sink.context, .json = out.out,
                .size = out.at);
+    platform_pool_pass_left(&pass);
     EMBED_CALL(profile_reader_end, ProfileCtx, .profile = profile);
 }
 
@@ -297,10 +334,12 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
     while (profile == NULL)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        // one compare-and-swap claims a free place, and so no two starts take the same one
         unsigned int at = 0u;
         while ((at < CLI_PROFILES) && (profile == NULL))
         {
-            profile = s_profiles[at].reserved ? NULL : &s_profiles[at];
+            embed_u32 free_place = 0u;
+            profile = EMBED_ATOMIC_CAS_32(&s_profiles[at].reserved, &free_place, 1u) ? &s_profiles[at] : NULL;
             at += 1u;
         }
         if (profile == NULL)
@@ -308,10 +347,9 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
         }
     }
-    profile->reserved = 1;
     profile->sink = sink;
     profile->running = 0;
-    profile->going = 0u;
+    EMBED_ATOMIC_STORE(&profile->going, 0u);
     profile->has_code = 0;
     profile->code = 0LL;
     memor.set(&(MemoriaCfg){.dst = &profile->spawned, .val = 0, .bytes = sizeof(profile->spawned)});
@@ -321,7 +359,7 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
 // a profile's place given back where its process did not start
 EMBED_INLINE void profile_let_go(const ProfileCtx *args)
 {
-    args->profile->reserved = 0;
+    EMBED_ATOMIC_STORE(&args->profile->reserved, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
@@ -425,7 +463,7 @@ int cli_profile_start(const CliProfileCfg *args)
                    .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_profile_shim, .cap = CLI_POOL_BYTES}));
     EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &profile->spawned);
     profile->running = 1;
-    profile->going = 2u;
+    EMBED_ATOMIC_STORE(&profile->going, 2u);
     s_running = profile;
     if (!supplied)
     {

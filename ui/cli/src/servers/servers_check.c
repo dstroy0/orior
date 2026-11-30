@@ -141,6 +141,17 @@ static void check_checker(void *context)
         (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &ring->turnstiles, address, &ring->ring,
                          stamp, &popped, &seen);
         const CarcerMovableEntry *const cell = popped;
+        // No caller waits for a checker, and the check of a file works in cells of the pool. Thus each file holds a
+        // pass of the pool from its read to the release of its cell. The checker holds none while it waits. Where
+        // the pool refuses the pass, the process ends. The checker then releases the ticket's place alone, which is
+        // static, and ends
+        PlatformPoolPass pass;
+        if (!platform_pool_pass_entered(&pass))
+        {
+            (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &ring->turnstiles,
+                             &ring->ring, stamp, &seen);
+            return;
+        }
         CliServersQueued one = {NULL, 0ULL, CLI_SERVERS_NO_FILE, 0u};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
@@ -170,6 +181,7 @@ static void check_checker(void *context)
                          &ring->ring, stamp, &seen);
         if (stale)
         {
+            platform_pool_pass_left(&pass);
             continue;
         }
         const unsigned long long done = EMBED_ATOMIC_ADD_64(&s_queue.done, 1ULL) + 1ULL;
@@ -181,6 +193,7 @@ static void check_checker(void *context)
         {
             EMBED_CALL(check_progress_emit, ServersCheckCtx, .sink = &emit.sink, .done = done, .total = total);
         }
+        platform_pool_pass_left(&pass);
     }
 }
 

@@ -26,8 +26,8 @@ typedef struct
 // each out file
 static PlatformProgram s_running;
 static int s_has_running;
-static int s_going;
-static unsigned int s_readers;
+static embed_atomic_u32 s_going;
+static embed_atomic_u32 s_readers;
 static CliDap *s_dap;
 static char s_out[CLI_PATH_MAX_LEN];
 static CliRecordingReader s_output;
@@ -51,7 +51,7 @@ void cli_recording_run_end(void)
 {
     cli_recording_run_kill();
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    while (s_going)
+    while (EMBED_ATOMIC_LOAD(&s_going) != 0u)
     {
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
@@ -77,17 +77,24 @@ EMBED_INLINE void serve_line_emit(const RecordingServeCtx *args)
     (void)EMBED_CALL(cli_dap_message.send, CliDapMessageCfg, .dap = s_dap, .message = out.out, .size = out.at);
 }
 
-// what the run writes to one pipe read until it ends, a line at a time, a line longer than the capacity sent in pieces
-EMBED_INLINE void serve_lines(const RecordingServeCtx *args)
+// What the run writes to one pipe read until it ends, a line at a time, a line longer than the capacity sent in pieces.
+// 1 where the pipe ended, 0 where the pool refused a pass first. The read blocks onto the reader's own stack with no
+// pass of the pool, and the send of each piece's lines takes a pass
+EMBED_INLINE int serve_lines(const RecordingServeCtx *args)
 {
     char piece[4096];
     unsigned long long used = 0ULL;
+    PlatformPoolPass pass;
     for (unsigned long long count =
              EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
                         .pipe_handle = args->reader->pipe, .piece = piece, .capacity = sizeof(piece));
          count > 0ULL; count = EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
                                           .pipe_handle = args->reader->pipe, .piece = piece, .capacity = sizeof(piece)))
     {
+        if (!platform_pool_pass_entered(&pass))
+        {
+            return 0;
+        }
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
             args->reader->line[used] = piece[at];
@@ -98,23 +105,40 @@ EMBED_INLINE void serve_lines(const RecordingServeCtx *args)
                 used = 0ULL;
             }
         }
+        platform_pool_pass_left(&pass);
+    }
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return 0;
     }
     if (used > 0ULL)
     {
         EMBED_CALL(serve_line_emit, RecordingServeCtx, .reader = args->reader, .size = used);
     }
+    platform_pool_pass_left(&pass);
+    return 1;
 }
 
-// a reader's end: the last waits on the run, lets its process go, and passes the adapter the recording with the code
-// the run ended with, none where it was ended or a signal ended it
+// A reader's end. The last reader waits on the run and lets its process go. Then it passes the adapter the recording
+// with the code that the run ended with, none where a stop or a signal ended it.
+//
+// One fetch-sub lowers the count of readers. Thus the reader that takes it to 0 alone is the last. Where the pool
+// refused a pass, the process ends. The last reader then ends the run's static state alone, and a wait on the run ends
 static void serve_read(void *context)
 {
     CliRecordingReader *const reader = (CliRecordingReader *)context;
-    EMBED_CALL(serve_lines, RecordingServeCtx, .reader = reader);
-    s_readers -= 1u;
-    const int last = (s_readers == 0u);
+    const int open = EMBED_CALL(serve_lines, RecordingServeCtx, .reader = reader);
+    const int last =
+        (EMBED_CALL(embed_atomic_u32_table.fetch_sub, EmbedAtomicU32FetchSubCfg, .word = &s_readers, .value = 1u) == 1u);
     if (!last)
     {
+        return;
+    }
+    PlatformPoolPass pass;
+    if (!open || !platform_pool_pass_entered(&pass))
+    {
+        EMBED_ATOMIC_STORE(&s_going, 0u);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
         return;
     }
     const long long status = EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &s_running);
@@ -140,10 +164,11 @@ static void serve_read(void *context)
     // the run is let go before the adapter is passed its recording, so that a record that waits on this end, on the
     // adapter's own thread, does not wait on the adapter taking the message
     CliDap *const dap = s_dap;
-    s_going = 0;
+    EMBED_ATOMIC_STORE(&s_going, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
     (void)EMBED_CALL(cli_dap_message.itself, CliDapMessageCfg, .dap = dap, .message = out.out, .size = out.at);
     EMBED_CALL(cli_dap.unref, CliDapCfg, .dap = dap);
+    platform_pool_pass_left(&pass);
 }
 
 // the program run under the recorder, the shim given it as its input, its output sent as it comes: 1, or 0 with why
@@ -214,8 +239,8 @@ int cli_recording_run(const CliRecordingDapCtx *args)
     EMBED_CALL(cli_dap.ref, CliDapCfg, .dap = dap);
     s_dap = dap;
     s_has_running = 1;
-    s_going = 1;
-    s_readers = 2u;
+    EMBED_ATOMIC_STORE(&s_going, 1u);
+    EMBED_ATOMIC_STORE(&s_readers, 2u);
     s_output.pipe = s_running.out;
     s_output.category = "stdout";
     s_output.thread = (CliThread){serve_read, &s_output};
