@@ -139,14 +139,14 @@ int cli_install_options(const CliInstallCfg *args)
             }
             if (mmgr_line_finish(&host) == 0ULL)
             {
-                mmgr_line_put(args->err_msg, "--checks-host takes the host after it, as user@host");
+                mmgr_line_put(args->err_msg, "--checks-host needs a host after it, as user@host");
                 return 0;
             }
         }
         else if ((given[0] == '-') || (options->folder[0] != '\0'))
         {
             mmgr_line_put(args->err_msg, given);
-            mmgr_line_put(args->err_msg, " is not a word install takes: [folder] [--accept] [--yes] [--no-imp] "
+            mmgr_line_put(args->err_msg, " is not an install option: [folder] [--accept] [--yes] [--no-imp] "
                                          "[--no-tab] [--aliases] [--checks-host user@host] [--files]");
             return 0;
         }
@@ -476,7 +476,7 @@ int cli_install_run(const CliInstallCfg *args)
         mmgr_line_put(args->err_msg, ": cannot write it");
         return 0;
     }
-    EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "done: imp file uninstall takes it out again");
+    EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "done: imp file uninstall removes it");
     return 1;
 }
 
@@ -567,7 +567,7 @@ int cli_uninstall_run(const CliInstallCfg *args)
     }
     if (into[0] == '\0')
     {
-        mmgr_line_put(args->err_msg, "the record names no install folder");
+        mmgr_line_put(args->err_msg, "the install record has no folder");
         return 0;
     }
     char question[CLI_PATH_MAX_LEN + 64u];

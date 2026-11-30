@@ -169,7 +169,7 @@ static int cli_central(const ArchiveZipCtx *args)
     }
     if ((at + 46ULL + args->central->name_length) > size)
     {
-        mmgr_line_put(err_msg, "a zip's name is cut");
+        mmgr_line_put(err_msg, "a zip entry name ends too early");
         return 0;
     }
     args->central->name = bytes + at + 46ULL;
@@ -318,7 +318,7 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     if ((start > size) || (record.packed > (size - start)))
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is cut");
+        mmgr_line_put(err_msg, " ends too early");
         return 0;
     }
     const unsigned char *const packed = bytes + start;
@@ -353,7 +353,7 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     if (EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = out, .size = *out_size) != record.crc)
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " does not check: its bytes are not those the zip contains");
+        mmgr_line_put(err_msg, ": its checksum is not correct");
         return 0;
     }
     return 1;
@@ -426,7 +426,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
         const unsigned long long head_length = 30ULL + name_length + extra_length;
         if (done && ((record.local + head_length) > size))
         {
-            mmgr_line_put(args->err_msg, "a zip's own header is cut");
+            mmgr_line_put(args->err_msg, "a zip header ends too early");
             done = 0;
         }
         if (!done)
@@ -458,7 +458,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
             const unsigned long long from = record.local + head_length;
             if ((from > size) || (record.packed > (size - from)))
             {
-                mmgr_line_put(args->err_msg, "a zip's data is cut");
+                mmgr_line_put(args->err_msg, "the zip data ends too early");
                 done = 0;
                 going = 0;
                 continue;

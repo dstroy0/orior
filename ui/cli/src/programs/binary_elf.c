@@ -299,7 +299,7 @@ int cli_elf_dynamic(const CliBinaryErrMsgBytesCfg *args)
     }
     if (!has_strings)
     {
-        mmgr_line_put(args->err_msg, "the program names no string table");
+        mmgr_line_put(args->err_msg, "the executable has no string table");
         return 0;
     }
     EMBED_CALL(cli_dynamic_texts, BinaryElfCtx, .bytes = bytes, .size = args->size, .dynamic_start = dynamic_start,

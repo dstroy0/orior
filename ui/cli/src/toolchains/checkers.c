@@ -305,7 +305,7 @@ static int cli_on_check(const CheckersCtx *args)
                     .names = names, .count = 1u, .path = program))
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is not found: File, Toolchains opens its install page or takes its folder");
+        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
         return 0;
     }
     const char *words[CLI_WORDS_MAX + 2u] = {program};

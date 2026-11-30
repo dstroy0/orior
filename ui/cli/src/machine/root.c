@@ -42,7 +42,7 @@ int cli_tree_at(const CliPathErrMsgFullCtx *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->full))
     {
         mmgr_line_put(args->err_msg, args->full);
-        mmgr_line_put(args->err_msg, " is no folder");
+        mmgr_line_put(args->err_msg, " is not a folder");
         return 0;
     }
     return 1;

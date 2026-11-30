@@ -95,7 +95,7 @@ int cli_git_branch_act(const CliGitRootOutCfg *args)
     if ((args->name_read[0] == '\0') || (args->name_read[0] == '-') || (args->to[0] == '-'))
     {
         mmgr_line_put(args->err_msg, args->name_read);
-        mmgr_line_put(args->err_msg, " is no branch's name");
+        mmgr_line_put(args->err_msg, " is not a branch name");
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "create", .cap = CLI_POOL_BYTES}))
@@ -215,7 +215,7 @@ int cli_git_stash_act(const CliGitRootOutMessageCfg *args)
     if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "push", .cap = CLI_POOL_BYTES})) && !named)
     {
         mmgr_line_put(args->err_msg, args->name_read);
-        mmgr_line_put(args->err_msg, " is no stash's name");
+        mmgr_line_put(args->err_msg, " is not a stash name");
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "push", .cap = CLI_POOL_BYTES}))

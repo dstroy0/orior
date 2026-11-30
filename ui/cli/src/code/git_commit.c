@@ -64,7 +64,7 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
     const char *message = args->message;
     if (args->count > CLI_GIT_CHOSEN)
     {
-        mmgr_line_put(args->err_msg, "more files are chosen than one commit takes");
+        mmgr_line_put(args->err_msg, "too many files for one commit");
         return 0;
     }
     const char *from = message;

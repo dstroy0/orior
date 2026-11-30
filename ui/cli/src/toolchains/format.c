@@ -341,7 +341,7 @@ int cli_format(const CliFormatPathCfg *args)
                     .names = names, .count = 1u, .path = program))
     {
         mmgr_line_put(args->err_msg, (tool_name != NULL) ? tool_name : program_name);
-        mmgr_line_put(args->err_msg, " is not found: File, Toolchains opens its install page or takes its folder");
+        mmgr_line_put(args->err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
         g_platform_guard->persistent_buf_release(g_cli_format.json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), g_cli_format.json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&g_cli_format.json),

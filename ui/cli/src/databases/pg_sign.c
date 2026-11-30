@@ -269,7 +269,7 @@ EMBED_INLINE int sign_scram_first(const PgSignCtx *args)
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "the system gave no secret");
+                   .message = "the system did not give a secret");
         return 0;
     }
     VerbaLinea nonce_line = {args->nonce, CLI_PG_SIGN_TEXT, 0ULL};

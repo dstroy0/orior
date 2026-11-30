@@ -209,13 +209,13 @@ int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_templates_table.folder, CliTemplatesCfg, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store templates in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store templates");
         return 0;
     }
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->name))
     {
         mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " is no name a folder may take");
+        mmgr_line_put(args->err_msg, " is not a valid folder name");
         return 0;
     }
     char source[CLI_PATH_MAX_LEN];
@@ -224,7 +224,7 @@ int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
         !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = source))
     {
         mmgr_line_put(args->err_msg, args->template_name);
-        mmgr_line_put(args->err_msg, " is no template of yours: they are the folders in ");
+        mmgr_line_put(args->err_msg, " is not one of your templates. Your templates are the folders in ");
         mmgr_line_put(args->err_msg, folder);
         return 0;
     }
@@ -289,13 +289,13 @@ int cli_templates_save(const CliTemplatesNameCfg *args)
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->name))
     {
         mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " is no name a template may take");
+        mmgr_line_put(args->err_msg, " is not a valid template name");
         return 0;
     }
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_templates_table.folder, CliTemplatesCfg, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store templates in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store templates");
         return 0;
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = args->name, .joined = args->made);

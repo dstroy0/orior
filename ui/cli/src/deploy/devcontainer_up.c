@@ -527,7 +527,7 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
         if (!EMBED_CALL(cli_devcontainer_plan_words.plan_build_words, CliDevcontainerPlanWordsCfg, .plan = plan,
                         .words = &s_words, .image = image))
         {
-            mmgr_line_put(args->err_msg, "the description names no image");
+            mmgr_line_put(args->err_msg, "the description has no image");
             return 0;
         }
         if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &s_words, .sink = args->sink, .err_msg = args->err_msg))

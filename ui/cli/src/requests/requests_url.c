@@ -130,7 +130,7 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
     if (host_size == 0u)
     {
         mmgr_line_put(args->err_msg, args->url);
-        mmgr_line_put(args->err_msg, " names no host");
+        mmgr_line_put(args->err_msg, " has no host");
         return 0;
     }
     VerbaLinea host_line = {args->address->host, sizeof(args->address->host), 0ULL};
@@ -150,7 +150,7 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
     if (scheme_end == NULL)
     {
         mmgr_line_put(args->err_msg, args->url);
-        mmgr_line_put(args->err_msg, " names no scheme");
+        mmgr_line_put(args->err_msg, " has no scheme");
         return 0;
     }
     const unsigned long long scheme = (unsigned long long)(scheme_end - args->url);

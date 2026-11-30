@@ -285,7 +285,7 @@ int cli_db_lite_interrupt(const CliDbErrMsgCtx *args)
                    .bytes = s_interrupt, .size = sizeof(s_interrupt) - 1u);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, "SQLite's process takes no more");
+        mmgr_line_put(args->err_msg, "the SQLite process does not accept more requests");
     }
     return written;
 }

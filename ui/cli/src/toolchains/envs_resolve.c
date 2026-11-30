@@ -108,7 +108,7 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     if (!s_work_state->found.has_program)
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is not found: File, Toolchains opens its install page or takes its folder");
+        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
         return 0;
     }
     const char *words[16] = {s_work_state->found.program};
@@ -309,7 +309,7 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     else
     {
         mmgr_line_put(args->err_msg, args->type);
-        mmgr_line_put(args->err_msg, " is no type of environment");
+        mmgr_line_put(args->err_msg, " is not an environment type");
     }
     if (made)
     {

@@ -200,7 +200,7 @@ int cli_ipp_print(const CliIppSizeErrMsgCfg *args)
     cli_jobs_let_go();
     if (answered && !found)
     {
-        mmgr_line_put(args->err_msg, "the printer took the job and gave it no id");
+        mmgr_line_put(args->err_msg, "the printer accepted the job and did not give it an ID");
     }
     return found;
 }

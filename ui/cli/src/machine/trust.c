@@ -205,7 +205,7 @@ int cli_trust_answer_set(const CliTrustFolderCfg *args)
     }
     else if (!EMBED_CALL(cli_trust_file, TrustCtx, .path = path))
     {
-        mmgr_line_put(args->err_msg, "impero finds no folder of its own");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder");
         return 0;
     }
     char key[CLI_PATH_MAX_LEN];

@@ -344,7 +344,7 @@ int cli_lsp_read_message(const CliLspReaderCfg *args)
     {
         mmgr_line_put(args->err_msg, "the server asked to send a message of ");
         mmgr_line_decimal(args->err_msg, length, 1u);
-        mmgr_line_put(args->err_msg, " bytes, past the reader's bound of ");
+        mmgr_line_put(args->err_msg, " bytes, more than the maximum of ");
         mmgr_line_decimal(args->err_msg, args->capacity, 1u);
         mmgr_line_put(args->err_msg, ", and it is refused");
         return 0;

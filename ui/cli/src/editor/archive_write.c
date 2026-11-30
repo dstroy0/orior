@@ -44,7 +44,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
     if (args->depth >= CLI_ARCHIVE_DEPTH)
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " lies deeper in archives than impero writes back");
+        mmgr_line_put(err_msg, " is too deep in archives for impero to write back");
         return 0;
     }
     char inner[CLI_NAME_MAX_LEN];
@@ -81,7 +81,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
             if (args->depth >= (CLI_ARCHIVE_DEPTH - 1u))
             {
                 mmgr_line_put(err_msg, path);
-                mmgr_line_put(err_msg, " lies deeper in archives than impero writes back");
+                mmgr_line_put(err_msg, " is too deep in archives for impero to write back");
                 return 0;
             }
             unsigned long long nested_size = 0ULL;

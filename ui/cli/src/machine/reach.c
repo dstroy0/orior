@@ -266,7 +266,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     char channel[64];
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(err_msg, "the system gave no secret");
+        mmgr_line_put(err_msg, "the system did not give a secret");
         return 0;
     }
     VerbaLinea id_line = {id, sizeof(id), 0ULL};
@@ -315,7 +315,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     if (!EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = CLI_REACH_WAIT,
                     .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
     {
-        mmgr_line_put(err_msg, "the window gave no answer, received by ");
+        mmgr_line_put(err_msg, "the window did not answer, received by ");
         mmgr_line_decimal(err_msg, delivered, 1u);
         return 0;
     }
@@ -326,7 +326,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
         if (!EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = CLI_REACH_HELD_WAIT,
                         .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
         {
-            mmgr_line_put(err_msg, "the window held the command and gave no answer");
+            mmgr_line_put(err_msg, "the window accepted the command and did not answer");
             return 0;
         }
     }

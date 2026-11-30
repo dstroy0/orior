@@ -255,7 +255,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
         EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 4ULL);
     if ((code == NULL) || (request == NULL))
     {
-        mmgr_line_put(args->err_msg, "the printer's answer is cut short");
+        mmgr_line_put(args->err_msg, "the printer response ends too early");
         return 0;
     }
     // a status is 16 bits and an id 32
@@ -268,7 +268,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
             EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 1ULL);
         if (tag == NULL)
         {
-            mmgr_line_put(args->err_msg, "the printer's answer is cut short");
+            mmgr_line_put(args->err_msg, "the printer response ends too early");
             return 0;
         }
         if (tag[0] == CLI_IPP_END)
@@ -298,7 +298,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
                                              : NULL;
         if (raw == NULL)
         {
-            mmgr_line_put(args->err_msg, "the printer's answer is cut short");
+            mmgr_line_put(args->err_msg, "the printer response ends too early");
             return 0;
         }
         if (args->message->groups == 0u)
@@ -349,7 +349,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
     args->message->data_length = args->size - at;
     if (args->message->full)
     {
-        mmgr_line_put(args->err_msg, "the printer's answer contains more than impero reads");
+        mmgr_line_put(args->err_msg, "the printer response is larger than impero supports");
         return 0;
     }
     return 1;

@@ -98,7 +98,7 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     if (rest == NULL)
     {
         mmgr_line_put(args->err_msg, args->uri);
-        mmgr_line_put(args->err_msg, " is no ipp:// address");
+        mmgr_line_put(args->err_msg, " is not an ipp:// address");
         return 0;
     }
     const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '/'});
@@ -137,7 +137,7 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     if ((colon != NULL) && !EMBED_CALL(cli_port, IppExchangeCtx, .from = colon + 1, .to = end, .port = port))
     {
         mmgr_line_put(args->err_msg, args->uri);
-        mmgr_line_put(args->err_msg, " names no port");
+        mmgr_line_put(args->err_msg, " has no port");
         return 0;
     }
     return 1;
@@ -258,7 +258,7 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
         const unsigned long long reserved = args->has_length ? args->length : (args->read - at);
         if ((at + reserved) > args->read)
         {
-            mmgr_line_put(args->err_msg, "the printer's answer is cut short");
+            mmgr_line_put(args->err_msg, "the printer response ends too early");
             return 0;
         }
         *size = reserved;
@@ -285,7 +285,7 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
         }
         if ((next + chunk) > args->read)
         {
-            mmgr_line_put(args->err_msg, "the printer's answer is cut short");
+            mmgr_line_put(args->err_msg, "the printer response ends too early");
             return 0;
         }
         // a chunk's bytes follow its size's line: where they go is at or below where they are
@@ -413,7 +413,7 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     if (code == 401ULL)
     {
         mmgr_line_put(err_msg, host);
-        mmgr_line_put(err_msg, " requires a user name: it takes jobs only from a user it knows");
+        mmgr_line_put(err_msg, " requires a user name: it accepts jobs only from known users");
         return 0;
     }
     if (code != 200ULL)

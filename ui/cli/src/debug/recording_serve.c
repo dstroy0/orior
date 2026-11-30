@@ -161,7 +161,7 @@ int cli_recording_run(const CliRecordingDapCtx *args)
     }
     else if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(args->err_msg, "no Python is found: File, Toolchains takes its folder");
+        mmgr_line_put(args->err_msg, "cannot find Python: set its folder in File > Toolchains");
         return 0;
     }
     cli_recording_run_end();

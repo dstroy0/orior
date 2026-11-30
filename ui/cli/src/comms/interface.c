@@ -22,7 +22,7 @@ int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
     {
         mmgr_line_put(args->err_msg, "a frame of ");
         mmgr_line_decimal(args->err_msg, length, 1u);
-        mmgr_line_put(args->err_msg, " bytes is past the max a frame takes");
+        mmgr_line_put(args->err_msg, " bytes is more than the maximum frame size");
         return CLI_IPC_FRAME_BROKEN;
     }
     if (length <= args->capacity)

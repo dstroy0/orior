@@ -552,7 +552,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     EMBED_CALL(find_release, DebugFindCtx, .manifest = &json);
     if (filled && (s_words.count == 0u))
     {
-        mmgr_line_put(args->err_msg, "the build names no program");
+        mmgr_line_put(args->err_msg, "the build has no program");
     }
     if (!filled || (s_words.count == 0u))
     {

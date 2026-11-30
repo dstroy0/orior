@@ -101,7 +101,7 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
                                        .object = args->node, .name = "type"),
                     .length_pointer = NULL) == NULL))
     {
-        mmgr_line_put(args->err_msg, "a connection names no name or no type");
+        mmgr_line_put(args->err_msg, "a connection has no name or no type");
         return 0;
     }
     const unsigned int port = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
@@ -144,7 +144,7 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
          !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = matters,
                      .type = CFG_JSON_FALSE)))
     {
-        mmgr_line_put(args->err_msg, "a connection names a setting of the wrong type");
+        mmgr_line_put(args->err_msg, "a connection has a setting of the wrong type");
         return 0;
     }
     args->connection_out->port = (unsigned int)value;
@@ -345,7 +345,7 @@ int cli_db_by_name(const CliDbRootNameCfg *args)
     s_connections = NULL;
     if (count >= 0)
     {
-        mmgr_line_put(args->err_msg, "databases.json names no connection ");
+        mmgr_line_put(args->err_msg, "databases.json has no connection ");
         mmgr_line_put(args->err_msg, args->name);
     }
     return 0;
@@ -371,7 +371,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->connection->type, .other = "sqlite", .cap = CLI_POOL_BYTES})))
     {
         mmgr_line_put(args->err_msg, args->connection->type);
-        mmgr_line_put(args->err_msg, " is no type of database impero supports: postgres, mysql or sqlite");
+        mmgr_line_put(args->err_msg, " is not a supported database type: use postgres, mysql or sqlite");
         return 0;
     }
     const int count = EMBED_CALL(config_read, DbConfigCtx, .root = args->root, .err_msg = args->err_msg);
@@ -391,7 +391,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
         {
             g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
             s_connections = NULL;
-            mmgr_line_put(args->err_msg, "the project names a connection ");
+            mmgr_line_put(args->err_msg, "the project has a connection ");
             mmgr_line_put(args->err_msg, args->connection->name);
             mmgr_line_put(args->err_msg, " already");
             return 0;
@@ -405,7 +405,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
     {
         g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
         s_connections = NULL;
-        mmgr_line_put(args->err_msg, "databases.json names as many connections as impero reads");
+        mmgr_line_put(args->err_msg, "databases.json has the maximum number of connections");
         return 0;
     }
     s_connections[(found >= 0) ? found : count] = *args->connection;

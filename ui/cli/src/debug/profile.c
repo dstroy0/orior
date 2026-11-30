@@ -347,13 +347,13 @@ int cli_profile_start(const CliProfileCfg *args)
     if (far && (colon == NULL))
     {
         mmgr_line_put(args->err_msg, args->remote);
-        mmgr_line_put(args->err_msg, " names no folder: user@host:folder");
+        mmgr_line_put(args->err_msg, " has no folder: use user@host:folder");
         return 0;
     }
     char python[CLI_PATH_MAX_LEN];
     if (!far && !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(args->err_msg, "no Python is found: File, Toolchains takes its folder");
+        mmgr_line_put(args->err_msg, "cannot find Python: set its folder in File > Toolchains");
         return 0;
     }
     CliProfile *const profile = EMBED_CALL(profile_alloc, ProfileCtx, .sink = args->sink);

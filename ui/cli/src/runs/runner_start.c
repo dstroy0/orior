@@ -170,7 +170,7 @@ int cli_runs_start(const CliRunnerErrMsgCfg *args)
     }
     if (run == NULL)
     {
-        mmgr_line_put(args->err_msg, "more runs go at once than impero supports");
+        mmgr_line_put(args->err_msg, "too many runs at the same time");
         return 0;
     }
     if (!EMBED_CALL(cli_runner_run_internal.run_cells_alloc, CliRunnerRunCtx, .run = run, .catalog = args->catalog,

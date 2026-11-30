@@ -135,7 +135,7 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
     if (!read)
     {
         mmgr_line_put_n(args->err_msg, trimmed, size);
-        mmgr_line_put(args->err_msg, " names no machine and folder: user@host:folder, docker:container:folder or "
+        mmgr_line_put(args->err_msg, " is not a machine and folder: use user@host:folder, docker:container:folder or "
                                      "wsl:distribution:folder");
     }
     return read;

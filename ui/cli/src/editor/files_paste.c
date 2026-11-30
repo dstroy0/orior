@@ -215,7 +215,7 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
     if (s_pending->full)
     {
         mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": it contains more than a paste takes");
+        mmgr_line_put(args->err_msg, ": it is too large to paste");
         return 0;
     }
     return 1;
@@ -286,7 +286,7 @@ int cli_paste_begin(const CliFilesRootOutCtx *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->folder_out))
     {
         mmgr_line_put(args->err_msg, args->into);
-        mmgr_line_put(args->err_msg, " is no folder");
+        mmgr_line_put(args->err_msg, " is not a folder");
         return 0;
     }
     mmgr_line_ch(args->out, '[');
@@ -397,7 +397,7 @@ int cli_files_free_in(const CliFilesRootErrMsgCfg *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = folder))
     {
         mmgr_line_put(args->err_msg, args->into);
-        mmgr_line_put(args->err_msg, " is no folder");
+        mmgr_line_put(args->err_msg, " is not a folder");
         return 0;
     }
     char free_path[CLI_PATH_MAX_LEN];

@@ -409,7 +409,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
             // another client
             err_msg->at = before;
             mmgr_line_put(err_msg, plan.name);
-            mmgr_line_put(err_msg, " took the connection and did not answer; it may be serving another debugger");
+            mmgr_line_put(err_msg, " accepted the connection and did not answer. Another debugger can have it");
         }
         g_platform_guard->persistent_buf_release(start.node, g_cli_debug_owner);
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);

@@ -378,7 +378,7 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
                                           .object = chain, .name = "name"),
                        .length_pointer = NULL);
         mmgr_line_put(args->err_msg, (name != NULL) ? name : tool->toolchain);
-        mmgr_line_put(args->err_msg, " is not found: File, Toolchains opens its install page or takes its folder");
+        mmgr_line_put(args->err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
         return 0;
     }
     char project[CLI_PATH_MAX_LEN];

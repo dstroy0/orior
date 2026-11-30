@@ -133,7 +133,7 @@ static int read_texts(const DeployReadCtx *args)
     {
         mmgr_line_put(args->err_msg, "deploy.json: ");
         mmgr_line_put(args->err_msg, args->field);
-        mmgr_line_put(args->err_msg, " names more than impero supports");
+        mmgr_line_put(args->err_msg, " has more items than impero supports");
         return 0;
     }
     for (unsigned int at = 0u; at < items; at += 1u)
@@ -313,7 +313,7 @@ int cli_deploy_read(const CliDeployRootCtx *args)
                                            .size = (unsigned long long)items * sizeof(read[0]));
     if (read == NULL)
     {
-        mmgr_line_put(args->err_msg, "deploy.json names more deployments than impero supports");
+        mmgr_line_put(args->err_msg, "deploy.json has more deployments than impero supports");
         return 0;
     }
     for (unsigned int at = 0u; at < items; at += 1u)
@@ -405,7 +405,7 @@ int cli_deploy_remote_run(const CliDeploySizeCtx *args)
 {
     if (args->place->here)
     {
-        mmgr_line_put(args->err_msg, "a folder on this machine takes no shell line");
+        mmgr_line_put(args->err_msg, "a folder on this machine does not accept a shell command");
         return 0;
     }
     char why[CLI_ERR_MSG_MAX_LEN];

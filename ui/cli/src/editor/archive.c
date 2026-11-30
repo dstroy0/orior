@@ -52,7 +52,7 @@ int cli_archive_number(const CliArchiveBytesSizeAtCtx *args)
     unsigned long long *value = args->value;
     if ((args->at > args->size) || (args->width > (args->size - args->at)))
     {
-        mmgr_line_put(args->err_msg, "the archive is cut");
+        mmgr_line_put(args->err_msg, "the archive ends too early");
         return 0;
     }
     *value = 0ULL;
@@ -161,7 +161,7 @@ int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args)
             !EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = bytes,
                         .size = size, .at = size - 4ULL, .width = 4u, .value = &trailer_size, .err_msg = err_msg))
         {
-            mmgr_line_put(err_msg, (size < 18ULL) ? "a gzip is cut" : "");
+            mmgr_line_put(err_msg, (size < 18ULL) ? "the gzip ends too early" : "");
             return 0;
         }
         if (!EMBED_CALL(cli_archive_err_msg_buffer_internal.capacity, CliArchiveErrMsgBufferCtx,
@@ -252,7 +252,7 @@ int cli_data_get(const CliArchiveBytesCtx *args)
     if ((start > from_size) || (length > (from_size - start)))
     {
         mmgr_line_put(args->err_msg, name);
-        mmgr_line_put(args->err_msg, " is cut");
+        mmgr_line_put(args->err_msg, " ends too early");
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = out->bytes, .src = from + start, .bytes = length});

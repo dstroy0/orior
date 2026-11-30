@@ -388,14 +388,14 @@ void test_a_part_may_not_send_where_its_key_does_not_permit(void)
 {
     channels_run_result();
     TEST_ASSERT_TRUE(s_send_refused);
-    CLI_TEST_ASSERT_CONTAINS("may not send on runs/7", s_send_error);
+    CLI_TEST_ASSERT_CONTAINS("cannot send on runs/7", s_send_error);
 }
 
 void test_a_part_may_not_listen_where_its_key_does_not_permit(void)
 {
     channels_run_result();
     TEST_ASSERT_TRUE(s_listen_refused);
-    CLI_TEST_ASSERT_CONTAINS("may not listen on lsp/rust", s_listen_error);
+    CLI_TEST_ASSERT_CONTAINS("cannot listen on lsp/rust", s_listen_error);
 }
 
 void test_a_key_of_another_process_is_refused(void)
@@ -409,7 +409,7 @@ void test_a_key_of_no_part_is_refused(void)
 {
     refused_run_result();
     TEST_ASSERT_FALSE(s_forged_joined);
-    CLI_TEST_ASSERT_CONTAINS("no part's", s_forged_error);
+    CLI_TEST_ASSERT_CONTAINS("no part has that key", s_forged_error);
 }
 
 void test_a_key_of_the_containers_own_is_refused(void)

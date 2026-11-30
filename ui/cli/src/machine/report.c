@@ -200,7 +200,7 @@ int cli_report_set_auto(const CliReportOnCfg *args)
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_settings_path, ReportCtx, .path = path))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store settings in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store settings");
         return 0;
     }
     char folder[CLI_PATH_MAX_LEN];

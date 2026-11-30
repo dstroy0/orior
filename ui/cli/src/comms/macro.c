@@ -156,12 +156,12 @@ int cli_door_macro_record(const CliDoorMacroCfg *args)
 {
     if (s_macros.recording)
     {
-        mmgr_line_put(args->err_msg, "a macro records already");
+        mmgr_line_put(args->err_msg, "the window already records a macro");
         return 0;
     }
     if ((args->name == NULL) || (args->name[0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, "a name is needed");
+        mmgr_line_put(args->err_msg, "type a name");
         return 0;
     }
     DoorMacro macro;
@@ -379,7 +379,7 @@ int cli_door_macro_send(const CliDoorMacroCfg *args)
     }
     if (s_macros.recording && (s_macros.recorded == at))
     {
-        mmgr_line_put(args->err_msg, "the macro still records");
+        mmgr_line_put(args->err_msg, "the macro recording did not stop");
         return 0;
     }
     VerbaLinea sender = {s_macros.sender, sizeof(s_macros.sender), 0ULL};

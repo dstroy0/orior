@@ -311,7 +311,7 @@ static void serve_read(void *context)
         char name[CLI_NAME_MAX_LEN];
         if (!EMBED_CALL(cli_comms_key.name_get, CliCommsKeyCfg, .key = joined->key, .name_out = name))
         {
-            (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = joined, .why = "that key is no part's",
+            (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = joined, .why = "no part has that key",
                              .size = 21ULL);
         }
         else if (EMBED_CALL(serve_may_join, InterfaceServeCtx, .joined = joined, .key = joined->key, .name = name))

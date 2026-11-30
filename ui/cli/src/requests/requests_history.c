@@ -93,7 +93,7 @@ EMBED_INLINE int history_folder(const RequestsHistoryCtx *args)
     }
     if (!known || (mmgr_line_finish(&line) == 0ULL))
     {
-        mmgr_line_put(err_msg, "orior's own folder is not known");
+        mmgr_line_put(err_msg, "cannot find the orior folder");
         return 0;
     }
     return 1;

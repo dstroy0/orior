@@ -112,7 +112,7 @@ EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
     unsigned int count = args->count;
     if (count != 1u)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "run-file takes the one file to run");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "run-file needs one file to run");
         return CLI_WRONG;
     }
     static char s_root[CLI_PATH_MAX_LEN];
@@ -405,7 +405,7 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
                     .flagged = &json))
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "validate takes [--json] and the files to validate");
+                   .text = "validate needs [--json] and the files to validate");
         return CLI_WRONG;
     }
     int code = 0;
@@ -535,7 +535,7 @@ EMBED_INLINE int files_format(const CommandLineFilesCtx *args)
                     .flagged = &check))
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "format takes [--check] and the files to format");
+                   .text = "format needs [--check] and the files to format");
         return CLI_WRONG;
     }
     int code = 0;

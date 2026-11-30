@@ -275,7 +275,7 @@ int cli_qry_append(const CliQryPathCfg *args)
     if (!appended)
     {
         mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " is not a record the run takes, or larger than half its ring");
+        mmgr_line_put(args->err_msg, " is not a record type of the run, or is larger than half its ring");
     }
     return appended;
 }

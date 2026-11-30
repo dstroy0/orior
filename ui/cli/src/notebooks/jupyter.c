@@ -305,7 +305,7 @@ EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
     }
     if (kernel->words.count == 0u)
     {
-        mmgr_line_put(err_msg, "the kernel's spec names no program");
+        mmgr_line_put(err_msg, "the kernel spec has no program");
         return 0;
     }
     unsigned int count = 0u;

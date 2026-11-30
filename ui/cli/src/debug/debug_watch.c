@@ -169,7 +169,7 @@ EMBED_INLINE int watch_set(const DebugWatchCtx *args)
     if (!capacity)
     {
         EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
-        mmgr_line_put(err_msg, "the session watches as many bytes as it can already");
+        mmgr_line_put(err_msg, "the session already watches the maximum number of bytes");
         return 0;
     }
     const int set = EMBED_CALL(cli_debug_session_command_internal.request, CliDebugSessionCommandCtx,

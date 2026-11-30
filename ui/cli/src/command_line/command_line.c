@@ -266,12 +266,12 @@ EMBED_INLINE int values_know(const CommandLineCtx *args)
                                             .text_u32 = one->id));
     if (one->params == 0u)
     {
-        mmgr_line_put(args->err_msg, " takes no values");
+        mmgr_line_put(args->err_msg, " does not accept values");
         return 0;
     }
-    mmgr_line_put(args->err_msg, " takes no ");
+    mmgr_line_put(args->err_msg, " does not accept ");
     mmgr_line_put(args->err_msg, args->key);
-    mmgr_line_put(args->err_msg, "; it takes ");
+    mmgr_line_put(args->err_msg, "; it accepts ");
     for (unsigned int at = 0u; at < one->params; at += 1u)
     {
         mmgr_line_put(args->err_msg, (at > 0u) ? ", " : "");

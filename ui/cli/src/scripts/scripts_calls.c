@@ -147,7 +147,7 @@ static void calls_files_write(const ScriptsCallsCtx *args)
     char path[CLI_PATH_MAX_LEN];
     if (text == NULL)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the text to write is no string");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the text to write is not a string");
     }
     else if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .name = name, .path_out = path))
     {
@@ -226,7 +226,7 @@ static void calls_tree_relative(const ScriptsCallsCtx *args)
         EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
     if (path == NULL)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the path is no string");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the path is not a string");
         return;
     }
     if (!s_rooted)
@@ -264,7 +264,7 @@ static void calls_secrets_read(const ScriptsCallsCtx *args)
         EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
     if (key == NULL)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the key is no string");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the key is not a string");
         return;
     }
     char service[CLI_NAME_MAX_LEN * 2u];
@@ -295,12 +295,12 @@ static void calls_secrets_write(const ScriptsCallsCtx *args)
                                                     .json_read = args->json, .node = node, .length_pointer = NULL);
     if (key == NULL)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the key is no string");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the key is not a string");
         return;
     }
     if (!forgets && (secret == NULL))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the secret is no string or null");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the secret is not a string or null");
         return;
     }
     char service[CLI_NAME_MAX_LEN * 2u];
@@ -657,7 +657,7 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
         }
         if (answer == CLI_SCRIPTS_REFUSED)
         {
-            EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the reader refused this right");
+            EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the user refused this permission");
             return 1;
         }
         if ((answer == CLI_SCRIPTS_UNASKED) && args->may_wait &&
@@ -669,7 +669,7 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
         if (answer == CLI_SCRIPTS_UNASKED)
         {
             EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
-                       .why = "the reader did not answer for this right");
+                       .why = "the user did not answer for this permission");
             return 1;
         }
     }
@@ -697,7 +697,7 @@ EMBED_INLINE int calls_read_run(const ScriptsCallsCtx *args)
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_scripts_owner);
     if (root == CLI_JSON_NONE)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the call is no JSON");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the call is not JSON");
         return 1;
     }
     const int answered =

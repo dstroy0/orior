@@ -61,7 +61,7 @@ EMBED_INLINE int at_terminal_home(const AtTerminalCtx *args)
 {
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = args->home))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder");
         return 0;
     }
     return 1;
@@ -288,7 +288,7 @@ int cli_at_terminal_run(const CliAtTerminalCommandCfg *args)
                           .count = count, .what = "a branch", .err_msg = err_msg);
         if ((name != NULL) && (count < 2u))
         {
-            mmgr_line_put(err_msg, "branch-rename takes a branch and its new name");
+            mmgr_line_put(err_msg, "branch-rename needs a branch and its new name");
             return 0;
         }
         return (name != NULL) &&
@@ -357,7 +357,7 @@ int cli_at_terminal_run(const CliAtTerminalCommandCfg *args)
         if (count == 0u)
         {
             mmgr_line_put(err_msg, args->command);
-            mmgr_line_put(err_msg, " takes the tests or files of tests to run");
+            mmgr_line_put(err_msg, " needs the tests or the test files to run");
             return 0;
         }
         return EMBED_CALL(cli_at_terminal_root.tests, CliAtTerminalRootCfg, .root = root, .supplied = args->request,

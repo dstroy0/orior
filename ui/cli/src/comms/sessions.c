@@ -181,7 +181,7 @@ int cli_sessions_join_words(const CliSessionsCfg *args)
     }
     if (args->address == NULL)
     {
-        mmgr_line_put(args->err_msg, "a host's address is needed");
+        mmgr_line_put(args->err_msg, "type the address of a host");
         return 0;
     }
     if (EMBED_CALL(session_find, CliSessionsCfg, .address = args->address) < s_sessions.count)
@@ -249,7 +249,7 @@ int cli_sessions_join(const CliSessionsCfg *args)
 {
     if (args->address == NULL)
     {
-        mmgr_line_put(args->err_msg, "a host's address is needed");
+        mmgr_line_put(args->err_msg, "type the address of a host");
         return 0;
     }
     CliLinkAddress address;
@@ -267,14 +267,14 @@ int cli_sessions_join(const CliSessionsCfg *args)
         }
         else
         {
-            mmgr_line_put(args->err_msg, "a session takes no ");
+            mmgr_line_put(args->err_msg, "a session does not accept ");
             mmgr_line_put(args->err_msg, args->request[at]);
             return 0;
         }
     }
     if (git && (address.folder[0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, "the project goes to the address's folder, and the address names none");
+        mmgr_line_put(args->err_msg, "the address has no folder for the project");
         return 0;
     }
     if (git && (args->root == NULL))
@@ -341,7 +341,7 @@ int cli_sessions_leave(const CliSessionsCfg *args)
     }
     if (args->address == NULL)
     {
-        mmgr_line_put(args->err_msg, "a host's address is needed");
+        mmgr_line_put(args->err_msg, "type the address of a host");
         return 0;
     }
     const unsigned int found = EMBED_CALL(session_find, CliSessionsCfg, .address = args->address);

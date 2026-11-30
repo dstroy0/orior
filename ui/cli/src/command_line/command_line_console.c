@@ -519,7 +519,7 @@ int cli_console_setting(const CliCommandLineWordsCountCtx *args)
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "impero finds no folder of its own");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "impero cannot find its settings folder");
         return CLI_NO_CODE;
     }
     const char *const key = args->command;

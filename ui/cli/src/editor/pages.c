@@ -466,7 +466,7 @@ EMBED_INLINE int cli_file_lines(const PagesCtx *args)
     if (!EMBED_CALL(cli_index_adjacent, PagesCtx, .one = args->one, .from = from, .start = &start,
                     .first_line = &first_line))
     {
-        mmgr_line_put(args->err_msg, "the index has not read that far yet");
+        mmgr_line_put(args->err_msg, "the index did not read that far yet");
         return 0;
     }
     // The lines from the start stored in a cell of a window of the file from there to the byte they end by

@@ -133,7 +133,7 @@ int cli_home_ensure_menus(const CliPathErrMsgTypeCtx *args)
 {
     if (!cli_path_err_msg_type_internal.home_menus(args))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store menus in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store menus");
         return 0;
     }
     return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = CLI_MENUS,
@@ -150,7 +150,7 @@ int cli_home_ensure_user_css(const CliPathErrMsgTypeCtx *args)
 {
     if (!cli_path_err_msg_type_internal.home_user_css(args))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store a stylesheet in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store a stylesheet");
         return 0;
     }
     return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = CLI_USER_CSS,

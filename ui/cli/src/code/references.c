@@ -493,7 +493,7 @@ int cli_references_rename(const CliReferencesPlaceCfg *args)
     const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN});
     if (!EMBED_CALL(references_is_name, ReferencesCtx, .name = args->name, .name_length = name_length))
     {
-        mmgr_line_put(args->err_msg, "the new name is no name");
+        mmgr_line_put(args->err_msg, "the new name is not valid");
         return 0;
     }
     const int found = EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line,

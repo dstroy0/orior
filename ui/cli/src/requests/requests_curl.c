@@ -399,7 +399,7 @@ EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
         if (*at >= s_curl->words.count)
         {
             mmgr_line_put_n(args->err_msg, args->flag.at, args->flag.size);
-            mmgr_line_put(args->err_msg, " wants a value");
+            mmgr_line_put(args->err_msg, " needs a value");
             return 0;
         }
         value = (CurlText){s_curl->words.text + s_curl->words.word_text[*at].at, s_curl->words.word_text[*at].size};
@@ -408,7 +408,7 @@ EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
                                 .value = value.at, .value_size = value.size, .valued = takes_value);
     if (!fits)
     {
-        mmgr_line_put(args->err_msg, "the curl line is larger than impero supports");
+        mmgr_line_put(args->err_msg, "the curl command is larger than impero supports");
     }
     return fits;
 }
@@ -570,12 +570,12 @@ EMBED_INLINE int curl_read(const RequestsCurlCtx *args)
     }
     if (!mmgr_line_ok(&s_curl->created_line) || !mmgr_line_ok(&s_curl->body_line))
     {
-        mmgr_line_put(args->err_msg, "the curl line is larger than impero supports");
+        mmgr_line_put(args->err_msg, "the curl command is larger than impero supports");
         return 0;
     }
     if (s_curl->read.url.at == NULL)
     {
-        mmgr_line_put(args->err_msg, "the curl line names no address");
+        mmgr_line_put(args->err_msg, "the curl command has no URL");
         return 0;
     }
     return 1;
@@ -614,13 +614,13 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
                           .words = &s_curl->words, .err_msg = args->err_msg);
     if (cmd && !mmgr_line_ok(&uncareted))
     {
-        mmgr_line_put(args->err_msg, "the curl line is larger than impero supports");
+        mmgr_line_put(args->err_msg, "the curl command is larger than impero supports");
     }
     if (read && ((s_curl->words.count == 0u) ||
                  !EMBED_CALL(curl_is, RequestsCurlCtx, .text = s_curl->words.text + s_curl->words.word_text[0].at,
                              .size = s_curl->words.word_text[0].size, .word_text = "curl")))
     {
-        mmgr_line_put(args->err_msg, "the text is no curl line");
+        mmgr_line_put(args->err_msg, "the text is not a curl command");
         read = 0;
     }
     read = read && EMBED_CALL(curl_read, RequestsCurlCtx, .err_msg = args->err_msg);
@@ -631,7 +631,7 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
         read = mmgr_line_ok(&written);
         if (!read)
         {
-            mmgr_line_put(args->err_msg, "the curl line is larger than impero supports");
+            mmgr_line_put(args->err_msg, "the curl command is larger than impero supports");
         }
     }
     if (read)

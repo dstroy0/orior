@@ -442,7 +442,7 @@ int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
     }
     if (!sealed)
     {
-        mmgr_line_put(args->err_msg, "the server's RSA key is longer than impero takes");
+        mmgr_line_put(args->err_msg, "the RSA key of the server is too long");
     }
     return sealed;
 }

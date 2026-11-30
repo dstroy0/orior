@@ -252,7 +252,7 @@ EMBED_INLINE int cli_cargo_target(const ExecutablesCtx *args)
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, "cargo metadata names no target_directory");
+        mmgr_line_put(err_msg, "cargo metadata has no target_directory");
         return 0;
     }
     memor.cpy(&(MemoriaCfg){
@@ -363,7 +363,7 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
         (colon == NULL) || (colon < (args->id + 11)))
     {
         mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is no executable's job");
+        mmgr_line_put(args->err_msg, " is not an executable job");
         return 0;
     }
     char script[CLI_PATH_MAX_LEN];
@@ -392,7 +392,7 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
     if (type == CLI_TYPE_NONE)
     {
         mmgr_line_put(args->err_msg, script);
-        mmgr_line_put(args->err_msg, " is no build script");
+        mmgr_line_put(args->err_msg, " is not a build script");
         return 0;
     }
     char file[CLI_NAME_MAX_LEN];
@@ -511,7 +511,7 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
         if (!found)
         {
             mmgr_line_put(args->err_msg, script);
-            mmgr_line_put(args->err_msg, " is no PyInstaller spec");
+            mmgr_line_put(args->err_msg, " is not a PyInstaller spec");
             return 0;
         }
         const char *const parts[2] = {folder, under};

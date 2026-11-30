@@ -114,7 +114,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, "orior has no folder of its own for the host of the remote mode");
+        mmgr_line_put(args->err_msg, "cannot find the orior folder for the remote mode host");
         return 0;
     }
     VerbaLinea path = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
@@ -151,7 +151,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     mmgr_line_put(&path, ".sock");
     if (mmgr_line_finish(&path) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the path of the host's socket passes its bound");
+        mmgr_line_put(args->err_msg, "the socket path of the host is too long");
         return 0;
     }
     // the folder that only the reader can open, made where it is not there

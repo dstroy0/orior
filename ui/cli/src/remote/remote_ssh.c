@@ -1033,7 +1033,7 @@ static int ssh_known_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_m
     g_platform_guard->persistent_buf_release(text, g_cli_remote_owner);
     if (!matched)
     {
-        mmgr_line_put(err_msg, "known_hosts names no ssh-ed25519 key for ");
+        mmgr_line_put(err_msg, "known_hosts has no ssh-ed25519 key for ");
         mmgr_line_put(err_msg, name);
     }
     return matched;

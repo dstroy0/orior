@@ -449,7 +449,7 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "user_toolchains.json", .path = path))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store toolchains in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store toolchains");
         return 0;
     }
     char name[CLI_NAME_MAX_LEN];
@@ -560,7 +560,7 @@ EMBED_INLINE int cli_added_read(const ToolchainsAddedCtx *args)
     if (!EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "user_toolchains.json",
                     .path = args->read->path))
     {
-        mmgr_line_put(args->err_msg, "impero has no folder of its own to store toolchains in");
+        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store toolchains");
         return 0;
     }
     // the two lists made where the file has none, and a group put, take three nodes and their texts
@@ -697,7 +697,7 @@ int cli_toolchains_remove_group(const CliToolchainsErrMsgNameCfg *args)
                             .list = s_read.added_tools, .key = "group", .text = args->name)))
     {
         mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " contains toolchains: take them out first, or it is one of orior's own");
+        mmgr_line_put(args->err_msg, " contains toolchains: remove them first, or it is a built-in group");
         done = 0;
     }
     if (done && (EMBED_CALL(cli_alloc_out, ToolchainsAddedCtx, .json = &s_read.json, .list = s_read.groups, .key = NULL,
