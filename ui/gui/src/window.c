@@ -1188,7 +1188,8 @@ EMBED_INLINE void window_map_span(const GuiWindowCtx *args)
         cli_view_map_release(&(CliViewMapCfg){.key = NULL});
     }
     window->minimap.lines = placed;
-    window->pending = 1;
+    // the map's column alone draws again, as a change of the frame, and not a whole frame
+    EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.map);
 }
 
 static void window_autohide_layout_called(const GuiWindowAutohideCfg *args)
@@ -1955,12 +1956,26 @@ EMBED_INLINE unsigned int window_words_split(const GuiWindowCtx *args)
 // The box that asks for the words of the command `name`, opened where the command runs without the words it needs.
 // Its label names the words, and its empty field shows an example of them. Each comes from the command's row in the
 // catalog: its input and its hint, else its label and its pattern of words. Enter runs the command with the words
-// typed, a space between two of them. 1, as the command's run counts as done
+// typed, a space between two of them. 1, as the command's run counts as done.
+//
+// A run that no person chose, as a command through the door, opens no box. The command refuses with a notice of the
+// words it needs, and the call gives 0
 EMBED_INLINE int window_words_ask(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     CliItem item;
     const int named = cli_menus_named(&(CliMenusCfg){.name = args->name, .item = &item});
+    if (!window->words_asking)
+    {
+        char said[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea line = {said, sizeof(said), 0ULL};
+        mmgr_line_put(&line, args->name);
+        mmgr_line_put(&line, " needs its words: ");
+        mmgr_line_put(&line, (named && (item.input != NULL) && (item.input[0] != '\0')) ? item.input
+                                                                                         : (named ? item.args : ""));
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->name, .failed = 1});
+        return 0;
+    }
     VerbaLinea command = {window->words_command, sizeof(window->words_command), 0ULL};
     mmgr_line_put(&command, args->name);
     (void)mmgr_line_finish(&command);
@@ -7908,8 +7923,11 @@ EMBED_INLINE void window_menu_chosen(const GuiWindowCtx *args)
             (own_word != NULL) ? EMBED_CALL(window_words_split, GuiWindowCtx, .name = own_word, .value_out = copied,
                                             .words_out = words, .byte = '\t')
                                : 0u;
+        // a person chose the row, and a command that needs its words asks for them
+        args->window->words_asking = 1;
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = args->item->command,
                          .value = args->item->keys, .words = words, .count = count);
+        args->window->words_asking = 0;
     }
 }
 
@@ -7924,8 +7942,11 @@ EMBED_INLINE void window_quick_chosen(const GuiWindowCtx *args)
     }
     else if (choice->type == CLI_QUICK_CHOSE_COMMAND)
     {
+        // a person chose the command, and a command that needs its words asks for them
+        args->window->words_asking = 1;
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = choice->command,
                          .value = choice->keys);
+        args->window->words_asking = 0;
     }
 }
 
@@ -7986,8 +8007,10 @@ static void window_key_take(const GuiWindowCtx *args)
                 const char *words[GUI_WINDOW_WORDS];
                 const unsigned int count = EMBED_CALL(window_words_split, GuiWindowCtx, .name = typed,
                                                       .value_out = copied, .words_out = words, .byte = ' ');
+                window->words_asking = 1;
                 (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command, .value = keys,
                                  .words = words, .count = count);
+                window->words_asking = 0;
             }
         }
         window->pending = 1;
@@ -8465,7 +8488,11 @@ static void window_step_called(const GuiWindowCfg *args)
         EMBED_CALL(cli_pid_internal.process_memory, CliPidCtx, .pid = cli_process_own(), .memory = &measured)
             ? measured.working
             : 0ULL;
-    window->pending = ((window->memory_bytes / GUI_MEMORY_TENTH) != (was / GUI_MEMORY_TENTH)) || window->pending;
+    // a readout that changes draws the status bar alone, as a change of the frame, and not a whole frame
+    if ((window->memory_bytes / GUI_MEMORY_TENTH) != (was / GUI_MEMORY_TENTH))
+    {
+        EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.status);
+    }
     // The pages of the cellblock no cell holds go back to the system, and the working set then reads the live cells.
     // The release runs on a tick that runs for another reason, at most once in GUI_MEMORY_MS. It closes the cellblock
     // and walks every free page. Thus it runs only where the working set grew by GUI_MEMORY_GROWN after the last

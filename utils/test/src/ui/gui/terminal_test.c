@@ -62,7 +62,7 @@ int main(int word_count, char **words)
                          .size = sizeof(s_line) - 1u, .shape = &shape),
               "the line is stored");
     cli_check(EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = s_key,
-                         .grammar = grammar, .named = 0),
+                         .grammar = grammar),
               "and colored by the xterm grammar");
     cli_document_walk();
     cli_check(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = ""), "a view opens on it");

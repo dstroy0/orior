@@ -316,13 +316,23 @@ int main(int word_count, char **words)
               "the commit opened by its id has its menu close its files");
     cli_check(!EMBED_CALL(cli_git_log.toggle_id, CliGitLogCfg, .name = "0000000", .root = s_root),
               "an id the graph has not opens nothing");
+    // the file's menu ends with Copy Path; with the catalog read, Compare with Current and Show Changes and a line come
+    // before it
     cli_check(EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 2u, .root = s_root) &&
-                  (cli_menus_own_count() == 1u) && own_row(0u, &own_first, own_first_text) &&
+                  ((cli_menus_own_count() == 1u) || (cli_menus_own_count() == 4u)) &&
+                  own_row(cli_menus_own_count() - 1u, &own_first, own_first_text) &&
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = own_first.command, .cap = CLI_POOL_BYTES, .other = "file-copy-path", .other_cap = 15u}) &&
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = own_first.args, .cap = CLI_POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
               "a file's menu copies its path");
+    cli_check((cli_menus_own_count() == 1u) ||
+                  (own_row(0u, &own_first, own_first_text) &&
+                   cellul.eq(&(CatenaFinitaCfg){.src = own_first.command,
+                                                .cap = CLI_POOL_BYTES,
+                                                .other = "commit-compare",
+                                                .other_cap = 15u})),
+              "a file's menu compares the file in its commit with the file as it is");
     cli_check(!EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 0u, .root = s_root),
               "the branch's row has no menu");
     char message_text[1024];

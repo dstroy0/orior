@@ -1049,9 +1049,14 @@ int cli_git_log_menu(const CliGitLogCfg *args)
         mmgr_line_put(&commit_file, row.path);
         if ((mmgr_line_finish(&file_commit) != 0ULL) && (mmgr_line_finish(&commit_file) != 0ULL))
         {
-            (void)cli_menus_own_named(&(CliMenusCfg){.command = "commit-compare", .item_args = file_commit_words});
-            (void)cli_menus_own_named(&(CliMenusCfg){.command = "commit-file-changes", .item_args = commit_file_words});
-            cli_menus_own_line();
+            const int compared =
+                cli_menus_own_named(&(CliMenusCfg){.command = "commit-compare", .item_args = file_commit_words});
+            const int changed =
+                cli_menus_own_named(&(CliMenusCfg){.command = "commit-file-changes", .item_args = commit_file_words});
+            if (compared || changed)
+            {
+                cli_menus_own_line();
+            }
         }
         cli_menus_own_row(
             &(CliMenusCfg){.item = &(CliItem){"Copy Path", "file-copy-path", "", row.path, "", "", 0, 0, 0, 0, 0u}});
