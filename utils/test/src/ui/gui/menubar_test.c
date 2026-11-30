@@ -51,7 +51,7 @@ static unsigned int row_at(const GuiMenubar *menubar, int x, int y)
     return (hit == CLI_HIT_MENU_ROW) ? index : MENUBAR_TEST_ROWS + 1u;
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

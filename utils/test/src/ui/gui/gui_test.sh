@@ -25,14 +25,23 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid) ;;
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY=""; LIBRARIES=(-lpthread -lm) ;;
-    # the body of Linux speaks the X protocol through its own client, x11_wire.c, and links no library of X
+    # The body of Linux speaks the X protocol through its own client, x11_wire.c, and links no library of X. A check of
+    # Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its entry, and the check
+    # defines program_main
     *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"
-       BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"; LIBRARIES=(-lpthread -ldl -lm -lrt) ;;
+       BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"; LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
     HOST="$(uname -m)-alpine-linux-musl"
-    LIBRARIES=(-static -lpthread -lm)
 fi
+# The words that a program with no C library compiles with, as words_of and atomic_words_of in ui/cli/build.sh give
+# them. No math call sets errno, and the atomics of AArch64 are inline
+LIBRARY_WORDS=()
+case "$HOST" in
+    aarch64*linux*) LIBRARY_WORDS=(-fno-math-errno -mno-outline-atomics) ;;
+    *linux*) LIBRARY_WORDS=(-fno-math-errno) ;;
+    *) ;;
+esac
 
 # MMgr's two include roots, embedded_types' headers, and the capabilities that ui/cli/build.sh gives MMgr. A check
 # that includes a CLI header then sees the module layouts that the library has
@@ -96,7 +105,7 @@ optimized_of() {
     esac
 }
 COMPILE_WORDS=("--target=$HOST" -std=c11 -g "${LTO_WORDS[@]}" "${SANITIZE_WORDS[@]}" "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}"
-    -Dcli_clock_milliseconds=test_clock_milliseconds)
+    ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} -Dcli_clock_milliseconds=test_clock_milliseconds)
 
 # The jobs that run at once: a compile for each processor, and fewer links, as each link optimizes the whole program on
 # all processors itself

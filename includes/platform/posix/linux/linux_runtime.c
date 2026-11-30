@@ -2,93 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_runtime.c: what a static program of Linux takes from the kernel and from the compiler, with no C library. It
 // holds the entry of the image, which reads the words, the environment and the vector of the kernel from the stack.
-// It lays the thread storage of each thread from the template of the image. Last are the four calls of memory that
-// the compiler emits
+// It lays the thread storage of each thread from the template of the image. The four calls of memory that the compiler
+// emits are MMgr's (config/mmgr_string_shim.c), which fill and copy a word at a time
 #if defined(__linux__)
 
 #include "linux_runtime.h"
+#include "embed_atomic.h"
 #include "linux_kernel.h"
-
-// the four calls of memory, which the compiler emits for copies and fills of structures. No loop of the compiler in
-// them becomes a call of itself
-__attribute__((no_builtin)) void *memset(void *destination, int value, size_t count)
-{
-    // Explicit casts write the destination as bytes, and take the low byte of the value, as memset takes it
-    unsigned char *const to = (unsigned char *)destination;
-    const unsigned char byte = (unsigned char)value;
-#if defined(__x86_64__)
-    unsigned char *at = to;
-    size_t left = count;
-    __asm__ volatile("rep stosb" : "+D"(at), "+c"(left) : "a"(byte) : "memory");
-#else
-    // each byte is a step of the fill
-    for (size_t at = 0u; at < count; at += 1u)
-    {
-        to[at] = byte;
-    }
-#endif
-    return destination;
-}
-
-__attribute__((no_builtin)) void *memcpy(void *destination, const void *source, size_t count)
-{
-    // Explicit casts read and write the two regions as bytes
-    unsigned char *const to = (unsigned char *)destination;
-    const unsigned char *const from = (const unsigned char *)source;
-#if defined(__x86_64__)
-    unsigned char *at = to;
-    const unsigned char *read = from;
-    size_t left = count;
-    __asm__ volatile("rep movsb" : "+D"(at), "+S"(read), "+c"(left) : : "memory");
-#else
-    // each byte is a step of the copy
-    for (size_t at = 0u; at < count; at += 1u)
-    {
-        to[at] = from[at];
-    }
-#endif
-    return destination;
-}
-
-__attribute__((no_builtin)) void *memmove(void *destination, const void *source, size_t count)
-{
-    // Explicit casts read and write the two regions as bytes
-    unsigned char *const to = (unsigned char *)destination;
-    const unsigned char *const from = (const unsigned char *)source;
-    if ((to <= from) || (to >= (from + count)))
-    {
-        // a destination below the source, or past its end, takes the copy upward
-        return memcpy(destination, source, count);
-    }
-    // A destination inside the source takes the copy downward, in pieces of the gap of the two, from the last piece.
-    // A piece and its destination do not overlap, and each piece goes before the copy of the piece below it overwrites
-    // it
-    const size_t gap = (size_t)(to - from);
-    size_t left = count;
-    while (left > 0u)
-    {
-        const size_t piece = (left < gap) ? left : gap;
-        left -= piece;
-        (void)memcpy(to + left, from + left, piece);
-    }
-    return destination;
-}
-
-__attribute__((no_builtin)) int memcmp(const void *left, const void *right, size_t count)
-{
-    // Explicit casts read the two regions as bytes. Each byte is a step of the compare, which ends at the first
-    // difference
-    const unsigned char *const one = (const unsigned char *)left;
-    const unsigned char *const two = (const unsigned char *)right;
-    for (size_t at = 0u; at < count; at += 1u)
-    {
-        if (one[at] != two[at])
-        {
-            return (one[at] < two[at]) ? -1 : 1;
-        }
-    }
-    return 0;
-}
+#include "memoria_operor/memoria_operor.h"
 
 // the state that the entry reads from the stack, for the platform
 LinuxStart g_linux_start;
@@ -167,9 +88,11 @@ void *linux_storage_laid(void *area)
 #endif
     if (g_linux_start.template_file > 0u)
     {
-        (void)memcpy(data, g_linux_start.template_bytes, g_linux_start.template_file);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = data, .src = g_linux_start.template_bytes,
+                   .bytes = g_linux_start.template_file);
     }
-    (void)memset(data + g_linux_start.template_file, 0, g_linux_start.template_memory - g_linux_start.template_file);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = data + g_linux_start.template_file, .val = 0u,
+               .bytes = g_linux_start.template_memory - g_linux_start.template_file);
     return block;
 }
 
@@ -203,6 +126,41 @@ unsigned long __getauxval(unsigned long kind)
     return 0UL;
 }
 #endif
+
+// The bounds of the constructors and the destructors of the image, which the linker gives a static image. An image
+// with none of them has no array, and the weak bounds then read as one address. The code of the tree has no
+// constructor. An object built for coverage has one, which gives the runtime of its counters the call that writes them
+// (linux_gcov.c)
+typedef void (*LinuxImageCall)(int count, char **words, char **environment);
+extern const LinuxImageCall __init_array_start[] __attribute__((weak, visibility("hidden")));
+extern const LinuxImageCall __init_array_end[] __attribute__((weak, visibility("hidden")));
+extern const LinuxImageCall __fini_array_start[] __attribute__((weak, visibility("hidden")));
+extern const LinuxImageCall __fini_array_end[] __attribute__((weak, visibility("hidden")));
+
+// 1 once a thread began the destructors, which run once
+static embed_atomic_u32 s_destructors_begun = EMBED_ATOMIC_INIT(0u);
+
+// The constructors of the image, the first first. The System V ABI of ELF gives each the words and the environment,
+// and a constructor that takes no arguments leaves them in their registers
+static void linux_constructors_ran(void)
+{
+    for (const LinuxImageCall *call = __init_array_start; call < __init_array_end; call += 1)
+    {
+        (*call)(g_linux_start.count, g_linux_start.words, g_linux_start.environment);
+    }
+}
+
+void linux_destructors_ran(void)
+{
+    if (EMBED_ATOMIC_EXCHANGE_32(&s_destructors_begun, 1u) != 0u)
+    {
+        return;
+    }
+    for (const LinuxImageCall *call = __fini_array_end; call > __fini_array_start; call -= 1)
+    {
+        call[-1](g_linux_start.count, g_linux_start.words, g_linux_start.environment);
+    }
+}
 
 __attribute__((noreturn, used)) void linux_started(long *stack)
 {
@@ -256,7 +214,10 @@ __attribute__((noreturn, used)) void linux_started(long *stack)
     }
     // Explicit cast takes the answer of the map as the address of the pages
     linux_thread_pointer_set(linux_storage_laid((void *)area));
+    // the constructors run on the first thread with its storage laid, before the process stage
+    linux_constructors_ran();
     const int code = linux_program_run(g_linux_start.count, g_linux_start.words);
+    linux_destructors_ran();
     (void)linux_call1(LINUX_CALL_EXIT_GROUP, (long)code);
     for (;;)
     {

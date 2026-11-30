@@ -17,13 +17,11 @@ typedef struct CliRunResultPieceStruct
     char *bytes;
 } CliRunResultPiece;
 
-// A work state that a run takes: the count of its reader's, writer's and watcher's ends, and the process. Also the
-// threads that read its errors, write its input and watch its time, and the input. Then the milliseconds that it can
-// run, whether its output ended, and what it gave
+// A work state that a run takes: the process, and the jobs that read its errors, write its input and watch its time.
+// The run waits on their tickets. Also the input. Then the milliseconds that it can run, 1 in `finished` once its
+// output ended, which the watcher reads, and what it gave
 typedef struct
 {
-    CliWake wake;
-    unsigned int ended;
     PlatformProgram spawned;
     CliThread reader;
     CliThread writer;
@@ -31,7 +29,7 @@ typedef struct
     const char *input;
     unsigned long long length;
     unsigned long long limit;
-    int finished;
+    embed_atomic_u32 finished;
     CliRunResult run_result;
 } CliRunResultWorkState;
 
@@ -49,8 +47,6 @@ CliRunResult *cli_run_result_alloc(void)
     {
         return &s_refused;
     }
-    const CliWake wake = CLI_WAKE_INIT;
-    work_state->wake = wake;
     work_state->run_result = (CliRunResult){s_nothing, 0ULL, s_nothing, 0ULL, 1, -1LL, 0};
     return &work_state->run_result;
 }
@@ -173,7 +169,7 @@ static void cli_pipe_read(const RanCtx *args)
     *size = (joined != NULL) ? at : 0ULL;
 }
 
-// what the program reports went wrong read until it ends, its end reported
+// what the program reports went wrong read until it ends
 static void cli_errors_read(void *context)
 {
     CliRunResultWorkState *const work_state = (CliRunResultWorkState *)context;
@@ -182,23 +178,19 @@ static void cli_errors_read(void *context)
     EMBED_CALL(cli_pipe_read, RanCtx, .pipe = work_state->spawned.err, .text = &run_result->err,
                .size = &run_result->err_size, .whole = &whole);
     run_result->whole = run_result->whole && whole;
-    work_state->ended += 1u;
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &work_state->wake);
 }
 
-// the run's input written whole and its pipe closed, which the program reads as its input's end, the end reported
+// the run's input written whole and its pipe closed, which the program reads as its input's end
 static void cli_input_write(void *context)
 {
     CliRunResultWorkState *const work_state = (CliRunResultWorkState *)context;
     EMBED_CALL(cli_pipe_handle_internal.spawn_write, CliPipeHandleCtx, .pipe_handle = work_state->spawned.in,
                .bytes = work_state->input, .size = work_state->length);
     EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &work_state->spawned);
-    work_state->ended += 1u;
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &work_state->wake);
 }
 
 // the run's time watched until its output ends. Where it runs past its limit first, the code ends the run with every
-// process under it, and reports the end
+// process under it
 static void cli_on_watch(void *context)
 {
     CliRunResultWorkState *const work_state = (CliRunResultWorkState *)context;
@@ -206,8 +198,8 @@ static void cli_on_watch(void *context)
     int going = 1;
     while (going)
     {
-        const int finished = work_state->finished;
-        if (finished)
+        const embed_u32 finished = EMBED_ATOMIC_LOAD(&work_state->finished);
+        if (finished != 0u)
         {
             going = 0;
             continue;
@@ -221,8 +213,6 @@ static void cli_on_watch(void *context)
         }
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
     }
-    work_state->ended += 1u;
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &work_state->wake);
 }
 
 int cli_on_run(const CliWordsCtx *args)
@@ -276,24 +266,22 @@ int cli_run_result_within(const CliWordsCtx *args)
     {
         return 0;
     }
-    work_state->ended = 0u;
     work_state->input = input;
     work_state->length = length;
     work_state->reader = (CliThread){cli_errors_read, work_state};
     work_state->writer = (CliThread){cli_input_write, work_state};
     work_state->limit = args->milliseconds_u64;
-    work_state->finished = 0;
+    EMBED_ATOMIC_STORE(&work_state->finished, 0u);
     work_state->watcher = (CliThread){cli_on_watch, work_state};
-    // the reader and the writer each report their end, on a thread of their own or here, where none starts. A watcher
-    // that cannot start leaves the run to take its time
-    const unsigned int watching =
-        ((args->milliseconds_u64 != 0ULL) &&
-         EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &work_state->watcher))
-            ? 1u
-            : 0u;
-    const unsigned int ending = ((input != NULL) ? 2u : 1u) + watching;
-    const int read_state = EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &work_state->reader);
-    if ((input != NULL) && !EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &work_state->writer))
+    // The reader, the writer and the watcher run as jobs of their own, the reader and the writer here where no thread
+    // starts. A watcher that cannot start leaves the run to take its time. The run waits on their tickets before it
+    // gives the work state back
+    const int watching = (args->milliseconds_u64 != 0ULL) &&
+                         EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &work_state->watcher);
+    const int read_state = EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &work_state->reader);
+    const int write_state =
+        (input != NULL) && EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &work_state->writer);
+    if ((input != NULL) && !write_state)
     {
         cli_input_write(work_state);
     }
@@ -306,12 +294,18 @@ int cli_run_result_within(const CliWordsCtx *args)
     {
         cli_errors_read(work_state);
     }
-    work_state->finished = 1;
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &work_state->wake);
-    while (work_state->ended < ending)
+    EMBED_ATOMIC_STORE(&work_state->finished, 1u);
+    if (read_state)
     {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &work_state->wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &work_state->wake);
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &work_state->reader);
+    }
+    if (write_state)
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &work_state->writer);
+    }
+    if (watching)
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &work_state->watcher);
     }
     args->run_result->out = out;
     args->run_result->out_size = out_size;

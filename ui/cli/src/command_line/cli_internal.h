@@ -350,6 +350,17 @@ EMBED_INLINE int cli_ticket_pushed(const EmbedTicketRing *ring, embed_u32 next, 
            ((current & EMBED_TICKET_PUSHED_BIT) != 0u) && ((current & EMBED_TICKET_POPPED_BIT) == 0u);
 }
 
+// Whether the job of the ticket `ticket` ended: its place released, or given to a later ticket after its release. The
+// place lies in the ring's own memory. Thus a waiter that reads it reads nothing of the job
+EMBED_INLINE int cli_ticket_done(const EmbedTicketRing *ring, embed_u32 ticket)
+{
+    const embed_u64 current =
+        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
+                   .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_u64)ticket)->stamp);
+    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) != ticket) ||
+           ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
+}
+
 // Whether the slot of the ticket `next` is ready for its grant. That is a zero word on the first lap of the ring, else
 // the released word of the ticket one lap before. A producer that grants only then keeps every live ticket within one
 // lap of the ring. The proofs of the ring need that, and the pop of the consumer in ticket order relies on it
@@ -628,13 +639,15 @@ void cli_path_join(const CliPathCountSizeCtx *args);
 
 // What a thread runs: the function and its context, kept by its starter for as long as the thread lives. Then the
 // priority that it runs at, one of PLATFORM_PRIORITY_WORK and the rest, work where the starter sets none. `started` is
-// the record that the platform starts the thread on (platform_internal.h)
+// the record that the platform starts the thread on (platform_internal.h). `ticket` is the ticket of a bounded job on
+// the jobs' ring of threads.c, which its wait reads
 typedef struct
 {
     void (*run)(void *context);
     void *context;
     unsigned int priority;
     PlatformThread started;
+    embed_u32 ticket;
 } CliThread;
 
 // each thread that waits on the wake, woken. An untimed wait has no form that reads the generation itself. That read
@@ -679,6 +692,14 @@ int cli_folder_watch_start(const CliFolderWatchCtx *args);
 void cli_folder_watch_stop(void);
 // a thread started on `thread`, let go to end on its own. The return is 1, or 0 where it could not start
 int cli_thread_start(const CliThreadCtx *args);
+// A bounded job started on a thread of its own, under a ticket of the jobs' ring of threads.c, which goes into
+// `thread`. The thread releases the ticket's place as its last act on the job. The caller keeps `thread` and the job's
+// state until cli_thread_job_waited returns. The return is 1, or 0 where the thread could not start. Then the start
+// releases the ticket, and the caller runs the job itself
+int cli_thread_job_start(const CliThreadCtx *args);
+// The wait for the job of `thread` to end. It reads the place of the job's ticket in the ring's own memory. Thus the
+// caller can give back the job's state once it returns
+void cli_thread_job_waited(const CliThreadCtx *args);
 // the thread that calls, put at `priority`, one of PLATFORM_PRIORITY_WORK and the rest (threads.c, through the
 // platform). The id of a thread, the yield and the count of processors come from the platform (platform_internal.h,
 // platform.h)
@@ -1875,10 +1896,14 @@ EMBED_TABLE_STORAGE CliRootContextNs cli_root_context_internal EMBED_UNUSED = {
 typedef struct
 {
     int (*thread_start)(const CliThreadCtx *args);
+    int (*job_start)(const CliThreadCtx *args);
+    void (*job_waited)(const CliThreadCtx *args);
 } CliThreadNs;
-EMBED_TABLE_LAYOUT(CliThreadNs, thread_start);
+EMBED_TABLE_LAYOUT(CliThreadNs, thread_start, job_start, job_waited);
 EMBED_TABLE_STORAGE CliThreadNs cli_thread_internal EMBED_UNUSED = {
     .thread_start = cli_thread_start,
+    .job_start = cli_thread_job_start,
+    .job_waited = cli_thread_job_waited,
 };
 
 typedef struct

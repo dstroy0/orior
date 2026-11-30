@@ -230,6 +230,9 @@ void cli_unity_output_char(int character)
     }
 }
 
+// The jump of Unity with no C library, on Linux alone (cli_unity_jump.h). Windows and macOS keep their C library's
+// setjmp, and their objects are not ELF
+#if defined(__linux__)
 // the frame of the test that runs, which Unity's TEST_PROTECT saves and its TEST_ABORT restores (cli_unity_jump.h)
 unsigned long long cli_unity_jump_frame[CLI_UNITY_FRAME_WORDS];
 
@@ -309,4 +312,5 @@ __asm__(".text\n"
         "    mov 48(%rdi), %rsp\n"
         "    jmp *56(%rdi)\n"
         ".size cli_unity_longjmp, . - cli_unity_longjmp\n");
+#endif
 #endif

@@ -14,7 +14,7 @@ static int adjacent(int one, int other)
     return (apart < (GUI_FIXED_ONE / 50)) && (apart > -(GUI_FIXED_ONE / 50));
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

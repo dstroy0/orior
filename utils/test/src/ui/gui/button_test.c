@@ -25,7 +25,7 @@ static unsigned int frame_at(const GuiButtons *buttons, unsigned int tool, unsig
     return EMBED_CALL(gui_bead.frame, GuiBeadCfg, .press = press - GUI_FIXED_ONE, .one = GUI_FIXED_ONE);
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

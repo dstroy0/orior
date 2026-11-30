@@ -1573,7 +1573,7 @@ utils/test/src/ui/gui/dialog_test.c	2
 utils/test/src/ui/gui/diffview_test.c	9
 utils/test/src/ui/gui/docks_test.c	2
 utils/test/src/ui/gui/foot_test.c	4
-utils/test/src/ui/gui/frame_test.c	7
+utils/test/src/ui/gui/frame_test.c	6
 utils/test/src/ui/gui/framebuffer_test.c	5
 utils/test/src/ui/gui/git_test.c	3
 utils/test/src/ui/gui/glass_test.c	5

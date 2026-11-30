@@ -22,7 +22,7 @@ static void transferred_moved(const GuiInputHandlerCfg *args)
     s_moved = args->input;
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

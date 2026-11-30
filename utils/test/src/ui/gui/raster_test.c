@@ -138,7 +138,7 @@ static void row_positioned(GuiRaster *raster, const unsigned char *cover, unsign
                .cover = s_out, .count = count, .color = color);
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

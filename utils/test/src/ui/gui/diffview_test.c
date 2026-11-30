@@ -101,7 +101,7 @@ static void drawn(GuiRaster *raster, const GuiWork *work, const GuiFrame *frame,
                .icons = icons, .palette = palette);
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

@@ -2,17 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tls_libssl.c: TLS through the system's libssl on Linux and the other Unix systems, its calls found in the library as
 // it runs, so nothing of it is linked
-#if !defined(_WIN32) && !defined(__APPLE__)
-// dlopen and inet_pton are POSIX, outside strict C11
-#define _POSIX_C_SOURCE 200809L
-#define _DARWIN_C_SOURCE
-#endif
 #include "../../../../ui/cli/src/comms/tls.h"
 
 #if !defined(_WIN32) && !defined(__APPLE__)
-#include <arpa/inet.h>
-#include <dlfcn.h>
-#include <errno.h>
+#include "../posix_kernel.h"
 
 #if (!defined(_WIN32) && !defined(__APPLE__))
 struct CliTls
@@ -94,7 +87,9 @@ EMBED_INLINE int cli_retry(const TlsLibsslCtx *args)
         *result = 0LL;
         return 0;
     }
-    if ((code == CLI_SSL_SYSCALL) && ((errno == EAGAIN) || (errno == EWOULDBLOCK)))
+    // the kernel layer keeps the number of the last error of the thread, as errno holds it with a C library
+    const int error = kernel_error_last();
+    if ((code == CLI_SSL_SYSCALL) && ((error == KERNEL_EAGAIN) || (error == KERNEL_EWOULDBLOCK)))
     {
         *result = CLI_SOCKET_WAITED;
         return 0;

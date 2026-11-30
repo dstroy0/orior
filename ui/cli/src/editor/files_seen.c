@@ -423,10 +423,18 @@ int cli_files_types_each(const CliFilesRootPathsCfg *args)
                       .view_each = args->each, .context = args->context);
 }
 
-// the tree listed behind the window, as a tree opens, for the first list or search
+// The tree listed behind the window, as a tree opens, for the first list or search. No caller waits for the thread, and
+// so it holds a pass of the pool while it lists. Where the pool closed first, the process ends and the thread lists
+// nothing
 static void seen_warm(void *context)
 {
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = (const char *)context);
+    platform_pool_pass_left(&pass);
 }
 
 void cli_files_warm(const CliFilesRootPathsCfg *args)

@@ -8,7 +8,7 @@
 #include "../../../../../includes/window/palette.h"
 #include "../cli/cli_check.h"
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

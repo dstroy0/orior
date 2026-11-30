@@ -68,7 +68,7 @@ static int crumb_is(unsigned int at, unsigned int type, const char *text)
            (memor.cmp(&(MemoriaCfg){.src = row.text, .other = text, .bytes = row.length}) == 0);
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

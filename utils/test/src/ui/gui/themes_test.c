@@ -29,7 +29,7 @@ static const char s_list[] =
     "{\"name\":\"Noon\",\"base\":\"light\",\"colors\":{}},"
     "{\"name\":\"Day\",\"base\":\"dark\",\"colors\":{\"accent\":\"#445566\"}}]";
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

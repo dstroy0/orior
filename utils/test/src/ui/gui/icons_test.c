@@ -14,7 +14,7 @@ static unsigned int at(const GuiMask *mask, unsigned int x, unsigned int y)
     return (mask != NULL) ? mask->cover[(y * mask->width) + x] : 0u;
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

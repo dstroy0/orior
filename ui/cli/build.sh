@@ -153,7 +153,7 @@ done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/
 while IFS= read -r source; do
     SOURCES+=("$source")
 done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
-              -not -name '*_tessera_run.c' -not -name '*_window.c' -not -name 'x11_*.c' | sort)
+              -not -name '*_tessera_run.c' -not -name '*_window.c' -not -name 'x11_*.c' -not -name '*_gcov.c' | sort)
 SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
           "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c"
           "$TOP/includes/platform/platform_process.c")
@@ -199,20 +199,23 @@ atomic_words_of() {
     esac
 }
 
-# the libraries that a target's program links, into LIBRARIES, and the end of its program's name, into SUFFIX. Also the
-# words that compile for the target, into WORDS
+# The libraries that a target's program links, into LIBRARIES, and the end of its program's name, into SUFFIX. Also
+# the words that compile for the target, into WORDS. LIBRARY_WORDS holds the words that the libraries ask for
 words_of() {
     local target="$1"
+    LIBRARY_WORDS=()
     case "$target" in
         *windows*) SUFFIX=".exe"; LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid) ;;
         *darwin*) SUFFIX=""; LIBRARIES=(-lpthread -lm) ;;
-        # a program of Linux is static with no C library: linux_runtime.c gives its entry and its thread storage
-        *) SUFFIX=""; LIBRARIES=(-nostdlib -static) ;;
+        # A program of Linux is static with no C library: linux_runtime.c gives its entry and its thread storage. No
+        # math call sets errno. Thus a square root is the instruction of the processor at each level of optimization
+        *) SUFFIX=""; LIBRARIES=(-nostdlib -static); LIBRARY_WORDS=(-fno-math-errno) ;;
     esac
     vector_words_of "$target"
     atomic_words_of "$target"
     WORDS=("$CC" "--target=$target" -std=c11 "$OPTIMIZE_WORD" -g -c "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" ${VECTOR_WORDS[@]+"${VECTOR_WORDS[@]}"} "${LTO_WORDS[@]}"
-           ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"} ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"})
+           ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"} ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"}
+           ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"})
 }
 
 # MMgr, built for `target` by the CMake of orior, src/cu, into build/orior_cmake/<target>, as orior builds it, with no
@@ -230,6 +233,13 @@ mmgr_built() {
     # compiler's path in the system's form, which cygpath -m writes the shell's path in
     local cached
     cached="$(sed -n 's/^CMAKE_C_COMPILER:[A-Z]*=//p' "$into/CMakeCache.txt" 2>/dev/null)"
+    # A program of Linux takes the four calls of memory that the compiler emits from MMgr's string shim, since it links
+    # no C library. Another system keeps its C library's
+    local targets=(orior_mmgr)
+    case "$target" in
+        *linux*) targets+=(mmgr_string_shim_host) ;;
+        *) ;;
+    esac
     local found
     found="$(command -v "$CC" 2>/dev/null)"
     local system_form
@@ -241,7 +251,7 @@ mmgr_built() {
     { cmake -S "$TOP/src/cu" -B "$into" -G Ninja -DCMAKE_C_COMPILER="$CC" -DCMAKE_C_COMPILER_TARGET="$target" \
         -DCMAKE_BUILD_TYPE=Release -DORIOR_SKIP_CUDA=ON -DORIOR_MMGR_ONLY=ON -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
         -DCMAKE_C_FLAGS="$MMGR_HIGH_WATER $MMGR_OWNERS_WORD ${VECTOR_WORDS[*]:-} ${ATOMIC_WORDS[*]:-} ${LTO_WORDS[*]:-} ${SANITIZE_WORDS[*]:-}" \
-        && cmake --build "$into" --target orior_mmgr; } > "$into.log" 2>&1 || {
+        && cmake --build "$into" --target "${targets[@]}"; } > "$into.log" 2>&1 || {
         echo "  build failed: MMgr did not build for $target"
         tail -20 "$into.log"
         exit 1
@@ -317,6 +327,27 @@ compiled() {
     printf '%s\n' "$words_now" > "$stamp"
 }
 
+# The runtime of gcov's counters for a coverage build of Linux, into GCOV_OBJECTS, and none for another build. Clang's
+# own runtime needs the C library (linux_gcov.c). The runtime compiles with no counters of its own, as compiler-rt's
+# does
+GCOV_OBJECTS=()
+gcov_built() {
+    local target="$1"
+    GCOV_OBJECTS=()
+    if [[ -z "${ORIOR_COVERAGE:-}" ]]; then
+        return
+    fi
+    case "$target" in
+        *linux*) ;;
+        *) return ;;
+    esac
+    local counted=("${COVERAGE_WORDS[@]}")
+    COVERAGE_WORDS=()
+    compiled "$target" "$TOP/build/cli/$target$BUILD_SUFFIX/gcov_objects" "$TOP/includes/platform/posix/linux/linux_gcov.c"
+    COVERAGE_WORDS=("${counted[@]}")
+    GCOV_OBJECTS=("${OBJECTS[@]}")
+}
+
 # the objects after `listed`, each as a path from the tree's top, one to a line, into the file `listed`. A program run
 # from the top takes it as @listed, which keeps every command line inside what Windows takes
 listed_into() {
@@ -364,6 +395,8 @@ BUNDLE="$TOP/build/cli/$HOST$BUILD_SUFFIX/bundle"
 compiled "$HOST" "$TOP/build/cli/$HOST$BUILD_SUFFIX/objects" "${SOURCES[@]}"
 mmgr_built "$HOST"
 HOST_OBJECTS=("${OBJECTS[@]}" "${MMGR_OBJECTS[@]}")
+gcov_built "$HOST"
+HOST_OBJECTS+=(${GCOV_OBJECTS[@]+"${GCOV_OBJECTS[@]}"})
 words_of "$HOST"
 mkdir -p "$BUNDLE"
 archived "$BUNDLE/library.a" "${HOST_OBJECTS[@]}" || { echo "  build failed: the library was not archived"; exit 1; }
@@ -380,6 +413,8 @@ else
     compiled "$TARGET" "$OUT/objects" "${SOURCES[@]}"
     mmgr_built "$TARGET"
     TARGET_OBJECTS=("${OBJECTS[@]}" "${MMGR_OBJECTS[@]}")
+    gcov_built "$TARGET"
+    TARGET_OBJECTS+=(${GCOV_OBJECTS[@]+"${GCOV_OBJECTS[@]}"})
 fi
 words_of "$TARGET"
 for source in "$OUT/plugins_bundled.c" "$HERE/src/command_line/impero.c"; do

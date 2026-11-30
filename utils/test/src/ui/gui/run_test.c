@@ -106,7 +106,7 @@ static int rect_reddened(const GuiRaster *raster, GuiRect rect)
     return 0;
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

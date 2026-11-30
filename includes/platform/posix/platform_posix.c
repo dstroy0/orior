@@ -10,6 +10,9 @@
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"
+#if defined(__linux__)
+#include "linux/linux_runtime.h"
+#endif
 
 // the bytes of the stack of a thread that the platform starts
 #define PLATFORM_THREAD_STACK_BYTES (8ULL << 20u)
@@ -477,6 +480,10 @@ char **platform_arguments_read(int *count)
 
 void platform_process_exited(int code)
 {
+#if defined(__linux__)
+    // the end that exit gives runs the destructors of the image. kernel_exit alone is the end that _exit gives
+    linux_destructors_ran();
+#endif
     kernel_exit(code);
 }
 

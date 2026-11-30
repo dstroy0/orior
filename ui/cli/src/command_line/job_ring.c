@@ -15,16 +15,6 @@ static int job_ring_claimed(CliJobRing *ring)
            (embed_atomic_word_value)(embed_word)&t_mark;
 }
 
-// whether the job of the ticket `ticket` ended: its place released, or given to a later ticket after its release
-static int job_ring_done(CliJobRing *ring, embed_u32 ticket)
-{
-    const embed_u64 current = EMBED_CALL(
-        embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
-        .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, &ring->jobs, (embed_u64)ticket)->stamp);
-    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) != ticket) ||
-           ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
-}
-
 // The next job popped in the order of its ticket, run to its end and its place released, by the thread that holds the
 // claim. 1, or 0 where no job waits
 static int job_ring_one(CliJobRing *ring)
@@ -84,7 +74,7 @@ void cli_job_ring_run(CliJobRing *ring, void (*run)(void *context), void *contex
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &ring->wake);
-        if (job_ring_done(ring, ticket))
+        if (cli_ticket_done(&ring->jobs, ticket))
         {
             return;
         }

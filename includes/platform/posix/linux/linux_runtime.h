@@ -49,6 +49,10 @@ int linux_answered_int(long answer);
 
 // The process stage and program_main, which the platform runs: the code of the process
 int linux_program_run(int count, char **words);
+// The destructors of the image, from its .fini_array, the last first, once in the life of the process. The two ends
+// that exit gives call it. They are the return of program_main and platform_process_exited. kernel_exit, which a child
+// after fork and an abort take, does not
+void linux_destructors_ran(void);
 
 #endif
 

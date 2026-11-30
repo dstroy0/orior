@@ -24,7 +24,7 @@ static unsigned long long window_bytes(unsigned int width, unsigned int height)
            sizeof(GuiColor);
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

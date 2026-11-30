@@ -133,6 +133,9 @@ def compile_words(root):
     # need the C library
     if sys.platform.startswith("linux") and os.uname().machine == "aarch64":
         words.append("-mno-outline-atomics")
+    # No math call sets errno with no C library, as words_of in ui/cli/build.sh says
+    if sys.platform.startswith("linux"):
+        words.append("-fno-math-errno")
     return words
 
 
@@ -260,16 +263,19 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
     if missed:
         return None, "  %s: the generator skips %s; rename each to test_<name>" % (name, ", ".join(missed))
     runner = os.path.join(suite_dir, GENERATED_RUNNER)
+    # Unity on Linux, with no C library, has no math of the system and reports through the platform's line. Its jump
+    # out of a failed or ignored test goes through the support code's own setjmp (cli_unity_jump.h), not <setjmp.h>.
+    # Windows and macOS keep their C library's
+    no_library = []
+    if target.endswith("-linux-gnu") or target.endswith("-linux-musl"):
+        no_library = ["-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)",
+                      "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)",
+                      "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
+                      "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame) == 0)",
+                      "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame, 1)"]
     command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root),
-               # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers.
-               # Unity with no C library has no math of the system and reports through the platform's line. Its jump out of a
-               # failed or ignored test goes through the support code's own setjmp (cli_unity_jump.h), not <setjmp.h>
-               "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", "-DUNITY_EXCLUDE_SETJMP_H",
-               "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)",
-               "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)",
-               "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
-               "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame) == 0)",
-               "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame, 1)", source, runner,
+               # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers
+               "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *no_library, source, runner,
                os.path.join(unity, "src", "unity.c"), os.path.join(root, SUPPORT), library, *libraries]
     key = suite_key(root, suite_dir, keys, command) if keys is not None else None
     program = os.path.join(run, name + (("-" + key) if key else "") + suffix)

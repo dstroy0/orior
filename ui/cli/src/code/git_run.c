@@ -13,12 +13,10 @@
 
 // the max words that git starts with
 #define CLI_GIT_WORDS 8192u
-// A work state that a run of git takes: what it gave, and what it wrote in a line grown to it. Also the process, the
-// threads that read its errors and write its input, and the count of them ended. Then the words that it starts with
+// A work state that a run of git takes: what it gave, and what it wrote in a line grown to it. Also the process, and
+// the jobs that read its errors and write its input, whose tickets the run waits on. Then the words that it starts with
 typedef struct
 {
-    CliWake wake;
-    unsigned int ended;
     char err[CLI_GIT_ERR];
     PlatformText out;
     PlatformProgram spawned;
@@ -134,8 +132,6 @@ CliGitResult *cli_git_alloc(void)
         g_platform_guard->persistent_buf_release(work_state, g_cli_git_owner);
         return &s_refused;
     }
-    const CliWake wake = CLI_WAKE_INIT;
-    work_state->wake = wake;
     work_state->out.cell[0] = '\0';
     work_state->err[0] = '\0';
     work_state->result = (CliGitResult){work_state->out.cell, 0ULL, 1, work_state->err, 0ULL, 0};
@@ -163,13 +159,6 @@ void cli_git_free(const CliGitResultCtx *args)
     }
 }
 
-// a thread of a run ended, reported to the run
-EMBED_INLINE void cli_end(const GitRunCtx *args)
-{
-    args->work_state->ended += 1u;
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &args->work_state->wake);
-}
-
 // what git reports went wrong read until it ends, the bytes past the work state read and let go
 static void cli_errors_read(void *context)
 {
@@ -191,7 +180,6 @@ static void cli_errors_read(void *context)
         result->err_size += (capacity_remaining != 0ULL) ? got : 0ULL;
     }
     result->err[result->err_size] = '\0';
-    EMBED_CALL(cli_end, GitRunCtx, .work_state = work_state);
 }
 
 // the run's input written whole and its pipe closed, which git reads as its input's end
@@ -201,7 +189,6 @@ static void cli_input_write(void *context)
     EMBED_CALL(cli_pipe_handle_internal.spawn_write, CliPipeHandleCtx, .pipe_handle = work_state->spawned.in,
                .bytes = work_state->input, .size = work_state->length);
     EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &work_state->spawned);
-    EMBED_CALL(cli_end, GitRunCtx, .work_state = work_state);
 }
 
 int cli_git_result(const CliGitResultCtx *args)
@@ -273,15 +260,16 @@ int cli_git_result(const CliGitResultCtx *args)
     {
         return 0;
     }
-    work_state->ended = 0u;
     work_state->input = input;
     work_state->length = length;
     work_state->reader = (CliThread){cli_errors_read, work_state};
     work_state->writer = (CliThread){cli_input_write, work_state};
-    // the reader and the writer each report their end, on a thread of their own or, where none starts, here
-    const unsigned int ending = (input != NULL) ? 2u : 1u;
-    const int read_state = EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &work_state->reader);
-    if ((input != NULL) && !EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &work_state->writer))
+    // The reader and the writer run as jobs of their own, or here where no thread starts. The run waits on their
+    // tickets before it gives the work state back
+    const int read_state = EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &work_state->reader);
+    const int write_state =
+        (input != NULL) && EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &work_state->writer);
+    if ((input != NULL) && !write_state)
     {
         cli_input_write(work_state);
     }
@@ -302,15 +290,17 @@ int cli_git_result(const CliGitResultCtx *args)
     args->result->out_size = platform_text_size(&work_state->out);
     args->result->out_untruncated = mmgr_line_ok(&work_state->out.line) ? 1 : 0;
     (void)mmgr_line_finish(&work_state->out.line);
-    if (!read_state)
+    if (read_state)
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &work_state->reader);
+    }
+    else
     {
         cli_errors_read(work_state);
     }
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &work_state->wake);
-    while (work_state->ended < ending)
+    if (write_state)
     {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &work_state->wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &work_state->wake);
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &work_state->writer);
     }
     args->result->ok =
         EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &work_state->spawned) == 0LL;
