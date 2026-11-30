@@ -755,7 +755,6 @@ ui/cli/src/print/page.c	25
 ui/cli/src/print/raster.c	21
 ui/cli/src/programs/disasm_verify_read.c	2
 ui/cli/src/programs/executables_cmake.c	1
-ui/cli/src/programs/executables_internal.h	31
 ui/cli/src/programs/executables_steps.c	1
 ui/cli/src/requests/requests_history.c	1
 ui/cli/src/requests/requests_internal.h	1
