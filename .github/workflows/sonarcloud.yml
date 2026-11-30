@@ -54,7 +54,7 @@ jobs:
       - name: Linux libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libssl-dev libx11-dev libxext-dev libxi-dev build-essential clang lld llvm cmake ninja-build ruby
+          sudo apt-get install -y libssl-dev build-essential clang lld llvm cmake ninja-build ruby
 
       # The CUDA compiler and headers from NVIDIA's repository. The scanner reads each .cu of src as clang reads CUDA,
       # and clang finds the headers and libdevice under CUDA_PATH.

@@ -509,7 +509,6 @@ includes/platform/posix/linux/linux_watch.c	4
 includes/platform/posix/linux/platform_linux.c	1
 includes/platform/posix/linux/platform_linux_programs.c	2
 includes/platform/posix/linux/tls_libssl.c	3
-includes/platform/posix/linux/x11_window.c	5
 includes/platform/posix/macos/macos_container.c	2
 includes/platform/posix/macos/macos_processes.c	2
 includes/platform/posix/macos/macos_sign.c	1

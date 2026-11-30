@@ -148,11 +148,12 @@ while IFS= read -r source; do
 done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/includes/regexp" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" \
               "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor" -name '*.c' -not -path '*/bundle/*' -not -path '*/regexp/platform/*' | sort)
 # the calls of the command line into the system, from the folders of the platform. They are the files of each
-# system, but not those of the probe, tessera_run and the window, which other programs link
+# system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11 is the
+# window's alone
 while IFS= read -r source; do
     SOURCES+=("$source")
 done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
-              -not -name '*_tessera_run.c' -not -name '*_window.c' | sort)
+              -not -name '*_tessera_run.c' -not -name '*_window.c' -not -name 'x11_*.c' | sort)
 SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
           "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c")
 # the one input's dispatch, which the window and the view's thread share
@@ -374,11 +375,15 @@ fi
 # of the windows subsystem that enters at main, which opens no console with it
 if [[ "$WINDOW" = 1 ]]; then
     case "$TARGET" in
-        *windows*) BODY="windows/windows_window.c"; GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
+        *windows*) BODY=("windows/windows_window.c"); GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
         *darwin*) echo "  build failed: the window has no body for $TARGET"; exit 1 ;;
-        *) BODY="posix/linux/x11_window.c"; GUI_LIBRARIES=(-lX11 -lXext -lXi) ;;
+        # the window of Linux speaks the X protocol through its own client, and links no library of X
+        *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c"); GUI_LIBRARIES=() ;;
     esac
-    GUI_SOURCES=("$TOP/includes/platform/$BODY")
+    GUI_SOURCES=()
+    for part in "${BODY[@]}"; do
+        GUI_SOURCES+=("$TOP/includes/platform/$part")
+    done
     while IFS= read -r source; do
         case "$source" in
             */input_event.c) ;;
@@ -397,7 +402,7 @@ if [[ "$WINDOW" = 1 ]]; then
     esac
     listed_into "$OUT/$GUI_NAME.objects" "${OBJECTS[@]}" "$OUT/plugins_bundled.o" "${TARGET_OBJECTS[@]}" "${RESOURCES[@]}"
     ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" -o "${OUT#"$TOP/"}/$GUI_NAME$SUFFIX" \
-        "@${OUT#"$TOP/"}/$GUI_NAME.objects" "${LIBRARIES[@]}" "${GUI_LIBRARIES[@]}" ) \
+        "@${OUT#"$TOP/"}/$GUI_NAME.objects" "${LIBRARIES[@]}" ${GUI_LIBRARIES[@]+"${GUI_LIBRARIES[@]}"} ) \
         || { echo "  build failed: $GUI_NAME did not link"; exit 1; }
     debug_kept "$OUT/$GUI_NAME$SUFFIX"
     echo "  built ${OUT#"$TOP/"}/$GUI_NAME$SUFFIX"
