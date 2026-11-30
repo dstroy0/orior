@@ -682,7 +682,6 @@ ui/cli/src/builds/version_catalog_cells.c	2
 ui/cli/src/builds/version_catalog_check.c	2
 ui/cli/src/builds/version_catalog_entries.c	1
 ui/cli/src/bundle/plugins_bundle.c	1
-ui/cli/src/code/diff_view_open.c	28
 ui/cli/src/code/git.h	1
 ui/cli/src/code/git_commit.c	23
 ui/cli/src/code/git_internal.h	21
