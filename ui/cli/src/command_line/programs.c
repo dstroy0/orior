@@ -70,7 +70,7 @@ int cli_box_made(const char *root, const char *program, const char *name, const 
     {
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = box_out->cache);
     }
-    cache.at -= cached ? 1ULL : 0ULL;
+    // The finish ended the text in place and left `at` where it was. The next part goes over the end
     mmgr_line_ch(&cache, '/');
     mmgr_line_put(&cache, name);
     if ((mmgr_line_finish(&built) == 0ULL) || !cached || (mmgr_line_finish(&cache) == 0ULL))

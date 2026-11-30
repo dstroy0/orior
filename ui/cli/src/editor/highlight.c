@@ -10,16 +10,18 @@
 // an own entry that includes and does not rule: the top bit set on its name's text
 #define CLI_INCLUDE_MARK 0x80000000u
 
-// the work state that the call reads the grammar in progress into, the one that the store passed the read
-static CliGrammarWorkState *s_read;
+// The work state that the call reads the grammar in progress into, the one that the store passed the read. Each thread
+// has its own, as two threads can read a grammar at once
+static _Thread_local CliGrammarWorkState *t_read;
 
-// 1 where what the call reads does not fit the work state
-static int s_full;
+// 1 where what the call reads does not fit the work state, for the thread that reads it
+static _Thread_local int t_full;
 
 // the grammar's brackets, each pair two characters, the one that opens and the one that closes, none where it has none.
-// Also the name that the grammar's `bracketToken` gives a bracket's token, `delimiter.bracket` where it gives none
-static unsigned int s_brackets;
-static char s_bracket_name[CLI_NAME_MAX_LEN];
+// Also the name that the grammar's `bracketToken` gives a bracket's token, `delimiter.bracket` where it gives none.
+// Each thread has its own, for the grammar that it reads
+static _Thread_local unsigned int t_brackets;
+static _Thread_local char t_bracket_name[CLI_NAME_MAX_LEN];
 
 typedef struct
 {
@@ -57,7 +59,7 @@ typedef struct
 EMBED_INLINE void cli_bracket_by_name(const HighlightCtx *args)
 {
     VerbaLinea line = {args->out, CLI_NAME_MAX_LEN, 0ULL};
-    mmgr_line_put(&line, s_bracket_name);
+    mmgr_line_put(&line, t_bracket_name);
     if (args->role[0] != '\0')
     {
         mmgr_line_ch(&line, '.');
@@ -74,7 +76,7 @@ EMBED_INLINE unsigned int cli_text(const HighlightCtx *args)
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text, .size = args->length, .characters = characters,
                    .capacity_u64 = CLI_NAME_MAX_LEN);
-    VerbaLinea line = {args->grammar->text + args->grammar->text_size, s_read->text_max - args->grammar->text_size,
+    VerbaLinea line = {args->grammar->text + args->grammar->text_size, t_read->text_max - args->grammar->text_size,
                        0ULL};
     if (args->lower && (count < CLI_NAME_MAX_LEN))
     {
@@ -90,7 +92,7 @@ EMBED_INLINE unsigned int cli_text(const HighlightCtx *args)
     }
     if (!mmgr_line_ok(&line))
     {
-        s_full = 1;
+        t_full = 1;
         return 0u;
     }
     const unsigned int at = args->grammar->text_size;
@@ -103,7 +105,7 @@ EMBED_INLINE unsigned int cli_text(const HighlightCtx *args)
 EMBED_INLINE unsigned int cli_name_get(const HighlightCtx *args)
 {
     const char *const named =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "@brackets", .cap = CLI_POOL_BYTES})) ? s_bracket_name
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "@brackets", .cap = CLI_POOL_BYTES})) ? t_bracket_name
                                                                                                         : args->name;
     for (unsigned int at = 0u; at < args->grammar->names; at += 1u)
     {
@@ -113,9 +115,9 @@ EMBED_INLINE unsigned int cli_name_get(const HighlightCtx *args)
             return at;
         }
     }
-    if (args->grammar->names >= s_read->names_max)
+    if (args->grammar->names >= t_read->names_max)
     {
-        s_full = 1;
+        t_full = 1;
         return 0u;
     }
     args->grammar->name[args->grammar->names] =
@@ -127,9 +129,9 @@ EMBED_INLINE unsigned int cli_name_get(const HighlightCtx *args)
 
 EMBED_INLINE unsigned int cli_token_init(const HighlightCtx *args)
 {
-    if (args->grammar->tokens >= s_read->tokens_max)
+    if (args->grammar->tokens >= t_read->tokens_max)
     {
-        s_full = 1;
+        t_full = 1;
         return CLI_HIGHLIGHT_NONE;
     }
     const CliHighlightToken token = {args->type, args->name_u32, 0u, 0u};
@@ -185,8 +187,8 @@ EMBED_INLINE unsigned int cli_brackets_token(const HighlightCtx *args)
     EMBED_CALL(cli_bracket_by_name, HighlightCtx, .role = "open", .out = opens);
     EMBED_CALL(cli_bracket_by_name, HighlightCtx, .role = "close", .out = closes);
     const unsigned int list_entries = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
-                                                 .json_read = json, .node = s_brackets, .type = CFG_JSON_ARRAY)
-                                          ? json->node[s_brackets].first
+                                                 .json_read = json, .node = t_brackets, .type = CFG_JSON_ARRAY)
+                                          ? json->node[t_brackets].first
                                           : CLI_JSON_NONE;
     unsigned int pairs = 0u;
     for (unsigned int item = list_entries; item != CLI_JSON_NONE; item = json->node[item].next)
@@ -203,14 +205,14 @@ EMBED_INLINE unsigned int cli_brackets_token(const HighlightCtx *args)
     {
         return EMBED_CALL(cli_token_init, HighlightCtx, .grammar = args->grammar, .type = CLI_TOKEN_NAME,
                           .name_u32 =
-                              EMBED_CALL(cli_name_get, HighlightCtx, .grammar = args->grammar, .name = s_bracket_name));
+                              EMBED_CALL(cli_name_get, HighlightCtx, .grammar = args->grammar, .name = t_bracket_name));
     }
     const unsigned int made =
         EMBED_CALL(cli_token_init, HighlightCtx, .grammar = args->grammar, .type = CLI_TOKEN_CASES, .name_u32 = 0u);
     const unsigned int count = (2u * pairs) + 1u;
-    if ((made == CLI_HIGHLIGHT_NONE) || ((args->grammar->case_count + count) > s_read->tokens_max))
+    if ((made == CLI_HIGHLIGHT_NONE) || ((args->grammar->case_count + count) > t_read->tokens_max))
     {
-        s_full = 1;
+        t_full = 1;
         return made;
     }
     const unsigned int first_case = args->grammar->case_count;
@@ -235,7 +237,7 @@ EMBED_INLINE unsigned int cli_brackets_token(const HighlightCtx *args)
         place += 2u;
     }
     EMBED_CALL(cli_case_append, HighlightCtx, .grammar = args->grammar, .place = place, .key = "@default", .size = 8ULL,
-               .name = s_bracket_name);
+               .name = t_bracket_name);
     return made;
 }
 
@@ -277,9 +279,9 @@ static int cli_token_get(const HighlightCtx *args)
     const unsigned int count = json->node[list].count;
     const unsigned int made = EMBED_CALL(cli_token_init, HighlightCtx, .grammar = args->grammar,
                                          .type = grouped ? CLI_TOKEN_GROUPS : CLI_TOKEN_CASES, .name_u32 = 0u);
-    if ((made == CLI_HIGHLIGHT_NONE) || ((args->grammar->case_count + count) > s_read->tokens_max))
+    if ((made == CLI_HIGHLIGHT_NONE) || ((args->grammar->case_count + count) > t_read->tokens_max))
     {
-        s_full = 1;
+        t_full = 1;
         return 1;
     }
     // the range of the cases placed first. Thus the tokens under them go after it
@@ -348,17 +350,17 @@ static int cli_pattern_get(const HighlightCtx *args)
         return 0;
     }
     Regexp read;
-    EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &read, .work_state = s_read->pattern);
+    EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &read, .work_state = t_read->pattern);
     if (!EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &read, .source = source, .flags = flags,
                     .err_msg = err_msg))
     {
         return 0;
     }
-    if (((args->grammar->nodes + read.nodes) > s_read->nodes_max) ||
-        ((args->grammar->items + read.items) > s_read->items_max) ||
-        ((args->grammar->parts + read.parts) > s_read->parts_max))
+    if (((args->grammar->nodes + read.nodes) > t_read->nodes_max) ||
+        ((args->grammar->items + read.items) > t_read->items_max) ||
+        ((args->grammar->parts + read.parts) > t_read->parts_max))
     {
-        s_full = 1;
+        t_full = 1;
         return 1;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->grammar->node + args->grammar->nodes,
@@ -416,15 +418,15 @@ EMBED_INLINE int cli_rule_read(const HighlightCtx *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                       .object = args->value, .name = "include"),
                    .length_pointer = NULL);
-    if (*own >= s_read->own_max)
+    if (*own >= t_read->own_max)
     {
-        s_full = 1;
+        t_full = 1;
         return 1;
     }
     if (included != NULL)
     {
         const char *const name = (included[0] == '@') ? (included + 1) : included;
-        s_read->own[*own] =
+        t_read->own[*own] =
             EMBED_CALL(cli_text, HighlightCtx, .grammar = args->grammar, .text = name,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .lower = 0) |
             CLI_INCLUDE_MARK;
@@ -444,9 +446,9 @@ EMBED_INLINE int cli_rule_read(const HighlightCtx *args)
         mmgr_line_put(args->err_msg, "a rule with no pattern");
         return 0;
     }
-    if (args->grammar->rules >= s_read->rules_max)
+    if (args->grammar->rules >= t_read->rules_max)
     {
-        s_full = 1;
+        t_full = 1;
         return 1;
     }
     CliHighlightRule *const rule = &args->grammar->rule[args->grammar->rules];
@@ -481,7 +483,7 @@ EMBED_INLINE int cli_rule_read(const HighlightCtx *args)
             ? EMBED_CALL(cli_text, HighlightCtx, .grammar = args->grammar, .text = next,
                          .length = cellul.len(&(CatenaFinitaCfg){.src = next, .cap = CLI_POOL_BYTES}), .lower = 0)
             : CLI_HIGHLIGHT_NONE;
-    s_read->own[*own] = args->grammar->rules;
+    t_read->own[*own] = args->grammar->rules;
     *own += 1u;
     args->grammar->rules += 1u;
     return 1;
@@ -490,15 +492,15 @@ EMBED_INLINE int cli_rule_read(const HighlightCtx *args)
 // A state's rules with each include read in its place, a state included within itself once
 static void cli_on_expand(const HighlightCtx *args)
 {
-    const CliHighlightList *const own = &s_read->own_state[args->state];
+    const CliHighlightList *const own = &t_read->own_state[args->state];
     for (unsigned int at = own->first; at < (own->first + own->count); at += 1u)
     {
-        const unsigned int entry = s_read->own[at];
+        const unsigned int entry = t_read->own[at];
         if ((entry & CLI_INCLUDE_MARK) == 0u)
         {
-            if (args->grammar->listing_count >= s_read->listing_max)
+            if (args->grammar->listing_count >= t_read->listing_max)
             {
-                s_full = 1;
+                t_full = 1;
                 return;
             }
             args->grammar->list_entries[args->grammar->listing_count] = entry;
@@ -518,7 +520,7 @@ static void cli_on_expand(const HighlightCtx *args)
         {
             included =
                 (cellul.eq(&(CatenaFinitaCfg){
-                    .src = args->grammar->text + s_read->own_state[each].name, .other = name, .cap = CLI_POOL_BYTES}))
+                    .src = args->grammar->text + t_read->own_state[each].name, .other = name, .cap = CLI_POOL_BYTES}))
                     ? each
                     : included;
         }
@@ -541,7 +543,7 @@ EMBED_INLINE void cli_words_read(const HighlightCtx *args)
     const CliJson *json = args->json;
     for (unsigned int member = json->node[args->def].first; member != CLI_JSON_NONE; member = json->node[member].next)
     {
-        if ((json->node[member].type != CFG_JSON_ARRAY) || (args->grammar->word_lists >= s_read->word_lists_max))
+        if ((json->node[member].type != CFG_JSON_ARRAY) || (args->grammar->word_lists >= t_read->word_lists_max))
         {
             continue;
         }
@@ -557,7 +559,7 @@ EMBED_INLINE void cli_words_read(const HighlightCtx *args)
             unsigned long long length = 0ULL;
             const char *const word_text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
                                                      .json_read = json, .node = item, .length_pointer = &length);
-            if ((word_text == NULL) || (args->grammar->word_count >= s_read->words_max))
+            if ((word_text == NULL) || (args->grammar->word_count >= t_read->words_max))
             {
                 continue;
             }
@@ -667,9 +669,9 @@ EMBED_INLINE int cli_indent_read(const HighlightCtx *args)
     {
         return 1;
     }
-    if (grammar->rules >= s_read->rules_max)
+    if (grammar->rules >= t_read->rules_max)
     {
-        s_full = 1;
+        t_full = 1;
         return 1;
     }
     CliHighlightRule *const rule = &grammar->rule[grammar->rules];
@@ -693,7 +695,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
         mmgr_line_put(args->err_msg, "a grammar that is no object");
         return 0;
     }
-    s_read = args->grammar_work_state_pointer;
+    t_read = args->grammar_work_state_pointer;
     memor.set(&(MemoriaCfg){.dst = args->grammar_out, .val = 0, .bytes = sizeof(*args->grammar_out)});
     args->grammar_out->node = args->grammar_work_state_pointer->node;
     args->grammar_out->item = args->grammar_work_state_pointer->item;
@@ -708,7 +710,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
     args->grammar_out->words = args->grammar_work_state_pointer->words;
     args->grammar_out->name = args->grammar_work_state_pointer->name;
     args->grammar_out->text = args->grammar_work_state_pointer->text;
-    s_full = 0;
+    t_full = 0;
     args->grammar_out->ignore_case =
         EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
@@ -719,7 +721,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->def, .name = "perLine"),
                    .type = CFG_JSON_TRUE);
-    s_brackets = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+    t_brackets = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
                             .object = args->def, .name = "brackets");
     unsigned long long bracket_size = 0ULL;
     const char *const bracket_name =
@@ -727,7 +729,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->def, .name = "bracketToken"),
                    .length_pointer = &bracket_size);
-    VerbaLinea bracket_line = {s_bracket_name, sizeof(s_bracket_name), 0ULL};
+    VerbaLinea bracket_line = {t_bracket_name, sizeof(t_bracket_name), 0ULL};
     if ((bracket_name != NULL) && (bracket_size != 0ULL))
     {
         mmgr_line_put_n(&bracket_line, bracket_name, bracket_size);
@@ -759,13 +761,13 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
             mmgr_line_put(args->err_msg, "a state that is no list");
             return 0;
         }
-        if (args->grammar_out->states >= s_read->states_max)
+        if (args->grammar_out->states >= t_read->states_max)
         {
-            s_full = 1;
+            t_full = 1;
             break;
         }
         const char *const name = args->json->text + args->json->node[state].key;
-        CliHighlightList *const entry = &s_read->own_state[args->grammar_out->states];
+        CliHighlightList *const entry = &t_read->own_state[args->grammar_out->states];
         entry->name =
             EMBED_CALL(cli_text, HighlightCtx, .grammar = args->grammar_out, .text = name,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .lower = 0);
@@ -785,8 +787,8 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
     for (unsigned int state = 0u; state < args->grammar_out->states; state += 1u)
     {
         unsigned int seen[CLI_GRAMMAR_DEPTH];
-        seen[0] = s_read->own_state[state].name;
-        args->grammar_out->state[state].name = s_read->own_state[state].name;
+        seen[0] = t_read->own_state[state].name;
+        args->grammar_out->state[state].name = t_read->own_state[state].name;
         args->grammar_out->state[state].close = CLI_HIGHLIGHT_NONE;
         args->grammar_out->state[state].begins = 0;
         args->grammar_out->state[state].first = args->grammar_out->listing_count;
@@ -852,7 +854,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
             }
         }
     }
-    if (s_full)
+    if (t_full)
     {
         mmgr_line_put(args->err_msg, "a grammar that contains more than a grammar is read into");
         return 0;

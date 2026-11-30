@@ -568,8 +568,17 @@ static void overseer_log_appended(const OverseerLogLine *log)
         }
         EMBED_ATOMIC_STORE(&s_log_moving, 0u);
     }
-    (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = log->path, .bytes = log->text,
-                     .size = log->size, .fresh = 0);
+    // An append needs the file there already. Where the log is not there, the line makes it
+    if (!EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = log->path, .bytes = log->text,
+                    .size = log->size, .fresh = 0))
+    {
+        unsigned long long there = 0ULL;
+        if (!EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = log->path, .size_pointer = &there))
+        {
+            (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = log->path,
+                             .bytes = log->text, .size = log->size, .fresh = 1);
+        }
+    }
 }
 
 void cli_overseer_logged(const CliOverseerCfg *args)
