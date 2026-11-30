@@ -624,13 +624,9 @@ EMBED_INLINE int runs_line(const QryListedCtx *args)
             if (lines == args->at)
             {
                 const unsigned long long start = args->whole ? from : first;
-                unsigned long long last = end;
-                while ((last > start) &&
-                       ((args->text[last - 1ULL] == '\r') ||
-                        (!args->whole && ((args->text[last - 1ULL] == ' ') || (args->text[last - 1ULL] == '\t')))))
-                {
-                    last -= 1ULL;
-                }
+                const unsigned long long last =
+                    end - cellul.span_last(&(CatenaFinitaCfg){
+                              .src = args->text + start, .cap = end - start, .other = args->whole ? "\r" : "\r \t"});
                 row->text = args->text + start;
                 row->text_length = last - start;
                 return 1;

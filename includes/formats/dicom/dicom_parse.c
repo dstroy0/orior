@@ -23,11 +23,7 @@ static int dicom_us(const DicomWalk *walk, const DicomElement *element, unsigned
 static int dicom_transfer_syntax(const unsigned char *value, unsigned long long length, int *explicit_vr,
                                  EngineError *error)
 {
-    unsigned long long end = length;
-    while ((end > 0ULL) && ((value[end - 1ULL] == '\0') || (value[end - 1ULL] == ' ')))
-    {
-        end -= 1ULL;
-    }
+    const unsigned long long end = dicom_padded_end(value, 0ULL, length);
     const unsigned long long explicit_length = sizeof(dicom_explicit_little) - 1u;
     const unsigned long long implicit_length = sizeof(dicom_implicit_little) - 1u;
     if ((end == explicit_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = value, .other = dicom_explicit_little,
@@ -229,11 +225,7 @@ static int dicom_parse(DicomSlice *slice, EngineError *error)
         }
         else if ((tag_group == 0x0008u) && (tag_element == 0x0018u))
         {
-            unsigned long long end = element.value_length;
-            while ((end > 0ULL) && ((value[end - 1ULL] == '\0') || (value[end - 1ULL] == ' ')))
-            {
-                end -= 1ULL;
-            }
+            const unsigned long long end = dicom_padded_end(value, 0ULL, element.value_length);
             slice->sop = value;
             slice->sop_length = end;
         }

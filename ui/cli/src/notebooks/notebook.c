@@ -397,10 +397,8 @@ EMBED_INLINE void cli_mark_read(const NotebookCtx *args)
     {
         from += 1ULL;
     }
-    while ((to > from) && EMBED_CALL(cli_is_space, NotebookCtx, .character = json->text[to - 1u]))
-    {
-        to -= 1ULL;
-    }
+    // the bytes that cli_is_space holds
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = json->text + from, .cap = to - from, .other = " \t\n\v\f\r"});
     json->used = to;
     *title = EMBED_CALL(cli_pieces_init, NotebookCtx, .json = json, .start = from);
 }

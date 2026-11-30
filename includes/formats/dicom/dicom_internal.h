@@ -90,6 +90,9 @@ int dicom_element(DicomWalk *walk, int explicit_vr, DicomElement *element, Engin
 
 int dicom_skip_sequence(DicomWalk *walk, int explicit_vr, EngineError *error);
 
+// the end of the value from `from` to `end` before its padding of spaces and NULs
+unsigned long long dicom_padded_end(const unsigned char *value, unsigned long long from, unsigned long long end);
+
 int dicom_decimal_list(const unsigned char *text, unsigned long long length, unsigned int want, DicomDecimal *out,
                        EngineError *error);
 

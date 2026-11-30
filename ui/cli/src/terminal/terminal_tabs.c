@@ -169,16 +169,11 @@ EMBED_INLINE int terminal_target(void)
 EMBED_INLINE int terminal_folder(const TerminalCtx *args)
 {
     const char *const place = args->place;
-    unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = CLI_PATH_MAX_LEN});
-    while ((end > 0ULL) && ((place[end - 1ULL] == '/') || (place[end - 1ULL] == '\\')))
-    {
-        end -= 1ULL;
-    }
-    unsigned long long start = end;
-    while ((start > 0ULL) && (place[start - 1ULL] != '/') && (place[start - 1ULL] != '\\'))
-    {
-        start -= 1ULL;
-    }
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long end =
+        length - cellul.span_last(&(CatenaFinitaCfg){.src = place, .cap = length, .other = "/\\"});
+    const unsigned long long start =
+        end - cellul.span_not_last(&(CatenaFinitaCfg){.src = place, .cap = end, .other = "/\\"});
     mmgr_line_put_n(args->out, place + start, end - start);
     return end > start;
 }
@@ -298,12 +293,7 @@ EMBED_INLINE unsigned long long terminal_file_empty_tail(const TerminalCtx *args
     {
         return 0ULL;
     }
-    unsigned long long empty = 0ULL;
-    while ((empty < got) && (tail[got - 1ULL - empty] == (unsigned char)'\n'))
-    {
-        empty += 1ULL;
-    }
-    return empty;
+    return memor.run_last(&(MemoriaCfg){.src = tail, .bytes = got, .val = (unsigned char)'\n'});
 }
 
 // the paged text under `key`: the call waits on it until its index read its file whole
@@ -637,11 +627,11 @@ EMBED_INLINE int terminal_add(const TerminalCtx *args)
 {
     // a free place for the tab. The closed places that wait for their shells hold theirs. Thus the places bound the
     // open and closed tabs together
-    unsigned int place = 0u;
-    while ((place < TERMINAL_TABS_MAX) && (s_tab_taken[place] != 0u))
-    {
-        place += 1u;
-    }
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_tab_taken, .bytes = TERMINAL_TABS_MAX, .val = 0u});
+    // the place lies in the table, whose places an unsigned int counts
+    const unsigned int place =
+        (free_place != NULL) ? (unsigned int)(free_place - s_tab_taken) : (unsigned int)TERMINAL_TABS_MAX;
     if ((s_terminal.tabs == TERMINAL_TABS_MAX) || (place == TERMINAL_TABS_MAX))
     {
         return -1;

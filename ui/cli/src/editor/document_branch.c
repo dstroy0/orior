@@ -2748,9 +2748,10 @@ int cli_document_colored_by(const CliDocumentKeyGrammarCfg *args)
 
 // the lines that the view mirrors, moved to those from `from` to before `to`. The lines of a paged text that the view
 // lets go let their runs go with them. The walk colors again a line that the view comes to mirror and that saves no
-// runs that exist, as it comes to it
-EMBED_INLINE void branch_cache_moved(const DocumentBranchCtx *args)
+// runs that exist, as it comes to it. The return is the count of those lines
+EMBED_INLINE unsigned int branch_cache_moved(const DocumentBranchCtx *args)
 {
+    unsigned int uncolored = 0u;
     const CliStoredText *const one = args->one;
     const CliStoredLines *const lines = &one->lines;
     const unsigned int was_from = one->cached_from;
@@ -2782,8 +2783,10 @@ EMBED_INLINE void branch_cache_moved(const DocumentBranchCtx *args)
                     .src = &stored_value,
                     .bytes = sizeof(stored_value)});
             }
+            uncolored += 1u;
         }
     }
+    return uncolored;
 }
 
 static int cache_locked(const CliDocumentKeyFromCfg *args)
@@ -2797,13 +2800,21 @@ static int cache_locked(const CliDocumentKeyFromCfg *args)
         // the lines the view mirrors are among those the pages count, which an unsigned int counts
         const unsigned int cached_from = (args->from < lines->lines) ? (unsigned int)args->from : lines->lines;
         const unsigned int cached_to = (args->to < lines->lines) ? (unsigned int)args->to : lines->lines;
-        EMBED_CALL(branch_cache_moved, DocumentBranchCtx, .one = one, .from = cached_from, .to = cached_to);
+        const unsigned int uncolored =
+            EMBED_CALL(branch_cache_moved, DocumentBranchCtx, .one = one, .from = cached_from, .to = cached_to);
         // a paged text's folds are those of the lines the view mirrors
-        one->regions_moved =
-            one->regions_moved || (one->paged && ((cached_from != one->cached_from) || (cached_to != one->cached_to)));
+        const int folds_moved = one->paged && ((cached_from != one->cached_from) || (cached_to != one->cached_to));
+        // A walk steps over every line of the text. Thus the call wakes it only for work that the move gave it. That
+        // work is a line to color, folds to move, or the first lines that the view mirrors. A step of a walk with no
+        // lines mirrored colors nothing
+        const int first_lines = (one->cached_to <= one->cached_from) && (cached_to > cached_from);
+        one->regions_moved = one->regions_moved || folds_moved;
         one->cached_from = cached_from;
         one->cached_to = cached_to;
-        EMBED_CALL(cli_document_internal.wake, CliDocumentCtx, .one = one);
+        if ((uncolored != 0u) || folds_moved || first_lines)
+        {
+            EMBED_CALL(cli_document_internal.wake, CliDocumentCtx, .one = one);
+        }
     }
     return one != NULL;
 }

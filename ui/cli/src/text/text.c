@@ -269,7 +269,7 @@ unsigned long long cli_text_hex(const CliTextAtSizeCfg *args)
             ((args->size - at) < MMGR_SWAR_BYTES) ? (embed_word)(args->size - at) : MMGR_SWAR_BYTES;
         embed_word loaded = 0u;
         memor.cpy(&(MemoriaCfg){.dst = &loaded, .src = args->text + at, .bytes = bytes});
-        const embed_word folded = word.fold_lower(&(ScrutWordCfg){.word = loaded});
+        const embed_word folded = verbum.fold_lower(&(ScrutWordCfg){.word = loaded});
         const embed_word within = mask.lanes_below(&(ScrutMaskCfg){.bytes = bytes});
         const embed_word numerals = lane.ge(&(ScrutLaneCfg){.word = loaded, .byte = '0'}) &
                                     lane.le(&(ScrutLaneCfg){.word = loaded, .byte = '9'}) & within;
@@ -331,7 +331,7 @@ void cli_text_lower(const CliTextSizeFromCfg *args)
             ((args->size - at) < MMGR_SWAR_BYTES) ? (embed_word)(args->size - at) : MMGR_SWAR_BYTES;
         embed_word loaded = 0u;
         memor.cpy(&(MemoriaCfg){.dst = &loaded, .src = args->text_out + at, .bytes = bytes});
-        const embed_word folded = word.fold_lower(&(ScrutWordCfg){.word = loaded});
+        const embed_word folded = verbum.fold_lower(&(ScrutWordCfg){.word = loaded});
         memor.cpy(&(MemoriaCfg){.dst = args->text_out + at, .src = &folded, .bytes = bytes});
         at += bytes;
     }
@@ -915,7 +915,7 @@ int cli_text_utf8_valid(const CliTextSizeTypeCfg *args)
     while (at < args->size)
     {
         if (((at + MMGR_SWAR_BYTES) <= args->size) &&
-            ((word.load(&(ScrutWordCfg){.at = text + at}) & MMGR_VERBUM_SCRUTOR_HIGH) == 0u))
+            ((verbum.load(&(ScrutWordCfg){.at = text + at}) & MMGR_VERBUM_SCRUTOR_HIGH) == 0u))
         {
             at += MMGR_SWAR_BYTES;
             continue;
@@ -1027,7 +1027,7 @@ const char *cli_text_last(const CliTextByteCfg *args)
         {
             below_mask &= ~mask.lanes_below(&(ScrutMaskCfg){.bytes = (first - word_at)});
         }
-        const embed_word loaded = word.load_al(&(ScrutWordCfg){.at = (const void *)word_at});
+        const embed_word loaded = verbum.load_al(&(ScrutWordCfg){.at = (const void *)word_at});
         const embed_word hit = lane.has_zero(&(ScrutLaneCfg){.word = loaded ^ broadcast}) & below_mask;
         if (hit != 0u)
         {

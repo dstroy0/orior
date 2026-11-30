@@ -225,11 +225,9 @@ EMBED_INLINE int latex_allocs_unicode(const LatexTextCtx *args)
                 {
                     first += 1ULL;
                 }
-                while ((last > first) &&
-                       EMBED_CALL(cli_latex_internal.tex_white, CliLatexCtx, .character = args->line[last - 1ULL]))
-                {
-                    last -= 1ULL;
-                }
+                // the bytes that cli_tex_white holds
+                last -= cellul.span_last(
+                    &(CatenaFinitaCfg){.src = args->line + first, .cap = last - first, .other = " \t\n\r\f\v"});
                 if (((last - first == 8ULL) &&
                      (memor.cmp(&(MemoriaCfg){.src = args->line + first, .other = "fontspec", .bytes = 8u}) == 0)) ||
                     ((last - first == 12ULL) &&

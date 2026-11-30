@@ -133,7 +133,7 @@ static unsigned long long utf8_walk(const Utf8Ctx *args)
     while ((args->size - place) >= MMGR_SWAR_BYTES)
     {
         const embed_word found = EMBED_CALL(
-            utf8_word.in, Utf8WordCfg, .loaded = word.load(&(ScrutWordCfg){.at = bytes + place}), .filled = filled);
+            utf8_word.in, Utf8WordCfg, .loaded = verbum.load(&(ScrutWordCfg){.at = bytes + place}), .filled = filled);
         const embed_word hit = args->in ? found : (every & ~found);
         if (hit != 0u)
         {
@@ -168,9 +168,9 @@ static unsigned long long utf8_walked_back(const Utf8Ctx *args)
     unsigned long long place = at;
     while (place >= MMGR_SWAR_BYTES)
     {
-        const embed_word found =
-            EMBED_CALL(utf8_word.in, Utf8WordCfg,
-                       .loaded = word.load(&(ScrutWordCfg){.at = bytes + (place - MMGR_SWAR_BYTES)}), .filled = filled);
+        const embed_word found = EMBED_CALL(
+            utf8_word.in, Utf8WordCfg, .loaded = verbum.load(&(ScrutWordCfg){.at = bytes + (place - MMGR_SWAR_BYTES)}),
+            .filled = filled);
         const embed_word hit = args->in ? found : (every & ~found);
         if (hit != 0u)
         {

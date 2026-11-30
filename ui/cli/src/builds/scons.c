@@ -234,11 +234,9 @@ void cli_scons_strings(const CliSconsEachCtx *args)
             at += 1u;
             continue;
         }
-        unsigned long long end = at;
-        while ((end < size) && (class_of[end] == CLI_SCONS_STRING))
-        {
-            end += 1u;
-        }
+        const unsigned long long end =
+            at + memor.run(&(MemoriaCfg){
+                     .src = class_of + at, .bytes = (size > at) ? (size - at) : 0ULL, .val = CLI_SCONS_STRING});
         const unsigned long long quote = (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg,
                                                      .text = text + at, .size = size - at, .prefix = "\"\"\"") ||
                                           EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg,

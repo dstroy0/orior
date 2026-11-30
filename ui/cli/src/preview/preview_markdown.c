@@ -204,6 +204,14 @@ EMBED_INLINE unsigned int scan_end(const MarkdownCtx *args)
                                     .at = args->from, .size = args->to, .set = args->bytes);
 }
 
+// the place past the last byte before `to` back to `from` whose byte the set `bytes` does not hold, `from` where every
+// byte is of the set. The call finds it a word at a time, and the place is a word, as scan_to's is
+EMBED_INLINE unsigned int scan_back(const MarkdownCtx *args)
+{
+    return args->to - (unsigned int)cellul.span_last(&(CatenaFinitaCfg){
+                          .src = args->text + args->from, .cap = args->to - args->from, .other = args->bytes});
+}
+
 // the item `item` put after the items positioned, the height every item fills grown to its foot: its row
 EMBED_INLINE unsigned int item_put(const MarkdownCtx *args)
 {
@@ -637,14 +645,10 @@ EMBED_INLINE unsigned int bare_end(const MarkdownCtx *args)
     {
         return MARKDOWN_NONE_AT;
     }
-    unsigned int end =
+    const unsigned int reach =
         EMBED_CALL(scan_to, MarkdownCtx, .text = text, .from = args->from, .to = args->to, .bytes = " \t<");
-    while ((end > args->from) &&
-           ((text[end - 1u] == '.') || (text[end - 1u] == ',') || (text[end - 1u] == ':') || (text[end - 1u] == ';') ||
-            (text[end - 1u] == '"') || (text[end - 1u] == '\'') || (text[end - 1u] == ')') || (text[end - 1u] == ']')))
-    {
-        end -= 1u;
-    }
+    unsigned int end =
+        EMBED_CALL(scan_back, MarkdownCtx, .text = text, .from = args->from, .to = reach, .bytes = ".,:;\"')]");
     return (end > args->from + 4u) ? end : MARKDOWN_NONE_AT;
 }
 
@@ -944,23 +948,13 @@ EMBED_INLINE unsigned int slice_heading(const MarkdownCtx *args)
     }
     const unsigned int from =
         EMBED_CALL(scan_end, MarkdownCtx, .text = args->text, .from = at, .to = args->slice->to, .bytes = " \t");
-    unsigned int to = args->slice->to;
-    while ((to > from) && ((args->text[to - 1u] == ' ') || (args->text[to - 1u] == '\t')))
-    {
-        to -= 1u;
-    }
-    unsigned int hashes = to;
-    while ((hashes > from) && (args->text[hashes - 1u] == '#'))
-    {
-        hashes -= 1u;
-    }
+    unsigned int to =
+        EMBED_CALL(scan_back, MarkdownCtx, .text = args->text, .from = from, .to = args->slice->to, .bytes = " \t");
+    const unsigned int hashes =
+        EMBED_CALL(scan_back, MarkdownCtx, .text = args->text, .from = from, .to = to, .bytes = "#");
     if ((hashes < to) && ((hashes == from) || (args->text[hashes - 1u] == ' ') || (args->text[hashes - 1u] == '\t')))
     {
-        to = hashes;
-        while ((to > from) && ((args->text[to - 1u] == ' ') || (args->text[to - 1u] == '\t')))
-        {
-            to -= 1u;
-        }
+        to = EMBED_CALL(scan_back, MarkdownCtx, .text = args->text, .from = from, .to = hashes, .bytes = " \t");
     }
     args->range_out[0][0] = from;
     args->range_out[0][1] = to;
@@ -1098,13 +1092,10 @@ EMBED_INLINE int slice_aligns(const MarkdownCtx *args)
 EMBED_INLINE unsigned int slice_cells(const MarkdownCtx *args)
 {
     const char *const text = args->text;
-    unsigned int to = args->slice->to;
-    unsigned int from =
-        EMBED_CALL(scan_end, MarkdownCtx, .text = text, .from = args->slice->from, .to = to, .bytes = " \t");
-    while ((to > from) && ((text[to - 1u] == ' ') || (text[to - 1u] == '\t')))
-    {
-        to -= 1u;
-    }
+    unsigned int from = EMBED_CALL(scan_end, MarkdownCtx, .text = text, .from = args->slice->from,
+                                   .to = args->slice->to, .bytes = " \t");
+    unsigned int to =
+        EMBED_CALL(scan_back, MarkdownCtx, .text = text, .from = from, .to = args->slice->to, .bytes = " \t");
     from += ((from < to) && (text[from] == '|')) ? 1u : 0u;
     to -= ((to > from) && (text[to - 1u] == '|') && ((to - 1u == from) || (text[to - 2u] != '\\'))) ? 1u : 0u;
     unsigned int count = 0u;
@@ -1122,10 +1113,7 @@ EMBED_INLINE unsigned int slice_cells(const MarkdownCtx *args)
         cell_from += (cell_from < cell_to) ? (unsigned int)cellul.span(&(CatenaFinitaCfg){
                                                  .src = &text[cell_from], .cap = cell_to - cell_from, .other = " \t"})
                                            : 0u;
-        while ((cell_to > cell_from) && ((text[cell_to - 1u] == ' ') || (text[cell_to - 1u] == '\t')))
-        {
-            cell_to -= 1u;
-        }
+        cell_to = EMBED_CALL(scan_back, MarkdownCtx, .text = text, .from = cell_from, .to = cell_to, .bytes = " \t");
         args->range_out[count][0] = cell_from;
         args->range_out[count][1] = cell_to;
         count += 1u;
@@ -1265,10 +1253,7 @@ EMBED_INLINE void flow_positioned(const MarkdownCtx *args)
         const int broken = ((to >= from + 2u) && (args->text[to - 1u] == ' ') && (args->text[to - 2u] == ' ')) ||
                            ((to > from) && (args->text[to - 1u] == '\\'));
         to -= ((to > from) && (args->text[to - 1u] == '\\')) ? 1u : 0u;
-        while ((to > from) && ((args->text[to - 1u] == ' ') || (args->text[to - 1u] == '\t')))
-        {
-            to -= 1u;
-        }
+        to = EMBED_CALL(scan_back, MarkdownCtx, .text = args->text, .from = from, .to = to, .bytes = " \t");
         EMBED_CALL(inline_positioned, MarkdownCtx, .text = args->text, .items = args->items, .writing = args->writing,
                    .flow = flow, .from = from, .to = to);
         if (at + 1u == args->count)

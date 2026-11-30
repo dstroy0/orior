@@ -135,11 +135,11 @@ EMBED_INLINE void search_fill(const ShapeSearchCtx *args)
             continue;
         }
         const unsigned int from = args->work_state->matcher.bound_from[bound];
-        unsigned int to = args->work_state->matcher.bound_to[bound];
-        while ((to > from) && (code->type[to - 1u] == CLI_SHAPE_BREAK))
-        {
-            to -= 1u;
-        }
+        const unsigned int bound_to = args->work_state->matcher.bound_to[bound];
+        // the parts of a code are far inside what an unsigned int counts
+        const unsigned int to =
+            bound_to - (unsigned int)memor.run_last(
+                           &(MemoriaCfg){.src = code->type + from, .bytes = bound_to - from, .val = CLI_SHAPE_BREAK});
         if (to > from)
         {
             mmgr_line_put_n(args->out, args->work_state->matcher.src + code->start[from],
@@ -238,10 +238,9 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
             at += 1u;
             continue;
         }
-        while ((end > at) && (work_state->code.type[end - 1u] == CLI_SHAPE_BREAK))
-        {
-            end -= 1u;
-        }
+        // the parts of a code are far inside what an unsigned int counts
+        end -= (unsigned int)memor.run_last(
+            &(MemoriaCfg){.src = work_state->code.type + at, .bytes = end - at, .val = CLI_SHAPE_BREAK});
         if (end == at)
         {
             at += 1u;

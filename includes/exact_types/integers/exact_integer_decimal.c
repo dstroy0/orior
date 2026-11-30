@@ -1,6 +1,7 @@
 
 // exact_integer_decimal.c: small scaling and decimal reading
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "exact_integer_internal.h"
 
@@ -298,11 +299,9 @@ static OriorExactStatus decimal_read(const char *text, size_t length, embed_u32 
     // Zeros at the end after the point are not places. 1.2300 and 1.23 are one number, and ".000" is
     // zero at no places. A count of those zeros refuses 1.2300 at a scale that accepts 1.23. A drop of
     // each digit of ".000" must leave one digit, or the read refuses a zero.
-    size_t trimmed_to = layout.fraction_to;
-    while ((trimmed_to > layout.fraction_from) && (text[trimmed_to - 1u] == '0'))
-    {
-        trimmed_to--;
-    }
+    const size_t trimmed_to =
+        layout.fraction_to - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = text + layout.fraction_from,
+                                        .cap = layout.fraction_to - layout.fraction_from, .other = "0");
     const size_t places = trimmed_to - layout.fraction_from;
     if (places > (size_t)digits)
     {

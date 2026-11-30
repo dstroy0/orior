@@ -394,10 +394,7 @@ int cli_debug_pane_key(const CliDebugPaneInputCfg *args)
     {
         first += cellul.span(&(CatenaFinitaCfg){.src = &bytes[first], .cap = last - first, .other = " \t"});
     }
-    while ((last > first) && ((bytes[last - 1ULL] == ' ') || (bytes[last - 1ULL] == '\t')))
-    {
-        last -= 1ULL;
-    }
+    last -= cellul.span_last(&(CatenaFinitaCfg){.src = &bytes[first], .cap = last - first, .other = " \t"});
     if (last == first)
     {
         return 1;

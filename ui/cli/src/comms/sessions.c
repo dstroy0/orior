@@ -674,12 +674,9 @@ EMBED_INLINE int sessions_run(const SessionsOpCtx *args)
 EMBED_INLINE const char *sessions_tree_name(const SessionsOpCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES});
-    unsigned long long cut = length;
     // a path ends in no separator; the name follows the last `/` or `\`
-    while ((cut > 0ULL) && (args->root[cut - 1ULL] != '/') && (args->root[cut - 1ULL] != '\\'))
-    {
-        cut -= 1ULL;
-    }
+    const unsigned long long cut =
+        length - cellul.span_not_last(&(CatenaFinitaCfg){.src = args->root, .cap = length, .other = "/\\"});
     mmgr_line_put_n(args->out, args->root, (cut > 1ULL) ? cut - 1ULL : cut);
     return args->root + cut;
 }

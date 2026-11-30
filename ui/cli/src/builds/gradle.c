@@ -196,12 +196,9 @@ EMBED_INLINE int gradle_white_byte(const GradleCtx *args)
 // the bytes from `end` back passed while they are whitespace
 EMBED_INLINE unsigned long long gradle_back(const GradleCtx *args)
 {
-    unsigned long long end = args->end;
-    while ((end > 0u) && EMBED_CALL(gradle_white_byte, GradleCtx, .byte = (unsigned char)args->script->text[end - 1u]))
-    {
-        end -= 1u;
-    }
-    return end;
+    // the bytes that gradle_white_byte holds
+    return args->end - cellul.span_last(&(CatenaFinitaCfg){
+                           .src = args->script->text, .cap = args->end, .other = " \t\n\v\f\r\x85\xa0"});
 }
 
 // the name of the block that a brace at `at` opens: the last word of the call before it, past its arguments and its

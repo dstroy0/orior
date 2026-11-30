@@ -36,10 +36,8 @@ static void latex_slash(const LatexReadCtx *args)
     {
         start += 1ULL;
     }
-    while ((end > start) && EMBED_CALL(cli_latex_internal.tex_white, CliLatexCtx, .character = text[end - 1ULL]))
-    {
-        end -= 1ULL;
-    }
+    // the bytes that cli_tex_white holds
+    end -= cellul.span_last(&(CatenaFinitaCfg){.src = text + start, .cap = end - start, .other = " \t\n\r\f\v"});
     VerbaLinea line = {args->out_capacity, CLI_PATH_MAX_LEN, 0ULL};
     unsigned long long at = start;
     while (at < end)

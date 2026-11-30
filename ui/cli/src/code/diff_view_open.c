@@ -169,11 +169,9 @@ EMBED_INLINE void parent_put(const DiffViewCtx *args)
         (mmgr_line_finish(&parent_line) != 0ULL) &&
         EMBED_CALL(git_asked, DiffViewCtx, .root = args->root, .out = &answer_line, .request = request, .count = 3u) &&
         mmgr_line_ok(&answer_line);
-    unsigned long long length = found ? answer_line.at : 0ULL;
-    while ((length != 0ULL) && ((answer[length - 1ULL] == '\n') || (answer[length - 1ULL] == '\r')))
-    {
-        length -= 1ULL;
-    }
+    const unsigned long long answered = found ? answer_line.at : 0ULL;
+    const unsigned long long length =
+        answered - cellul.span_last(&(CatenaFinitaCfg){.src = answer, .cap = answered, .other = "\r\n"});
     if (length == 0ULL)
     {
         mmgr_line_put(args->out, DIFF_VIEW_NOTHING);

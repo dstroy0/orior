@@ -7021,24 +7021,22 @@ static int view_map_line_places(unsigned long long line, unsigned int pair[2])
     return 1;
 }
 
-unsigned int cli_view_map_bars(const CliViewMapCfg *args)
+unsigned int cli_view_map_line_bars(const CliViewMapCfg *args)
 {
     unsigned int pair[2] = {0u, 0u};
-    return view_map_line_places(args->line, pair) ? (pair[1] - pair[0]) : 0u;
-}
-
-int cli_view_map_bar(const CliViewMapCfg *args)
-{
-    unsigned int pair[2] = {0u, 0u};
-    if (!view_map_line_places(args->line, pair) || (args->at >= (pair[1] - pair[0])))
+    if (!view_map_line_places(args->line, pair))
     {
-        return 0;
+        return 0u;
     }
-    return g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_view_map,
-                            .offset = CLI_DOCUMENT_MAP_BAR_AT(s_view_map_head.count, pair[0] + args->at),
-                            .dst = args->bar_out,
-                            .bytes = sizeof(CliDocumentMapBar)});
+    const unsigned int bars = pair[1] - pair[0];
+    const unsigned int count = (bars < args->capacity) ? bars : args->capacity;
+    // the line's bars lie together in the map, and one read takes them all
+    const int read = (count != 0u) && g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                                          .cell = s_view_map,
+                                          .offset = CLI_DOCUMENT_MAP_BAR_AT(s_view_map_head.count, pair[0]),
+                                          .dst = args->bars_out,
+                                          .bytes = (unsigned long long)count * sizeof(CliDocumentMapBar)});
+    return read ? count : 0u;
 }
 
 int cli_view_map_lines(const CliViewMapCfg *args)

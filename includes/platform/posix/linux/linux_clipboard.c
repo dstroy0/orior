@@ -1269,8 +1269,17 @@ unsigned int cli_clipboard_files_read(const CliEachCtx *args)
     const int own = s_owner.owning;
     if (own && (s_owner.content[CLI_X11_OWNER_COPIED] != NULL))
     {
-        count = EMBED_CALL(clipboard_copied_read, PosixClipboardCtx, .list = s_owner.content[CLI_X11_OWNER_COPIED],
-                           .size = s_owner.size[CLI_X11_OWNER_COPIED], .each = each, .context = context, .cut = cut);
+        // the list read out of its cell into a cell of this call, then its files read
+        const unsigned long long size = s_owner.size[CLI_X11_OWNER_COPIED];
+        char *const copied = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_platform_owner);
+        if ((copied != NULL) &&
+            g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = s_owner.content[CLI_X11_OWNER_COPIED], .offset = 0ULL, .dst = copied, .bytes = size}))
+        {
+            count = EMBED_CALL(clipboard_copied_read, PosixClipboardCtx, .list = copied, .size = size, .each = each,
+                               .context = context, .cut = cut);
+        }
+        g_platform_guard->persistent_buf_release(copied, g_cli_platform_owner);
     }
     if (own)
     {

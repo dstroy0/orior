@@ -426,16 +426,12 @@ EMBED_INLINE int wordmark_name_init(const WordmarkCtx *args)
     for (unsigned int row = 0u; row < height; row += 1u)
     {
         const unsigned char *const cover = &args->wordmark->name.cover[row * width];
-        unsigned int first = 0u;
-        unsigned int inner_end = width;
-        while ((first < width) && (cover[first] == 0u))
-        {
-            first += 1u;
-        }
-        while ((inner_end > first) && (cover[inner_end - 1u] == 0u))
-        {
-            inner_end -= 1u;
-        }
+        // a row's width is far inside what an unsigned int counts
+        const unsigned int first =
+            (unsigned int)EMBED_CALL(memor.run, MemoriaCfg, .src = cover, .bytes = width, .val = 0u);
+        const unsigned int inner_end =
+            width - (unsigned int)EMBED_CALL(memor.run_last, MemoriaCfg, .src = cover + first, .bytes = width - first,
+                                             .val = 0u);
         // a column of the mask is below 2^16
         args->wordmark->text_color[row][0] = (unsigned short)first;
         args->wordmark->text_color[row][1] = (unsigned short)inner_end;

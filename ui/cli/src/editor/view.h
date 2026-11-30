@@ -233,23 +233,22 @@ const CliViewFrame *cli_view_frame_read(const CliViewAtCfg *args);
 // cells a unit of the gap that opens a line. The place returns 1, or 0 where no view is open under the key or the
 // cells cannot meet the map.
 //
-// The bars count of `line`, 0 where the map holds no line `line`. The bar `at` of `line` goes into `bar_out`: 1, or 0
-// where the map holds no such bar. The lines writes the map's first line into `from_out` and its count into
-// `count_out`: 1, or 0 where the views hold no map. The release gives the map back
+// The line bars read the bars of `line` in order, `capacity` of them at most, into `bars_out` in one read of the map.
+// The answer is the count read, 0 where the map holds no line `line`. The lines writes the map's first line into
+// `from_out` and its count into `count_out`: 1, or 0 where the views hold no map. The release gives the map back
 typedef struct
 {
     const char *key;
     unsigned long long first;
     unsigned long long last;
     unsigned long long line;
-    unsigned int at;
-    CliDocumentMapBar *bar_out;
+    unsigned int capacity;
+    CliDocumentMapBar *bars_out;
     unsigned long long *from_out;
     unsigned int *count_out;
 } CliViewMapCfg;
 int cli_view_map_place(const CliViewMapCfg *args);
-unsigned int cli_view_map_bars(const CliViewMapCfg *args);
-int cli_view_map_bar(const CliViewMapCfg *args);
+unsigned int cli_view_map_line_bars(const CliViewMapCfg *args);
 int cli_view_map_lines(const CliViewMapCfg *args);
 void cli_view_map_release(const CliViewMapCfg *args);
 

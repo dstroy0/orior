@@ -549,17 +549,19 @@ void test_a_table_s_map_positions_each_field_at_its_column(void)
     unsigned int count = 0u;
     TEST_ASSERT_TRUE(cli_view_map_lines(&(CliViewMapCfg){.from_out = &from, .count_out = &count}));
     TEST_ASSERT_EQUAL_UINT32(2u, count);
-    TEST_ASSERT_EQUAL_UINT32(3u, cli_view_map_bars(&(CliViewMapCfg){.line = 0ull}));
-    TEST_ASSERT_EQUAL_UINT32(3u, cli_view_map_bars(&(CliViewMapCfg){.line = 1ull}));
+    CliDocumentMapBar bars[4];
+    TEST_ASSERT_EQUAL_UINT32(3u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 0ull, .capacity = 4u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(3u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 1ull, .capacity = 4u, .bars_out = bars}));
     // the second line's bars: its fields at their columns, each as wide as it measures
     static const unsigned int s_bars[3][2] = {{0u, 4u}, {5u, 1u}, {8u, 1u}};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        CliDocumentMapBar bar = {0u, 0u, 0u};
-        TEST_ASSERT_TRUE(cli_view_map_bar(&(CliViewMapCfg){.line = 1ull, .at = at, .bar_out = &bar}));
-        TEST_ASSERT_EQUAL_UINT32(s_bars[at][0], bar.start);
-        TEST_ASSERT_EQUAL_UINT32(s_bars[at][1], bar.width);
+        TEST_ASSERT_EQUAL_UINT32(s_bars[at][0], bars[at].start);
+        TEST_ASSERT_EQUAL_UINT32(s_bars[at][1], bars[at].width);
     }
+    // a capacity under the line's bars reads the first of them alone
+    TEST_ASSERT_EQUAL_UINT32(2u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 1ull, .capacity = 2u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(0u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 2ull, .capacity = 4u, .bars_out = bars}));
     cli_view_map_release(&(CliViewMapCfg){.key = NULL});
 }
 

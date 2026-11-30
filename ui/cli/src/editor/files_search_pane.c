@@ -129,11 +129,8 @@ EMBED_INLINE unsigned int search_sets_read(const FilesSearchPaneCtx *args)
                                                   .text = sets, .at = at, .size = size, .set = "\n");
         const unsigned long long from = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
                                                    .text = sets, .at = at, .size = end, .set = " \t\r");
-        unsigned long long to = end;
-        while ((to > from) && ((sets[to - 1ULL] == ' ') || (sets[to - 1ULL] == '\t') || (sets[to - 1ULL] == '\r')))
-        {
-            to -= 1ULL;
-        }
+        const unsigned long long to =
+            end - cellul.span_last(&(CatenaFinitaCfg){.src = sets + from, .cap = end - from, .other = " \t\r"});
         const unsigned long long line_start = at;
         at = end + 1ULL;
         if ((to == from) || (sets[to - 1ULL] != ':') || (to - from < 2ULL))
@@ -146,11 +143,9 @@ EMBED_INLINE unsigned int search_sets_read(const FilesSearchPaneCtx *args)
             lines_to = line_start;
         }
         count += 1u;
-        unsigned long long name_end = to - 1ULL;
-        while ((name_end > from) && (sets[name_end - 1ULL] == ' '))
-        {
-            name_end -= 1ULL;
-        }
+        const unsigned long long name_end =
+            (to - 1ULL) -
+            cellul.span_last(&(CatenaFinitaCfg){.src = sets + from, .cap = (to - 1ULL) - from, .other = " "});
         const unsigned long long length =
             (name_end - from < CLI_SEARCH_NAME_MAX - 1ULL) ? name_end - from : CLI_SEARCH_NAME_MAX - 1ULL;
         if (count == args->set)

@@ -116,11 +116,7 @@ static void ssh_put_text(SshWriter *writer, const char *text)
 // The 32 bytes of `big` put as an mpint: its bytes past its leading zeros, and a zero first where its high bit is 1
 static void ssh_put_mpint(SshWriter *writer, const unsigned char big[32])
 {
-    unsigned long long first = 0ULL;
-    while ((first < 32ULL) && (big[first] == 0u))
-    {
-        first += 1ULL;
-    }
+    const unsigned long long first = memor.run(&(MemoriaCfg){.src = big, .bytes = 32u, .val = 0u});
     const int signed_high = (first < 32ULL) && ((big[first] & 0x80u) != 0u);
     ssh_put_number(writer, (32ULL - first) + (signed_high ? 1ULL : 0ULL));
     if (signed_high)

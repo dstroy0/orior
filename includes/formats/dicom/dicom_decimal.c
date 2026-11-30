@@ -7,17 +7,32 @@
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
+unsigned long long dicom_padded_end(const unsigned char *value, unsigned long long from, unsigned long long end)
+{
+    // The padding is spaces and NULs in any order. Each pass takes the NULs at the end, then the spaces before them.
+    // The trim ends at a pass that takes neither
+    unsigned long long trimmed = 1ULL;
+    while (trimmed != 0ULL)
+    {
+        // Explicit casts read the length of the value as a count in memory, and its bytes as text
+        trimmed = EMBED_CALL(memor.run_last, MemoriaCfg, .src = value + from, .bytes = (size_t)(end - from), .val = 0u);
+        end -= trimmed;
+        const unsigned long long spaces =
+            EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = (const char *)value + from,
+                       .cap = (size_t)(end - from), .other = " ");
+        end -= spaces;
+        trimmed += spaces;
+    }
+    return end;
+}
+
 static int dicom_decimal_parse(const unsigned char *text, unsigned long long length, DicomDecimal *out,
                                EngineError *error)
 {
     // Explicit casts read the bytes of the element as its text, and its length as a count in memory
     unsigned long long at =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)text, .cap = (size_t)length, .other = " ");
-    unsigned long long end = length;
-    while ((end > at) && ((text[end - 1ULL] == ' ') || (text[end - 1ULL] == '\0')))
-    {
-        end -= 1ULL;
-    }
+    const unsigned long long end = dicom_padded_end(text, at, length);
     int negative = 0;
     if ((at < end) && ((text[at] == '+') || (text[at] == '-')))
     {

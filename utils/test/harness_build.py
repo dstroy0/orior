@@ -26,6 +26,8 @@ the compiler and the linker's tools.
     harness.py source cells [folder]          every persistent take under the folder, with the function it is in,
                                               what it is assigned to, where the function releases it and its escape
                                               class, as build/harness/out/cells.tsv, the classes counted
+    harness.py source byte-loops [folder]...  each loop that steps one byte at a time over a text, as the compiler
+                                              types it, with what it does, as build/harness/out/byte_loops.tsv
 
 Logs and listings go under build/ and build/harness/out."""
 
@@ -675,6 +677,168 @@ def cmd_source_cells(a):
     return 0
 
 
+# The loops that step one byte at a time over a text. The loop's variable or pointer moves by 1. Its condition or body
+# reads a character at that variable. The compiler gives the types. Thus a typedef of a character counts, and an index
+# into words does not
+BYTE_LOOP_MATCHERS = [
+    "set output diag",
+    "set bind-root false",
+    'let step anyOf(unaryOperator(anyOf(hasOperatorName("++"), hasOperatorName("--")), hasUnaryOperand(ignoringParenImpCasts('
+    'declRefExpr(to(varDecl().bind("v")))))), binaryOperator(anyOf(hasOperatorName("+="), hasOperatorName("-=")), hasLHS('
+    'ignoringParenImpCasts(declRefExpr(to(varDecl().bind("v"))))), hasRHS(ignoringParenImpCasts(integerLiteral(equals(1))))))',
+    'let named expr(anyOf(ignoringParenImpCasts(declRefExpr(to(varDecl(equalsBoundNode("v"))))), hasDescendant(declRefExpr('
+    'to(varDecl(equalsBoundNode("v")))))))',
+    'let access expr(anyOf(arraySubscriptExpr(hasBase(hasType(pointsTo(isAnyCharacter()))), hasIndex(named)), unaryOperator('
+    'hasOperatorName("*"), hasUnaryOperand(allOf(hasType(pointsTo(isAnyCharacter())), named)))))',
+    "let reads anyOf(access, hasDescendant(access))",
+    "match stmt(isExpansionInMainFile(), anyOf(forStmt(hasIncrement(step), anyOf(hasCondition(reads), hasBody(reads))), "
+    "whileStmt(hasBody(hasDescendant(step)), anyOf(hasCondition(reads), hasBody(reads))), doStmt(hasBody(hasDescendant("
+    'step)), anyOf(hasCondition(reads), hasBody(reads))))).bind("loop")',
+]
+
+# What a byte loop's text does, the first class that holds. The classes are a copy, a compare of two texts, a fill and a
+# count. Then a search or a skip that ends at a byte, and else a step of the loop's own work
+BYTE_LOOP_CLASSES = [
+    ("copy", re.compile(r"(\w+\s*\[[^\]]+\]|\*\s*\w+)\s*=\s*[\w>.\-]+\s*\[[^\]]+\]\s*;|\*\s*\w+\s*=\s*\*\s*\w+\s*;")),
+    ("compare", re.compile(r"\[[^\]]+\]\s*[!=]=\s*[\w>.\-()]+\s*\[[^\]]+\]")),
+    ("fill", re.compile(r"\[[^\]]+\]\s*=\s*(?:0|0u|'[^']+'|\w+)\s*;")),
+    ("count", re.compile(r"\bif\s*\([^;{]*\[[^\]]+\][^;{]*\)\s*\{?\s*\w+\s*\+=\s*1")),
+    ("search", re.compile(r"\b(?:break|return)\b|\[[^\]]+\]\s*[!=]=\s*'")),
+]
+
+
+def byte_loop_target(path):
+    """The target a source parses under: Linux's for a POSIX or Linux source, Apple's for a Darwin one, else the host's."""
+    named = path.replace("\\", "/")
+    if "/posix/" in named or "/linux/" in named or named.endswith("_linux.c") or "/x11" in named:
+        return ["--target=x86_64-unknown-linux-gnu"]
+    if "/darwin/" in named or "/macos/" in named or named.endswith("_darwin.c"):
+        return ["--target=arm64-apple-darwin"]
+    return []
+
+
+def byte_loop_text(lines, at):
+    """The loop that starts on the line `at`, from its head to its closing brace or its first statement's end."""
+    depth = 0
+    opened = False
+    taken = []
+    for text in lines[at:at + 400]:
+        taken.append(text)
+        code = re.sub(r"//.*|'(?:\\.|[^'])*'|\"(?:\\.|[^\"])*\"", "", text)
+        depth += code.count("{") - code.count("}")
+        opened = opened or ("{" in code)
+        if opened and depth <= 0:
+            break
+        if not opened and code.rstrip().endswith(";") and not code.lstrip().startswith(("for", "while")):
+            break
+    return taken
+
+
+def byte_loop_plain(text):
+    """The MMgr call that a byte loop is whole, where its body is one plain statement. That statement is a copy, a
+    fill, a compare, a skip, a search or a count of one byte. An empty answer is a loop with work of its own in it."""
+    code = re.sub(r"//[^\n]*", "", "\n".join(text))
+    code = re.sub(r"\s+", " ", code).strip()
+    head = re.match(r"(for|while)\s*\((.*?)\)\s*(\{.*\}|;)$", code)
+    if head is None:
+        return ""
+    kind, condition, body = head.group(1), head.group(2), head.group(3)
+    # the condition of a for: its middle part, between its two semicolons at the top level
+    if kind == "for":
+        parts = condition.split(";")
+        if len(parts) != 3:
+            return ""
+        condition = parts[1]
+    inner = body.strip("{} ;").strip()
+    statements = [part.strip() for part in inner.split(";") if part.strip()]
+    step = r"^(?:\w+\s*(?:\+=|-=)\s*1\w*|\w+\s*(?:\+\+|--)|(?:\+\+|--)\s*\w+)$"
+    subscript = r"[\w>.\-]+\s*\[[^\]]+\]"
+    if kind == "while":
+        work = [part for part in statements if not re.match(step, part)]
+        if len(statements) == len(work):
+            return ""
+        statements = work
+    if not statements:
+        if re.search(subscript + r"\s*[!=]=\s*" + subscript, condition):
+            return "compare: cellul.diff"
+        return "skip or search: cellul.chr, span, span_not, ascii.in" if re.search(subscript, condition) else ""
+    if len(statements) != 1:
+        return ""
+    one = statements[0]
+    if re.match(r"^" + subscript + r"\s*=\s*" + subscript + r"$", one):
+        return "copy: memor.cpy"
+    if re.match(r"^" + subscript + r"\s*=\s*[^\[\]()]+$", one):
+        return "fill: memor.set"
+    if re.match(r"^if\s*\(.*" + subscript + r".*\)\s*\{?\s*\w+\s*(?:\+=\s*1\w*|\+\+)\s*\}?$", one):
+        return "count: cellul.chr jumps"
+    return ""
+
+
+def cmd_source_byte_loops(a):
+    """Each loop under the folders that steps one byte at a time over a text, as the compiler types it. Each goes to
+    build/harness/out/byte_loops.tsv with its class and its head, and the call prints the count of each class."""
+    sources = []
+    for named in a.folders:
+        full = os.path.join(ROOT, *named.split("/"))
+        if os.path.isfile(full):
+            sources.append(full)
+            continue
+        for folder, folders, names in os.walk(full):
+            folders[:] = [name for name in folders if os.path.join(folder, name) not in [os.path.join(ROOT, *skip.split("/")) for skip in a.skip]]
+            sources.extend(os.path.join(folder, name) for name in names if name.endswith(".c"))
+    query = os.path.join(os.environ.get("LLVM_BIN", r"C:\Program Files\LLVM\bin"), "clang-query")
+    words = [word for matcher in BYTE_LOOP_MATCHERS for word in ("-c", matcher)]
+
+    def loops_of(source):
+        said = subprocess.run(
+            [query, *words, source, "--", "-std=c11", "-I", ROOT, "-I", os.path.join(ROOT, "build", "unity", "src"), "-DUNITY_INCLUDE_DOUBLE",
+             "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)",
+             *byte_loop_target(source)],
+            cwd=ROOT, capture_output=True, text=True, errors="replace",
+        )
+        lines = [int(found.group(1)) for found in re.finditer(r":(\d+):\d+: note: \"loop\" binds here", said.stdout + said.stderr)]
+        failed = re.search(r": (?:fatal )?error:", said.stdout + said.stderr) is not None
+        return source, sorted(set(lines)), failed
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=FRAME_JOBS) as pool:
+        found = list(pool.map(loops_of, sorted(sources)))
+    rows = []
+    for source, lines_at, _ in found:
+        if not lines_at:
+            continue
+        with open(source, encoding="utf-8", errors="replace") as read:
+            lines = read.read().split("\n")
+        for line in lines_at:
+            text = byte_loop_text(lines, line - 1)
+            joined = " ".join(part.strip() for part in text)
+            body = re.sub(r"//[^\n]*", "", "\n".join(text))
+            kind = next((name for name, pattern in BYTE_LOOP_CLASSES if pattern.search(body)), "step")
+            plain = byte_loop_plain(text)
+            rows.append((os.path.relpath(source, ROOT).replace("\\", "/"), line, kind, plain, len(text), joined[:240]))
+    os.makedirs(OUT, exist_ok=True)
+    listed = os.path.join(OUT, "byte_loops.tsv")
+    plains = {}
+    for row in rows:
+        if row[3]:
+            plains[row[3]] = plains.get(row[3], 0) + 1
+    print("plain loops, each one MMgr call whole:")
+    print("\n".join("%6d %s" % (count, name) for name, count in sorted(plains.items(), key=lambda pair: -pair[1])))
+    print("loops with work of their own, by what the work reads as:")
+    with open(listed, "w", encoding="utf-8", newline="\n") as out:
+        out.write("file\tline\tclass\tplain\tlines\tloop\n")
+        out.write("".join("\t".join(str(field) for field in row) + "\n" for row in rows))
+    kinds = {}
+    for row in rows:
+        if not row[3]:
+            kinds[row[2]] = kinds.get(row[2], 0) + 1
+    print("\n".join("%6d %s" % (count, name) for name, count in sorted(kinds.items(), key=lambda pair: -pair[1])))
+    unparsed = [os.path.relpath(source, ROOT).replace("\\", "/") for source, _, failed in found if failed]
+    for source in unparsed:
+        print("  not parsed whole: %s" % source)
+    print("%d loops over %d sources, %d not parsed whole: %s" % (len(rows), len(sources), len(unparsed), listed))
+    return 0
+
+
 def register(sub):
     """The build and source groups' commands added to harness.py's subparsers."""
     group = sub.add_parser("build", help="the window's program and MMgr's suites built")
@@ -721,6 +885,10 @@ def register(sub):
     p = source.add_parser("cells", help="every persistent take under the folder with its function, target, releases and escape class, to build/harness/out/cells.tsv")
     p.add_argument("folder", nargs="?", default="ui/cli/src", help="the folder under the tree to read, ui/cli/src by default")
     p.set_defaults(fn=cmd_source_cells)
+    p = source.add_parser("byte-loops", help="each loop that steps one byte at a time over a text, to build/harness/out/byte_loops.tsv")
+    p.add_argument("folders", nargs="*", default=["ui", "includes"], help="the folders or sources read, from the top of the tree")
+    p.add_argument("--skip", nargs="*", default=["includes/mmgr"], help="the folders under them left out")
+    p.set_defaults(fn=cmd_source_byte_loops)
     p = source.add_parser("analyze", help="the clang static analyzer over the sources or folders named, its findings under build/harness/out")
     p.add_argument("sources", nargs="+", help="C sources or folders, from the top of the tree")
     p.add_argument("--notes", action="store_true", help="each finding's path through the code written after it")

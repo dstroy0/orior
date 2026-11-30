@@ -146,11 +146,11 @@ EMBED_INLINE void check_notation(const GradleCheckCtx *args)
     {
         return;
     }
-    unsigned long long end = at + 1u;
-    while ((end < line_end) && (class_of[end] == CLI_GRADLE_STRING))
-    {
-        end += 1u;
-    }
+    const unsigned long long opened = at + 1u;
+    const unsigned long long end =
+        opened + memor.run(&(MemoriaCfg){.src = class_of + opened,
+                                         .bytes = (line_end > opened) ? (line_end - opened) : 0ULL,
+                                         .val = CLI_GRADLE_STRING});
     const unsigned long long inner_from = at + 1u;
     const unsigned long long inner_to = ((end > 0u) && (end - 1u > at + 1u)) ? end - 1u : at + 1u;
     const char *const supplied = text + inner_from;

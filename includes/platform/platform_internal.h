@@ -104,7 +104,7 @@ int platform_folder_made_as(const char *path, unsigned int mode);
 // platform_process_ended closes the platform, then calls this
 void platform_process_exited(int code);
 
-// The words of the command line of the process in cells of the pool, each terminated, and their count in `*count`.
+// The words of the command line of the process outside the pool, each terminated, and their count in `*count`.
 // The array ends with NULL. A system whose entry gives the words answers NULL
 char **platform_arguments_read(int *count);
 

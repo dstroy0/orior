@@ -239,19 +239,17 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
             }
         }
     }
-    // each line's bars, a line the map does not hold left as ground
+    // Each line's bars, a line the map does not hold left as ground. A bar starts a cell past the bar before it at the
+    // least. Thus a bar past the first GUI_MAP_WIDEST starts past the map's width
+    CliDocumentMapBar read[GUI_MAP_WIDEST];
     for (unsigned long long line = first; args->map->lines && (line < end); line += 1ULL)
     {
-        const unsigned int bars = cli_view_map_bars(&(CliViewMapCfg){.line = line});
+        const unsigned int bars =
+            cli_view_map_line_bars(&(CliViewMapCfg){.line = line, .capacity = GUI_MAP_WIDEST, .bars_out = read});
         const int y = args->place.y + ((int)(line - first) * row_height);
         for (unsigned int bar = 0u; bar < bars; bar += 1u)
         {
-            CliDocumentMapBar read = {0u, 0u, 0u};
-            if (!cli_view_map_bar(&(CliViewMapCfg){.line = line, .at = bar, .bar_out = &read}))
-            {
-                break;
-            }
-            const CliDocumentMapBar *const one = &read;
+            const CliDocumentMapBar *const one = &read[bar];
             if (one->start >= GUI_MAP_WIDEST)
             {
                 continue;

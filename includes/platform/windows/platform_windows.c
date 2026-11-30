@@ -629,6 +629,17 @@ PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler 
     return (PlatformSignalHandler)InterlockedExchangePointer((PVOID volatile *)&s_interrupt_handler, (PVOID)handler);
 }
 
+// The UTF-16 units of a command line, its terminator among them, as CreateProcess bounds them. A unit is 3 bytes of
+// UTF-8 at most, and a word's terminator takes the place of a unit between words. A word takes 2 units at least
+#define PLATFORM_COMMAND_LINE_UNITS 32768u
+#define PLATFORM_ARGUMENT_BYTES (4u * PLATFORM_COMMAND_LINE_UNITS)
+#define PLATFORM_ARGUMENT_WORDS ((PLATFORM_COMMAND_LINE_UNITS / 2u) + 1u)
+
+// The words of the command line, and the array of them that ends with NULL. They last as long as the process, outside
+// the pool, as the words that the entry of a POSIX system gives. Thus the pool empties for a request with no cell out
+static char s_argument_text[PLATFORM_ARGUMENT_BYTES];
+static char *s_arguments[PLATFORM_ARGUMENT_WORDS + 1u];
+
 char **platform_arguments_read(int *count)
 {
     int wide_count = 0;
@@ -638,35 +649,28 @@ char **platform_arguments_read(int *count)
     {
         return NULL;
     }
-    // The words last as long as the process, and the process owns them. Explicit cast widens the count of the words,
-    // which is not negative, to the bytes of the array
-    char **const words = (char **)platform_cell_taken(((unsigned long long)wide_count + 1ULL) * sizeof(char *),
-                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    // The bounds hold each command line that Windows starts a process with. A word that does not fit ends the read
+    unsigned int used = 0u;
     int made = 0;
-    for (int at = 0; (words != NULL) && (at < wide_count); at += 1)
+    for (int at = 0; (at < wide_count) && (made < (int)PLATFORM_ARGUMENT_WORDS); at += 1)
     {
-        // the bytes of the word as UTF-8, its terminator among them
-        const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide[at], -1, NULL, 0, NULL, NULL);
-        // Explicit cast widens the count of the bytes, which the call gives above 0, to the bytes of the cell
-        char *const word = (bytes > 0)
-                               ? (char *)platform_cell_taken((unsigned long long)bytes, platform_place_g_program_owner,
-                                                             PLATFORM_TIER_PERSISTENT)
-                               : NULL;
-        if ((word == NULL) || (WideCharToMultiByte(CP_UTF8, 0, wide[at], -1, word, bytes, NULL, NULL) != bytes))
+        // Explicit cast narrows the room left, PLATFORM_ARGUMENT_BYTES at most, to the int that the call takes. The
+        // bytes of the word as UTF-8 go in with their terminator
+        const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide[at], -1, s_argument_text + used,
+                                              (int)(PLATFORM_ARGUMENT_BYTES - used), NULL, NULL);
+        if (bytes <= 0)
         {
             break;
         }
-        words[at] = word;
+        s_arguments[made] = s_argument_text + used;
+        // Explicit cast widens the count of the bytes, which the call gives above 0
+        used += (unsigned int)bytes;
         made += 1;
     }
     (void)LocalFree(wide);
-    if (words == NULL)
-    {
-        return NULL;
-    }
-    words[made] = NULL;
+    s_arguments[made] = NULL;
     *count = made;
-    return words;
+    return s_arguments;
 }
 
 void platform_process_exited(int code)
