@@ -313,8 +313,11 @@ def lowered_priority():
 
 def suite_env():
     """A suite's environment: git signs none of its fixtures' commits and tags, and git leaves their line ends as
-    written."""
-    return dict(os.environ, GIT_CONFIG_COUNT="3", GIT_CONFIG_KEY_0="commit.gpgsign", GIT_CONFIG_VALUE_0="false", GIT_CONFIG_KEY_1="tag.gpgsign", GIT_CONFIG_VALUE_1="false", GIT_CONFIG_KEY_2="core.autocrlf", GIT_CONFIG_VALUE_2="false")
+    written. The suites also get the settings of each service of harness.py services that runs, where the caller gives
+    none."""
+    import harness_services  # pylint: disable=import-outside-toplevel
+
+    return dict(harness_services.settings(), **os.environ, GIT_CONFIG_COUNT="3", GIT_CONFIG_KEY_0="commit.gpgsign", GIT_CONFIG_VALUE_0="false", GIT_CONFIG_KEY_1="tag.gpgsign", GIT_CONFIG_VALUE_1="false", GIT_CONFIG_KEY_2="core.autocrlf", GIT_CONFIG_VALUE_2="false")
 
 
 def sanitizer_reports(name, run):

@@ -106,6 +106,36 @@ python utils/maint/data/salishan/get_papers.py
 
 You can't fetch the hand extractions. They are copied by hand out of published papers and are not included here, as [What is not here](research.md#what-is-not-here) explains. Everything that doesn't read a paper or one of those tables runs without them.
 
+## The command line's tests
+
+The harness builds the command line and runs its suites:
+
+```sh
+python utils/test/harness.py cli test                 every suite
+python utils/test/harness.py cli test pg mysql        the suites you name
+```
+
+Some suites sign in to real servers: `test_db_servers`, `test_pg` and `test_mysql`. They need PostgreSQL, MySQL, MariaDB and an ssh server. The harness starts all four as containers of your own Docker:
+
+```sh
+python utils/test/harness.py services up       start the servers, and wait until each one answers
+python utils/test/harness.py services status   show each server and its state
+python utils/test/harness.py services down     remove the servers and their passwords
+```
+
+Each server listens on 127.0.0.1 only, on a port above the usual one. Thus the servers do not touch a database of your own. The harness makes the passwords and the ssh key at the first `up`, and keeps them in `build/services`. Only you can read that folder. `cli test` finds the servers that run and tells the suites where they are. You set nothing yourself.
+
+A suite skips each check whose server or tool is not there, and says why. These are the usual causes:
+
+| The skip says | What to do |
+| --- | --- |
+| `ORIOR_PG_PASSWORD names no password` | `harness.py services up` |
+| `no ssh or password is named for the tests` | `harness.py services up` |
+| `no Python with pytest on this machine` | install pytest for the first `python3` on your PATH |
+| `no keychain on this machine` | on Linux, install `secret-tool` (package `libsecret-tools`) and run a Secret Service, such as GNOME Keyring |
+
+The servers need Docker with Linux containers. On Linux, add yourself to the `docker` group once (`sudo usermod -aG docker $USER`), and then log in again.
+
 ## Checks
 
 ```sh

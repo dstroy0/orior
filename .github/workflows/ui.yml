@@ -65,6 +65,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libssl-dev build-essential clang lld llvm cmake ninja-build ruby
 
+      # the servers that the database suites sign in to, on the runner's own Docker. The suites ignore their live cases
+      # on a runner with none
+      - name: The suites' services
+        if: runner.os == 'Linux'
+        run: python utils/test/harness.py services up
+
       - name: The command line's checks
         run: python utils/test/harness.py cli test
 
