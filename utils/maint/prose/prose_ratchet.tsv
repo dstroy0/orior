@@ -740,7 +740,6 @@ ui/cli/src/editor/files_search_pane.c	1
 ui/cli/src/editor/highlight.h	31
 ui/cli/src/editor/highlight_line.c	37
 ui/cli/src/editor/highlight_store.c	1
-ui/cli/src/editor/pages.h	36
 ui/cli/src/editor/pages_internal.h	36
 ui/cli/src/editor/vim_commands.c	2
 ui/cli/src/editor/vim_internal.h	29
