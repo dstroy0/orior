@@ -43,8 +43,10 @@ file for the license can miss this one.
   5e63781db took out `cli_requests_send`, the only call that took it.
 - `ui/cli/src/requests/requests.h:35` declares `CliRequestsAddressCfg`, and line 80 defines it. Commit 5e63781db took
   out `cli_requests_get`, the only call that took it.
+- `ui/cli/src/editor/pages.h:21` declares `CliPagesOutCfg`, and line 104 defines it. Commit 5e63781db took out
+  `cli_pages_read`, the only call that took it.
 
-No code uses either type now.
+No code uses these types now.
 
 ## Comments still to correct
 
