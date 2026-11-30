@@ -672,7 +672,6 @@ ui/README.md	2
 ui/ROADMAP.md	2
 ui/cli/build.sh	28
 ui/cli/sanitize_ignore.txt	1
-ui/cli/src/builds/builds.h	32
 ui/cli/src/builds/compile_db.h	32
 ui/cli/src/builds/compile_db_flags.c	28
 ui/cli/src/builds/compile_db_internal.h	22
