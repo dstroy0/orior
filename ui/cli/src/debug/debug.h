@@ -1,28 +1,29 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug.h: debugging through debug adapters: lldb-dap for C, C++ and Rust, gdb where lldb-dap is not found, and debugpy
-// for Python, as each toolchain's `debugger` in toolchains.json names it. A file of a compiled language is first built
-// for debugging, by the `builds` of the toolchain that has its language, into build/debug/, and the program built is
-// what runs.
+// debug.h: the debugger, through debug adapters. That is lldb-dap for C, C++ and Rust, gdb where the code finds no
+// lldb-dap, and debugpy for Python. Each toolchain's `debugger` in toolchains.json names its adapter. The code first
+// builds a file of a compiled language for debugging, by the `builds` of the toolchain that has its language, into
+// build/debug/. The program that it builds is what runs.
 //
-// More than one session runs at once, each by its number, each its own adapter with its own threads and stack. A
-// session starts by launching a file, by launching pytest on one test, by attaching to a process by its number or to a
-// debugger listening at an address, or as the child a session's program started, which debugpy requests by its
-// `debugpyAttach` event. A session goes as the protocol has it: the adapter is started and informed of who requests,
-// the program is launched or attached to, the breakpoints and the exceptions to stop on are set once the adapter
-// reports it is ready for them, and the program runs. From then on the adapter's events go to the function the session
-// was started with, with the session's number, and the stack, the variables, the memory, the instructions and the steps
-// are requested from the session named.
+// More than one session runs at once, each by its number, each with its own adapter, its own threads and its own stack.
+// A session starts at the launch of a file, or at the launch of pytest on one test. It also starts when the code
+// attaches to a process by its number, or to a debugger that listens at an address. It also starts as the child that a
+// session's program started, which debugpy asks for by its `debugpyAttach` event. A session goes as the protocol has
+// it: the code starts the adapter and tells it who asks. Then it launches or attaches to the program.
 //
-// A breakpoint stops only where its condition is true, or at the count of hits it gives, and one with a message writes
-// the message in place of stopping. A file's breakpoints go to each session that debugs its language. Stepping stays
-// to the tree's own code where the tree requests it, and passes over the code its patterns name: by debugpy's rules for
-// Python, and by lldb's step-avoid pattern for the rest.
+// Once the adapter reports that it is ready, the code sets the breakpoints and the exceptions to stop on, and the
+// program runs. From then on, the adapter's events go to the function that the session started with, with the session's
+// number. The code asks the session named for the stack, the variables, the memory, the instructions and the steps.
 //
-// Lines here count from 0, as the editor counts them, and the adapter is informed they count from 1. What a call gives
-// is written as JSON, as the window reads it (debug_session.c, debug_start.c, debug_launch.c, debug_events.c,
-// debug_find.c, debug_arguments.c, debug_requests.c, debug_step.c, debug_watch.c, debug_lldb.c, debug_processes.c,
-// debug_bytecode.c)
+// A breakpoint stops only where its condition is true, or at the count of hits that it gives. One with a message writes
+// the message instead of a stop. A file's breakpoints go to each session that debugs its language. Steps stay in the
+// tree's own code where the tree asks for that, and pass over the code that its patterns name. That is by debugpy's
+// rules for Python, and by lldb's step-avoid pattern for the rest.
+//
+// Lines here count from 0, as the editor counts them, and the code tells the adapter that they count from 1. The code
+// writes what a call gives as JSON, as the window reads it. The sources are these (debug_session.c, debug_start.c,
+// debug_launch.c, debug_events.c, debug_find.c, debug_arguments.c, debug_requests.c, debug_step.c, debug_watch.c,
+// debug_lldb.c, debug_processes.c, debug_bytecode.c)
 #ifndef DEBUG_H
 #define DEBUG_H
 #include "../command_line/callback_cfg.h"
@@ -58,63 +59,79 @@ typedef struct
 // a path an adapter named written into `out` as the JSON string the window reads it as
 typedef void (*CliDebugPathWritten)(const CliDebugPathWrittenCfg *args);
 
-// a session started as the object `start` of `json` specifies, in the tree at `root`, with the object `options`, its
-// events going to `emit`: what the session is into `out`, its number first, 1, or 0 with why given. `start` is tagged
-// by its "type": "file" with "path" and "language", "test" with "id", "process" with "pid", "language" and "parent",
-// "address" with "host", "port" and "remote", "child" with "parent" and "config", and "record" with "path". `options`
-// contains "breakpoints", by file, "exceptions", "stepping" with "ours_only" and "skip", and "entry" (debug_start.c)
+// a session started as the object `start` of `json` gives it, in the tree at `root`, with the object `options`, and
+// with its events to `emit`. What the session is goes into `out`, its number first. 1, or 0 with why given. The tag of
+// `start` is its `"type"`: `"file"` with `"path"` and `"language"`, `"test"` with `"id"`, and `"process"` with `"pid"`,
+// `"language"` and `"parent"`. Also `"address"` with `"host"`, `"port"` and `"remote"`, `"child"` with `"parent"` and
+// `"config"`, and `"record"` with `"path"`. The object `options` holds `"breakpoints"`, by file, `"exceptions"`,
+// `"stepping"` with `"ours_only"` and `"skip"`, and `"entry"` (debug_launch.c)
 int cli_debug_start(const CliDebugRootCfg *args);
 
-// the sessions running, the first started first, into `out`; whether any is; the breakpoints of the array
-// `breakpoints` of `json` set for the file at `path` in the tree, in each session that debugs its language, each line
-// the first placed one is on and whether it is bound to code into `out`, null where no session debugs it; the
-// number of the process session `id` debugs recorded, as its adapter's `process` event reports it; session `id`
-// forgotten once its adapter reports its program ended, without querying it again; session `id` ended with its adapter,
-// and those of the sessions it started; and every session ended (debug_session.c)
+// the sessions that run, the first started first, into `out` (debug_session.c)
 void cli_debug_sessions(const CliDebugOutErrMsgIdStepCfg *args);
+// whether any session runs (debug_session.c)
 int cli_debug_running(void);
+// the breakpoints of the array `breakpoints` of `json`, set for the file at `path` in the tree in each session that
+// debugs its language. Into `out` goes each line that the first placed one is on, and whether code holds it. That is
+// null where no session debugs the file (debug_session.c)
 void cli_debug_breakpoints(const CliDebugRootJsonCfg *args);
+// the number of the process that session `id` debugs, recorded as its adapter's `process` event reports it
+// (debug_session.c)
 void cli_debug_process(const CliDebugCfg *args);
+// session `id` forgotten once its adapter reports that its program ended, with no further query to it (debug_session.c)
 void cli_debug_end(const CliDebugCfg *args);
+// session `id` ended with its adapter, and those of the sessions that it started (debug_session.c)
 void cli_debug_stop(const CliDebugCfg *args);
+// every session ended (debug_session.c)
 void cli_debug_stop_all(void);
 
-// What session `id` is queried, each written into `out`: 1, or 0 with why given (debug_requests.c). The exceptions it
-// stops on, the array of strings `on` of `json`; the exception thread `thread` stopped on; its threads; the stack of
-// `thread`, each frame's path written by `named`; the scopes of `frame`; the variables of `reference`; what
-// `expression` comes to in `frame`, or with no frame where `has_frame` is 0, as a watch evaluates it, as the console
-// does with `context` "repl", or as the pointer resting on a name does with "hover"; the values `name` of `frame` took
-// through a recorded run, each path written by `named`; step `step` of a recorded run gone to; `count` bytes from
-// `offset` past the address `reference` names; and `count` instructions from `offset` instructions past it
+// What the code asks session `id`. Each call writes its answer into `out`: 1, or 0 with why given (debug_requests.c)
+//
+// the exceptions that it stops on, the array of strings `on` of `json`
 int cli_debug_exceptions(const CliDebugJsonCfg *args);
+// the exception that thread `thread` stopped on
 int cli_debug_raise(const CliDebugOutErrMsgIdThreadHowCfg *args);
+// its threads
 int cli_debug_threads(const CliDebugOutErrMsgIdStepCfg *args);
+// the stack of `thread`, with each frame's path written by `named`
 int cli_debug_stack(const CliDebugOutErrMsgIdThreadCfg *args);
+// the scopes of `frame`
 int cli_debug_scopes(const CliDebugOutErrMsgCfg *args);
+// the variables of `reference`
 int cli_debug_variables(const CliDebugOutCfg *args);
+// what `expression` comes to in `frame`, or with no frame where `has_frame` is 0. That is as a watch evaluates it, as
+// the console does with `context` `"repl"`, or as the pointer on a name does with `"hover"`
 int cli_debug_evaluate(const CliDebugOutErrMsgCfg *args);
+// the values that `name` of `frame` took through a recorded run, with each path written by `named`
 int cli_debug_history(const CliDebugOutErrMsgIdCfg *args);
+// step `step` of a recorded run, gone to
 int cli_debug_goto(const CliDebugOutErrMsgIdStepCfg *args);
+// the `count` bytes from `offset` past the address that `reference` names
 int cli_debug_memory(const CliDebugOutErrMsgIdReferenceOffsetCfg *args);
+// the `count` instructions from `offset` instructions past that address
 int cli_debug_instructions(const CliDebugOutErrMsgIdReferenceCfg *args);
 
-// Steps and stops of session `id`, each 1, or 0 with why given (debug_step.c, the stop debug_watch.c). `how`, one of
-// continue, next, stepIn, stepOut, pause, stepBack and reverseContinue, for `thread`; Python session `id`'s thread
-// stepped into the next line it runs, or into the tree's own C at `root` where the line calls it; and a stop where the
-// bytes of `name` change: the variable of that name under the container `reference` where `has_reference`, or the
-// address `name` writes, `bytes` of them, where `has_bytes`, what the adapter watches written into `out` as a JSON
-// string
+// Steps and stops of session `id`. Each call answers 1, or 0 with why given (debug_step.c, and debug_watch.c for the
+// stop)
+//
+// the step `how`, one of continue, next, stepIn, stepOut, pause, stepBack and reverseContinue, for `thread`
 int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args);
+// the thread of Python session `id`, stepped into the next line that it runs, or into the tree's own C at `root` where
+// the line calls it
 int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args);
+// a stop where the bytes of `name` change. That is the variable of that name under the container `reference` where
+// `has_reference`. Else it is the address that `name` writes, `bytes` of them, where `has_bytes`. What the adapter
+// watches goes into `out` as a JSON string
 int cli_debug_watch_data(const CliDebugOutCfg *args);
 
-// the processes of the machine, by their names, each its number, its program's name and the line it was started with
-// where the system reports, written into `out`, from cells sized to the processes found, counted to
+// the processes of the machine by their names, each with its number and its program's name. Also the line that it
+// started with, where the system reports it. The code writes them into `out` from cells sized to the processes found,
+// counted to g_cli_debug_processes_owner (debug_processes.c)
 void cli_debug_processes(const CliDebugOutErrMsgIdStepCfg *args);
 
-// the bytecode of the function of the Python file at `path` that contains `line`, counted from 0, as the tree's Python
-// compiles it: its name, then each instruction with the line it is of, written into `out`: 1, or 0 with why given
-// (debug_bytecode.c)
+// the bytecode of the function of the Python file at `path` that holds `line`, counted from 0, as the tree's Python
+// compiles it. That is its name, then each instruction with the line it is of, written into `out`. 1, or 0 with why
+// given (debug_bytecode.c)
 int cli_debug_bytecode(const CliDebugRootOutCfg *args);
 
 struct CliDebugOutCfg

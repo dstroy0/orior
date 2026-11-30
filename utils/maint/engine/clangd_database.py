@@ -6,14 +6,14 @@
 # C where some .c file reaches it through its includes and as CUDA where only .cu files do.
 # Every folder of the trees below that holds a header is on the include path. This path holds more than run.sh and
 # CMakeLists.txt name. For a source of an example, the folders of the example come first. For a source in a version
-# folder of an example, such as v2, the folders of that version come before them. The script checks that no two
-# headers in one program have the same name. Thus the union finds each include as the builds find it. Run the script
-# again after you add or move a source or a header.
+# folder of an example, such as v2, the folders of that version come before them. Each program of ui, such as ui/cli,
+# is a scope of its own in the same way. The script checks that no two headers in one program have the same name. Thus
+# the union finds each include as the builds find it. Run the script again after you add or move a source or a header.
 #
-# The scanner of the sonarcloud workflow reads the same entries. It gives --under src and --under includes, so that only
-# the sources of those folders get an entry. A folder in --under does not give an entry to MMgr or embedded_types,
-# because each one has its own repository and scan. The workflow also gives --merge with the database of the build
-# wrapper, and --out with the file that the scanner reads.
+# The scanner of the sonarcloud workflow reads the same entries. It gives --under for src, includes, ui, examples and
+# evidence, so that the sources of those folders get an entry. A folder in --under does not give an entry to MMgr or
+# embedded_types, because each one has its own repository and scan. The workflow also gives --merge with the database
+# of the build wrapper, and --out with the file that the scanner reads.
 import argparse
 import glob
 import json
@@ -27,7 +27,7 @@ import sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
     ROOT = os.path.dirname(ROOT)
-TREES = ("src", "includes", os.path.join("utils", "test"), os.path.join("utils", "bench"), "examples")
+TREES = ("src", "includes", os.path.join("utils", "test"), os.path.join("utils", "bench"), "examples", "ui", "evidence")
 SKIPPED = {"python", "build", "node_modules", ".git"}
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.MULTILINE)
 OUT = os.path.join(ROOT, "build", "compile_commands.json")
@@ -93,6 +93,9 @@ VERSION_FOLDER = re.compile(r"^v[0-9]+$")
 # examples/miner/v2. For every other tree, the program is "".
 def scope_of(path):
     parts = os.path.relpath(path, ROOT).replace("\\", "/").split("/")
+    # each program of ui, such as ui/cli or ui/gui, is a scope: two programs can each have a header of one name
+    if (len(parts) > 2) and (parts[0] == "ui"):
+        return "/".join(parts[:2])
     if (len(parts) <= 2) or (parts[0] != "examples"):
         return ""
     versions = [part for part in parts[2:-1] if VERSION_FOLDER.match(part)]
@@ -141,7 +144,8 @@ def toolchain():
     cuda = os.environ.get("CUDA_PATH", "")
     if not cuda:
         nvcc = shutil.which("nvcc")
-        cuda = os.path.dirname(os.path.dirname(nvcc)) if nvcc else ""
+        # the code follows a link to nvcc, such as /usr/local/bin/nvcc, to the toolkit's own bin folder
+        cuda = os.path.dirname(os.path.dirname(os.path.realpath(nvcc))) if nvcc else ""
     capability = ""
     try:
         answer = subprocess.run(["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],

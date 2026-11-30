@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// recording_internal.h: what the recording sources share: a recorded run read from the recorder's lines, and where the
-// replay is and what it stops at
+// recording_internal.h: what the sources of the recorder share. That is a recorded run read from the recorder's lines,
+// and where the replay is and what it stops at
 #ifndef RECORDING_INTERNAL_H
 #define RECORDING_INTERNAL_H
 #include "../command_line/callback_cfg.h"
@@ -23,8 +23,8 @@ typedef struct CliRecordingPathCtx CliRecordingPathCtx;
 typedef struct CliRecordingDapReasonCtx CliRecordingDapReasonCtx;
 typedef struct CliRecordingIndexCtx CliRecordingIndexCtx;
 
-// the threads whose stacks are followed as a recording is read and the depth of each, the files and lines
-// breakpoints are set at, the max bytes of one name read out of the recording, and no step: a frame's last step
+// the threads whose stacks the code follows as it reads a recorded run, and the depth of each. Also the files and lines
+// that breakpoints go at, and the max bytes of one name read out of the recorded run. Also no step: a frame's last step
 // where it has none, and a step requested that is none
 #define CLI_RECORDING_THREADS 256u
 #define CLI_RECORDING_DEPTH 4096u
@@ -33,8 +33,8 @@ typedef struct CliRecordingIndexCtx CliRecordingIndexCtx;
 #define CLI_RECORDING_NAME_BYTES 4096u
 #define CLI_RECORDING_NO_STEP 0xffffffffu
 
-// A step of the recording: where its line record starts in the recording's text, its frame, its line, and how deep
-// its frame was
+// A step of the recorded run: where its line record starts in the run's text, its frame, its line, and the depth of
+// its frame
 typedef struct
 {
     unsigned long long record;
@@ -43,8 +43,8 @@ typedef struct
     unsigned int depth;
 } CliRecordedStep;
 
-// A frame the recording saw: its function's name in the names, its file, the frame that called it, its thread, and
-// where its steps start in the steps by frame and how many it has
+// A frame that the recorded run saw: its function's name in the names, its file, the frame that called it, and its
+// thread. Also where its steps start in the steps by frame, and how many it has
 typedef struct
 {
     unsigned int name;
@@ -57,7 +57,7 @@ typedef struct
     int seen;
 } CliRecordedFrame;
 
-// An exception raised: the step it was raised at, and its type and message in the names
+// An exception raised: the step that raised it, and its type and message in the names
 typedef struct
 {
     unsigned int step;
@@ -65,12 +65,14 @@ typedef struct
     unsigned int message;
 } CliRecordedRaise;
 
-// A recorded run, read from the recorder's lines in its file: its steps, its frames by number, its steps by frame, its
-// files, threads and raises, the names they take, the lines they were read from, the program's exit code, and whether
-// the recording stopped short of the run's end. The steps, frames, steps by frame, files, threads, raises, names and
-// the text are parts of one movable cell, `cell`, the replay owns, each part at its place from the cell's start, sized
-// by a count of the file's lines by type before they are read, and given back with the recording; each part's `max` is
-// what the count found. The text's lines end with zero bytes, so each is as one text at the place its step names
+// A recorded run, read from the recorder's lines in its file: its steps, its frames by number, and its steps by frame.
+// Also its files, threads and raises, the names they take, and the lines that the code read them from. Also the
+// program's exit code, and whether the recorder stopped short of the run's end
+//
+// The steps, frames, steps by frame, files, threads, raises, names and the text are parts of one movable cell, `cell`,
+// that the replay owns. Each part is at its place from the cell's start. The code sizes each by a count of the file's
+// lines by type before it reads them. It gives the cell back with the recorded run. Each part's `max` is what the count
+// found. The text's lines end with zero bytes, and each is one text at the place that its step names
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];
@@ -109,7 +111,7 @@ typedef struct
     int has;
 } CliRecordedValue;
 
-// Where the replay is and what it stops at: the tree, the program, its Python, the recording, the step, the
+// Where the replay is and what it stops at: the tree, the program, its Python, the recorded run, and the step. Also the
 // breakpoints by file, and whether it stops at raises
 typedef struct
 {
@@ -125,76 +127,96 @@ typedef struct
     int on_raised;
 } CliReplay;
 
-// the replay, one for the process, which is fixed outside the pool from the first replay begun or recording read;
-// and it made ready where it is not: 1 (recording_read.c, recording_request.c)
+// the replay, one for the process, fixed outside the pool from the first replay begun or recorded run read
+// (recording_read.c)
 extern CliReplay *g_cli_replay;
+// the replay made ready where it is not: 1 (recording_request.c)
 int cli_replay_lock(void);
 
 // the shim a recorded run runs under: its out file, the tree's folder, the program, then the program's words
 // (recording_shim.c)
 extern const char g_cli_recording_shim[];
 
-// the recording the recorder wrote at `path` read into the replay's, its file's lines retained in the recording's cell;
-// the recording let go; the name at place `at` of its names copied into `name_out`, sized `name_capacity`, cut where it
-// is longer: `name_out`; the last step of frame `serial` at or before step `at`, CLI_RECORDING_NO_STEP for none; the
-// values of frame `serial`'s names as step `at` was about to run, by name, `max` of them at max, in a cell of
-// their count into `reserved`, given back with g_platform_guard->persistent_buf_release: their count; the frames
-// located at step `at`, the innermost first, each frame's number and the step of its line then: their count; and each
-// step where `name` of frame `serial` took a new value, the line that gave it and the value, passed to `each`
-// (recording_read.c, recording_values.c, the last step recording_replay.c)
+// the run that the recorder wrote at `path`, read into the replay's. Its cell keeps its file's lines
+// (recording_read.c)
 void cli_recording_read(const CliRecordingPathCtx *args);
+// the recorded run let go (recording_read.c)
 void cli_recording_let_go(void);
+// the name at place `at` of its names, copied into `name_out`, sized `name_capacity`, cut where it is longer. Returns
+// `name_out` (recording_read.c)
 const char *cli_recording_name(const CliRecordingAtFramesCtx *args);
-// the recording's step, frame, step by frame, file's name place, thread's id, thread's name place and raise at
-// `index`, each read out of the recording's cell, zero where the recording has no cell (recording_read.c)
+// the recorded run's step at `index`, read out of its cell, zero where it has no cell
+// (recording_read.c)
 CliRecordedStep cli_recording_step(const CliRecordingIndexCtx *args);
+// the recorded run's frame at `index`, read the same way (recording_read.c)
 CliRecordedFrame cli_recording_frame(const CliRecordingIndexCtx *args);
+// the recorded run's step by frame at `index`, read the same way (recording_read.c)
 unsigned int cli_recording_by_frame(const CliRecordingIndexCtx *args);
+// the place of the name of the recorded run's file at `index`, read the same way (recording_read.c)
 unsigned int cli_recording_file(const CliRecordingIndexCtx *args);
+// the id of the recorded run's thread at `index`, read the same way (recording_read.c)
 unsigned long long cli_recording_thread_id(const CliRecordingIndexCtx *args);
+// the place of the name of the recorded run's thread at `index`, read the same way (recording_read.c)
 unsigned int cli_recording_thread_name(const CliRecordingIndexCtx *args);
+// the recorded run's raise at `index`, read the same way (recording_read.c)
 CliRecordedRaise cli_recording_raise(const CliRecordingIndexCtx *args);
-// the line record that starts at byte `at` of the recording read into `json`, a tree sized to it in a cell of the
-// call's own, which the caller gives back with g_platform_guard->persistent_buf_release: the record's array into
-// `record`, CLI_JSON_NONE where it is none (recording_read.c)
+// the line record that starts at byte `at` of the recorded run, read into `json`, a tree sized to it in a cell of the
+// call's own. The caller gives the cell back with g_platform_guard->persistent_buf_release. The record's array goes
+// into `record`, CLI_JSON_NONE where it is none (recording_read.c)
 void cli_recording_record(const CliRecordingCtx *args);
+// the last step of frame `serial` at or before step `at`, CLI_RECORDING_NO_STEP for none (recording_replay.c)
 unsigned int cli_recording_last_get(const CliRecordingAtCtx *args);
+// the values of frame `serial`'s names as step `at` was about to run, by name, `max` of them at max. They are in a cell
+// of their count into `reserved`, which g_platform_guard->persistent_buf_release gives back. Returns their count
+// (recording_values.c)
 unsigned int cli_recording_values(const CliRecordingAtCtx *args);
+// the frames at step `at`, the innermost first, each frame's number and the step of its line then. Returns their count
+// (recording_values.c)
 unsigned int cli_recording_stack(const CliRecordingAtFramesCtx *args);
+// each step where `name` of frame `serial` took a new value, with the line that gave it and the value, passed to `each`
+// (recording_values.c)
 void cli_recording_history(const CliRecordingSerialCtx *args);
 
-// the run the replay was recording ended, where it goes on; the same, then waited for until its readers end; the
-// program run under the shim, its output sent to the client by `dap` as it comes, and the recording passed `dap` as the
-// run ends: 1, or 0 with why given, a run the replay was recording before ended first; and the recording the message
-// `message` of `json` names read, what it contains sent, and the replay stopped at its first stop (recording_serve.c)
+// the run that the replay records, ended where it goes on (recording_serve.c)
 void cli_recording_run_kill(void);
+// the same, and then the call waits until its readers end (recording_serve.c)
 void cli_recording_run_end(void);
+// the program run under the shim, with its output sent to the client by `dap` as it comes. The code passes the
+// recorded run to `dap` as the run ends. 1, or 0 with why given. An earlier run that the replay records ends first
+// (recording_serve.c)
 int cli_recording_run(const CliRecordingDapCtx *args);
+// the recorded run that the message `message` of `json` names, read, and what it holds sent. The replay stops at its
+// first stop (recording_serve.c)
 void cli_recording_on_record(const CliRecordingDapJsonCtx *args);
 
 // the answer to `command` with the `arguments` node of `json`, each event it sends the client sent by `dap`, written
 // into `body` as JSON: 1, or 0 with why given (recording_answer.c)
 int cli_replay_answer(const CliRecordingDapCtx *args);
 
-// the stop at `reason` reported to the client; whether a step is at a breakpoint, and at a raise where raises stop the
-// replay; a path as the replay compares it, into `key`; the full path of tree path `relative`, into `full`; the tree
-// path of frame `serial`'s file into `path_out`, sized CLI_PATH_MAX_LEN, "" where the recording saw none: `path_out`;
-// the thread of a step, 0 where it names none, and the
-// thread the replay is on; where `how` goes from the step the replay is at, into `step`, and why it stops
-// there; frame `serial` written as a stack frame at `step`; whether node `id` of `json` is a whole number from 0 below
-// 2^63, it into `value`; and the frame `id` names, or the innermost where it names none or one not located
-// (recording_replay.c)
+// the stop at `reason`, reported to the client (recording_replay.c)
 void cli_replay_stopped_send(const CliRecordingDapReasonCtx *args);
+// whether a step is at a breakpoint (recording_replay.c)
 int cli_replay_at_breakpoint(const CliRecordingSerialStepCtx *args);
+// whether a step is at a raise, where raises stop the replay (recording_replay.c)
 int cli_replay_at_raise(const CliRecordingSerialStepCtx *args);
+// a path as the replay compares it, into `key` (recording_replay.c)
 void cli_replay_key(const CliRecordingPathCtx *args);
+// the full path of tree path `relative`, into `full` (recording_replay.c)
 void cli_replay_full(const CliRecordingRelativeCtx *args);
+// the tree path of frame `serial`'s file, into `path_out`, sized CLI_PATH_MAX_LEN, `""` where the recorded run saw
+// none. Returns `path_out` (recording_replay.c)
 const char *cli_replay_file_get(const CliRecordingSerialStepCtx *args);
+// the thread of a step, 0 where it names none (recording_replay.c)
 unsigned int cli_replay_thread_get(const CliRecordingSerialStepCtx *args);
+// the thread that the replay is on (recording_replay.c)
 unsigned int cli_replay_thread(void);
+// where `how` goes from the step that the replay is at, into `step`, and why it stops there (recording_replay.c)
 const char *cli_replay_go(const CliRecordingHowCtx *args);
+// frame `serial`, written as a stack frame at `step` (recording_replay.c)
 void cli_replay_frame_write(const CliRecordingSerialStepCtx *args);
+// whether node `id` of `json` is a whole number from 0 below 2^63, with it into `value` (recording_replay.c)
 int cli_replay_integer(const CliRecordingJsonCtx *args);
+// the frame that `id` names, or the innermost where it names none or one that is not there (recording_replay.c)
 unsigned int cli_replay_frame_get(const CliRecordingJsonCtx *args);
 
 struct CliRecordingDapCtx

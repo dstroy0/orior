@@ -2,27 +2,27 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# Sweeps every command and option of impero, as `imp help` lists them, on a window of the
-# sweep's own (isolated.py): the released window in C on a tree and a home of the sweep's own, so a
-# command that acts in the window acts in that one, on the display the sweep is given, where it is seen
-# as each command lands. Each command is run bare, with each of its words filled and each option given,
-# and with each choice its words offer on its own; a word to fill is given a value of the sweep's tree.
-# The help's own forms, the completions for each shell, and the job lists and a job displayed on the top's
-# own tree, which only read, are run besides.
+# The sweep runs every command and option of impero, as `imp help` lists them, on a window of its own (isolated.py).
+# That is the released window in C, on a tree and a home of the sweep's own. Thus a command that acts in the window acts
+# in that one, on the display that the caller gives the sweep. The display shows each command as it lands. The sweep
+# runs each command bare, with each of its words filled and each option given. It also runs it with each choice that its
+# words offer on its own.
 #
-# Each form that acts in the window is given its settle and the window's frame is pictured into the
-# run's shots/, then Escape closes what the form left asking. A window that ends under a form is
-# recorded as crashed by it and started again on its home and tree, and the sweep goes on.
+# A word to fill gets a value of the sweep's tree. The sweep also runs the help's own forms and the completions for each
+# shell. Also the job lists and a job displayed on the top's own tree, which only read.
 #
-# A form that would reach another machine, a container or the bug tracker is not run, and the report
-# names it, as is one that opens another window. Each form's record retains its words, its exit code,
-# how long it took, the ends of what it said and its picture; the report flags those that crashed
-# first, then those that did not end in their time, then those that ended with an error, each with
-# what it said.
+# The sweep gives each form that acts in the window its settle, and takes a picture of the window's frame into the run's
+# shots/. Then Escape closes what the form left open. Where the window ends under a form, the sweep records it as
+# crashed by that form. It starts the window again on its home and tree, and goes on.
+#
+# The sweep does not run a form that would reach another machine, a container or the bug tracker, or one that opens
+# another window. The report names it. Each form's record keeps its words, its exit code, how long it took, the ends of
+# what it said and its picture. The report flags those that crashed first, then those that did not end in their time.
+# Then come those that ended with an error, each with what it said.
 #
 #   Usage:  python -I ui/test/cli_sweep.py [--display \\.\DISPLAY1] [--wait 60] [--settle 1] [--only <text>]
 #
-# Each run is retained in the top's build/ui_test/cli_sweep/<time>/: cli_sweep.md, cli_sweep.json, window.log,
+# The sweep keeps each run in the top's build/ui_test/cli_sweep/<time>/: cli_sweep.md, cli_sweep.json, window.log,
 # shots/, and the window's home and tree.
 
 import argparse
@@ -43,10 +43,10 @@ HERE = Path(__file__).resolve().parent
 TOP = HERE.parents[1]
 CLI = TOP / "build" / "cli" / harness_window.host_target() / ("imp.exe" if os.name == "nt" else "imp")
 
-# The forms after which the window is put back on the sweep's tree, as they open another
+# The forms after which the sweep puts the window back on its tree, as they open another
 OPENERS = ("open-folder", "open-repository", "open-workspace", "create-repository", "add-folder", "environment")
 
-# The value each word to fill is given, by its name; a word not named here is given VALUE
+# The value that each word to fill gets, by its name. A word not named here gets VALUE
 FILLED = {
     "file": "main.py", "path": "main.py", "folder": "sub", "archive": "sub/none.zip", "name": "sweep_name", "text": "greet",
     "url": "file:///nonexistent/sweep.git", "tool": "sweep-none", "container": "sweep-none", "commit": "HEAD", "branch": "main",
@@ -99,7 +99,8 @@ def usages():
     for line in joined:
         spec = re.split(r"\s{2,}", line, maxsplit=1)[0]
         window = "* " in line[len(spec) :][:60]
-        # a usage of alternatives each its own command, as `a | b <x>`, after the menu and the command where it names them
+        # a usage of alternatives each its own command, as `a | b <x>`, after the menu and the command where it names
+        # them
         alternatives = split_top(" ".join(spec.split()[1:]), "|", spaced=True)
         prefix = []
         for at, alternative in enumerate(alternatives):
@@ -145,7 +146,7 @@ def filled(token, choice=0):
             last = [lead[-1]] + parts[1:]
             return [word for one in lead[:-1] for word in filled(one)] + filled(last[choice % len(last)])
         picked = parts[choice % len(parts)]
-        # a bracket of one word that names what fills it, as [folder], is given that word's value
+        # a bracket of one word that names what fills it, as [folder], gets that word's value
         if picked in FILLED:
             return [FILLED[picked]]
         if picked.startswith("path[:line"):
@@ -174,8 +175,9 @@ def split_top(text, mark, spaced=False):
 
 
 def forms(usage):
-    """The forms a usage is run in: bare, each word filled, and each choice of each word on its own. orior bare opens
-    a window of its own and is not run; a file given alone is given with a line and a column besides."""
+    """The forms that the sweep runs a usage in: bare, each word filled, and each choice of each word on its own. The
+    sweep does not run orior bare, since it opens a window of its own. A file given alone gets a line and a column
+    too."""
     if not usage["head"]:
         return [["main.py"], ["main.py:3"], ["main.py:3:5"]] if usage["spec"].startswith("<file>") else []
     parts = tokens(usage["spec"])
@@ -206,8 +208,8 @@ class CliSweeper:
         self.records = []
 
     def tree_retained(self, words):
-        """The window put back on the sweep's tree after a form that opens another, as the forms after it reach the
-        window by its tree: the form's opener, or None where it opened none."""
+        """The window put back on the sweep's tree after a form that opens another. The forms after it reach the window
+        by its tree. Returns the form's opener, or None where it opened none."""
         opener = next((word for word in OPENERS if word in words), None)
         if opener is None or not self.window.alive():
             return None
@@ -216,7 +218,7 @@ class CliSweeper:
         return opener
 
     def pictured(self, index, record):
-        """A form that acts in the window given its settle, the frame pictured, and what it left asking closed."""
+        """A form that acts in the window, given its settle, with the frame pictured and what it left open closed."""
         time.sleep(self.options.settle)
         path = self.shots / ("%04d.png" % index)
         if self.window.shot(path):
@@ -292,7 +294,7 @@ class CliSweeper:
 
 
 def main():
-    # each line said as it is printed, a run's output read as it goes where it is retained in a file
+    # each line said as the code prints it. Where a file keeps a run's output, the code reads it as it goes
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     parser = argparse.ArgumentParser(description="Sweep every command and option of impero on a window of the sweep's own.")
     parser.add_argument("--display", default="\\\\.\\DISPLAY1", help="the display the window is put on")

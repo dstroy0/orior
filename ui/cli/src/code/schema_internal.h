@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema_internal.h: what the schemas' reader shares: a JSON file read with the place of each of its values and what
-// prevented it from reading; the schemas a check reaches, each by its URL or its path, stored as JSON trees; and the
-// check of a file's values against them (schema.c, schema_read.c, schema_bundled.c, schema_store.c, schema_resolve.c,
-// schema_check.c, schema_values.c, schema_bounds.c, schema_array.c, schema_object.c, schema_complete.c,
-// schema_offer.c)
+// schema_internal.h: what the schemas' reader shares. That is a JSON file read with the place of each of its values,
+// and what stopped its read. Also the schemas that a check reaches, each by its URL or its path, stored as JSON trees.
+// Also the check of a file's values against them (schema.c, schema_read.c, schema_bundled.c, schema_store.c,
+// schema_resolve.c, schema_check.c, schema_values.c, schema_bounds.c, schema_array.c, schema_object.c,
+// schema_complete.c, schema_offer.c)
 #ifndef SCHEMA_INTERNAL_H
 #define SCHEMA_INTERNAL_H
 #include "../builds/builds.h"
@@ -51,8 +51,8 @@ typedef struct CliSchemaCtx CliSchemaCtx;
 #define CLI_SCHEMA_POOL (1u << 23u)
 #define CLI_SCHEMA_NONE 0xffffffffu
 
-// A value of a JSON file and its span: its type, a string's characters in the pool, a number's value, a boolean's
-// truth; an object's first member or an array's first item, and how many; and the next item of its array
+// A value of a JSON file and its span: its type, a string's characters in the pool, a number's value, and a boolean's
+// truth. Also an object's first member or an array's first item, and how many, and the next item of its array
 typedef struct
 {
     unsigned char type;
@@ -67,7 +67,7 @@ typedef struct
     unsigned int next;
 } CliSchemaNode;
 
-// A key of an object, its span with its quotes, its value where one is written, and the next member
+// A key of an object: its span with its quotes, its value where the file writes one, and the next member
 typedef struct
 {
     unsigned int key_at;
@@ -87,11 +87,11 @@ typedef struct
     unsigned int message_size;
 } CliSchemaError;
 
-// A JSON file as read: its text, its values and members, what prevented it from reading, its root, CLI_SCHEMA_NONE
-// where none was read, the texts of all, and 1 in `full` where a part of it did not fit. The values, the members and
-// the texts are in one cell, `nodes_max`, `members_max` and `pool_max` places sized from the text, to
-// CLI_SCHEMA_NODES, CLI_SCHEMA_MEMBERS and CLI_SCHEMA_POOL at max; the values' capacity holds a value for each
-// member and CLI_SCHEMA_CHECK_NODES past those read, for the keys a check makes values of
+// A JSON file as read: its text, its values and members, what stopped its read, and its root, CLI_SCHEMA_NONE where the
+// code read none. Also the texts of all, and 1 in `full` where a part of it did not fit. The values, the members and
+// the texts are in one cell, of `nodes_max`, `members_max` and `pool_max` places sized from the text. Those are at max
+// CLI_SCHEMA_NODES, CLI_SCHEMA_MEMBERS and CLI_SCHEMA_POOL. The values' capacity holds a value for each member, and
+// CLI_SCHEMA_CHECK_NODES past those read, for the keys that a check makes values of
 typedef struct
 {
     const char *text;
@@ -111,30 +111,29 @@ typedef struct
     int full;
 } CliSchemaRead;
 
-// the places a read's lists are taken with, and the values over the read's own a check may make
+// the places that the code takes a read's lists with, and the values over the read's own that a check may make
 #define CLI_SCHEMA_CHECK_NODES 1024u
 
-// a read's cell given back (schema.c)
-
-// `size` bytes of a JSON file read into `read`, comments passed over (schema_read.c); a text of the pool; and the type
-// a value is of as a schema names it, `integer` for a number with no fraction (schema_values.c)
+// the `size` bytes of a JSON file read into `read`, with comments passed over (schema_read.c)
 void cli_schema_read(const CliSchemaReadTextCtx *args);
+// a text of the pool (schema_values.c)
 const char *cli_schema_text(const CliSchemaReadAtCtx *args);
+// the type that a value is of as a schema names it, `integer` for a number with no fraction (schema_values.c)
 const char *cli_schema_type(const CliSchemaCtx *args);
 
 // the meta-schemas impero bundles, each its URL with no scheme and no `#` and its text (schema_bundled.c)
 extern const char *const g_cli_schema_bundled[5][2];
 
-// the max documents a check reaches, those it could not find, the values and bytes their tree is taken with, and the
-// deepest a value is checked
+// the max documents that a check reaches, and those that it could not find. Also the values and bytes that the code
+// takes their tree with, and the deepest that the code checks a value
 #define CLI_SCHEMA_DOCUMENTS 32u
 #define CLI_SCHEMA_MISSING 64u
 #define CLI_SCHEMA_STORE_NODES_CAPACITY (1u << 18u)
 #define CLI_SCHEMA_STORE_TEXT_CAPACITY (16ULL << 20u)
 #define CLI_SCHEMA_DEEPEST 64u
 
-// The schemas a check reaches, each by its URL or its path, read into one tree in a cell of its own, and those it could
-// not find
+// The schemas that a check reaches, each by its URL or its path, read into one tree in a cell of its own. Also those
+// that it could not find
 typedef struct
 {
     CliJson json;
@@ -145,48 +144,60 @@ typedef struct
     unsigned int missings;
 } CliSchemaStore;
 
-// the cells the store occupies while it reads a document; the store made empty; the document at `key` read where it was
-// not, a bundled meta-schema, a file, or a schema stored from an earlier fetch: its root, CLI_SCHEMA_NONE where none
-// could be read; and the file a schema fetched from `url` is stored in, into `out`: 1, or 0 where impero has no
+// the store made empty (schema_store.c)
 void cli_schema_store_begin(const CliSchemaStoreCtx *args);
+// the document at `key`, read where it was not: a bundled meta-schema, a file, or a schema stored from an earlier
+// fetch. Returns its root, or CLI_SCHEMA_NONE where the code could read none (schema_store.c)
 unsigned int cli_schema_load(const CliSchemaStoreCtx *args);
+// the file that a schema fetched from `url` goes in, into `out`. Returns 1, or 0 where impero has no folder of its own
+// (schema_store.c)
 int cli_schema_cache_path(const CliSchemaUrlCtx *args);
-// the schema `size` bytes of `reference` name from the document at `base`, and that document's key into `key`, which
-// is sized for CLI_PATH_MAX_LEN: its node, or CLI_SCHEMA_NONE; and where a file's schema is, its `$schema` read beside
-// it where it is a path, or the one its name is known by, into `key`: 1 with the span of the `$schema` value where it
-// names one, `named` 0 where it is known by its name, or 0 where it has none (schema_resolve.c)
+// the schema that `size` bytes of `reference` name from the document at `base`, with that document's key into `key`,
+// sized for CLI_PATH_MAX_LEN. Returns its node, or CLI_SCHEMA_NONE (schema_resolve.c)
 unsigned int cli_schema_resolve(const CliSchemaSizeCtx *args);
+// where a file's schema is, into `key`: its `$schema` read beside it where it is a path. Else it is a schema that the
+// code knows by the file's name. Returns 1 with the span of the `$schema` value where it names one, and `named` 0 where
+// the code knows it by its name. Else 0 where it has none (schema_resolve.c)
 int cli_schema_on_get(const CliSchemaReadCtx *args);
 
-// a member of a schema object, CLI_JSON_NONE where it has none or is no object; a schema's string member, NULL where
-// it has none; whether a schema node is `true`, and `false`; a schema number's value into `value`: 1, or 0 where it is
-// no number; and whether a value of the file contains the same as one of a schema, a number by its value, and two
-// values of the file (schema_values.c)
+// a member of a schema object, CLI_JSON_NONE where it has none or is no object (schema_values.c)
 unsigned int cli_schema_get(const CliSchemaJsonCtx *args);
+// a schema's string member, NULL where it has none (schema_values.c)
 const char *cli_schema_string(const CliSchemaJsonCtx *args);
+// whether a schema node is `true` (schema_values.c)
 int cli_schema_true(const CliSchemaJsonNodeCtx *args);
+// whether a schema node is `false` (schema_values.c)
 int cli_schema_false(const CliSchemaJsonNodeCtx *args);
+// a schema number's value, into `value`: 1, or 0 where it is no number (schema_values.c)
 int cli_schema_number(const CliSchemaJsonNodeCtx *args);
+// a schema number of digits alone that an unsigned long long holds, into `value`: 1, or 0 where it is no such number
+// (schema_values.c)
 int cli_schema_u64(const CliSchemaJsonNodeValueU64sCtx *args);
+// whether a value of the file holds the same as one of a schema, a number by its value (schema_values.c)
 int cli_schema_same(const CliSchemaReadJsonCtx *args);
+// whether two values of the file hold the same (schema_values.c)
 int cli_schema_same_values(const CliSchemaReadOneCtx *args);
-// a schema's value as a message shows it, between backticks, cut short where it is long; a file's value the same; a
-// number as a message shows it; a type's name as a message names it; and whether `size` bytes of `text` match `pattern`
-// somewhere, as ECMAScript reads it: 1, 0, or -1 where impero does not read the pattern
+// a schema's value as a message shows it, between backticks, cut short where it is long (schema_values.c)
 void cli_schema_show(const CliSchemaJsonValueCtx *args);
+// a file's value, shown the same way (schema_values.c)
 void cli_schema_displayed_value(const CliSchemaReadNodeCtx *args);
+// a number as a message shows it (schema_values.c)
 void cli_schema_number_show(const CliSchemaOutCtx *args);
+// a type's name as a message names it (schema_values.c)
 void cli_schema_type_write(const CliSchemaSizeOutCtx *args);
+// whether `size` bytes of `text` match `pattern` somewhere, as ECMAScript reads it: 1, 0, or -1 where impero does not
+// read the pattern (schema_values.c)
 int cli_schema_matches(const CliSchemaTextCtx *args);
 
-// the file read and the schemas reached, cells taken with the reader's lock and given back with it, one check or
-// completion at a time; and the lock taken with them: 1, or 0 with the lock given back where the cells cannot meet
-// them; and them given back with the lock (schema.c)
+// the file read and the schemas reached, cells of the temporary tier that one check or completion takes at a time
+// (schema.c)
 extern CliSchemaRead *g_cli_schema_read;
 extern CliSchemaStore *g_cli_schema_store;
 // the read's and the store's cells given back and both let go
 void cli_schema_free(void);
+// the two cells taken for a check or a completion: 1, or 0 where the cells cannot meet them (schema.c)
 int cli_schema_lock(void);
+// the two cells given back
 void cli_schema_release(void);
 
 // What a check works with: the schemas, the file read, its lines and its text, and the findings
@@ -207,20 +218,24 @@ typedef struct
     unsigned long long to;
 } CliSchemaKey;
 
-// the value `node` checked against `schema`, read in the document at `base`, `key` the span of the key that contains
-// it; whether it fits, its findings set aside; and its findings, those that are no note, retained from `count` on only
-// where `record`, their count returned; and the stack of bases a check read from given back, as the check ends
-// (schema_check.c)
+// the value `node` checked against `schema`, read in the document at `base`, with `key` the span of the key that holds
+// it (schema_check.c)
 void cli_schema_node(const CliSchemaBaseCtx *args);
+// the stack of bases that a check read from, given back when the check ends (schema_check.c)
 void cli_schema_bases_free(void);
+// whether the value fits, with its findings set aside (schema_check.c)
 int cli_schema_fits(const CliSchemaBaseCtx *args);
+// the value's findings, those that are no note, kept from `count` on only where `record`. Returns their count
+// (schema_check.c)
 unsigned int cli_schema_trial(const CliSchemaBaseNodeCtx *args);
 
-// a number, a string and an array checked against the keywords that bound them (schema_bounds.c, schema_array.c); and
-// an object (schema_object.c)
+// a number checked against the keywords that bound it (schema_bounds.c)
 void cli_schema_number_check(const CliSchemaBaseMapCtx *args);
+// a string checked against the keywords that bound it (schema_bounds.c)
 void cli_schema_text_check(const CliSchemaBaseMapCtx *args);
+// an array checked against the keywords that bound it (schema_array.c)
 void cli_schema_array_check(const CliSchemaBaseMapCtx *args);
+// an object checked (schema_object.c)
 void cli_schema_object_check(const CliSchemaBaseMapCtx *args);
 
 // A step into a JSON value: an object's key's raw text or an array's index
@@ -239,8 +254,8 @@ typedef struct
     unsigned long long to;
 } CliSchemaOpenKey;
 
-// A table of entries of one size in a movable cell, grown as entries are written past its capacity: the cell, how
-// many entries it holds and how many it has room for
+// A table of entries of one size in a movable cell, which grows as the code writes entries past its capacity. That is
+// the cell, how many entries it holds, and how many it has room for
 typedef struct
 {
     const CarcerMovableEntry *cell;
@@ -248,21 +263,21 @@ typedef struct
     unsigned int capacity;
 } CliSchemaTable;
 
-// the table's cell grown to twice its capacity until it holds an entry at `at`, `bytes` each, the entries copied
-// through and the count raised past `at`: 1, or 0 where the cells refuse the growth; and the table's cell given back
-// and the table emptied (schema_complete.c). A caller reads and writes the entries through the cell itself
-// a table's room for `bytes` at `at`, and the table released
+// a table, and room for `bytes` at `at` in it. A caller reads and writes the entries through the cell itself
 typedef struct
 {
     CliSchemaTable *table;
     unsigned int at;
     unsigned long long bytes;
 } CliSchemaTableCfg;
+// the table's cell grown to twice its capacity until it holds an entry at `at`, `bytes` each. The code copies the
+// entries through and raises the count past `at`. Returns 1, or 0 where the cells refuse the growth (schema_complete.c)
 int cli_schema_table_room(const CliSchemaTableCfg *args);
+// the table's cell given back, and the table emptied (schema_complete.c)
 void cli_schema_table_release(const CliSchemaTableCfg *args);
 
-// Where the cursor is: the steps to the value it is in, in a table, how many steps, whether it is at a key and
-// inside a string, and the keys the object contains before it
+// Where the cursor is: the steps to the value that it is in, in a table, and how many steps. Also whether it is at a
+// key and inside a string, and the keys that the object holds before it
 typedef struct
 {
     CliSchemaTable step;
@@ -273,17 +288,19 @@ typedef struct
     unsigned int keys;
 } CliSchemaSpot;
 
-// where the cursor is, the keys its object contains before it, where each starts and ends, and the schemas
-// reached, each its node and the base it is read in, under the reader's lock, each table in a cell grown to the
-// most it has held; where the cursor is at the end of `size` bytes of `text`: 1, or 0 where nothing is open; the
-// schemas that apply at the end of its steps from `schema`, read in `base`, `$ref`s followed and `allOf`, `anyOf`,
-// `oneOf` and `if`'s branches taken together; and a schema's description or title, its first line, or its type,
-// for a completion's detail, into `out` (schema_complete.c)
+// where the cursor is, the keys that its object holds before it, with where each starts and ends, and the schemas
+// reached. Each schema has its node and the base that the code reads it in. Each table is in a cell grown to the most
+// that it held (schema_complete.c)
 extern CliSchemaSpot g_cli_schema_spot;
 extern CliSchemaTable g_cli_schema_key;
 extern CliSchemaTable g_cli_schema_reached;
+// where the cursor is at the end of `size` bytes of `text`: 1, or 0 where nothing is open (schema_complete.c)
 int cli_schema_spot(const CliSchemaReadTextCtx *args);
+// the schemas that apply at the end of its steps from `schema`, read in `base`. The code follows `$ref`s, and takes the
+// branches of `allOf`, `anyOf`, `oneOf` and `if` together (schema_complete.c)
 void cli_schema_reached_get(const CliSchemaTextBaseCtx *args);
+// a schema's description or title, its first line, or its type, for a completion's detail, into `out`
+// (schema_complete.c)
 void cli_schema_detail(const CliSchemaJsonOutCtx *args);
 // the completion's cells given back: the frames, the steps, the keys open and the schemas reached
 void cli_schema_complete_free(void);

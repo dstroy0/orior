@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_internal.h: what the executables sources share: the types of build script, a program one makes, the
-// readers of each type's text (executables_scan.c), the tree's scripts read (executables_read.c), and the facts of this
-// machine a job is made from (executables_jobs.c)
+// executables_internal.h: what the executables sources share. That is the types of build script, and a program that one
+// makes. Also the readers of each type's text (executables_scan.c), the tree's scripts read (executables_read.c), and
+// the facts of this machine that a job comes from (executables_jobs.c)
 #ifndef EXECUTABLES_INTERNAL_H
 #define EXECUTABLES_INTERNAL_H
 #include "../command_line/callback_cfg.h"
@@ -57,8 +57,8 @@ enum
     CLI_TYPE_NONE
 };
 
-// the max programs the tree's scripts make, the max names one script gives, the max bytes of a script read, and how
-// deep in the tree's folders a build script is looked for
+// the max programs that the tree's scripts make, the max names that one script gives, and the max bytes of a script
+// read. Also how deep in the tree's folders the code looks for a build script
 #define CLI_EXECUTABLES_MAX 1024u
 
 #define CLI_EXECUTABLES_NAMES 256u
@@ -67,10 +67,11 @@ enum
 
 #define CLI_EXECUTABLES_DEEP 5u
 
-// One program a build script makes: its type, its name, the script's path, and what its type needs beyond the name: a
-// Go package's folder as `go build` takes it, the file a spec freezes by its path under the spec's folder, or a bin's
-// script by its path in the tree, in `detail`; whether a build.zig takes the optimize option; and a bin's builders, the
-// one taken unless instructed otherwise first, and whether its script is CommonJS
+// One program that a build script makes: its type, its name, and the script's path. Also what its type needs beyond the
+// name, in `detail`. That is a Go package's folder as `go build` takes it, or a bin's script by its path in the tree.
+// Else it is the file that a spec freezes, by its path under the spec's folder. Also whether a build.zig takes the
+// optimize option. Also a bin's builders, with the one that the code takes by default first, and whether its script is
+// CommonJS
 typedef struct
 {
     unsigned int type;
@@ -83,8 +84,8 @@ typedef struct
     int commonjs;
 } CliExecutable;
 
-// The programs found, `count` of them in a cell of `capacity` at their max, and their places in the order of their
-// scripts and then their names, a cell of their count; both released through persistent_buf_release
+// The programs found, `count` of them in a cell of `capacity` at their max. Also their places in the order of their
+// scripts and then their names, a cell of their count. The code releases both through persistent_buf_release
 typedef struct
 {
     CliExecutable *item;
@@ -93,9 +94,8 @@ typedef struct
     unsigned int *order;
 } CliExecutables;
 
-// the programs' places put in the order of their scripts and then their names, the programs left where they are, none
-// where the cellblock cannot meet them; and the programs' cells given back, the list containing none
-// (executables_found.c)
+// the programs' places, put in the order of their scripts and then their names, with the programs where they are. That
+// is none where the cellblock cannot meet them (executables_found.c)
 void cli_executables_order(const CliExecutablesFoundCtx *args);
 
 // Names a script gives, each with a second text where its type has one: a Go main's package, a bin's script
@@ -143,40 +143,51 @@ typedef struct
     unsigned long long length;
 } CliCall;
 
-// the readers of a script's text (executables_scan.c): a TOML value as text into `out`, sized for `capacity`; the
-// binaries of the package a Cargo.toml at `manifest` describes; a script's text with its comments taken out into
-// `out`, sized for `capacity`; the text inside each call of `command` in `code`, into `calls`, sized for `capacity`:
-// their count, or, where `calls` is NULL, the count of them all; the names CMake's add_executable calls give and the
-// name its project() gives, into `out`, sized for CLI_NAME_MAX_LEN: 1, or 0 where it gives none; the same of Meson; the
-// package a Go file's clause names; the program a .NET project builds; the string a call's `key` is set to; the names a
-// build.zig's addExecutable calls give; the program a PyInstaller spec freezes and its path under the spec's folder;
-// and the bins of a package.json
+// the readers of a script's text. The first is a TOML value as text into `out`, sized for `capacity`
+// (executables_cargo.c)
 void cli_toml_value(const CliExecutablesLengthValueCtx *args);
+// the binaries of the package that a Cargo.toml at `manifest` describes (executables_cargo.c)
 void cli_cargo_bins(const CliExecutablesNamesCtx *args);
+// a script's text with its comments taken out, into `out`, sized for `capacity` (executables_scan.c)
 void cli_uncommented(const CliExecutablesTextCtx *args);
+// the text inside each call of `command` in `code`, into `calls`, sized for `capacity`. Returns their count, or, where
+// `calls` is NULL, the count of them all (executables_scan.c)
 unsigned int cli_calls(const CliExecutablesCodeCtx *args);
-// a script's text with its comments taken out, in a cell no longer than the text, NULL where the cell is refused; and
-// the calls of `command` in `code` in a cell of their count into `*calls`: their count, 0 and NULL where `code` is
-// NULL, it contains none or the cell is refused. Each cell is given back to g_cli_executables_owner
+// a script's text with its comments taken out, in a cell no longer than the text, NULL where the cells refuse it. The
+// code gives the cell back to g_cli_executables_owner (executables_scan.c)
 char *cli_uncommented_alloc(const CliExecutablesTextCtx *args);
+// the calls of `command` in `code`, in a cell of their count into `*calls`. Returns their count, or 0 and NULL where
+// `code` is NULL, holds none or the cells refuse it. The code gives the cell back to g_cli_executables_owner
+// (executables_scan.c)
 unsigned int cli_calls_alloc(const CliExecutablesCodeCommandCtx *args);
+// the names that CMake's add_executable calls give (executables_scan.c)
 void cli_cmake_targets(const CliExecutablesNamesTextCtx *args);
+// the name that CMake's project() gives, into `out`, sized for CLI_NAME_MAX_LEN: 1, or 0 where it gives none
+// (executables_scan.c)
 int cli_cmake_project(const CliExecutablesTextOutCtx *args);
+// the names that Meson's executables give, as for CMake (executables_scan.c)
 void cli_meson_targets(const CliExecutablesNamesCtx *args);
+// the name that Meson's project() gives, into `out`: 1, or 0 where it gives none (executables_scan.c)
 int cli_meson_project(const CliExecutablesTextOutCtx *args);
+// the package that a Go file's clause names (executables_scan_more.c)
 int cli_go_package(const CliExecutablesTextOutCtx *args);
+// the program that a .NET project builds (executables_scan_more.c)
 int cli_dotnet_program(const CliExecutablesTextOutCtx *args);
+// the string that a call sets its `key` to (executables_scan_more.c)
 int cli_keyword(const CliExecutablesLengthCtx *args);
+// the names that a build.zig's addExecutable calls give (executables_scan_more.c)
 void cli_zig_exes(const CliExecutablesNamesCtx *args);
+// the program that a PyInstaller spec freezes, and its path under the spec's folder (executables_scan_more.c)
 int cli_spec_init(const CliExecutablesTextExeCtx *args);
+// the bins of a package.json (executables_scan_more.c)
 void cli_npm_bins(const CliExecutablesNamesTextModuleCtx *args);
 
 // the max build scripts read, and the max folders still to look in
 #define CLI_EXECUTABLES_SCRIPTS 4096u
 #define CLI_EXECUTABLES_PENDING 4096u
 
-// A walk of the tree's folders: those still to look in and their depths, the folder looked in, and what is found, all
-// in one cell taken with cli_executables_walk_alloc and released through persistent_buf_release
+// A walk of the tree's folders: those still to look in and their depths, the folder looked in, and what the walk found.
+// All are in one cell, which cli_executables_walk_alloc takes and persistent_buf_release releases
 typedef struct
 {
     char (*pending)[CLI_PATH_MAX_LEN];
@@ -191,69 +202,79 @@ typedef struct
     int main;
 } CliWalk;
 
-// `name` joined to `folder` into `out`, sized for CLI_PATH_MAX_LEN: 1, or 0 where it does not fit; whether a folder
-// is one a walk passes; the folders a walk has pending looked through in turn from `top`, each entry passed to
-// `each`, a folder whose entries set `main` put after those found; a folder put after those pending at `depth`, and a
-// path put after those found, each up to its max: 1, or 0 where it is past the max; a walk's cell taken, its
-// capacities none where it is refused; a walk's cell given back; and every program the tree's build scripts make, by
-// script and then by name (executables_read.c)
+// the `name` joined to `folder` into `out`, sized for CLI_PATH_MAX_LEN: 1, or 0 where it does not fit
+// (executables_read.c)
 int cli_executables_join(const CliExecutablesNameOutFolderCtx *args);
+// whether a walk passes over a folder (executables_read.c)
 int cli_executables_pass(const CliExecutablesNameOutFolderCtx *args);
+// the folders that a walk has pending, looked through in turn from `top`, each entry passed to `each`. A folder whose
+// entries set `main` goes after those found (executables_read.c)
 void cli_executables_walk(const CliExecutablesWalkTopCtx *args);
+// a folder put after those pending at `depth`, up to their max: 1, or 0 where it is past the max (executables_read.c)
 int cli_executables_pending_append(const CliExecutablesWalkCtx *args);
+// a path put after those found, up to their max: 1, or 0 where it is past the max (executables_read.c)
 int cli_executables_found_append(const CliExecutablesWalkCtx *args);
+// a walk's cell taken, with its capacities none where the cells refuse it (executables_read.c)
 void cli_executables_walk_alloc(const CliExecutablesWalkCtx *args);
+// every program that the tree's build scripts make, by script and then by name (executables_read.c)
 void cli_executables_read(const CliExecutablesFoundCtx *args);
 
-// the main packages of the Go module whose go.mod is `module` and whose text is `text`, each named with its folder as
-// `go build` takes it, in order; and the programs that can build a bin whose script is `script`, in the folder of its
-// package, into `one` (executables_go.c)
+// the main packages of the Go module whose go.mod is `module` and whose text is `text`, in order. Each has the name of
+// its folder as `go build` takes it (executables_go.c)
 void cli_go_mains(const CliExecutablesTextModuleCtx *args);
+// the programs that can build a bin whose script is `script`, in the folder of its package, into `one`
+// (executables_go.c)
 void cli_npm_builders(const CliExecutablesFolderCtx *args);
 
-// the program's file name on this system into `out`, sized for CLI_NAME_MAX_LEN; the script's folder in the tree,
-// "." for the tree's own, into `out`, sized for CLI_PATH_MAX_LEN; the folder a CMake or Meson project's build of each
-// configuration goes in, before the configuration's name; this machine's system and processor by Go's names; and the
-// first value of `key`, or `fallback` where it has none (executables_jobs.c)
+// the program's file name on this system, into `out`, sized for CLI_NAME_MAX_LEN (executables_jobs.c)
 void cli_program_file(const CliExecutablesNameOutFolderCtx *args);
+// the script's folder in the tree, `"."` for the tree's own, into `out`, sized for CLI_PATH_MAX_LEN
+// (executables_jobs.c)
 void cli_folder_get(const CliExecutablesOutCtx *args);
+// the folder that a CMake or Meson project's build of each configuration goes in, before the configuration's name
+// (executables_jobs.c)
 void cli_build_folder(const CliExecutablesOutCtx *args);
+// this machine's system and processor by Go's names (executables_jobs.c)
 void cli_go_host(const CliExecutablesSystemCtx *args);
+// the first value of `key`, or `fallback` where it has none (executables_jobs.c)
 const char *cli_first(const CliExecutablesKeyCtx *args);
 
-// the job that builds `exe` written in the catalog, titled `title`, with what it declares of itself: 1, or 0 where the
-// catalog is full; and its steps put on it, each with SOURCE_DATE_EPOCH set, then the program it made run as the job's
-// `then` requests (executables_steps.c)
+// the job that builds `exe`, written in the catalog, titled `title`, with what it declares of itself. Returns 1, or 0
+// where the catalog is full (executables_steps.c)
 int cli_executables_job_begin(const CliExecutablesRootCtx *args);
+// the job's steps put on it, each with SOURCE_DATE_EPOCH set. Then the program that it made runs as the job's `then`
+// asks (executables_steps.c)
 void cli_executables_steps(const CliExecutablesRootCtx *args);
 
-// what the program `name` of the toolchain `tool` writes for `args`, `count` of them, run in `folder` where it is
-// given, into `run_result`: 1 where it ends well, or 0 with `name`, its first argument and what went wrong reported
-// (executables.c)
+// what the program `name` of the toolchain `tool` writes for `args`, `count` of them, run in `folder` where the caller
+// gives one, into `run_result`. Returns 1 where it ends well. Else 0, with `name`, its first argument and what went
+// wrong reported (executables.c)
 int cli_executables_output(const CliExecutablesNameCtx *args);
 
 // the program .NET's build made, from the last line it printed for the project `name`, into `out`, sized for
 // CLI_PATH_MAX_LEN: 1, or 0 with why given (executables.c)
 int cli_dotnet_artifact(const CliExecutablesNameOutErrMsgCtx *args);
 
-// the file a CMake build in `build` made for target `name` in configuration `config`, as the reply of CMake's file
-// API names it, and the file Meson's build in `build` made for executable `name`, as `meson introspect` names it, each
-// into `out`, sized for CLI_PATH_MAX_LEN: 1, or 0 with why given (executables_cmake.c)
+// the file that a CMake build in `build` made for target `name` in configuration `config`, as the reply of CMake's file
+// API names it, into `out`, sized for CLI_PATH_MAX_LEN. 1, or 0 with why given (executables_cmake.c)
 int cli_cmake_artifact(const CliExecutablesNameOutCtx *args);
+// the file that Meson's build in `build` made for executable `name`, as `meson introspect` names it, into `out`, sized
+// for CLI_PATH_MAX_LEN. 1, or 0 with why given (executables_cmake.c)
 int cli_meson_artifact(const CliExecutablesNameOutCtx *args);
 
-// the warnings file a PyInstaller build of the spec at `spec` wrote, read into a cell of its size given back to
-// g_cli_executables_owner, NULL where there is none or the cell is refused, with the spec's folder into `folder`,
-// which is sized for CLI_PATH_MAX_LEN; and each module that file imports
-// PyInstaller did not find passed to `each` with the text of the modules that import it, `A (top-level), B (delayed)`
-// (executables_advice.c)
+// the warnings file that a PyInstaller build of the spec at `spec` wrote, read into a cell of its size given back to
+// g_cli_executables_owner. Returns NULL where there is none or the cells refuse it. The spec's folder goes into
+// `folder`, sized for CLI_PATH_MAX_LEN (executables_advice.c)
 char *cli_pyinstaller_warn(const CliExecutablesSpecCtx *args);
+// each module that the warnings file says PyInstaller did not find, passed to `each` with the text of the modules that
+// import it, `A (top-level), B (delayed)` (executables_advice.c)
 void cli_pyinstaller_missing(const CliExecutablesTextEachCtx *args);
 
-// the text of the file at `path` read whole into `bytes`, sized for `capacity`, ended by a 0: 1, or 0 where it could
-// not be read; and read whole into a cell of its size and a 0 after it, given back to g_cli_executables_owner: the
-// cell, or NULL where it could not be read or the cell is refused
+// the text of the file at `path`, read whole into `bytes`, sized for `capacity`, ended by a 0. Returns 1, or 0 where
+// the code could not read it (executables_read.c)
 int cli_text_read(const CliExecutablesCapacityCtx *args);
+// the text of the file read whole into a cell of its size and a 0 after it, given back to g_cli_executables_owner.
+// Returns the cell, or NULL where the code could not read it or the cells refuse it (executables_read.c)
 char *cli_text_alloc(const CliExecutablesWalkCtx *args);
 
 struct CliExecutablesNameCtx

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_cells_internal.h: what notebook_cells.c, notebook_cells_rows.c, notebook_edit.c and notebook_kernel.c
-// share: the model of an open notebook, found by its key, and the settling every change of it runs
+// notebook_cells_internal.h: what notebook_cells.c, notebook_cells_rows.c, notebook_edit.c and notebook_kernel.c share.
+// That is the model of an open notebook, found by its key, and the settle step that every change of it runs
 #ifndef NOTEBOOK_CELLS_INTERNAL_H
 #define NOTEBOOK_CELLS_INTERNAL_H
 #include "../command_line/callback_cfg.h"
@@ -19,7 +19,7 @@ typedef struct CliNotebookModelCtx CliNotebookModelCtx;
 #define CLI_NOTEBOOK_RESULT 1u
 #define CLI_NOTEBOOK_DISPLAY 2u
 #define CLI_NOTEBOOK_ERROR 3u
-// a kernel's states: none, starting, waiting for work and running
+// a kernel's states: none, at its start, idle, and at work
 #define CLI_NOTEBOOK_KERNEL_NONE 0u
 #define CLI_NOTEBOOK_KERNEL_STARTING 1u
 #define CLI_NOTEBOOK_KERNEL_IDLE 2u
@@ -28,14 +28,14 @@ typedef struct CliNotebookModelCtx CliNotebookModelCtx;
 // the end
 #define CLI_NOTEBOOK_KEY_MORE 24u
 
-// A cell of a model: the serial its document is keyed by, its type, its node among the cells of the tree read where it
-// was read, CLI_JSON_NONE for one added, its source's lines, its outputs' place among the model's and how many, the
-// rows its outputs take, its run count, CLI_NOTEBOOK_NONE before one, the clock of its last edit, of its first and of
-// its last run, 0 for none, whether it runs, failed and is out of date, and the id its run's messages answer, empty
-// for none
 // the places of the ring of the messages of a notebook's kernel as a shift, also the max messages in flight
 #define CLI_NOTEBOOK_MESSAGES_SHIFT 8u
 
+// A cell of a model: the serial that its document's key holds, and its type. Also its node among the cells of the tree
+// read, CLI_JSON_NONE for one added. Also its source's lines, its outputs' place among the model's and how many, and
+// the rows its outputs take. Also its run count, CLI_NOTEBOOK_NONE before one, and the clock of its last edit, of its
+// first and of its last run, 0 for none. Also whether it runs, failed and is out of date, and the id that its run's
+// messages answer, empty for none
 typedef struct
 {
     unsigned int serial;
@@ -55,10 +55,10 @@ typedef struct
     char run_id[CLI_KERNEL_ID];
 } CliNotebookCell;
 
-// An output: the serial its document is keyed by, its type, whether it is a stream written to stderr, its lines, the
-// rows it takes, the rows before it among its cell's outputs, whether it is displayed whole past its cut, whether its
-// text ends a line, which its document leaves off, and its JSON as a notebook stores it, where it starts among the
-// model's output texts and its bytes
+// An output: the serial that its document's key holds, its type, whether it is a stream written to stderr, and its
+// lines. Also the rows it takes, the rows before it among its cell's outputs, and whether the code displays it whole
+// past its cut. Also whether its text ends a line, which its document leaves off. Also its JSON as a notebook stores
+// it, where it starts among the model's output texts, and its bytes
 typedef struct
 {
     unsigned int serial;
@@ -73,7 +73,7 @@ typedef struct
     unsigned long long json_length;
 } CliNotebookOutput;
 
-// A cell deleted after it ran, the clocks of its first and its last run, for the cells that are on it
+// A cell deleted after it ran: the clocks of its first and its last run, for the cells that stand on it
 typedef struct
 {
     unsigned int first_run;
@@ -90,16 +90,20 @@ typedef struct
 #define CLI_NOTEBOOK_MODELS_MAX 64u
 #define CLI_NOTEBOOK_MODEL_AT(at_) ((unsigned long long)(at_) * sizeof(CliNotebookModel *))
 
-// A notebook open as a model, in one cell of its own with its key and its path after it, its place fixed while it
-// is open, which the kernel's receiver is passed as its context. The tree its file was read into and the root of
-// it; the cells and the row each starts at, one more than the cells, in one movable cell, the rows' starts from
-// `first_row_at`; the outputs, in the order of their cells, in a movable cell, and their JSON texts in another; the
-// cells deleted after they ran, in a movable cell; each movable cell read by copy and written in place. The next
-// serial, the clock its edits and runs count by; the top row, the rows the work shows; the cell being edited and the
-// cell its menu was built for, CLI_NOTEBOOK_NONE for none; whether it changed since it was saved; its kernel, the
-// kernel's state, and the kernel's name, display text and language each in the model's own bytes; the sentence last
-// asked of it in the model's own bytes with its bytes; and the ring its kernel's messages wait on, then the store of
-// the messages that the step keeps, its cell, the bytes the messages take and the bytes it has
+// A notebook open as a model, in one cell of its own with its key and its path after it. Its place stays fixed while it
+// stands open, and the kernel's receiver gets it as its context. Also the tree that the code read its file into, and
+// the root of it. Also the cells and the row that each starts at, one more than the cells, in one movable cell, with
+// the rows' starts from `first_row_at`. Also the outputs, in the order of their cells, in a movable cell, and their
+// JSON texts in another.
+//
+// Also the cells deleted after they ran, in a movable cell. The code reads each movable cell by copy and writes it in
+// place. Also the next serial, the clock that its edits and runs count by, the top row, and the rows that the work
+// shows. Also the cell under edit and the cell that the code built its menu for, CLI_NOTEBOOK_NONE for none, and
+// whether it changed since its save. Also its kernel, the kernel's state, and the kernel's name, display text and
+// language, each in the model's own bytes. Also the sentence last asked of it in the model's own bytes, with its bytes.
+//
+// Also the ring that its kernel's messages wait on. Also the store of the messages that the step keeps: its cell, the
+// bytes the messages take, and the bytes it has
 typedef struct
 {
     int reserved;
@@ -155,34 +159,39 @@ typedef struct
 #define CLI_NOTEBOOK_OUTPUT_AT(at_) ((unsigned long long)(at_) * sizeof(CliNotebookOutput))
 #define CLI_NOTEBOOK_GONE_AT(at_) ((unsigned long long)(at_) * sizeof(CliNotebookGone))
 
-// the model open under `key`, NULL for none; the model a model's place is for, NULL past the last, for the step
-// and the kernels; the key of the cell `cell`'s document, or of its output `output` where that is not
-// CLI_NOTEBOOK_NONE, written into `out`, sized for the model's key and CLI_NOTEBOOK_KEY_MORE
+// the model open under `key`, NULL for none (notebook_cells.c)
 CliNotebookModel *cli_notebook_model_of(const CliNotebookModelCtx *args);
+// the model that a model's place stands for, NULL past the last, for the step and the kernels (notebook_cells.c)
 CliNotebookModel *cli_notebook_model_at(const CliNotebookModelCtx *args);
+// the key of the cell `cell`'s document, or of its output `output` where that is not CLI_NOTEBOOK_NONE, written into
+// `out`. The size of `out` is for the model's key and CLI_NOTEBOOK_KEY_MORE (notebook_cells.c)
 void cli_notebook_model_key(const CliNotebookModelCtx *args);
 // the row the cell `cell` starts at
 unsigned int cli_notebook_model_first_row(const CliNotebookModelCtx *args);
-// the rows each cell starts at settled after a cell's rows changed, from the cell `cell` on; and every cell's out of
-// date mark settled after a run, an edit or a deletion
+// the rows that each cell starts at, settled after a cell's rows changed, from the cell `cell` on
+// (notebook_cells_rows.c)
 void cli_notebook_model_rows_settled(const CliNotebookModelCtx *args);
+// every cell's out of date mark, settled after a run, an edit or a deletion (notebook_cells_rows.c)
 void cli_notebook_model_stale_settled(const CliNotebookModelCtx *args);
 // the source lines of the cell `cell` read again from its document after an edit
 void cli_notebook_model_lines_read(const CliNotebookModelCtx *args);
-// the outputs of the cell `cell` let go, their documents and their texts, the cell's failed mark cleared; and the
-// rows the cell's outputs take settled, each output's rows before it among them, after an output was displayed whole
+// the outputs of the cell `cell` let go, their documents and their texts, with the cell's failed mark cleared
+// (notebook_cells.c)
 void cli_notebook_model_outputs_released(const CliNotebookModelCtx *args);
+// the rows that the cell's outputs take, settled after the code displayed an output whole. That is each output's rows
+// before it among them too (notebook_cells.c)
 void cli_notebook_model_outputs_settled(const CliNotebookModelCtx *args);
-// the model's kernel name, display text and language positioned from `size` bytes of `text`, the three each with its
-// end: 1, or 0 where the cells cannot meet them; and every message waiting in the model's ring let go
+// the model's kernel name, display text and language, laid from `size` bytes of `text`, each of the three with its end.
+// Returns 1, or 0 where the cells cannot meet them (notebook_cells.c)
 int cli_notebook_model_kernel_positioned(const CliNotebookModelCtx *args);
+// every message that waits in the model's ring, let go (notebook_cells.c)
 void cli_notebook_model_ring_cleared(const CliNotebookModelCtx *args);
-// the cell `cell`'s document stored with `size` bytes of `text` and colored by the grammar its type and the kernel's
-// language take: 1, or 0 where the store refused it
+// the cell `cell`'s document stored with `size` bytes of `text`, and colored by the grammar that its type and the
+// kernel's language take. Returns 1, or 0 where the store refused it (notebook_cells.c)
 int cli_notebook_model_source_stored(const CliNotebookModelCtx *args);
-// the cells positioned anew for `count` cells, the cells before `cell` located, a cell of none at `cell` where `count`
-// is one more than the cells, the cell `cell` taken out where it is one fewer: 1, or 0 where the cells cannot meet it,
-// the model as it was
+// the cells laid again for `count` cells, with the cells before `cell` where they stand. Where `count` is one more than
+// the cells, a cell of none goes at `cell`. Where it is one fewer, the code takes the cell `cell` out. Returns 1, or 0
+// where the cells cannot meet it, with the model as it was (notebook_cells.c)
 int cli_notebook_model_cells_positioned(const CliNotebookModelCtx *args);
 // the run `id` bound to the cell `cell`, its messages applied to it from the next step
 void cli_notebook_model_bound(const CliNotebookModelCtx *args);

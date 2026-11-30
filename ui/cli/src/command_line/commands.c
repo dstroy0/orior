@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // commands.c: the commands, as commands.json lists them: the window's menus, and the command line's words. A menu is a
-// title and its items, and a menu of jobs names the catalog's groups it lists, split by what each job works on where
-// `split` specifies so. An item is a label, the command it runs, the keys that run it in the window, the words it takes
-// after its name, and whether the command line runs it itself, in the terminal, or opens the window to run it there.
-// The window reads the same file for the rest of an item: what it needs before it can act, and a label that changes
-// with the scheme. The list is built into the program, as the window builds in the same one, and read once
+// title and its items. A menu of jobs names the catalog's groups that it lists, split by what each job works on where
+// `split` asks for that. An item is a label, the command it runs, the keys that run it in the window, and the words it
+// takes after its name. Also whether the command line runs it itself, in the terminal, or opens the window to run it
+// there.
+//
+// The window reads the same file for the rest of an item. That is what it needs before it can act, and a label that
+// changes with the scheme. The list is in the program, as the window has the same one, and the code reads it once
 #include "commands.h"
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../text/json_tree.h"
@@ -14,9 +16,9 @@
 #include "embed_types.h"
 #include "pool.h"
 
-// the list as it is built in, with a zero after it, read where it lies; its tokens, a cell of their count for as long
-// as the program runs; and each string token's text, read once, in one cell for as long as the program runs. The two
-// cells are the process's own internal takes, persistent, taken once and never given back
+// the list as the program holds it, with a zero after it, read where it lies. Also its tokens, a cell of their count
+// for as long as the program runs. Also each string token's text, read once, in one cell for as long as the program
+// runs. The two cells are the process's own internal takes, persistent, taken once and never given back
 static const char *s_text;
 static unsigned long long s_size;
 static CfgJsonToken *s_tokens;
@@ -239,7 +241,7 @@ EMBED_INLINE const char *cli_member_string(const CommandsCtx *args)
     return ((value != 0u) && (s_tokens[value].type == CFG_JSON_STRING)) ? s_string[value] : "";
 }
 
-// A movable cell of records grown as records are added: the cell, how many bytes are used and its capacity
+// A movable cell of records that grows as the code adds records: the cell, how many bytes are in use, and its capacity
 struct CommandsCell
 {
     const CarcerMovableEntry *cell;
@@ -247,8 +249,9 @@ struct CommandsCell
     unsigned long long capacity;
 };
 
-// `bytes` more of `held` claimed: where they start, or CLI_TEXT_NONE where the cells refuse the growth. A cell they
-// outgrow is replaced by one of twice the capacity until they fit, its bytes copied through and the old given back
+// the `bytes` more of `held` claimed. Returns where they start, or CLI_TEXT_NONE where the cells refuse the growth.
+// Where they outgrow a cell, the code puts one of twice the capacity in its place until they fit. It copies the bytes
+// through and gives the old back
 #define CLI_TEXT_NONE 0xffffffffffffffffULL
 static unsigned long long commands_cell_claim(const CommandsCtx *args)
 {
@@ -304,9 +307,9 @@ static unsigned long long commands_text_put(const CommandsCtx *args)
     return at;
 }
 
-// The reader's own keys, each a command and the keys `keys.<command>` in settings.json gives it, positioned over the
-// keys the list gives the command: the pairs of where each command and its keys start in the keys' text, in a
-// movable cell, how many pairs there are, and the keys' text in a movable cell of its own
+// The reader's own keys, each a command and the keys that `keys.<command>` in settings.json gives it, laid over the
+// keys that the list gives the command. That is the pairs of where each command and its keys start in the keys' text,
+// in a movable cell. Also how many pairs there are, and the keys' text in a movable cell of its own
 typedef struct
 {
     unsigned long long command_at;
@@ -406,8 +409,9 @@ void cli_commands_keys_own(const CliMenusCfg *args)
     s_keys_own.count += (at == s_keys_own.count) ? 1u : 0u;
 }
 
-// The texts of the one row last read through cli_menus_row or cli_menus_own_read: its label, its args and its keys,
-// copied out of the cells they stand in, which a move may move; the row's texts stand until the next row is read
+// The texts of the one row last read through cli_menus_row or cli_menus_own_read: its label, its args and its keys. The
+// code copies them out of the cells that they stand in, which a move may move. The row's texts stand until the next
+// read of a row
 static char s_row_label[CLI_LABEL_MAX_LEN];
 static char s_row_args[CLI_PATH_MAX_LEN];
 static char s_row_keys[CLI_LABEL_MAX_LEN];
@@ -418,8 +422,8 @@ EMBED_INLINE void cli_item_read(const CommandsCtx *args)
     args->item->label = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "label");
     args->item->command = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "command");
     args->item->keys = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "keys");
-    // the reader's own keys over the list's: in the items' cell's tail, a copy of the own keys' text, where the
-    // item is one of a cell of items; else in the one row's keys
+    // the reader's own keys over the list's. Where the item is one of a cell of items, they are a copy of the own keys'
+    // text in the items' cell's tail. Else they are in the one row's keys
     const unsigned long long keys_at =
         (s_keys_own.count != 0u) ? EMBED_CALL(commands_own_keys_at, CommandsCtx, .command = args->item->command)
                                  : CLI_TEXT_NONE;
@@ -685,8 +689,8 @@ int cli_item_command(const CliCommandsMenuCfg *args)
            EMBED_CALL(cli_flat_find, CommandsCtx, .list = args->list, .word_text = args->word_text, .item = args->item);
 }
 
-// the node among the rows of `list` and the rows under them whose chain is `word_text`, its parts joined by dots, read
-// into `item`, a node marked `each` the node of every key its chain starts: 1, or 0 where none is
+// the node among the rows of `list` and the rows under them whose chain is `word_text`, with its parts joined by dots,
+// read into `item`. A node marked `each` is the node of every key that its chain starts. Returns 1, or 0 where none is
 static int cli_chain_walk(const CommandsCtx *args)
 {
     unsigned int list = args->list;
@@ -829,8 +833,8 @@ const char *cli_menu_title_text(const CliMenusCfg *args)
     return EMBED_CALL(cli_member_string, CommandsCtx, .object = menu_token, .name = "title");
 }
 
-// the row `at` of the list `list` as a menu shows it, a line or an item neither hidden nor filled in as the menu opens,
-// read into `item`, where `item` is not NULL: 1, or 0 past them; and how many rows it shows
+// the row `at` of the list `list` as a menu shows it. That is a line, or an item that is neither hidden nor filled in
+// when the menu opens. The code reads it into `item`, where `item` is not NULL. Returns 1, or 0 past them
 static int commands_list_row(const CommandsCtx *args)
 {
     unsigned int seen = 0u;
@@ -862,7 +866,8 @@ static int commands_list_row(const CommandsCtx *args)
     return 0;
 }
 
-// the name of the `fill` row of the list `list`, the first where it has more than one: the name, or "" where it has none
+// the name of the `fill` row of the list `list`, the first where it has more than one: the name, or "" where it has
+// none
 static const char *commands_list_fill(const CommandsCtx *args)
 {
     unsigned int token = args->list + 1u;
@@ -880,6 +885,7 @@ static const char *commands_list_fill(const CommandsCtx *args)
     return "";
 }
 
+// how many rows the list `list` shows as a menu
 static unsigned int commands_list_rows(const CommandsCtx *args)
 {
     unsigned int count = 0u;
@@ -940,8 +946,8 @@ int cli_menus_selectable(const CliMenusCfg *args)
     return !disabled;
 }
 
-// the row the mark steps to from `from` by `by` around the menu at `level`, past lines and rows that cannot be chosen:
-// its place, or -1 where none can
+// the row that the mark steps to from `from` by `by` around the menu at `level`, past lines and rows that the reader
+// cannot choose. Returns its place, or -1 where none is there
 static int commands_row_step(const CommandsCtx *args)
 {
     // the rows are fewer than an int counts
@@ -1055,8 +1061,9 @@ void cli_menus_own_open(const CliMenusCfg *args)
     g_cli_menus_open.level[0].pointed = EMBED_CALL(commands_row_step, CommandsCtx, .level = 0u, .from = -1, .by = 1);
 }
 
-// A row of a part's own, as built: the item, and where its label and its args stand in the own rows' text, each
-// copied there since the part's texts may move or go while the menu is open, CLI_TEXT_NONE where the item has none
+// A row of a part's own, as built: the item, and where its label and its args stand in the own rows' text. The code
+// copies each there, since the part's texts may move or go while the menu is open. That is CLI_TEXT_NONE where the item
+// has none
 typedef struct
 {
     CliItem item;
@@ -1064,7 +1071,7 @@ typedef struct
     unsigned long long args_at;
 } CommandsOwnRow;
 
-// A part's own rows as built: the rows in a movable cell, how many there are, and their texts in a movable cell of
+// A part's own rows as built: the rows in a movable cell, and how many there are. Also their texts in a movable cell of
 // their own
 typedef struct
 {
@@ -1217,8 +1224,8 @@ int cli_menus_own_read(const CliMenusCfg *args)
 
 const char *cli_menus_own_word(const CliMenusCfg *args)
 {
-    // the catalog's items carry the pattern of their args->item_args in the catalog's strings; a part's row carries the
-    // word it runs with, which is in the part's own texts
+    // the catalog's items carry the pattern of their args->item_args in the catalog's strings. A part's row carries the
+    // word that it runs with, which stands in the part's own texts
     const char *const strings = (s_string != NULL) ? (const char *)(const void *)(s_string + s_count) : NULL;
     const int catalog = (strings != NULL) && ((embed_word)args->item_args >= (embed_word)strings) &&
                         ((embed_word)args->item_args < (embed_word)(strings + s_size + s_count));
@@ -1290,8 +1297,8 @@ void cli_menus_row_move(const CliMenusCfg *args)
         return;
     }
     menu->pointed = index;
-    // the row's items open once the pointer has rested on it, unless they are open already; the items open beside a
-    // sibling close once it has rested on a row without any; a rest begun before is let go
+    // the row's items open once the pointer rests on it, unless they are open already. The items open beside a sibling
+    // close once the pointer rests on a row with none. The code lets go a rest begun before
     const int more = item.list != 0u;
     const int opens = more && (menu->opened != index);
     const int closes = !more && (g_cli_menus_open.levels > (args->level + 1u));
@@ -1335,8 +1342,8 @@ EMBED_INLINE int commands_is(const CommandsCtx *args)
     return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->required, .cap = 32ULL});
 }
 
-// the title on the bar whose character is the single character `name`: each title's character the first of its
-// characters a to z no title before it has; -1 for none
+// the title on the bar whose character is the single character `name`, -1 for none. Each title's character is the first
+// of its characters from a to z that no title before it has
 static int commands_title_character(const CommandsCtx *args)
 {
     if ((args->name[0] == '\0') || (args->name[1] != '\0'))
@@ -1406,8 +1413,8 @@ static const char *commands_key_read(const CommandsCtx *args)
     }
 }
 
-// the key `name` taken by the menu open last, `level`: Left and Right step between the menus or out of and into the
-// items under a row, Enter and Space choose or open, a character marks the next row it begins
+// the key `name`, taken by the menu open last, `level`. Left and Right step between the menus, or out of and into the
+// items under a row. Enter and Space choose or open, and a character marks the next row that it begins
 static int commands_level_key(const CommandsCtx *args)
 {
     CliMenuOpen *const menu = &g_cli_menus_open.level[args->level];
@@ -1533,8 +1540,8 @@ int cli_menus_key(const CliMenusCfg *args)
                       .chose = args->chose);
 }
 
-// the modifiers of a key's name read off its front, Ctrl and Mod the same bit, into `mods`, and the key's own name
-// after them, its bytes into `rest`
+// the modifiers of a key's name read off its front, into `mods`, with Ctrl and Mod the same bit. Also the key's own
+// name after them, with its bytes into `rest`
 static const char *commands_mods_read(const CommandsCtx *args)
 {
     const char *name = args->name;
@@ -1582,8 +1589,9 @@ int cli_menus_keys_name(const CliMenusCfg *args)
            (memor.cmp(&(MemoriaCfg){.src = keys_key, .other = key, .bytes = rest}) == 0);
 }
 
-// the item among the entries of the array at token `list`, those of its groups among them, whose keys are `name` and
-// that can be chosen, or whose command is `name` where `by_command` is 1, read into `item`: 1, or 0 where none is
+// the item among the entries of the array at token `list`, those of its groups among them, read into `item`. That item
+// has the keys `name`, and the reader can choose it. Where `by_command` is 1, the item's command is `name`. Returns 1,
+// or 0 where none is
 static int commands_flat_keyed(const CommandsCtx *args)
 {
     unsigned int at = args->list + 1u;

@@ -1,18 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// builds.h: build files: Gradle's build and settings scripts, in Groovy or Kotlin, and its version catalogs; Maven's
-// `pom.xml`; and SCons's SConstruct and SConscript. Each is checked and completed as it is written, by its own text
-// and what the tree around it contains: a catalog's aliases where a script names them, a POM's properties and its
-// parent's, the SConscripts a script reads and the names they export.
+// builds.h: build files. That is Gradle's build and settings scripts, in Groovy or Kotlin, and its version catalogs,
+// Maven's `pom.xml`, and SCons's SConstruct and SConscript. The code checks and completes each as the reader writes it,
+// by its own text and by what the tree around it holds. That is a catalog's aliases where a script names them, and a
+// POM's properties and its parent's. Also the SConscripts that a script reads and the names that they export.
 //
-// A dependency whose version is a snapshot is noted, and its note offers the command that fetches the snapshot's
-// newest build, run in the terminal; the snapshots line gives the one for a whole build. Maven's reader also reads a
-// POM's compiler settings and Maven's own, from `settings.xml`, and writes them again as they are set.
+// The code notes a dependency whose version is a snapshot. Its note offers the command that fetches the snapshot's
+// newest build, run in the terminal. The snapshots line gives the one for a whole build. Maven's reader also reads a
+// POM's compiler settings and Maven's own, from `settings.xml`, and writes them again as the files set them.
 //
-// What the readers share, and the schemas' reader with them: a text's lines, to turn a byte into a place; the findings
-// of a file, each with the fixes it offers, an edit of the file or a line to run in the terminal; the completion
-// items of what was typed; and the names nearest one that is not known (builds.c, builds_help.c, builds_adjacent.c,
-// version_catalog*.c, gradle*.c, maven*.c, scons*.c)
+// What the readers share, and the schemas' reader with them. That is a text's lines, to turn a byte into a place, and
+// the findings of a file. Each finding comes with the fixes that it offers, an edit of the file or a line to run in the
+// terminal. Also the completion items of what the reader typed, and the names nearest one that the code does not know.
+// The sources are these (builds.c, builds_help.c, builds_near.c, version_catalog*.c, gradle*.c, maven*.c, scons*.c)
 #ifndef BUILDS_H
 #define BUILDS_H
 #include "../command_line/callback_cfg.h"
@@ -49,9 +49,9 @@ typedef struct CliBuildsSizeVersionCfg CliBuildsSizeVersionCfg;
 #define CLI_BUILD_WARNING 2u
 #define CLI_BUILD_NOTE 3u
 
-// the max findings of one file, the max fixes of them, the max bytes their texts take, and no finding; the findings
-// and fixes their capacities are taken with; and the bytes the texts have free past the last stored, the capacity a
-// message or a title is written in before it is stored
+// the max findings of one file, the max fixes of them, the max bytes of their texts, and no finding. Also the findings
+// and fixes that the code takes their capacities with. Also the bytes that the texts have free past the last stored.
+// That is the capacity that the code writes a message or a title in before it stores it
 #define CLI_BUILD_FINDINGS 4096u
 #define CLI_BUILD_FIXES 16384u
 #define CLI_BUILD_TEXT (1u << 21u)
@@ -68,17 +68,17 @@ void cli_build_check(const CliBuildsPathCfg *args);
 // what completes the word before `line`, `col` of the build file at `path`, `size` bytes of its text, into `items`,
 // each label once
 void cli_build_complete(const CliBuildsPathCfg *args);
-// the names SCons gives the SConstruct or SConscript at `path` without its importing them: its globals and the names
-// its `Import` calls take, each passed to `each`; none for any other file
+// the names that SCons gives the SConstruct or SConscript at `path` with no import of them: its globals and the names
+// that its `Import` calls take. The code passes each to `each`, and none for any other file (builds.c)
 void cli_build_input_names(const CliBuildsPathTextCfg *args);
-// the folder, in the tree, and the command line that update every snapshot dependency of the build `path`, NULL for
-// none, belongs to: Maven's where it is a POM or a POM is beside it, Gradle's where it is a Gradle file or one
-// is beside it, and either one at the tree's top where `path` is neither; each into what is sized for
-// CLI_PATH_MAX_LEN: 1, or 0 with why given
+// the folder, in the tree, and the command line that update every snapshot dependency of the build that `path` belongs
+// to, NULL for none. That is Maven's where it is a POM or a POM is beside it. Else Gradle's where it is a Gradle file
+// or one is beside it. Else it is either one at the tree's top where `path` is neither. Each goes into a place sized
+// for CLI_PATH_MAX_LEN. 1, or 0 with why given (builds.c)
 int cli_build_snapshots_line(const CliBuildsPathRootCfg *args);
 
-// Where each line of a text starts, to turn a byte of it into a place: the starts of its first `count` lines, those
-// past them found by reading on
+// Where each line of a text starts, to turn a byte of it into a place: the starts of its first `count` lines. The code
+// finds those past them by a further read
 typedef struct
 {
     const char *text;
@@ -87,14 +87,15 @@ typedef struct
     unsigned int count;
 } CliBuildLines;
 
-// the lines of `size` bytes of `text`, their starts stored in `starts`, sized for `max`; the line and the column, in
-// UTF-16 units, of byte `at`; and the byte line `line` starts at, the text's end past its last (builds_help.c)
+// the lines of `size` bytes of `text`, with their starts stored in `starts`, sized for `max` (builds_help.c)
 void cli_build_lines_get(const CliBuildsTextSizeCfg *args);
-// the lines of `size` bytes of `text` indexed whole, their starts in a cell counted to g_cli_build_owner sized to
-// them: the cell, given back with g_platform_guard->persistent_buf_release once the lines are done with, or NULL with
-// no line indexed where it is refused
+// the lines of `size` bytes of `text`, indexed whole, with their starts in a cell counted to g_cli_build_owner and
+// sized to them. Returns the cell, which g_platform_guard->persistent_buf_release gives back once the code has no more
+// use for the lines. Else NULL, with no line indexed, where the cells refuse it (builds_help.c)
 unsigned int *cli_build_lines_alloc(const CliBuildsTextSizeCfg *args);
+// the line and the column, in UTF-16 units, of byte `at` (builds_help.c)
 CliTextPosition cli_build_position(const CliBuildsLinesAtCfg *args);
+// the byte that line `line` starts at, the text's end past its last (builds_help.c)
 unsigned long long cli_build_line_start(const CliBuildsLineCfg *args);
 
 // A finding in a file: its span, how bad it is, its code, and its message in Markdown, a text of its findings'
@@ -108,9 +109,9 @@ typedef struct
     unsigned int message_size;
 } CliBuildFinding;
 
-// A fix a finding offers: the finding, its title, and either the edit that writes `text` over `from` to `to`, and over
-// `also_from` to `also_to` too where `also`, or, where `run`, the line `text` run in the terminal in `folder` of the
-// tree
+// A fix that a finding offers: the finding and its title. Also the edit that writes `text` over `from` to `to`, and
+// over `also_from` to `also_to` too where `also`. Else, where `run`, the line `text` run in the terminal in `folder` of
+// the tree
 typedef struct
 {
     unsigned int finding;
@@ -144,15 +145,17 @@ typedef struct
     int full;
 } CliBuildFindings;
 
-// findings made empty, those allocated before given back; their cells given back; a line over the capacity left in
-// their texts, CLI_BUILD_MSG_MIN_LEN bytes or more, a message or a title written into it there retained by the finding
-// or the fix made of it next, one at a time; a finding of `message` over the bytes `from` to `to`: its place, or
-// CLI_BUILD_NONE where it does not fit; a fix of the finding at `finding` that writes `size` bytes of `text` over the
-// bytes `from` to `to`; and one that runs `line` in the terminal in `folder` of the tree (builds_help.c)
+// findings made empty, with those allocated before given back (builds_help.c)
 void cli_build_findings_begin(const CliBuildsLinesCfg *args);
+// a line over the capacity left in their texts, CLI_BUILD_MSG_MIN_LEN bytes or more. The finding or the fix made of it
+// next keeps a message or a title written into it there, one at a time (builds_help.c)
 VerbaLinea cli_build_msg_line(const CliBuildsLinesCfg *args);
+// a finding of `message` over the bytes `from` to `to`. Returns its place, or CLI_BUILD_NONE where it does not fit
+// (builds_help.c)
 unsigned int cli_build_finding(const CliBuildsLinesCfg *args);
+// a fix of the finding at `finding` that writes `size` bytes of `text` over the bytes `from` to `to` (builds_help.c)
 void cli_build_edit_fix(const CliBuildsTextCfg *args);
+// a fix that runs `line` in the terminal in `folder` of the tree (builds_help.c)
 void cli_build_run_fix(const CliBuildsFoundCfg *args);
 // a fix of the finding at `finding` that writes `size` bytes of `text` over the bytes `from` to `to` and over
 // `also_from` to `also_to` (builds_help.c)
@@ -161,20 +164,23 @@ void cli_build_edit_fix_twice(const CliBuildsTextCfg *args);
 // "value"}, "source": "orior", "code", "data": {"orior": fixes}}`
 void cli_build_findings_write(const CliBuildsCfg *args);
 
-// the byte of `size` bytes of `text` at `line`, `col`, the column in UTF-16 units; whether a character is of a word, as
-// the editor reads one; and the start of the run of characters `of` takes that ends at byte `at`, on its line
+// the byte of `size` bytes of `text` at `line`, `col`, the column in UTF-16 units (builds_help.c)
 unsigned long long cli_build_byte_at(const CliBuildsPathCfg *args);
+// whether a character is of a word, as the editor reads one (builds_help.c)
 int cli_build_word_character(const CliEachLetterCfg *args);
+// the start of the run of characters that `of` takes that ends at byte `at`, on its line (builds_help.c)
 unsigned long long cli_build_run_before(const CliBuildsTextAtCfg *args);
 
-// the item of a value put where it is after what was typed before the word the cursor is in: of
-// `maven.compiler.so` typed, `source` for `maven.compiler.source`; a value that does not start with what was typed is
-// left out; and plain items for `words`, `count` of them, each of `type` with `detail`, `()` left off what each shows
+// the item of a value put where it is, after what the reader typed before the word that the cursor is in. For
+// `maven.compiler.so` typed, that is `source` for `maven.compiler.source`. The code leaves out a value that does not
+// start with what the reader typed (builds_help.c)
 void cli_build_relative(const CliBuildsItemsCfg *args);
+// plain items for `words`, `count` of them, each of `type` with `detail`, with `()` left off what each shows
+// (builds_help.c)
 void cli_build_items(const CliBuildsItemsTypeCfg *args);
 
-// The names nearest one that is not known, near enough to be what was meant, the nearest first, at max three, each a
-// text of the caller's
+// The names nearest one that the code does not know, near enough to be what the reader meant, the nearest first. That
+// is at max three, each a text of the caller's
 typedef struct
 {
     const char *name;
@@ -185,15 +191,17 @@ typedef struct
     unsigned int count;
 } CliBuildAdjacent;
 
-// the fewest edits of one character that turn `a` into `b`; the nearest names begun for `name`; and a known name
-// offered to them
+// the fewest edits of one character that turn `a` into `b` (builds_near.c)
 unsigned long long cli_build_distance(const CliBuildsACfg *args);
+// the nearest names begun for `name` (builds_near.c)
 void cli_build_adjacent_begin(const CliBuildsSizeCfg *args);
+// a known name offered to them (builds_near.c)
 void cli_build_adjacent_offer(const CliBuildsSizeAdjacentCfg *args);
 
-// `folder` as a path in the tree at `root`, with forward slashes, empty for the top, into `out`, sized for
-// CLI_PATH_MAX_LEN; and whether a version is a snapshot's
+// the `folder` as a path in the tree at `root`, with forward slashes, empty for the top, into `out`, sized for
+// CLI_PATH_MAX_LEN (builds_help.c)
 void cli_build_inside(const CliBuildsRootCfg *args);
+// whether a version is a snapshot's (builds_help.c)
 int cli_build_snapshot(const CliBuildsSizeVersionCfg *args);
 
 struct CliBuildsTextCfg
