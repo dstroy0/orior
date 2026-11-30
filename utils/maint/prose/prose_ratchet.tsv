@@ -735,7 +735,6 @@ ui/cli/src/editor/files_search_pane.c	1
 ui/cli/src/editor/highlight_line.c	2
 ui/cli/src/editor/highlight_store.c	1
 ui/cli/src/editor/vim_commands.c	2
-ui/cli/src/editor/vim_internal.h	29
 ui/cli/src/editor/vim_motions.c	1
 ui/cli/src/machine/reach.c	42
 ui/cli/src/machine/reach.h	5
