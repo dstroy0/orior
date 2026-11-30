@@ -1953,8 +1953,8 @@ EMBED_INLINE unsigned int window_words_split(const GuiWindowCtx *args)
 }
 
 // The box that asks for the words of the command `name`, opened where the command runs without the words it needs.
-// Its text is the catalog's pattern of the command's words, selected. Enter runs the command with the words typed, a
-// space between two of them. 1, as the command's run counts as done
+// Its label is the command's label in the catalog, and its text the catalog's pattern of the command's words, selected.
+// Enter runs the command with the words typed, a space between two of them. 1, as the command's run counts as done
 EMBED_INLINE int window_words_ask(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1966,7 +1966,8 @@ EMBED_INLINE int window_words_ask(const GuiWindowCtx *args)
     VerbaLinea keys = {window->words_keys, sizeof(window->words_keys), 0ULL};
     mmgr_line_put(&keys, named ? item.keys : "");
     (void)mmgr_line_finish(&keys);
-    EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->words, .text = named ? item.args : NULL);
+    EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->words, .text = named ? item.args : NULL,
+               .label = named ? item.label : NULL);
     window->pending = 1;
     return 1;
 }
