@@ -328,7 +328,9 @@ void x11_shape_cleared(X11Wire *wire, unsigned int opcode, X11Id window, unsigne
 unsigned int x11_key_lookup(X11Wire *wire, unsigned int keycode, unsigned int state, embed_u32 *keysym, char *text,
                             unsigned int capacity);
 
-// Xlib's XConvertCase: the lower and the upper case of `keysym`
+// The lower and the upper case of `keysym`, as Xlib's XConvertCase gives them. A legacy keysym goes to its code point
+// through the exact mappings of keysymdef.h. The code point then goes through the simple case mappings of Unicode.
+// The result goes back to a legacy keysym where one maps to it. x11_case_tables.h holds the three tables
 void x11_keysym_case(embed_u32 keysym, embed_u32 *lower, embed_u32 *upper);
 
 #endif

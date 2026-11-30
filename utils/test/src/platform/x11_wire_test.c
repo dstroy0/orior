@@ -320,12 +320,33 @@ static int mode_events(X11Wire *wire, unsigned int width, unsigned int height)
     }
 }
 
+// the case of every keysym from 0 to 0xffff and of every Unicode keysym, one line each, with no server
+static int mode_case(void)
+{
+    for (embed_u32 keysym = 0u; keysym <= 0x0110ffffu; keysym += 1u)
+    {
+        if (keysym == 0x10000u)
+        {
+            keysym = 0x01000100u;
+        }
+        embed_u32 lower = 0u;
+        embed_u32 upper = 0u;
+        x11_keysym_case(keysym, &lower, &upper);
+        printf("%x %x %x\n", keysym, lower, upper);
+    }
+    return 0;
+}
+
 int main(int count, char **words)
 {
     kernel_environment_started(environ);
     if (count < 2)
     {
         return fail("no mode");
+    }
+    if (strcmp(words[1], "case") == 0)
+    {
+        return mode_case();
     }
     X11Wire *const wire = x11_wire_open();
     if (wire == NULL)

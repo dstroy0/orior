@@ -2120,11 +2120,7 @@ void x11_shape_cleared(X11Wire *wire, unsigned int opcode, X11Id window, unsigne
 
 // the keysyms that KeyBind.c names
 #define X11_XK_SPACE 0x0020u
-#define X11_XK_MU 0x00b5u
 #define X11_XK_SSHARP 0x00dfu
-#define X11_XK_YDIAERESIS 0x00ffu
-#define X11_XK_GREEK_MU 0x07ccu
-#define X11_XK_YDIAERESIS_UPPER 0x13beu
 #define X11_XK_BACKSPACE 0xff08u
 #define X11_XK_CLEAR 0xff0bu
 #define X11_XK_RETURN 0xff0du
@@ -2176,133 +2172,90 @@ static void x11_ucs_case(embed_u32 code, embed_u32 *lower, embed_u32 *upper)
     *upper = (embed_u32)((embed_i32)code + x11_case_delta(X11_CASE_UPPER, X11_CASE_UPPER_COUNT, code));
 }
 
-// the lower and the upper case of a legacy keysym of Latin 2, 3, 4 or 9, Cyrillic or Greek, as XConvertCase gives them
-static void x11_legacy_case(embed_u32 sym, embed_u32 *lower, embed_u32 *upper)
+// the code point of the legacy keysym `keysym`, from the exact mappings of keysymdef.h: 1, or 0 where it has none
+static int x11_legacy_point(embed_u32 keysym, embed_u32 *point)
 {
-    *lower = sym;
-    *upper = sym;
-    switch (sym >> 8u)
+    unsigned int low = 0u;
+    unsigned int high = X11_KEYSYM_POINT_COUNT;
+    while (low < high)
     {
-    case 1u:
-        if (sym == 0x01a1u)
-            *lower = 0x01b1u;
-        else if ((sym >= 0x01a3u) && (sym <= 0x01a6u))
-            *lower += (0x01b3u - 0x01a3u);
-        else if ((sym >= 0x01a9u) && (sym <= 0x01acu))
-            *lower += (0x01b9u - 0x01a9u);
-        else if ((sym >= 0x01aeu) && (sym <= 0x01afu))
-            *lower += (0x01beu - 0x01aeu);
-        else if (sym == 0x01b1u)
-            *upper = 0x01a1u;
-        else if ((sym >= 0x01b3u) && (sym <= 0x01b6u))
-            *upper -= (0x01b3u - 0x01a3u);
-        else if ((sym >= 0x01b9u) && (sym <= 0x01bcu))
-            *upper -= (0x01b9u - 0x01a9u);
-        else if ((sym >= 0x01beu) && (sym <= 0x01bfu))
-            *upper -= (0x01beu - 0x01aeu);
-        else if ((sym >= 0x01c0u) && (sym <= 0x01deu))
-            *lower += (0x01e0u - 0x01c0u);
-        else if ((sym >= 0x01e0u) && (sym <= 0x01feu))
-            *upper -= (0x01e0u - 0x01c0u);
-        break;
-    case 2u:
-        if ((sym >= 0x02a1u) && (sym <= 0x02a6u))
-            *lower += (0x02b1u - 0x02a1u);
-        else if ((sym >= 0x02abu) && (sym <= 0x02acu))
-            *lower += (0x02bbu - 0x02abu);
-        else if ((sym >= 0x02b1u) && (sym <= 0x02b6u))
-            *upper -= (0x02b1u - 0x02a1u);
-        else if ((sym >= 0x02bbu) && (sym <= 0x02bcu))
-            *upper -= (0x02bbu - 0x02abu);
-        else if ((sym >= 0x02c5u) && (sym <= 0x02deu))
-            *lower += (0x02e5u - 0x02c5u);
-        else if ((sym >= 0x02e5u) && (sym <= 0x02feu))
-            *upper -= (0x02e5u - 0x02c5u);
-        break;
-    case 3u:
-        if ((sym >= 0x03a3u) && (sym <= 0x03acu))
-            *lower += (0x03b3u - 0x03a3u);
-        else if ((sym >= 0x03b3u) && (sym <= 0x03bcu))
-            *upper -= (0x03b3u - 0x03a3u);
-        else if (sym == 0x03bdu)
-            *lower = 0x03bfu;
-        else if (sym == 0x03bfu)
-            *upper = 0x03bdu;
-        else if ((sym >= 0x03c0u) && (sym <= 0x03deu))
-            *lower += (0x03e0u - 0x03c0u);
-        else if ((sym >= 0x03e0u) && (sym <= 0x03feu))
-            *upper -= (0x03e0u - 0x03c0u);
-        break;
-    case 6u:
-        if ((sym >= 0x06b1u) && (sym <= 0x06bfu))
-            *lower -= (0x06b1u - 0x06a1u);
-        else if ((sym >= 0x06a1u) && (sym <= 0x06afu))
-            *upper += (0x06b1u - 0x06a1u);
-        else if ((sym >= 0x06e0u) && (sym <= 0x06ffu))
-            *lower -= (0x06e0u - 0x06c0u);
-        else if ((sym >= 0x06c0u) && (sym <= 0x06dfu))
-            *upper += (0x06e0u - 0x06c0u);
-        break;
-    case 7u:
-        if ((sym >= 0x07a1u) && (sym <= 0x07abu))
-            *lower += (0x07b1u - 0x07a1u);
-        else if ((sym >= 0x07b1u) && (sym <= 0x07bbu) && (sym != 0x07b6u) && (sym != 0x07bau))
-            *upper -= (0x07b1u - 0x07a1u);
-        else if ((sym >= 0x07c1u) && (sym <= 0x07d9u))
-            *lower += (0x07e1u - 0x07c1u);
-        else if (sym == 0x07f3u)
-            *upper = 0x07d2u;
-        else if ((sym >= 0x07e1u) && (sym <= 0x07f9u))
-            *upper -= (0x07e1u - 0x07c1u);
-        break;
-    case 0x13u:
-        if (sym == 0x13bcu)
-            *lower = 0x13bdu;
-        else if (sym == 0x13bdu)
-            *upper = 0x13bcu;
-        else if (sym == 0x13beu)
-            *lower = 0x00ffu;
-        break;
-    default:
-        break;
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (X11_KEYSYM_POINT[middle].keysym < keysym)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
     }
+    if ((low < X11_KEYSYM_POINT_COUNT) && (X11_KEYSYM_POINT[low].keysym == keysym))
+    {
+        *point = X11_KEYSYM_POINT[low].point;
+        return 1;
+    }
+    return 0;
+}
+
+// The keysym of the code point `point`: the code point itself in Latin-1, else the legacy keysym that maps to it, else
+// the Unicode keysym. XConvertCase gives a legacy keysym for a legacy one, and the way back keeps that
+static embed_u32 x11_point_keysym(embed_u32 point)
+{
+    if (point < 0x100u)
+    {
+        return point;
+    }
+    unsigned int low = 0u;
+    unsigned int high = X11_POINT_KEYSYM_COUNT;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (X11_POINT_KEYSYM[middle].point < point)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    if ((low < X11_POINT_KEYSYM_COUNT) && (X11_POINT_KEYSYM[low].point == point))
+    {
+        return X11_POINT_KEYSYM[low].keysym;
+    }
+    return 0x01000000u | point;
 }
 
 void x11_keysym_case(embed_u32 keysym, embed_u32 *lower, embed_u32 *upper)
 {
-    if (keysym < 0x100u)
+    *lower = keysym;
+    *upper = keysym;
+    if (keysym == X11_XK_SSHARP)
     {
-        // three letters of Latin-1 whose upper case is no letter of Latin-1
-        if (keysym == X11_XK_YDIAERESIS)
-        {
-            *lower = keysym;
-            *upper = X11_XK_YDIAERESIS_UPPER;
-        }
-        else if (keysym == X11_XK_MU)
-        {
-            *lower = keysym;
-            *upper = X11_XK_GREEK_MU;
-        }
-        else if (keysym == X11_XK_SSHARP)
-        {
-            *lower = keysym;
-            *upper = 0x1001e9eu;
-        }
-        else
-        {
-            x11_ucs_case(keysym, lower, upper);
-        }
+        // Unicode gives sharp s no simple uppercase, and XConvertCase gives it U+1E9E
+        *upper = 0x1001e9eu;
         return;
     }
     if ((keysym & 0xff000000u) == 0x01000000u)
     {
         x11_ucs_case(keysym & 0x00ffffffu, lower, upper);
-        // the mask of a Unicode keysym only past Latin-1
+        // the mask of a Unicode keysym only past Latin-1, as XConvertCase sets it
         *upper |= (*upper >= 0x100u) ? 0x01000000u : 0u;
         *lower |= (*lower >= 0x100u) ? 0x01000000u : 0u;
         return;
     }
-    x11_legacy_case(keysym, lower, upper);
+    // a keysym of Latin-1 is its own code point, and a legacy keysym maps to one through keysymdef.h
+    embed_u32 point = keysym;
+    if ((keysym >= 0x100u) && !x11_legacy_point(keysym, &point))
+    {
+        return;
+    }
+    embed_u32 lower_point = point;
+    embed_u32 upper_point = point;
+    x11_ucs_case(point, &lower_point, &upper_point);
+    // a case that changes nothing keeps the keysym, and a changed one goes back to the keysym of its code point
+    *lower = (lower_point == point) ? keysym : x11_point_keysym(lower_point);
+    *upper = (upper_point == point) ? keysym : x11_point_keysym(upper_point);
 }
 
 // The keysym of the column `column` of the keysyms `syms` of a keycode, `per` of them, as KeyCodetoKeySym gives it

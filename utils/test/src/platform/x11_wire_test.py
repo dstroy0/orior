@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 """Checks the X11 client of includes/platform/posix/linux/x11_wire.c against a headless Xvfb of its own.
 
-    python3 -I utils/test/src/platform/x11_wire_test.py <x11_wire_test> <x11_xlib_keys>
+    python3 -I utils/test/src/platform/x11_wire_test.py <x11_wire_test> <x11_xlib_keys> <x11_xlib_case> <keysymdef.h>
+
+The last argument is keysymdef.h of the commit of xorgproto that utils/maint/engine/ucs_case_tables.py names. That
+script fetches it into build/xorgproto.
 
 The script starts Xvfb on the first free display from :90, with a cookie file of its own, and listens on TCP too.
 Each tool gets that display in its environment, and no tool reads the DISPLAY of the caller. Thus no window opens on
@@ -152,6 +155,53 @@ def keys_checked(test, reference, display, authority):
                                      "".join("\n      client %s\n      xlib   %s" % pair for pair in differ[:12])))
 
 
+def defined_keysyms(path):
+    """The values of every keysym that keysymdef.h defines."""
+    found = set()
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            match = re.match(r"^#define XK_\w+\s+0x([0-9a-f]+)\b", line)
+            if match:
+                found.add(int(match.group(1), 16))
+    return found
+
+
+def case_checked(test, reference, keysymdef):
+    """The case of every keysym from 0 to 0xffff and of every Unicode keysym, against Xlib's XConvertCase.
+
+    The client takes its cases from Unicode 18.0.0 and the exact mappings of keysymdef.h, and Xlib from its own ranges
+    and tables of Unicode 4.0.0. Thus the client may change a case that Xlib keeps. The check fails where the two give
+    different results that both change the keysym. It also fails where Xlib changes a case of a defined keysym that the
+    client keeps, or where any keysym of Latin-1 differs. A keysym that keysymdef.h does not define can differ where
+    Xlib's arithmetic of a legacy range changes it, as KeyBind.c says of itself: "ignore discontinuities"
+    """
+    defined = defined_keysyms(keysymdef)
+    ours = subprocess.run([test, "case"], capture_output=True, text=True, timeout=600).stdout.splitlines()
+    theirs = subprocess.run([reference], capture_output=True, text=True, timeout=600).stdout.splitlines()
+    wrong = []
+    client_only = 0
+    xlib_gaps = 0
+    for a, b in zip(ours, theirs):
+        if a == b:
+            continue
+        keysym, lower_a, upper_a = (int(value, 16) for value in a.split())
+        _, lower_b, upper_b = (int(value, 16) for value in b.split())
+        for ours_value, theirs_value in ((lower_a, lower_b), (upper_a, upper_b)):
+            if ours_value == theirs_value:
+                continue
+            if keysym < 0x100:
+                wrong.append("0x%x: client %x %x, xlib %x %x" % (keysym, lower_a, upper_a, lower_b, upper_b))
+            elif theirs_value == keysym:
+                client_only += 1
+            elif (ours_value == keysym) and (keysym not in defined) and (0x100 <= keysym <= 0xFFFF):
+                xlib_gaps += 1
+            else:
+                wrong.append("0x%x: client %x %x, xlib %x %x" % (keysym, lower_a, upper_a, lower_b, upper_b))
+    check("case of every keysym against Xlib", (len(ours) == len(theirs)) and (len(ours) > 0) and not wrong,
+          "%d keysyms; %d cases that only the client changes, %d of Xlib's in keysyms that do not exist, %d wrong%s" %
+          (len(ours), client_only, xlib_gaps, len(wrong), "".join("\n      " + line for line in wrong[:12])))
+
+
 def events_checked(test, display, authority):
     """Real keys and buttons, sent through XTEST by xdotool, as the events mode decodes and translates them."""
     env = environment(display, authority)
@@ -181,9 +231,10 @@ def events_checked(test, display, authority):
 
 
 def main():
-    if len(sys.argv) != 3:
-        sys.exit("usage: x11_wire_test.py <x11_wire_test> <x11_xlib_keys>")
-    test, reference = sys.argv[1], sys.argv[2]
+    if len(sys.argv) != 5:
+        sys.exit("usage: x11_wire_test.py <x11_wire_test> <x11_xlib_keys> <x11_xlib_case> <keysymdef.h>")
+    test, reference, case_reference, keysymdef = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+    case_checked(test, case_reference, keysymdef)
     for tool in ("Xvfb", "xauth", "xdpyinfo", "xwd", "xdotool"):
         if shutil.which(tool) is None:
             sys.exit("the check needs %s" % tool)
