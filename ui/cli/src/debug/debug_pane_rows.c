@@ -25,8 +25,8 @@
 #define ROWS_ANSWER (1ULL << 20u)
 #define ROWS_KEY 4096u
 #define ROWS_CONSOLE_TEXT 4096ULL
-#define ROWS_FRAMES_NONE "Frames show here when the program stops."
-#define ROWS_FRAMES_RUNNING "Running."
+#define ROWS_FRAMES_NONE "The call stack shows when the program stops."
+#define ROWS_FRAMES_RUNNING "The program runs."
 #define ROWS_VARIABLES_NONE "Variables show here when the program stops."
 
 typedef struct

@@ -624,7 +624,7 @@ EMBED_INLINE void requests_rows_written(const RequestsPaneCtx *args)
     const unsigned int answer = EMBED_CALL(requests_answer, RequestsPaneCtx, .at = s_requests.displayed);
     if (answer == CLI_JSON_NONE)
     {
-        static const char s_none[] = "No answer yet. Ctrl+Enter sends the request the cursor is in.";
+        static const char s_none[] = "No response yet. Press Ctrl+Enter to send the request at the cursor.";
         EMBED_CALL(requests_text_positioned, RequestsPaneCtx, .line = args->line, .row = args->row,
                    .count = args->count,
                    .positioned = (RequestsLaid){.type = CLI_REQUESTS_ROW_NOTE, .tone = CLI_REQUESTS_TONE_QUIET},

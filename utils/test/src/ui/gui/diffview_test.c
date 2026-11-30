@@ -261,7 +261,7 @@ int main(int word_count, char **words)
             sentence_drawn = sentence_drawn || (pixel(&raster, x, y) != ground);
         }
     }
-    cli_check(sentence_is(empty, length, "No change from the last commit.") && sentence_drawn &&
+    cli_check(sentence_is(empty, length, "There are no changes since the last commit.") && sentence_drawn &&
                   (pixel(&raster, right_end, body_y + (3 * GUI_DIFFVIEW_ROW)) == ground),
               "the CLI's sentence is drawn in place of rows");
 

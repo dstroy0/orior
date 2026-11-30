@@ -184,8 +184,8 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
                    .message = "no Python is found to read SQLite with");
         memor.cpy(&(MemoriaCfg){
             .dst = args->failure->hint,
-            .src = "File, Toolchains finds Python, or takes its folder.",
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "File, Toolchains finds Python, or takes its folder.",
+            .src = "Use File > Toolchains to find Python or to set its folder.",
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "Use File > Toolchains to find Python or to set its folder.",
                                                    .cap = CLI_POOL_BYTES}) +
                      1u});
         return NULL;

@@ -16,8 +16,8 @@
 #define CHANGES_PLACEHOLDER "Commit message"
 #define CHANGES_COMMIT "Commit"
 #define CHANGES_COMMIT_PUSH "Commit and Push"
-#define CHANGES_NONE "No file differs from the last commit."
-#define CHANGES_ARMED "A second press rolls the files taken back to the last commit."
+#define CHANGES_NONE "There are no changes since the last commit."
+#define CHANGES_ARMED "Click again to revert the selected files to the last commit."
 
 typedef struct
 {
@@ -323,7 +323,7 @@ EMBED_INLINE void changes_committed(const ChangesCtx *args)
     }
     const int push = args->which == CLI_CHANGES_COMMIT_PUSH;
     const int committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = pane->root, .push = push);
-    EMBED_CALL(changes_noticed, ChangesCtx, .text = committed ? (push ? "Committed and pushed." : "Committed.") : NULL,
+    EMBED_CALL(changes_noticed, ChangesCtx, .text = committed ? (push ? "The commit and the push are complete." : "The commit is complete.") : NULL,
                .failed = !committed);
 }
 
@@ -387,12 +387,12 @@ static void changes_action(const GuiPaneCfg *args)
         return;
     case CLI_CHANGES_PULL: {
         const int pulled = EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = args->root);
-        EMBED_CALL(changes_noticed, ChangesCtx, .text = pulled ? "Pulled." : NULL, .failed = !pulled);
+        EMBED_CALL(changes_noticed, ChangesCtx, .text = pulled ? "The pull is complete." : NULL, .failed = !pulled);
         return;
     }
     case CLI_CHANGES_PUSH: {
         const int pushed = EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = args->root);
-        EMBED_CALL(changes_noticed, ChangesCtx, .text = pushed ? "Pushed." : NULL, .failed = !pushed);
+        EMBED_CALL(changes_noticed, ChangesCtx, .text = pushed ? "The push is complete." : NULL, .failed = !pushed);
         return;
     }
     case CLI_CHANGES_ALL:

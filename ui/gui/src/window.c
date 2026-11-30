@@ -1988,7 +1988,7 @@ EMBED_INLINE void window_setting_save(const GuiWindowCtx *args)
                 &(CliStateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
         {
             cli_notice_post(&(CliNoticesCfg){
-                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The setting could not be saved.", .failed = 1});
+                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the setting.", .failed = 1});
         }
     }
 }
@@ -3328,7 +3328,7 @@ EMBED_INLINE int window_theme_new_run(const GuiWindowCtx *args)
                                        .from = window->theme_chosen, .name = name);
     if (at == window->themes.count)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The themes are full.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "The theme list is full.", .failed = 1});
         return 0;
     }
     EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
@@ -3386,7 +3386,7 @@ EMBED_INLINE int window_theme_import_run(const GuiWindowCtx *args)
     }
     else
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The clipboard holds no theme.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "The clipboard does not contain a theme.", .failed = 1});
     }
     g_platform_guard->persistent_buf_release(cell, g_cli_view_owner);
     return taken;
@@ -3529,7 +3529,7 @@ EMBED_INLINE int window_theme_run(const GuiWindowCtx *args)
     {
         if ((args->count == 0u) || (args->words[0][0] == '\0'))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "An icon needs a pattern of file names.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "Type a file name pattern for the icon.", .failed = 1});
             return 0;
         }
         const unsigned int at = EMBED_CALL(window_theme_own, GuiWindowCtx, .window = window);
@@ -3687,7 +3687,7 @@ EMBED_INLINE int window_view_run(const GuiWindowCtx *args)
         }
         if ((named == g_gui_tools_count) || g_gui_tools[named].menu)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Name a tool that has a window.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "Type the name of a tool window.", .failed = 1});
             return 0;
         }
         const int shown = EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named);
@@ -3819,7 +3819,7 @@ EMBED_INLINE int window_breakpoint_run(const GuiWindowCtx *args)
         const int placed = (stop != NULL) && (stop != words[1]) && (line > 0ULL);
         if (!placed)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Name the file and its line, counted from 1.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "Type the file path and the line number. The first line is 1.", .failed = 1});
             return 1;
         }
         // the words' line counts from 1, and a line of a file is far inside what an unsigned int counts
@@ -3855,7 +3855,7 @@ EMBED_INLINE int window_breakpoint_run(const GuiWindowCtx *args)
     if (!done)
     {
         cli_notice_post(
-            &(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The breakpoint was refused.",
+            &(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot set the breakpoint.",
                              .failed = 1});
     }
     args->window->pending = 1;
@@ -3886,7 +3886,7 @@ EMBED_INLINE void window_debug_started(const GuiWindowCtx *args)
     if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
                     .id_out = language))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The file is in no language a plugin reads.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "No plugin supports the language of this file.", .failed = 1});
         return;
     }
     // the breakpoints' JSON and the request around it: a quote can double each text
@@ -3936,7 +3936,7 @@ EMBED_INLINE void window_debug_started(const GuiWindowCtx *args)
     g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
     if (!begun)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The session did not start.",
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The debug session did not start.",
                                          .failed = 1});
         return;
     }
@@ -3971,7 +3971,7 @@ EMBED_INLINE int window_marks_run(const GuiWindowCtx *args)
         if (named && (EMBED_CALL(cli_marks.toggle, CliMarksCfg, .path = (first != NULL) ? first : path,
                                  .err_msg = &err_msg) < 0))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The mark was refused.",
+            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot mark the file.",
                                              .failed = 1});
         }
         return 1;
@@ -4004,7 +4004,7 @@ EMBED_INLINE int window_marks_run(const GuiWindowCtx *args)
     }
     if (cli_marks_count() == 0u)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "No file is marked.", .failed = 0});
+        cli_notice_post(&(CliNoticesCfg){.text = "The list of marked files is empty.", .failed = 0});
         return 1;
     }
     cli_menus_own_begin();
@@ -4255,7 +4255,7 @@ EMBED_INLINE int window_folder_window_open(const GuiWindowCtx *args)
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The window's own program could not be found.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "The window cannot find its executable file.", .failed = 1});
         return 0;
     }
     const char *const words[2] = {program, NULL};
@@ -4280,21 +4280,21 @@ EMBED_INLINE int window_remote_window_open(const GuiWindowCtx *args)
     CliLinkAddress address;
     if (args->count == 0u)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Name the far tree: open-remote user@host:folder.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "Type the remote folder as user@host:folder.", .failed = 1});
         return 0;
     }
     if (!EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = args->words[0], .address_out = &address,
                     .err_msg = &err_msg) ||
         (address.way != CLI_LINK_SSH))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The remote mode takes a far tree as user@host:folder.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "Type the remote folder as user@host:folder.", .failed = 1});
         return 0;
     }
     char program[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The window's own program could not be found.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "The window cannot find its executable file.", .failed = 1});
         return 0;
     }
     const char *const words[2] = {program, NULL};
@@ -4332,8 +4332,8 @@ EMBED_INLINE int window_trust_ask(const GuiWindowCtx *args)
     const char *const body =
         !answered ? "Its tools run the tree's own code as they read it: build scripts, procedural macros, JavaScript "
                     "configurations and git hooks. Until you trust it, that code stays off."
-        : trusted ? "You trust this tree: its own code runs as its tools read it."
-                  : "You do not trust this tree: its own code stays off as its tools read it.";
+        : trusted ? "You trust this tree. Its code can run when its tools read it."
+                  : "You do not trust this tree. Its code does not run when its tools read it.";
     if (!EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window,
                     .owner = (window->preferences.displayed && window->preferences.focused) ? CLI_VIEW_PREFERENCES
                                                                                             : CLI_VIEW_MAIN,
@@ -4372,7 +4372,7 @@ EMBED_INLINE void window_trust_answered(const GuiWindowCtx *args)
         return;
     }
     cli_notice_post(&(CliNoticesCfg){
-        .text = (answer.button == 0u) ? "The tree is trusted." : "The tree is not trusted.", .failed = 0});
+        .text = (answer.button == 0u) ? "You trust this tree." : "You do not trust this tree.", .failed = 0});
     window->pending = 1;
 }
 
@@ -4467,7 +4467,7 @@ EMBED_INLINE int window_jobs_run(const GuiWindowCtx *args)
         platform_text_ended(&text);
         if (length == 0ULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "No output fits the clipboard's copy.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "There is no output to copy, or the output is too large for the clipboard.", .failed = 1});
         }
         return length != 0ULL;
     }
@@ -4485,7 +4485,7 @@ EMBED_INLINE int window_jobs_run(const GuiWindowCtx *args)
         if ((stop == first) || (row > 0xffffffffULL) ||
             !EMBED_CALL(cli_job_runs_row.line, CliJobRunsRowCfg, .row_at = (unsigned int)row, .line_out = &line))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The row is no line of the run.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "The row is not an output line.", .failed = 1});
             return 0;
         }
         (void)cli_clipboard_text_write(&(CliSizeTextCtx){.size = line.length, .text = line.text});
@@ -4497,7 +4497,7 @@ EMBED_INLINE int window_jobs_run(const GuiWindowCtx *args)
     if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path,
                     .keep_chosen = copy_path))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "No job has that id.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "No job has this ID.", .failed = 1});
         return 0;
     }
     if (copy_path)
@@ -4563,7 +4563,7 @@ EMBED_INLINE void window_macro_recorded(const GuiWindowCtx *args)
     if (!mmgr_line_ok(&line))
     {
         window->macro_recording = 0;
-        cli_notice_post(&(CliNoticesCfg){.text = "The macro is full: the recording ended.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "The macro is full. The macro recording stopped.", .failed = 1});
         window->macro[window->macro_length] = '\0';
         return;
     }
@@ -4680,7 +4680,7 @@ EMBED_INLINE int window_history_reverted(const GuiWindowCtx *args)
     platform_text_ended(&text);
     if (!read)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The save was not read.",
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot read the snapshot.",
                                          .failed = 1});
     }
     return read;
@@ -4777,7 +4777,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
             EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &s_work, .table = &gui_diffview_table, .frame = &window->frame);
             return 1;
         }
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The compare failed.",
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The comparison failed.",
                                          .failed = 1});
         return 0;
     }
@@ -4791,7 +4791,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
             (args->count >= 2u) ? cellul.to_ulong(&(TransfiguroCfg){.src = args->words[1], .end = &stop}) : 0ULL;
         if ((stop == NULL) || (stop == args->words[1]))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Name the file and its save.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "Type the file path and the snapshot ID.", .failed = 1});
             return 0;
         }
         if (difference)
@@ -4810,7 +4810,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         char path[CLI_PATH_MAX_LEN];
         if ((displayed < 0) || !cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path}))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "No file is displayed.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "No file is open in the editor.", .failed = 1});
             return 0;
         }
         unsigned long long stamps[GUI_WINDOW_SNAPSHOTS];
@@ -4819,7 +4819,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
                        .path = path, .stamps_out = stamps, .capacity = GUI_WINDOW_SNAPSHOTS);
         if (count == 0u)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Local History holds no snapshot of the file.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "Local History has no snapshots of this file.", .failed = 1});
             return 0;
         }
         // with no word and more than one save, the saves open in a menu to choose from
@@ -4849,7 +4849,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
                             PLATFORM_TIER_TEMPORARY);
         if (text.cell == NULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The clipboard's text could not be taken.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "The window cannot read the clipboard.", .failed = 1});
             return 0;
         }
         (void)cli_clipboard_text_read(&(CliCtx){.text_verba_linea_pointer = &text.line});
@@ -4857,7 +4857,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         int opened = 0;
         if (length == 0ULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The clipboard holds no text.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "The clipboard does not contain text.", .failed = 1});
         }
         else
         {
@@ -4873,7 +4873,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         if (window->macro_recording)
         {
             window->macro_recording = 0;
-            cli_notice_post(&(CliNoticesCfg){.text = "The macro is recorded.", .failed = 0});
+            cli_notice_post(&(CliNoticesCfg){.text = "The window recorded the macro.", .failed = 0});
         }
         else
         {
@@ -4881,7 +4881,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
             window->macro[0] = '\0';
             window->macro_recording = 1;
             cli_notice_post(
-                &(CliNoticesCfg){.text = "Recording the macro: the keys and the text the editor takes.", .failed = 0});
+                &(CliNoticesCfg){.text = "Macro recording started. The window records the keys and the text that you type.", .failed = 0});
         }
         return 1;
     }
@@ -4928,8 +4928,8 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         }
         if ((text == NULL) || (size == 0ULL))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = (retained_name != NULL) ? "No macro is retained under that name."
-                                                                             : "No macro is recorded.",
+            cli_notice_post(&(CliNoticesCfg){.text = (retained_name != NULL) ? "No macro has this name."
+                                                                             : "Record a macro first.",
                                              .failed = 1});
             cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
             return 0;
@@ -4949,7 +4949,7 @@ EMBED_INLINE int window_edit_run(const GuiWindowCtx *args)
         }
         if (window->macro_length == 0ULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "No macro is recorded.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "Record a macro first.", .failed = 1});
             return 0;
         }
         char key[CLI_PATH_MAX_LEN];
@@ -5794,7 +5794,7 @@ EMBED_INLINE int window_column_input(const GuiWindowCtx *args)
     g_platform_guard->persistent_buf_release(edits, g_cli_view_owner);
     if (!applied)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The edit was refused.",
+        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot make the edit.",
                                          .failed = 1});
         return 1;
     }
@@ -5887,7 +5887,7 @@ EMBED_INLINE void window_save_tidy(const GuiWindowCtx *args)
                     .language = language, .err_msg = &err_msg))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The file could not be formatted.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot format the file.", .failed = 1});
         err_msg.at = 0ULL;
     }
     const int markdown = known && EMBED_CALL(window_is, GuiWindowCtx, .name = language, .key = "markdown");
@@ -5896,7 +5896,7 @@ EMBED_INLINE void window_save_tidy(const GuiWindowCtx *args)
                     .final_newline = window->final_newline, .err_msg = &err_msg))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The text could not be tidied.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot clean up the text.", .failed = 1});
     }
 }
 
@@ -5948,7 +5948,7 @@ EMBED_INLINE void window_tab_save(const GuiWindowCtx *args)
     else
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The file could not be written.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the file.", .failed = 1});
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)before, g_cli_view_owner);
     args->window->pending = 1;
@@ -6029,7 +6029,7 @@ EMBED_INLINE void window_file_open(const GuiWindowCtx *args)
     if (opened < 0)
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The file could not be opened.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the file.", .failed = 1});
         return;
     }
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
@@ -6060,7 +6060,7 @@ EMBED_INLINE void window_settings_file_open(const GuiWindowCtx *args)
                                                          CliPathErrMsgTypeCtx, .path_out = path, .err_msg = &err_msg))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The settings file could not be opened.",
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the settings file.",
             .failed = 1});
         return;
     }
@@ -6073,7 +6073,7 @@ EMBED_INLINE void window_settings_file_open(const GuiWindowCtx *args)
                     .err_msg = &err_msg))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The settings file could not be opened.",
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the settings file.",
             .failed = 1});
     }
 }
@@ -6447,7 +6447,7 @@ EMBED_INLINE void window_files_compared(const GuiWindowCtx *args)
 {
     if ((args->value == NULL) || (args->value[0] == '\0'))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Select a file for compare first.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "Select a file to compare first.", .failed = 1});
         return;
     }
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -6460,7 +6460,7 @@ EMBED_INLINE void window_files_compared(const GuiWindowCtx *args)
         args->window->pending = 1;
         return;
     }
-    cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The compare failed.",
+    cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The comparison failed.",
                                      .failed = 1});
 }
 
@@ -6702,7 +6702,7 @@ EMBED_INLINE int window_rename_applied(const GuiWindowCtx *args)
     if (written <= 0)
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The cursor is on no name the tree knows.",
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The cursor is not on a known symbol.",
             .failed = 1});
         return 0;
     }
@@ -6764,7 +6764,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
                         .col_value = cursor.col, .from = &from, .to = &to, .word_text = word_found,
                         .capacity = sizeof(word_found)))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The cursor is on no name.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "The cursor is not on a symbol.", .failed = 1});
             return 0;
         }
         char found[CLI_PATH_MAX_LEN];
@@ -6781,7 +6781,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
                                                                 .col_out = &col}))
         {
             cli_notice_post(
-                &(CliNoticesCfg){.text = "The tree knows no declaration of the name at the cursor.", .failed = 1});
+                &(CliNoticesCfg){.text = "The window cannot find a declaration of this symbol.", .failed = 1});
             return 0;
         }
         const CliPosition place = {line, col};
@@ -6805,7 +6805,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
         if (found != 1)
         {
             const char *const none =
-                callers ? "The cursor is on no function the tree knows." : "The cursor is on no name the tree knows.";
+                callers ? "The cursor is not on a known function." : "The cursor is not on a known symbol.";
             cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : none, .failed = 1});
             return 0;
         }
@@ -6829,7 +6829,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
     }
     if (!EMBED_CALL(gui_rename.open, GuiRenameCfg, .rename = &window->rename, .key = key))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The cursor is on no name.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = "The cursor is not on a symbol.", .failed = 1});
         return 0;
     }
     return 1;
@@ -6986,7 +6986,7 @@ EMBED_INLINE int window_command_run(const GuiWindowCtx *args)
                                   .on = s_line_history != NULL);
         if (!EMBED_CALL(window_line_history_set, GuiWindowCtx, .window = window, .on = on))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Line History could not take its cell.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = "Line History cannot get the memory that it needs.", .failed = 1});
         }
         window->pending = 1;
     }

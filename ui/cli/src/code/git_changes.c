@@ -33,7 +33,7 @@
 // bytes of a file's text as the last commit has it, and the key of a file stored for its changes alone. Last, no place,
 // the max parts open at once, and the max paths out that the list's reads keep
 #define CHANGES_EMPTY "The commit message is empty."
-#define CHANGES_NONE "No file is taken."
+#define CHANGES_NONE "Select a file to commit."
 #define CHANGES_OUT 4096ULL
 #define CHANGES_TEXT_MAX (1ULL << 20u)
 #define CHANGES_KEY "changes:"

@@ -791,10 +791,10 @@ int cli_scripts_question(const CliScriptsQuestionCfg *args)
         " reads files of the tree", " writes files of the tree", " reaches hosts on the network",
         " keeps secrets in the system's keychain", " starts programs"};
     static const char *const s_bodies[CLI_SCRIPTS_RIGHTS] = {
-        "The plugin reads the tree's files that its plugin.json names in reads.",
-        "The plugin writes the tree's files that its plugin.json names in writes.",
-        "The plugin sends requests to the hosts that its plugin.json names in reaches.",
-        "The plugin keeps the secrets that its plugin.json names in secrets, in the system's keychain.",
+        "The plugin can read the files that its plugin.json lists in reads.",
+        "The plugin can write the files that its plugin.json lists in writes.",
+        "The plugin can send requests to the hosts that its plugin.json lists in reaches.",
+        "The plugin can keep the secrets that its plugin.json lists in secrets. The system keychain holds them.",
         "orior starts the programs that its plugin.json names in starts, and their bytes go through orior."};
     mmgr_line_put(args->title, s_asking_id);
     mmgr_line_put(args->title, s_titles[s_asking_right]);

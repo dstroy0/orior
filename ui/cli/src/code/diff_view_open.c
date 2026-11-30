@@ -26,11 +26,11 @@
 // the sentences the bar and the body show, as the page shows them
 #define DIFF_VIEW_HEAD_SIDES "last commit, then as it is"
 #define DIFF_VIEW_UNTRACKED_SIDES "not in the last commit"
-#define DIFF_VIEW_HEAD_SAME "No change from the last commit."
-#define DIFF_VIEW_SAME "The two are the same."
+#define DIFF_VIEW_HEAD_SAME "There are no changes since the last commit."
+#define DIFF_VIEW_SAME "The two texts are the same."
 #define DIFF_VIEW_CLIPBOARD_SIDES "the clipboard, then the file"
 #define DIFF_VIEW_NOTHING "nothing"
-#define DIFF_VIEW_NO_FILE "No file is displayed to compare."
+#define DIFF_VIEW_NO_FILE "Open a file to compare."
 
 CliDiffView g_cli_diff_view;
 

@@ -26,7 +26,7 @@
 // branch. Also the notice under a commit that changed no file under the tree, and the words of the commits' count
 #define GIT_LOG_AUTHORS_KEY "git.authors"
 #define GIT_LOG_NO_BRANCH "no branch"
-#define GIT_LOG_NONE "No file under the tree changed."
+#define GIT_LOG_NONE "No files changed."
 #define GIT_LOG_COMMITS " commits "
 #define GIT_LOG_FOUND "found"
 // the bytes the label `name: branch` and the commits' count as text take at max, each with its end

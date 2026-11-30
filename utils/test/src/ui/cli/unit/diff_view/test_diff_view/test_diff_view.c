@@ -218,7 +218,7 @@ void test_a_file_that_does_not_differ_positions_no_row(void)
     repository_created("diff_view_same", "one\ntwo\n");
     TEST_ASSERT_TRUE(opened(CLI_DIFF_VIEW_HEAD, "a.txt", NULL, NULL, NULL));
     TEST_ASSERT_EQUAL_UINT(0u, rows());
-    empty_is("No change from the last commit.");
+    empty_is("There are no changes since the last commit.");
     where_is("");
     TEST_ASSERT_EQUAL_UINT(0u, stepped(1, 0u));
 }
@@ -258,7 +258,7 @@ void test_commits_parents_the_clipboard_and_files_pair_their_texts(void)
                                 .source = CLI_DIFF_VIEW_CLIPBOARD, .path = "a.txt", .text = "three\n", .size = 6ULL,
                                 .err_msg = &err_msg));
     bar_is(CLI_DIFF_VIEW_BAR_SIDES, "the clipboard, then the file");
-    empty_is("The two are the same.");
+    empty_is("The two texts are the same.");
 
     cli_unity_file(s_root, "b.txt", "three\nmore\n");
     TEST_ASSERT_TRUE(opened(CLI_DIFF_VIEW_FILES, "a.txt", "b.txt", NULL, NULL));
@@ -299,7 +299,7 @@ void test_white_space_set_aside_positions_lines_level_and_saves_its_setting(void
                .enabled_out = &enabled);
     TEST_ASSERT_TRUE(on);
     TEST_ASSERT_EQUAL_UINT(0u, rows());
-    empty_is("No change from the last commit.");
+    empty_is("There are no changes since the last commit.");
     CliStateEntries entries =
         cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = s_home, .owner = g_cli_diff_view_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
@@ -334,7 +334,7 @@ void test_texts_too_far_apart_answer_their_sentence(void)
     cli_unity_file(s_root, "a.txt", s_far[1]);
     TEST_ASSERT_TRUE(opened(CLI_DIFF_VIEW_HEAD, "a.txt", NULL, NULL, NULL));
     TEST_ASSERT_EQUAL_UINT(0u, rows());
-    empty_is("The two texts are too far apart to set side by side.");
+    empty_is("The two files are too different to show side by side.");
 }
 
 void test_no_file_is_refused(void)
@@ -343,6 +343,6 @@ void test_no_file_is_refused(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = NULL,
                                  .source = CLI_DIFF_VIEW_HEAD, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
-    TEST_ASSERT_EQUAL_STRING("No file is displayed to compare.", s_error);
+    TEST_ASSERT_EQUAL_STRING("Open a file to compare.", s_error);
     bar_is(CLI_DIFF_VIEW_BAR_LABEL, "");
 }

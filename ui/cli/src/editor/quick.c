@@ -21,14 +21,14 @@
 #include "view.h"
 
 // the sentences of the rows that go nowhere, the details, and the field's sentences while the text is empty
-#define QUICK_READING "Reading the tree's files: more may be found."
+#define QUICK_READING "The window reads the tree's files. More results can show."
 #define QUICK_LINE_NONE "Open a file to go to a line in it."
 #define QUICK_LINE_ASKED "Type a line number from 1 to "
 #define QUICK_LINE_ASKED_END " to go to it."
 #define QUICK_LINE_GO "Go to line "
 #define QUICK_LINE_COLUMN ", column "
-#define QUICK_SYMBOLS_NONE "Open a file to go to what it declares."
-#define QUICK_TREE_NONE "Open a tree to go to what its files declare."
+#define QUICK_SYMBOLS_NONE "Open a file to go to its symbols."
+#define QUICK_TREE_NONE "Open a tree to go to its symbols."
 #define QUICK_OPENED "recently opened"
 #define QUICK_USED "recently used"
 #define QUICK_LINE_AT ", line "

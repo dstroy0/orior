@@ -271,7 +271,7 @@ static void profile_output_read(void *context)
     mmgr_line_put(&out, ",\"message\":\"");
     if (!has_code)
     {
-        mmgr_line_put(&out, "The run was stopped.");
+        mmgr_line_put(&out, "The run stopped.");
     }
     else if (code == 0LL)
     {

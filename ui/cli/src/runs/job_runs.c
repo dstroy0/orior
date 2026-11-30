@@ -13,7 +13,7 @@
 #include "embed_atomic.h"
 
 // the sentence a start with no job chosen is refused with
-#define JOB_RUNS_NONE_CHOSEN "No job is chosen."
+#define JOB_RUNS_NONE_CHOSEN "Select a job."
 
 CliJobRunsStore g_cli_job_runs_store = {.chosen = CLI_CATALOG_NONE, .focus = CLI_JOB_RUNS_FILTER};
 
