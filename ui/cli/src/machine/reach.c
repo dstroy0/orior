@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// reach.c: the windows stored in orior's home, each in a file of its own, written beside and moved into place whole;
-// and a command sent to the window open on a tree, its answer waited for on a channel of the command's own
+// reach.c: the windows stored in orior's home, each in a file of its own, written beside and moved into place whole.
+// Also a command sent to the window open on a tree, with its answer waited for on a channel of the command's own
 #include "reach.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -14,7 +14,7 @@
 
 // how long a command line waits for the window's answer in milliseconds
 #define CLI_REACH_WAIT 10000ULL
-// the milliseconds a held command's answer is waited for: a week
+// the milliseconds that a command line waits for a held command's answer: a week
 #define CLI_REACH_HELD_WAIT 604800000ULL
 
 // A window stored: its process, the tree it has open, its interface's address, and its key
@@ -27,8 +27,8 @@ typedef struct
     char key[CLI_NAME_MAX_LEN];
 } CliReachEntry;
 
-// The windows stored, read from the folder: the entries in a movable cell of this read grown as windows are read,
-// how many there are and the cell's capacity
+// The windows stored, read from the folder: the entries in a movable cell of this read, which grows with each window
+// read. Also how many there are, and the cell's capacity
 typedef struct
 {
     const char *folder;
@@ -105,7 +105,7 @@ static void reach_entry_add(const ReachCtx *args)
     args->read->count += 1u;
 }
 
-// the folder windows are stored in, under `home`, into `folder`
+// the folder that holds the stored windows, under `home`, into `folder`
 EMBED_INLINE void reach_folder(const ReachCtx *args)
 {
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->home, .relative = "windows", .joined = args->folder);
@@ -185,7 +185,7 @@ void cli_reach_forget(void)
     }
 }
 
-// one file of the folder read where it names a window stored, ending in .window and not beginning with a dot
+// one file of the folder, read where it names a stored window: its name ends in .window and does not start with a dot
 static void reach_entry(const CliEachNameIsFolderCfg *args)
 {
     const char *name = args->name;
@@ -307,8 +307,8 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     {
         return 0;
     }
-    // the count shows where the silence is: 0 where no part of the window listens on command any more, more where the
-    // window received and did not answer
+    // the count shows where the silence is. It is 0 where no part of the window listens on command now, and more where
+    // the window received and did not answer
     char from[CLI_NAME_MAX_LEN];
     char reply_channel[CLI_NAME_MAX_LEN];
     VerbaLinea body = {s_body, sizeof(s_body), 0ULL};
@@ -319,7 +319,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
         mmgr_line_decimal(err_msg, delivered, 1u);
         return 0;
     }
-    // a held command's answer comes when a person answers in the window, so the wait has no short bound
+    // a held command's answer comes when a person answers in the window. Thus the wait has no short bound
     if ((body.at != 0ULL) && (body.out[0] == CLI_REACH_HELD))
     {
         body.at = 0ULL;
@@ -410,9 +410,9 @@ int cli_reach_request(const CliReachMenuCfg *args)
 // the max words a command through the interface carries
 #define CLI_REACH_WORDS 256u
 
-// A command come through the interface, on the stack of the interface's thread that read it, every text a place in the
-// body that thread received, which is as it was until the command is done: its id and name, its words, whether the
-// window ran it, and its done word, which the interface's thread sleeps on
+// A command that came through the interface, on the stack of the interface's thread that read it. Every text is a place
+// in the body that thread received, which stays as it was until the window finishes the command. It holds its id and
+// name, its words, whether the window ran it, and its done word, which the interface's thread sleeps on
 struct CliReachCommand
 {
     const char *id;
@@ -423,10 +423,11 @@ struct CliReachCommand
     embed_atomic_word done;
 };
 
-// The interface: the ticket ring the interface's threads push their commands on and the window's thread pops them off
-// in the order of their tickets, its turnstiles, its slots the interface's part of the rings block; the next ticket a
-// interface's thread takes and the next the window pops; the wake a interface's thread sleeps on while every slot is in
-// flight; whether the interface is closed; what wakes the window's thread; and this window's key, in a cell of its own
+// The interface: the ticket ring. The interface's threads push their commands on it, and the window's thread pops them
+// off in the order of their tickets. Also its turnstiles, and its slots, the interface's part of the rings block. Also
+// the next ticket that an interface's thread takes, and the next that the window pops. Also the wake that an
+// interface's thread sleeps on while every slot is in flight, and whether the interface closed. Also what wakes the
+// window's thread, and this window's key, in a cell of its own
 typedef struct
 {
     EmbedTurnstiles turnstiles;
@@ -437,7 +438,8 @@ typedef struct
     embed_atomic_u32 closed;
     embed_atomic_uptr woken;
     char key[CLI_COMMS_KEY];
-    // the id of the command whose answer the window holds, copied as its thread wakes, and whether one is held
+    // the id of the command whose answer the window holds, copied when its thread wakes, and whether the window holds
+    // one
     char held_id[CLI_NAME_MAX_LEN];
     int held;
 } CliReachInterface;
@@ -458,9 +460,10 @@ static void reach_wake(const ReachCtx *args)
     EMBED_CALL(embed_word_wake, EmbedWordWakeCfg, .word = &args->message->done);
 }
 
-// The next command popped off the ring, into `command_out` with its stamp into `stamp_out`: 1 where the slot of the
-// next ticket carries that ticket with its push landed and this pass popped it, else 0, which is where no command
-// waits, where the next is granted and not yet pushed, or where another pass popped it first
+// The next command popped off the ring, into `command_out`, with its stamp into `stamp_out`. Returns 1 where the slot
+// of the next ticket carries that ticket, its push landed, and this pass popped it. Returns 0 where no command waits,
+// or where another pass popped it first. It also returns 0 where the ring granted the next ticket and its push did not
+// land yet
 static int reach_popped(CliReachCommand **command_out, embed_word *stamp_out)
 {
     if (!cli_ticket_pushed(&s_interface.ring,
@@ -481,8 +484,8 @@ static int reach_popped(CliReachCommand **command_out, embed_word *stamp_out)
     return 1;
 }
 
-// a popped command's slot released once every pass begun before it has ended, the window's next ticket moved past it
-// and a interface's thread waiting for room woken
+// a popped command's slot released when every pass that began before it ends. Also the window's next ticket moved past
+// it, and an interface's thread that waits for room woken
 static void reach_released(const ReachCtx *args)
 {
     embed_u64 seen = 0u;
@@ -494,8 +497,8 @@ static void reach_released(const ReachCtx *args)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_interface.room);
 }
 
-// every command pushed popped and marked done without running, its interface's thread woken: what the window does as it
-// closes, and what a interface's thread does that finds the interface closed after it pushed
+// every command pushed, popped and marked done without a run, with its interface's thread woken. The window does this
+// as it closes. An interface's thread does the same where it finds the interface closed after its push
 static void reach_refused_all(void)
 {
     CliReachCommand *command = NULL;
@@ -508,10 +511,10 @@ static void reach_refused_all(void)
     }
 }
 
-// From a interface's thread: a command read where that thread received it, its ticket taken and the slot of the ticket
-// granted once the window has released the command CLI_REACH_RING_SLOTS tickets back, the command pushed, the
-// window's thread woken, and this thread asleep on the command's done word until the window has run and answered
-// it; one not ended by a 0, short of a command or past CLI_REACH_WORDS words let go
+// From an interface's thread: a command read where that thread received it, and its ticket taken. The ring grants the
+// slot of the ticket when the window releases the command CLI_REACH_RING_SLOTS tickets back. Then the command goes on
+// the ring, and the window's thread wakes. This thread sleeps on the command's done word until the window runs and
+// answers it. The code lets go a command not ended by a 0, short of a command, or past CLI_REACH_WORDS words
 static int reach_received(const CliCommsRecvCfg *args)
 {
     unsigned int fields = 0u;
@@ -563,7 +566,7 @@ static int reach_received(const CliCommsRecvCfg *args)
     }
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_interface.turnstiles, address,
                      &s_interface.ring, stamp, &command, &seen);
-    // a interface closed as this pushed: the ring popped here, so no command is on it with no one to mark it
+    // an interface that closed as this pushed: the ring pops here. Thus no command stays on it with no one to mark it
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.closed) != 0u)
     {
         reach_refused_all();
@@ -602,9 +605,9 @@ int cli_reach_open(const CliReachCfg *args)
     static const char *const s_listen[1] = {"command"};
     static const char *const s_send[1] = {"answer/*"};
     unsigned int listener = 0u;
-    // the interface is open from the start, for every process the container starts to join; the part that takes the
-    // commands is one of this process alone, whose key the interface never takes, and the key the command line has
-    // grants it the command's channel
+    // the interface is open from the start, for every process that the container starts to join. The part that takes
+    // the commands belongs to this process alone, and the interface never takes its key. The key that the command line
+    // has gives it the command's channel
     return EMBED_CALL(cli_ipc_address.open, CliIpcAddressCfg, .address = address, .err_msg = args->err_msg) &&
            EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = "orior", .has_process = 0, .process = 0u,
                       .listen = s_listen, .listens = 1u, .send_grant = s_send, .send_grants = 1u,
@@ -642,8 +645,8 @@ static void reach_answer_text(const ReachCtx *args)
                      .delivered = &delivered, .err_msg = &err_msg);
 }
 
-// what a command came to, sent on its own channel: `1` where it ran, else `0` and why: the window has no such command,
-// or the window refused it
+// what a command came to, sent on its own channel: `1` where it ran, else `0` and why. That is, the window has no such
+// command, or the window refused it
 static void reach_answer(const ReachCtx *args)
 {
     if (args->message_read->ran == 1)
@@ -672,15 +675,15 @@ int cli_reach_take(const CliReachCfg *args)
     int taken = 0;
     CliReachCommand *command = NULL;
     embed_word stamp = 0u;
-    // each command runs in the order of its ticket, and its slot goes back before its thread wakes, as the command's
-    // stack frame ends once it does
+    // each command runs in the order of its ticket, and its slot goes back before its thread wakes. That is because the
+    // command's stack frame ends when its thread wakes
     while (reach_popped(&command, &stamp))
     {
         taken = 1;
         command->ran = args->run(command->command, command->word_list, command->words);
-        // A held command retains its id, and the held byte tells its requester to wait on. Its thread wakes at once, as
-        // the interface's answer to the sending process waits on that thread. The window holds one command at a time,
-        // so a second hold is refused
+        // A held command keeps its id, and the held byte tells its requester to wait on. Its thread wakes at once,
+        // because the interface's answer to the process that sent it waits on that thread. The window holds one command
+        // at a time, and thus it refuses a second hold
         if ((command->ran == CLI_REACH_HOLD) && !s_interface.held)
         {
             VerbaLinea id_line = {s_interface.held_id, sizeof(s_interface.held_id), 0ULL};

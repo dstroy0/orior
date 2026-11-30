@@ -57,8 +57,18 @@ No code uses these types now.
 - `ui/cli/src/toolchains/toolchains_chosen.c` says "Under the cache's lock" at lines 375, 398, 454 and 518, and line 31
   says each tool locks the cache. Commit 76c9f3583 took the cache's lock out of that file, and it has no lock now.
 
+## Strings still to check
+
+- Commit d1737cb53 swapped words in string literals as well as in comments. For example,
+  `ui/cli/src/machine/reach.c:694` was "the command's id does not fit what the window keeps", and it is now "...what
+  the window retains". A grep of that commit finds 871 added lines with a quoted "retain", "located" or "positioned"
+  word. That count is from the grep alone, and those lines are still to read. A string is code, and thus the comment
+  pass leaves it as it is.
+
 ## Checked, not a fault
 
 - clangd marks `GUI_BLOCK_TAB_BEADS` as undeclared at `ui/gui/src/preferences.c:1795` and `ui/gui/src/tabs.c:273`. The
-  build defines it through `-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)` in `ui/cli/build.sh:111` and
+  build defines it through `-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)` in `ui/cli/build.sh:117` and
   `utils/test/src/ui/gui/gui_test.sh:44`. The editor's compile flags do not have that definition.
+- clangd marks the member `export` at `ui/cli/src/databases/db.h:352` as an error. Thus clangd reads the header as
+  C++, where `export` is a keyword. In C it is a plain name, and the C build compiles it.
