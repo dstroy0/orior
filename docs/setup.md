@@ -125,7 +125,13 @@ python utils/test/harness.py services down     remove the servers and their pass
 
 Each server listens on 127.0.0.1 only, on a port above the usual one. Thus the servers do not touch a database of your own. The harness makes the passwords and the ssh key at the first `up`, and keeps them in `build/services`. Only you can read that folder. `cli test` finds the servers that run and tells the suites where they are. You set nothing yourself.
 
-A suite skips each check whose server or tool is not there, and says why. These are the usual causes:
+A suite skips each check whose server or tool is not there, and says why. The doctor collects those reasons from the last `cli test`, looks at your machine, and tells you what to install or start:
+
+```sh
+python utils/test/harness.py doctor
+```
+
+These are the usual causes:
 
 | The skip says | What to do |
 | --- | --- |

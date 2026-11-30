@@ -22,6 +22,8 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
     harness.py container ...              the window's systems as containers that stay up, each with its own copy of the
                                           tree: Linux, Ubuntu on arm64, Raspberry Pi's Debian, Windows, macOS (harness_container.py)
     harness.py docs ste                   every technical document checked against ASD-STE100 (harness_docs.py)
+    harness.py doctor                     what the CLI's suites need on this machine, what is not there, and how to get it
+                                          (harness_doctor.py)
     harness.py evidence r                 the R hypotheses' CSVs written from build/corpora and each script run (harness_evidence.py)
     harness.py lng witness                every target table's probes run through its tool, each witness cell written (harness_lng.py)
     harness.py lng prove                  the ladder cases and the matrix rows into theory/lng, and its Lean proofs built (harness_lng.py)
@@ -92,6 +94,7 @@ import harness_cli  # noqa: E402
 import harness_container  # noqa: E402
 import harness_cu  # noqa: E402
 import harness_docs  # noqa: E402
+import harness_doctor  # noqa: E402
 import harness_evidence  # noqa: E402
 import harness_lng  # noqa: E402
 import harness_mirror  # noqa: E402
@@ -819,7 +822,7 @@ def build_parser():
     p.add_argument("--at", metavar="HASH", help="run the suites of orior as it was at this commit (fetched from origin if need be)")
     p.add_argument("--idle", type=int, default=IDLE_SECONDS, metavar="SECONDS", help="end a suite whose log has not grown this long once admitted (0: never)")
     p.set_defaults(fn=cmd_run)
-    for module in (harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_evidence, harness_lng, harness_mirror, harness_package, harness_services, harness_sonarqube, harness_window, harness_wsl):
+    for module in (harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_lng, harness_mirror, harness_package, harness_services, harness_sonarqube, harness_window, harness_wsl):
         module.register(sub)
     return ap
 
