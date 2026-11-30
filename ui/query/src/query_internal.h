@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// query_internal.h: what the modules of the query share: its includes, its bounds, the writer, the run and the
-// context a loop runs under, the calls the platforms give (platform/windows.c, platform/posix.c), and the functions
-// one module reads from another
+// query_internal.h: what the modules of the query share. That is its includes, its bounds, the writer, the run, and the
+// context that a loop runs under. Also the calls that the platforms give (query_calls.c, windows_query.c,
+// posix_query.c), and the functions that one module reads from another
 #ifndef QUERY_INTERNAL_H
 #define QUERY_INTERNAL_H
 #include "../../../includes/file_defs/qry/qry_read.h"
@@ -56,8 +56,8 @@ typedef struct QueryProcessCtx QueryProcessCtx;
 
 // what the query's modules occupy in the cellblock, their own count, every cell the query takes and gives back counted
 
-// the max files a run reads or leaves, the max settings a context appends, the max words a command takes, and the
-// max runs a folder contains that the query walks
+// the max files that a run reads or leaves, and the max settings that a context appends. Also the max words that a
+// command takes, and the max runs of a folder that the query walks
 #define QUERY_LEAVES_MAX 256u
 
 #define QUERY_SETTINGS_MAX 8u
@@ -66,10 +66,10 @@ typedef struct QueryProcessCtx QueryProcessCtx;
 
 #define QUERY_RUNS_MAX 4096u
 
-// the writer's own wait for its shared memory to be made, in steps of ten milliseconds
+// how long the writer waits for its shared memory, in steps of ten milliseconds
 #define QUERY_READY_STEPS 3000u
 
-// how many runs of a folder are retained where QRY_RETAINED is not set
+// how many runs of a folder the code keeps where nothing sets QRY_RETAINED
 #define QUERY_RETAIN_MAX 64u
 
 // A list of paths, each in a row of QUERY_PATH_MAX_LEN, in a cell of `capacity` taken at its max with
@@ -81,12 +81,12 @@ typedef struct
     unsigned int capacity;
 } QueryPaths;
 
-// the cell of `count` paths taken in place of what the list contained: 1, or 0 where it is refused and the list has no
-// capacity; and the paths' cell given back, the list left empty (tools/tools.c)
+// the cell of `count` paths, taken in place of what the list held. Returns 1, or 0 where the cells refuse it and the
+// list has no capacity (tools/tools.c)
 int query_paths_alloc(const QueryPathsCtx *args);
 
-// The writer of one run: its program, its .qry, the top of the tree every current file is named under, the PATH every
-// program of the run runs with, and 1 in `member` while this process is a member of the run
+// The writer of one run: its program, its .qry, and the top of the tree that every current file is under. Also the PATH
+// that every program of the run runs with, and 1 in `member` while this process is a member of the run
 typedef struct
 {
     char binary[QUERY_PATH_MAX_LEN];
@@ -96,8 +96,8 @@ typedef struct
     int member;
 } QueryWriter;
 
-// One run, started by this process or joined: its folder, its writer, the writer's process where this process started
-// it, and the files it read and may leave
+// One run, started by this process or joined: its folder, its writer, and the writer's process where this process
+// started it. Also the files that it read and may leave
 typedef struct
 {
     char folder[QUERY_PATH_MAX_LEN];
@@ -116,9 +116,9 @@ typedef struct
     unsigned long long size;
 } QuerySetting;
 
-// What every loop runs under: the tree, where its programs are found, where its lines go, how the run's leaves are
-// decided, the settings its programs read from the run, and the run a loop of many steps opened, the course's, that
-// every step joins; an empty `open` where each loop opens its own
+// What every loop runs under: the tree, where the code finds its programs, where its lines go, and how the code decides
+// the run's leaves. Also the settings that its programs read from the run. Also the run that a loop of many steps
+// opened, the course's, which every step joins. An empty `open` means that each loop opens its own
 typedef struct
 {
     const char *root;
@@ -131,8 +131,8 @@ typedef struct
     char open[QUERY_PATH_MAX_LEN];
 } QueryContext;
 
-// where a started process's output and errors go: nowhere, piped back to this process, where this process's own go,
-// or its output alone piped back and its errors nowhere
+// where a started process's output and errors go: nowhere, or piped back to this process. Also where this process's own
+// go, or its output alone piped back and its errors nowhere
 #define QUERY_OUTPUT_NONE 0
 
 #define QUERY_OUTPUT_PIPED 1
@@ -141,23 +141,27 @@ typedef struct
 
 #define QUERY_OUTPUT_PIPED_ALONE 3
 
-// The platform's calls (platform/windows.c, platform/posix.c): a process started with `words`, the program first and
-// NULL after the last, in `folder`, its standard input nothing and its output and errors where `output` specifies; a
-// piece of its output read, 0 at its end; and the process waited on, its exit code, or -1 where a signal ended it
+// a process started with `words`, the program first and NULL after the last, in `folder`. Its standard input is
+// nothing, and its output and errors go where `output` says (query_calls.c)
 int query_process_start(const QueryStartedCtx *args);
+// a piece of its output, read, 0 at its end (query_calls.c)
 unsigned long long query_process_read(const QueryProcessPieceCtx *args);
+// the process waited on. Returns its exit code, or -1 where a signal ended it (query_calls.c)
 long long query_process_wait(const QueryProcessCtx *args);
-// the max bytes of one environment variable's value as UTF-8 with its zero: Windows stores 32767 characters of UTF-16
-// in one, each at max three bytes of UTF-8, and a POSIX system's is no longer than that in practice
+// the max bytes of one environment variable's value as UTF-8 with its zero. Windows stores 32767 characters of UTF-16
+// in one, each at max three bytes of UTF-8. A POSIX system's is no longer than that in practice
 #define QUERY_ENVIRONMENT_MAX_LEN ((32767u * 3u) + 1u)
 
-// an environment variable of this process set, which every process it starts after inherits, or read into `value`,
-// sized for `capacity`; and the variable `name` written after what `out` contains, nothing written where it is not set:
-// 1, or 0 where it is not set or does not fit
+// an environment variable of this process, set, which every process that it starts after inherits (query_calls.c)
 int query_environment_set(const QueryNameCtx *args);
+// an environment variable of this process, read into `value`, sized for `capacity`: 1, or 0 where it has no value or
+// does not fit (query_calls.c)
 int query_environment_read(const QueryNameValueCtx *args);
+// the variable `name`, written after what `out` holds, with nothing written where it has no value: 1, or 0 where it has
+// no value or does not fit (query_calls.c)
 int query_environment_write(const QueryNameOutCtx *args);
-// each entry of `folder` passed to `each` by its name, 1 where it is a folder; 0 where the folder could not be read
+// each entry of `folder` passed to `each` by its name, with 1 where it is a folder. Returns 0 where the code could not
+// read the folder (query_calls.c)
 int query_folder_each(const QueryFolderEachCtx *args);
 // `folder` made with every folder above it; the file or the folder at `path` removed whole, a read-only file among them
 int query_folder_init(const QueryFolderContextCtx *args);
@@ -168,23 +172,28 @@ int query_file_rename(const QueryFromCtx *args);
 // `size` bytes at `bytes` written whole as the file at `path`, for a program outside the run that reads it from the
 // disk: a compiler's source
 int query_file_write(const QueryPathBytesSizeCtx *args);
-// 1 where `path` is a file, or a folder; the moment the file at `path` last changed, in seconds since 1970, and the
-// moment now, read off the system clock as universal time
+// 1 where `path` is a file (windows_query.c, posix_query.c)
 int query_is_file(const QueryPathSecondsCtx *args);
+// 1 where `path` is a folder (query_calls.c)
 int query_is_folder(const QueryPathSecondsCtx *args);
+// the moment that the file at `path` last changed, in seconds since 1970 (windows_query.c, posix_query.c)
 int query_modify(const QueryPathSecondsCtx *args);
+// the moment now, read off the system clock as universal time (query_calls.c)
 unsigned long long query_now(void);
-// the moment the file at `path` last changed set to `seconds` since 1970: 1, or 0 where it could not be set
+// the moment that the file at `path` last changed, set to `seconds` since 1970: 1, or 0 where the code could not set it
+// (windows_query.c, posix_query.c)
 int query_modified_set(const QueryPathSecondsTypeCtx *args);
 // this thread paused `milliseconds`
 void query_pause(const QueryMillisecondsCtx *args);
 // `path` as a full path, without the `\\?\` prefix Windows gives a canonical one, into `full`, sized for `capacity`
 int query_path_full(const QueryCapacityPathCtx *args);
-// 1 where the standard input is a terminal; a line read from it into `line`, sized for `capacity`, as much of it as
-// fits and a 0 after, as snprintf writes: the line's whole length, `capacity` or more where it was cut, or
-// QRY_MEMBER_UNREAD at the input's end; `length` bytes of `text` written to the standard output, or its errors
+// 1 where the standard input is a terminal (windows_query.c, posix_query.c)
 int query_terminal_is(void);
+// a line read from the standard input into `line`, sized for `capacity`, as much of it as fits and a 0 after, as
+// snprintf writes. Returns the line's whole length, `capacity` or more where the code cut it, or QRY_MEMBER_UNREAD at
+// the input's end (windows_query.c, posix_query.c)
 unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args);
+// the `length` bytes of `text` written to the standard output, or to its errors (windows_query.c, posix_query.c)
 void query_terminal_write(const QueryErrorsCtx *args);
 
 // `text` printed through the context's sink, and passed to the run this process is a member of as its console
@@ -207,8 +216,9 @@ int query_writer_leave(const QueryPathBytesSizeCtx *args);
 int query_writer_records_import(const QueryCountNameCtx *args);
 int query_writer_records_import_list(const QueryFromWriterCtx *args);
 int query_writer_read(const QueryCountNameCtx *args);
-// every record of `name` joined, as query_writer_read joins them, in a cell of their size with a 0 after, their size
-// into `size`: the cell, or NULL where none was there or the cell could not be taken
+// every record of `name` joined, as query_writer_read joins them, in a cell of their size with a 0 after, with their
+// size into `size`. Returns the cell, or NULL where none was there or the code could not take the cell
+// (writer_records.c)
 char *query_writer_read_alloc(const QueryCountNameCtx *args);
 int query_writer_current(const QueryCountNameCtx *args);
 int query_writer_tee(const QueryWordsNameCtx *args);
@@ -221,8 +231,8 @@ typedef struct
     unsigned int count;
 } QueryRuns;
 
-// the runs of a folder and a run's lifecycle (run.c, run_folder.c); the runs of `folder` counted; the same counted,
-// then taken into `runs`: 1, or 0 where the cells cannot meet them; and given back
+// the runs of a folder and a run's lifecycle (run.c, run_folder.c). The first calls count the runs of `folder`, and
+// take them into `runs`: 1, or 0 where the cells cannot meet them
 unsigned int query_runs_each(const QueryFolderNumberCtx *args);
 unsigned int query_runs_count(const QueryFolderMaxCtx *args);
 int query_runs_alloc(const QueryFolderRunsCtx *args);
