@@ -65,7 +65,7 @@ static void problems_head_draw(const GuiPaneCfg *args)
     const int running = (problems->total != 0ULL) && (problems->done < problems->total);
     if (running)
     {
-        mmgr_line_put(&line, "Checking the tree: ");
+        mmgr_line_put(&line, "Checking the project: ");
         mmgr_line_decimal(&line, problems->done, 1u);
         mmgr_line_put(&line, " of ");
         mmgr_line_decimal(&line, problems->total, 1u);
@@ -80,14 +80,14 @@ static void problems_head_draw(const GuiPaneCfg *args)
     }
     else
     {
-        mmgr_line_put(&line, "No problems in the tree");
+        mmgr_line_put(&line, "No problems in the project");
     }
     (void)mmgr_line_finish(&line);
     (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
                      .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)(head.x + pad), .y = baseline, .text = text,
                      .length = line.at, .color = GUI_FRAME_FADED(args->palette->text_2, args->frame->side_share),
                      .clip = args->clip);
-    const char *const action = running ? "Stop" : "Check the tree";
+    const char *const action = running ? "Stop" : "Check the project";
     const unsigned long long action_length = cellul.len(&(CatenaFinitaCfg){.src = action, .cap = 32ULL});
     const float action_width = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs,
                                           .face = GUI_FACE_HEAD, .size = size, .text = action, .length = action_length);

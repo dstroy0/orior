@@ -810,7 +810,7 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
         !EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = root, .relative = path, .joined = full,
                     .err_msg = &err_msg))
     {
-        mmgr_line_put(&err_msg, "the path lies outside the far tree");
+        mmgr_line_put(&err_msg, "the path is outside the remote folder");
         views_refused(link, path, &err_msg);
         return;
     }

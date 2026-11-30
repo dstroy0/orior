@@ -219,7 +219,7 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
             {
                 mmgr_line_put(&print_line,
                               "; MSVC's linker writes the time and a new id into each build, and its /Brepro flag "
-                              "leaves them out: -C link-arg=/Brepro in the tree's rustflags, or the flag among a C "
+                              "leaves them out: -C link-arg=/Brepro in the project's rustflags, or the flag among a C "
                               "or C++ build's linker flags");
             }
         }

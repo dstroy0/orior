@@ -4330,14 +4330,14 @@ EMBED_INLINE int window_trust_ask(const GuiWindowCtx *args)
     int trusted = 0;
     const int answered = cli_trust_answer(&(CliTrustTreeCfg){.tree = cli_command_line_root(), .trusted = &trusted});
     const char *const body =
-        !answered ? "Its tools run the tree's own code as they read it: build scripts, procedural macros, JavaScript "
+        !answered ? "Its tools run the project's own code as they read it: build scripts, procedural macros, JavaScript "
                     "configurations and git hooks. Until you trust it, that code stays off."
-        : trusted ? "You trust this tree. Its code can run when its tools read it."
-                  : "You do not trust this tree. Its code does not run when its tools read it.";
+        : trusted ? "You trust this project. Its code can run when its tools read it."
+                  : "You do not trust this project. Its code does not run when its tools read it.";
     if (!EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window,
                     .owner = (window->preferences.displayed && window->preferences.focused) ? CLI_VIEW_PREFERENCES
                                                                                             : CLI_VIEW_MAIN,
-                    .title = "Trust this tree?", .body = body, .labels = s_labels, .count = 2u,
+                    .title = "Trust this project?", .body = body, .labels = s_labels, .count = 2u,
                     .preferred = (answered && !trusted) ? 1u : 0u, .held = 0, .error = 0))
     {
         return 0;
@@ -4372,7 +4372,7 @@ EMBED_INLINE void window_trust_answered(const GuiWindowCtx *args)
         return;
     }
     cli_notice_post(&(CliNoticesCfg){
-        .text = (answer.button == 0u) ? "You trust this tree." : "You do not trust this tree.", .failed = 0});
+        .text = (answer.button == 0u) ? "You trust this project." : "You do not trust this project.", .failed = 0});
     window->pending = 1;
 }
 
@@ -5173,10 +5173,10 @@ EMBED_INLINE int window_file_run(const GuiWindowCtx *args)
                 .name = (first[0] != '\0') ? first : root + cut, .root = root, .made = path, .err_msg = &err_msg}))
         {
             (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The tree was not retained: ", .name = why);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The window cannot save the project as a template: ", .name = why);
             return 0;
         }
-        EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "The tree is retained as the template at ", .name = path,
+        EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "The window saved the project as a template at ", .name = path,
                    .on = 0);
         return 1;
     }

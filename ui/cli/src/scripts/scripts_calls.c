@@ -115,7 +115,7 @@ static void calls_files_read(const ScriptsCallsCtx *args)
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .name = name, .path_out = path))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no tree is open");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no project is open");
         return;
     }
     unsigned long long size = 0ULL;
@@ -151,7 +151,7 @@ static void calls_files_write(const ScriptsCallsCtx *args)
     }
     else if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .name = name, .path_out = path))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no tree is open");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no project is open");
     }
     else if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                          .size = length))
@@ -199,7 +199,7 @@ static void calls_tree_files(const ScriptsCallsCtx *args)
 {
     if (!s_rooted)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no tree is open");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no project is open");
         return;
     }
     const unsigned long long before = args->answer->at;
@@ -213,8 +213,8 @@ static void calls_tree_files(const ScriptsCallsCtx *args)
     {
         args->answer->at = before;
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
-                   .why = whole ? "the tree's files do not fit in one answer"
-                                : "the tree has more files than one list holds");
+                   .why = whole ? "the project's files do not fit in one answer"
+                                : "the project has more files than one list holds");
     }
 }
 
@@ -231,7 +231,7 @@ static void calls_tree_relative(const ScriptsCallsCtx *args)
     }
     if (!s_rooted)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no tree is open");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no project is open");
         return;
     }
     char relative[CLI_PATH_MAX_LEN];
@@ -388,7 +388,7 @@ static void calls_server_start(const ScriptsCallsCtx *args)
         mmgr_line_put(args->answer, "null");
         return;
     }
-    EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = !s_rooted ? "no tree is open" : why);
+    EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = !s_rooted ? "no project is open" : why);
 }
 
 // server.stop(): the plugin's server stopped, where it runs
@@ -788,7 +788,7 @@ int cli_scripts_question(const CliScriptsQuestionCfg *args)
         return 0;
     }
     static const char *const s_titles[CLI_SCRIPTS_RIGHTS] = {
-        " reads files of the tree", " writes files of the tree", " reaches hosts on the network",
+        " reads files of the project", " writes files of the project", " reaches hosts on the network",
         " keeps secrets in the system's keychain", " starts programs"};
     static const char *const s_bodies[CLI_SCRIPTS_RIGHTS] = {
         "The plugin can read the files that its plugin.json lists in reads.",

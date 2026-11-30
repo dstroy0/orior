@@ -141,7 +141,7 @@ int cli_executables_job_begin(const CliExecutablesRootCtx *args)
     {
         char made[CLI_PATH_MAX_LEN];
         EMBED_CALL(cli_under_folder, ExecutablesStepsCtx, .folder = folder, .inner = args->exe->detail, .out = made);
-        mmgr_line_put(&about, "PyInstaller, run by the tree's Python, freezes ");
+        mmgr_line_put(&about, "PyInstaller, run by the project's Python, freezes ");
         mmgr_line_put(&about, script);
         mmgr_line_put(&about, " into ");
         mmgr_line_put(&about, made);

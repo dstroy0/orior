@@ -412,7 +412,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
                    .text = (err_msg.at > 0ULL)
                                ? err_buf
-                               : "no orior tree contains the working folder, and ORIOR_ROOT names none");
+                               : "no orior project contains the working folder, and ORIOR_ROOT names none");
         return CLI_NO_CODE;
     }
     const char *const relative = EMBED_CALL(verify_relative, DisasmVerifyCtx, .module = module, .top = top);

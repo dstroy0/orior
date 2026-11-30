@@ -225,7 +225,7 @@ void test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_
     TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &reader));
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("read", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("\"hello\"", s_answer);
-    TEST_ASSERT_EQUAL_STRING("counter reads files of the tree", s_question);
+    TEST_ASSERT_EQUAL_STRING("counter reads files of the project", s_question);
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_ALLOWED, EMBED_CALL(cli_scripts_rights.answer, CliScriptsRightsCfg,
                                                            .id = "counter", .right = CLI_SCRIPTS_READS));
 }

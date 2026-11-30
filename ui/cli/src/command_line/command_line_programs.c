@@ -68,7 +68,7 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
             cli_command_line_internal.err, CliCommandLineCtx,
             .text =
                 "deploy takes a deployment's name and what to do, preview, send or roll back, and then what to do of "
-                "files changed there and of files gone from the tree");
+                "files changed there and of files gone from the project");
         return CLI_WRONG;
     }
     static char s_root[CLI_PATH_MAX_LEN];

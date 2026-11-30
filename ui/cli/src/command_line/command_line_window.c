@@ -181,7 +181,7 @@ static int window_remote_begun(VerbaLinea *err_msg)
     const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = sizeof(address.name), .byte = '@'});
     if ((address.way != CLI_LINK_SSH) || (at == NULL))
     {
-        mmgr_line_put(err_msg, "the remote mode takes a far tree as user@host:folder");
+        mmgr_line_put(err_msg, "type the remote folder as user@host:folder");
         return 0;
     }
     char user[CLI_NAME_MAX_LEN];
@@ -205,7 +205,7 @@ static int window_remote_begun(VerbaLinea *err_msg)
         (cellul.copy(&(CatenaFinitaCfg){.dst = s_window.root, .src = address.folder, .cap = sizeof(s_window.root)}) ==
          0u))
     {
-        mmgr_line_put(err_msg, "the far tree passes its bound");
+        mmgr_line_put(err_msg, "the remote folder is too long");
         return 0;
     }
     if (!EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = at + 1, .user = user, .command = command,

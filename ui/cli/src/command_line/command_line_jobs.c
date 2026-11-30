@@ -98,7 +98,7 @@ int cli_tests_list(const CliCommandLineRootCtx *args)
     if (list_entries == 0u)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the tree contains no test that pytest or unittest finds");
+                   .text = "the project contains no test that pytest or unittest finds");
         return CLI_NO_CODE;
     }
     return 0;

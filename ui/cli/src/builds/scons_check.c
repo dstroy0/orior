@@ -33,7 +33,7 @@ typedef struct
     char top[CLI_PATH_MAX_LEN];
 } CliSconsCheck;
 
-// A name the file imports: its span in the file, and whether an SConstruct or SConscript of the tree exports it
+// A name the file imports: its span in the file, and whether an SConstruct or SConscript of the project exports it
 typedef struct
 {
     unsigned long long from;
@@ -319,7 +319,7 @@ EMBED_INLINE void check_read_file(const SconsCheckCtx *args)
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
         mmgr_line_ch(&msg, '`');
         mmgr_line_put_n(&msg, name, name_size);
-        mmgr_line_put(&msg, "` is imported here, and no SConstruct or SConscript of the tree exports it");
+        mmgr_line_put(&msg, "` is imported here, and no SConstruct or SConscript of the project exports it");
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg,
                          .lines = lines, .from = s_import[at].from, .to = s_import[at].to,
                          .severity = CLI_BUILD_WARNING, .code = "scons-import");

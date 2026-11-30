@@ -301,7 +301,7 @@ int cli_breakpoints_set(const CliBreakpointsCfg *args)
     unsigned int at = EMBED_CALL(breakpoints_at, BreakpointsCtx, .path = args->path, .line = args->line);
     if ((at == s_count) && (s_count == CLI_BREAKPOINTS_MAX))
     {
-        mmgr_line_put(args->err_msg, "the tree has as many breakpoints as the table holds");
+        mmgr_line_put(args->err_msg, "the project has the maximum number of breakpoints");
         return 0;
     }
     // the breakpoint staged first, and the table takes it only where every text fits

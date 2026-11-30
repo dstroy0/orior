@@ -571,7 +571,7 @@ int cli_git_rollback(const CliGitRootErrMsgPathCfg *args)
     if (!exists)
     {
         mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, " is not in the last commit: delete it from the tree to take it back");
+        mmgr_line_put(args->err_msg, " is not in the last commit: delete it from the working tree to take it back");
         return 0;
     }
     const char *const arguments[6] = {"restore", "--source=HEAD", "--staged", "--worktree", "--", displayed};

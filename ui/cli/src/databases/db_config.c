@@ -391,7 +391,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
         {
             g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
             s_connections = NULL;
-            mmgr_line_put(args->err_msg, "the tree names a connection ");
+            mmgr_line_put(args->err_msg, "the project names a connection ");
             mmgr_line_put(args->err_msg, args->connection->name);
             mmgr_line_put(args->err_msg, " already");
             return 0;

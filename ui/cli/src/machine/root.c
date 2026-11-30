@@ -352,7 +352,7 @@ int cli_inside(const CliRootCtx *args)
     if (rooted || (*part != '\0'))
     {
         mmgr_line_put(args->err_msg, args->relative);
-        mmgr_line_put(args->err_msg, " is outside the tree");
+        mmgr_line_put(args->err_msg, " is outside the project");
         return 0;
     }
     return mmgr_line_finish(&line) != 0ULL;

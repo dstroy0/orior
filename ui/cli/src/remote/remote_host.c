@@ -394,7 +394,7 @@ int cli_remote_host(const CliRemoteCfg *args)
     if ((args->tree != NULL) &&
         (cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = args->tree, .cap = sizeof(s_host.tree)}) == 0u))
     {
-        mmgr_line_put(args->err_msg, "the tree of the host passes its bound");
+        mmgr_line_put(args->err_msg, "the folder of the host is too long");
         cli_remote_host_ended();
         return 0;
     }

@@ -127,7 +127,7 @@ int cli_menu_lines(const CliCommandLineWordCtx *args)
     if (args->root == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "no orior tree here: run from inside one, or name one with --root");
+                   .text = "no orior project here: run from inside one, or name one with --root");
         return CLI_NO_CODE;
     }
     const CliCatalog *const catalog = cli_command_line_word_internal.catalog(args);

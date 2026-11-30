@@ -151,7 +151,7 @@ unsigned int cli_settings_file_parts(const CliSettingsLayersCtx *args)
         else if (args->of_tree && EMBED_CALL(cli_settings_key_internal.tree_scope, CliSettingsKeyCtx, .key = key))
         {
             EMBED_CALL(cli_file_problem, SettingsPartsCtx, .layers = args->layers, .file = name, .first = ": ",
-                       .second = key, .third = " is the reader's own to set, and a tree's file does not set it");
+                       .second = key, .third = " is a user setting, and a project's settings file does not set it");
         }
         else if (!EMBED_CALL(cli_settings_key.is_file_key, CliSettingsKeyCfg, .key = key))
         {
@@ -196,7 +196,7 @@ unsigned int cli_settings_file_parts(const CliSettingsLayersCtx *args)
             else if (args->of_tree && EMBED_CALL(cli_settings_key_internal.tree_scope, CliSettingsKeyCtx, .key = key))
             {
                 EMBED_CALL(cli_file_problem, SettingsPartsCtx, .layers = args->layers, .file = name, .first = ": ",
-                           .second = key, .third = " is the reader's own to set, and a tree's file does not set it");
+                           .second = key, .third = " is a user setting, and a project's settings file does not set it");
             }
             else
             {

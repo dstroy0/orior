@@ -334,7 +334,7 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
         }
         else
         {
-            mmgr_line_put(err_msg, "the far host's tree has not come yet");
+            mmgr_line_put(err_msg, "the file list of the remote host did not arrive yet");
         }
         list_release();
         return entries;

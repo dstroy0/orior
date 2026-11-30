@@ -93,7 +93,7 @@ void test_an_imported_name_nothing_exports_is_a_finding(void)
 {
     const unsigned int found = findings_of("src/SConscript", s_sub);
     TEST_ASSERT_EQUAL_UINT(1u, s_json->node[found].count);
-    TEST_ASSERT_EQUAL_STRING("`tools` is imported here, and no SConstruct or SConscript of the tree exports it", message_of(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = found, .index = 0u)));
+    TEST_ASSERT_EQUAL_STRING("`tools` is imported here, and no SConstruct or SConscript of the project exports it", message_of(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = found, .index = 0u)));
 }
 
 void test_the_finding_is_positioned_on_the_name(void)

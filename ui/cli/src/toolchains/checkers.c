@@ -289,7 +289,7 @@ static int cli_on_check(const CheckersCtx *args)
     if (EMBED_CALL(cli_trust_tree_words.block, CliTrustTreeWordsCfg, .tree = root))
     {
         mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " does not run in a tree whose own code is disabled");
+        mmgr_line_put(err_msg, " does not run in a project that you do not trust");
         return 0;
     }
     unsigned int folders = 0u;

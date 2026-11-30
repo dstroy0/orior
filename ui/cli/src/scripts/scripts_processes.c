@@ -263,7 +263,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         !processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args, .index = 3u}, &key))
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = (args->root == NULL) ? "no tree is open" : "the start names no program or no key");
+                   .text = (args->root == NULL) ? "no project is open" : "the start names no program or no key");
         return;
     }
     // the program, then each word of the list, then the NULL that ends the words

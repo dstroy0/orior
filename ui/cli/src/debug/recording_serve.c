@@ -279,7 +279,7 @@ void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
     VerbaLinea line = {line_buf, sizeof(line_buf), 0ULL};
     if (recording->step_count == 0u)
     {
-        mmgr_line_put(&line, "The run ran no line of the tree's own code; there is nothing to step through.\n");
+        mmgr_line_put(&line, "The run did not run a line of the project's own code. There is nothing to step through.\n");
     }
     else if (recording->cut)
     {

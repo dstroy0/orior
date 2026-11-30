@@ -380,7 +380,7 @@ int cli_command_line_tree(const CliCommandLineNamedCfg *args)
                                             : EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = root);
     if (!found && (args->named == NULL))
     {
-        mmgr_line_put(err_msg, "no orior tree here: run from inside one, or name one with --root");
+        mmgr_line_put(err_msg, "no orior project here: run from inside one, or name one with --root");
     }
     if (found)
     {

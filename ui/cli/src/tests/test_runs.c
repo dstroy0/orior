@@ -323,7 +323,7 @@ EMBED_INLINE int test_check(const TestRunsCtx *args)
     if (args->cover && !*pytest)
     {
         mmgr_line_put(err_msg,
-                      "Coverage is recorded by a run of pytest, which the tree's Python has not: python -m pip "
+                      "Coverage is recorded by a run of pytest, which the project's Python does not have: python -m pip "
                       "install pytest");
         return 0;
     }

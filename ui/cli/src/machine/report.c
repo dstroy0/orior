@@ -332,7 +332,7 @@ void cli_report_scrub(const CliReportTextCfg *args)
     }
     if (args->root != NULL)
     {
-        EMBED_CALL(cli_strike, ReportCtx, .struck = &struck, .found = args->root, .put = "<tree>");
+        EMBED_CALL(cli_strike, ReportCtx, .struck = &struck, .found = args->root, .put = "<project>");
     }
     static const char *const s_homes[2] = {"USERPROFILE", "HOME"};
     for (unsigned int at = 0u; at < 2u; at += 1u)

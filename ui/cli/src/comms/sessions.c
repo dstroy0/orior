@@ -274,12 +274,12 @@ int cli_sessions_join(const CliSessionsCfg *args)
     }
     if (git && (address.folder[0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, "the tree goes to the address's folder, and the address names none");
+        mmgr_line_put(args->err_msg, "the project goes to the address's folder, and the address names none");
         return 0;
     }
     if (git && (args->root == NULL))
     {
-        mmgr_line_put(args->err_msg, "no tree is open here to serve");
+        mmgr_line_put(args->err_msg, "no project is open here to serve");
         return 0;
     }
     // the far end's line on the host. It gets the tree that the far window is open on, where the address names one. It

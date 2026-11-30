@@ -26,7 +26,7 @@
 #define SEARCH_CHARACTERS (CLI_HIT_TEXT + 1u)
 #define SEARCH_SET_KEY "search.set"
 #define SEARCH_SETS_KEY "search.sets"
-#define SEARCH_WHOLE "Whole tree"
+#define SEARCH_WHOLE "Whole project"
 // a part of a cell rounded up to the alignment every part of it has
 #define SEARCH_ALIGNED(bytes_) ((((unsigned long long)(bytes_)) + 15ULL) & ~15ULL)
 
