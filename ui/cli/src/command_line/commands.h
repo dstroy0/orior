@@ -51,6 +51,10 @@ typedef struct
     int hidden;
     int fill;
     unsigned int list;
+    // The label of the words that the command asks for, and an example of them. Each is empty where it asks for none,
+    // and NULL in a row that a part builds
+    const char *input;
+    const char *hint;
 } CliItem;
 
 // the menus open at once at max; a pointer's rest on a row before its items open or a sibling's close; and where

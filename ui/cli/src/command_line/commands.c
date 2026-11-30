@@ -443,6 +443,8 @@ EMBED_INLINE void cli_item_read(const CommandsCtx *args)
         args->item->keys = s_row_keys;
     }
     args->item->args = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "args");
+    args->item->input = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "input");
+    args->item->hint = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "hint");
     args->item->needs = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "needs");
     args->item->checks = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "checks");
     const unsigned int console = cfg_json_member(s_text, s_tokens, args->at, "console");

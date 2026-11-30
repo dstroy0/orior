@@ -54,13 +54,20 @@ void gui_rename_open_empty(const GuiRenameCfg *args)
     gui_rename_init(args);
     GuiRename *const rename = args->rename;
     rename->open = 1;
-    // the label goes in where it fits the box's room, and the box has none where it does not
+    // the label and the example go in where each fits the box's room, and the box has none where it does not
     const unsigned long long labelled =
         (args->label != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->label, .cap = sizeof(rename->label)}) : 0ULL;
     if ((labelled != 0ULL) && (labelled < sizeof(rename->label)))
     {
         memor.cpy(&(MemoriaCfg){.dst = rename->label, .src = args->label, .bytes = (embed_word)labelled});
         rename->label[labelled] = '\0';
+    }
+    const unsigned long long hinted =
+        (args->hint != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->hint, .cap = sizeof(rename->hint)}) : 0ULL;
+    if ((hinted != 0ULL) && (hinted < sizeof(rename->hint)))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = rename->hint, .src = args->hint, .bytes = (embed_word)hinted});
+        rename->hint[hinted] = '\0';
     }
     if (args->text != NULL)
     {
@@ -170,7 +177,7 @@ void gui_rename_draw(const GuiRenameCfg *args)
                    .size = size, .text = rename->text, .length = rename->length);
     const int least = EMBED_CALL(rename_scaled, RenameCtx, .pixels = GUI_RENAME_MIN_WIDTH, .scale = args->scale);
     // A label takes a row of the anchor's height over the text, in the menus' face. The box is as wide as the wider of
-    // the two
+    // the label and the field
     const unsigned long long label_length =
         cellul.len(&(CatenaFinitaCfg){.src = rename->label, .cap = sizeof(rename->label)});
     const int label_row = (label_length != 0ULL) ? args->anchor.height : 0;
@@ -179,7 +186,17 @@ void gui_rename_draw(const GuiRenameCfg *args)
             ? EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
                          .face = GUI_FACE_HEAD, .size = size, .text = rename->label, .length = label_length)
             : 0.0f;
-    const int text_inside = (int)(text_width + 0.5f) + caret;
+    // the example shows in the field while it is empty, and the box is as wide as the example too
+    const unsigned long long hint_length =
+        (rename->length == 0ULL) ? cellul.len(&(CatenaFinitaCfg){.src = rename->hint, .cap = sizeof(rename->hint)})
+                                 : 0ULL;
+    const float hint_width =
+        (hint_length != 0ULL)
+            ? EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                         .face = GUI_FACE_CODE, .size = size, .text = rename->hint, .length = hint_length)
+            : 0.0f;
+    const float field_width = (hint_width > text_width) ? hint_width : text_width;
+    const int text_inside = (int)(field_width + 0.5f) + caret;
     const int label_inside = (int)(label_width + 0.5f);
     const int inside_width = (text_inside > label_inside) ? text_inside : label_inside;
     const int width = ((inside_width > least) ? inside_width : least) + (2 * pad_x);
@@ -217,6 +234,13 @@ void gui_rename_draw(const GuiRenameCfg *args)
         EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
                    .rect = (GuiRect){text_x, field_y + pad_y, (int)(text_width + 0.5f), args->anchor.height},
                    .color = args->palette->selection);
+    }
+    if (hint_length != 0ULL)
+    {
+        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = size, .x_f32 = (float)text_x,
+                         .y = baseline, .text = rename->hint, .length = hint_length, .color = args->palette->text_3,
+                         .clip = rename->rect);
     }
     const float after =
         EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,

@@ -16,9 +16,9 @@
           "label": "New",
           "items": [
             { "label": "File…", "command": "create-file", "keys": "Ctrl+N", "args": "[path]" },
-            { "label": "Folder…", "command": "create-folder", "args": "[path]" },
+            { "label": "Folder…", "command": "create-folder", "args": "[path]", "input": "Folder path", "hint": "src/tools" },
             { "label": "Repository…", "command": "create-repository", "args": "[folder]" },
-            { "label": "Project from Template…", "command": "create-project", "args": "[template]" }
+            { "label": "Project from Template…", "command": "create-project", "args": "[template]", "input": "Template, project name and folder", "hint": "library my_project" }
           ]
         },
         {
@@ -28,7 +28,7 @@
             { "label": "Folder…", "command": "open-folder", "args": "[folder]" },
             { "label": "Repository…", "command": "open-repository", "args": "[url]" },
             { "label": "Workspace…", "command": "open-workspace", "args": "[file]" },
-            { "label": "Folder on Another Machine…", "command": "open-remote", "args": "[user@host:folder|docker:container:folder|wsl:distribution:folder]" }
+            { "label": "Folder on Another Machine…", "command": "open-remote", "args": "[user@host:folder|docker:container:folder|wsl:distribution:folder]", "input": "Remote folder", "hint": "user@host:folder" }
           ]
         },
         { "label": "Add Folder to Window…", "command": "add-folder", "args": "[folder]" },
@@ -43,7 +43,7 @@
         { "label": "Save", "command": "save", "keys": "Ctrl+S", "needs": "changed-active" },
         { "label": "Save All", "command": "save-all", "needs": "changed" },
         { "label": "Auto Save", "command": "auto-save", "args": "[on|off]", "checks": "auto-save" },
-        { "label": "Auto Save After…", "command": "auto-save-after", "args": "<count>", "setting": true },
+        { "label": "Auto Save After…", "command": "auto-save-after", "args": "<count>", "setting": true, "input": "Auto save delay in seconds", "hint": "2" },
         { "label": "Format on Save", "command": "format-on-save", "args": "[on|off]", "checks": "format-on-save" },
         "-",
         { "label": "Print…", "command": "print", "needs": "editor" },
@@ -59,7 +59,7 @@
         { "label": "New Language Plugin…", "command": "new-plugin", "args": "<name> --ext <ext,...> [--from <plugin>] [--line-comment <text>] [--block-comment <open> <close>] [--keywords <a,b>] [--types <a,b>] [--constants <a,b>] [--quotes <q,q>] [--replace]", "console": true },
         { "label": "Reload Plugins", "command": "reload-plugins" },
         "-",
-        { "label": "Tree Environment…", "command": "environment", "args": "[place|none]" },
+        { "label": "Tree Environment…", "command": "environment", "args": "[place|none]", "input": "Environment folder, or none", "hint": ".venv" },
         { "label": "Maven Settings…", "command": "maven-settings" },
         { "label": "Toolchains…", "command": "toolchains", "args": "[check|install <tool>|add-path <tool|orior>|use <tool> <folder>|forget <tool>|add <name> --group <group> --program <name,...> [--for <text>] [--id <id>] [--version <word,...>] [--install <url>]|add-group <group>|remove <tool>|remove-group <group>]", "console": true },
         { "label": "Install…", "command": "install", "args": "[folder] [--accept] [--yes] [--no-imp] [--no-tab] [--aliases]", "console": true },
@@ -85,7 +85,7 @@
           "items": [
             { "label": "Record Macro", "command": "macro-record", "needs": "editor", "checks": "macro-recording" },
             { "label": "Play Back Last Macro", "command": "macro-play", "args": "[times] [name]", "needs": "macro" },
-            { "label": "Retain Last Macro…", "command": "macro-retain", "args": "[name]", "needs": "macro" },
+            { "label": "Retain Last Macro…", "command": "macro-retain", "args": "[name]", "needs": "macro", "input": "Macro name", "hint": "format-block" },
             { "fill": "macros" }
           ]
         },
@@ -102,9 +102,9 @@
         {
           "label": "Formatting",
           "items": [
-            { "label": "Continuation Indent…", "command": "continuation", "args": "[calls] [declarations] [others]" },
+            { "label": "Continuation Indent…", "command": "continuation", "args": "[calls] [declarations] [others]", "input": "Continuation indent for calls, declarations and other lines, in spaces", "hint": "8 8 4" },
             { "label": "Operator Sign on the Next Line", "command": "operator-next-line", "args": "[on|off]", "checks": "operator-next-line" },
-            { "label": "Documentation Margin…", "command": "doc-margin", "args": "[columns|none]" }
+            { "label": "Documentation Margin…", "command": "doc-margin", "args": "[columns|none]", "input": "Documentation margin in columns, or none", "hint": "80" }
           ]
         },
         "-",
@@ -428,7 +428,7 @@
         { "label": "Collapse Folders in Explorer", "command": "explorer-collapse" },
         "-",
         { "label": "Pin the File Displayed", "command": "outline-pin", "args": "[file|none]" },
-        { "label": "Show or Hide a Pane", "command": "pane-show", "args": "<pane> [on|off]" }
+        { "label": "Show or Hide a Pane", "command": "pane-show", "args": "<pane> [on|off]", "input": "Tool window name, then on or off", "hint": "git on" }
       ]
     },
     {
@@ -436,11 +436,11 @@
       "popup": true,
       "items": [
         { "label": "Open", "command": "commit-open", "args": "<file> <commit>" },
-        { "label": "Compare with Current", "command": "commit-compare", "args": "<file> <commit> [other commit]" },
+        { "label": "Compare with Current", "command": "commit-compare", "args": "<file> <commit> [other commit]", "input": "File path, then commit ID", "hint": "src/main.c 1a2b3c4" },
         { "label": "Copy Commit ID", "command": "commit-copy-id", "args": "<commit>" },
         { "label": "Copy Commit Message", "command": "commit-copy-message", "args": "<commit> [file]" },
         { "label": "Open Files", "command": "commit-files", "args": "<commit>" },
-        { "label": "Show Changes", "command": "commit-file-changes", "args": "<commit> <file>" },
+        { "label": "Show Changes", "command": "commit-file-changes", "args": "<commit> <file>", "input": "Commit ID, then file path", "hint": "1a2b3c4 src/main.c" },
         { "label": "Show Difference", "command": "history-difference", "args": "<file> <save>" },
         { "label": "Revert to This", "command": "history-revert", "args": "<file> <save>" }
       ]
@@ -461,11 +461,11 @@
       "popup": true,
       "items": [
         { "label": "Show Changes", "command": "change-show", "args": "<file>" },
-        { "label": "Start", "command": "job-start", "args": "<job>" },
-        { "label": "Stop", "command": "job-stop", "args": "<job>" },
-        { "label": "Edit", "command": "job-edit", "args": "<job>" },
-        { "label": "Copy path", "command": "job-copy-path", "args": "<job>" },
-        { "label": "Copy", "command": "output-copy" },
+        { "label": "Start", "command": "job-start", "args": "<job>", "input": "Job ID", "hint": "build/cli" },
+        { "label": "Stop", "command": "job-stop", "args": "<job>", "input": "Job ID", "hint": "build/cli" },
+        { "label": "Edit", "command": "job-edit", "args": "<job>", "input": "Job ID", "hint": "build/cli" },
+        { "label": "Copy path", "command": "job-copy-path", "args": "<job>", "input": "Job ID", "hint": "build/cli" },
+        { "label": "Copy", "command": "output-copy", "input": "Row number", "hint": "0" },
         { "label": "Copy all", "command": "output-copy-all", "args": "[job]" },
         { "label": "Select all", "command": "output-select-all" },
         { "label": "Copy", "command": "terminal-copy" },
@@ -538,7 +538,7 @@
       "items": [
         { "label": "Dock a Tool Window", "command": "tool-dock", "args": "<tool> <left|right|bottom>" },
         { "label": "An Icon on the Strip", "command": "strip-icon", "args": "<icon> [on|off]" },
-        { "label": "Open a Pane", "command": "pane-open", "args": "<pane>" },
+        { "label": "Open a Pane", "command": "pane-open", "args": "<pane>", "input": "Tool window name", "hint": "git" },
         { "label": "Fold", "command": "group-fold", "args": "<group> [on|off]" },
         { "label": "Rename Group…", "command": "group-rename", "args": "<group> [name]" },
         { "label": "Ungroup", "command": "group-ungroup", "args": "<group>" },
@@ -547,7 +547,7 @@
         { "label": "Let Go", "command": "mark-let-go", "args": "<file>" },
         { "label": "Stop Servers No Open Tab Needs", "command": "servers-stop-idle" },
         { "label": "Keys…", "command": "macro-keys", "args": "<macro> [keys]" },
-        { "label": "Forget", "command": "macro-forget", "args": "<macro>" }
+        { "label": "Forget", "command": "macro-forget", "args": "<macro>", "input": "Macro name", "hint": "format-block" }
       ]
     },
     {
@@ -619,7 +619,7 @@
             { "label": "Linux host the checks run on", "command": "host", "args": "[user@host]", "setting": true, "machine": true }
           ]
         },
-        { "label": "Color Theme", "command": "theme-choose", "args": "<dark|light|theme>" },
+        { "label": "Color Theme", "command": "theme-choose", "args": "<dark|light|theme>", "input": "Theme name", "hint": "Dark" },
         { "label": "New", "command": "theme-new" },
         { "label": "Delete", "command": "theme-delete" },
         { "label": "Name", "command": "theme-rename", "args": "<name>" },

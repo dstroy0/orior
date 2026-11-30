@@ -1953,8 +1953,9 @@ EMBED_INLINE unsigned int window_words_split(const GuiWindowCtx *args)
 }
 
 // The box that asks for the words of the command `name`, opened where the command runs without the words it needs.
-// Its label is the command's label in the catalog, and its text the catalog's pattern of the command's words, selected.
-// Enter runs the command with the words typed, a space between two of them. 1, as the command's run counts as done
+// Its label names the words, and its empty field shows an example of them. Each comes from the command's row in the
+// catalog: its input and its hint, else its label and its pattern of words. Enter runs the command with the words
+// typed, a space between two of them. 1, as the command's run counts as done
 EMBED_INLINE int window_words_ask(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1966,8 +1967,11 @@ EMBED_INLINE int window_words_ask(const GuiWindowCtx *args)
     VerbaLinea keys = {window->words_keys, sizeof(window->words_keys), 0ULL};
     mmgr_line_put(&keys, named ? item.keys : "");
     (void)mmgr_line_finish(&keys);
-    EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->words, .text = named ? item.args : NULL,
-               .label = named ? item.label : NULL);
+    const int has_input = named && (item.input != NULL) && (item.input[0] != '\0');
+    const int has_hint = named && (item.hint != NULL) && (item.hint[0] != '\0');
+    EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->words, .text = NULL,
+               .label = has_input ? item.input : (named ? item.label : NULL),
+               .hint = has_hint ? item.hint : (named ? item.args : NULL));
     window->pending = 1;
     return 1;
 }
@@ -5109,7 +5113,11 @@ EMBED_INLINE int window_file_run(const GuiWindowCtx *args)
         // box asks for the far tree, and Enter opens it
         if (args->count == 0u)
         {
-            EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->remote);
+            // the box's label and example come from the command's row in the catalog
+            CliItem item;
+            const int named = cli_menus_named(&(CliMenusCfg){.name = "open-remote", .item = &item});
+            EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->remote,
+                       .label = named ? item.input : NULL, .hint = named ? item.hint : NULL);
             window->pending = 1;
             return 1;
         }
