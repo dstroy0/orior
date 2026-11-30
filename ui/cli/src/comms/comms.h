@@ -1,18 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// comms.h: the container's comms layer: every message between orior's parts goes through it, each on a named channel.
-// A part registers and is given a key, drawn from the system's own source of secrets; the key names the channels the
-// part may listen on and those it may send on, and the container knows the process each key was given to. A part
-// grants the parts it starts their channels, never more than its own. A message on a channel its speaker's key does not
-// name is refused and counted, and a listener receives only the channels its key names.
+// comms.h: the container's comms layer. Every message between orior's parts goes through it, each on a named channel. A
+// part registers and gets a key from the system's own source of secrets. The key names the channels that the part may
+// listen on and those it may send on. The container knows the process that it gave each key to. A part grants the parts
+// it starts their channels, never more than its own.
 //
-// The container tracks each channel's traffic: how many messages and bytes it has carried, how many of those bytes went
-// through the transfer layer, how many messages it refused, who listens, and the last few messages, for a view of every
-// part and what it sent.
+// The layer refuses and counts a message on a channel that its speaker's key does not name. A listener gets only the
+// channels that its key names.
 //
-// A channel's name is words joined by slashes, as lsp/rust or db/rows. A grant is a name, or a name ending in a slash
-// and a star for every channel under it, or * alone for every channel. A body is JSON, as its speaker wrote it
-// (comms.c, comms_view.c)
+// The container tracks each channel's traffic: how many messages and bytes it carried, and how many of those bytes went
+// through the transfer layer. Also how many messages it refused, who listens, and the last few messages. That is for a
+// view of every part and what it sent.
+//
+// A channel's name is words joined by slashes, as lsp/rust or db/rows. A grant is a name, or a name that ends in a
+// slash and a star for every channel under it. Or it is * alone for every channel. A body is JSON, as its speaker wrote
+// it (comms.c, comms_grants.c, comms_view.c, comms_command.c)
 #ifndef COMMS_H
 #define COMMS_H
 #include "../command_line/callback_cfg.h"
@@ -36,46 +38,55 @@ typedef struct CliCommsListenerCfg CliCommsListenerCfg;
 #define CLI_COMMS_KEY 65u
 #define CLI_COMMS_GRANTS 16u
 
-// A message received on `channel`, from the part named `from`, `size` bytes of its body: 1 where it was received, 0
-// where the listener is gone, which lets it go, and -1 where the listener's queue had no capacity for it, which is not
-// counted received
+// A message received on `channel`, from the part named `from`, `size` bytes of its body. Returns 1 where the listener
+// received it, or 0 where the listener no longer exists, which lets it go. Returns -1 where the listener's queue had no
+// capacity for it, and then the layer does not count it received
 typedef int (*CliCommsRecvFn)(const CliCommsRecvCfg *args);
 
-// whether the grant `grant` names the channel `channel`
+// whether the grant `grant` names the channel `channel` (comms_grants.c)
 int cli_comms_grants(const CliCommsGrantCfg *args);
-// whether the grant `inner` names only channels the grant `outer` names (comms.c)
+// whether the grant `inner` names only channels that the grant `outer` names (comms_grants.c)
 int cli_comms_within(const CliCommsInnerCfg *args);
 
-// a part named `name` registered, granted the channels `listen`, `listens` of them, and `send_grant`, `send_grants` of
-// them, by the container, its key into `key`, sized for CLI_COMMS_KEY: given to the process `process` where
-// `has_process`, else one of the container's own, whose key the interface never takes; the same, its key taken by the
-// interface from any process that owns it, as the key is stored where only the reader can read it; and a part the part
-// of `parent` starts, granted channels of the parent's own alone. Each 1, or 0 with why given
+// a part named `name`, registered by the container and granted the channels `listen`, `listens` of them, and
+// `send_grant`, `send_grants` of them. Its key goes into `key`, sized for CLI_COMMS_KEY. The container gives it to the
+// process `process` where `has_process`. Else it is one of the container's own, whose key the interface never takes. 1,
+// or 0 with why given (comms.c)
 int cli_comms_register(const CliCommsNameCfg *args);
+// the same, but the interface takes its key from any process that owns it. The code stores that key where only the
+// reader can read it. 1, or 0 with why given (comms.c)
 int cli_comms_register_persistent(const CliCommsNameCfg *args);
+// a part that the part of `parent` starts, granted channels of the parent's own alone. 1, or 0 with why given (comms.c)
 int cli_comms_register_under(const CliCommsNameCfg *args);
 
-// whether the interface takes the key of `key`'s part from any process that owns it; the part of `key` given the
-// process `process`, once it has started; the part of `key` taken away, with every channel it listened on; the process
-// it was registered for into `process`, and its name into `name`, sized for CLI_NAME_MAX_LEN: each 1, or 0 where the
-// key is no part's or it was given none
+// whether the interface takes the key of `key`'s part from any process that owns it (comms.c)
 int cli_comms_is_persistent(const CliCommsProcessCfg *args);
+// the part of `key`, given the process `process` once it started (comms.c)
 void cli_comms_bind(const CliCommsProcessCfg *args);
+// the part of `key` taken away, with every channel that it listened on (comms.c)
 void cli_comms_leave(const CliCommsProcessCfg *args);
+// the process that the code registered the part of `key` for, into `process`. Returns 1, or 0 where the key is no
+// part's or it has no process (comms.c)
 int cli_comms_process_get(const CliCommsKeyProcessCfg *args);
+// the name of the part of `key`, into `name`, sized for CLI_NAME_MAX_LEN. Returns 1, or 0 where the key is no part's
+// (comms.c)
 int cli_comms_name_get(const CliCommsKeyCfg *args);
 
-// `key`'s part listening on `channel`, a channel or a grant its key must name, each message sent there from now on
-// passed to `recv`: where `queued`, in the sender's call while the container owns its lock, so that it must neither
-// wait nor send, as a queue a reader drains is filled; else once the container has let go of its lock, in the
-// sender's thread, which preserves the order of what one thread sends. The listener's number into `listener`: 1, or 0
-// with why given; and the listener let go
+// the part of `key`, made a listener on `channel`, a channel or a grant that its key must name. The code passes each
+// message sent there from now on to `recv`. Where `queued`, the call comes during the sender's walk over the listeners.
+// Then `recv` must neither wait nor send, as when it fills a queue that a reader drains. Else the call comes after the
+// walk, in the sender's thread, which keeps the order of what one thread sends. The listener's number goes into
+// `listener`.
+//
+// 1, or 0 with why given (comms.c)
 int cli_comms_listen(const CliCommsChannelCfg *args);
+// the listener let go (comms.c)
 void cli_comms_unlisten(const CliCommsListenerCfg *args);
 
-// `size` bytes of `body` sent on `channel` as the part of `key`, how many listeners received it into `delivered`: 1, or
-// 0 with why given; and `bytes` of a body on `channel` counted as gone through the transfer layer
+// the `size` bytes of `body` sent on `channel` as the part of `key`. How many listeners received it goes into
+// `delivered`. 1, or 0 with why given (comms.c)
 int cli_comms_send(const CliCommsChannelErrMsgCfg *args);
+// the `bytes` of a body on `channel`, counted as bytes that went through the transfer layer (comms.c)
 void cli_comms_transfer(const CliCommsChannelBytesCfg *args);
 
 struct CliCommsNameCfg
@@ -149,23 +160,29 @@ struct CliCommsInnerCfg
     const char *outer;
 };
 
-// The Comms pane as the window reads it (comms_view.c): one of four views, Channels, Requests, Network and Report,
-// the Channels view current until another is chosen. The Channels view lists a group row Parts with its count, a row
-// each part registered by name, a group row Channels with its count, a row each channel that carried or refused a
-// message by name, and under a channel opened a row each of its last messages, the oldest first. A part's row carries
-// its name, its counts sent and refused as its status, its process and its grants as its detail, and whether it had
-// a message refused; a channel's carries its name, its messages and refusals as its status, its bytes, those through
-// the transfer layer and the parts that listen as its detail, whether it refused one, whether it is open and whether
-// it is the channel last opened or closed; a message's carries its sender as its name and its body as its status.
-// Every text is a pointer into the pane's one text cell and a length. The rows are listed again only where the comms
-// layer's stamp moved since they were last listed, or where they are read with `force`
+// The Comms pane as the window reads it (comms_view.c): one of four views, Channels, Requests, Network and Report. The
+// Channels view is current until the reader chooses another. The Channels view lists a group row Parts with its count,
+// and a row for each part registered, by name. Then a group row Channels with its count, and a row for each channel
+// that carried or refused a message, by name. Under a channel opened, it lists a row for each of its last messages, the
+// oldest first. A row carries these:
+//
+// - a part's row: its name, its counts sent and refused as its status, and its process and its grants as its detail.
+//   Also whether the layer refused one of its messages
+// - a channel's row: its name, and its messages and refusals as its status. Its detail is its bytes, those through the
+//   transfer layer and the parts that listen. Also whether it refused one, whether it is open, and whether it is the
+//   channel last opened or closed
+// - a message's row: its sender as its name, and its body as its status
+//
+// Every text is a pointer into the pane's one text cell and a length. The code lists the rows again only where the
+// comms layer's stamp moved since the last listing, or where the caller reads them with `force`
 #define CLI_COMMS_VIEW_CHANNELS 0u
 #define CLI_COMMS_VIEW_REQUESTS 1u
 #define CLI_COMMS_VIEW_NETWORK 2u
 #define CLI_COMMS_VIEW_REPORT 3u
 #define CLI_COMMS_VIEWS 4u
-// the head's actions: the view `at` chosen, CLI_COMMS_CHOOSE and on; the layer listed again; and an action of the view
-// displayed, CLI_COMMS_FORWARD and on; and the milliseconds between two listings while the Channels view is in sight
+// the head's actions: the view `at` chosen, CLI_COMMS_CHOOSE and on, and the layer listed again. Also an action of the
+// view displayed, CLI_COMMS_FORWARD and on. Also the milliseconds between two listings while the Channels view is in
+// sight
 #define CLI_COMMS_CHOOSE 1u
 #define CLI_COMMS_READ 5u
 #define CLI_COMMS_FORWARD 64u
@@ -177,8 +194,8 @@ struct CliCommsInnerCfg
 #define CLI_COMMS_ROW_MESSAGE 3u
 // the max bytes of a row's text with its end
 #define CLI_COMMS_ROW_TEXT 4096u
-// A row: its type; its name, status and detail with their bytes, each copied into the row's own bytes; whether it was
-// refused, whether a channel's is open and whether it is the current one
+// A row: its type, and its name, status and detail with their bytes, each copied into the row's own bytes. Also whether
+// the layer refused it, whether a channel's row is open, and whether it is the current one
 typedef struct
 {
     unsigned int type;
@@ -196,24 +213,29 @@ typedef struct
     char detail_copied[CLI_COMMS_ROW_TEXT];
 } CliCommsRow;
 
-// the pane begun, `woken` waking the view's thread as the Requests view's answer comes in; and while the pane is
-// `displayed`, the Channels view listed again where the layer's stamp moved or where `force`, and the view displayed
-// stepped on at `now_ms`: 1 where either changed what the pane draws
+// the pane begun, with `woken` to wake the view's thread when the Requests view's answer comes in (comms_view.c)
 void cli_comms_pane_begin(const CliCommsPaneCfg *args);
+// while the pane is `displayed`, the Channels view listed again where the layer's stamp moved or where `force`. Also
+// the view displayed, stepped on at `now_ms`. Returns 1 where either changed what the pane draws (comms_view.c)
 int cli_comms_pane_step(const CliCommsPaneCfg *args);
-// the millisecond the Channels view next looks at the layer while `displayed`, 0 for none
+// the millisecond that the Channels view next looks at the layer while `displayed`, 0 for none (comms_view.c)
 unsigned long long cli_comms_pane_deadline_ms(const CliCommsPaneCfg *args);
-// how many rows the Channels view has; the row `at` into `row`: 1, or 0 past the last; the channel of the row `at`
-// opened under it, or closed where it is open; and the row of the channel last opened or closed, -1 for none
+// how many rows the Channels view has (comms_view.c)
 unsigned int cli_comms_pane_rows(const CliCommsPaneCfg *args);
+// the row `at` into `row`: 1, or 0 past the last (comms_view.c)
 int cli_comms_pane_row(const CliCommsPaneCfg *args);
+// the channel of the row `at`, opened under it, or closed where it is open (comms_view.c)
 void cli_comms_pane_toggle(const CliCommsPaneCfg *args);
+// the row of the channel last opened or closed, -1 for none (comms_view.c)
 int cli_comms_pane_current(const CliCommsPaneCfg *args);
-// the view displayed; the view `view` chosen; the count of parts and channels as a sentence; and the text of the head's
-// action `at`, a view's choice or the layer's read again, each with its bytes into `length_out`
+// the view displayed (comms_view.c)
 unsigned int cli_comms_pane_view(const CliCommsPaneCfg *args);
+// the view `view` chosen (comms_view.c)
 void cli_comms_pane_choose(const CliCommsPaneCfg *args);
+// the count of parts and channels as a sentence, with its bytes into `length_out` (comms_view.c)
 const char *cli_comms_pane_summary(const CliCommsPaneCfg *args);
+// the text of the head's action `at`, a view's choice or the layer's read again, with its bytes into `length_out`
+// (comms_view.c)
 const char *cli_comms_pane_label(const CliCommsPaneCfg *args);
 struct CliCommsPaneCfg
 {
@@ -228,16 +250,19 @@ struct CliCommsPaneCfg
     unsigned long long *length_out;
 };
 
-// The Comms commands of the catalog run (comms_command.c): send-request, copy-as-curl and private-environment on the
-// request the displayed view's cursor is in, network, network-off, report, remote-rejoin and remote-copy-address. A
-// command that shows a view of the pane chooses it and answers 1 in `displayed_out`; one whose text goes to the
-// system's clipboard writes it into `clipboard`; one that opens a file writes its path in the tree into `open_out`. The
-// run answers 1 where `name` is one of them, else 0 and nothing written
+// The Comms commands of the catalog run (comms_command.c). They are send-request, copy-as-curl and private-environment
+// on the request that the displayed view's cursor is in. Also network, network-off, report, remote-rejoin and
+// remote-copy-address. A command that shows a view of the pane chooses it and answers 1 in `displayed_out`. One whose
+// text goes to the system's clipboard writes it into `clipboard`. One that opens a file writes its path in the tree
+// into `open_out`.
+//
+// The run answers 1 where `name` is one of them. Else it answers 0 and writes nothing
 int cli_comms_command_run(const CliCommsCommandCfg *args);
 
 // the layer's cells let go at the end: every part's grants, every channel's stored messages, the stored rings and the
-// tables; and the pane's own cell (comms_view.c)
+// tables (comms.c)
 void cli_comms_end(void);
+// the pane's own cell, let go at the end (comms_view.c)
 void cli_comms_pane_end(void);
 struct CliCommsCommandCfg
 {
