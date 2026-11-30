@@ -79,8 +79,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/pages/test_pages/test_pages.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_ending_in_a_newline_has_an_empty_line_last");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_find_reaches_the_first_line_of_a_block_of_characters_of_one_byte_each");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_long_lines_has_its_lines_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wrapping_view_at_remainder_is_positioned_the_lines_its_rows_need");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wrapping_view_whose_lines_are_held_is_positioned_the_step_below_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wrapping_view_that_moved_is_positioned_the_lines_it_will_reach_a_few_each_side");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_step_into_long_lines_is_as_many_as_its_bytes_reach");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_view_at_remainder_among_long_lines_is_positioned_its_rows_as_far_as_its_bytes_reach");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_view_whose_long_lines_are_complete_is_positioned_the_rows_after_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_view_moving_far_through_short_lines_is_positioned_no_more_than_a_step_each_side");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_wide_lines_opens_and_is_indexed_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_find_reaches_the_line_end_a_block_wider_than_a_read_state");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_writes_every_byte_of_every_wide_line");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/pages/test_pages/test_pages.c");
   run_test(test_a_file_ending_in_a_newline_has_an_empty_line_last, "test_a_file_ending_in_a_newline_has_an_empty_line_last", 299);
   run_test(test_find_reaches_the_first_line_of_a_block_of_characters_of_one_byte_each, "test_find_reaches_the_first_line_of_a_block_of_characters_of_one_byte_each", 307);

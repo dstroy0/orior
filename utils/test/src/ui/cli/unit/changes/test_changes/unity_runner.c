@@ -79,8 +79,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/changes/test_changes/test_changes.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_put_in_is_one_change_marked_added");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_taken_out_marks_the_line_above_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_changed_is_one_change_marked_changed_with_its_two_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_gutter_marks_a_change_from_its_first_line_and_a_removal_on_the_line_above");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_marks_of_a_run_of_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_stepping_wraps_in_both_directions");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_revert_of_a_line_put_in_leaves_the_last_commits_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_revert_of_a_line_taken_out_leaves_the_last_commits_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_revert_of_a_line_changed_leaves_the_last_commits_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_revert_of_lines_at_the_end_leaves_the_last_commits_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_changes_read_again_are_until_the_text_moves");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_head_reads_no_change");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/changes/test_changes/test_changes.c");
   run_test(test_a_line_put_in_is_one_change_marked_added, "test_a_line_put_in_is_one_change_marked_added", 109);
   run_test(test_a_line_taken_out_marks_the_line_above_it, "test_a_line_taken_out_marks_the_line_above_it", 118);

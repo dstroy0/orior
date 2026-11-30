@@ -82,8 +82,52 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/compile_db/test_compile_db/test_compile_db.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_look_stores_only_the_files_it_read_and_a_second_look_stores_no_more");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cmake_reply_releases_each_source_the_debug_configurations_command");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_clangd_is_input_the_written_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_database_that_names_cl_is_msvcs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cl_is_not_queried_for_its_headers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_a_look_reads_are_in_the_temporary_tier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_database_a_trees_clangd_names_is_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_trees_own_database_is_read_for_its_compiler");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_clangd_may_query_a_trees_own_compiler");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_is_written_over_a_trees_own_database");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compiler_named_cl_is_msvcs_and_another_is_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_defines_come_from_its_entry_and_its_folders");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_includes_are_its_entrys_and_the_trees_are_every_entrys_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_lines_quoted_words_stay_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_visual_studios_environment_is_read_once_and_names_its_include_folders");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/compile_db/test_compile_db/test_compile_db.c");
   run_test(test_a_look_stores_only_the_files_it_read_and_a_second_look_stores_no_more, "test_a_look_stores_only_the_files_it_read_and_a_second_look_stores_no_more", 225);
   run_test(test_a_cmake_reply_releases_each_source_the_debug_configurations_command, "test_a_cmake_reply_releases_each_source_the_debug_configurations_command", 233);

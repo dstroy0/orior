@@ -85,8 +85,62 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/commands/test_commands/test_commands.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_two_menus_share_a_word");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_menu_lists_a_command_twice");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_command_is_one_word");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_command_of_a_job_menu_is_a_job_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_item_that_is_on_or_off_reads_the_name_of_its_state_and_every_other_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_menu_opened_anew_takes_a_new_serial_and_retains_it_while_it_is_open");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_arguments_outside_brackets_are_required");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_arguments_inside_brackets_are_optional");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_choice_counts_as_one_argument");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_required_argument_after_an_optional_group_is_required");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_preferences_list_the_terminals_folder_and_lines_as_settings");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_menu_is_found_by_its_word_and_names_its_title_word_and_split");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_menus_items_are_counted_and_read_into_a_cell_sized_for_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_menus_command_a_chains_item_and_a_setting_node_are_found_by_their_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_title_opened_marks_its_first_row_and_a_row_pressed_is_chosen_with_every_menu_closed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_row_with_items_opens_them_beside_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_keys_are_named_with_modifiers_in_any_order_and_an_item_is_found_by_its_keys");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parts_own_rows_take_a_popup_and_a_row_relabeled");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/commands/test_commands/test_commands.c");
   run_test(test_no_two_menus_share_a_word, "test_no_two_menus_share_a_word", 33);
   run_test(test_no_menu_lists_a_command_twice, "test_no_menu_lists_a_command_twice", 47);

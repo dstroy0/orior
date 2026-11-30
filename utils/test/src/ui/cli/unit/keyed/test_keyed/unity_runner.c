@@ -73,8 +73,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/keyed/test_keyed/test_keyed.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_store_lists_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_keys_and_side_values_count_with_their_terminators_and_values_do_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_replacing_an_entry_counts_the_new_side_value");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_removed_entry_no_longer_counts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_clearing_lists_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_is_found_by_its_hash_and_the_entry_at_a_place_is_taken_out");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/keyed/test_keyed/test_keyed.c");
   run_test(test_an_empty_store_lists_nothing, "test_an_empty_store_lists_nothing", 52);
   run_test(test_keys_and_side_values_count_with_their_terminators_and_values_do_not, "test_keys_and_side_values_count_with_their_terminators_and_values_do_not", 57);

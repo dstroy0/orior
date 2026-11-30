@@ -88,8 +88,62 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/scripts/test_scripts/test_scripts.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_ask_starts_the_host_and_answers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_kept_state_comes_back_after_a_stop");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_of_a_file_that_reads_does_not_list_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_that_the_reader_refused_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_that_the_reader_allowed_reads_the_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_that_starts_lists_runs_with_each_byte_through_orior");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_that_starts_does_not_list_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_of_the_tree_are_those_that_reads_names_from_its_top");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_of_the_tree_that_the_reader_refused_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_whole_path_in_the_tree_gives_its_path_from_the_top");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_outside_the_tree_gives_null");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_secret_that_the_plugin_keeps_reads_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_secret_that_the_plugin_forgets_reads_null");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_secret_of_a_key_that_secrets_does_not_list_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_write_that_the_reader_allowed_writes_the_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unknown_command_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_quiet_stops_the_host");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/scripts/test_scripts/test_scripts.c");
   run_test(test_an_ask_starts_the_host_and_answers, "test_an_ask_starts_the_host_and_answers", 163);
   run_test(test_the_kept_state_comes_back_after_a_stop, "test_the_kept_state_comes_back_after_a_stop", 170);

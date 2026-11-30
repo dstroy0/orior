@@ -3,6 +3,7 @@
 // toolchains_path.c: the tree whose own tools come first, and its environment. Also the PATH's folders as impero reads
 // them, the PATH that every step runs with, and a folder added to the reader's own PATH
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
@@ -26,6 +27,10 @@ static int s_shell_read;
 static int s_shell_asked;
 static int s_shell_ended;
 static CliThread s_shell_thread;
+
+// The jobs that read and write the login shell's PATH and the steps of its read. The shell's thread and its callers
+// share them, and so only a job of this ring reads or writes them
+static CliJobRing s_shell_jobs = CLI_JOB_RING_INIT(s_shell_jobs);
 
 void cli_toolchains_set_tree(const CliToolchainsRootCfg *args)
 {
@@ -121,26 +126,60 @@ int cli_toolchains_path_of_shell(const CliToolchainsShellCtx *args)
     return read != 0ULL;
 }
 
+// what the shell's thread read: the PATH's text, and 1 where the shell reported one
+typedef struct
+{
+    const char *text;
+    int read;
+} ToolchainsShellKept;
+
+// the job that keeps what the shell's thread read, and ends the read
+static void cli_shell_kept(void *context)
+{
+    // Explicit cast reads the context as the record that the shell's thread pushed with the job
+    const ToolchainsShellKept *const kept = (const ToolchainsShellKept *)context;
+    if (kept->read)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = s_shell_path,
+                                .src = kept->text,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = kept->text, .cap = CLI_POOL_BYTES}) + 1u});
+        s_shell_read = 1;
+    }
+    s_shell_ended = 1;
+}
+
+// The shell's thread. No caller waits for it, and so it holds a pass of the pool while it holds its cell. Where the
+// pool closed first, the process ends, and the thread takes no cell and ends no read
 static void cli_shell_read_state(void *context)
 {
     const char *const shell = (const char *)context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
     char *const text = g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_toolchains_owner);
     const int read = (text != NULL) && EMBED_CALL(cli_toolchains_shell_internal.path_of_shell, CliToolchainsShellCtx,
                                                   .shell = shell, .path = text, .size = CLI_PATH_TEXT);
-    if (read)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = s_shell_path,
-                                .src = text,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}) + 1u});
-        s_shell_read = 1;
-    }
+    ToolchainsShellKept kept = {text, read};
+    cli_job_ring_run(&s_shell_jobs, cli_shell_kept, &kept);
     g_platform_guard->persistent_buf_release(text, g_cli_toolchains_owner);
-    s_shell_ended = 1;
+    platform_pool_pass_left(&pass);
+}
+
+// the job that answers whether the read ended, or was never asked for, into the int at `context`
+static void cli_shell_ended_read(void *context)
+{
+    // Explicit cast reads the context as the answer of the caller that pushed the job
+    int *const ended = (int *)context;
+    *ended = !s_shell_asked || s_shell_ended;
 }
 
 int cli_toolchains_shell_path_read(void)
 {
-    return !s_shell_asked || s_shell_ended;
+    int ended = 0;
+    cli_job_ring_run(&s_shell_jobs, cli_shell_ended_read, &ended);
+    return ended;
 }
 
 typedef struct
@@ -157,14 +196,20 @@ typedef struct
     unsigned long long *bytes;
     unsigned long long needed;
 } ToolchainsPathCtx;
-// the login shell's PATH into `path`. 1 once the code read it. The read begins the first time that a caller requests it
-EMBED_INLINE int cli_shell_path(const ToolchainsPathCtx *args)
+// a request of the login shell's PATH, and its answer
+typedef struct
 {
-    // a login shell sets the PATH only where the reader's shell profiles hold it
-    if (!g_cli_system_facts.path_in_profiles)
-    {
-        return 0;
-    }
+    const ToolchainsPathCtx *args;
+    int read;
+} ToolchainsShellAsk;
+
+// The job that copies the login shell's PATH into the request's `path` once the shell's thread read it. The first
+// request starts that thread
+static void cli_shell_asked(void *context)
+{
+    // Explicit cast reads the context as the request of the caller that pushed the job
+    ToolchainsShellAsk *const ask = (ToolchainsShellAsk *)context;
+    const ToolchainsPathCtx *const args = ask->args;
     static char s_shell[CLI_PATH_MAX_LEN];
     const int query = !s_shell_queried;
     s_shell_queried = 1;
@@ -184,7 +229,20 @@ EMBED_INLINE int cli_shell_path(const ToolchainsPathCtx *args)
         s_shell_asked = 1;
         EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_shell_thread);
     }
-    return read;
+    ask->read = read;
+}
+
+// the login shell's PATH into `path`. 1 once the code read it. The read begins the first time that a caller requests it
+EMBED_INLINE int cli_shell_path(const ToolchainsPathCtx *args)
+{
+    // a login shell sets the PATH only where the reader's shell profiles hold it
+    if (!g_cli_system_facts.path_in_profiles)
+    {
+        return 0;
+    }
+    ToolchainsShellAsk ask = {args, 0};
+    cli_job_ring_run(&s_shell_jobs, cli_shell_asked, &ask);
+    return ask.read;
 }
 
 // each folder of a PATH's text put after the folders, each once by its key: the count after

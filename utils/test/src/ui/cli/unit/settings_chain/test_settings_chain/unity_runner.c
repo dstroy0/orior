@@ -71,8 +71,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/settings_chain/test_settings_chain/test_settings_chain.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chain_follows_each_file_taken_the_one_taken_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_taken_twice_is_read_once_and_a_problem");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_taken_that_is_not_there_is_a_problem");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_is_no_object_and_a_takes_that_is_no_path_are_problems");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_with_no_settings_has_an_empty_chain_and_no_problem");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_settings_files_own_keys_are_no_settings");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/settings_chain/test_settings_chain/test_settings_chain.c");
   run_test(test_a_chain_follows_each_file_taken_the_one_taken_first, "test_a_chain_follows_each_file_taken_the_one_taken_first", 36);
   run_test(test_a_file_taken_twice_is_read_once_and_a_problem, "test_a_file_taken_twice_is_read_once_and_a_problem", 49);

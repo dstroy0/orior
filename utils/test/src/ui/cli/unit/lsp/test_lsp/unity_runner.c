@@ -85,8 +85,54 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/lsp/test_lsp/test_lsp.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_is_written_as_a_file_uri_its_characters_escaped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_uri_names_the_path_it_was_written_from");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_servers_end_is_known");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_what_an_ended_server_had_open_is_recorded");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_last_thing_an_ended_server_wrote_is_recorded");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_open_stores_its_uri_in_a_cell_released_as_the_server_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answers_cell_stays_allocated_until_the_caller_releases_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_the_server_refuses_returns_nothing_and_records_its_reason");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_is_read_by_its_length_and_the_next_after_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_past_its_bound_is_refused_with_its_size_before_a_byte_of_it_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_head_with_no_length_or_a_body_that_is_not_json_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_server_writes_a_folder_that_its_box_lists_beside_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_read_into_a_cell_counts_to_the_owner_named_and_no_other");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/lsp/test_lsp/test_lsp.c");
   run_test(test_a_path_is_written_as_a_file_uri_its_characters_escaped, "test_a_path_is_written_as_a_file_uri_its_characters_escaped", 245);
   run_test(test_a_uri_names_the_path_it_was_written_from, "test_a_uri_names_the_path_it_was_written_from", 258);

@@ -70,8 +70,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/servers_check/test_servers_check/test_servers_check.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_file_is_listing_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_another_tree_lists_no_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_checks_memory_is_sized_to_its_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_stopping_the_check_releases_its_memory");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/servers_check/test_servers_check/test_servers_check.c");
   run_test(test_every_file_is_listing_in_order, "test_every_file_is_listing_in_order", 68);
   run_test(test_another_tree_lists_no_files, "test_another_tree_lists_no_files", 85);

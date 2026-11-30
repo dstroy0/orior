@@ -77,8 +77,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/requests_pane/test_requests_pane/test_requests_pane.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_with_no_answer_positions_the_row_that_reads_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_line_reads_its_requests_answers_the_last_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_same_request_is_not_read_again_unless_forced");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_group_opened_positions_its_headers_and_closes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_displayed_positions_its_json_body_positioned_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_answers_checked_light_compare_and_position_the_comparison");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_environments_are_the_heads_choices_the_one_chosen_lit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_curl_line_of_the_request");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_view_displayed_leaves_nothing_to_copy");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/requests_pane/test_requests_pane/test_requests_pane.c");
   run_test(test_a_request_with_no_answer_positions_the_row_that_reads_so, "test_a_request_with_no_answer_positions_the_row_that_reads_so", 120);
   run_test(test_the_line_reads_its_requests_answers_the_last_first, "test_the_line_reads_its_requests_answers_the_last_first", 132);

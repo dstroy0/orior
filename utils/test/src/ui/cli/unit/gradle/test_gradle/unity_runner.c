@@ -85,8 +85,60 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/gradle/test_gradle/test_gradle.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_alias_the_catalog_does_not_define_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_configuration_gradle_removed_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_configuration_no_plugin_makes_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dependency_of_one_part_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_snapshot_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_else_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_nearest_configuration_is_offered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_nearest_alias_replaces_the_wrong_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_block_left_open_is_the_only_finding");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_catalogs_aliases_complete_after_a_dot");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_catalogs_versions_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_catalogs_plugins_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_blocks_configurations_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_blocks_own_calls_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_scripts_blocks_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_completes_in_a_string");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_scripts_memory_is_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_catalogs_memory_is_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_findings_memory_is_released_once_written");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/gradle/test_gradle/test_gradle.c");
   run_test(test_an_alias_the_catalog_does_not_define_is_found, "test_an_alias_the_catalog_does_not_define_is_found", 66);
   run_test(test_a_configuration_gradle_removed_is_found, "test_a_configuration_gradle_removed_is_found", 71);

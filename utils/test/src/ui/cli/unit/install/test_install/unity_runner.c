@@ -72,8 +72,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/install/test_install/test_install.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_words_fill_the_options");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_checks_host_without_a_host_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_not_taken_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_default_folder_is_under_the_readers_programs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_base_gives_no_default_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_another_folder_answers_to_collides");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_own_and_install_folders_do_not_collide");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/install/test_install/test_install.c");
   run_test(test_the_words_fill_the_options, "test_the_words_fill_the_options", 22);
   run_test(test_the_checks_host_without_a_host_is_refused, "test_the_checks_host_without_a_host_is_refused", 38);

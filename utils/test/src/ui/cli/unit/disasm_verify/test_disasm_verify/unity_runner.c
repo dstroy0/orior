@@ -92,8 +92,74 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/disasm_verify/test_disasm_verify/test_disasm_verify.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_ir_defines_two_functions_and_skips_its_declaration");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_irs_functions_are_counted_with_no_names_to_write");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_defined_function_has_its_own_name_as_its_symbol");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_promoted_locals_symbol_has_the_link_time_suffix");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_function_the_program_lacks_has_no_symbol");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_objdump_reads_six_instructions_and_two_of_fill");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_instruction_stores_its_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_first_instruction_is_at_the_functions_address");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lock_prefix_is_skipped_for_its_instruction");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_ghidra_reads_six_instructions_and_one_raw_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_raw_run_has_no_mnemonic_and_its_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_ghidra_row_stores_the_length_it_states");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_two_read_states_of_a_function_are_the_same");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_return_end_the_shorter_read_states_end_differs_there");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_promoted_local_is_read_by_its_symbol");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_different_mnemonic_differs_at_its_index");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_state_that_ends_first_differs_at_its_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_fill_after_a_jump_reads_five_instructions_from_objdump");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_fill_after_a_jump_reads_five_units_from_ghidra");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_read_states_are_the_same_across_a_cut_in_the_fill");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_differing_raw_byte_is_reported_at_both_readers_units");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_instruction_of_another_length_differs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_instructions_ghidra_lacks_end_its_raw_runs_differ");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_raw_run_end_objdumps_read_state_is_skipped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_loop_over_a_module_finds_every_function_the_same");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_is_made_of_its_parts_put_after_each_other");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/disasm_verify/test_disasm_verify/test_disasm_verify.c");
   run_test(test_the_ir_defines_two_functions_and_skips_its_declaration, "test_the_ir_defines_two_functions_and_skips_its_declaration", 99);
   run_test(test_the_irs_functions_are_counted_with_no_names_to_write, "test_the_irs_functions_are_counted_with_no_names_to_write", 108);

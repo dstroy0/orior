@@ -77,8 +77,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/reach/test_reach/test_reach.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_on_the_tree_answers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_window_answers_on_another_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_only_window_answers_with_no_tree_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_is_stored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_whose_ipc_is_closed_does_not_answer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_whose_ipc_is_closed_is_forgotten");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_the_stored_file_is_readable_only_by_its_owner");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_the_stored_folder_is_readable_only_by_its_owner");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/reach/test_reach/test_reach.c");
   run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 127);
   run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 135);

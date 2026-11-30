@@ -82,8 +82,50 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/remote/test_remote/test_remote.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pieces");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_zstd_keeps_bytes_with_no_pattern_raw_within_its_bound");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_reference_zstd_reads_each_frame_back_as_the_bytes_that_went_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_link_joins_and_its_bodies_come_in_order_on_their_channels");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_link_whose_transport_ends_goes_on_over_a_new_one_with_each_body_once_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_payload_comes_whole_in_pieces_and_a_second_send_goes_as_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_far_end_with_no_session_of_the_token_begins_a_new_one_and_the_near_end_hears_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_link_held_past_its_grace_is_lost_and_refuses_a_send");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_host_takes_each_connection_to_the_session_that_its_hello_names_and_echoes_each_body_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_far_tree_crosses_the_link_and_the_near_end_lists_each_folder_from_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_remote_mode_refuses_each_start_of_a_program_with_its_reason");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/remote/test_remote/test_remote.c");
   run_test(test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pieces, "test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pieces", 265);
   run_test(test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back, "test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back", 319);

@@ -70,8 +70,32 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_without_a_sequence_is_its_text_with_no_span");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_color_and_its_reset_are_one_span_without_the_escape_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_bold_a_bright_color_and_a_change_of_color_are_a_span_each");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wide_or_direct_color_is_plain");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_is_cut_at_the_plain_bytes_passed_in");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.c");
   run_test(test_a_line_without_a_sequence_is_its_text_with_no_span, "test_a_line_without_a_sequence_is_its_text_with_no_span", 42);
   run_test(test_a_color_and_its_reset_are_one_span_without_the_escape_bytes, "test_a_color_and_its_reset_are_one_span_without_the_escape_bytes", 49);

@@ -97,8 +97,86 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/query_learn/test_query_learn/test_query_learn.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_are_transferred_with_forward_slashes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parts_files_are_adjacent_the_bridge");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_transports_words_with_the_lessons");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_transports_words_without_the_lessons");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pass_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pass_with_its_base_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_costs_pass_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_seeded_discover_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rounds_through_the_airlock_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_dry_with_no_count_is_one_round");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_dry_reads_its_count_of_rounds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_clock_with_no_span_uses_its_default");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_clock_reads_a_input_span");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_positions_questions_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_enumerate_with_no_position_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_seed_with_no_listing_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rounds_that_are_not_a_number_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unknown_step_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_words_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_sticks_text_is_found_by_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_the_sticks_path_has_its_drive");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_the_sticks_path_starts_at_the_root");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_same_text_is_not_compiled_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_changed_text_is_compiled_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_container_is_compiled");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_with_no_words_reads_the_vendors_read_state");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_reads_vendor");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_reads_engine");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_reads_read_with_its_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_refuses_engine_with_more_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_refuses_an_unknown_word");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/query_learn/test_query_learn/test_query_learn.c");
   run_test(test_the_files_are_transferred_with_forward_slashes, "test_the_files_are_transferred_with_forward_slashes", 104);
   run_test(test_the_parts_files_are_adjacent_the_bridge, "test_the_parts_files_are_adjacent_the_bridge", 114);

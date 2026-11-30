@@ -73,8 +73,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/recent/test_recent/test_recent.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_push_puts_the_newest_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_repeat_moves_to_the_front_and_is_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_list_stops_at_its_max");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_and_the_commands_are_apart");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_entry_or_one_with_a_line_end_changes_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_asked_for_fewer_answers_its_newest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_list_is_in_orior_folder_a_line_an_entry");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/recent/test_recent/test_recent.c");
   run_test(test_a_push_puts_the_newest_first, "test_a_push_puts_the_newest_first", 45);
   run_test(test_a_repeat_moves_to_the_front_and_is_once, "test_a_repeat_moves_to_the_front_and_is_once", 56);

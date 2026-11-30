@@ -79,8 +79,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/scons/test_scons/test_scons.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_named_script_that_is_missing_is_a_finding");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_imported_name_nothing_exports_is_a_finding");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_finding_is_positioned_on_the_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_imported_name_is_defined_for_the_script");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_sconss_own_name_is_defined_for_the_script");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_sconss_names_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_environments_methods_complete_after_a_dot");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_construction_variables_complete_in_brackets");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_construction_variables_complete_as_keywords");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_construction_variables_do_not_complete_in_a_nested_call");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_completes_in_a_string");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_scons_checks_report_their_peak_memory");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/scons/test_scons/test_scons.c");
   run_test(test_each_named_script_that_is_missing_is_a_finding, "test_each_named_script_that_is_missing_is_a_finding", 84);
   run_test(test_an_imported_name_nothing_exports_is_a_finding, "test_an_imported_name_nothing_exports_is_a_finding", 92);

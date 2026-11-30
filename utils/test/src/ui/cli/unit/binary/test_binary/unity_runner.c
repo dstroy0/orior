@@ -79,8 +79,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/binary/test_binary/test_binary.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_windows_program_releases_its_machine_imports_and_delayed_imports");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_system_library_is_the_systems");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_library_in_oriors_folders_is_found_through_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_library_a_library_loads_found_nowhere_is_missing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_library_two_files_load_is_reported_once_by_the_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_delayed_import_found_nowhere_is_missing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_the_library_only_impero_finds_is_reported");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_linux_program_releases_the_libraries_it_needs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_linux_program_releases_its_run_paths");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_linux_program_releases_the_newest_glibc_it_requires");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_programs_libraries_are_read_each_once_with_the_builders_run_paths");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_linux_loaders_folders_end_with_the_systems_own");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/binary/test_binary/test_binary.c");
   run_test(test_a_windows_program_releases_its_machine_imports_and_delayed_imports, "test_a_windows_program_releases_its_machine_imports_and_delayed_imports", 173);
   run_test(test_windows_a_system_library_is_the_systems, "test_windows_a_system_library_is_the_systems", 186);

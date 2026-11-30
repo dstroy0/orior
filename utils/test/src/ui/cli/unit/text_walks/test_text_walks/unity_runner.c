@@ -95,8 +95,78 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/text_walks/test_text_walks/test_text_walks.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_byte_the_text_does_not_contain_scans_to_each_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_byte_is_found_at_its_first_and_last_position");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_byte_is_found_end_a_lanes_width");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_set_of_two_scans_to_the_first_and_end_the_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_whitespace_set_agrees");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_position_end_the_bound_stays_for_the_forward_scan");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_position_end_the_bound_stays_for_the_end_scan");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_stops_at_its_newline_and_cuts_before_its_carriage_return");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_with_no_carriage_return_cuts_where_it_stops");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_line_has_no_characters");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_last_line_with_no_newline_stops_at_the_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_utf16_units_are_counted_across_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_characters_are_counted_across_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_is_sorted_searched_trimmed_lowered_and_measured");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_byte_of_a_utf16_unit_is_found_across_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_is_copied");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_fallback_is_copied_where_the_text_is_null");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_characters_are_raised_to_upper_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_number_reads_its_digits_and_reports_where_they_stop");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pair_is_found_where_it_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pair_that_is_absent_reports_the_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scan_end_classes_stops_at_the_first_byte_of_neither");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_control_byte_is_found_by_its_class");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_folded_compare_agrees_across_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_measured_line_counts_what_is_written_and_stores_none_of_it");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/text_walks/test_text_walks/test_text_walks.c");
   run_test(test_a_byte_the_text_does_not_contain_scans_to_each_end, "test_a_byte_the_text_does_not_contain_scans_to_each_end", 81);
   run_test(test_one_byte_is_found_at_its_first_and_last_position, "test_one_byte_is_found_at_its_first_and_last_position", 86);

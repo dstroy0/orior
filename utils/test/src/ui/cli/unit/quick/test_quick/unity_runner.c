@@ -83,8 +83,50 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/quick/test_quick/test_quick.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_none_of_the_quick_opens_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_leading_greater_lists_the_commands_the_ones_run_last_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_after_the_greater_marks_the_characters_it_matched");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_leading_colon_answers_the_line_clamped_to_the_view");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_at_lists_the_views_declarations_with_type_and_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hash_lists_the_trees_declarations_with_path_and_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_with_line_and_column_opens_the_place_counted_from_0");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_search_everywhere_answers_each_type_under_its_heading");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_step_passes_over_a_heading_and_stops_at_the_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_keys_edit_the_typed_text_and_move_its_caret");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_keys_of_a_command_open_the_box_as_it_does");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_shift_twice_within_its_time_opens_search_everywhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_chosen_answers_its_word_and_runs_first_after");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_rows_asked_again_while_the_tree_is_read_retain_the_chosen_row");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/quick/test_quick/test_quick.c");
   run_test(test_a_command_none_of_the_quick_opens_nothing, "test_a_command_none_of_the_quick_opens_nothing", 117);
   run_test(test_a_leading_greater_lists_the_commands_the_ones_run_last_first, "test_a_leading_greater_lists_the_commands_the_ones_run_last_first", 123);

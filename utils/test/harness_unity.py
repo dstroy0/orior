@@ -100,10 +100,11 @@ def host_target():
     machine = os.uname().machine
     if sys.platform == "darwin":
         return machine + "-apple-darwin", "", ["-lpthread", "-lm"]
+    # a program of Linux is static with no C library, as ui/cli/build.sh links it: linux_runtime.c gives its entry
     ldd = subprocess.run(["ldd", "--version"], capture_output=True, text=True, check=False)
     if "musl" in (ldd.stdout + ldd.stderr).lower():
-        return machine + "-alpine-linux-musl", "", ["-static", "-lpthread", "-lm"]
-    return machine + "-unknown-linux-gnu", "", ["-lpthread", "-ldl", "-lm", "-lrt"]
+        return machine + "-alpine-linux-musl", "", ["-nostdlib", "-static"]
+    return machine + "-unknown-linux-gnu", "", ["-nostdlib", "-static"]
 
 
 def link_words(root):
@@ -125,9 +126,14 @@ def link_words(root):
 def compile_words(root):
     """The include roots and MMgr's configuration, matching what ui/cli/build.sh compiles the library with."""
     mmgr = os.path.join(root, "includes", "mmgr")
-    return ["-I", root, "-I", os.path.join(mmgr, "include"), "-I", os.path.join(mmgr, "src"), "-I", os.path.join(root, "includes", "embedded_types", "include"),
-            "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DMMGR_CARCER_OWNERS=1024u",
-            "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u"]
+    words = ["-I", root, "-I", os.path.join(mmgr, "include"), "-I", os.path.join(mmgr, "src"), "-I", os.path.join(root, "includes", "embedded_types", "include"),
+             "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DMMGR_CARCER_OWNERS=1024u",
+             "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u"]
+    # the atomics of AArch64 on Linux inline, as atomic_words_of in ui/cli/build.sh writes them: the outline helpers
+    # need the C library
+    if sys.platform.startswith("linux") and os.uname().machine == "aarch64":
+        words.append("-mno-outline-atomics")
+    return words
 
 
 def suite_dirs(root, names, suites=SUITES, extension=".c"):
@@ -255,8 +261,15 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
         return None, "  %s: the generator skips %s; rename each to test_<name>" % (name, ", ".join(missed))
     runner = os.path.join(suite_dir, GENERATED_RUNNER)
     command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root),
-               # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers
-               "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", source, runner,
+               # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers.
+               # Unity with no C library has no math of the system and reports through the platform's line. Its jump out of a
+               # failed or ignored test goes through the support code's own setjmp (cli_unity_jump.h), not <setjmp.h>
+               "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", "-DUNITY_EXCLUDE_SETJMP_H",
+               "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)",
+               "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)",
+               "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
+               "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame) == 0)",
+               "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame, 1)", source, runner,
                os.path.join(unity, "src", "unity.c"), os.path.join(root, SUPPORT), library, *libraries]
     key = suite_key(root, suite_dir, keys, command) if keys is not None else None
     program = os.path.join(run, name + (("-" + key) if key else "") + suffix)

@@ -90,8 +90,60 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/container/test_container/test_container.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_process_started_in_a_group_has_its_own_job_and_runs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_groups_end_ends_every_process_and_their_output");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_group_released_as_orior_ends_ends_every_process_in_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_a_tree_end_ends_a_detached_groups_processes_and_their_output");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_descendants_are_every_process_under_a_root");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_leaf_has_no_descendants");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_children_come_after_their_parents");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_is_under_each_process_above_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_is_under_no_other");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_listing_as_its_own_parent_ends_the_walk");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_loop_of_reused_ids_ends_the_walk");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_this_process_is_under_its_parent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_may_die_three_times_a_minute");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_deaths_long_end_are_not_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_head_starts_a_member_and_one_outside");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_member_ended_with_the_container");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_what_was_started_outside_lives_on");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/container/test_container/test_container.c");
   run_test(test_windows_a_process_started_in_a_group_has_its_own_job_and_runs, "test_windows_a_process_started_in_a_group_has_its_own_job_and_runs", 245);
   run_test(test_windows_a_groups_end_ends_every_process_and_their_output, "test_windows_a_groups_end_ends_every_process_and_their_output", 265);

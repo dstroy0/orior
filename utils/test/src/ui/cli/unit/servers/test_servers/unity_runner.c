@@ -101,8 +101,90 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/servers/test_servers/test_servers.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_params_that_did_not_fit_their_line_are_refused_with_no_server_reached");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_clangd_serves_c");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_clangd_names_cuda_files_as_cuda");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rusts_server_box_reads_cargo_runs_rustup_and_builds_in_its_own_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rust_analyzer_in_its_box_reads_std_through_rustup_and_cargo");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pyright_in_its_box_reads_its_own_typeshed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_plain_text_has_no_server");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_zig_mojo_ansible_rust_and_python_each_have_a_server");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hover_of_markdown_reads_as_markdown");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hover_of_code_and_words_reads_as_markdown");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_workspace_edits_changes_read_the_first_edit_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_workspace_edits_document_changes_read_a_file_created_not_among_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_edits_are_written_by_utf16_columns_the_line_ends_preserved");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_completion_is_named_by_what_it_inserts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setting_orior_does_not_send_is_left_to_the_servers_default");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_settings_on_by_default_stay_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pythons_analysis_is_alike_either_way");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_edit_the_server_requests_is_applied_and_passed_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_diagnostics_wake_the_checker_waiting_on_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_diagnostics_after_a_release_pass_on_and_its_clearing_does_not_however_its_uri_is_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_released_files_diagnostics_are_stored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_clearing_after_the_release_ends_passes_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_include_names_a_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_longer_name_and_a_comment_do_not_name_a_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_import_names_a_module");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_set_does_not_name_a_module");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_report_of_an_attribute_names_it_and_its_class");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_another_report_names_no_attribute");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_check_slices_a_file_a_viewports_height_at_a_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_server_and_no_panel_nothing_checks_nothing_is_due_and_the_tools_for_a_language_are_counted");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/servers/test_servers/test_servers.c");
   run_test(test_params_that_did_not_fit_their_line_are_refused_with_no_server_reached, "test_params_that_did_not_fit_their_line_are_refused_with_no_server_reached", 269);
   run_test(test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order, "test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order", 284);

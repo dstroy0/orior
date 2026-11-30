@@ -82,8 +82,54 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/testing/test_testing/test_testing.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tests_are_found_as_pytest_and_unittest_find_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_found_test_reports_the_line_of_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pyproject_sets_the_test_paths");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pyproject_sets_the_test_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pyproject_sets_the_test_functions");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pytest_ini_value_of_many_lines_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pytest_ini_sets_the_test_classes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_without_the_section_sets_no_rules");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_prefix_glob_matches");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_suffix_glob_matches");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_glob_does_not_match_another_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_trees_tests_are_found_and_its_environment_is_skipped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_matches_a_rules_values_and_the_trees_rules_come_from_its_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_test_is_written_as_the_window_reads_one_and_the_python_tests_come_file_by_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_spread_over_the_cores_is_set_and_saved");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_only_the_folders_a_trees_rules_name_are_searched");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/testing/test_testing/test_testing.c");
   run_test(test_tests_are_found_as_pytest_and_unittest_find_them, "test_tests_are_found_as_pytest_and_unittest_find_them", 89);
   run_test(test_a_found_test_reports_the_line_of_its_name, "test_a_found_test_reports_the_line_of_its_name", 95);

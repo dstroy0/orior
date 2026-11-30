@@ -102,8 +102,96 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/sql/test_sql/test_sql.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_semicolon_in_a_string_a_comment_or_a_dollar_quote_ends_no_statement");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_semicolon_in_mysqls_quotes_and_comments_ends_no_statement");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_semicolon_in_sqlites_quotes_ends_no_statement");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_triggers_body_is_one_statement");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_routines_body_is_one_statement");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_statement_at_a_position");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_statement_just_end_its_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_statement_on_a_blank_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_statement_in_a_comment_of_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_comment_after_a_statement_belongs_to_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_last_statement_at_the_texts_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_end_its_comment_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_write_within_a_with_writes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_explain_analyze_runs_its_statement");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_explain_alone_does_not_run_its_statement");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_select_into_makes_a_table");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_drop_changes_the_schema");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_begin_opens_a_transaction");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pragma_that_queries_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setting_is_other");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_update_with_no_where_is_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_where_in_a_subquery_does_not_bound_the_update");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_update_with_a_where_is_not_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_deletes_using_is_counted_with_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_delete_with_no_where_is_counted_in_mysql");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_joined_update_is_counted_in_mysql");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_truncate_is_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_truncate_of_many_tables_adds_their_counts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_where_adjacent_a_string_of_where_bounds_the_delete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_is_not_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_created_table_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_created_index_names_its_table");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_created_view_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dropped_table_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_truncated_table_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_changes_no_schema");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_statements_tokens_are_read_into_a_cell_of_their_count_and_the_cell_given_back");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/sql/test_sql/test_sql.c");
   run_test(test_a_semicolon_in_a_string_a_comment_or_a_dollar_quote_ends_no_statement, "test_a_semicolon_in_a_string_a_comment_or_a_dollar_quote_ends_no_statement", 98);
   run_test(test_a_semicolon_in_mysqls_quotes_and_comments_ends_no_statement, "test_a_semicolon_in_mysqls_quotes_and_comments_ends_no_statement", 103);

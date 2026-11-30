@@ -76,8 +76,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/db_grid/test_db_grid/test_db_grid.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_adopted_stores_its_columns_its_first_page_and_its_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_width_is_the_longest_of_its_label_and_first_rows_cut_to_the_max");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_step_reads_what_the_view_heads_into_and_lets_go_the_rows_behind");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_reach_stores_two_numbers_and_takes_no_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_null_cell_has_its_flag_and_a_numbers_column_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pan_stays_inside_the_columns");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failure_is_its_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_statement_with_no_rows_is_what_it_did");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/db_grid/test_db_grid/test_db_grid.c");
   run_test(test_an_answer_adopted_stores_its_columns_its_first_page_and_its_end, "test_an_answer_adopted_stores_its_columns_its_first_page_and_its_end", 95);
   run_test(test_each_width_is_the_longest_of_its_label_and_first_rows_cut_to_the_max, "test_each_width_is_the_longest_of_its_label_and_first_rows_cut_to_the_max", 114);

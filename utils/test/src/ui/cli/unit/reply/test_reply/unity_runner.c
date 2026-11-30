@@ -73,8 +73,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/reply/test_reply/test_reply.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_end_of_the_whole_reply_is_its_size");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_end_of_an_array_is_past_its_bracket");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_end_of_an_object_passes_the_brackets_inside_its_string");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_end_of_a_string_is_past_its_closing_quote");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_end_of_a_word_is_at_the_byte_that_follows_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unclosed_array_ends_at_the_size");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_spans_its_inner_bytes_is_the_word_it_is_and_a_value_is_true_where_it_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_reply_file_is_read_whole_and_let_go");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/reply/test_reply/test_reply.c");
   run_test(test_the_end_of_the_whole_reply_is_its_size, "test_the_end_of_the_whole_reply_is_its_size", 21);
   run_test(test_the_end_of_an_array_is_past_its_bracket, "test_the_end_of_an_array_is_past_its_bracket", 26);

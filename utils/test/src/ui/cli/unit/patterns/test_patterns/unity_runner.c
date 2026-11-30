@@ -84,8 +84,58 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/patterns/test_patterns/test_patterns.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_hides_itself_and_what_is_in_it_at_any_depth");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_glob_hides_the_names_it_matches");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folders_path_hides_that_folder_only");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_double_star_matches_any_depth");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_question_mark_matches_one_character");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_comment_hides_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bang_pattern_includes_only_what_it_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_what_a_bang_pattern_names_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_other_file_and_what_a_pattern_hides_among_the_included_are_hidden");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_is_hidden_only_where_a_pattern_names_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_included_folder_is_known");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_included_folder_includes_what_is_in_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_set_names_its_files_and_removes_some");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_set_of_none_is_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_set_text_is_read_line_by_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_patterns_name_the_complete_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pathspecs_name_what_the_patterns_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_include_specs_name_what_is_included_and_the_hidden_specs_what_is_hidden");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/patterns/test_patterns/test_patterns.c");
   run_test(test_a_name_hides_itself_and_what_is_in_it_at_any_depth, "test_a_name_hides_itself_and_what_is_in_it_at_any_depth", 38);
   run_test(test_a_glob_hides_the_names_it_matches, "test_a_glob_hides_the_names_it_matches", 45);

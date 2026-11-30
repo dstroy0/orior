@@ -144,7 +144,8 @@ EMBED_INLINE int cli_fail(const SeaBuildCtx *args)
     return 0;
 }
 
-// What one call of cli_sea_build works in, a cell of the temporary tier that the call takes and gives back
+// What one call of cli_sea_build works in, a cell of the temporary tier that the call takes and gives back. The cell
+// counts to g_cli_sea_work_state_owner. g_cli_sea_owner counts what the build holds of the script and of node alone
 typedef struct
 {
     char requested[CLI_SEA_REQUESTED][CLI_NAME_MAX_LEN];
@@ -304,7 +305,7 @@ static int cli_sea_build_with(const CliSeaNodeCfg *args, CliSeaBuildCell *cell)
 
 int cli_sea_build(const CliSeaNodeCfg *args)
 {
-    CliSeaBuildCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_sea_owner);
+    CliSeaBuildCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_sea_work_state_owner);
     if (cell == NULL)
     {
         return 0;
@@ -312,6 +313,6 @@ int cli_sea_build(const CliSeaNodeCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_sea_build_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_sea_owner);
+    g_platform_guard->persistent_buf_release(cell, g_cli_sea_work_state_owner);
     return done;
 }

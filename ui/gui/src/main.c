@@ -321,7 +321,7 @@ static void main_err(const MainCtx *args)
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
-int main(int word_count, char **words)
+int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;

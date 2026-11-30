@@ -71,8 +71,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/scripts/test_scripts_server/test_scripts_server.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_to_the_plugins_server_gets_a_response_with_its_result");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_plugin_sends_the_response_to_a_request_of_its_server");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stop_ends_the_plugins_server");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/scripts/test_scripts_server/test_scripts_server.c");
   run_test(test_a_request_to_the_plugins_server_gets_a_response_with_its_result, "test_a_request_to_the_plugins_server_gets_a_response_with_its_result", 136);
   run_test(test_the_plugin_sends_the_response_to_a_request_of_its_server, "test_the_plugin_sends_the_response_to_a_request_of_its_server", 144);

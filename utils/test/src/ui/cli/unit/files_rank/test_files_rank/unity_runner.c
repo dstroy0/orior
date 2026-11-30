@@ -77,8 +77,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/files_rank/test_files_rank/test_files_rank.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_typed_name_matches_its_characters_in_the_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_without_the_characters_does_not_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_query_matches_with_no_hits");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_score_is_the_palettes_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_match_too_torn_is_no_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_torn_into_too_many_pieces_is_no_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_as_typed_outranks_one_that_starts_with_it_which_outranks_a_longer_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_opened_lately_outranks_an_equal_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_fuzzy_off_a_path_answers_only_where_it_contains_the_query");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_the_tree_unread_only_the_recent_files_answer_and_reading_is_1");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/files_rank/test_files_rank/test_files_rank.c");
   run_test(test_a_typed_name_matches_its_characters_in_the_name, "test_a_typed_name_matches_its_characters_in_the_name", 69);
   run_test(test_a_name_without_the_characters_does_not_match, "test_a_name_without_the_characters_does_not_match", 74);

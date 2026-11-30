@@ -89,8 +89,70 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/schema/test_schema/test_schema.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_json_reads_with_its_faults");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_json_reads_with_its_positions");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_is_checked_against_the_schema_it_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_property_adjacent_a_known_one_is_offered_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_not_allowed_is_offered_the_nearest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_else_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_type_no_schema_knows_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bound_below_its_min_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_required_twice_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_2020_12_schema_is_checked_against_its_draft");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_schema_not_stored_offers_its_fetch");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_the_schema_defines_completes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_the_object_has_is_not_offered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_begun_in_its_quotes_completes_inside_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_inner_objects_keys_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_completes_from_its_enum");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_after_a_comment_completes_as_though_the_comment_were_not_there");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_items_value_completes_from_the_schema_at_its_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_completes_from_the_pattern_its_key_matches");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_boolean_completes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_schema_completes_from_its_own_schema");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_schemas_text_and_tokens_are_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_findings_and_indexed_lines_are_released");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/schema/test_schema/test_schema.c");
   run_test(test_json_reads_with_its_faults, "test_json_reads_with_its_faults", 135);
   run_test(test_json_reads_with_its_positions, "test_json_reads_with_its_positions", 151);

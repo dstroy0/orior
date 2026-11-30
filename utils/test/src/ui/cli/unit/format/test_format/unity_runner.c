@@ -86,8 +86,60 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/format/test_format/test_format.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_formatter_names_a_language");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_python_is_formatted_by_black");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_c_is_formatted_by_clang_format");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tex_has_no_formatter");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_blacks_width_is_read_within_its_table");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_width_in_another_table_is_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rustfmts_width_is_read_before_any_table");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_clang_formats_width_is_read_from_its_yaml");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_prettiers_width_is_read_from_its_json");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_width_is_read_from_the_nearest_folder_above");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_crates_edition_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_language_with_no_formatter_has_no_width");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_markdown_prose_has_no_width_unless_it_wraps");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_prettiers_width_is_the_margin_of_a_script");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_markdown_prose_allocs_the_width_where_it_wraps");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_python_file_is_python");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_extensions_case_does_not_matter");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_of_two_languages_the_first_by_id_wins");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_with_no_extension_has_no_language");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/format/test_format/test_format.c");
   run_test(test_each_formatter_names_a_language, "test_each_formatter_names_a_language", 50);
   run_test(test_python_is_formatted_by_black, "test_python_is_formatted_by_black", 67);

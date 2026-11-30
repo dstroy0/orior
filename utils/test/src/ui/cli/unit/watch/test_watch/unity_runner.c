@@ -75,8 +75,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/watch/test_watch/test_watch.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_watch_started_passes_a_change_and_passes_none_once_stopped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_burst_of_writes_under_a_folder_kept_open_calls_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hidden_file_written_is_left_out_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_poll_finds_a_written_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_poll_finds_a_new_file");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/watch/test_watch/test_watch.c");
   run_test(test_a_watch_started_passes_a_change_and_passes_none_once_stopped, "test_a_watch_started_passes_a_change_and_passes_none_once_stopped", 95);
   run_test(test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 158);

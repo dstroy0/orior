@@ -95,8 +95,74 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/trunk/test_trunk/test_trunk.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_git_lists_the_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_file_is_a_branch");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_folder_is_a_branch");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_is_not_a_folder_and_a_folder_is_not_a_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_are_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_file_is_removed_through");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_call_lists_the_files_flat_and_sorted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_of_the_list_remains_after_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_listing_as_it_opens");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_not_listing_again_for_the_time_that_passed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_added_joins_and_the_tree_is_not_listing_for_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_added_leaves_the_other_branches_in_position");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_addeds_closest_parent_is_its_folder_which_counts_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_git_ignores_does_not_join");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_in_a_folder_not_joined_fetches_its_folders_and_no_other_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_that_received_in_joins_its_files_and_the_tree_is_not_listing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_joined_already_joins_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_removed_file_leaves_with_the_folder_it_left_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_that_holds_another_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_left_is_reused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_removed_folder_allocs_all_under_it_and_the_tree_is_not_listing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_changed_rules_remove_what_they_now_leave_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_changed_rules_leave_what_remains_in_its_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_git_cannot_read_is_walked_end_the_folders_a_walk_skips");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_added_to_a_walked_tree_joins_unless_a_walk_skips_its_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_changed_branch_walked_releases_no_cell_it_did_not_take");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/trunk/test_trunk/test_trunk.c");
   run_test(test_git_lists_the_tree, "test_git_lists_the_tree", 73);
   run_test(test_each_file_is_a_branch, "test_each_file_is_a_branch", 79);

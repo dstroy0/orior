@@ -84,8 +84,58 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/purpose/test_purpose/test_purpose.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scripts_comment_end_its_license");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rust_files_comment");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_python_modules_docstring");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stylesheets_block_comment");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_comment_after_the_code_is_not_the_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_markdown_files_first_paragraph");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_long_comment_is_cut_at_a_sentence");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_comments_memory_is_sized_to_its_text_and_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_import_uses_a_script");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_longer_name_is_another_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_python_import_uses_a_module");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rust_mod_uses_a_module");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_include_uses_a_header");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tex_input_uses_a_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_in_prose_does_not_use_a_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_span_is_trimmed_at_its_start_and_both_ends_and_its_start_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_states_a_license_by_either_word_in_any_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_comment_lines_lose_their_marks_and_are_joined_by_newlines");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/purpose/test_purpose/test_purpose.c");
   run_test(test_a_scripts_comment_end_its_license, "test_a_scripts_comment_end_its_license", 34);
   run_test(test_a_rust_files_comment, "test_a_rust_files_comment", 41);

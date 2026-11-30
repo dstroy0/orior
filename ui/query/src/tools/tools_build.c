@@ -4,6 +4,10 @@
 // compiles it where the object is not there, or is older than its source or the newest header that the tool reads. The
 // compilers run all at once, and the call links every object. The call reports a compiler that is not there before it
 // compiles anything.
+//
+// The stamp of the objects is `compiled.stamp` in their folder. It holds the compilers and every word of the compile
+// and the link of the last build that linked. A tool whose stamp differs from the words of now is stale, and every object of it
+// compiles again. The times of the files cannot tell that the words changed.
 #include "../../../cli/src/text/text.h"
 #include "tools_internal.h"
 
@@ -21,8 +25,14 @@ typedef struct
 // the max of what a compiler or the linker printed that the call keeps to explain why a build failed. Also the bytes of
 // the cell that holds it
 #define QUERY_BUILD_OUTPUT_MAX_LEN 65536u
+// the bytes of the words of a stamp, and the name of the stamp in the folder of the objects
+#define QUERY_STAMP_BYTES 16384u
+#define QUERY_STAMP_NAME "/compiled.stamp"
 
 static char s_includes[QUERY_INCLUDES_MAX][QUERY_PATH_MAX_LEN + 2u];
+// the stamp of the build of now, and the stamp that the folder of the objects holds
+static char s_stamp_now[QUERY_STAMP_BYTES];
+static char s_stamp_held[QUERY_STAMP_BYTES];
 
 typedef struct
 {
@@ -47,7 +57,22 @@ typedef struct
     const char *binary;
     const char *c_compiler;
     char *cxx_compiler;
+    int every;
+    const char *stamp;
+    unsigned long long stamp_bytes;
+    const char *const *words;
+    VerbaLinea *line;
 } ToolsBuildCtx;
+
+// each of the NULL-ended `words` put on `line`, one a line
+EMBED_INLINE void query_stamp_words(const ToolsBuildCtx *args)
+{
+    for (unsigned int at = 0u; (args->words != NULL) && (args->words[at] != NULL); at += 1u)
+    {
+        mmgr_line_put(args->line, args->words[at]);
+        mmgr_line_ch(args->line, '\n');
+    }
+}
 // the output of `process` read to its end, QUERY_BUILD_OUTPUT_MAX_LEN bytes of it at max, into `output`, a line. The
 // call drops its blank lines at the end, closes it, and waits on the process. It returns its exit code
 EMBED_INLINE long long query_build_read(const ToolsBuildCtx *args)
@@ -196,22 +221,70 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     mmgr_line_put(&binary_line, args->out_text);
     mmgr_line_ch(&binary_line, '/');
     mmgr_line_put(&binary_line, base);
-    if ((mmgr_line_finish(&binary_line) == 0ULL) ||
-        !EMBED_CALL(query_tools_root_tool_internal.stale, QueryToolsRootToolCtx, .root = args->root, .tool = tool,
-                    .binary = args->binary))
+    if (mmgr_line_finish(&binary_line) == 0ULL)
     {
         return args->binary[0] != '\0';
     }
+    const int timed_stale = EMBED_CALL(query_tools_root_tool_internal.stale, QueryToolsRootToolCtx, .root = args->root,
+                                       .tool = tool, .binary = args->binary);
+    // the compilers of now, each empty where the machine has none: a tool that is current needs no compiler
     static char s_c[QUERY_PATH_MAX_LEN];
     static char s_cxx[QUERY_PATH_MAX_LEN];
+    char unused[256];
+    VerbaLinea no_reason = {unused, sizeof(unused), 0ULL};
+    s_c[0] = '\0';
+    s_cxx[0] = '\0';
+    const int has_c = EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg,
+                                 .context = args->programs->context, .role = QUERY_ROLE_C, .path = s_c,
+                                 .capacity = sizeof(s_c), .err_msg = &no_reason);
     if (!EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
-                    .role = QUERY_ROLE_C, .path = s_c, .capacity = sizeof(s_c), .err_msg = args->err_msg))
+                    .role = QUERY_ROLE_CXX, .path = s_cxx, .capacity = sizeof(s_cxx), .err_msg = &no_reason))
     {
+        s_cxx[0] = '\0';
+    }
+    // the stamp of now: the compilers, then every word that the compiles and the link of the tool take
+    VerbaLinea stamp = {s_stamp_now, sizeof(s_stamp_now), 0ULL};
+    mmgr_line_put(&stamp, has_c ? s_c : "");
+    mmgr_line_ch(&stamp, '\n');
+    mmgr_line_put(&stamp, s_cxx);
+    mmgr_line_ch(&stamp, '\n');
+    const char *const *const lists[8] = {tool->c_flags,         tool->cxx_flags, g_query_mmgr_settings, g_query_mmgr_includes,
+                                         tool->includes,        tool->link,      g_query_mmgr_link,     NULL};
+    for (unsigned int list = 0u; lists[list] != NULL; list += 1u)
+    {
+        EMBED_CALL(query_stamp_words, ToolsBuildCtx, .words = lists[list], .line = &stamp);
+        mmgr_line_ch(&stamp, '\n');
+    }
+    const unsigned long long stamp_bytes = mmgr_line_finish(&stamp);
+    // the stamp that the folder of the objects holds, and whether the words of now differ from it
+    char stamp_path[QUERY_PATH_MAX_LEN];
+    VerbaLinea stamp_path_line = {stamp_path, sizeof(stamp_path), 0ULL};
+    mmgr_line_put(&stamp_path_line, args->out_text);
+    mmgr_line_put(&stamp_path_line, "/objects/");
+    mmgr_line_put(&stamp_path_line, args->name);
+    mmgr_line_put(&stamp_path_line, QUERY_STAMP_NAME);
+    // the build keeps no stamp whose words or path do not fit, and every build then compiles every object
+    const int stamp_known = (stamp_bytes != 0ULL) && (mmgr_line_finish(&stamp_path_line) != 0ULL);
+    unsigned long long held = 0ULL;
+    const int stamped = stamp_known && platform_file_read(stamp_path, s_stamp_held, sizeof(s_stamp_held), &held) &&
+                        (held == stamp_bytes) &&
+                        (memor.cmp(&(MemoriaCfg){.src = s_stamp_held, .other = s_stamp_now, .bytes = held}) == 0);
+    if (!timed_stale && stamped)
+    {
+        return args->binary[0] != '\0';
+    }
+    if (!has_c)
+    {
+        // the reason that the machine has no C compiler, said through the caller's own line
+        (void)EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
+                         .role = QUERY_ROLE_C, .path = s_c, .capacity = sizeof(s_c), .err_msg = args->err_msg);
         return 0;
     }
     const int built = EMBED_CALL(query_tool_compile, ToolsBuildCtx, .root = args->root, .programs = args->programs,
                                  .name = args->name, .tool = tool, .out = args->out_text, .binary = args->binary,
-                                 .c_compiler = s_c, .cxx_compiler = s_cxx, .err_msg = args->err_msg);
+                                 .c_compiler = s_c, .cxx_compiler = s_cxx, .every = !stamped,
+                                 .stamp = stamp_known ? stamp_path : NULL, .stamp_bytes = stamp_bytes,
+                                 .err_msg = args->err_msg);
     g_platform_guard->persistent_buf_release(g_query_c_sources.path, g_query_owner);
     g_query_c_sources = (QueryPaths){NULL, 0u, 0u};
     g_platform_guard->persistent_buf_release(g_query_cxx_sources.path, g_query_owner);
@@ -333,9 +406,9 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
                                                 .seconds = &source_time);
             const int object_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = object,
                                                 .seconds = &object_time);
-            if (!EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx,
-                            .source_known = source_known, .source = source_time, .object_known = object_known,
-                            .object = object_time, .newest_header = newest))
+            if (args->every || !EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx,
+                                           .source_known = source_known, .source = source_time,
+                                           .object_known = object_known, .object = object_time, .newest_header = newest))
             {
                 EMBED_CALL(query_compile_add, ToolsBuildCtx, .compile = &compile_list[compiles],
                            .compiler = (list == 0u) ? args->c_compiler : args->cxx_compiler,
@@ -389,6 +462,11 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     else if (built)
     {
         g_platform_guard->persistent_buf_release(output.out, g_query_owner);
+        // the stamp of this build, written once its link took: a build that stops before writes none
+        if (args->stamp != NULL)
+        {
+            (void)platform_file_written(args->stamp, s_stamp_now, args->stamp_bytes);
+        }
     }
     g_platform_guard->persistent_buf_release(cell, g_query_owner);
     return built;

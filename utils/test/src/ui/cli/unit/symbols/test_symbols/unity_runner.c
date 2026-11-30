@@ -88,8 +88,64 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/symbols/test_symbols/test_symbols.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pythons_declarations_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rusts_declarations_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scripts_declarations_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cs_declarations_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_shells_declarations_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_powershells_declarations_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tomls_tables_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_markdowns_headings_are_read_none_in_code");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_texs_sections_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_scores_rank_the_name_itself_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_words_start_ranks_over_characters");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_that_names_none_does_not_answer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_listed_and_its_first_reading_has_ended_with_every_file_done");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_call_hierarchy_names_the_function_at_a_line_its_callers_and_its_callees");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_slice_for_a_view_carries_its_openers_and_the_lines_in_view");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_is_cut_into_the_slices_of_its_windows_in_one_walk");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_token_names_roles_come_off_its_segments");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_declarations_a_query_names_are_ranked_and_a_calls_signature_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_reported");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_many_branches_are_found_through_the_merges_and_the_ones_let_go_are_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/symbols/test_symbols/test_symbols.c");
   run_test(test_pythons_declarations_are_read, "test_pythons_declarations_are_read", 152);
   run_test(test_rusts_declarations_are_read, "test_rusts_declarations_are_read", 161);

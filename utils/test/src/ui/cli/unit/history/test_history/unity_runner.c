@@ -68,8 +68,26 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/history/test_history/test_history.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_back_oldest_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_snapshot_no_file_has_is_refused_with_why");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/history/test_history/test_history.c");
   run_test(test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_back_oldest_first, "test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_back_oldest_first", 50);
   run_test(test_a_snapshot_no_file_has_is_refused_with_why, "test_a_snapshot_no_file_has_is_refused_with_why", 75);

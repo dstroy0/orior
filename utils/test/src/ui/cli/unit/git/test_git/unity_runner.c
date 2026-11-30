@@ -106,8 +106,100 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/git/test_git/test_git.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_clone_of_an_https_url_ending_in_git");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_clone_of_an_https_url_ending_in_a_slash");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_clone_of_an_ssh_address");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_clone_of_a_short_ssh_address");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_clone_of_a_windows_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_url_with_no_path_names_no_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_blanks_name_no_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_commit_with_no_message_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_commit_releases_its_memory_created_or_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_commit_contains_the_part");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_file_stays_as_it_was");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_commit_contains_that_file_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_what_was_staged_apart_stays_staged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_on_a_new_branch_with_its_last_commits_subject");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_is_renamed_and_another_switched_to");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_not_merged_is_not_deleted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_is_merged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_merged_branch_is_deleted_and_main_alone_is_left");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_git_refuses_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_merged_branch_has_its_own_column");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_merge_opens_the_column");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_column_continues_end_anothers_commit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_column_joins_where_it_began");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_column_remains_after_the_join");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_first_commit_ends_the_column");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branchs_line_has_its_own_color");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_at_the_top_belongs_to_the_top_repository");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_in_a_repository_belongs_to_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_deepest_repository_owner_a_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_sharing_a_prefix_is_not_the_repository");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_no_repository_contains_has_no_owner");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_status_has_one_character");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_lists_texts_are_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_text_before_a_commit_its_author_and_subject_and_no_remote_to_count_against");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_clones_go_under_the_home_folder_and_opened_repositories_under_its_repositories");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_log_pane_lists_the_repository_and_its_graph_once_relisted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_last_commits_text_is_stored_beside_a_document_on_a_worker");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/git/test_git/test_git.c");
   run_test(test_a_clone_of_an_https_url_ending_in_git, "test_a_clone_of_an_https_url_ending_in_git", 180);
   run_test(test_a_clone_of_an_https_url_ending_in_a_slash, "test_a_clone_of_an_https_url_ending_in_a_slash", 185);

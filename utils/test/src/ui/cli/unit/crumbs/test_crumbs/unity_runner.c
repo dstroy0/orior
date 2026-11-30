@@ -77,8 +77,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/crumbs/test_crumbs/test_crumbs.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_read_lists_folders_file_and_the_declarations_a_line_is_inside");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_inside_the_next_declaration_reads_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_before_the_first_declaration_lists_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_key_lists_the_folders_and_the_file_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_menu_of_a_declaration_lists_those_at_its_depth_under_the_same_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_menu_of_a_declaration_at_the_top_lists_the_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_menu_of_a_folder_lists_its_entries_each_running_file_open_with_its_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_go_answers_the_line_a_word_reads_as");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_setting_off_lists_none_and_is_across_the_save_and_read");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/crumbs/test_crumbs/test_crumbs.c");
   run_test(test_read_lists_folders_file_and_the_declarations_a_line_is_inside, "test_read_lists_folders_file_and_the_declarations_a_line_is_inside", 61);
   run_test(test_a_line_inside_the_next_declaration_reads_it, "test_a_line_inside_the_next_declaration_reads_it", 74);

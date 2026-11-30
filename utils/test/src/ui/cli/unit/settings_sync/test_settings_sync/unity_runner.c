@@ -87,8 +87,64 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/settings_sync/test_settings_sync/test_settings_sync.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_what_travels_is_the_settings_themes_plugins_and_their_settings");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_this_machines_own_settings_stay");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_reads_back_as_what_was_packed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_settings_that_differ_are_named_and_this_machines_own_are_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_only_there_is_reported_to_be_there");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chosen_setting_is_applied");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chosen_setting_the_file_does_not_set_is_removed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setting_not_chosen_is_not_applied");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_this_machines_own_setting_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_part_for_this_machine_alone_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chosen_file_is_applied_and_none_outside_the_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_application_is_recorded");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_undo_writes_a_file_back_as_it_was");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_undo_removes_a_file_the_application_created");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_undo_removes_the_record");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_transfers_no_settings_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_settings_are_sent_to_a_repository_and_committed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_repository_contains_what_travels_and_no_more");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_commit_is_created");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_sending_what_is_there_commits_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_repository_reads_back_what_was_sent");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/settings_sync/test_settings_sync/test_settings_sync.c");
   run_test(test_what_travels_is_the_settings_themes_plugins_and_their_settings, "test_what_travels_is_the_settings_themes_plugins_and_their_settings", 167);
   run_test(test_this_machines_own_settings_stay, "test_this_machines_own_settings_stay", 178);

@@ -97,8 +97,82 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/executables/test_executables/test_executables.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cargo_lists_its_named_and_found_binaries");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cargo_lists_no_binaries_where_autobins_is_off");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cargo_lists_no_binaries_of_a_workspace");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cmakes_project_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cmakes_executables_skip_imports_aliases_and_comments");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mesons_project_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mesons_executables_are_those_written_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_zigs_names_are_read_from_both_forms_of_its_calls");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_spec_of_one_file_names_its_program");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_spec_that_collects_a_folder_names_its_program_in_the_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_another_type_of_spec_names_no_program");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_package_names_its_one_bin_by_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_package_names_its_bins");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_package_with_no_bins_names_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_script_is_read_in_cells_released_after_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_go_lists_its_main_packages_by_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dotnet_exe_projects_program_has_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dotnet_exe_projects_program_has_the_assemblys_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_assembly_name_of_properties_is_ignored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dotnet_library_has_no_program");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dotnet_program_is_adjacent_the_assembly_built");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_has_a_job_for_each_program_its_shared_names_titled_by_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_compilers_are_queried_from_cmake_before_it_configures_and_builds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_builds_trace_is_verbose_by_default");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cargo_is_vv_where_verbose_and_not_where_quiet");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cmake_configures_and_builds_verbose");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cmake_builds_quiet_where_requested");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_go_is_v_x_where_verbose");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_build_for_this_machine_crosses_to_no_other_compiler");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/executables/test_executables/test_executables.c");
   run_test(test_cargo_lists_its_named_and_found_binaries, "test_cargo_lists_its_named_and_found_binaries", 185);
   run_test(test_cargo_lists_no_binaries_where_autobins_is_off, "test_cargo_lists_no_binaries_where_autobins_is_off", 193);

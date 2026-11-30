@@ -90,8 +90,64 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/debug/test_debug/test_debug.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_functions_bytecode_is_read_with_its_name_and_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_machines_processes_are_listing_with_the_lines_they_started_with");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_this_process_is_not_listing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_processes_are_listing_in_their_own_cells_released_once_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_list_is_quick_enough_for_a_picker");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_launch_arguments_read_the_program_and_the_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_number_filled_in_is_a_number");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_counts_its_line_from_zero");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_breakpoints_retain_their_conditions_counts_and_messages");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_session_accepts_the_files_of_its_language");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_memory_comes_as_base64");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_byte_of_memory_comes_through_base64");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_debugpy_steps_only_in_the_users_code");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_debugpy_skips_a_module_or_a_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lldb_avoids_the_patterns_it_is_sent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_positions_start_is_a_tree_of_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_all_of_a_position_is_released_as_it_is_freed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_c_rust_and_python_each_have_a_debugger");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_c_and_rust_have_a_build_and_python_does_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/debug/test_debug/test_debug.c");
   run_test(test_a_functions_bytecode_is_read_with_its_name_and_lines, "test_a_functions_bytecode_is_read_with_its_name_and_lines", 228);
   run_test(test_the_machines_processes_are_listing_with_the_lines_they_started_with, "test_the_machines_processes_are_listing_with_the_lines_they_started_with", 282);

@@ -77,8 +77,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/sea/test_sea/test_sea.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scripts_modules_from_outside_node_are_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nodes_own_modules_are_not_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_fuse_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_flipped_fuse_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_signature_at_the_end_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_with_its_signature_removed_has_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_notes_segment_lies_end_the_others");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_program_headers_move_with_the_note");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_loaded_segment_contains_the_note");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_note_header_names_the_note");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_note_is_named_node_sea_blob_with_the_blob_after_it");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/sea/test_sea/test_sea.c");
   run_test(test_a_scripts_modules_from_outside_node_are_named, "test_a_scripts_modules_from_outside_node_are_named", 81);
   run_test(test_nodes_own_modules_are_not_named, "test_nodes_own_modules_are_not_named", 93);

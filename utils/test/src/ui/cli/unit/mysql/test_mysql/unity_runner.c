@@ -95,8 +95,78 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/mysql/test_mysql/test_mysql.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_power_is_computed_by_its_modulus");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_products_remainder_is_the_remainders_products");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_number_writes_back_padded_to_its_length");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_padded_message_starts_with_a_zero");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_oaep_seed_unmasks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_oaep_block_is_the_empty_labels_hash_then_a_one_and_the_message");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_native_passwords_answer_is_mysqls");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_password_answers_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_caching_sha2_passwords_answer_is_32_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_caching_sha2_signs_in_sealed_then_from_the_servers_cache");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_native_password_signs_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_a_wrong_password_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_an_insert_reports_the_rows_it_affected");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_a_query_lists_its_columns_each_of_its_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_a_page_of_rows_comes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_bytes_read_as_hex_and_a_null_as_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_the_remainder_of_the_rows_come");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_a_transaction_is_open_until_rolled_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_a_failure_has_the_servers_code");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_a_sleep_stopped_returns_1_at_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_a_literal_reads_back_as_itself");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mariadb_an_account_signs_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mariadb_a_wrong_password_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mariadb_a_query_lists_its_columns");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mariadb_a_page_of_rows_comes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mariadb_the_remainder_of_the_rows_come");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mariadb_a_sleep_stopped_fails_at_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mariadb_the_connection_answers_after_a_stopped_sleep");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/mysql/test_mysql/test_mysql.c");
   run_test(test_a_power_is_computed_by_its_modulus, "test_a_power_is_computed_by_its_modulus", 369);
   run_test(test_a_products_remainder_is_the_remainders_products, "test_a_products_remainder_is_the_remainders_products", 383);

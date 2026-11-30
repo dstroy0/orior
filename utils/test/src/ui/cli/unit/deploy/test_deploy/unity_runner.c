@@ -86,8 +86,62 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/deploy/test_deploy/test_deploy.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pattern_leaves_out_a_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pattern_leaves_out_a_name_in_any_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folders_pattern_leaves_out_its_contents");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folders_pattern_applies_at_any_depth");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_leaves_out_its_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_gits_folder_is_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_no_pattern_names_is_sent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_starting_like_a_folder_is_sent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_release_is_named_by_its_utc_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_release_is_named_to_the_second");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_position_on_a_machine_is_not_local");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_position_in_a_container_is_not_local");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_is_a_local_position");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_under_the_tree_is_a_local_position");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_header_names_it_and_its_mode");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_bytes_follow_its_header");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_long_name_goes_in_a_pax_header");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tar_stream_is_complete_blocks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_difference_shows_the_removed_and_added_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_jobs_do_names_its_act_and_an_unknown_word_names_none");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/deploy/test_deploy/test_deploy.c");
   run_test(test_a_pattern_leaves_out_a_name, "test_a_pattern_leaves_out_a_name", 100);
   run_test(test_a_pattern_leaves_out_a_name_in_any_folder, "test_a_pattern_leaves_out_a_name_in_any_folder", 105);

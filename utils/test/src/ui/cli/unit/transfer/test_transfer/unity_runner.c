@@ -76,8 +76,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/transfer/test_transfer/test_transfer.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_region_contains_what_was_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_region_opens_as_another_process_opens_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_region_outlives_the_handle_it_was_created_by");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_region_declared_larger_than_it_is_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_shared_region_cannot_be_mapped_for_writing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_shared_region_reads_what_it_contains");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_linux_a_sealed_region_cannot_shrink");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_linux_a_sealed_region_cannot_grow");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_linux_a_sealed_region_cannot_be_written");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/transfer/test_transfer/test_transfer.c");
   run_test(test_a_region_contains_what_was_written, "test_a_region_contains_what_was_written", 67);
   run_test(test_a_region_opens_as_another_process_opens_it, "test_a_region_opens_as_another_process_opens_it", 73);

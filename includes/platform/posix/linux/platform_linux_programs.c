@@ -18,6 +18,7 @@
 #include "linux_kernel.h"
 #include "linux_runtime.h"
 #include <linux/audit.h>
+#include <linux/fcntl.h>
 #include <linux/filter.h>
 #include <linux/landlock.h>
 #include <linux/mount.h>
@@ -332,7 +333,7 @@ int platform_program_processor_time(const PlatformProgram *program, unsigned lon
 #endif
 
 // 1 where this system builds a box: it has the seccomp calls that the filters name and the calls of Landlock
-#if defined(PLATFORM_FILTER_ARCH) && defined(__NR_clone3) && defined(__NR_io_uring_setup) &&                           \
+#if defined(PLATFORM_FILTER_ARCH) && defined(LINUX_CALL_CLONE3) && defined(LINUX_CALL_IO_URING_SETUP) &&                           \
     defined(LINUX_CALL_LANDLOCK_CREATE_RULESET) && defined(LANDLOCK_CREATE_RULESET_VERSION)
 #define PLATFORM_BOXES 1
 #else
@@ -470,7 +471,7 @@ static int platform_box_mounts_listed(PlatformBoxMounts *mounts, const char *con
             (kernel_stat(paths[at], &about) == 0) && (KERNEL_S_ISDIR(about.st_mode) || KERNEL_S_ISREG(about.st_mode));
         if (there && (mounts->count == PLATFORM_BOX_MOUNTS_MAX))
         {
-            kernel_error_last() = E2BIG;
+            kernel_error_set(KERNEL_E2BIG);
             return 0;
         }
         if (there)
@@ -561,7 +562,7 @@ static int platform_box_mount_target(const PlatformBoxMount *mount, char *target
     const size_t length = mmgr_line_finish(&line);
     if (!mmgr_line_ok(&line))
     {
-        kernel_error_last() = KERNEL_ENAMETOOLONG;
+        kernel_error_set(KERNEL_ENAMETOOLONG);
         return 0;
     }
     // The walk starts past the root and its '/', and it stops at each '/' after a folder above the target
@@ -656,7 +657,7 @@ static int platform_box_rooted(void)
     flags.attr_set = MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV | MOUNT_ATTR_NOEXEC;
     return (kernel_chdir(PLATFORM_BOX_MOUNT_ROOT) == 0) &&
            (linux_answered(linux_call6(LINUX_CALL_PIVOT_ROOT, (long)("."), (long)("."), 0L, 0L, 0L, 0L)) == 0L) &&
-           (linux_answered(linux_call6(LINUX_CALL_UMOUNT2, (long)("."), (long)(MNT_DETACH), 0L, 0L, 0L, 0L)) == 0) &&
+           (linux_answered(linux_call6(LINUX_CALL_UMOUNT2, (long)("."), (long)(LINUX_MNT_DETACH), 0L, 0L, 0L, 0L)) == 0) &&
            (kernel_chdir("/") == 0) &&
            (linux_answered(linux_call6(LINUX_CALL_MOUNT_SETATTR, (long)(KERNEL_AT_FDCWD), (long)("/"), (long)(0u),
                                        (long)(&flags), (long)(sizeof(flags)), 0L)) == 0L);
@@ -692,7 +693,8 @@ static int platform_child_mounted(const PlatformBox *box)
     platform_box_mounts_joined(&mounts);
     // The numbers of the user and the group come before the namespace, which maps them
     const unsigned long long user = kernel_getuid();
-    const unsigned long long group = getgid();
+    // Explicit cast reads the number of the group, which getgid answers and which no error makes negative
+    const unsigned long long group = (unsigned long long)linux_call0(LINUX_CALL_GETGID);
     return (linux_answered(linux_call6(LINUX_CALL_UNSHARE, (long)(CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWNET), 0L, 0L,
                                        0L, 0L, 0L)) == 0) &&
            platform_box_mapped("/proc/self/setgroups", "deny", 4u) &&
@@ -763,8 +765,8 @@ static const struct sock_filter s_platform_boxed_filter[15] = {
 #else
     BPF_STMT(BPF_JMP | BPF_JA, 0u),
 #endif
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_io_uring_setup, 6u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_socket, 0u, 4u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_IO_URING_SETUP, 6u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_SOCKET, 0u, 4u),
     // the family of a socket is its first argument
     BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET, 4u, 0u),
@@ -788,20 +790,20 @@ static const struct sock_filter s_platform_unforked_filter[22] = {
 #else
     BPF_STMT(BPF_JMP | BPF_JA, 0u),
 #endif
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_io_uring_setup, 13u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_IO_URING_SETUP, 13u, 0u),
 #if PLATFORM_FILTER_FORKS
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_fork, 11u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_vfork, 10u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_FORK, 11u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_VFORK, 10u, 0u),
 #else
     BPF_STMT(BPF_JMP | BPF_JA, 0u),
     BPF_STMT(BPF_JMP | BPF_JA, 0u),
 #endif
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone3, 10u, 0u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone, 0u, 2u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_CLONE3, 10u, 0u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_CLONE, 0u, 2u),
     // the flags of clone are its first argument, and CLONE_THREAD is in their low word
     BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
     BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, CLONE_THREAD, 5u, 6u),
-    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_socket, 0u, 4u),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, LINUX_CALL_SOCKET, 0u, 4u),
     // the family of a socket is its first argument
     BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[0])),
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, KERNEL_AF_INET, 5u, 0u),

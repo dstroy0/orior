@@ -107,8 +107,102 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/highlight/test_highlight/test_highlight.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_of_thousands_of_characters_runs_to_its_closing_quote");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_is_colored_by_its_rules_and_ends_in_root");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_bracket_is_a_token_of_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_comment_opened_colors_and_its_state_transfers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_comments_state_transfers_to_the_next_line_until_it_closes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_columns_count_as_the_page_counts_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grammars_names_are_passed_each_with_its_place_the_empty_name_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_store_keeps_a_grammars_names_table_read_by_place_and_by_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grammar_stored_again_takes_a_new_names_table_at_a_new_serial");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lines_runs_are_written_as_columns_and_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rule_reads_its_groups_and_a_grammar_its_includes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_what_matches_no_rule_has_no_token");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hundred_grammars_are_stored_each_under_its_key");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grammars_leaves_are_returned_a_line_at_a_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugins_grammar_is_stored_under_its_key_and_colors");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_there_is_none_of_is_refused_with_error");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_is_colored_while_a_coloring_under_way_waits_on_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grammar_stored_again_leaves_a_coloring_read_state_the_one_it_found_and_the_next_the_new");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_coloring_begun_within_another_on_its_thread_colors_and_the_other_goes_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grammars_indent_runs_its_block_each_close_a_mark");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cs_prototype_names_its_parameters_and_their_types");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_c_pointer_to_a_function_names_no_function_and_its_type_is_a_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_c_function_that_returns_a_pointer_is_named_inside_its_brackets");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_c_variable_at_file_scope_is_a_declaration");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_c_struct_named_ahead_declares_no_variable");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_c_variable_of_a_struct_type_is_a_declaration");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_c_local_and_its_type_are_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pythons_head_names_its_parameters_and_an_annotations_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_python_local_with_its_annotation_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_python_local_without_an_annotation_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rusts_head_names_its_parameters_and_their_types");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rust_local_and_its_type_are_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_javascripts_head_names_its_parameters");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_javascript_local_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_sgr_sequence_is_a_keyword_each_number_its_dotted_token_and_the_characters_after_it_plain");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_leading_zero_is_a_keyword_of_its_own_and_a_bright_color_its_number_among_the_sixteen");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_color_of_the_256_and_of_red_green_and_blue_are_keywords_by_their_parts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_c_grammar_names_a_local_at_its_declaration_and_an_identifier_at_its_use");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pattern_not_read_here_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_grammars_report_the_max_they_and_their_capacities_used_of_the_series_cellularum");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/highlight/test_highlight/test_highlight.c");
   run_test(test_a_string_of_thousands_of_characters_runs_to_its_closing_quote, "test_a_string_of_thousands_of_characters_runs_to_its_closing_quote", 258);
   run_test(test_a_line_is_colored_by_its_rules_and_ends_in_root, "test_a_line_is_colored_by_its_rules_and_ends_in_root", 298);

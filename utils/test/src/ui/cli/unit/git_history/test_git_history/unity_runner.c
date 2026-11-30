@@ -93,8 +93,78 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/git_history/test_git_history/test_git_history.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_first_commit_lists_the_files_it_added");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_id_that_is_not_hex_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_graph_contains_every_commit_its_branch_and_its_author");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_finds_a_commit_each_word_in_any_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_author_is_matched_only_where_authors_show");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_matches_a_subject_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_nothing_contains_finds_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_line_has_the_commit_that_last_changed_it_a_new_line_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lines_commit_has_its_author_path_and_parent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_git_does_not_have_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_trees_repositories_are_listing_with_their_branches");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_repositorys_changes_are_listing_by_their_paths_in_the_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_commit_across_repositories_commits_to_each_and_leaves_nothing_changed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_last_committed_text_is_read_from_its_own_repository");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_commits_that_touched_a_file_and_its_text_at_the_first_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_lines_commits_have_its_path_in_the_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_new_inner_repository_accepts_its_own_files_first_commit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_change_is_stashed_new_files_with_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stash_is_listing_with_its_message");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stash_applied_restores_its_changes_and_new_files_and_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stash_popped_is_dropped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stash_dropped_is_removed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_what_is_not_a_stash_and_an_act_not_listing_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_commit_of_another_branch_is_listing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_that_is_no_commit_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_lists_texts_are_in_a_cell_grown_as_they_are_added_and_released");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/git_history/test_git_history/test_git_history.c");
   run_test(test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had, "test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had", 305);
   run_test(test_the_first_commit_lists_the_files_it_added, "test_the_first_commit_lists_the_files_it_added", 320);

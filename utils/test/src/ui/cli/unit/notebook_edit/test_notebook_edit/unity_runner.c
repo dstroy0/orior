@@ -72,8 +72,32 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/notebook_edit/test_notebook_edit/test_notebook_edit.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_cell_at_a_time_has_a_view");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_put_in_grows_the_cells_rows_and_a_character_typed_does_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_notebooks_keys_are_taken_and_others_are_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cells_added_changed_moved_cleared_and_deleted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_cell_menu_refuses_a_move_past_either_end");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/notebook_edit/test_notebook_edit/test_notebook_edit.c");
   run_test(test_one_cell_at_a_time_has_a_view, "test_one_cell_at_a_time_has_a_view", 74);
   run_test(test_a_line_put_in_grows_the_cells_rows_and_a_character_typed_does_not, "test_a_line_put_in_grows_the_cells_rows_and_a_character_typed_does_not", 90);

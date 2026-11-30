@@ -11,7 +11,7 @@
 static const char *s_input[CLI_LAUNCH_ARGS];
 static CliOutcome s_outcome;
 
-int main(int count, char **supplied)
+int program_main(int count, char **supplied)
 {
     (void)cli_pool_made(CLI_POOL_BYTES);
     cli_command_line_catalog_alloc();

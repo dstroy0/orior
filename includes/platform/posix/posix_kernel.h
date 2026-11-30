@@ -368,6 +368,9 @@ int kernel_execve(const char *path, char *const words[], char *const environment
 // folder, as execvp finds it. It answers only where it failed
 int kernel_execvp(const char *file, char *const words[]);
 
+// The same, with `environment` in place of the environment of this process. PATH comes from this process all the same
+int kernel_execvpe(const char *file, char *const words[], char *const environment[]);
+
 kernel_pid kernel_waitpid(kernel_pid process, int *status, int options);
 
 // The record of a child that waitid fills: the number of the child that ended, its user, and its code or its signal

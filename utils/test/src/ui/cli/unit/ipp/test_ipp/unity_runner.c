@@ -83,8 +83,52 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/ipp/test_ipp/test_ipp.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_begins_with_its_version_code_and_id");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_reads_its_code_id_and_counts_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_reads_its_groups_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_reads_its_attributes_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_reads_its_values_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_messages_document_follows_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_messages_memory_is_released_once_it_is_done");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_address_with_no_port_uses_ipps");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_address_releases_its_port");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_ipv6_host_is_read_from_its_brackets");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_encrypted_address_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_job_is_accepted_and_its_state_reported");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_canceled_job_ended");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_group_is_found_by_its_tag_a_number_is_read_first_and_a_truth_is_put");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_format_the_printer_does_not_accept_is_refused");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/ipp/test_ipp/test_ipp.c");
   run_test(test_a_message_begins_with_its_version_code_and_id, "test_a_message_begins_with_its_version_code_and_id", 186);
   run_test(test_a_message_reads_its_code_id_and_counts_back, "test_a_message_reads_its_code_id_and_counts_back", 194);

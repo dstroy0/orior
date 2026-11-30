@@ -75,8 +75,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/report/test_report/test_report.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_is_scrubbed_whatever_its_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_recent_list_holds_the_newest_twenty_errors_scrubbed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_fingerprint_ignores_numbers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_fingerprint_differs_by_category");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_panic_in_the_library_is_categorized_library");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_panic_in_the_command_line_is_categorized_cli");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_panic_in_the_window_is_categorized_ui");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_panic_outside_orior_is_categorized_unknown");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_stays_within_its_limit_and_names_its_template_and_category");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_category_is_one_the_template_names_and_the_reporters_answer_is_stored");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/report/test_report/test_report.c");
   run_test(test_a_path_is_scrubbed_whatever_its_case, "test_a_path_is_scrubbed_whatever_its_case", 20);
   run_test(test_the_recent_list_holds_the_newest_twenty_errors_scrubbed, "test_the_recent_list_holds_the_newest_twenty_errors_scrubbed", 29);

@@ -78,8 +78,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/db_pane/test_db_pane/test_db_pane.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_connections_read_with_none_chosen_are_as_one_sentence");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_chosen_connection_is_not_connected_until_connect_opens_its_schema");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_node_pressed_reads_its_level_once_and_a_second_press_closes_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_commit_and_roll_back_act_only_while_a_transaction_is_open");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_delete_of_every_row_asks_first_and_runs_only_on_run_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_connection_is_as_its_failure");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_nodes_menu_and_the_panes_own_are_the_catalogs_commands");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_show_its_first_rows_passes_the_tables_rows_to_the_grid");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_form_adds_a_connection_and_removes_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_disconnect_closes_the_connection_and_lets_its_result_go");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/db_pane/test_db_pane/test_db_pane.c");
   run_test(test_the_connections_read_with_none_chosen_are_as_one_sentence, "test_the_connections_read_with_none_chosen_are_as_one_sentence", 133);
   run_test(test_the_chosen_connection_is_not_connected_until_connect_opens_its_schema, "test_the_chosen_connection_is_not_connected_until_connect_opens_its_schema", 144);

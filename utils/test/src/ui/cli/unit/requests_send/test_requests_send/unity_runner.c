@@ -71,8 +71,26 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/requests_send/test_requests_send/test_requests_send.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_location_is_read_from_where_it_was_sent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_location_with_its_own_host_is_read_as_it_exists");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/requests_send/test_requests_send/test_requests_send.c");
   run_test(test_a_location_is_read_from_where_it_was_sent, "test_a_location_is_read_from_where_it_was_sent", 60);
   run_test(test_a_location_with_its_own_host_is_read_as_it_exists, "test_a_location_with_its_own_host_is_read_as_it_exists", 68);

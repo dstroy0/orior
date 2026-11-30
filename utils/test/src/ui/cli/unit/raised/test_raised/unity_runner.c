@@ -71,8 +71,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/raised/test_raised/test_raised.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_access_denied_is_a_refusal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_permission_denied_is_a_refusal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_read_only_file_system_is_a_refusal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_path_not_found_is_not_a_refusal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_full_device_is_not_a_refusal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_copy_over_replaces_the_target_with_the_staged_file");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/raised/test_raised/test_raised.c");
   run_test(test_windows_access_denied_is_a_refusal, "test_windows_access_denied_is_a_refusal", 17);
   run_test(test_permission_denied_is_a_refusal, "test_permission_denied_is_a_refusal", 22);

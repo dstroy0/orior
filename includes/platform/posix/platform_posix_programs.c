@@ -19,9 +19,6 @@
 #define PLATFORM_ENVIRONMENT_ENTRIES 4096u
 #define PLATFORM_SETTING_PAIRS (64u << 10u)
 
-// the environment of the process, which a child changes before it runs its program
-extern char **environ;
-
 // 1 where the environment entry `entry`, name=value, has the name of one of the settings of `start`
 static int platform_entry_named(const PlatformStart *start, const char *entry)
 {
@@ -39,15 +36,16 @@ static int platform_entry_named(const PlatformStart *start, const char *entry)
     return 0;
 }
 
-// The environment that a child runs its program in, made in the child before it runs. It holds the entries of this
-// process less those that the settings name, then each setting with a value as name=value. The call drops an entry
-// past the bounds. The tables are static: only the child of a fork writes them, and it runs nothing else
-static void platform_settings_made(const PlatformStart *start)
+// The environment that a child runs its program in, made in the child before it runs, which the exec takes. It holds
+// the entries of this process less those that the settings name, then each setting with a value as name=value. The
+// call drops an entry past the bounds. The tables are static: only the child of a fork writes them, and it runs
+// nothing else
+static char **platform_settings_made(const PlatformStart *start)
 {
     static char *s_entries[PLATFORM_ENVIRONMENT_ENTRIES + 1u];
     static char s_pairs[PLATFORM_SETTING_PAIRS];
     unsigned int entries = 0u;
-    for (char **entry = environ; (*entry != NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES); entry += 1)
+    for (char **entry = kernel_environment(); (*entry != NULL) && (entries < PLATFORM_ENVIRONMENT_ENTRIES); entry += 1)
     {
         if (!platform_entry_named(start, *entry))
         {
@@ -75,7 +73,7 @@ static void platform_settings_made(const PlatformStart *start)
         entries += 1u;
     }
     s_entries[entries] = NULL;
-    environ = s_entries;
+    return s_entries;
 }
 
 // the exit code of a status that waitpid gave, or -1 where a signal ended the process
@@ -99,9 +97,9 @@ int platform_program_shared(const PlatformStart *start, long long *code)
     }
     if (child == 0)
     {
-        platform_settings_made(start);
+        char **const environment = platform_settings_made(start);
         // exec takes its words as its declaration has them, and it writes to none of them
-        kernel_execvp(start->words[0], (char *const *)(uintptr_t)start->words);
+        kernel_execvpe(start->words[0], (char *const *)(uintptr_t)start->words, environment);
         kernel_exit(127);
     }
     int status = 0;
@@ -259,7 +257,7 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     }
     platform_child_placed(start);
     platform_child_lowered(start);
-    platform_settings_made(start);
+    char **const environment = platform_settings_made(start);
     if ((start->folder != NULL) && (kernel_chdir(start->folder) != 0))
     {
         kernel_exit(127);
@@ -269,7 +267,7 @@ static void platform_child_run(const PlatformStart *start, const PlatformEnds *e
     if (confined)
     {
         // exec takes its words as its declaration has them, and it writes to none of them
-        kernel_execvp(start->words[0], (char *const *)(uintptr_t)start->words);
+        kernel_execvpe(start->words[0], (char *const *)(uintptr_t)start->words, environment);
     }
     if (ends->report[1] >= 0)
     {
@@ -430,13 +428,13 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
         {
             kernel_exit(127);
         }
-        platform_settings_made(start);
+        char **const environment = platform_settings_made(start);
         if ((start->folder != NULL) && (kernel_chdir(start->folder) != 0))
         {
             kernel_exit(127);
         }
         // exec takes its words as its declaration has them, and it writes to none of them
-        kernel_execvp(start->words[0], (char *const *)(uintptr_t)start->words);
+        kernel_execvpe(start->words[0], (char *const *)(uintptr_t)start->words, environment);
         kernel_exit(127);
     }
     // the follower is the child's alone: a read of the leader meets its end once every holder of the follower ends

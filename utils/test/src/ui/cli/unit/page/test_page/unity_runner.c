@@ -77,8 +77,44 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/page/test_page/test_page.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_long_lines_second_row_has_no_number");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_long_lines_first_row_is_cut_to_the_page");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tab_is_four_spaces_wide");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_hundred_lines_alloc_at_min_three_pages");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_landscape_page_fits_fewer_rows");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_named_pages_print");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_not_named_does_not_print");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_page_ranges_read_as_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_color_turns_gray_by_its_lightness");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_color_reads_as_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_papers_name_is_written_as_ipp_and_pwg_write_it");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/page/test_page/test_page.c");
   run_test(test_a_long_lines_second_row_has_no_number, "test_a_long_lines_second_row_has_no_number", 82);
   run_test(test_a_long_lines_first_row_is_cut_to_the_page, "test_a_long_lines_first_row_is_cut_to_the_page", 94);

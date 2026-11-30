@@ -78,8 +78,44 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/font/test_font/test_font.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_square_of_four_draws_five_by_four");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pixel_inside_is_fully_covered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pixel_end_the_edge_is_not_covered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pixel_halved_by_the_edge_is_half_covered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_slope_in_the_top_row_covers_each_cell_by_its_area");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_system_font_has_a_glyph_for_h");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_system_font_is_monospace");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_h_draws_ink_and_not_everywhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_character_the_font_lacks_has_no_glyph");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_accented_character_has_an_outline");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/font/test_font/test_font.c");
   run_test(test_a_square_of_four_draws_five_by_four, "test_a_square_of_four_draws_five_by_four", 66);
   run_test(test_a_pixel_inside_is_fully_covered, "test_a_pixel_inside_is_fully_covered", 74);

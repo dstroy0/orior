@@ -82,8 +82,54 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/file_cell/test_file_cell/test_file_cell.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_size_is_answered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_reads_complete_into_a_cell_that_held_other_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_released_cell_comes_off_the_callers_owner");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_file_has_size_zero");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_file_reads_no_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_file_has_no_size");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_read_complete_is_in_its_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_read_complete_is_followed_by_zero_slack");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_read_complete_counts_to_the_named_owner_until_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_piece_contains_the_bytes_requested_for");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_piece_end_the_end_is_shorter_with_zero_slack");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_file_read_complete_has_no_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_file_read_complete_is_null_with_size_zero");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_releasing_null_changes_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_bytes_that_are_not_utf8_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_bytes_that_are_utf8_are_read");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/file_cell/test_file_cell/test_file_cell.c");
   run_test(test_a_files_size_is_answered, "test_a_files_size_is_answered", 46);
   run_test(test_a_file_reads_complete_into_a_cell_that_held_other_bytes, "test_a_file_reads_complete_into_a_cell_that_held_other_bytes", 53);

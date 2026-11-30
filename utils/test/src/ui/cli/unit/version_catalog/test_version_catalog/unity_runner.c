@@ -82,8 +82,56 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/version_catalog/test_version_catalog/test_version_catalog.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_catalog_reads_its_sections_in_order_with_no_error");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_librarys_alias_reads_its_module_and_version");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bundles_alias_reads_its_libraries");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_version_reference_no_version_names_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bundles_library_no_library_names_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_library_of_two_parts_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_snapshot_is_a_note");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_section_no_catalog_has_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_nearest_version_is_offered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_snapshot_offers_the_command_that_refreshes_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_else_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sections_name_completes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_version_reference_completes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tables_key_completes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tables_key_completes_after_a_dot");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bundles_library_completes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_catalogs_memory_is_released");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/version_catalog/test_version_catalog/test_version_catalog.c");
   run_test(test_a_catalog_reads_its_sections_in_order_with_no_error, "test_a_catalog_reads_its_sections_in_order_with_no_error", 61);
   run_test(test_a_librarys_alias_reads_its_module_and_version, "test_a_librarys_alias_reads_its_module_and_version", 122);

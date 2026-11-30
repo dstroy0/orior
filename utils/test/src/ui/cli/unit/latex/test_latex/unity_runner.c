@@ -75,8 +75,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/latex/test_latex/test_latex.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_engine_the_file_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_engine_the_file_names_in_the_other_form");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_fontspec_needs_lualatex");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_unicode_math_needs_lualatex");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_package_in_a_comment_is_not_used");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_after_the_first_command_names_no_engine");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plain_job_name_is_stored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_with_a_space_is_created_preview");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_end_ascii_is_created_preview");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/latex/test_latex/test_latex.c");
   run_test(test_the_engine_the_file_names, "test_the_engine_the_file_names", 62);
   run_test(test_the_engine_the_file_names_in_the_other_form, "test_the_engine_the_file_names_in_the_other_form", 67);

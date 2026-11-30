@@ -78,8 +78,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/runner/test_runner/test_runner.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_stop_ends_a_build_at_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setting_is_set_in_the_steps_environment");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setting_leads_the_steps_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_variable_is_set_when_its_param_has_its_value");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_variable_is_not_set_for_another_value");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_words_split_on_quotes_and_escapes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_text_has_no_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_quote_is_one_empty_word");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_quote_left_open_does_not_split");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_is_begun_with_its_program_and_takes_words_settings_and_a_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_variables_program_and_words_are_read_as_a_shell_splits_them");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/runner/test_runner/test_runner.c");
   run_test(test_stop_ends_a_build_at_once, "test_stop_ends_a_build_at_once", 111);
   run_test(test_a_setting_is_set_in_the_steps_environment, "test_a_setting_is_set_in_the_steps_environment", 139);

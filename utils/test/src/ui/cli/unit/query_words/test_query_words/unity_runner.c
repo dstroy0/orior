@@ -102,8 +102,92 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/query_words/test_query_words/test_query_words.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_list_names_every_loop_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_leave_is_read_off_the_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unknown_leave_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_leave_sent_is_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_loop_missing_a_program_reports_it_and_starts_no_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unknown_command_is_refused_with_the_list");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_command_is_refused_with_the_list");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tables_complete_names_are_those_with_every_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_steps_run_the_protocol_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_course_starts_at_the_first_step_where_none_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_course_starts_at_a_step_by_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_two_steps_share_names_the_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_from_flag_with_no_name_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_from_name_no_step_has_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_cross_has_no_base_where_none_is_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_cross_reads_its_base");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_base_not_written_as_the_cross_reads_it_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_architectures_alone_or_nothing_request_a_pull");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_fields_of_a_table_are_a_read_state_of_one_architecture");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_state_of_encodings_is_of_two_words_and_a_banks_size");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_version_is_read_off_nvcc");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_version_is_read_off_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_architectures_are_read_off_nvcc");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_vendors_archive_is_named_by_version");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_is_written_as_the_container_sees_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_reads_two_languages");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_reads_two_languages_and_a_part");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_reads_the_windows_flags_and_dry");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_words_not_a_querys_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dry_query_needs_a_part_for_its_pairs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parts_files_not_there_are_reported");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_languages_files_not_there_are_reported");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_bridges_writer_is_over_the_rulesets_named_or_all");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_rulesets_and_the_machine_files_writers_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_other_writer_is_read");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/query_words/test_query_words/test_query_words.c");
   run_test(test_the_list_names_every_loop_once, "test_the_list_names_every_loop_once", 165);
   run_test(test_leave_is_read_off_the_words, "test_leave_is_read_off_the_words", 179);

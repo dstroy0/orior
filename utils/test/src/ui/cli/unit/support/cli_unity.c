@@ -229,3 +229,84 @@ void cli_unity_output_char(int character)
         platform_line_out_ended();
     }
 }
+
+// the frame of the test that runs, which Unity's TEST_PROTECT saves and its TEST_ABORT restores (cli_unity_jump.h)
+unsigned long long cli_unity_jump_frame[CLI_UNITY_FRAME_WORDS];
+
+#if defined(__aarch64__)
+// AAPCS64 5.1.1 and 5.1.2 keep x19 to x28, the frame pointer x29, the link register x30 and the stack pointer. They
+// also keep the low halves d8 to d15 of v8 to v15. The jump answers its value, or 1 where the value is 0
+__asm__(".text\n"
+        ".global cli_unity_setjmp\n"
+        ".type cli_unity_setjmp, %function\n"
+        "cli_unity_setjmp:\n"
+        "    stp x19, x20, [x0, #0]\n"
+        "    stp x21, x22, [x0, #16]\n"
+        "    stp x23, x24, [x0, #32]\n"
+        "    stp x25, x26, [x0, #48]\n"
+        "    stp x27, x28, [x0, #64]\n"
+        "    stp x29, x30, [x0, #80]\n"
+        "    mov x2, sp\n"
+        "    str x2, [x0, #104]\n"
+        "    stp d8, d9, [x0, #112]\n"
+        "    stp d10, d11, [x0, #128]\n"
+        "    stp d12, d13, [x0, #144]\n"
+        "    stp d14, d15, [x0, #160]\n"
+        "    mov w0, #0\n"
+        "    ret\n"
+        ".size cli_unity_setjmp, . - cli_unity_setjmp\n"
+        ".global cli_unity_longjmp\n"
+        ".type cli_unity_longjmp, %function\n"
+        "cli_unity_longjmp:\n"
+        "    ldp x19, x20, [x0, #0]\n"
+        "    ldp x21, x22, [x0, #16]\n"
+        "    ldp x23, x24, [x0, #32]\n"
+        "    ldp x25, x26, [x0, #48]\n"
+        "    ldp x27, x28, [x0, #64]\n"
+        "    ldp x29, x30, [x0, #80]\n"
+        "    ldr x2, [x0, #104]\n"
+        "    mov sp, x2\n"
+        "    ldp d8, d9, [x0, #112]\n"
+        "    ldp d10, d11, [x0, #128]\n"
+        "    ldp d12, d13, [x0, #144]\n"
+        "    ldp d14, d15, [x0, #160]\n"
+        "    cmp w1, #0\n"
+        "    csinc w0, w1, wzr, ne\n"
+        "    br x30\n"
+        ".size cli_unity_longjmp, . - cli_unity_longjmp\n");
+#elif defined(__x86_64__)
+// the System V ABI of x86-64: rbx, rbp and r12 to r15, the stack pointer past the return address, and the return
+// address. The jump answers its value, or 1 where the value is 0
+__asm__(".text\n"
+        ".global cli_unity_setjmp\n"
+        ".type cli_unity_setjmp, @function\n"
+        "cli_unity_setjmp:\n"
+        "    mov %rbx, 0(%rdi)\n"
+        "    mov %rbp, 8(%rdi)\n"
+        "    mov %r12, 16(%rdi)\n"
+        "    mov %r13, 24(%rdi)\n"
+        "    mov %r14, 32(%rdi)\n"
+        "    mov %r15, 40(%rdi)\n"
+        "    lea 8(%rsp), %rdx\n"
+        "    mov %rdx, 48(%rdi)\n"
+        "    mov (%rsp), %rdx\n"
+        "    mov %rdx, 56(%rdi)\n"
+        "    xor %eax, %eax\n"
+        "    ret\n"
+        ".size cli_unity_setjmp, . - cli_unity_setjmp\n"
+        ".global cli_unity_longjmp\n"
+        ".type cli_unity_longjmp, @function\n"
+        "cli_unity_longjmp:\n"
+        "    xor %eax, %eax\n"
+        "    cmp $1, %esi\n"
+        "    adc %esi, %eax\n"
+        "    mov 0(%rdi), %rbx\n"
+        "    mov 8(%rdi), %rbp\n"
+        "    mov 16(%rdi), %r12\n"
+        "    mov 24(%rdi), %r13\n"
+        "    mov 32(%rdi), %r14\n"
+        "    mov 40(%rdi), %r15\n"
+        "    mov 48(%rdi), %rsp\n"
+        "    jmp *56(%rdi)\n"
+        ".size cli_unity_longjmp, . - cli_unity_longjmp\n");
+#endif

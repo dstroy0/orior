@@ -75,8 +75,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/python_paths/test_python_paths/test_python_paths.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_found_by_walking_up_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_folders_of_a_loop_over_named_folders_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pathlib_parents_and_a_split_path_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_folders_a_folder_scan_finds_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_call_parses_with_its_three_arguments");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_f_string_does_not_parse");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tuple_parses_with_its_two_items");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parent_of_a_windows_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parent_of_a_folder_on_a_windows_drive_is_the_drive");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parent_of_a_posix_path");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/python_paths/test_python_paths/test_python_paths.c");
   run_test(test_a_folder_found_by_walking_up_is_read, "test_a_folder_found_by_walking_up_is_read", 65);
   run_test(test_the_folders_of_a_loop_over_named_folders_are_read, "test_the_folders_of_a_loop_over_named_folders_are_read", 75);

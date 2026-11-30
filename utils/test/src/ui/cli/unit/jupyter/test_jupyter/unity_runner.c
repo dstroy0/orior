@@ -81,8 +81,50 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/jupyter/test_jupyter/test_jupyter.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_signed_message_reads_back_with_its_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_signed_message_reads_back_with_its_content");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_forged_message_does_not_read_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cells_print_is_received");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cells_value_is_received");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cells_error_is_received");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_loop_interrupted_stops");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_kernel_stops_when_requested");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_kernel_with_no_debugpy_reports_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_debugpy_listens_at_a_port");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_other_code_is_named_as_the_kernel_names_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_code_is_named_by_the_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_only_the_next_run_is_named_by_the_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_debugpy_listens_at_the_same_port_again");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/jupyter/test_jupyter/test_jupyter.c");
   run_test(test_a_signed_message_reads_back_with_its_type, "test_a_signed_message_reads_back_with_its_type", 302);
   run_test(test_a_signed_message_reads_back_with_its_content, "test_a_signed_message_reads_back_with_its_content", 314);

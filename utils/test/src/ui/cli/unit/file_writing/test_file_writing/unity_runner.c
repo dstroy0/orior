@@ -71,8 +71,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/file_writing/test_file_writing/test_file_writing.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_gsm_written_in_pieces_holds_its_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_seal_adjacent_it_holds_the_root_of_those_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_markdown_file_is_written_with_no_seal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_writing_again_replaces_the_bytes_and_the_root");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_sealed_types_are_g_gsm_and_the_k_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_seal_and_key_files_are_not_sealed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_other_names_are_not_sealed");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/file_writing/test_file_writing/test_file_writing.c");
   run_test(test_a_gsm_written_in_pieces_holds_its_bytes, "test_a_gsm_written_in_pieces_holds_its_bytes", 70);
   run_test(test_the_seal_adjacent_it_holds_the_root_of_those_bytes, "test_the_seal_adjacent_it_holds_the_root_of_those_bytes", 75);

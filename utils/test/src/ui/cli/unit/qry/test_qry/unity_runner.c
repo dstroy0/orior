@@ -71,8 +71,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/qry/test_qry/test_qry.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_names_come_in_the_order_of_their_first_records");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_names_records_are_joined");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_another_names_records_are_joined");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/qry/test_qry/test_qry.c");
   run_test(test_a_runs_names_come_in_the_order_of_their_first_records, "test_a_runs_names_come_in_the_order_of_their_first_records", 69);
   run_test(test_a_names_records_are_joined, "test_a_names_records_are_joined", 78);

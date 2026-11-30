@@ -82,8 +82,56 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/notebook/test_notebook/test_notebook.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cells_source_reads_as_one_string");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cells_output_text_reads_as_one_string");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_notebook_writes_back_unchanged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_script_stores_its_lines_before_a_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_percent_mark_begins_a_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cells_mark_names_its_title");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_markdown_cell_reads_from_behind_its_comments");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_script_writes_back_unchanged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_script_of_cells_is_a_notebook");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plain_script_is_not_a_notebook");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_merge_allocs_each_sides_changes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_merge_separates_a_cell_both_sides_changed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_merge_separates_a_cell_one_changed_and_the_other_deleted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_merges_memory_is_sized_to_its_notebooks_and_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_diff_reads_sources_and_outputs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_diff_reads_a_result_errors_and_the_types_of_an_outputs_data");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_notebook_without_outputs_has_no_run_counts_or_outputs");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/notebook/test_notebook/test_notebook.c");
   run_test(test_a_cells_source_reads_as_one_string, "test_a_cells_source_reads_as_one_string", 132);
   run_test(test_a_cells_output_text_reads_as_one_string, "test_a_cells_output_text_reads_as_one_string", 139);

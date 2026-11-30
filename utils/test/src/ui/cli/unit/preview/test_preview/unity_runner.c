@@ -81,8 +81,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/preview/test_preview/test_preview.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_type_answers_each_ending_and_none_for_others");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mode_reads_its_word_turns_off_where_it_is_and_is_saved");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_markdown_positions_every_block_as_items_sorted_by_top");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_markdown_cells_are_the_size_of_what_they_carry");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bare_address_is_a_link_to_its_last_punctuation");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_address_that_runs_script_is_no_link");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_first_starts_at_the_outermost_block_at_a_top");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_line_at_and_top_of_answer_each_other_between_two_blocks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_wheel_leads_the_view_and_the_follow_leads_nothing_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scroll_by_the_editor_moves_the_top_and_none_goes_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_cursor_line_marks_its_block");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_press_follows_its_link_and_elsewhere_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_step_positions_the_text_again_only_where_it_changed");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/preview/test_preview/test_preview.c");
   run_test(test_type_answers_each_ending_and_none_for_others, "test_type_answers_each_ending_and_none_for_others", 208);
   run_test(test_mode_reads_its_word_turns_off_where_it_is_and_is_saved, "test_mode_reads_its_word_turns_off_where_it_is_and_is_saved", 228);

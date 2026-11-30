@@ -73,8 +73,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/editorconfig/test_editorconfig/test_editorconfig.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_star_section_applies");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_brace_list_matches_each_extension");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_nearer_file_overrides_its_parent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_double_star_crosses_folders");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_character_class_matches_its_digits_only");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tab_width_sizes_tabs_with_no_indent_size");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_range_nested_braces_a_negated_class_a_question_mark_and_an_escape_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_no_section_matches_has_no_indentation_set");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/editorconfig/test_editorconfig/test_editorconfig.c");
   run_test(test_the_star_section_applies, "test_the_star_section_applies", 49);
   run_test(test_a_brace_list_matches_each_extension, "test_a_brace_list_matches_each_extension", 54);

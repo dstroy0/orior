@@ -68,8 +68,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/base64/test_base64/test_base64.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_bytes_are_written_with_the_pad_each_remainder_takes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_base64_is_read_back_with_whitespace_passed_over");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_that_is_not_base64_or_does_not_fit_is_refused");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/base64/test_base64/test_base64.c");
   run_test(test_bytes_are_written_with_the_pad_each_remainder_takes, "test_bytes_are_written_with_the_pad_each_remainder_takes", 27);
   run_test(test_base64_is_read_back_with_whitespace_passed_over, "test_base64_is_read_back_with_whitespace_passed_over", 36);

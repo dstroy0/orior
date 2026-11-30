@@ -95,8 +95,70 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/files/test_files/test_files.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_written_where_a_folder_exists_is_refused_with_the_systems_reason");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pattern_of_code_matches_each_file_in_its_language");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_workers_searching_many_files_lose_no_line_and_return_them_in_the_order_of_the_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_finding_more_lines_than_it_returns_returns_the_first_in_the_order_of_the_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_its_repository_ignores_lists_its_files_from_the_disk");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_go_to_the_callback_once_and_their_cell_goes_back_before_the_return");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_types_view_records_each_files_name_and_ending_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_git_would_track_is_tracked");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_in_a_folder_created_since_is_tracked");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_a_folder_further_down_is_tracked");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_under_a_folder_git_ignores_is_not_tracked");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_report_what_the_views_and_their_lists_use_of_the_series_cellularum");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_and_a_file_are_created_with_the_folders_above_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_repository_names_the_paths_it_ignores");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_through_the_repositorys_folder_or_a_target_folder_is_skipped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_asked_to_locate_leaves_its_lines_located_by_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folders_entries_are_listed_in_a_cell_and_a_folder_listed_by_the_same_means");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_free_name_is_numbered_a_file_is_written_in_parts_and_a_save_goes_beside_the_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_fuzzy_match_scores_the_querys_characters_found_in_their_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_explorer_lists_the_tree_builds_a_rows_menu_and_reports_a_stale_mark_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_unread_is_read_behind_the_window_until_it_is_listed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_workers_lines_are_stored_and_read_back_in_the_order_of_the_files");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/files/test_files/test_files.c");
   run_test(test_a_file_written_where_a_folder_exists_is_refused_with_the_systems_reason, "test_a_file_written_where_a_folder_exists_is_refused_with_the_systems_reason", 145);
   run_test(test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each_released, "test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each_released", 159);

@@ -124,8 +124,140 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/regexp/test_regexp/test_regexp.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_digit_class_repeats");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_set_of_ranges_and_a_word_class");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_negated_set_with_escapes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_hexadecimal_number_with_a_suffix");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bounded_repeat_ends_at_a_boundary");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bounded_repeat_with_no_boundary_does_not_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_exact_repeat");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_open_repeat");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_brace_with_no_least_is_literal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_escaped_dot_is_a_dot");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dot_stops_at_a_line_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_hexadecimal_and_code_point_escapes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_match_is_sticky_at_its_position");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_match_does_not_search_ahead");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_start_anchor_at_the_start");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_start_anchor_past_the_start_does_not_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_end_anchor_at_the_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_end_anchor_alone_matches_nothing_at_the_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_word_boundaries_around_a_word");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_word_boundaries_inside_a_longer_word_do_not_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_optional_groups_read_a_number");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lookahead_that_holds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lookahead_that_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_negative_lookahead_backs_off");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_first_alternative_wins");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lazy_repeat_stops_early");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_greedy_repeat_runs_far");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_repeated_group");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_groups_backtrack_to_a_whole_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_repeated_repeat_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_repeat_of_nothing_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_set_matches_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_negated_empty_set_matches_anything");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_group_reads_its_part");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_group_that_took_no_part_is_not_set");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_backreference_with_two_groups");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_backreference_to_the_opening_quote");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_case_flag_folds_a_literal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_case_flag_folds_a_range");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_case_flag_case_matters");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_character_and_number_properties_under_the_u_flag");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_negated_property");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_case_properties");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_u_flag_a_property_is_literal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lookbehind_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_named_group_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_property_not_read_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unclosed_group_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unopened_group_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_quantifier_of_nothing_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_with_escapes_matches");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_followed_by_a_colon_is_a_key");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_with_no_colon_is_not_a_key");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_of_any_length_is_taken_a_pass_at_a_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_repetition_a_pass_at_a_time_matches_as_backtracking_does");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_repetition_that_goes_too_deep_gives_up");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_repetition_inside_its_stack_matches");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runaway_pattern_gives_up");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/regexp/test_regexp/test_regexp.c");
   run_test(test_a_digit_class_repeats, "test_a_digit_class_repeats", 128);
   run_test(test_a_set_of_ranges_and_a_word_class, "test_a_set_of_ranges_and_a_word_class", 133);

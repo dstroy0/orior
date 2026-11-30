@@ -105,8 +105,90 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/document/test_document/test_document.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_is_split_as_the_page_splits_a_file_a_char_end_the_basic_plane_two_units");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit_writes_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_edits_are_written_from_the_last_to_the_first_with_the_texts_shape_after_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_edit_end_the_text_is_refused_and_the_text_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_is_stored_with_its_shape_until_it_is_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_find_with_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_find_without_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_find_complete_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_find_folds_the_long_s_and_the_kelvin_sign");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_line_that_reaches_the_max_is_searched_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_find_without_case_finds_a_character_outside_ascii_in_either_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_complete_words_adjacent_text_outside_ascii_a_mark_ends_a_word_a_character_does_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pattern_is_found_by_the_regular_expressions_the_colorer_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_patterns_cols_are_in_utf16_units_end_a_character_outside_the_basic_plane");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pattern_that_does_not_read_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_finds_cols_are_in_utf16_units");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_find_without_case_finds_an_underscored_prefix");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_found_runs_over_a_lines_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_small_text_is_searched_while_the_pool_has_little_capacity");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stored_text_is_found_and_its_joined_lines_created_again_after_an_edit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_is_colored_by_a_grammar");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_read_complete_names_the_lines_the_page_stores");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_lines_entered_state_reads_back_by_its_number_after_the_walk");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_compaction_the_cells_refuse_leaves_every_lines_runs_as_they_were");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_roles_say_whether_a_col_is_inside_a_comment");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_branchs_file_opens_as_a_paged_text_colored_by_a_grammar");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_find_each_passes_every_match_with_its_line_and_cols");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_shape_of_lines_counts_their_lines_and_units");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stored_lines_units_are_copied_out_and_a_line_past_the_end_is_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_utf16_units_read_as_characters_and_write_as_utf8_and_json");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_walks_telemetry_switches_on_and_off_around_a_walk");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_states_of_deep_blocks_hold_through_the_merges_of_the_index");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_names_on_a_texts_lines_come_once_each_the_cursors_own_left_out");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/document/test_document/test_document.c");
   run_test(test_a_text_is_split_as_the_page_splits_a_file_a_char_end_the_basic_plane_two_units, "test_a_text_is_split_as_the_page_splits_a_file_a_char_end_the_basic_plane_two_units", 220);
   run_test(test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit_writes_it, "test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit_writes_it", 229);

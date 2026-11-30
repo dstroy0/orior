@@ -96,8 +96,80 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/db/test_db/test_db.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_connections_are_stored_each_by_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_another_connection_has_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connection_renamed_stays_in_its_position");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_password_is_stored_in_the_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connection_is_removed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connections_account_names_its_server_and_its_tunnel");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_keychain_stores_a_password_and_forgets_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sqlite_database_opens_with_its_version");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_insert_reports_what_it_did");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_querys_first_page_comes_the_remainder_waiting");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_numbers_column_is_numeric");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_value_is_written_as_the_window_shows_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_later_page_is_read_from_the_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_delete_of_every_row_prompts_first_with_its_count_and_does_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_transaction_is_open_until_it_is_rolled_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failure_reports_error");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_schema_is_main");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_schema_lists_its_objects");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_table_lists_its_columns_and_indexes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_column_has_its_type_and_default");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_csv_export_writes_every_row_with_its_head");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_json_export_writes_each_row_an_object_of_its_columns");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_statement_is_recorded_in_the_history");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_statement_that_shapes_the_schema_names_its_object");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_slow_statement_is_stopped_at_once_and_the_connection_answers_after");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_postgres_connection_stores_no_password_in_a_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_mysql_connection_stores_no_password_in_a_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_connection_closed_is_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failure_of_a_message_alone_is_written_with_its_empty_code_detail_and_hint_and_the_pane_head_has_two_rows");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/db/test_db/test_db.c");
   run_test(test_connections_are_stored_each_by_its_name, "test_connections_are_stored_each_by_its_name", 202);
   run_test(test_a_name_another_connection_has_is_refused, "test_a_name_another_connection_has_is_refused", 208);

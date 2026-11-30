@@ -73,8 +73,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/arith/test_arith/test_arith.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_floor_and_ceiling_cut_at_whole_values");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_round_takes_a_half_away_from_zero");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_absolute_value_least_max_and_remainder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_root_squares_back_to_its_value");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_sine_and_cosine_at_the_axes_and_their_identity");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_exponential_and_logarithm_invert_each_other");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_hypotenuse_arc_tangent_and_arc_cosine");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_power_and_finite");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/arith/test_arith/test_arith.c");
   run_test(test_floor_and_ceiling_cut_at_whole_values, "test_floor_and_ceiling_cut_at_whole_values", 18);
   run_test(test_round_takes_a_half_away_from_zero, "test_round_takes_a_half_away_from_zero", 36);

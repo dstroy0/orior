@@ -82,8 +82,54 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/pg/test_pg/test_pg.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_scrams_final_message_has_rfc_7677s_proof");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_scrams_signature_is_rfc_7677s");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_server_reports_its_version");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_releases_its_columns_each_of_its_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_of_rows_comes_and_the_remainder_wait");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pages_rows_come_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_null_is_read_as_null");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_time_with_a_zone_has_its_offset");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_next_page_follows_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_last_page_ends_with_the_statements_tag");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failure_releases_the_servers_code");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_open_transaction_is_reported");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_closed_transaction_is_reported");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cancel_stops_a_statement_and_the_connection_answers_after_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_md5_user_signs_in_with_its_password_and_not_another");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cleartext_user_signs_in_with_its_password_and_not_another");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/pg/test_pg/test_pg.c");
   run_test(test_scrams_final_message_has_rfc_7677s_proof, "test_scrams_final_message_has_rfc_7677s_proof", 153);
   run_test(test_scrams_signature_is_rfc_7677s, "test_scrams_signature_is_rfc_7677s", 159);

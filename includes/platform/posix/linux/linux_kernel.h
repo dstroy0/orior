@@ -40,6 +40,8 @@
 #define LINUX_CALL_SETSOCKOPT 54
 #define LINUX_CALL_GETSOCKOPT 55
 #define LINUX_CALL_CLONE 56
+#define LINUX_CALL_FORK 57
+#define LINUX_CALL_VFORK 58
 #define LINUX_CALL_EXECVE 59
 #define LINUX_CALL_EXIT 60
 #define LINUX_CALL_WAIT4 61
@@ -51,6 +53,7 @@
 #define LINUX_CALL_GETCWD 79
 #define LINUX_CALL_CHDIR 80
 #define LINUX_CALL_GETUID 102
+#define LINUX_CALL_GETGID 104
 #define LINUX_CALL_SETPGID 109
 #define LINUX_CALL_SETSID 112
 #define LINUX_CALL_GETPRIORITY 140
@@ -151,6 +154,7 @@
 #define LINUX_CALL_PRCTL 167
 #define LINUX_CALL_GETPID 172
 #define LINUX_CALL_GETUID 174
+#define LINUX_CALL_GETGID 176
 #define LINUX_CALL_GETTID 178
 #define LINUX_CALL_SOCKET 198
 #define LINUX_CALL_BIND 200
@@ -193,7 +197,12 @@
 #endif
 
 // the numbers that both architectures share, past the calls that each numbers alone
+#define LINUX_CALL_IO_URING_SETUP 425
 #define LINUX_CALL_CLONE3 435
+
+// the flag of umount2 that detaches a mount from the tree, as include/linux/fs.h of the kernel numbers it. No header of
+// the kernel's interface to programs defines it
+#define LINUX_MNT_DETACH 0x00000002
 
 // The calls of the kernel with zero to six words. The instruction of the call keeps every register but some. It loses
 // those of the words, that of the answer, and those that the architecture names as lost to the call

@@ -88,8 +88,58 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/interface/test_interface/test_interface.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_joins_by_its_key");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_listens_on_its_channels");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_on_its_channel_reaches_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_is_received_with_its_speaker");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_note_is_received_by_both_its_listeners");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_may_not_send_where_its_key_does_not_permit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_may_not_listen_where_its_key_does_not_permit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_of_another_process_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_of_no_part_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_of_the_containers_own_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_persistent_key_is_accepted_from_any_process");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_persistent_key_sends_on_its_own_channel");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_persistent_key_receives_its_answer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_persistent_key_is_refused_a_channel_it_does_not_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_not_persistent_is_accepted_from_its_own_process_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_of_a_process_is_accepted_from_every_process_under_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_end_the_max_a_frame_accepts_is_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_position_is_released_once_its_process_is_removed");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/interface/test_interface/test_interface.c");
   run_test(test_a_process_joins_by_its_key, "test_a_process_joins_by_its_key", 349);
   run_test(test_a_process_listens_on_its_channels, "test_a_process_listens_on_its_channels", 356);

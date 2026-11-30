@@ -75,8 +75,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/prompt/test_prompt/test_prompt.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_confirm_has_the_sentence_the_statement_and_the_buttons_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_ask_for_a_line_has_the_sentence_the_field_and_the_buttons");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_text_typed_goes_at_the_fields_end_and_backspace_takes_one_character");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_enter_answers_the_first_button_with_the_fields_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_escape_closes_the_ask_with_no_answer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_password_row_carries_the_count_of_its_characters_only");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_calls_the_continuation_once_and_gives_the_cells_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_button_past_the_last_is_no_answer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_continuation_may_open_the_next_ask");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_statement_is_cut_to_its_max");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/prompt/test_prompt/test_prompt.c");
   run_test(test_a_confirm_has_the_sentence_the_statement_and_the_buttons_in_order, "test_a_confirm_has_the_sentence_the_statement_and_the_buttons_in_order", 80);
   run_test(test_an_ask_for_a_line_has_the_sentence_the_field_and_the_buttons, "test_an_ask_for_a_line_has_the_sentence_the_field_and_the_buttons", 98);

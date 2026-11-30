@@ -86,8 +86,62 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/query_run/test_query_run/test_query_run.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_runs_of_a_folder_are_numbered_newest_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_next_run_is_numbered_after_the_newest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_retention_stores_the_newest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_retention_removes_the_restored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folders_runs_are_counted_to_the_query_while_in_use");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_crystal_is_found_where_none_is_built");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_crystals_program_is_found_where_it_is_built");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_is_named_under_the_top_of_the_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_path_on_a_drive_outside_the_tree_is_named_by_its_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_a_path_at_the_root_outside_the_tree_is_named_by_its_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_starts_its_writer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failed_loop_still_stops_its_writer_and_stores_its_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_step_joins_a_run_left_open");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_steps_end_leaves_the_writer_running_with_its_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_step_joins_a_run_whose_writer_has_stopped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_written_is_recorded_as_a_leaf");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_later_step_reads_the_runs_own_not_the_disks_older_copy");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_end_releases_the_cells_of_its_leaves");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/query_run/test_query_run/test_query_run.c");
   run_test(test_runs_of_a_folder_are_numbered_newest_first, "test_runs_of_a_folder_are_numbered_newest_first", 169);
   run_test(test_the_next_run_is_numbered_after_the_newest, "test_the_next_run_is_numbered_after_the_newest", 176);

@@ -76,8 +76,44 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/net/test_net/test_net.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_host_of_a_url_drops_scheme_port_path_and_query");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_host_of_a_scp_style_ssh_address");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_host_of_an_ssh_url_drops_the_user_and_port");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_host_with_a_port");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_host_of_a_bracketed_ipv6_address");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_host_of_a_url_on_an_ipv4_address");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_loopback_names_are_local");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_other_hosts_are_not_local");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_folders_and_files_on_this_machine_are_paths");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_remote_addresses_are_not_paths");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/net/test_net/test_net.c");
   run_test(test_host_of_a_url_drops_scheme_port_path_and_query, "test_host_of_a_url_drops_scheme_port_path_and_query", 25);
   run_test(test_host_of_a_scp_style_ssh_address, "test_host_of_a_scp_style_ssh_address", 30);

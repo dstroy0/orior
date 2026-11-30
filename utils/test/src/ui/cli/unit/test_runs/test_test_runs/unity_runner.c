@@ -87,8 +87,62 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/test_runs/test_test_runs/test_test_runs.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_is_spread_by_complete_files_the_largest_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_has_no_more_shares_than_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_has_one_share_where_one_is_requested");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pytests_verbose_line_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pytests_verbose_line_is_read_with_a_tests_parameters");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pytests_summary_is_not_a_result");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_unittests_verbose_line_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_unittests_verbose_line_reads_a_skipped_test");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_test_is_named_as_unittest_accepts_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failure_has_its_message_and_the_line_it_failed_at");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_test_that_passed_has_its_time");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_test_skipped_has_its_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_reports_tags_and_texts_are_in_cells_sized_to_it_and_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_unittests_failures_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_files_use_two_processes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_end_has_its_counts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_real_failure_has_its_message_and_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_real_skipped_test_is_reported_skipped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_coverage_reports_a_files_lines_run_result_and_missed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stop_with_no_run_going_changes_nothing");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/test_runs/test_test_runs/test_test_runs.c");
   run_test(test_a_run_is_spread_by_complete_files_the_largest_first, "test_a_run_is_spread_by_complete_files_the_largest_first", 195);
   run_test(test_a_run_has_no_more_shares_than_files, "test_a_run_has_no_more_shares_than_files", 215);

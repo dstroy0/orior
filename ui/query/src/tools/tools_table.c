@@ -44,14 +44,27 @@ const char *const g_query_mmgr[] = {
     "includes/platform/platform_process.c", "includes/platform/platform_pool.c", "includes/platform/platform_file.c",
     "includes/platform/windows/platform_windows.c", "includes/platform/posix/platform_posix.c",
     "includes/platform/posix/linux/platform_linux.c", "includes/platform/posix/macos/platform_macos.c",
-    "includes/platform/platform_shared.c", NULL};
+    "includes/platform/platform_shared.c",
+    // The calls of the kernel with no C library. On Linux, also the entry of the image and its thread storage
+    // (linux_runtime.c), as ui/cli/build.sh links every program
+    "includes/platform/posix/posix_kernel_shared.c", "includes/platform/posix/posix_resolver.c",
+    "includes/platform/posix/posix_zone.c",
+    "includes/platform/posix/linux/linux_calls.c", "includes/platform/posix/linux/linux_socket_calls.c",
+    "includes/platform/posix/linux/linux_process_calls.c", "includes/platform/posix/linux/linux_terminal_calls.c",
+    "includes/platform/posix/linux/linux_runtime.c", NULL};
 
 // MMgr's include folders, from the top of the tree, and the settings its build takes, given every compile
 const char *const g_query_mmgr_includes[] = {"includes/mmgr/include", "includes/mmgr/src",
                                              "includes/embedded_types/include", "includes/mmgr/test/support", NULL};
 
 const char *const g_query_mmgr_settings[] = {"-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32",
-                                             "-DMMGR_CARCER_OWNERS=1024u", NULL};
+                                             "-DMMGR_CARCER_OWNERS=1024u",
+#if defined(__linux__) && defined(__aarch64__)
+                                             // the atomics inline, as atomic_words_of in ui/cli/build.sh writes them:
+                                             // the outline helpers need the C library
+                                             "-mno-outline-atomics",
+#endif
+                                             NULL};
 
 // the folders the file definitions' headers are in beyond their sources' own
 const char *const g_query_file_defs_headers[] = {"includes/file_defs", "includes/parsers",

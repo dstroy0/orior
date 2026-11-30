@@ -69,8 +69,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/cores/test_cores/test_cores.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_reserving_zero_reserves_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_reserving_one_leaves_the_remainder_for_work");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_reserving_more_than_the_machine_has_leaves_one_for_work");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_reserving_two_leaves_the_remainder_for_work");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/cores/test_cores/test_cores.c");
   run_test(test_reserving_zero_reserves_one, "test_reserving_zero_reserves_one", 23);
   run_test(test_reserving_one_leaves_the_remainder_for_work, "test_reserving_one_leaves_the_remainder_for_work", 29);

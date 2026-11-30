@@ -77,8 +77,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/sift/test_sift/test_sift.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_sift_finds_what_the_plain_comparison_finds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_without_case_agrees_with_the_plain_comparison");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_without_case_finds_each_character_in_either_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_only_characters_fold");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_needle_at_the_ends_and_in_the_middle_of_a_long_text_is_found_once_each");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_with_zero_bytes_is_searched_past_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_needle_is_found_nowhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_needle_longer_than_the_text_is_found_nowhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_text_contains_nothing");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/sift/test_sift/test_sift.c");
   run_test(test_the_sift_finds_what_the_plain_comparison_finds, "test_the_sift_finds_what_the_plain_comparison_finds", 118);
   run_test(test_a_search_without_case_agrees_with_the_plain_comparison, "test_a_search_without_case_agrees_with_the_plain_comparison", 152);

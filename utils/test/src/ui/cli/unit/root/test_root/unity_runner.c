@@ -73,8 +73,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/root/test_root/test_root.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mounting_a_folder_again_saves_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_in_a_mounted_folder_is_reached_by_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_mounted_file_is_reached_by_its_name_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_mounted_path_written_relative_to_the_tree_names_the_mount");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_of_the_tree_is_written_from_its_top");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_climbing_out_of_a_mount_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_mount_that_does_not_exist_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mounts_past_the_cells_first_size_are_each_reached");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unmounted_name_is_no_longer_reached");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/root/test_root/test_root.c");
   run_test(test_mounting_a_folder_again_saves_its_name, "test_mounting_a_folder_again_saves_its_name", 65);
   run_test(test_a_file_in_a_mounted_folder_is_reached_by_its_name, "test_a_file_in_a_mounted_folder_is_reached_by_its_name", 73);

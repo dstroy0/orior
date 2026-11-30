@@ -79,8 +79,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/db_servers/test_db_servers/test_db_servers.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_postgres_reads_the_sessions_zone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_postgres_reads_the_schemas");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_postgres_reads_a_schemas_tables");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_postgres_reads_a_tables_columns");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_update_of_every_row_prompts_with_its_count");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connection_that_matters_prompts_before_a_write");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connection_that_matters_does_not_prompt_before_a_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_only_connections_server_refuses_a_write");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_reads_the_sessions_zone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_reads_the_databases");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_mysql_reads_a_tables_columns_and_indexes");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/db_servers/test_db_servers/test_db_servers.c");
   run_test(test_postgres_reads_the_sessions_zone, "test_postgres_reads_the_sessions_zone", 140);
   run_test(test_postgres_reads_the_schemas, "test_postgres_reads_the_schemas", 148);

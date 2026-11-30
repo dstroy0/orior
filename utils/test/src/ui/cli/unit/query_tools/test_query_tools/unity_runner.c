@@ -83,8 +83,52 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/query_tools/test_query_tools/test_query_tools.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_pattern_of_every_tool_reaches_a_file_of_the_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_two_sources_of_a_tool_share_an_object");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_file_definitions_are_what_every_program_links");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_paths_input_the_compilers_use_forward_slashes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_binary_is_stale");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_binary_newer_than_every_source_is_not_stale");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_binary_older_than_its_sources_is_stale");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_object_newer_than_its_source_and_every_header_is_fresh");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_header_newer_than_the_object_compiles_it_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_source_newer_than_the_object_compiles_it_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_object_is_compiled");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_object_with_no_newer_header_is_fresh");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_compiler_is_reported_and_nothing_is_built");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_writer_with_no_words_exits_2");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_built_tool_is_not_stale");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/query_tools/test_query_tools/test_query_tools.c");
   run_test(test_every_pattern_of_every_tool_reaches_a_file_of_the_tree, "test_every_pattern_of_every_tool_reaches_a_file_of_the_tree", 103);
   run_test(test_no_two_sources_of_a_tool_share_an_object, "test_no_two_sources_of_a_tool_share_an_object", 125);

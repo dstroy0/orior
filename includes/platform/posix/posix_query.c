@@ -76,9 +76,9 @@ int query_file_copy(const QueryFromCtx *args)
 
 int query_file_rename(const QueryFromCtx *args)
 {
-    // the file there let go, the name linked to the file moved, and its old name let go
-    kernel_unlink(args->to);
-    return (kernel_link(args->from, args->to) == 0) && (kernel_unlink(args->from) == 0);
+    // One rename of the kernel, as MoveFileExA with MOVEFILE_REPLACE_EXISTING moves on Windows. It moves a file or a
+    // folder, and it replaces a file there in one step. A link of the name moves no folder
+    return kernel_rename(args->from, args->to) == 0;
 }
 
 int query_file_write(const QueryPathBytesSizeCtx *args)
@@ -220,8 +220,13 @@ void query_terminal_write(const QueryErrorsCtx *args)
     }
 }
 
+#if defined(__linux__)
+// the words every program's link ends with: a static image with no C library, as ui/cli/build.sh links it
+const char *const g_query_mmgr_link[] = {"-nostdlib", "-static", NULL};
+#else
 // the words every program's link ends with: the threads and the loader, which the platform calls
 const char *const g_query_mmgr_link[] = {"-lpthread", "-ldl", NULL};
+#endif
 
 void query_nvcc_host(const QueryNvccCtx *args)
 {

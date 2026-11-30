@@ -75,8 +75,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/comms_pane/test_comms_pane/test_comms_pane.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_parts_and_no_channels_list_two_empty_groups");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_parts_and_a_channel_list_by_name_with_their_counts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_refused_is_marked_and_one_with_none_is_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_layer_is_listed_again_only_as_its_stamp_moves");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_channel_opened_lists_its_messages_the_oldest_first_and_closes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_deadline_is_a_second_on_while_in_sight_and_none_while_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_view_chosen_is_the_view_displayed_and_channels_returns");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_heads_labels_are_the_views_and_read_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_eight_comms_commands_run_by_name_and_no_other");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/comms_pane/test_comms_pane/test_comms_pane.c");
   run_test(test_no_parts_and_no_channels_list_two_empty_groups, "test_no_parts_and_no_channels_list_two_empty_groups", 67);
   run_test(test_two_parts_and_a_channel_list_by_name_with_their_counts, "test_two_parts_and_a_channel_list_by_name_with_their_counts", 87);

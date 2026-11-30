@@ -76,8 +76,44 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/prints/test_prints/test_prints.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_python_print_prints");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_longer_name_does_not_print");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_comment_does_not_print");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_javascript_console_log_prints");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rust_dbg_prints");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_c_printf_prints");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_c_fprintf_prints");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_go_println_prints");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_ruby_appends_prints");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_longer_ruby_word_does_not_print");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_with_no_known_language_does_not_print");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/prints/test_prints/test_prints.c");
   run_test(test_python_print_prints, "test_python_print_prints", 26);
   run_test(test_a_longer_name_does_not_print, "test_a_longer_name_does_not_print", 31);

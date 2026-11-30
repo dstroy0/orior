@@ -99,8 +99,74 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/pool/test_pool/test_pool.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pool_emptied_for_a_request_is_idle_with_no_cell_allocated");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_past_the_pool_declared_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_is_allocated_from_a_pool_emptied_for_a_request");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pool_is_not_emptied_while_a_cell_is_allocated");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pool_is_emptied_once_the_cell_is_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_new_pool_has_reached_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_owner_table_holds_every_owner_declared_at_its_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_walk_finds_the_folders_files");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_walks_paths_stay_out_of_the_persistent_tier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_walks_paths_are_in_the_temporary_tier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_languages_are_read_in_the_temporary_tier_and_kept_in_one_cell_sized_to_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grammar_a_call_reads_takes_no_persistent_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_walks_and_the_lists_cells_are_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_take_is_counted_to_its_owner");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_audit_lists_the_owner_with_its_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_released_cell_comes_off_its_owner");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_answers_the_owner_it_counts_to");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_take_past_the_pool_is_refused_and_counts_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_one_page_ends_where_the_file_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_two_pages_ends_where_the_file_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grown_line_holds_a_long_text_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grown_line_fills_at_the_max_it_is_given");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grown_line_begun_over_again_keeps_its_cell_at_the_size_it_grew_to");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/pool/test_pool/test_pool.c");
   run_test(test_a_pool_emptied_for_a_request_is_idle_with_no_cell_allocated, "test_a_pool_emptied_for_a_request_is_idle_with_no_cell_allocated", 81);
   run_test(test_a_request_past_the_pool_declared_is_refused, "test_a_request_past_the_pool_declared_is_refused", 87);

@@ -77,8 +77,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/bridge/test_bridge/test_bridge.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pair_reads_its_two_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pair_reads_its_verdict");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_other_line_under_a_pair_is_a_note");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_with_no_pair_has_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_under_no_pair_belongs_to_the_key");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_map_names_its_language");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_and_its_key_are_read_separately");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_stores_its_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_stores_what_it_breaks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_trees_lstar_file_contains_lane_open");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_trees_cu_map_names_lane_open");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_trees_cu_ruleset_writes_lane_open");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/bridge/test_bridge/test_bridge.c");
   run_test(test_a_pair_reads_its_two_names, "test_a_pair_reads_its_two_names", 77);
   run_test(test_a_pair_reads_its_verdict, "test_a_pair_reads_its_verdict", 84);

@@ -73,8 +73,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/scripts/test_scripts_rights/test_scripts_rights.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_reads_names_the_paths_its_patterns_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_writes_names_only_the_files_its_pattern_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_outside_the_tree_is_never_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_reaches_names_a_host_and_the_hosts_under_a_star");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_that_lists_nothing_names_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_store_keeps_one_answer_for_each_right");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/scripts/test_scripts_rights/test_scripts_rights.c");
   run_test(test_reads_names_the_paths_its_patterns_name, "test_reads_names_the_paths_its_patterns_name", 69);
   run_test(test_writes_names_only_the_files_its_pattern_names, "test_writes_names_only_the_files_its_pattern_names", 77);

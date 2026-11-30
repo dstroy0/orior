@@ -251,7 +251,11 @@ int kernel_setenv(const char *name, const char *value)
 
 int kernel_execvp(const char *file, char *const words[])
 {
-    char *const *const environment = kernel_environment();
+    return kernel_execvpe(file, words, kernel_environment());
+}
+
+int kernel_execvpe(const char *file, char *const words[], char *const environment[])
+{
     if (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = file, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/') != NULL)
     {
         return kernel_execve(file, words, environment);

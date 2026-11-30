@@ -81,8 +81,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/query_jobs/test_query_jobs/test_query_jobs.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_command_of_the_query_is_a_protocol_job_run_by_orior");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_course_is_titled_protocol");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_course_starts_from_the_vendors_tables");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_courses_command_leaves_every_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_courses_command_starts_where_requested");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_ruleset_with_no_map_is_not_a_language");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_is_a_choice_and_not_required");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_querys_command_is_its_values");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_query_with_no_part_names_the_bridge_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_learn_jobs_command_is_its_values");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_toolchains_find_the_c_compiler_or_report_error");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_program_runs_with_a_path");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/query_jobs/test_query_jobs/test_query_jobs.c");
   run_test(test_every_command_of_the_query_is_a_protocol_job_run_by_orior, "test_every_command_of_the_query_is_a_protocol_job_run_by_orior", 93);
   run_test(test_the_course_is_titled_protocol, "test_the_course_is_titled_protocol", 107);

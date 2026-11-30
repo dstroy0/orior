@@ -75,8 +75,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/coverage/test_coverage/test_coverage.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pixel_inside_a_rectangle_takes_the_color_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pixel_outside_a_rectangle_retains_its_ground");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pixel_an_edge_halves_takes_half_the_color");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_slope_covers_each_pixel_by_its_area");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wide_rectangle_fills_the_gap_between_its_edges_and_across_wide_tiles");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_later_path_lies_over_an_earlier_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_color_at_half_alpha_blends_over_the_ground");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_render_writes_nothing_outside_its_clip");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cleared_scene_draws_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_ring_leaves_its_hole_unfilled");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/coverage/test_coverage/test_coverage.c");
   run_test(test_a_pixel_inside_a_rectangle_takes_the_color_whole, "test_a_pixel_inside_a_rectangle_takes_the_color_whole", 57);
   run_test(test_a_pixel_outside_a_rectangle_retains_its_ground, "test_a_pixel_outside_a_rectangle_retains_its_ground", 65);

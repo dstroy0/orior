@@ -84,8 +84,44 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/ssh/test_ssh/test_ssh.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_x25519_gives_the_vector_of_rfc_7748_and_two_ends_share_one_secret");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_chacha20_gives_the_block_and_the_text_of_rfc_8439");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_poly1305_gives_the_tag_of_rfc_8439_and_of_a_long_message");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_the_near_problems");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/ssh/test_ssh/test_ssh.c");
   run_test(test_x25519_gives_the_vector_of_rfc_7748_and_two_ends_share_one_secret, "test_x25519_gives_the_vector_of_rfc_7748_and_two_ends_share_one_secret", 60);
   run_test(test_chacha20_gives_the_block_and_the_text_of_rfc_8439, "test_chacha20_gives_the_block_and_the_text_of_rfc_8439", 87);

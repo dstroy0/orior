@@ -83,8 +83,50 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/vim/test_vim/test_vim.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_vims_steps_count_the_lines_copy_a_line_and_measure_a_spans_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_motions_move_over_words_blanks_punctuation_and_line_ends_with_counts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_f_F_t_T_go_to_a_character_on_the_line_and_semicolon_and_comma_go_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_percent_goes_to_the_pairing_bracket_and_braces_to_the_empty_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_operators_act_on_motions_objects_and_lines_with_counts_and_registers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_character_commands_act_with_counts_and_put_as_the_register_took");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_u_and_ctrl_r_undo_and_redo_with_the_cursor_at_the_edit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_i_a_I_A_o_O_enter_insert_mode_and_escape_returns_one_column_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_dot_does_the_last_change_again_with_the_text_typed_after_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_visual_modes_select_swap_their_ends_and_act_on_the_selection");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_prompt_searches_n_N_go_on_and_star_and_hash_search_the_word_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_insert_mode_takes_every_key_but_escape_and_other_modes_leave_ctrl_chords");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_label_reads_the_mode_and_the_keys_typed_and_the_caret_is_a_block_but_in_insert");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_turning_vim_off_ends_the_prompt_and_the_mode");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/vim/test_vim/test_vim.c");
   run_test(test_vims_steps_count_the_lines_copy_a_line_and_measure_a_spans_bytes, "test_vims_steps_count_the_lines_copy_a_line_and_measure_a_spans_bytes", 108);
   run_test(test_the_motions_move_over_words_blanks_punctuation_and_line_ends_with_counts, "test_the_motions_move_over_words_blanks_punctuation_and_line_ends_with_counts", 128);

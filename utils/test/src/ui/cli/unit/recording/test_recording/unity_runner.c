@@ -84,8 +84,58 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/recording/test_recording/test_recording.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_line_is_recorded_with_its_frames_depth");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frames_names_are_recorded_with_their_values");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_frame_has_its_own_values");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_runs_exit_code_is_recorded");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_raise_is_recorded_at_its_step");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stack_positions_each_caller_at_its_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stack_has_only_its_own_frame_once_the_call_returned");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_names_history_lists_each_line_that_changed_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_names_history_is_of_its_own_frame");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_next_steps_over_a_call");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_step_in_enters_a_call");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_step_out_leaves_a_call");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_step_back_goes_over_a_call_backward");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_next_at_the_last_step_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_continue_stops_at_a_breakpoint");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_continue_stops_at_the_next_breakpoint");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_reverse_continue_stops_at_a_breakpoint");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_continue_stops_at_a_raise_where_requested");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/recording/test_recording/test_recording.c");
   run_test(test_each_line_is_recorded_with_its_frames_depth, "test_each_line_is_recorded_with_its_frames_depth", 114);
   run_test(test_a_frames_names_are_recorded_with_their_values, "test_a_frames_names_are_recorded_with_their_values", 125);

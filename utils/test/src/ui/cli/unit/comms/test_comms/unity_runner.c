@@ -80,8 +80,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/comms/test_comms/test_comms.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grant_names_its_channel_and_every_channel_under_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grant_names_no_other_channel");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grant_is_within_one_that_names_every_channel_it_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grant_is_not_within_a_narrower_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_is_64_hex_digits_and_no_two_are_alike");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_names_its_part");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_starts_another_with_channels_of_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_may_not_grant_a_channel_it_does_not_have");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_may_not_grant_every_channel");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_that_leaves_receives_nothing_more");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_of_a_part_that_left_opens_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/comms/test_comms/test_comms.c");
   run_test(test_a_grant_names_its_channel_and_every_channel_under_it, "test_a_grant_names_its_channel_and_every_channel_under_it", 191);
   run_test(test_a_grant_names_no_other_channel, "test_a_grant_names_no_other_channel", 199);

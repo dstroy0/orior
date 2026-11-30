@@ -88,8 +88,66 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/devcontainer/test_devcontainer/test_devcontainer.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_container_is_created_from_its_image");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_in_workspaces");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_containers_settings_name_the_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_mounted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_descriptions_mounts_are_mounted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_descriptions_own_run_arguments_are_used");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_line_runs_in_the_shell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_of_words_runs_as_it_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_window_opens_the_tree_in_the_container");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_container_is_named_for_the_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_image_is_named_for_the_container");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_image_is_built_from_its_dockerfile");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_image_is_built_with_its_args");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_image_is_built_with_its_target");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_image_is_built_in_its_context");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tree_is_in_the_folder_the_description_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compose_description_names_its_files_adjacent_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compose_description_names_its_project");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compose_description_fetches_up_its_service");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_description_with_nothing_to_build_reports_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_description_uses_memory_sized_to_it_and_releases_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_json_with_comments_and_trailing_commas_is_made_plain");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/devcontainer/test_devcontainer/test_devcontainer.c");
   run_test(test_the_container_is_created_from_its_image, "test_the_container_is_created_from_its_image", 123);
   run_test(test_the_tree_is_in_workspaces, "test_the_tree_is_in_workspaces", 130);

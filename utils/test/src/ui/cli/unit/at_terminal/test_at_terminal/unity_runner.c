@@ -88,8 +88,64 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/at_terminal/test_at_terminal/test_at_terminal.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_gits_tests_and_transferred_settings_commands_run_at_the_terminal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_windows_own_commands_do_not_run_at_the_terminal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_word_wrap_reports_it_runs_in_a_window");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_branch_switch_reports_it_needs_a_branch");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_new_branch_is_the_one_the_tree_is_on");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_is_renamed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_is_deleted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_change_is_stashed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stash_is_listing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stash_popped_restores_the_change_and_leaves_the_list");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_test_run_reports_each_failure_and_the_counts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_test_run_with_none_failed_reports_its_counts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_test_run_that_run_result_no_test_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_settings_sent_are_read_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_settings_read_again_change_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_settings_read_in_are_undone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_command_with_no_window_opens_a_window");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_side_branchs_commit_is_listing_to_cherry_pick");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_with_its_own_commits_is_deleted_only_when_forced");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_commit_is_cherry_picked_onto_main");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/at_terminal/test_at_terminal/test_at_terminal.c");
   run_test(test_gits_tests_and_transferred_settings_commands_run_at_the_terminal, "test_gits_tests_and_transferred_settings_commands_run_at_the_terminal", 143);
   run_test(test_the_windows_own_commands_do_not_run_at_the_terminal, "test_the_windows_own_commands_do_not_run_at_the_terminal", 152);

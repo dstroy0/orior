@@ -73,8 +73,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/checkers/test_checkers/test_checkers.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_findings_written_a_line_each_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_ruffs_findings_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_ruffs_fix_title_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_ruffs_fix_edits_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_eslints_findings_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_shellchecks_findings_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_checker_reads_its_input_or_a_tree_as_its_spec_says");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/checkers/test_checkers/test_checkers.c");
   run_test(test_findings_written_a_line_each_are_read, "test_findings_written_a_line_each_are_read", 67);
   run_test(test_ruffs_findings_are_read, "test_ruffs_findings_are_read", 76);

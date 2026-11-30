@@ -91,8 +91,60 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/command_line/test_command_line/test_command_line.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_long_usage_wraps_onto_more_than_one_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_wrapped_line_is_40_characters_at_max");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_line_after_the_first_is_indented_two_spaces");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_lines_trimmed_and_joined_restore_the_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_short_text_is_one_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_line_of_the_help_is_within_its_width");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_help_names_every_command_of_every_menu");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_at_the_terminal_exits_0");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_ending_a_jobs_id_names_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_jobs_id_names_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_title_of_two_jobs_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unknown_name_names_no_job");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_not_sent_has_its_default");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_sent_twice_contains_both");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_words_after_a_double_dash_come_back_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_the_job_does_not_accept_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_that_is_no_key_and_value_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_catalogs_cell_is_taken_once_and_the_catalog_reads_into_it");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/command_line/test_command_line/test_command_line.c");
   run_test(test_a_long_usage_wraps_onto_more_than_one_line, "test_a_long_usage_wraps_onto_more_than_one_line", 156);
   run_test(test_every_wrapped_line_is_40_characters_at_max, "test_every_wrapped_line_is_40_characters_at_max", 162);

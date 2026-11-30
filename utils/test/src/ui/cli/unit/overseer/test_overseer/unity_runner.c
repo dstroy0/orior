@@ -78,8 +78,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/overseer/test_overseer/test_overseer.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_spawned_server_starts_and_ready_makes_it_up");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_event_gives_its_state");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_ask_keeps_the_state");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_stopped_removes_the_record");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_records_list_by_name_and_by_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_worst_state_of_a_type_wins");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_blinking_state_shows_for_half_of_each_blink_and_a_solid_one_always");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_next_wake_is_none_without_records_and_the_next_half_blink_while_one_blinks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_past_its_memory_is_ended_and_its_record_shows_the_error");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_within_its_limits_is_not_ended_and_reads_its_working_set");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_ask_past_its_time_is_ended");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_remote_link_whose_process_is_gone_is_lost");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tick_says_whether_a_state_changed");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/overseer/test_overseer/test_overseer.c");
   run_test(test_a_spawned_server_starts_and_ready_makes_it_up, "test_a_spawned_server_starts_and_ready_makes_it_up", 44);
   run_test(test_each_event_gives_its_state, "test_each_event_gives_its_state", 53);

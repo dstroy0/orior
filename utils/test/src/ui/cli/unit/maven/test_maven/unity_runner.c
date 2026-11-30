@@ -80,8 +80,50 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/maven/test_maven/test_maven.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_fault_of_the_pom_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dependency_listed_again_past_the_cells_first_size_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_else_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_misnamed_elements_fix_renames_the_opening_and_closing_tag");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_propertys_fix_offers_its_nearest_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_snapshot_offers_the_command_that_fetches_its_newest_build");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_broken_xml_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_group_id_is_offered_as_a_snippet");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_closing_tag_is_offered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_property_completes_after_its_dot");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scope_completes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compiler_property_completes_inside_the_properties");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_xml_files_memory_is_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_models_memory_is_released");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/maven/test_maven/test_maven.c");
   run_test(test_each_fault_of_the_pom_is_found, "test_each_fault_of_the_pom_is_found", 84);
   run_test(test_a_dependency_listed_again_past_the_cells_first_size_is_found, "test_a_dependency_listed_again_past_the_cells_first_size_is_found", 94);

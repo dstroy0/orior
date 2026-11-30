@@ -68,8 +68,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/mapped/test_mapped/test_mapped.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_many_pages_maps_as_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_end_a_mebibyte_maps_as_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_file_maps_to_no_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_file_does_not_map");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/mapped/test_mapped/test_mapped.c");
   run_test(test_a_file_of_many_pages_maps_as_written, "test_a_file_of_many_pages_maps_as_written", 39);
   run_test(test_a_file_end_a_mebibyte_maps_as_written, "test_a_file_end_a_mebibyte_maps_as_written", 44);

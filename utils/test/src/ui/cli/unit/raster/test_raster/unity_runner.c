@@ -78,8 +78,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/raster/test_raster/test_raster.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_compression_is_smaller_than_the_page");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_compression_restores_each_pixel");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_line_draws_one_page");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a4_at_150_dpi_is_1240_by_1754");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_text_draws_ink");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_red_run_draws_red");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_text_is_within_the_margins_adjacent_the_top");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pwg_rasters_header_names_its_type_and_the_pages_width");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pwg_raster_contains_the_page");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_apples_raster_names_its_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_apples_raster_contains_the_page");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_landscape_page_is_wider_than_tall");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_turned_landscape_page_is_portrait");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/raster/test_raster/test_raster.c");
   run_test(test_the_compression_is_smaller_than_the_page, "test_the_compression_is_smaller_than_the_page", 151);
   run_test(test_the_compression_restores_each_pixel, "test_the_compression_restores_each_pixel", 156);

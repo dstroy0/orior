@@ -78,8 +78,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/job_runs/test_job_runs/test_job_runs.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_job_chosen_by_its_id_gives_its_file_and_a_kept_choice_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_form_takes_typed_values_and_choices_and_fills_the_defaults");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_past_the_lines_bound_lets_its_oldest_lines_go");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_one_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_follow_brings_the_last_row_into_view_where_the_pane_was_at_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_real_run_starts_reads_its_lines_and_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_live_run_stopped_ends_stopped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/job_runs/test_job_runs/test_job_runs.c");
   run_test(test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed, "test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed", 129);
   run_test(test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow, "test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow", 151);

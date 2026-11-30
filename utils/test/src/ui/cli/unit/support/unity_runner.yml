@@ -4,3 +4,7 @@
 # generator reads includes without regard to #if and a suite's <windows.h> or <unistd.h> is inside one.
 :unity:
   :use_system_files: false
+# A runner is the program of the platform: the platform owns the entry and calls program_main with the words of
+# the command line
+  :main_name: program_main
+  :cmdline_args: true

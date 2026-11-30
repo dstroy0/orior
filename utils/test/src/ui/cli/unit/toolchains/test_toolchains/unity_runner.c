@@ -103,8 +103,92 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/toolchains/test_toolchains/test_toolchains.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_the_cells_refuse_reports_no_chosen_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_a_login_shells_path_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_a_shell_that_prints_nothing_has_no_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_jobs_need_git_bash_and_python");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_uses_no_tool_whose_files_it_does_not_contain");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_tree_open_only_the_tools_the_jobs_need_are_used");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_check_stores_what_each_search_found_in_oriors_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_next_search_reads_what_was_stored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_changed_path_searches_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_manifest_reads_and_each_id_is_one_tool_with_a_program_and_an_https_page");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_toolchain_is_added_its_id_created_from_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_toolchain_is_not_added_twice");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_id_impero_has_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_group_is_added_and_the_readers_groups_are_stored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_readers_groups_come_after_oriors_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_group_containing_a_tool_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_toolchain_impero_has_is_not_removed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_readers_toolchain_and_its_empty_group_are_removed_and_the_other_group_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_star_matches_the_run_after_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_star_matches_a_run_with_dots");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_end_after_a_star_must_match");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_versions_sort_as_numbers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_run_paths_folders_fill_the_processs_cell_at_their_count");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_systems_folders_fill_the_processs_cell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_is_added_at_the_paths_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_already_on_the_path_is_not_added_twice");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_path_contains_the_folder_added");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_path_folder_matches_regardless_of_case_and_trailing_separator");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tool_in_a_chosen_folder_is_found_there_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_path_a_step_runs_with_begins_with_the_folders_append_ahead_each_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems_or_any");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_list_grows_in_its_cell_and_is_given_back_and_the_paths_folders_are_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_put_in_the_readers_profile_stands_there_once_and_is_taken_out_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_a_folder_put_on_the_readers_path_is_in_the_profile_and_taken_off_again");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/toolchains/test_toolchains/test_toolchains.c");
   run_test(test_a_read_the_cells_refuse_reports_no_chosen_folder, "test_a_read_the_cells_refuse_reports_no_chosen_folder", 158);
   run_test(test_posix_a_login_shells_path_is_read, "test_posix_a_login_shells_path_is_read", 187);

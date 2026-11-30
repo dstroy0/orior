@@ -72,8 +72,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/host/test_host/test_host.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wrapper_is_a_shell_script");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wrapper_passes_its_program_and_arguments");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wrapper_runs_on_the_host_in_the_working_directory_with_the_terminal_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_wrapper_ends_with_the_arguments");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_quote_in_a_program_name_is_escaped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_writing_wrappers_skips_the_sandbox_tools_and_bad_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_outside_a_sandbox_no_stand_ins_are_made");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/host/test_host/test_host.c");
   run_test(test_a_wrapper_is_a_shell_script, "test_a_wrapper_is_a_shell_script", 27);
   run_test(test_a_wrapper_passes_its_program_and_arguments, "test_a_wrapper_passes_its_program_and_arguments", 33);

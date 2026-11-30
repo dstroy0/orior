@@ -72,6 +72,7 @@
     owner_(g_cli_schema_owner, "cli_schemas")                            \
     owner_(g_cli_scons_work_states_owner, "cli_scons_work_states")       \
     owner_(g_cli_sea_owner, "cli_sea")                                   \
+    owner_(g_cli_sea_work_state_owner, "cli_sea_work_state")             \
     owner_(g_cli_search_owner, "cli_files_search")                       \
     owner_(g_cli_search_pane_owner, "cli_search_pane")                   \
     owner_(g_cli_servers_owner, "cli_servers")                           \

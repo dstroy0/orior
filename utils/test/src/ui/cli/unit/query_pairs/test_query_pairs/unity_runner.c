@@ -90,8 +90,70 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/query_pairs/test_query_pairs/test_query_pairs.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parts_name_for_the_vendors_reader");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_parts_name_with_a_character_after_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_queues_target_is_the_stick");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pairs_targets_are_the_bridge_and_the_machine_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_targets_use_forward_slashes_on_every_platform");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stalls_target_is_the_machine_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_costs_targets");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_curves_targets_are_its_own_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_register_frame_and_fixed_modes_have_no_targets");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_dry_transports_flags_come_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_live_transport_has_no_dry_flags");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_live_transports_remaining_words_match_the_dry_ones");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_kernels_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_kernel_is_not_transferred_before_the_register_mode");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pairs_words_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_curves_words_are_read_with_its_trace");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sticks_rulesets_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frames_words_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dry_fixeds_words_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_target_language_other_than_sass_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unknown_mode_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_flag_with_no_value_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_words_are_refused");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/query_pairs/test_query_pairs/test_query_pairs.c");
   run_test(test_a_parts_name_for_the_vendors_reader, "test_a_parts_name_for_the_vendors_reader", 70);
   run_test(test_a_parts_name_with_a_character_after_it, "test_a_parts_name_with_a_character_after_it", 77);

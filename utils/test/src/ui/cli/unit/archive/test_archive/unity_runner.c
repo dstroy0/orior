@@ -101,8 +101,84 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/archive/test_archive/test_archive.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_deflate_and_inflate_restore_every_byte");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_deflate_compresses_runs_to_lengths_and_distances");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_gzip_and_gunzip_restore_every_byte");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_crc_is_what_zip_and_gzip_compute");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_dos_page_has_a_character_for_each_high_byte");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_dos_page_reads_as_the_page_defines_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_zip_opens_as_a_folder_a_dos_name_read_in_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_not_in_utf8_stores_its_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_in_a_zip_lists");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_in_a_zip_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_in_a_zip_opens_whole_as_its_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_saved_back_in_a_zip_reads_as_saved_and_the_others_are_unchanged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_qry_is_a_runs_file_regardless_of_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_file_lists_a_name_with_slashes_in_folders_of_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_blob_of_a_runs_file_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_names_blobs_are_joined_in_the_order_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_record_is_not_written_back_and_its_file_is_unchanged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_archive_inside_an_archive_is_a_folder_and_an_archive");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_archive_inside_an_archive_opens_and_its_file_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_is_saved_back_through_both_archives");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_gzipped_tar_opens");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tar_member_named_by_a_long_name_or_a_pax_header_goes_by_that_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_gzipped_tar_saves_back_and_the_other_file_is_unchanged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_gzipped_file_opens_as_its_one_file_which_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_zip_python_wrote_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_gzipped_tar_python_wrote_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_python_reads_what_orior_saved_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_runs_into_an_archive");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plain_file_is_no_archive");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_is_no_archive");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_an_archive_does_not_contain_does_not_read");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/archive/test_archive/test_archive.c");
   run_test(test_deflate_and_inflate_restore_every_byte, "test_deflate_and_inflate_restore_every_byte", 432);
   run_test(test_deflate_compresses_runs_to_lengths_and_distances, "test_deflate_compresses_runs_to_lengths_and_distances", 442);

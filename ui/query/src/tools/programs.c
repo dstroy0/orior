@@ -211,8 +211,10 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     QueryRole role = args->role;
     char *path = args->path;
     size_t capacity = args->capacity;
-    static const char *const s_c[3] = {"cc", "gcc", "clang"};
-    static const char *const s_cxx[3] = {"c++", "g++", "clang++"};
+    // Clang first, as ui/cli/build.sh compiles with it. The entry of a program of Linux with no C library is a naked
+    // function, and GCC makes none on AArch64. The calls of memory keep their loops through clang's no_builtin
+    static const char *const s_c[3] = {"clang", "cc", "gcc"};
+    static const char *const s_cxx[3] = {"clang++", "c++", "g++"};
     // Python 3's own name on this system first, then the other
     const int named_python =
         cellul.eq(&(CatenaFinitaCfg){.src = g_cli_system_facts.python_name, .other = "python", .cap = CLI_POOL_BYTES});
@@ -237,10 +239,14 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     }
     else if ((role == QUERY_ROLE_NVDISASM) || (role == QUERY_ROLE_CUOBJDUMP))
     {
-        // a program beside nvcc, in its folder
+        // A program beside nvcc, in the folder of its real file. A link to nvcc, as /usr/local/bin/nvcc often is, has
+        // none of the toolkit's other programs beside it
+        char found_nvcc[QUERY_PATH_MAX_LEN];
         char nvcc[QUERY_PATH_MAX_LEN];
         const char *const nvcc_name = "nvcc";
-        if (EMBED_CALL(query_on_path_find, ProgramsCtx, .names = &nvcc_name, .count = 1u, .path = nvcc,
+        if (EMBED_CALL(query_on_path_find, ProgramsCtx, .names = &nvcc_name, .count = 1u, .path = found_nvcc,
+                       .capacity = sizeof(found_nvcc)) &&
+            EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = found_nvcc, .full = nvcc,
                        .capacity = sizeof(nvcc)))
         {
             const char *const slash =

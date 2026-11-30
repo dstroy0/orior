@@ -69,8 +69,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/structure/test_structure/test_structure.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tokens_are_names_numbers_strings_and_signs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_names_of_many_tokens_and_lines_hold_through_the_merges");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_token_is_positioned_in_utf16_on_its_line");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/structure/test_structure/test_structure.c");
   run_test(test_tokens_are_names_numbers_strings_and_signs, "test_tokens_are_names_numbers_strings_and_signs", 34);
   run_test(test_the_names_of_many_tokens_and_lines_hold_through_the_merges, "test_the_names_of_many_tokens_and_lines_hold_through_the_merges", 49);

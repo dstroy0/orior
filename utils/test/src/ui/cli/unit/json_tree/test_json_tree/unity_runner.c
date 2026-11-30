@@ -78,8 +78,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/json_tree/test_json_tree/test_json_tree.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_empty_object");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_empty_array");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_literals_which_have_no_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nested_arrays_whose_nodes_have_no_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_control_bytes_each_written_as_six");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_number_escapes_and_empty_key");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_after_a_close_with_no_comma_between_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_is_quoted_with_its_escapes_past_a_words_width");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_measured");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_json_is_written_compact_a_double_as_serde_writes_it_and_a_values_end_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_is_read_into_a_tree_and_a_missing_file_is_refused_with_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_is_stored_in_one_cell_and_pinned_back_as_it_was");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_is_quoted_piece_by_piece_with_its_escapes_and_a_character_split_over_two_pieces");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/json_tree/test_json_tree/test_json_tree.c");
   run_test(test_empty_object, "test_empty_object", 56);
   run_test(test_empty_array, "test_empty_array", 61);

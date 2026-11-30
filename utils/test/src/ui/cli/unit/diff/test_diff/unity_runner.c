@@ -72,8 +72,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/diff/test_diff/test_diff.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_same_text_has_no_change");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_changed_is_one_change_of_one_line_for_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_put_in_and_one_taken_out_are_two_changes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_older_text_of_one_empty_line_is_one_change_putting_every_new_line_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_that_hash_alike_and_differ_are_told_apart");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_texts_too_far_apart_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_edit_run_inside_another_leaves_the_first_its_own_changes");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/diff/test_diff/test_diff.c");
   run_test(test_the_same_text_has_no_change, "test_the_same_text_has_no_change", 100);
   run_test(test_a_line_changed_is_one_change_of_one_line_for_one, "test_a_line_changed_is_one_change_of_one_line_for_one", 107);

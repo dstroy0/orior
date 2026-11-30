@@ -85,8 +85,60 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/validate/test_validate/test_validate.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_lean_tool_reads_its_toolchain");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_lean_tool_reads_its_barriers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_comments_and_strings_are_not_code");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_flags_find_their_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_flag_has_its_position_and_severity");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_theorems_alloc_their_namespaces");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_messages_read_leans_json_each_at_its_position");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_information_is_a_note");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_timeout_is_the_heartbeats_barrier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stack_overflow_is_the_kernels_recursion_barrier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_theorems_axioms_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_theorems_untrusted_axioms_are_reported_at_its_declaration");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_theorem_with_no_axioms_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_instance_timeout_is_its_own_barrier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_messages_type_names_its_barrier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_fault_of_the_proof_is_no_barrier");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_copy_raises_the_files_limits_and_queries_each_theorems_axioms");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_copy_reports_what_it_changed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_limit_of_zero_is_unchanged");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/validate/test_validate/test_validate.c");
   run_test(test_the_lean_tool_reads_its_toolchain, "test_the_lean_tool_reads_its_toolchain", 90);
   run_test(test_the_lean_tool_reads_its_barriers, "test_the_lean_tool_reads_its_barriers", 95);

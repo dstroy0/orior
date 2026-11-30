@@ -67,8 +67,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/containers/test_containers/test_containers.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unknown_action_is_refused");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/containers/test_containers/test_containers.c");
   run_test(test_an_unknown_action_is_refused, "test_an_unknown_action_is_refused", 35);
 

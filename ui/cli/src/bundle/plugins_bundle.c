@@ -443,7 +443,7 @@ EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
     return appended;
 }
 
-int main(int count, char **words)
+int program_main(int count, char **words)
 {
     static const char s_head[] =
         "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n"

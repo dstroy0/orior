@@ -78,8 +78,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/debug_pane/test_debug_pane/test_debug_pane.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_session_the_views_show_their_notices_and_no_step_acts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stop_reads_the_frames_the_first_chosen");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_in_the_tree_opens_at_its_line_and_one_outside_does_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_first_scope_is_open_and_the_rest_closed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_variable_opens_closes_and_stays_open_over_a_new_stop");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_watch_is_evaluated_and_its_box_takes_it_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_console_runs_a_piece_on_into_its_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_console_drops_its_oldest_line_past_its_max");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_enter_in_the_console_evaluates_in_the_chosen_frame");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_bar_flags_follow_the_session");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_step_reaches_its_request");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_continued_exited_and_terminated_change_the_rows_and_the_status_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_view_displayed_and_the_labels");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/debug_pane/test_debug_pane/test_debug_pane.c");
   run_test(test_with_no_session_the_views_show_their_notices_and_no_step_acts, "test_with_no_session_the_views_show_their_notices_and_no_step_acts", 196);
   run_test(test_a_stop_reads_the_frames_the_first_chosen, "test_a_stop_reads_the_frames_the_first_chosen", 230);

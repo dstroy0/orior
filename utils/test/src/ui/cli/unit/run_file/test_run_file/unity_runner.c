@@ -69,8 +69,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/run_file/test_run_file/test_run_file.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_is_quoted_for_the_shell");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_run_line_of_the_manifest_closes_its_placeholders");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_language_with_no_run_line_is_refused");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/run_file/test_run_file/test_run_file.c");
   run_test(test_a_path_is_quoted_for_the_shell, "test_a_path_is_quoted_for_the_shell", 18);
   run_test(test_every_run_line_of_the_manifest_closes_its_placeholders, "test_every_run_line_of_the_manifest_closes_its_placeholders", 26);

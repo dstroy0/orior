@@ -89,8 +89,64 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/cargo_tests/test_cargo_tests/test_cargo_tests.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tests_are_found_end_strings_comments_and_lifetimes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_modules_a_file_names_are_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tokens_cell_is_the_size_of_their_count");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_cell_of_the_scan_is_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_packages_targets_and_modules_name_each_test");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_manifests_lib_path_listed_binaries_and_autotests_choose_the_targets");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_found_test_reports_its_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tests_are_stored_in_grown_capacity_with_their_texts_in_one_piece");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_searchs_cells_are_released_as_it_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_targets_the_tests_given_reach_are_counted_and_the_runs_take_given_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rust_test_is_rust");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rust_file_is_rust");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_python_test_is_not_rust");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_passing_result_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failing_result_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_ignored_result_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_summary_is_no_result");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_failures_message_and_panic_location_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_builds_first_error_and_its_location_are_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_is_read_from_path_line_column_and_the_last_line_that_is_not_blank_is_trimmed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_package_outside_a_workspace_writes_its_paths_from_its_own_folder");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/cargo_tests/test_cargo_tests/test_cargo_tests.c");
   run_test(test_tests_are_found_end_strings_comments_and_lifetimes, "test_tests_are_found_end_strings_comments_and_lifetimes", 172);
   run_test(test_the_modules_a_file_names_are_found, "test_the_modules_a_file_names_are_found", 181);

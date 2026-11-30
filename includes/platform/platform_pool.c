@@ -33,6 +33,12 @@ ParsMemoriaeInternae(platform_movable,
 // the bytes of the pool, 0 before the process stage
 static unsigned long long s_pool_bytes;
 
+// The passes of the threads that a caller lets go. The word opens the pool to a new pass. platform_close
+// stores 0 in the word, and then drains the passes before it gives the pages back. A pass that enters after the store
+// reads 0 and takes no cell. The turnstiles are zeros at rest
+static EmbedTurnstiles s_pool_turnstiles;
+static embed_atomic_u32 s_pool_passes_open = EMBED_ATOMIC_INIT(0u);
+
 // The fixed parts of the block, one after the next, each part on a boundary of PLATFORM_PARTS_ALIGN bytes. The line of
 // the output stream is the single part
 #define PLATFORM_PARTS_ALIGN 64ULL
@@ -371,7 +377,28 @@ int platform_open(unsigned long long bytes)
     platform_pool_movable_ready();
     s_line_out = (VerbaLinea){s_block, (size_t)PLATFORM_LINE_BYTES, 0u, platform_line_written, NULL, 0u};
     s_line_out_terminal = platform_terminal_is(0);
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_pool_passes_open, .value = 1u);
     return 1;
+}
+
+int platform_pool_pass_entered(PlatformPoolPass *pass)
+{
+    // Explicit cast carries the address of the record on the thread's stack as the place that the pass enters at
+    pass->place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_pool_turnstiles,
+                             (embed_atomic_uptr_value)(embed_word)pass);
+    // The pass reads the word after it enters. A close that stored 0 before this read drains after it, and so it waits
+    // for this pass, or this read sees the 0
+    if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_pool_passes_open) == 0u)
+    {
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_pool_turnstiles, pass->place);
+        return 0;
+    }
+    return 1;
+}
+
+void platform_pool_pass_left(const PlatformPoolPass *pass)
+{
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_pool_turnstiles, pass->place);
 }
 
 // the hooks that platform_close runs, in the order of their calls, and their count
@@ -402,6 +429,9 @@ void platform_close(void)
         s_close_hook_count -= 1u;
         s_close_hooks[s_close_hook_count]();
     }
+    // no new pass takes a cell after the store, and each pass that holds one ends before the pages go back
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_pool_passes_open, .value = 0u);
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_pool_turnstiles);
     platform_line_flushed();
     platform_mover_ended();
     platform_pages_released(platform_site_platform_pool_ctx.base, s_pool_bytes);

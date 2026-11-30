@@ -72,8 +72,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/problems/test_problems/test_problems.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_report_shows_at_the_next_step_worst_first_with_each_message_cut_to_its_first_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_next_report_replaces_it_at_the_end_and_one_with_none_takes_it_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_press_on_a_files_row_closes_its_rows_and_one_on_a_diagnostic_names_its_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_threads_publishing_while_a_reader_steps_and_reads_every_row_leave_each_files_last_report");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/problems/test_problems/test_problems.c");
   run_test(test_a_report_shows_at_the_next_step_worst_first_with_each_message_cut_to_its_first_line, "test_a_report_shows_at_the_next_step_worst_first_with_each_message_cut_to_its_first_line", 83);
   run_test(test_a_files_next_report_replaces_it_at_the_end_and_one_with_none_takes_it_out, "test_a_files_next_report_replaces_it_at_the_end_and_one_with_none_takes_it_out", 110);

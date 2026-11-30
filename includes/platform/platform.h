@@ -45,8 +45,25 @@ extern const unsigned long long g_program_pool_bytes;
 // the system gives no pages. The first call places the pool, and a later call answers 1 and changes nothing
 int platform_open(unsigned long long bytes);
 
-// the end of the process stage, which main runs after program_main returns: the mover ended and the pages given back
+// The end of the process stage, which main runs after program_main returns. The passes of the pool drain, the mover
+// ends and the pages go back
 void platform_close(void);
+
+// A pass through the turnstiles of the pool: the lane that platform_pool_pass_entered gave the thread that holds it.
+// The thread puts the record on its own stack
+typedef struct
+{
+    unsigned int place;
+} PlatformPoolPass;
+
+// A pass taken by a thread that uses cells of the pool and that no caller waits for. A thread let go runs on after
+// program_main returns, and platform_close gives the pages back under it. The answer is 1 where the pool is open. Then
+// the pass holds it open until platform_pool_pass_left. platform_close drains each pass before it gives the pages back.
+// The answer is 0 where platform_close began, and then the thread takes no cell and ends no pass
+int platform_pool_pass_entered(PlatformPoolPass *pass);
+
+// the end of a pass that platform_pool_pass_entered gave, after the thread gave back each cell that it took
+void platform_pool_pass_left(const PlatformPoolPass *pass);
 
 // 1 from platform_open to platform_close, while the pool is there. A destructor of a static runs after main returns,
 // and it reads no cell where this is 0, since the cells went back with the pages

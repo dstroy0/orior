@@ -83,8 +83,56 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/builds/test_builds/test_builds.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_gradle_scripts_and_settings_are_gradle");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_version_catalog_is_a_catalog");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pom_is_maven");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sconscript_is_scons");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cargo_manifest_is_none_of_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_completes_after_what_was_typed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_value_completes_when_nothing_is_typed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_completes_after_a_dot");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_position_counts_its_column_in_utf16");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_adjacent_name_is_offered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_far_name_is_not_offered");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_known");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_words_characters_and_the_run_of_them_before_a_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_plain_items_show_without_their_brackets_and_insert_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_snapshots_line_is_mavens_at_a_pom_and_none_where_no_build_is");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/builds/test_builds/test_builds.c");
   run_test(test_gradle_scripts_and_settings_are_gradle, "test_gradle_scripts_and_settings_are_gradle", 59);
   run_test(test_a_version_catalog_is_a_catalog, "test_a_version_catalog_is_a_catalog", 65);

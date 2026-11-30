@@ -76,8 +76,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/shape/test_shape/test_shape.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_expression_placeholder_matches_each_complete_call");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_expression_placeholder_writes_its_text_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_placeholder_matches_one_name_and_the_same_both_times");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_expression_named_twice_matches_the_same_text_both_times");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_statements_match_end_spaces_and_comments");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_statements_are_written_back_unchanged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_expression_last_in_a_pattern_allocs_the_remainder_of_its_statement");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_string_is_one_token");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_search_sizes_its_memory_to_its_text_and_releases_it");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/shape/test_shape/test_shape.c");
   run_test(test_an_expression_placeholder_matches_each_complete_call, "test_an_expression_placeholder_matches_each_complete_call", 70);
   run_test(test_an_expression_placeholder_writes_its_text_back, "test_an_expression_placeholder_writes_its_text_back", 84);

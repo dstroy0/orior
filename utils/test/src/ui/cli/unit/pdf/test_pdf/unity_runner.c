@@ -75,8 +75,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/pdf/test_pdf/test_pdf.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_120_lines_alloc_at_min_two_pages");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_it_starts_as_a_pdf_1_4");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_it_ends_with_the_end_of_file_mark");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_is_displayed_as_its_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_page_tree_counts_the_pages");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cross_reference_offset_starts_its_object");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_layout_that_names_one_page_prints_one");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/pdf/test_pdf/test_pdf.c");
   run_test(test_120_lines_alloc_at_min_two_pages, "test_120_lines_alloc_at_min_two_pages", 85);
   run_test(test_it_starts_as_a_pdf_1_4, "test_it_starts_as_a_pdf_1_4", 90);

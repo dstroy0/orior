@@ -78,8 +78,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/query_leaves/test_query_leaves/test_query_leaves.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_diff_names_one_removed_and_one_added_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_diff_shows_the_removed_and_added_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unchanged_run_folds_to_three_lines_a_count_and_three_lines");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_diff_of_the_same_lines_marks_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_added_to_an_empty_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_removed_to_an_empty_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_record_file_that_grew_is_displayed_by_its_growth");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_record_file_that_did_not_grow_is_displayed_by_its_sizes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_file_is_restored_as_the_tree_stores_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_after_all_is_answered_is_left_as_the_run_leaves_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_changed_file_is_displayed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unchanged_file_is_skipped");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/query_leaves/test_query_leaves/test_query_leaves.c");
   run_test(test_a_diff_names_one_removed_and_one_added_line, "test_a_diff_names_one_removed_and_one_added_line", 156);
   run_test(test_a_diff_shows_the_removed_and_added_text, "test_a_diff_shows_the_removed_and_added_text", 164);

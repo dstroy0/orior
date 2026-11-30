@@ -78,8 +78,44 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/notebook_cells/test_notebook_cells/test_notebook_cells.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_notebook_and_a_percent_script_read_as_the_same_rows");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_row_is_found_among_the_sorted_starts_of_the_cells");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_step_applies_each_message_to_the_cell_its_run_answers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_whose_run_is_not_yet_bound_is_until_it_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_message_reaches_the_model_its_context_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_sentences_the_rows_show");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_save_writes_the_notebook_and_clears_the_changed_mark");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_top_moves_by_the_wheel_and_to_a_place_and_stops_at_the_last_row");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/notebook_cells/test_notebook_cells/test_notebook_cells.c");
   run_test(test_a_notebook_and_a_percent_script_read_as_the_same_rows, "test_a_notebook_and_a_percent_script_read_as_the_same_rows", 101);
   run_test(test_a_row_is_found_among_the_sorted_starts_of_the_cells, "test_a_row_is_found_among_the_sorted_starts_of_the_cells", 119);

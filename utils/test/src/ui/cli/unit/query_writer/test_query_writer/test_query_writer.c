@@ -207,13 +207,17 @@ void test_a_program_adjacent_nvcc_is_looked_for_adjacent_it(void)
         TEST_IGNORE_MESSAGE("no nvcc is found");
     }
     char nvdisasm[QUERY_PATH_MAX_LEN];
+    char real[QUERY_PATH_MAX_LEN];
     char one[QUERY_PATH_MAX_LEN];
     char other[QUERY_PATH_MAX_LEN];
     err_msg.at = 0ull;
     TEST_ASSERT_TRUE(EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
                                 .role = QUERY_ROLE_NVDISASM, .path = nvdisasm, .capacity = sizeof(nvdisasm),
                                 .err_msg = &err_msg));
-    folder_of(nvcc, one);
+    // the folder of nvcc's real file, which a link to nvcc points into
+    TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = nvcc, .full = real,
+                                .capacity = sizeof(real)));
+    folder_of(real, one);
     folder_of(nvdisasm, other);
     TEST_ASSERT_EQUAL_STRING(one, other);
 }

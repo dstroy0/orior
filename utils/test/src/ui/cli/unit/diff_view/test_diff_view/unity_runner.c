@@ -74,8 +74,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/diff_view/test_diff_view/test_diff_view.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_file_against_the_last_commit_positions_a_row_each_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_steps_wrap_and_follow_the_row_in_view");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_the_last_commit_lacks_puts_every_line_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_that_does_not_differ_positions_no_row");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_commits_parents_the_clipboard_and_files_pair_their_texts");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_white_space_set_aside_positions_lines_level_and_saves_its_setting");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_texts_too_far_apart_answer_their_sentence");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_file_is_refused");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/diff_view/test_diff_view/test_diff_view.c");
   run_test(test_the_file_against_the_last_commit_positions_a_row_each_line, "test_the_file_against_the_last_commit_positions_a_row_each_line", 161);
   run_test(test_the_steps_wrap_and_follow_the_row_in_view, "test_the_steps_wrap_and_follow_the_row_in_view", 187);

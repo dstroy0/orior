@@ -80,8 +80,46 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/view_edits/test_view_edits/test_view_edits.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_edits_are_written_with_the_cursor_at_the_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_undo_takes_both_back_and_one_redo_brings_both_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_edit_after_them_is_a_step_of_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tidy_takes_the_blanks_off_the_lines_ends_and_puts_a_line_end_after_the_last_as_one_step");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tidy_with_nothing_to_change_leaves_the_text_and_its_steps");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_trim_alone_retains_a_last_line_without_a_line_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_replace_writes_only_the_lines_that_differ_with_the_cursor_before_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_replace_reaches_the_texts_end_where_the_last_lines_differ");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_replace_with_the_same_text_changes_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_with_no_view_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_and_an_edit_are_written_as_json_and_a_column_finds_its_byte");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_completion_items_are_put_after_each_other_and_made_unique_by_what_they_show");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/view_edits/test_view_edits/test_view_edits.c");
   run_test(test_two_edits_are_written_with_the_cursor_at_the_first, "test_two_edits_are_written_with_the_cursor_at_the_first", 68);
   run_test(test_one_undo_takes_both_back_and_one_redo_brings_both_again, "test_one_undo_takes_both_back_and_one_redo_brings_both_again", 80);

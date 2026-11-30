@@ -75,8 +75,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/trust/test_trust/test_trust.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_as_fsmonitor_is_a_hook");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_gits_own_monitor_is_not_a_hook");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_of_another_section_is_not_a_hook");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_contains_itself_and_what_is_under_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_does_not_contain_a_sibling_sharing_its_prefix");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_code_a_tree_runs_is_found_and_released");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_with_no_answer_has_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_set_is_read_back_and_the_last_answer_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_git_in_an_untrusted_tree_runs_no_hook");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_trees_own_code_is_read_from_the_cache_and_prettier_is_blocked_where_its_configuration_is_code");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/trust/test_trust/test_trust.c");
   run_test(test_a_program_as_fsmonitor_is_a_hook, "test_a_program_as_fsmonitor_is_a_hook", 45);
   run_test(test_gits_own_monitor_is_not_a_hook, "test_gits_own_monitor_is_not_a_hook", 50);

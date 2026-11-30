@@ -155,7 +155,8 @@ while IFS= read -r source; do
 done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
               -not -name '*_tessera_run.c' -not -name '*_window.c' -not -name 'x11_*.c' | sort)
 SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
-          "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c")
+          "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c"
+          "$TOP/includes/platform/platform_process.c")
 # the one input's dispatch, which the window and the view's thread share
 SOURCES+=("$TOP/ui/gui/src/input_event.c")
 for source in "$TOP/includes/file_defs/qry/writer"/*.c; do
@@ -186,6 +187,18 @@ vector_words_of() {
     esac
 }
 
+# the atomics of AArch64 on Linux written inline, into ATOMIC_WORDS. Clang's outline atomics call helpers of the
+# compiler's runtime. The helpers choose LSE through getauxval of the C library, and a program of Linux links no C
+# library
+atomic_words_of() {
+    local target="$1"
+    ATOMIC_WORDS=()
+    case "$target" in
+        aarch64*linux*) ATOMIC_WORDS=(-mno-outline-atomics) ;;
+        *) ;;
+    esac
+}
+
 # the libraries that a target's program links, into LIBRARIES, and the end of its program's name, into SUFFIX. Also the
 # words that compile for the target, into WORDS
 words_of() {
@@ -193,12 +206,13 @@ words_of() {
     case "$target" in
         *windows*) SUFFIX=".exe"; LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid) ;;
         *darwin*) SUFFIX=""; LIBRARIES=(-lpthread -lm) ;;
-        *musl*) SUFFIX=""; LIBRARIES=(-static -lpthread -lm) ;;
-        *) SUFFIX=""; LIBRARIES=(-lpthread -ldl -lm -lrt) ;;
+        # a program of Linux is static with no C library: linux_runtime.c gives its entry and its thread storage
+        *) SUFFIX=""; LIBRARIES=(-nostdlib -static) ;;
     esac
     vector_words_of "$target"
+    atomic_words_of "$target"
     WORDS=("$CC" "--target=$target" -std=c11 "$OPTIMIZE_WORD" -g -c "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" ${VECTOR_WORDS[@]+"${VECTOR_WORDS[@]}"} "${LTO_WORDS[@]}"
-           ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"})
+           ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"} ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"})
 }
 
 # MMgr, built for `target` by the CMake of orior, src/cu, into build/orior_cmake/<target>, as orior builds it, with no
@@ -210,6 +224,7 @@ mmgr_built() {
     local into="$TOP/build/orior_cmake/$target$BUILD_SUFFIX"
     mkdir -p "$TOP/build/orior_cmake"
     vector_words_of "$target"
+    atomic_words_of "$target"
     # A cache that another compiler configured goes first. CMake runs its configure again when the compiler changes.
     # That run drops the flags of the command line, and MMgr's host entries stay unbuilt. On Windows CMake keeps the
     # compiler's path in the system's form, which cygpath -m writes the shell's path in
@@ -225,7 +240,7 @@ mmgr_built() {
     fi
     { cmake -S "$TOP/src/cu" -B "$into" -G Ninja -DCMAKE_C_COMPILER="$CC" -DCMAKE_C_COMPILER_TARGET="$target" \
         -DCMAKE_BUILD_TYPE=Release -DORIOR_SKIP_CUDA=ON -DORIOR_MMGR_ONLY=ON -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
-        -DCMAKE_C_FLAGS="$MMGR_HIGH_WATER $MMGR_OWNERS_WORD ${VECTOR_WORDS[*]:-} ${LTO_WORDS[*]:-} ${SANITIZE_WORDS[*]:-}" \
+        -DCMAKE_C_FLAGS="$MMGR_HIGH_WATER $MMGR_OWNERS_WORD ${VECTOR_WORDS[*]:-} ${ATOMIC_WORDS[*]:-} ${LTO_WORDS[*]:-} ${SANITIZE_WORDS[*]:-}" \
         && cmake --build "$into" --target orior_mmgr; } > "$into.log" 2>&1 || {
         echo "  build failed: MMgr did not build for $target"
         tail -20 "$into.log"
@@ -250,12 +265,21 @@ compiled() {
     shift 2
     words_of "$target"
     mkdir -p "$objects"
+    # The stamp of the last run that compiled every source, with the words of that run. A run that stops before its end
+    # writes no stamp, and the time of the folder moves with each object that it writes. Thus the stamp, not the
+    # folder, says what is current. Every source compiles again where no stamp is, where build.sh is newer than it, or
+    # where the words differ from it
+    local stamp="$objects/compiled.stamp"
+    local words_now
+    words_now="$(printf '%s\n' "${WORDS[@]}")"
     local every=""
-    if [[ "${BASH_SOURCE[0]}" -nt "$objects" ]]; then
+    if [[ ! -f "$stamp" ]] || [[ "${BASH_SOURCE[0]}" -nt "$stamp" ]] || [[ "$(cat "$stamp")" != "$words_now" ]]; then
         every=1
     fi
-    local changed
-    changed="$(find "$TOP/ui" "$TOP/includes" -name '*.h' -newer "$objects" -printf '%f\n' 2>/dev/null)"
+    local changed=""
+    if [[ -f "$stamp" ]]; then
+        changed="$(find "$TOP/ui" "$TOP/includes" -name '*.h' -newer "$stamp" -printf '%f\n' 2>/dev/null)"
+    fi
     declare -A stale=()
     if [[ -n "$changed" ]]; then
         local listed
@@ -283,7 +307,6 @@ compiled() {
         fi
     done
     wait
-    touch "$objects"
     if [[ -f "$failed" ]]; then
         while read -r source log; do
             echo "  build failed: ${source#"$TOP/"} did not compile"
@@ -291,6 +314,7 @@ compiled() {
         done < "$failed"
         exit 1
     fi
+    printf '%s\n' "$words_now" > "$stamp"
 }
 
 # the objects after `listed`, each as a path from the tree's top, one to a line, into the file `listed`. A program run

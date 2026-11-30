@@ -74,8 +74,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/lossy/test_lossy/test_lossy.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_ascii_passes_through");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bad_byte_past_a_run_of_whole_words_of_ascii_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_three_and_four_byte_sequences_pass_through");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_invalid_prefix_byte_and_a_truncated_sequence_become_replacement_characters");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_byte_of_a_surrogate_becomes_a_replacement_character");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_full_line_stops_before_a_character_that_does_not_fit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_full_line_stops_before_a_replacement_that_does_not_fit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_full_line_saves_a_character_that_fits_complete");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_one_character_is_read_at_a_place_with_the_bytes_it_takes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_bytes_are_whole_utf8_or_not");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/lossy/test_lossy/test_lossy.c");
   run_test(test_ascii_passes_through, "test_ascii_passes_through", 28);
   run_test(test_a_bad_byte_past_a_run_of_whole_words_of_ascii_is_found, "test_a_bad_byte_past_a_run_of_whole_words_of_ascii_is_found", 35);

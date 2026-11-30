@@ -86,8 +86,62 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/query_retention/test_query_retention/test_query_retention.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_writers_account_is_read_from_its_record");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_accounts_rate_is_in_mebibytes_a_second");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_bytes_that_are_no_account_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_time_writing_is_no_rate");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_of_the_tree_is_found_with_backslashes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_process_of_the_tree_is_found_in_either_case");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_another_trees_process_is_not_this_trees");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_process_is_not_this_trees");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parts_allowed_use_defaults_to_ten");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parts_allowed_use_is_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_negative_bound_is_read_and_marks_the_part_used");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bound_that_is_not_a_number_uses_the_default");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_folders_with_runs_skip_gits_and_the_restored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_part_in_use_is_printed_on_its_own_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_unbuilt_crystal_is_printed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_is_printed_where_the_crystal_is_built");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_median_rate_is_printed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_runs_under_half_the_median_are_named");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_runs_print_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_whose_newest_writer_runs_is_left");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/query_retention/test_query_retention/test_query_retention.c");
   run_test(test_the_writers_account_is_read_from_its_record, "test_the_writers_account_is_read_from_its_record", 81);
   run_test(test_an_accounts_rate_is_in_mebibytes_a_second, "test_an_accounts_rate_is_in_mebibytes_a_second", 90);

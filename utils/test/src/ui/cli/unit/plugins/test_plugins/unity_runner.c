@@ -107,8 +107,100 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/plugins/test_plugins/test_plugins.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its_code");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_written_in_oriors_folder_is_listing_as_the_readers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugins_code_is_each_file_its_main_names_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_main_names_outside_its_folder_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_opens_by_its_complete_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_opens_by_its_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_opens_whichever_way_its_slashes_lean");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_opens_by_its_extension");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_languages_are_one_cell_sized_to_their_keys");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_call_reads_the_one_cell_and_takes_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_becomes_an_id");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_run_of_other_characters_is_one_dash");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_of_no_characters_has_no_id");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_drafted_plugins_id_is_its_names");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_drafted_plugins_extensions_have_no_dots");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_drafted_plugin_has_its_comments");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_drafted_plugin_has_each_keyword_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_block_comment_opens_the_comment_state");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_comment_runs_to_its_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_drafted_plugins_text_reads_back_as_itself");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_from_another_has_its_own_id_extensions_and_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_from_another_has_the_others_grammar");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_from_one_not_there_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_created_has_its_manifest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_created_has_a_sample_in_its_language");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_is_not_overwritten_unless_requested_and_stays_one_plugin");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_starts_from_another_larger_than_the_answers_own_tree");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_grammar_is_created_complete_from_the_trees_tables");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_serves_a_folder_containing_its_table_named_by_the_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugin_serves_no_folder_unless_matches_except_names_or_with_no_table");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folders_grammar_is_stored_under_the_plugin_and_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_of_the_folders_table_is_colored_as_a_keyword");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_is_a_language_of_the_folders_plugin_unless_its_table_says_so_or_it_is_excepted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugins_code_is_read_from_its_folder_with_its_manifest_in_hand");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_draft_tree_is_sized_to_the_answers_and_holds_their_copy");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugins_sample_tries_a_comment_a_keyword_a_type_and_a_constant");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_catalog_entry_is_checked_field_by_field");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_plugin_with_a_palette_is_listed_and_the_c_palette_names_its_keyword_color");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_palette_color_set_is_written_into_the_readers_copy_of_the_plugin");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/plugins/test_plugins/test_plugins.c");
   run_test(test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its_code, "test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its_code", 225);
   run_test(test_a_plugin_written_in_oriors_folder_is_listing_as_the_readers, "test_a_plugin_written_in_oriors_folder_is_listing_as_the_readers", 281);

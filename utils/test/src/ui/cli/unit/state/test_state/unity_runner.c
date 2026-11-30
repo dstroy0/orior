@@ -78,8 +78,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
-int main(void)
+ int program_main(int argc, char** argv);
+ int program_main(int argc, char** argv)
 {
+#ifdef UNITY_USE_COMMAND_LINE_ARGS
+  int parse_status = UnityParseOptions(argc, argv);
+  if (parse_status != 0)
+  {
+    if (parse_status < 0)
+    {
+      UnityPrint("utils/test/src/ui/cli/unit/state/test_state/test_state.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_reads_before_anything_is_saved");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_entry_reads_back_as_saved");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setting_in_settings_json_reads_too");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_settings_are_written_to_settings_json");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_windows_own_state_is_not_written_to_settings_json");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_theme_has_its_own_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_null_entry_removes_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_saved_as_null_takes_its_entry_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_removed_theme_loses_its_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_save_over_a_file_that_is_not_an_object_is_refused_with_a_reason");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_save_leaves_the_stored_file_unchanged");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_entry_is_read_by_its_place_and_its_size_by_its_key");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read_back_as_the_page_stores_it");
+      UNITY_PRINT_EOL();
+      return 0;
+    }
+    return parse_status;
+  }
+#endif
   UnityBegin("utils/test/src/ui/cli/unit/state/test_state/test_state.c");
   run_test(test_nothing_reads_before_anything_is_saved, "test_nothing_reads_before_anything_is_saved", 84);
   run_test(test_every_entry_reads_back_as_saved, "test_every_entry_reads_back_as_saved", 91);
