@@ -326,13 +326,48 @@ EMBED_INLINE int launch_initialized_within(const DebugLaunchCtx *args)
 {
     unsigned long long milliseconds = args->milliseconds;
     const unsigned long long until = cli_clock_milliseconds() + milliseconds;
-    while (!args->place->initialized && (cli_clock_milliseconds() < until))
+    while (!EMBED_ATOMIC_LOAD(&args->place->initialized) && (cli_clock_milliseconds() < until))
     {
         (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &g_cli_debug.wake,
                          .milliseconds_u64 = until - cli_clock_milliseconds());
     }
-    const int initialized = args->place->initialized;
+    const int initialized = (int)EMBED_ATOMIC_LOAD(&args->place->initialized);
     return initialized;
+}
+
+// a place that a start could not use given back, its lists and its tree with it, as a job of the sessions
+static void debug_unplaced_job(void *context)
+{
+    // Explicit cast reads the context as the place of the session
+    CliDebugSession *const place = (CliDebugSession *)context;
+    EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = place);
+    cli_json_stored_release(&(CliJsonStoredCfg){.stored = &place->start});
+    place->reserved = 0;
+}
+
+// the next number of a session given to the place, as a job of the sessions
+static void debug_numbered_job(void *context)
+{
+    // Explicit cast reads the context as the place of the session
+    CliDebugSession *const place = (CliDebugSession *)context;
+    g_cli_debug.next += 1ULL;
+    place->info.id = g_cli_debug.next;
+}
+
+// A session that a start lists: its place and what it is
+typedef struct
+{
+    CliDebugSession *place;
+    const CliDebugInfo *info;
+} CliDebugListing;
+
+// the session put in its place and listed, as a job of the sessions
+static void debug_listed_job(void *context)
+{
+    // Explicit cast reads the context as the session that the start lists
+    const CliDebugListing *const listing = (const CliDebugListing *)context;
+    listing->place->info = *listing->info;
+    listing->place->list_entries = 1;
 }
 
 int cli_debug_start(const CliDebugRootCfg *args)
@@ -350,22 +385,17 @@ int cli_debug_start(const CliDebugRootCfg *args)
                     .json = args->json, .start = args->start, .options = args->options, .plan = &plan,
                     .err_msg = err_msg))
     {
-        EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = place);
-        cli_json_stored_release(&(CliJsonStoredCfg){.stored = &place->start});
-        place->reserved = 0;
+        cli_debug_run(debug_unplaced_job, place);
         return 0;
     }
-    g_cli_debug.next += 1ULL;
-    place->info.id = g_cli_debug.next;
+    cli_debug_run(debug_numbered_job, place);
     place->sink = sink;
     const int reached = plan.listening;
     place->dap = EMBED_CALL(launch_adapter, DebugLaunchCtx, .place = place, .root = args->root, .plan = &plan,
                             .err_msg = err_msg);
     if (place->dap == NULL)
     {
-        EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = place);
-        cli_json_stored_release(&(CliJsonStoredCfg){.stored = &place->start});
-        place->reserved = 0;
+        cli_debug_run(debug_unplaced_job, place);
         return 0;
     }
     // the session's start, read out of its stored cell into a tree of this call, given back once the call sends the
@@ -476,17 +506,18 @@ int cli_debug_start(const CliDebugRootCfg *args)
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
     }
     g_platform_guard->persistent_buf_release(launched.message, g_cli_debug_owner);
-    if (!info.has_process && (place->pid != 0ULL))
+    const unsigned long long pid = EMBED_ATOMIC_LOAD(&place->pid);
+    if (!info.has_process && (pid != 0ULL))
     {
         info.has_process = 1;
         // a process's number retains its low 32 bits, as the systems' numbers are
-        info.process = (unsigned int)(place->pid & 0xffffffffULL);
+        info.process = (unsigned int)(pid & 0xffffffffULL);
     }
-    place->info = info;
+    CliDebugListing listing = {place, &info};
     memor.cpy(&(MemoriaCfg){.dst = place->program,
                             .src = adapter_id,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = adapter_id, .cap = CLI_POOL_BYTES}) + 1u});
-    place->list_entries = 1;
+    cli_debug_run(debug_listed_job, &listing);
     EMBED_CALL(cli_debug_info_internal.info_write, CliDebugInfoCtx, .info = &info, .out = args->out);
     return 1;
 }

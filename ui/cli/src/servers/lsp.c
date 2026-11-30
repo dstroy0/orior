@@ -628,13 +628,13 @@ void cli_lsp_stop(const CliLspContextCfg *args)
 
 void cli_lsp_ref(const CliLspContextCfg *args)
 {
-    args->lsp->refs += 1u;
+    (void)EMBED_ATOMIC_ADD_32(&args->lsp->refs, 1u);
 }
 
 void cli_lsp_unref(const CliLspContextCfg *args)
 {
-    args->lsp->refs -= 1u;
-    const int last = (args->lsp->refs == 0u);
+    // the add returns the count before it. Thus the last release finds 1
+    const int last = (EMBED_ATOMIC_ADD_32(&args->lsp->refs, 0xffffffffu) == 1u);
     if (!last)
     {
         return;

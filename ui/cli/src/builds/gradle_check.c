@@ -22,7 +22,15 @@ typedef struct
     CliBuildFindings *found;
     char folder[CLI_PATH_MAX_LEN];
     char program[CLI_PATH_MAX_LEN];
+    const CliGradleScript *script;
 } CliGradleCheck;
+
+// What one check takes as a cell of the temporary tier: its record and the catalogs of the build
+typedef struct
+{
+    CliGradleCheck check;
+    CliGradleCatalogs catalogs;
+} CliGradleCheckWork;
 // the max bytes of a catalog read
 #define CLI_GRADLE_CATALOG_TEXT (1u << 22u)
 
@@ -110,14 +118,16 @@ EMBED_INLINE unsigned int check_parts(const GradleCheckCtx *args)
 // the dependency a configuration ending at `after` gives as a string, where it gives one, checked in its notation
 EMBED_INLINE void check_notation(const GradleCheckCtx *args)
 {
-    const char *const text = g_cli_gradle.text;
-    const unsigned char *const class_of = g_cli_gradle.class_of;
+    const char *const text = args->check->script->text;
+    const unsigned char *const class_of = args->check->script->class_of;
     const char *const newline =
-        (args->after < g_cli_gradle.size)
-            ? memor.chr(&(MemoriaCfg){
-                  .src = text + args->after, .val = '\n', .bytes = (embed_word)(g_cli_gradle.size - args->after)})
+        (args->after < args->check->script->size)
+            ? memor.chr(&(MemoriaCfg){.src = text + args->after,
+                                      .val = '\n',
+                                      .bytes = (embed_word)(args->check->script->size - args->after)})
             : NULL;
-    const unsigned long long line_end = (newline != NULL) ? (unsigned long long)(newline - text) : g_cli_gradle.size;
+    const unsigned long long line_end =
+        (newline != NULL) ? (unsigned long long)(newline - text) : args->check->script->size;
     unsigned long long at = args->after;
     static const char *const s_wrappers[3] = {"platform", "enforcedPlatform", "testFixtures"};
     at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at, .size = line_end,
@@ -178,7 +188,7 @@ static void check_dependency(const CliGradleStatementCfg *args)
 {
     unsigned long long word_text = args->word_text;
     CliGradleCheck *const check = args->context;
-    const char *const text = g_cli_gradle.text;
+    const char *const text = check->script->text;
     const char *const name = text + word_text;
     const unsigned long long lead =
         args->rest + EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg, .text = text + args->rest,
@@ -223,8 +233,8 @@ static void check_dependency(const CliGradleStatementCfg *args)
     {
         return;
     }
-    if (!EMBED_CALL(cli_gradle_size_word_internal.known_configuration, CliGradleSizeWordCtx, .word_text = name,
-                    .size = args->word_size))
+    if (!EMBED_CALL(cli_gradle_size_word_internal.known_configuration, CliGradleSizeWordCtx, .script = check->script,
+                    .word_text = name, .size = args->word_size))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
         mmgr_line_put(&msg, "No configuration `");
@@ -244,10 +254,10 @@ static void check_dependency(const CliGradleStatementCfg *args)
                 .one = g_cli_gradle_configurations[at],
                 .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_configurations[at], .cap = CLI_POOL_BYTES}));
         }
-        for (unsigned int at = 0u; at < g_cli_gradle.declares; at += 1u)
+        for (unsigned int at = 0u; at < check->script->declares; at += 1u)
         {
             EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
-                       .one = g_cli_gradle.declared[at], .size = g_cli_gradle.declared_size[at]);
+                       .one = check->script->declared[at], .size = check->script->declared_size[at]);
         }
         for (unsigned int at = 0u; at < adjacent.count; at += 1u)
         {
@@ -268,25 +278,28 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
     const char *root = args->root;
     const CliBuildLines *lines = args->lines;
     CliBuildFindings *found = args->found;
-    static CliGradleCheck s_check;
-    static CliGradleCatalogs s_catalogs;
-    if (!cli_gradle_text_size_internal.read(args))
+    CliGradleScript *const script = cli_gradle_text_size_internal.read(args);
+    CliGradleCheckWork *const work =
+        (script != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(*work), g_cli_gradle_owner) : NULL;
+    if (work == NULL)
     {
+        cli_gradle_release(script);
         return;
     }
-    s_check.lines = lines;
-    s_check.found = found;
-    for (unsigned int at = 0u; at < g_cli_gradle.strays; at += 1u)
+    work->check.script = script;
+    work->check.lines = lines;
+    work->check.found = found;
+    for (unsigned int at = 0u; at < script->strays; at += 1u)
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
         mmgr_line_put(&msg, "This `}` closes no block");
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg,
-                         .lines = lines, .from = g_cli_gradle.stray[at], .to = g_cli_gradle.stray[at] + 1u,
+                         .lines = lines, .from = script->stray[at], .to = script->stray[at] + 1u,
                          .severity = CLI_BUILD_ERROR, .code = "gradle-brace");
     }
-    for (unsigned int at = 0u; at < g_cli_gradle.blocks; at += 1u)
+    for (unsigned int at = 0u; at < script->blocks; at += 1u)
     {
-        const CliGradleBlock *const block = &g_cli_gradle.block[at];
+        const CliGradleBlock *const block = &script->block[at];
         if (block->close != CLI_GRADLE_NONE)
         {
             continue;
@@ -307,27 +320,28 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
     char folder[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_gradle_root_internal.build_root, CliGradleRootCtx, .root = root, .path = args->path, .out = folder);
     EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = root, .folder = folder,
-               .out_capacity = s_check.folder);
-    EMBED_CALL(cli_builds_internal.gradle_program, CliBuildsCtx, .folder = folder, .out = s_check.program);
-    EMBED_CALL(cli_gradle_lines_internal.declare, CliGradleLinesCtx, .lines = lines);
-    for (unsigned int at = 0u; at < g_cli_gradle.blocks; at += 1u)
+               .out_capacity = work->check.folder);
+    EMBED_CALL(cli_builds_internal.gradle_program, CliBuildsCtx, .folder = folder, .out = work->check.program);
+    EMBED_CALL(cli_gradle_lines_internal.declare, CliGradleLinesCtx, .script = script, .lines = lines);
+    for (unsigned int at = 0u; at < script->blocks; at += 1u)
     {
-        const CliGradleBlock *const block = &g_cli_gradle.block[at];
-        if (EMBED_CALL(cli_gradle_internal.block_by_name, CliGradleCtx, .block = block, .name = "dependencies"))
+        const CliGradleBlock *const block = &script->block[at];
+        if (EMBED_CALL(cli_gradle_internal.block_by_name, CliGradleCtx, .script = script, .block = block,
+                       .name = "dependencies"))
         {
-            EMBED_CALL(cli_gradle_lines_internal.statements, CliGradleLinesCtx, .lines = lines, .block_u32 = at,
-                       .end = (block->close != CLI_GRADLE_NONE) ? block->close : args->size, .each = check_dependency,
-                       .context = &s_check);
+            EMBED_CALL(cli_gradle_lines_internal.statements, CliGradleLinesCtx, .script = script, .lines = lines,
+                       .block_u32 = at, .end = (block->close != CLI_GRADLE_NONE) ? block->close : args->size,
+                       .each = check_dependency, .context = &work->check);
         }
     }
-    EMBED_CALL(cli_gradle_folder_internal.catalogs, CliGradleFolderCtx, .folder = folder, .catalogs = &s_catalogs);
-    for (unsigned int at = 0u; at < s_catalogs.count; at += 1u)
+    EMBED_CALL(cli_gradle_folder_internal.catalogs, CliGradleFolderCtx, .folder = folder, .catalogs = &work->catalogs);
+    for (unsigned int at = 0u; at < work->catalogs.count; at += 1u)
     {
         // each catalog read where it lies, mapped while the call reads its aliases, and let go after. The call does not
         // check against a catalog whose aliases the cellblock could not meet
         unsigned long long read = 0ULL;
         const unsigned char *const catalog =
-            EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = s_catalogs.path[at], .size_pointer = &read,
+            EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = work->catalogs.path[at], .size_pointer = &read,
                        .owner = g_cli_gradle_owner);
         CliVersionsAliases aliases;
         const int whole = (catalog != NULL) && (read <= CLI_GRADLE_CATALOG_TEXT) &&
@@ -342,10 +356,11 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
             continue;
         }
         char displayed[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = root, .folder = s_catalogs.path[at],
+        EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = root, .folder = work->catalogs.path[at],
                    .out_capacity = displayed);
-        EMBED_CALL(cli_version_catalog_lines_internal.gradle_references, CliVersionCatalogLinesCtx, .lines = lines,
-                   .found = found, .name = s_catalogs.name[at], .displayed = displayed, .aliases_read = &aliases);
+        EMBED_CALL(cli_version_catalog_lines_internal.gradle_references, CliVersionCatalogLinesCtx, .script = script,
+                   .lines = lines, .found = found, .name = work->catalogs.name[at], .displayed = displayed,
+                   .aliases_read = &aliases);
         g_platform_guard->persistent_buf_release(aliases.text, g_cli_versions_owner);
         g_platform_guard->persistent_buf_release(aliases.alias, g_cli_versions_owner);
         aliases.alias = NULL;
@@ -354,13 +369,6 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
         aliases.used = 0u;
         aliases.capacity = 0u;
     }
-    CliGradleScript *const script = &g_cli_gradle;
-    g_platform_guard->persistent_buf_release(script->stray, g_cli_gradle_owner);
-    g_platform_guard->persistent_buf_release(script->block, g_cli_gradle_owner);
-    g_platform_guard->persistent_buf_release(script->class_of, g_cli_gradle_owner);
-    script->class_of = NULL;
-    script->block = NULL;
-    script->stray = NULL;
-    script->blocks = 0u;
-    script->strays = 0u;
+    g_platform_guard->persistent_buf_release(work, g_cli_gradle_owner);
+    cli_gradle_release(script);
 }

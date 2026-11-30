@@ -30,16 +30,14 @@ typedef struct CliSconsCtx CliSconsCtx;
 // the max bytes of a file read
 #define CLI_SCONS_TEXT (1u << 24u)
 
-// A file as the call read it, under the reader's lock: its text and each byte's class. It is a cell of the scons
-// cellblock's temporary end, which the caller took for the read
-typedef struct
+// A file as one call read it: its text and each byte's class. The caller holds the record and passes it down. The
+// classes are a cell of the scons cellblock's temporary end, which the caller took for the read
+typedef struct CliSconsFile
 {
     const char *text;
     unsigned long long size;
     unsigned char *class_of;
 } CliSconsFile;
-
-extern CliSconsFile g_cli_scons;
 
 // the names that SCons gives an SConstruct and an SConscript, and an environment's methods. Also the construction
 // variables that an environment usually contains, and the calls whose keyword arguments are construction variables
@@ -49,8 +47,8 @@ extern const char *const g_cli_scons_methods[52];
 extern const char *const g_cli_scons_variables[44];
 extern const char *const g_cli_scons_setters[16];
 
-// `size` bytes of a file read, its bytes classed into `class_of`, sized for `size`: 1, or 0 where it is larger than
-// CLI_SCONS_TEXT (scons.c)
+// `size` bytes of a file read into `file_out`, its bytes classed into `class_of`, sized for `size`: 1, or 0 where it
+// is larger than CLI_SCONS_TEXT (scons.c)
 int cli_scons_read(const CliSconsTextSizeClassOfCtx *args);
 
 // A span of the file read: where it starts and ends
@@ -108,6 +106,7 @@ struct CliSconsFromCtx
     unsigned long long *name_u64s;
     unsigned long long *name_size;
     unsigned long long *value;
+    const CliSconsFile *file;
 };
 
 struct CliSconsEachCtx
@@ -116,6 +115,7 @@ struct CliSconsEachCtx
     void *context;
     unsigned long long from;
     unsigned long long to;
+    const CliSconsFile *file;
 };
 
 struct CliSconsTextSizeCtx
@@ -139,6 +139,7 @@ struct CliSconsNameCtx
     const char *name;
     CliSconsSpan each;
     void *context;
+    const CliSconsFile *file;
 };
 
 struct CliSconsTextSizeClassOfCtx
@@ -146,18 +147,21 @@ struct CliSconsTextSizeClassOfCtx
     const char *text;
     unsigned long long size;
     unsigned char *class_of;
+    CliSconsFile *file_out;
 };
 
 struct CliSconsContextCtx
 {
     void *context;
     void (*named)(const CliEachNameSizeCfg *args);
+    const CliSconsFile *file;
 };
 
 struct CliSconsContextEachScriptCtx
 {
     void *context;
     CliSconsScript each_scons_script;
+    const CliSconsFile *file;
 };
 
 struct CliSconsCtx

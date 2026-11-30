@@ -206,9 +206,6 @@ typedef struct
     unsigned long long end;
 } CliRequestsWorkState;
 
-// the file of requests read (requests_parse.c)
-extern CliRequestsParsed g_cli_requests_parsed;
-
 // a file of requests read into `parsed`, with what it held before given back. Returns 1, or 0 where it is larger than
 // `parsed` fits or the cells refuse it (requests_parse.c)
 int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args);

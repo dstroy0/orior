@@ -6,6 +6,7 @@
 // Then come each checker's, the checkers in the order of their ids
 #include "../builds/builds.h"
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "embed_types.h"
 #include "servers_internal.h"
@@ -22,6 +23,60 @@ CliKeyed g_cli_servers_published = {"published diagnostics", {NULL}, 0u, CLI_SER
 CliKeyed g_cli_servers_checked = {"checkers' findings", {NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
 CliKeyed g_cli_servers_input = {"names build tools give", {NULL}, 0u, 4096u};
 CliKeyed g_cli_servers_supplied = {"names supplied", {NULL}, 0u, CLI_SERVERS_PUBLISHED_MAX};
+
+// The jobs of the stores, one at a time, on a claim and job ring of their own
+static CliJobRing s_stores_jobs = CLI_JOB_RING_INIT(s_stores_jobs);
+
+void cli_servers_stores_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_stores_jobs, run, context);
+}
+
+// One put to a store: its record, and whether it went in
+typedef struct
+{
+    const CliKeyedKeyAdjacentCfg *put;
+    int put_in;
+} StoresPut;
+
+// the put made, as a job of the stores ring
+static void stores_put_job(void *context)
+{
+    // Explicit cast reads the context as the put
+    StoresPut *const put = (StoresPut *)context;
+    put->put_in = cli_keyed_append(put->put);
+}
+
+int cli_servers_store_put(const CliKeyedKeyAdjacentCfg *args)
+{
+    StoresPut put = {args, 0};
+    cli_servers_stores_run(stores_put_job, &put);
+    return put.put_in;
+}
+
+// the remove made, as a job of the stores ring
+static void stores_removed_job(void *context)
+{
+    // Explicit cast reads the context as the remove's record
+    cli_keyed_remove((const CliKeyedKeyAdjacentCfg *)context);
+}
+
+void cli_servers_store_removed(const CliKeyedKeyAdjacentCfg *args)
+{
+    cli_servers_stores_run(stores_removed_job, (void *)args);
+}
+
+// the clear made, as a job of the stores ring
+static void stores_cleared_job(void *context)
+{
+    // Explicit cast reads the context as the clear's record
+    cli_keyed_clear((const CliKeyedNameCfg *)context);
+}
+
+void cli_servers_store_cleared(const CliKeyedNameCfg *args)
+{
+    cli_servers_stores_run(stores_cleared_job, (void *)args);
+}
 
 // the stores that the code reads a file's report from, in the order of its diagnostics: its server's and its checkers'
 #define SERVERS_EMIT_STORES 2u
@@ -229,7 +284,7 @@ int cli_servers_attribute_get(const CliServersLengthCtx *args)
 
 // whether a server's report that a class has no such attribute names an attribute that the class's family sets. The
 // code keeps what the file's family sets one to a line, as `class attribute`
-EMBED_INLINE int emit_supplied(const ServersEmitCtx *args)
+EMBED_INLINE int emit_supplied_run(const ServersEmitCtx *args)
 {
     unsigned long long length = 0ULL;
     const char *const message =
@@ -253,6 +308,28 @@ EMBED_INLINE int emit_supplied(const ServersEmitCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = s_attribute + 1u, .src = name, .bytes = (embed_word)name_size});
     return EMBED_CALL(emit_has_line, ServersEmitCtx, .entry = args->entry, .required = class_name, .length = class_size,
                       .also = s_attribute, .also_length = name_size + 1ULL);
+}
+
+// One call of emit_supplied as a job of the stores: its arguments, and its result as the job ends
+typedef struct
+{
+    const ServersEmitCtx *args;
+    int result;
+} CliStoresJobEmitSupplied;
+
+// the job of emit_supplied, run by the thread that holds the claim of the stores
+static void emit_supplied_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliStoresJobEmitSupplied *const call = (CliStoresJobEmitSupplied *)context;
+    call->result = emit_supplied_run(call->args);
+}
+
+EMBED_INLINE int emit_supplied(const ServersEmitCtx *args)
+{
+    CliStoresJobEmitSupplied call = {args, 0};
+    cli_servers_stores_run(emit_supplied_job, &call);
+    return call.result;
 }
 
 // whether a server's report that a name has no definition names one of `names`, as pyright writes it:
@@ -283,7 +360,7 @@ static void emit_name_append(const CliEachNameSizeCfg *args)
 // the names that a build tool gives the file of `key` and `uri`, one to a line. The call gives 1 with their entry into
 // `entry_out`, or 0 for a file of no build tool that gives names. The code records them as it checks the text. For a
 // file that the editor does not have open, it records them as it reads the text from the disk
-EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
+EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
 {
     const char *key = args->key;
     const char *uri = args->uri;
@@ -370,6 +447,28 @@ EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
     return placed != CLI_KEYED_NONE;
 }
 
+// One call of emit_input_names as a job of the stores: its arguments, and its result as the job ends
+typedef struct
+{
+    const ServersEmitCtx *args;
+    int result;
+} CliStoresJobEmitInputNames;
+
+// the job of emit_input_names, run by the thread that holds the claim of the stores
+static void emit_input_names_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliStoresJobEmitInputNames *const call = (CliStoresJobEmitInputNames *)context;
+    call->result = emit_input_names_run(call->args);
+}
+
+EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
+{
+    CliStoresJobEmitInputNames call = {args, 0};
+    cli_servers_stores_run(emit_input_names_job, &call);
+    return call.result;
+}
+
 // the diagnostics of an array of `json` at `array`: its count, 0 where it is no array
 EMBED_INLINE unsigned int emit_array_count(const ServersEmitCtx *args)
 {
@@ -381,7 +480,7 @@ EMBED_INLINE unsigned int emit_array_count(const ServersEmitCtx *args)
 
 // each report of an array written as orior's diagnostic, after those written, those the filter refuses left out where
 // `filtered`
-EMBED_INLINE void emit_items_position(const ServersEmitCtx *args)
+EMBED_INLINE void emit_items_position_run(const ServersEmitCtx *args)
 {
     const char *key = args->key;
     const CliJson *const json = args->json;
@@ -430,6 +529,83 @@ EMBED_INLINE void emit_items_position(const ServersEmitCtx *args)
     }
 }
 
+// One call of emit_items_position as a job of the stores: its arguments, and its result as the job ends
+typedef struct
+{
+    const ServersEmitCtx *args;
+} CliStoresJobEmitItemsPosition;
+
+// the job of emit_items_position, run by the thread that holds the claim of the stores
+static void emit_items_position_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliStoresJobEmitItemsPosition *const call = (CliStoresJobEmitItemsPosition *)context;
+    emit_items_position_run(call->args);
+}
+
+EMBED_INLINE void emit_items_position(const ServersEmitCtx *args)
+{
+    CliStoresJobEmitItemsPosition call = {args};
+    cli_servers_stores_run(emit_items_position_job, &call);
+}
+
+// A file's stored texts copied out: its key and the key's hash. Then each store's text in a cell of the temporary
+// tier, with its size and its tokens. Last, the nodes, the most tokens and the bytes of the tree that reads them
+typedef struct
+{
+    const char *key;
+    unsigned int hash;
+    char *stored[SERVERS_EMIT_STORES];
+    unsigned long long sizes[SERVERS_EMIT_STORES];
+    unsigned int tokens[SERVERS_EMIT_STORES];
+    unsigned int nodes;
+    unsigned int tokens_max;
+    unsigned long long bytes;
+} EmitStored;
+
+// the file's text of each store copied out, as a job of the stores ring
+static void emit_stored_job(void *context)
+{
+    // Explicit cast reads the context as the copy
+    EmitStored *const copied = (EmitStored *)context;
+    CliKeyed *const stores[SERVERS_EMIT_STORES] = {&g_cli_servers_published, &g_cli_servers_checked};
+    for (unsigned int store = 0u; store < SERVERS_EMIT_STORES; store += 1u)
+    {
+        copied->sizes[store] = 0ULL;
+        // each text stored read out of its cell into the JSON reader's own cell for this call
+        const unsigned int place = EMBED_CALL(cli_keyed_key.find_hash, CliKeyedKeyCfg, .keyed = stores[store],
+                                              .key = copied->key, .hash = copied->hash);
+        CliKeyedEntry one = {0};
+        if (place != CLI_KEYED_NONE)
+        {
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = stores[store]->page[place / CLI_KEYED_PAGE],
+                                    .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
+                                    .dst = &one,
+                                    .bytes = sizeof(one)});
+        }
+        copied->sizes[store] = one.used ? one.text_size : 0ULL;
+        copied->stored[store] = (copied->sizes[store] > 0ULL)
+                                    ? g_platform_guard->temporary_buf_alloc(copied->sizes[store], g_cli_servers_owner)
+                                    : NULL;
+        if (copied->stored[store] != NULL)
+        {
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one.cell,
+                                                                         .offset = (embed_word)one.text_at,
+                                                                         .dst = copied->stored[store],
+                                                                         .bytes = (embed_word)copied->sizes[store]});
+        }
+        copied->tokens[store] = ((copied->stored[store] != NULL) && (copied->sizes[store] > 0ULL))
+                                    ? (EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg,
+                                                  .text = copied->stored[store], .size = copied->sizes[store]) +
+                                       1u)
+                                    : 0u;
+        copied->nodes += copied->tokens[store];
+        copied->bytes += (copied->tokens[store] != 0u) ? copied->sizes[store] : 0ULL;
+        copied->tokens_max = (copied->tokens[store] > copied->tokens_max) ? copied->tokens[store] : copied->tokens_max;
+    }
+}
+
 void cli_servers_emit_file(const CliServersSinkKeyCtx *args)
 {
     const char *uri = args->uri;
@@ -446,49 +622,17 @@ void cli_servers_emit_file(const CliServersSinkKeyCtx *args)
     EMBED_CALL(cli_servers_path_err_msg_internal.tree_path, CliServersPathErrMsgCtx, .tree = args->sink->tree,
                .path = path, .out = &where);
     const unsigned long long displayed_length = mmgr_line_finish(&where);
-    // the file's stored texts, the server's and the checkers', and the nodes and bytes of the tree that the code reads
-    // them into. That is a node for each token and the bytes of each text, as a tree read whole takes
-    CliKeyed *const stores[SERVERS_EMIT_STORES] = {&g_cli_servers_published, &g_cli_servers_checked};
-    char *stored[SERVERS_EMIT_STORES];
-    unsigned long long sizes[SERVERS_EMIT_STORES];
-    unsigned int tokens[SERVERS_EMIT_STORES];
-    unsigned int nodes = 0u;
-    unsigned int tokens_max = 0u;
-    unsigned long long bytes = 0ULL;
-    for (unsigned int store = 0u; store < SERVERS_EMIT_STORES; store += 1u)
-    {
-        sizes[store] = 0ULL;
-        // each text stored read out of its cell into the JSON reader's own cell for this call
-        const unsigned int place =
-            EMBED_CALL(cli_keyed_key.find_hash, CliKeyedKeyCfg, .keyed = stores[store], .key = args->key, .hash = hash);
-        CliKeyedEntry one = {0};
-        if (place != CLI_KEYED_NONE)
-        {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = stores[store]->page[place / CLI_KEYED_PAGE],
-                                    .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
-                                    .dst = &one,
-                                    .bytes = sizeof(one)});
-        }
-        sizes[store] = one.used ? one.text_size : 0ULL;
-        stored[store] =
-            (sizes[store] > 0ULL) ? g_platform_guard->temporary_buf_alloc(sizes[store], g_cli_servers_owner) : NULL;
-        if (stored[store] != NULL)
-        {
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one.cell,
-                                                                         .offset = (embed_word)one.text_at,
-                                                                         .dst = stored[store],
-                                                                         .bytes = (embed_word)sizes[store]});
-        }
-        tokens[store] = ((stored[store] != NULL) && (sizes[store] > 0ULL))
-                            ? (EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg,
-                                          .text = stored[store], .size = sizes[store]) +
-                               1u)
-                            : 0u;
-        nodes += tokens[store];
-        bytes += (tokens[store] != 0u) ? sizes[store] : 0ULL;
-        tokens_max = (tokens[store] > tokens_max) ? tokens[store] : tokens_max;
-    }
+    // the file's stored texts, the server's and the checkers', copied out in a job. Also the nodes and bytes of the
+    // tree that the code reads them into. That is a node for each token and the bytes of each text, as a tree read
+    // whole takes
+    EmitStored copied = {args->key, hash, {NULL, NULL}, {0ULL, 0ULL}, {0u, 0u}, 0u, 0u, 0ULL};
+    cli_servers_stores_run(emit_stored_job, &copied);
+    char *const *const stored = copied.stored;
+    const unsigned long long *const sizes = copied.sizes;
+    const unsigned int *const tokens = copied.tokens;
+    const unsigned int nodes = copied.nodes;
+    const unsigned int tokens_max = copied.tokens_max;
+    const unsigned long long bytes = copied.bytes;
     // the texts decoded once into one tree of the report's own, each read added to its end
     CliJson json;
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
@@ -652,14 +796,26 @@ static void emit_reporting(const CliEachKeyedEntryCfg *args)
     }
 }
 
-void cli_servers_emit_reporting_attributes(const CliServersSinkKeyCtx *args)
+// the key and URI of each file that the published diagnostics name, copied into a line of a cell of the temporary
+// tier. The call runs as a job of the stores ring
+static void emit_reporting_job(void *context)
 {
+    // Explicit cast reads the context as the line
+    VerbaLinea *const line = (VerbaLinea *)context;
     const unsigned long long capacity =
         EMBED_CALL(cli_keyed_table.listed_size, CliKeyedCfg, .keyed = &g_cli_servers_published) + 1ULL;
     char *const reporting = g_platform_guard->temporary_buf_alloc(capacity, g_cli_servers_owner);
-    VerbaLinea line = mmgr_line_over(reporting, capacity);
+    *line = mmgr_line_over(reporting, capacity);
     EMBED_CALL(cli_keyed_each_table.each, CliKeyedEachCfg, .keyed = &g_cli_servers_published, .each = emit_reporting,
-               .context = &line);
+               .context = line);
+}
+
+void cli_servers_emit_reporting_attributes(const CliServersSinkKeyCtx *args)
+{
+    // the keys and URIs of the files reporting copied out in a job, and each file emitted after it
+    VerbaLinea line = {NULL, 0ULL, 0ULL};
+    cli_servers_stores_run(emit_reporting_job, &line);
+    char *const reporting = line.out;
     const unsigned long long size = mmgr_line_ok(&line) ? line.at : 0ULL;
     for (unsigned long long at = 0ULL; at < size;)
     {

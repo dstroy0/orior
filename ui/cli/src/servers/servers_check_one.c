@@ -12,8 +12,9 @@
 // The check keeps by their URIs the files that a server has open for the check and not for the editor. The check and
 // the editor write to a server about a file only while one of them has the file open. The check keeps what it receives
 // apart, each file by its key. It keeps the file whose first diagnostics wake its checker, the file whose diagnostics
-// it gathers, and the files that it let go. The check never takes its lock while a write to a server goes on, because
-// the thread that reads a server takes it.
+// it gathers, and the files that it let go. It reads and writes them in jobs of a ring of its own. No write to a
+// server and no wait runs in one, because the thread that reads a server runs those jobs too.
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 
@@ -61,13 +62,123 @@ static CliServersWait s_wait[CLI_SERVERS_CHECKING];
 static unsigned long long s_refused[CLI_SERVERS_REFUSED];
 static unsigned int s_refusing;
 
-int cli_servers_check_open(const CliServersUriCtx *args)
+// The jobs that read and write what the check receives, one at a time, on a claim and job ring of their own
+static CliJobRing s_received_jobs = CLI_JOB_RING_INIT(s_received_jobs);
+
+// `run` with `context` run as one job of the received ring
+static void received_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_received_jobs, run, context);
+}
+
+// One change to a checker's wait: the checker, the key of its file, and whether it gathers the file's diagnostics.
+// Then the line that it gathers them in, a copy of what it gathered and its size, and whether a wake came
+typedef struct
+{
+    unsigned int checker;
+    const char *key;
+    int gathering;
+    VerbaLinea gathered;
+    char *copy;
+    unsigned long long size;
+    int woken;
+} ReceivedWait;
+
+// the checker set to wait on its file, its wakes counted from none and its gather begun where it gathers. The file is
+// no more one that it lets go. The call runs as a job of the received ring
+static void received_waited_job(void *context)
+{
+    // Explicit cast reads the context as the change to the wait
+    const ReceivedWait *const change = (const ReceivedWait *)context;
+    CliServersWait *const wait = &s_wait[change->checker];
+    wait->waiting = 1;
+    memor.cpy(&(MemoriaCfg){.dst = wait->key,
+                            .src = change->key,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = change->key, .cap = CLI_POOL_BYTES}) + 1u});
+    wait->signals = 0u;
+    wait->gathering = change->gathering;
+    wait->gathered.at = change->gathering ? 0u : wait->gathered.at;
+    EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_letting, .key = change->key);
+}
+
+// the checker's wait ended, as a job of the received ring. Its gather goes on until its own end
+static void received_ended_job(void *context)
+{
+    // Explicit cast reads the context as the change to the wait
+    const ReceivedWait *const change = (const ReceivedWait *)context;
+    s_wait[change->checker].waiting = 0;
+}
+
+// the checker's gather ended, as a job of the received ring
+static void received_ungathered_job(void *context)
+{
+    // Explicit cast reads the context as the change to the wait
+    const ReceivedWait *const change = (const ReceivedWait *)context;
+    s_wait[change->checker].gathering = 0;
+}
+
+// the line that the checker gathers its file's diagnostics in set to `gathered`, as a job of the received ring
+static void received_line_job(void *context)
+{
+    // Explicit cast reads the context as the change to the wait
+    const ReceivedWait *const change = (const ReceivedWait *)context;
+    s_wait[change->checker].gathered = change->gathered;
+}
+
+// what the checker gathered copied into a cell of the temporary tier, NULL where it gathered none, as a job of the
+// received ring. The server's reader may write the line again after the job
+static void received_copied_job(void *context)
+{
+    // Explicit cast reads the context as the change to the wait
+    ReceivedWait *const change = (ReceivedWait *)context;
+    const VerbaLinea *const gathered = &s_wait[change->checker].gathered;
+    change->size = mmgr_line_ok(gathered) ? gathered->at : 0ULL;
+    change->copy =
+        (change->size > 0ULL) ? g_platform_guard->temporary_buf_alloc(change->size, g_cli_servers_owner) : NULL;
+    if (change->copy != NULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = change->copy, .src = gathered->out, .bytes = (embed_word)change->size});
+    }
+}
+
+// whether a wake came to the checker, its wakes counted off where one did, as a job of the received ring
+static void received_woken_job(void *context)
+{
+    // Explicit cast reads the context as the change to the wait
+    ReceivedWait *const change = (ReceivedWait *)context;
+    change->woken = s_wait[change->checker].signals > 0u;
+    s_wait[change->checker].signals = 0u;
+}
+
+static int cli_servers_check_open_run(const CliServersUriCtx *args)
 {
     return EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &s_check_open, .key = args->uri) !=
            CLI_KEYED_NONE;
 }
 
-void cli_servers_check_open_set(const CliServersUriCtx *args)
+// One call of cli_servers_check_open as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersUriCtx *args;
+    int result;
+} CliReceivedJobServersCheckOpen;
+
+// the job of cli_servers_check_open, run by the thread that holds the claim of the received
+static void cli_servers_check_open_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersCheckOpen *const call = (CliReceivedJobServersCheckOpen *)context;
+    call->result = cli_servers_check_open_run(call->args);
+}
+
+int cli_servers_check_open(const CliServersUriCtx *args)
+{
+    CliReceivedJobServersCheckOpen call = {args, 0};
+    received_run(cli_servers_check_open_job, &call);
+    return call.result;
+}
+
+static void cli_servers_check_open_set_run(const CliServersUriCtx *args)
 {
     if (args->open)
     {
@@ -78,9 +189,50 @@ void cli_servers_check_open_set(const CliServersUriCtx *args)
     EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_check_open, .key = args->uri);
 }
 
-void cli_servers_check_open_clear(void)
+// One call of cli_servers_check_open_set as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersUriCtx *args;
+} CliReceivedJobServersCheckOpenSet;
+
+// the job of cli_servers_check_open_set, run by the thread that holds the claim of the received
+static void cli_servers_check_open_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersCheckOpenSet *const call = (CliReceivedJobServersCheckOpenSet *)context;
+    cli_servers_check_open_set_run(call->args);
+}
+
+void cli_servers_check_open_set(const CliServersUriCtx *args)
+{
+    CliReceivedJobServersCheckOpenSet call = {args};
+    received_run(cli_servers_check_open_set_job, &call);
+}
+
+static void cli_servers_check_open_clear_run(void)
 {
     EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &s_check_open);
+}
+
+// One call of cli_servers_check_open_clear as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    int ran;
+} CliReceivedJobServersCheckOpenClear;
+
+// the job of cli_servers_check_open_clear, run by the thread that holds the claim of the received
+static void cli_servers_check_open_clear_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersCheckOpenClear *const call = (CliReceivedJobServersCheckOpenClear *)context;
+    call->ran = 1;
+    cli_servers_check_open_clear_run();
+}
+
+void cli_servers_check_open_clear(void)
+{
+    CliReceivedJobServersCheckOpenClear call = {0};
+    received_run(cli_servers_check_open_clear_job, &call);
 }
 
 void cli_servers_reread_open(const CliServersServerCommandCtx *args)
@@ -106,12 +258,32 @@ void cli_servers_reread_open(const CliServersServerCommandCtx *args)
     g_platform_guard->persistent_buf_release(open, g_cli_servers_owner);
 }
 
-void cli_servers_let_go_clear(const CliServersKeyCheckerCtx *args)
+static void cli_servers_let_go_clear_run(const CliServersKeyCheckerCtx *args)
 {
     EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_letting, .key = args->key);
 }
 
-void cli_servers_wake(const CliServersKeyCheckerCtx *args)
+// One call of cli_servers_let_go_clear as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCheckerCtx *args;
+} CliReceivedJobServersLetGoClear;
+
+// the job of cli_servers_let_go_clear, run by the thread that holds the claim of the received
+static void cli_servers_let_go_clear_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersLetGoClear *const call = (CliReceivedJobServersLetGoClear *)context;
+    cli_servers_let_go_clear_run(call->args);
+}
+
+void cli_servers_let_go_clear(const CliServersKeyCheckerCtx *args)
+{
+    CliReceivedJobServersLetGoClear call = {args};
+    received_run(cli_servers_let_go_clear_job, &call);
+}
+
+static void cli_servers_wake_run(const CliServersKeyCheckerCtx *args)
 {
     for (unsigned int at = 0u; at < CLI_SERVERS_CHECKING; at += 1u)
     {
@@ -124,7 +296,27 @@ void cli_servers_wake(const CliServersKeyCheckerCtx *args)
     }
 }
 
-int cli_servers_gather(const CliServersSizeKeyCtx *args)
+// One call of cli_servers_wake as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCheckerCtx *args;
+} CliReceivedJobServersWake;
+
+// the job of cli_servers_wake, run by the thread that holds the claim of the received
+static void cli_servers_wake_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersWake *const call = (CliReceivedJobServersWake *)context;
+    cli_servers_wake_run(call->args);
+}
+
+void cli_servers_wake(const CliServersKeyCheckerCtx *args)
+{
+    CliReceivedJobServersWake call = {args};
+    received_run(cli_servers_wake_job, &call);
+}
+
+static int cli_servers_gather_run(const CliServersSizeKeyCtx *args)
 {
     int gathered = 0;
     for (unsigned int at = 0u; at < CLI_SERVERS_CHECKING; at += 1u)
@@ -143,7 +335,29 @@ int cli_servers_gather(const CliServersSizeKeyCtx *args)
     return gathered;
 }
 
-void cli_servers_gathering_end(const CliServersKeyCheckerCtx *args)
+// One call of cli_servers_gather as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersSizeKeyCtx *args;
+    int result;
+} CliReceivedJobServersGather;
+
+// the job of cli_servers_gather, run by the thread that holds the claim of the received
+static void cli_servers_gather_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersGather *const call = (CliReceivedJobServersGather *)context;
+    call->result = cli_servers_gather_run(call->args);
+}
+
+int cli_servers_gather(const CliServersSizeKeyCtx *args)
+{
+    CliReceivedJobServersGather call = {args, 0};
+    received_run(cli_servers_gather_job, &call);
+    return call.result;
+}
+
+static void cli_servers_gathering_end_run(const CliServersKeyCheckerCtx *args)
 {
     for (unsigned int at = 0u; at < CLI_SERVERS_CHECKING; at += 1u)
     {
@@ -154,7 +368,27 @@ void cli_servers_gathering_end(const CliServersKeyCheckerCtx *args)
     }
 }
 
-int cli_servers_letting_go(const CliServersKeyCheckerCtx *args)
+// One call of cli_servers_gathering_end as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCheckerCtx *args;
+} CliReceivedJobServersGatheringEnd;
+
+// the job of cli_servers_gathering_end, run by the thread that holds the claim of the received
+static void cli_servers_gathering_end_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersGatheringEnd *const call = (CliReceivedJobServersGatheringEnd *)context;
+    cli_servers_gathering_end_run(call->args);
+}
+
+void cli_servers_gathering_end(const CliServersKeyCheckerCtx *args)
+{
+    CliReceivedJobServersGatheringEnd call = {args};
+    received_run(cli_servers_gathering_end_job, &call);
+}
+
+static int cli_servers_letting_go_run(const CliServersKeyCheckerCtx *args)
 {
     const int letting = EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &s_letting,
                                    .key = args->key) != CLI_KEYED_NONE;
@@ -162,7 +396,29 @@ int cli_servers_letting_go(const CliServersKeyCheckerCtx *args)
     return letting;
 }
 
-void cli_servers_wait_on(const CliServersKeyCheckerCtx *args)
+// One call of cli_servers_letting_go as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCheckerCtx *args;
+    int result;
+} CliReceivedJobServersLettingGo;
+
+// the job of cli_servers_letting_go, run by the thread that holds the claim of the received
+static void cli_servers_letting_go_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersLettingGo *const call = (CliReceivedJobServersLettingGo *)context;
+    call->result = cli_servers_letting_go_run(call->args);
+}
+
+int cli_servers_letting_go(const CliServersKeyCheckerCtx *args)
+{
+    CliReceivedJobServersLettingGo call = {args, 0};
+    received_run(cli_servers_letting_go_job, &call);
+    return call.result;
+}
+
+static void cli_servers_wait_on_run(const CliServersKeyCheckerCtx *args)
 {
     s_wait[args->checker].waiting = 1;
     s_wait[args->checker].signals = 0u;
@@ -171,7 +427,27 @@ void cli_servers_wait_on(const CliServersKeyCheckerCtx *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}) + 1u});
 }
 
-int cli_servers_was_wake(const CliServersKeyCheckerCtx *args)
+// One call of cli_servers_wait_on as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCheckerCtx *args;
+} CliReceivedJobServersWaitOn;
+
+// the job of cli_servers_wait_on, run by the thread that holds the claim of the received
+static void cli_servers_wait_on_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersWaitOn *const call = (CliReceivedJobServersWaitOn *)context;
+    cli_servers_wait_on_run(call->args);
+}
+
+void cli_servers_wait_on(const CliServersKeyCheckerCtx *args)
+{
+    CliReceivedJobServersWaitOn call = {args};
+    received_run(cli_servers_wait_on_job, &call);
+}
+
+static int cli_servers_was_wake_run(const CliServersKeyCheckerCtx *args)
 {
     const int woken = s_wait[args->checker].signals > 0u;
     s_wait[args->checker].signals = 0u;
@@ -179,10 +455,52 @@ int cli_servers_was_wake(const CliServersKeyCheckerCtx *args)
     return woken;
 }
 
-void cli_servers_let_go_get(const CliServersKeyCheckerCtx *args)
+// One call of cli_servers_was_wake as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCheckerCtx *args;
+    int result;
+} CliReceivedJobServersWasWake;
+
+// the job of cli_servers_was_wake, run by the thread that holds the claim of the received
+static void cli_servers_was_wake_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersWasWake *const call = (CliReceivedJobServersWasWake *)context;
+    call->result = cli_servers_was_wake_run(call->args);
+}
+
+int cli_servers_was_wake(const CliServersKeyCheckerCtx *args)
+{
+    CliReceivedJobServersWasWake call = {args, 0};
+    received_run(cli_servers_was_wake_job, &call);
+    return call.result;
+}
+
+static void cli_servers_let_go_get_run(const CliServersKeyCheckerCtx *args)
 {
     (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_letting, .key = args->key,
                      .adjacent_value = "", .text = "", .size_value = 0ULL);
+}
+
+// One call of cli_servers_let_go_get as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCheckerCtx *args;
+} CliReceivedJobServersLetGoGet;
+
+// the job of cli_servers_let_go_get, run by the thread that holds the claim of the received
+static void cli_servers_let_go_get_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobServersLetGoGet *const call = (CliReceivedJobServersLetGoGet *)context;
+    cli_servers_let_go_get_run(call->args);
+}
+
+void cli_servers_let_go_get(const CliServersKeyCheckerCtx *args)
+{
+    CliReceivedJobServersLetGoGet call = {args};
+    received_run(cli_servers_let_go_get_job, &call);
 }
 
 typedef struct
@@ -203,12 +521,15 @@ typedef struct
     unsigned int first;
     unsigned int last;
 } ServersCheckOneCtx;
-// whether the checker `checker` was woken within `milliseconds`, its wakes counted off; under the received lock
+// whether the checker `checker` was woken within `milliseconds`, its wakes counted off. Each look at its wakes runs in
+// a job of the received ring, and the wait outside it
 EMBED_INLINE int check_one_woken_within(const ServersCheckOneCtx *args)
 {
     unsigned long long milliseconds = args->milliseconds;
     const unsigned long long until = cli_clock_milliseconds() + milliseconds;
-    while (s_wait[args->checker].signals == 0u)
+    ReceivedWait look = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_woken_job, &look);
+    while (!look.woken)
     {
         const unsigned long long now = cli_clock_milliseconds();
         if (now >= until)
@@ -217,8 +538,8 @@ EMBED_INLINE int check_one_woken_within(const ServersCheckOneCtx *args)
         }
         (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wait[args->checker].wake,
                          .milliseconds_u64 = until - now);
+        received_run(received_woken_job, &look);
     }
-    s_wait[args->checker].signals = 0u;
     return 1;
 }
 
@@ -238,7 +559,7 @@ EMBED_INLINE void check_one_wait(const ServersCheckOneCtx *args)
 
 // whether the server of process `pid` refused a query for a file's diagnostics. With `record`, the call adds it to the
 // servers that refuse
-EMBED_INLINE int check_one_reject(const ServersCheckOneCtx *args)
+EMBED_INLINE int check_one_reject_run(const ServersCheckOneCtx *args)
 {
     int refused = 0;
     unsigned int at = 0u;
@@ -255,6 +576,28 @@ EMBED_INLINE int check_one_reject(const ServersCheckOneCtx *args)
     return refused;
 }
 
+// One call of check_one_reject as a job of the received: its arguments, and its result as the job ends
+typedef struct
+{
+    const ServersCheckOneCtx *args;
+    int result;
+} CliReceivedJobCheckOneReject;
+
+// the job of check_one_reject, run by the thread that holds the claim of the received
+static void check_one_reject_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReceivedJobCheckOneReject *const call = (CliReceivedJobCheckOneReject *)context;
+    call->result = check_one_reject_run(call->args);
+}
+
+EMBED_INLINE int check_one_reject(const ServersCheckOneCtx *args)
+{
+    CliReceivedJobCheckOneReject call = {args, 0};
+    received_run(check_one_reject_job, &call);
+    return call.result;
+}
+
 // the file passed to its server as the disk stores it, `size` bytes of `text`. 1, or 0 where the editor has it open or
 // the call could not give it
 EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
@@ -268,12 +611,8 @@ EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
     {
         return 0;
     }
-    s_wait[args->checker].waiting = 1;
-    memor.cpy(&(MemoriaCfg){.dst = s_wait[args->checker].key,
-                            .src = key,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}) + 1u});
-    s_wait[args->checker].signals = 0u;
-    EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_letting, .key = key);
+    const ReceivedWait waited = {args->checker, key, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_waited_job, (void *)&waited);
     EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 1);
     char quiet[1024];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
@@ -285,7 +624,8 @@ EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
     if (!sent)
     {
         EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 0);
-        s_wait[args->checker].waiting = 0;
+        const ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+        received_run(received_ended_job, (void *)&ended);
     }
     return sent;
 }
@@ -364,8 +704,8 @@ static void check_one_request(const ServersCheckOneCtx *args)
         g_platform_guard->persistent_buf_release(reply.message, g_cli_servers_owner);
         return;
     }
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_published,
-                     .key = key, .adjacent_value = uri, .text = items, .size_value = items_size);
+    (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_published, .key = key,
+                     .adjacent_value = uri, .text = items, .size_value = items_size);
     g_platform_guard->persistent_buf_release(reply.message, g_cli_servers_owner);
     EMBED_CALL(cli_servers_sink_key_internal.emit_file, CliServersSinkKeyCtx, .key = key, .uri = uri, .sink = sink);
 }
@@ -425,14 +765,8 @@ static int check_one_window(const CliServersWindowCfg *args)
         sliced->stopped = 1;
         return 0;
     }
-    s_wait[checker].waiting = 1;
-    memor.cpy(&(MemoriaCfg){.dst = s_wait[checker].key,
-                            .src = sliced->key,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = sliced->key, .cap = CLI_POOL_BYTES}) + 1u});
-    s_wait[checker].signals = 0u;
-    s_wait[checker].gathering = 1;
-    s_wait[checker].gathered.at = 0u;
-    EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_letting, .key = sliced->key);
+    const ReceivedWait waited = {checker, sliced->key, 1, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_waited_job, (void *)&waited);
     EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = sliced->uri, .open = 1);
     char quiet[1024];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
@@ -452,12 +786,10 @@ static int check_one_window(const CliServersWindowCfg *args)
     EMBED_CALL(check_one_request, ServersCheckOneCtx, .checker = checker, .path = sliced->path, .uri = sliced->uri,
                .key = sliced->key, .one = sliced->one, .sink = sliced->sink);
     // the window's diagnostics taken from the wait, as the thread that reads the server may write them again
-    const unsigned long long size = mmgr_line_ok(&s_wait[checker].gathered) ? s_wait[checker].gathered.at : 0ULL;
-    char *const gathered = (size > 0ULL) ? g_platform_guard->temporary_buf_alloc(size, g_cli_servers_owner) : NULL;
-    if (gathered != NULL)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = gathered, .src = s_wait[checker].gathered.out, .bytes = (embed_word)size});
-    }
+    ReceivedWait copied = {checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_copied_job, &copied);
+    char *const gathered = copied.copy;
+    const unsigned long long size = copied.size;
     if (gathered != NULL)
     {
         EMBED_CALL(check_one_window_save, ServersCheckOneCtx, .sliced = sliced, .gathered = gathered, .size = size,
@@ -479,10 +811,12 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     unsigned long long size = args->size;
     const CliServersSink *sink = args->sink;
     CliServersCheckSliced sliced = {args->checker, path, uri, key, args->one, sink, 0, 0, {NULL}, 0};
-    s_wait[args->checker].gathering = 0;
     char *const gathered_cell =
         g_platform_guard->temporary_buf_alloc(CLI_SERVERS_GATHERED_CAPACITY, g_cli_servers_owner);
-    s_wait[args->checker].gathered = mmgr_line_over(gathered_cell, CLI_SERVERS_GATHERED_CAPACITY);
+    const ReceivedWait lined = {args->checker, NULL, 0, mmgr_line_over(gathered_cell, CLI_SERVERS_GATHERED_CAPACITY),
+                                NULL,          0ULL, 0};
+    received_run(received_ungathered_job, (void *)&lined);
+    received_run(received_line_job, (void *)&lined);
     char quiet[1024];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
     platform_text_begun(&sliced.all, CLI_SERVERS_GATHERED_CAPACITY, platform_place_g_cli_servers_owner,
@@ -501,11 +835,11 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     const int editors =
         !ours && EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = args->one->server, .path = path);
     EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 0);
-    s_wait[args->checker].waiting = 0;
+    const ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_ended_job, (void *)&ended);
     if (ours)
     {
-        (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_letting, .key = key,
-                         .adjacent_value = "", .text = "", .size_value = 0ULL);
+        EMBED_CALL(cli_servers_key_checker_internal.let_go_get, CliServersKeyCheckerCtx, .key = key);
     }
     if (ours)
     {
@@ -513,19 +847,22 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
                          .err_msg = &err_msg);
         EMBED_CALL(cli_servers_path_lsp_internal.slice_close, CliServersPathLspCtx, .path = path);
     }
-    s_wait[args->checker].gathering = 0;
+    const ReceivedWait ungathered = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_ungathered_job, (void *)&ungathered);
     EMBED_CALL(cli_servers_internal.request_end, CliServersCtx, .server_read = args->one->server);
     mmgr_line_ch(&sliced.all.line, ']');
     if (cut && !sliced.stopped && !editors && mmgr_line_ok(&sliced.all.line))
     {
-        (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_published,
+        (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_published,
                          .key = key, .adjacent_value = uri, .text = sliced.all.cell,
                          .size_value = platform_text_size(&sliced.all));
         EMBED_CALL(cli_servers_sink_key_internal.emit_file, CliServersSinkKeyCtx, .key = key, .uri = uri, .sink = sink);
     }
     platform_text_ended(&sliced.all);
-    g_platform_guard->persistent_buf_release(s_wait[args->checker].gathered.out, g_cli_servers_owner);
-    s_wait[args->checker].gathered = mmgr_line_over(NULL, 0u);
+    // the wait's line set to none in a job before its cell goes back, so that no reader writes into the cell after
+    const ReceivedWait unlined = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_line_job, (void *)&unlined);
+    g_platform_guard->persistent_buf_release(gathered_cell, g_cli_servers_owner);
 }
 
 // one file checked by the checker `checker`, its `size` bytes of `text` as the disk stores them. Where `text` is NULL,
@@ -568,11 +905,11 @@ EMBED_INLINE void check_one_run(const ServersCheckOneCtx *args)
                .one = args->one, .sink = args->sink);
     const int ours = EMBED_CALL(cli_servers_uri_internal.check_open, CliServersUriCtx, .uri = uri);
     EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 0);
-    s_wait[args->checker].waiting = 0;
+    const ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_ended_job, (void *)&ended);
     if (ours)
     {
-        (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_letting, .key = key,
-                         .adjacent_value = "", .text = "", .size_value = 0ULL);
+        EMBED_CALL(cli_servers_key_checker_internal.let_go_get, CliServersKeyCheckerCtx, .key = key);
     }
     if (ours)
     {

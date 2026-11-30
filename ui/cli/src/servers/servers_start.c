@@ -12,6 +12,7 @@
 // options the options of a tree whose own code is off, or whose code runs.
 #include "../builds/compile_db.h"
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../machine/overseer.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
@@ -20,10 +21,63 @@
 
 CliServersState g_cli_servers = {0};
 
-// the files that a server had open when it ended or started again, for the one started after it
-static CliKeyed s_reopen;
+// The jobs of the servers' table, one at a time, on a claim and job ring of their own. The wake moves as a launch
+// puts its server in its place or gives its place back
+static CliJobRing s_table_jobs = CLI_JOB_RING_INIT(s_table_jobs);
+static CliWake s_placed = CLI_WAKE_INIT;
 
-// the manifest read, under its own lock
+void cli_servers_table_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_table_jobs, run, context);
+}
+
+// the tree and the sink of the servers copied out, as a job of the servers' table
+static void start_tree_job(void *context)
+{
+    // Explicit cast reads the context as the copy
+    CliServersTree *const tree = (CliServersTree *)context;
+    memor.cpy(&(MemoriaCfg){.dst = tree->root, .src = g_cli_servers.root, .bytes = CLI_PATH_MAX_LEN});
+    memor.cpy(&(MemoriaCfg){.dst = tree->checked_root, .src = g_cli_servers.checked_root, .bytes = CLI_PATH_MAX_LEN});
+    tree->sink = g_cli_servers.sink;
+    tree->has_sink = g_cli_servers.has_sink;
+}
+
+void cli_servers_tree_read(CliServersTree *tree)
+{
+    cli_servers_table_run(start_tree_job, tree);
+}
+
+// the tree checked and the sink of a file that opens written, as a job of the servers' table
+static void start_checked_job(void *context)
+{
+    // Explicit cast reads the context as the tree and the sink to write
+    const CliServersTree *const tree = (const CliServersTree *)context;
+    g_cli_servers.sink = tree->sink;
+    g_cli_servers.has_sink = 1;
+    VerbaLinea checked = {g_cli_servers.checked_root, CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&checked, tree->checked_root);
+    (void)mmgr_line_finish(&checked);
+}
+
+void cli_servers_tree_checked(const char *checked_root, const CliServersSink *sink)
+{
+    // the checkers named read again as a file opens in another tree
+    CliServersTree before;
+    cli_servers_tree_read(&before);
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = before.checked_root, .other = checked_root, .cap = CLI_POOL_BYTES}))
+    {
+        cli_servers_checkers_named();
+    }
+    CliServersTree tree;
+    memor.set(&(MemoriaCfg){.dst = &tree, .val = 0, .bytes = sizeof(tree)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = tree.checked_root, .src = checked_root, .cap = CLI_PATH_MAX_LEN});
+    tree.sink = *sink;
+    cli_servers_table_run(start_checked_job, &tree);
+}
+
+// The compile database that the refresh of clangd compares with, read and written in jobs of a ring of its own
+static CliDatabase s_database;
+static CliJobRing s_database_jobs = CLI_JOB_RING_INIT(s_database_jobs);
 
 typedef struct
 {
@@ -273,7 +327,7 @@ void cli_servers_id_get(const CliServersPathLanguageCtx *args)
     (void)mmgr_line_finish(&line);
 }
 
-CliLsp *cli_servers_owner_get(const CliServersPathLspCtx *args)
+static CliLsp *cli_servers_owner_get_run(const CliServersPathLspCtx *args)
 {
     const char *path = args->path;
     CliLsp *found = NULL;
@@ -291,7 +345,29 @@ CliLsp *cli_servers_owner_get(const CliServersPathLspCtx *args)
     return found;
 }
 
-int cli_servers_slicing(const CliServersCtx *args)
+// One call of cli_servers_owner_get as a job of the servers_table: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathLspCtx *args;
+    CliLsp *result;
+} CliServersTableJobServersOwnerGet;
+
+// the job of cli_servers_owner_get, run by the thread that holds the claim of the servers_table
+static void cli_servers_owner_get_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliServersTableJobServersOwnerGet *const call = (CliServersTableJobServersOwnerGet *)context;
+    call->result = cli_servers_owner_get_run(call->args);
+}
+
+CliLsp *cli_servers_owner_get(const CliServersPathLspCtx *args)
+{
+    CliServersTableJobServersOwnerGet call = {args, 0};
+    cli_servers_table_run(cli_servers_owner_get_job, &call);
+    return call.result;
+}
+
+static int cli_servers_slicing_run(const CliServersCtx *args)
 {
     int slicing = 0;
     for (unsigned int at = 0u; at < CLI_SERVERS_MAX; at += 1u)
@@ -302,20 +378,45 @@ int cli_servers_slicing(const CliServersCtx *args)
     return slicing;
 }
 
+// One call of cli_servers_slicing as a job of the servers_table: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersCtx *args;
+    int result;
+} CliServersTableJobServersSlicing;
+
+// the job of cli_servers_slicing, run by the thread that holds the claim of the servers_table
+static void cli_servers_slicing_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliServersTableJobServersSlicing *const call = (CliServersTableJobServersSlicing *)context;
+    call->result = cli_servers_slicing_run(call->args);
+}
+
+int cli_servers_slicing(const CliServersCtx *args)
+{
+    CliServersTableJobServersSlicing call = {args, 0};
+    cli_servers_table_run(cli_servers_slicing_job, &call);
+    return call.result;
+}
+
 // a file that a server had open, kept for the one started after it
 static void start_reopen_store(const CliEachPathTextLengthCfg *args)
 {
     const char *text = args->text;
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_reopen, .key = args->path,
+    // Explicit cast reads the context as the files of the start
+    CliKeyed *const reopen = (CliKeyed *)args->context;
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = reopen, .key = args->path,
                      .adjacent_value = "", .text = text, .size_value = args->length);
 }
 
-// the running server of `tool`: its place, CLI_SERVERS_MAX where none runs
+// the place of `tool`'s server, one that runs or one that a launch holds: its place, CLI_SERVERS_MAX where it has
+// none. The call runs in a job of the servers' table
 EMBED_INLINE unsigned int start_running(const ServersStartCtx *args)
 {
     for (unsigned int at = 0u; at < CLI_SERVERS_MAX; at += 1u)
     {
-        if (g_cli_servers.running[at].used &&
+        if ((g_cli_servers.running[at].used || g_cli_servers.running[at].starting) &&
             (cellul.eq(&(CatenaFinitaCfg){
                 .src = g_cli_servers.running[at].spec.tool, .other = args->tool, .cap = CLI_POOL_BYTES})))
         {
@@ -325,7 +426,7 @@ EMBED_INLINE unsigned int start_running(const ServersStartCtx *args)
     return CLI_SERVERS_MAX;
 }
 
-// why the toolchain `tool` failed, NULL where it did not
+// why the toolchain `tool` failed, NULL where it did not. The call runs in a job of the servers' table
 EMBED_INLINE const char *start_fail(const ServersStartCtx *args)
 {
     for (unsigned int at = 0u; at < g_cli_servers.failed; at += 1u)
@@ -339,7 +440,7 @@ EMBED_INLINE const char *start_fail(const ServersStartCtx *args)
     return NULL;
 }
 
-// why the toolchain `tool` failed recorded
+// why the toolchain `tool` failed recorded. The call runs in a job of the servers' table
 EMBED_INLINE void start_failure(const ServersStartCtx *args)
 {
     unsigned int at = 0u;
@@ -362,7 +463,8 @@ EMBED_INLINE void start_failure(const ServersStartCtx *args)
     (void)mmgr_line_finish(&why);
 }
 
-// whether the call may start again the server of the toolchain `tool`, which ended. The call counts its end
+// whether the call may start again the server of the toolchain `tool`, which ended. The call counts its end, in a
+// job of the servers' table
 EMBED_INLINE int start_again(const ServersStartCtx *args)
 {
     unsigned int at = 0u;
@@ -390,6 +492,160 @@ EMBED_INLINE int start_again(const ServersStartCtx *args)
                       .restarts = &g_cli_servers.restarts[at], .at = cli_clock_milliseconds());
 }
 
+// what a look at the place of a toolchain's server found
+#define SERVERS_LOOK_RESERVED 0
+#define SERVERS_LOOK_RUNNING 1
+#define SERVERS_LOOK_STARTING 2
+#define SERVERS_LOOK_FAILED 3
+
+// One look at the place of a toolchain's server: the spec, the place and what it holds, the server referenced, and why
+// the toolchain failed. Then, for a server to take out, whether it is clangd's to start afresh. Also whether the look
+// took it out, and whether it may start again
+typedef struct
+{
+    const CliServerSpec *spec;
+    unsigned int at;
+    int state;
+    CliLsp *lsp;
+    char failed[1024];
+    int clangd;
+    int retired;
+    int again;
+} ServersStartLook;
+
+// the place of the toolchain's server looked at, as a job of the servers' table. A running server comes back
+// referenced. A place that a launch holds sends the caller to wait. Else a failure comes back, or the look reserves a
+// free place for the caller's launch, CLI_SERVERS_MAX where every place is in use
+static void start_looked_job(void *context)
+{
+    // Explicit cast reads the context as the look
+    ServersStartLook *const look = (ServersStartLook *)context;
+    const char *const tool = look->spec->tool;
+    look->at = EMBED_CALL(start_running, ServersStartCtx, .tool = tool);
+    if (look->at < CLI_SERVERS_MAX)
+    {
+        CliServerRunning *const one = &g_cli_servers.running[look->at];
+        look->state = one->starting ? SERVERS_LOOK_STARTING : SERVERS_LOOK_RUNNING;
+        look->lsp = one->starting ? NULL : one->lsp;
+        if (look->lsp != NULL)
+        {
+            EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = look->lsp);
+        }
+        return;
+    }
+    const char *const failed = EMBED_CALL(start_fail, ServersStartCtx, .tool = tool);
+    if (failed != NULL)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = look->failed, .src = failed, .cap = sizeof(look->failed)});
+        look->state = SERVERS_LOOK_FAILED;
+        return;
+    }
+    look->state = SERVERS_LOOK_RESERVED;
+    for (unsigned int at = 0u; (look->at == CLI_SERVERS_MAX) && (at < CLI_SERVERS_MAX); at += 1u)
+    {
+        CliServerRunning *const one = &g_cli_servers.running[at];
+        if (!one->used && !one->starting)
+        {
+            one->starting = 1;
+            one->lsp = NULL;
+            one->spec = *look->spec;
+            look->at = at;
+        }
+    }
+}
+
+// the server that the look found taken out of its place, where it is still there. The call runs as a job of the
+// servers' table.
+// clangd's starts afresh. Another starts again where its ends allow it. A start again keeps the place for its launch
+static void start_retired_job(void *context)
+{
+    // Explicit cast reads the context as the look
+    ServersStartLook *const look = (ServersStartLook *)context;
+    CliServerRunning *const one = &g_cli_servers.running[look->at];
+    look->retired = one->used && (one->lsp == look->lsp);
+    if (!look->retired)
+    {
+        return;
+    }
+    one->used = 0;
+    look->again = look->clangd || EMBED_CALL(start_again, ServersStartCtx, .tool = look->spec->tool);
+    one->starting = look->again;
+    one->lsp = NULL;
+}
+
+// A launch that ends: the place it holds and the server, CLI_SERVERS_MAX and NULL where it has none. Then its spec,
+// and why it failed, NULL where it started
+typedef struct
+{
+    unsigned int at;
+    CliLsp *lsp;
+    const CliServerSpec *spec;
+    const char *failed;
+} ServersStartPlaced;
+
+// the server of a launch put in the place it holds, or the place given back and why the toolchain failed recorded.
+// The call runs as a job of the servers' table
+static void start_placed_job(void *context)
+{
+    // Explicit cast reads the context as the launch
+    const ServersStartPlaced *const placed = (const ServersStartPlaced *)context;
+    if (placed->failed != NULL)
+    {
+        EMBED_CALL(start_failure, ServersStartCtx, .tool = placed->spec->tool, .err_msg = placed->failed);
+    }
+    if (placed->at == CLI_SERVERS_MAX)
+    {
+        return;
+    }
+    CliServerRunning *const one = &g_cli_servers.running[placed->at];
+    one->starting = 0;
+    one->used = (placed->lsp != NULL);
+    one->lsp = placed->lsp;
+    one->waits = 0u;
+    one->pending_requests = 0ULL;
+    one->quiet_from = cli_clock_milliseconds();
+}
+
+// A start's look at the tree it serves: the tree, and the servers of another tree taken out, with their count
+typedef struct
+{
+    const char *root;
+    CliLsp *taken[CLI_SERVERS_MAX];
+    unsigned int count;
+} ServersStartRoot;
+
+// the tree that the servers serve made `root`, every running server taken out where it served another, as a job of the
+// servers' table
+static void start_rooted_job(void *context)
+{
+    // Explicit cast reads the context as the look at the tree
+    ServersStartRoot *const rooted = (ServersStartRoot *)context;
+    if (cellul.eq(&(CatenaFinitaCfg){.src = g_cli_servers.root, .other = rooted->root, .cap = CLI_POOL_BYTES}))
+    {
+        return;
+    }
+    rooted->count = cli_servers_running_taken(rooted->taken);
+    VerbaLinea line = {g_cli_servers.root, CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, rooted->root);
+    (void)mmgr_line_finish(&line);
+}
+
+// A refresh of the compile database: the tree, and whether its database changed
+typedef struct
+{
+    const char *root;
+    int refreshed;
+} ServersStartDatabase;
+
+// the compile database of the tree read and compared with the one read before, as a job of the database's ring
+static void start_database_job(void *context)
+{
+    // Explicit cast reads the context as the refresh
+    ServersStartDatabase *const database = (ServersStartDatabase *)context;
+    database->refreshed = EMBED_CALL(cli_compile_db_root_database.refresh, CliCompileDbRootDatabaseCfg,
+                                     .root = database->root, .database = &s_database);
+}
+
 CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
 {
     const char *root = args->root;
@@ -400,40 +656,66 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
     {
         return NULL;
     }
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = g_cli_servers.root, .other = root, .cap = CLI_POOL_BYTES}))
+    // the servers of another tree taken out in a job and stopped after it
+    ServersStartRoot rooted;
+    memor.set(&(MemoriaCfg){.dst = &rooted, .val = 0, .bytes = sizeof(rooted)});
+    rooted.root = root;
+    cli_servers_table_run(start_rooted_job, &rooted);
+    for (unsigned int at = 0u; at < rooted.count; at += 1u)
     {
-        cli_servers_stop_all();
-        VerbaLinea line = {g_cli_servers.root, CLI_PATH_MAX_LEN, 0ULL};
-        mmgr_line_put(&line, root);
-        (void)mmgr_line_finish(&line);
+        EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = rooted.taken[at]);
+        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = rooted.taken[at]);
     }
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &s_reopen);
-    EMBED_CALL(cli_keyed_name.begin, CliKeyedNameCfg, .keyed_out = &s_reopen, .name = "files to open again",
+    // the files that a server had open when it ended or started afresh, for the one that this start launches
+    CliKeyed reopen;
+    memor.set(&(MemoriaCfg){.dst = &reopen, .val = 0, .bytes = sizeof(reopen)});
+    EMBED_CALL(cli_keyed_name.begin, CliKeyedNameCfg, .keyed_out = &reopen, .name = "files to open again",
                .entries_max = 256u);
-    const unsigned int at = EMBED_CALL(start_running, ServersStartCtx, .tool = spec->tool);
-    static CliDatabase s_database;
-    if ((at < CLI_SERVERS_MAX) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = spec->program, .other = "clangd", .cap = CLI_POOL_BYTES})) &&
-        EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = g_cli_servers.running[at].lsp) &&
-        EMBED_CALL(cli_compile_db_root_database.refresh, CliCompileDbRootDatabaseCfg, .root = root,
-                   .database = &s_database))
+    // the place looked at until the start holds it. The call waits outside any job for a launch of the tool that
+    // goes on. It reads the wake before the look, so that no launch that ends between them goes unseen
+    ServersStartLook look;
+    for (;;)
     {
-        CliLsp *const old = g_cli_servers.running[at].lsp;
-        g_cli_servers.running[at].used = 0;
-        EMBED_CALL(cli_lsp_context.open_each, CliLspContextCfg, .lsp = old, .each = start_reopen_store,
-                   .context = NULL);
-        EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = old);
-    }
-    else if (at < CLI_SERVERS_MAX)
-    {
-        CliLsp *const server = g_cli_servers.running[at].lsp;
-        if (EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server))
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_placed);
+        memor.set(&(MemoriaCfg){.dst = &look, .val = 0, .bytes = sizeof(look)});
+        look.spec = spec;
+        cli_servers_table_run(start_looked_job, &look);
+        if (look.state == SERVERS_LOOK_STARTING)
         {
-            EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = server);
+            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_placed, .seen = seen);
+            continue;
+        }
+        if (look.state == SERVERS_LOOK_FAILED)
+        {
+            mmgr_line_put(err_msg, look.failed);
+            EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
+            return NULL;
+        }
+        if (look.state == SERVERS_LOOK_RESERVED)
+        {
+            break;
+        }
+        // a running server: the look's reference is the caller's where it lives and needs no fresh start
+        CliLsp *const server = look.lsp;
+        const int alive = EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server);
+        ServersStartDatabase database = {root, 0};
+        if (alive && (cellul.eq(&(CatenaFinitaCfg){.src = spec->program, .other = "clangd", .cap = CLI_POOL_BYTES})))
+        {
+            cli_job_ring_run(&s_database_jobs, start_database_job, &database);
+        }
+        if (alive && !database.refreshed)
+        {
+            EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
             return server;
         }
-        g_cli_servers.running[at].used = 0;
-        if (!EMBED_CALL(start_again, ServersStartCtx, .tool = spec->tool))
+        look.clangd = database.refreshed;
+        cli_servers_table_run(start_retired_job, &look);
+        if (!look.retired)
+        {
+            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+            continue;
+        }
+        if (!look.again)
         {
             char why[CLI_LSP_COMPLAINT];
             VerbaLinea complaint = {why, sizeof(why), 0ULL};
@@ -450,36 +732,48 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
                 mmgr_line_put_n(err_msg, why, complaint.at);
             }
             (void)mmgr_line_finish(err_msg);
-            EMBED_CALL(start_failure, ServersStartCtx, .tool = spec->tool, .err_msg = err_msg->out);
+            ServersStartPlaced failure = {CLI_SERVERS_MAX, NULL, spec, err_msg->out};
+            cli_servers_table_run(start_placed_job, &failure);
+            // the look's reference and the place's go back, and the server stays stopped, and its dot shows the failure
             EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
-            // the server stays stopped, and its dot shows the failure
+            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
             EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = spec->tool, .role = CLI_OVERSEER_SERVER,
                        .event = CLI_OVERSEER_FAILED);
+            EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
             return NULL;
         }
+        // the server's open files kept for the launch. clangd's stop takes the place's reference, and an ended server
+        // gives it back here. The look's reference goes back after
         EMBED_CALL(cli_lsp_context.open_each, CliLspContextCfg, .lsp = server, .each = start_reopen_store,
-                   .context = NULL);
+                   .context = &reopen);
+        if (look.clangd)
+        {
+            EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = server);
+        }
+        else
+        {
+            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+        }
         EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+        break;
     }
-    const char *const failed = EMBED_CALL(start_fail, ServersStartCtx, .tool = spec->tool);
-    if (failed != NULL)
-    {
-        mmgr_line_put(err_msg, failed);
-        return NULL;
-    }
+    // the launch, outside any job. Its server goes in the place that the start holds, with the place's reference
     CliLsp *const server = EMBED_CALL(cli_servers_root_internal.launch, CliServersRootCtx, .root = root,
                                       .spec_read = spec, .sink = args->sink, .err_msg = err_msg);
     if (server == NULL)
     {
         (void)mmgr_line_finish(err_msg);
-        EMBED_CALL(start_failure, ServersStartCtx, .tool = spec->tool, .err_msg = err_msg->out);
+        ServersStartPlaced failure = {look.at, NULL, spec, err_msg->out};
+        cli_servers_table_run(start_placed_job, &failure);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_placed);
+        EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
         return NULL;
     }
-    for (unsigned int one = 0u; one < s_reopen.entries; one += 1u)
+    for (unsigned int one = 0u; one < reopen.entries; one += 1u)
     {
         CliKeyedEntry entry = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_reopen.page[one / CLI_KEYED_PAGE],
+            &(CarcerMovableCfg){.cell = reopen.page[one / CLI_KEYED_PAGE],
                                 .offset = (embed_word)(one % CLI_KEYED_PAGE) * sizeof(entry),
                                 .dst = &entry,
                                 .bytes = sizeof(entry)});
@@ -501,19 +795,10 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
         (void)EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = path, .language_id = id,
                          .cell = entry.cell, .at = entry.text_at, .length = entry.text_size, .err_msg = &quiet);
     }
-    for (unsigned int index = 0u; index < CLI_SERVERS_MAX; index += 1u)
-    {
-        if (!g_cli_servers.running[index].used)
-        {
-            g_cli_servers.running[index].used = 1;
-            g_cli_servers.running[index].lsp = server;
-            g_cli_servers.running[index].spec = *spec;
-            g_cli_servers.running[index].waits = 0u;
-            g_cli_servers.running[index].pending_requests = 0ULL;
-            g_cli_servers.running[index].quiet_from = cli_clock_milliseconds();
-            break;
-        }
-    }
+    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
+    ServersStartPlaced placed = {look.at, server, spec, NULL};
+    cli_servers_table_run(start_placed_job, &placed);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_placed);
     EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = server);
     return server;
 }

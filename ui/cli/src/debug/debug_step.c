@@ -67,7 +67,7 @@ int cli_debug_lldb_command(const CliDebugSessionErrMsgCtx *args)
 
 int cli_debug_lldb_script(const CliDebugSessionErrMsgCtx *args)
 {
-    const int scripted = args->session->scripted;
+    const int scripted = (int)EMBED_ATOMIC_LOAD(&args->session->scripted);
     if (scripted)
     {
         return 1;
@@ -100,7 +100,7 @@ int cli_debug_lldb_script(const CliDebugSessionErrMsgCtx *args)
     {
         return 0;
     }
-    args->session->scripted = 1;
+    EMBED_ATOMIC_STORE(&args->session->scripted, 1u);
     return 1;
 }
 
@@ -258,6 +258,24 @@ int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args)
     return stepped;
 }
 
+// The two sessions of a step across: the Python session and the native one under it
+typedef struct
+{
+    CliDebugSession *python;
+    CliDebugSession *native;
+} CliDebugAcross;
+
+// both sessions marked with the step across of the native one, which their next stop ends, as a job of the sessions
+static void step_across_marked_job(void *context)
+{
+    // Explicit cast reads the context as the two sessions of the step across
+    const CliDebugAcross *const across = (const CliDebugAcross *)context;
+    across->python->has_across = 1;
+    across->python->across = across->native->info.id;
+    across->native->has_across = 1;
+    across->native->across = across->native->info.id;
+}
+
 int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args)
 {
     CliDebugSession *const python =
@@ -324,10 +342,8 @@ int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args)
     positioned = number ? positioned : 0ULL;
     if (positioned > 0ULL)
     {
-        python->has_across = 1;
-        python->across = native->info.id;
-        native->has_across = 1;
-        native->across = native->info.id;
+        CliDebugAcross across = {python, native};
+        cli_debug_run(step_across_marked_job, &across);
     }
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = native);
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = python);

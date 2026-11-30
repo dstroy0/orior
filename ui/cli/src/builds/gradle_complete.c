@@ -44,6 +44,7 @@ typedef struct
     const char *rest;
     unsigned long long remainder_size;
     CliCompletions *items;
+    const CliGradleScript *script;
 } GradleCompleteCtx;
 // the aliases of the catalog `first` of the build of the script at `path`, put after `rest`
 EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
@@ -51,30 +52,42 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
     const char *root = args->root;
     const char *path = args->path;
     CliCompletions *items = args->items;
-    static CliGradleCatalogs s_catalogs;
-    static char s_value[1u << 12u];
+    char value_text[1u << 12u];
     char folder[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_gradle_root_internal.build_root, CliGradleRootCtx, .root = root, .path = path, .out = folder);
-    EMBED_CALL(cli_gradle_folder_internal.catalogs, CliGradleFolderCtx, .folder = folder, .catalogs = &s_catalogs);
-    unsigned int chosen = s_catalogs.count;
-    for (unsigned int at = 0u; (chosen == s_catalogs.count) && (at < s_catalogs.count); at += 1u)
+    // the catalogs of the build, a cell of this call, given back once the call has the path of the chosen one
+    CliGradleCatalogs *const catalogs = g_platform_guard->temporary_buf_alloc(sizeof(*catalogs), g_cli_gradle_owner);
+    if (catalogs == NULL)
+    {
+        return;
+    }
+    EMBED_CALL(cli_gradle_folder_internal.catalogs, CliGradleFolderCtx, .folder = folder, .catalogs = catalogs);
+    unsigned int chosen = catalogs->count;
+    for (unsigned int at = 0u; (chosen == catalogs->count) && (at < catalogs->count); at += 1u)
     {
         chosen =
-            ((cellul.len(&(CatenaFinitaCfg){.src = s_catalogs.name[at], .cap = CLI_POOL_BYTES}) == args->first_size) &&
-             (memor.cmp(&(MemoriaCfg){.src = s_catalogs.name[at], .other = args->first, .bytes = args->first_size}) ==
+            ((cellul.len(&(CatenaFinitaCfg){.src = catalogs->name[at], .cap = CLI_POOL_BYTES}) == args->first_size) &&
+             (memor.cmp(&(MemoriaCfg){.src = catalogs->name[at], .other = args->first, .bytes = args->first_size}) ==
               0))
                 ? at
                 : chosen;
     }
-    if (chosen == s_catalogs.count)
+    char chosen_path[CLI_PATH_MAX_LEN];
+    chosen_path[0] = '\0';
+    if (chosen < catalogs->count)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = chosen_path, .src = catalogs->path[chosen], .bytes = CLI_PATH_MAX_LEN});
+    }
+    const int found = chosen < catalogs->count;
+    g_platform_guard->persistent_buf_release(catalogs, g_cli_gradle_owner);
+    if (!found)
     {
         return;
     }
     // the catalog read where it lies, mapped while the call reads its aliases, and let go after
     unsigned long long read = 0ULL;
-    const unsigned char *const catalog =
-        EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = s_catalogs.path[chosen], .size_pointer = &read,
-                   .owner = g_cli_gradle_owner);
+    const unsigned char *const catalog = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = chosen_path,
+                                                    .size_pointer = &read, .owner = g_cli_gradle_owner);
     CliVersionsAliases aliases;
     const int whole =
         (catalog != NULL) && (read <= CLI_GRADLE_CATALOG_TEXT) &&
@@ -99,14 +112,14 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
             {
                 continue;
             }
-            VerbaLinea value = {s_value, sizeof(s_value), 0ULL};
+            VerbaLinea value = {value_text, sizeof(value_text), 0ULL};
             mmgr_line_put(&value, s_leads[one]);
             EMBED_CALL(cli_version_catalog_size_out_alias_internal.versions_accessor, CliVersionCatalogSizeOutAliasCtx,
                        .alias = aliases.text + alias->alias_at, .size = alias->alias_size, .out = &value);
             if (mmgr_line_ok(&value))
             {
                 EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = args->rest,
-                           .token_size = args->remainder_size, .value = s_value, .value_size = value.at,
+                           .token_size = args->remainder_size, .value = value_text, .value_size = value.at,
                            .type = s_types[one], .detail = aliases.text + alias->about_at,
                            .detail_size = alias->about_size);
             }
@@ -146,12 +159,12 @@ EMBED_INLINE int complete_settings(const GradleCompleteCtx *args)
 EMBED_INLINE void complete_declare(const GradleCompleteCtx *args)
 {
     CliCompletions *items = args->items;
-    for (unsigned int at = 0u; at < g_cli_gradle.declares; at += 1u)
+    for (unsigned int at = 0u; at < args->script->declares; at += 1u)
     {
         (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = items,
-                         .label = g_cli_gradle.declared[at], .label_size = g_cli_gradle.declared_size[at],
+                         .label = args->script->declared[at], .label_size = args->script->declared_size[at],
                          .type = "function", .detail = "declared configuration", .detail_size = 22u,
-                         .insert = g_cli_gradle.declared[at], .insert_size = g_cli_gradle.declared_size[at],
+                         .insert = args->script->declared[at], .insert_size = args->script->declared_size[at],
                          .snippet = 0);
     }
 }
@@ -203,11 +216,14 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
     {
         return;
     }
-    if (!EMBED_CALL(cli_gradle_text_size_internal.read, CliGradleTextSizeCtx, .text = text, .size = size))
+    CliGradleScript *const script =
+        EMBED_CALL(cli_gradle_text_size_internal.read, CliGradleTextSizeCtx, .text = text, .size = size);
+    if (script == NULL)
     {
         return;
     }
-    const unsigned int inner = cli_gradle_text_internal.block_at(args);
+    const unsigned int inner =
+        EMBED_CALL(cli_gradle_text_internal.block_at, CliGradleTextCtx, .at = args->at, .script = script);
     if (inner == CLI_GRADLE_BLOCKS)
     {
         if (EMBED_CALL(complete_settings, GradleCompleteCtx, .path = args->path))
@@ -224,8 +240,8 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
                        .count = count, .type = "keyword", .detail = "Gradle");
         }
     }
-    else if (EMBED_CALL(cli_gradle_internal.block_by_name, CliGradleCtx, .block = &g_cli_gradle.block[inner],
-                        .name = "dependencies"))
+    else if (EMBED_CALL(cli_gradle_internal.block_by_name, CliGradleCtx, .script = script,
+                        .block = &script->block[inner], .name = "dependencies"))
     {
         EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
                    .words = g_cli_gradle_configurations, .count = 30u, .type = "function", .detail = "configuration");
@@ -244,31 +260,23 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
             // a count no more than CLI_GRADLE_LINES, which an unsigned int stores
             EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = text, .size = size,
                        .starts = starts, .max = (unsigned int)count, .lines_out = &lines);
-            EMBED_CALL(cli_gradle_lines_internal.declare, CliGradleLinesCtx, .lines = &lines);
-            EMBED_CALL(complete_declare, GradleCompleteCtx, .items = items);
+            EMBED_CALL(cli_gradle_lines_internal.declare, CliGradleLinesCtx, .script = script, .lines = &lines);
+            EMBED_CALL(complete_declare, GradleCompleteCtx, .script = script, .items = items);
         }
         g_platform_guard->persistent_buf_release(starts, g_cli_gradle_owner);
     }
     else
     {
-        const CliGradleBlock *const block = &g_cli_gradle.block[inner];
-        static char s_name[1u << 12u];
-        const unsigned long long name_size = (block->name_size < sizeof(s_name)) ? block->name_size : 0ULL;
-        memor.cpy(&(MemoriaCfg){.dst = s_name, .src = text + block->name, .bytes = (embed_word)name_size});
-        s_name[name_size] = '\0';
+        const CliGradleBlock *const block = &script->block[inner];
+        char block_name[1u << 12u];
+        const unsigned long long name_size = (block->name_size < sizeof(block_name)) ? block->name_size : 0ULL;
+        memor.cpy(&(MemoriaCfg){.dst = block_name, .src = text + block->name, .bytes = (embed_word)name_size});
+        block_name[name_size] = '\0';
         unsigned int count = 0u;
         const char *const *const words = EMBED_CALL(cli_gradle_size_internal.block_words, CliGradleSizeCtx,
-                                                    .name = s_name, .size = name_size, .count = &count);
+                                                    .name = block_name, .size = name_size, .count = &count);
         EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items, .words = words,
-                   .count = count, .type = "keyword", .detail = s_name);
+                   .count = count, .type = "keyword", .detail = block_name);
     }
-    CliGradleScript *const script = &g_cli_gradle;
-    g_platform_guard->persistent_buf_release(script->stray, g_cli_gradle_owner);
-    g_platform_guard->persistent_buf_release(script->block, g_cli_gradle_owner);
-    g_platform_guard->persistent_buf_release(script->class_of, g_cli_gradle_owner);
-    script->class_of = NULL;
-    script->block = NULL;
-    script->stray = NULL;
-    script->blocks = 0u;
-    script->strays = 0u;
+    cli_gradle_release(script);
 }

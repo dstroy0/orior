@@ -112,20 +112,40 @@ void cli_binary_report_print(const CliBinaryReportCfg *args)
     }
 }
 
-int cli_binary_print(const CliBinaryPathOriorPathCountCfg *args)
+// What one call of cli_binary_print works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliBinaryReport report;
+} CliBinaryPrintCell;
+
+// cli_binary_print, working in `cell`
+static int cli_binary_print_with(const CliBinaryPathOriorPathCountCfg *args, CliBinaryPrintCell *cell)
 {
     QuerySink sink = args->sink;
-    static CliBinaryReport s_report;
     char err_buf[CLI_PATH_MAX_LEN];
     VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
     const int read =
         EMBED_CALL(cli_binary_path_orior_path.read, CliBinaryPathOriorPathCfg, .path = args->path,
-                   .orior_path = args->orior_path, .count = args->count, .report = &s_report, .err_msg = &err_msg);
+                   .orior_path = args->orior_path, .count = args->count, .report = &cell->report, .err_msg = &err_msg);
     if (read)
     {
-        EMBED_CALL(cli_binary_report.report_print, CliBinaryReportCfg, .report_read = &s_report, .sink = sink);
+        EMBED_CALL(cli_binary_report.report_print, CliBinaryReportCfg, .report_read = &cell->report, .sink = sink);
     }
     return read;
+}
+
+int cli_binary_print(const CliBinaryPathOriorPathCountCfg *args)
+{
+    CliBinaryPrintCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_executables_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_binary_print_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_executables_owner);
+    return done;
 }
 
 int cli_binary_copy_adjacent(const CliBinaryPathCfg *args)

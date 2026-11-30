@@ -144,10 +144,16 @@ EMBED_INLINE int cli_fail(const SeaBuildCtx *args)
     return 0;
 }
 
-int cli_sea_build(const CliSeaNodeCfg *args)
+// What one call of cli_sea_build works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_requested[CLI_SEA_REQUESTED][CLI_NAME_MAX_LEN];
-    static char s_config_text[CLI_PATH_MAX_LEN * 4u];
+    char requested[CLI_SEA_REQUESTED][CLI_NAME_MAX_LEN];
+} CliSeaBuildCell;
+
+// cli_sea_build, working in `cell`
+static int cli_sea_build_with(const CliSeaNodeCfg *args, CliSeaBuildCell *cell)
+{
+    char config_text[CLI_PATH_MAX_LEN * 4u];
     unsigned long long script_size = 0ULL;
     // the script read as its text, the zero of the slack after it
     const unsigned char *const mapped = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->main,
@@ -159,7 +165,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
                           .err_msg = args->err_msg);
     }
     const unsigned int required = EMBED_CALL(cli_sea_table.outside, CliSeaCfg, .text = (const char *)mapped,
-                                             .found = s_requested, .capacity = CLI_SEA_REQUESTED);
+                                             .found = cell->requested, .capacity = CLI_SEA_REQUESTED);
     g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_sea_owner);
     if (required != 0u)
     {
@@ -168,7 +174,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
         for (unsigned int at = 0u; at < required; at += 1u)
         {
             mmgr_line_put(args->err_msg, (at != 0u) ? ", " : "");
-            mmgr_line_put(args->err_msg, s_requested[at]);
+            mmgr_line_put(args->err_msg, cell->requested[at]);
         }
         mmgr_line_put(args->err_msg,
                       ", which a single executable of Node's does not contain: it loads Node's own modules alone; "
@@ -231,7 +237,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
     }
     char blob[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_with_extension, SeaBuildCtx, .path = args->made, .extension = "blob", .out = blob);
-    VerbaLinea text = {s_config_text, sizeof(s_config_text), 0ULL};
+    VerbaLinea text = {config_text, sizeof(config_text), 0ULL};
     mmgr_line_put(&text, "{\n  \"main\": ");
     EMBED_CALL(cli_slash, SeaBuildCtx, .line = &text, .path = args->main);
     mmgr_line_put(&text, ",\n  \"output\": ");
@@ -244,7 +250,7 @@ int cli_sea_build(const CliSeaNodeCfg *args)
     }
     mmgr_line_put(&text, ",\n  \"disableExperimentalSEAWarning\": true\n}\n");
     if (!mmgr_line_ok(&text) || !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
-                                            .path = config, .bytes = s_config_text, .size = text.at))
+                                            .path = config, .bytes = config_text, .size = text.at))
     {
         return EMBED_CALL(cli_fail, SeaBuildCtx, .path = config, .how = ": it could not be written",
                           .err_msg = args->err_msg);
@@ -293,5 +299,19 @@ int cli_sea_build(const CliSeaNodeCfg *args)
     {
         EMBED_CALL(cli_print, SeaBuildCtx, .sink = args->sink, .text = "turned the fuse to 1");
     }
+    return done;
+}
+
+int cli_sea_build(const CliSeaNodeCfg *args)
+{
+    CliSeaBuildCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_sea_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_sea_build_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_sea_owner);
     return done;
 }

@@ -11,8 +11,6 @@
 #include "scons_internal.h"
 #include "version_catalog_internal.h"
 
-static CliBuildFindings s_found;
-
 unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
 {
     const char *name = args->path;
@@ -55,9 +53,16 @@ unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
     return 0u;
 }
 
-void cli_build_check(const CliBuildsPathCfg *args)
+// What one call of cli_build_check works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    EMBED_CALL(cli_builds_lines.build_findings_begin, CliBuildsLinesCfg, .found = &s_found);
+    CliBuildFindings found;
+} CliBuildCheckCell;
+
+// cli_build_check, working in `cell`
+static void cli_build_check_with(const CliBuildsPathCfg *args, CliBuildCheckCell *cell)
+{
+    EMBED_CALL(cli_builds_lines.build_findings_begin, CliBuildsLinesCfg, .found = &cell->found);
     CliBuildLines lines;
     unsigned int *const starts = EMBED_CALL(cli_builds_text_size.build_lines_alloc, CliBuildsTextSizeCfg,
                                             .text = args->text, .size = args->size, .lines_out = &lines);
@@ -66,32 +71,45 @@ void cli_build_check(const CliBuildsPathCfg *args)
     {
     case CLI_BUILD_GRADLE: {
         EMBED_CALL(cli_gradle_text_size_internal.check, CliGradleTextSizeCtx, .root = args->root, .path = args->path,
-                   .text = args->text, .size = args->size, .lines = &lines, .found = &s_found);
+                   .text = args->text, .size = args->size, .lines = &lines, .found = &cell->found);
         break;
     }
     case CLI_BUILD_CATALOG: {
         EMBED_CALL(cli_version_catalog_text_internal.versions_check, CliVersionCatalogTextCtx, .root = args->root,
-                   .path = args->path, .text = args->text, .size = args->size, .lines = &lines, .found = &s_found);
+                   .path = args->path, .text = args->text, .size = args->size, .lines = &lines, .found = &cell->found);
         break;
     }
     case CLI_BUILD_MAVEN: {
         EMBED_CALL(cli_maven_text_internal.check, CliMavenTextCtx, .root = args->root, .path = args->path,
-                   .text = args->text, .size = args->size, .lines = &lines, .found = &s_found);
+                   .text = args->text, .size = args->size, .lines = &lines, .found = &cell->found);
         break;
     }
     case CLI_BUILD_SCONS: {
         EMBED_CALL(cli_scons_text_internal.check, CliSconsTextCtx, .root = args->root, .path = args->path,
-                   .text = args->text, .size = args->size, .lines = &lines, .found = &s_found);
+                   .text = args->text, .size = args->size, .lines = &lines, .found = &cell->found);
         break;
     }
     default: {
         break;
     }
     }
-    EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &s_found, .out = args->out);
-    g_platform_guard->persistent_buf_release(s_found.finding, g_cli_build_owner);
-    s_found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
+    EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &cell->found, .out = args->out);
+    g_platform_guard->persistent_buf_release(cell->found.finding, g_cli_build_owner);
+    cell->found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
     g_platform_guard->persistent_buf_release(starts, g_cli_build_owner);
+}
+
+void cli_build_check(const CliBuildsPathCfg *args)
+{
+    CliBuildCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_build_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_build_check_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_build_owner);
 }
 
 void cli_build_complete(const CliBuildsPathCfg *args)

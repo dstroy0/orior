@@ -28,6 +28,7 @@ typedef struct
     VerbaLinea *out;
     const unsigned int *numbers;
     const unsigned char *types;
+    struct CliStructureState *state;
 } StructureMarksCtx;
 // a token's mark: its line, where it starts and ends, and its type
 EMBED_INLINE void cli_mark(const StructureMarksCtx *args)
@@ -67,63 +68,63 @@ EMBED_INLINE int cli_text_order(const StructureMarksCtx *args)
 // they were, what they became, and how many places, in order
 unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = g_cli_structure->became, .val = 0, .bytes = sizeof(g_cli_structure->became)});
+    memor.set(&(MemoriaCfg){.dst = args->state->became, .val = 0, .bytes = sizeof(args->state->became)});
     for (unsigned int pair = 0u; pair < args->compare_read->pairs; pair += 1u)
     {
-        const unsigned int from = g_cli_structure->old.token_name[g_cli_structure->pair_x[pair]];
-        const unsigned int to = g_cli_structure->new.token_name[g_cli_structure->pair_y[pair]];
-        if (g_cli_structure->became[from] == 0u)
+        const unsigned int from = args->state->old.token_name[args->state->pair_x[pair]];
+        const unsigned int to = args->state->new.token_name[args->state->pair_y[pair]];
+        if (args->state->became[from] == 0u)
         {
-            g_cli_structure->became[from] = to;
-            g_cli_structure->became_count[from] = 0u;
-            g_cli_structure->became_from[from] = g_cli_structure->pair_x[pair];
-            g_cli_structure->became_to[from] = g_cli_structure->pair_y[pair];
+            args->state->became[from] = to;
+            args->state->became_count[from] = 0u;
+            args->state->became_from[from] = args->state->pair_x[pair];
+            args->state->became_to[from] = args->state->pair_y[pair];
         }
-        if (g_cli_structure->became[from] == to)
+        if (args->state->became[from] == to)
         {
-            g_cli_structure->became_count[from] += 1u;
+            args->state->became_count[from] += 1u;
         }
         else
         {
-            g_cli_structure->became[from] = CLI_BECAME_TWO_WAYS;
+            args->state->became[from] = CLI_BECAME_TWO_WAYS;
         }
     }
     unsigned int renames = 0u;
     for (unsigned int pair = 0u; pair < args->compare_read->pairs; pair += 1u)
     {
-        const unsigned int from = g_cli_structure->old.token_name[g_cli_structure->pair_x[pair]];
-        if ((g_cli_structure->became[from] == CLI_BECAME_TWO_WAYS) || (g_cli_structure->became_count[from] == 0u))
+        const unsigned int from = args->state->old.token_name[args->state->pair_x[pair]];
+        if ((args->state->became[from] == CLI_BECAME_TWO_WAYS) || (args->state->became_count[from] == 0u))
         {
             continue;
         }
         // listed once: its count's top bit marks it listed
-        if ((g_cli_structure->became_count[from] & 0x80000000u) != 0u)
+        if ((args->state->became_count[from] & 0x80000000u) != 0u)
         {
             continue;
         }
-        g_cli_structure->became_count[from] |= 0x80000000u;
+        args->state->became_count[from] |= 0x80000000u;
         unsigned int place = renames;
         while (place > 0u)
         {
-            const unsigned int before = g_cli_structure->renames[place - 1u];
-            int order = EMBED_CALL(cli_text_order, StructureMarksCtx, .one = &g_cli_structure->old,
-                                   .at = g_cli_structure->became_from[before], .other = &g_cli_structure->old,
-                                   .other_at = g_cli_structure->became_from[from]);
+            const unsigned int before = args->state->renames[place - 1u];
+            int order = EMBED_CALL(cli_text_order, StructureMarksCtx, .state = args->state, .one = &args->state->old,
+                                   .at = args->state->became_from[before], .other = &args->state->old,
+                                   .other_at = args->state->became_from[from]);
             order = (order != 0) ? order
-                                 : EMBED_CALL(cli_text_order, StructureMarksCtx, .one = &g_cli_structure->new,
-                                              .at = g_cli_structure->became_to[before], .other = &g_cli_structure->new,
-                                              .other_at = g_cli_structure->became_to[from]);
-            const int counted_more = (g_cli_structure->became_count[before] & 0x7fffffffu) >
-                                     (g_cli_structure->became_count[from] & 0x7fffffffu);
+                                 : EMBED_CALL(cli_text_order, StructureMarksCtx, .state = args->state,
+                                              .one = &args->state->new, .at = args->state->became_to[before],
+                                              .other = &args->state->new, .other_at = args->state->became_to[from]);
+            const int counted_more =
+                (args->state->became_count[before] & 0x7fffffffu) > (args->state->became_count[from] & 0x7fffffffu);
             order = (order != 0) ? order : counted_more;
             if (order <= 0)
             {
                 break;
             }
-            g_cli_structure->renames[place] = before;
+            args->state->renames[place] = before;
             place -= 1u;
         }
-        g_cli_structure->renames[place] = from;
+        args->state->renames[place] = from;
         renames += 1u;
     }
     return renames;
@@ -132,9 +133,9 @@ unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *arg
 // whether `x` became `y` as a name renamed
 EMBED_INLINE int cli_rename(const StructureMarksCtx *args)
 {
-    const unsigned int from = g_cli_structure->old.token_name[args->x];
-    return (g_cli_structure->became[from] != CLI_BECAME_TWO_WAYS) &&
-           (g_cli_structure->became[from] == g_cli_structure->new.token_name[args->y]);
+    const unsigned int from = args->state->old.token_name[args->x];
+    return (args->state->became[from] != CLI_BECAME_TWO_WAYS) &&
+           (args->state->became[from] == args->state->new.token_name[args->y]);
 }
 
 // each line's worst type among its tokens' marks: changed over any other, else the first type marked
@@ -168,24 +169,24 @@ int cli_structure_mark_order(const CliStructureOneCtx *args)
 // the tokens of each moved line marked moved
 void cli_structure_moved_mark(const CliStructureCtx *args)
 {
-    for (unsigned int line = 0u; line < g_cli_structure->old.lines; line += 1u)
+    for (unsigned int line = 0u; line < args->state->old.lines; line += 1u)
     {
-        for (unsigned int token = g_cli_structure->old.line_first[line];
-             (g_cli_structure->left[line] == CLI_MOVED) && (token < g_cli_structure->old.line_first[line + 1u]);
-             token += 1u)
+        for (unsigned int token = args->state->old.line_first[line];
+             (args->state->left[line] == CLI_MOVED) && (token < args->state->old.line_first[line + 1u]); token += 1u)
         {
-            EMBED_CALL(cli_mark, StructureMarksCtx, .side = &g_cli_structure->old, .token = token, .type = CLI_MOVED,
-                       .marks_callback = g_cli_structure->left_marks, .count_pointer = &args->compare->left_marks);
+            EMBED_CALL(cli_mark, StructureMarksCtx, .state = args->state, .side = &args->state->old, .token = token,
+                       .type = CLI_MOVED, .marks_callback = args->state->left_marks,
+                       .count_pointer = &args->compare->left_marks);
         }
     }
-    for (unsigned int line = 0u; line < g_cli_structure->new.lines; line += 1u)
+    for (unsigned int line = 0u; line < args->state->new.lines; line += 1u)
     {
-        for (unsigned int token = g_cli_structure->new.line_first[line];
-             (g_cli_structure->right[line] == CLI_MOVED) && (token < g_cli_structure->new.line_first[line + 1u]);
-             token += 1u)
+        for (unsigned int token = args->state->new.line_first[line];
+             (args->state->right[line] == CLI_MOVED) && (token < args->state->new.line_first[line + 1u]); token += 1u)
         {
-            EMBED_CALL(cli_mark, StructureMarksCtx, .side = &g_cli_structure->new, .token = token, .type = CLI_MOVED,
-                       .marks_callback = g_cli_structure->right_marks, .count_pointer = &args->compare->right_marks);
+            EMBED_CALL(cli_mark, StructureMarksCtx, .state = args->state, .side = &args->state->new, .token = token,
+                       .type = CLI_MOVED, .marks_callback = args->state->right_marks,
+                       .count_pointer = &args->compare->right_marks);
         }
     }
 }
@@ -196,24 +197,24 @@ void cli_structure_touched_mark(const CliStructureCtx *args)
 {
     for (unsigned int each = 0u; each < args->compare->touched; each += 1u)
     {
-        const CliHunk *const touched = &g_cli_structure->touched[each];
+        const CliHunk *const touched = &args->state->touched[each];
         const int paired = touched->out_count == touched->in_count;
         for (unsigned int place = 0u; place < touched->out_count; place += 1u)
         {
-            const unsigned int x = g_cli_structure->run_out[touched->out_first + place];
-            const int renamed = paired && EMBED_CALL(cli_rename, StructureMarksCtx, .x = x,
-                                                     .y = g_cli_structure->run_in[touched->in_first + place]);
-            EMBED_CALL(cli_mark, StructureMarksCtx, .side = &g_cli_structure->old, .token = x,
-                       .type = renamed ? CLI_RENAMED : CLI_CHANGED, .marks_callback = g_cli_structure->left_marks,
+            const unsigned int x = args->state->run_out[touched->out_first + place];
+            const int renamed = paired && EMBED_CALL(cli_rename, StructureMarksCtx, .state = args->state, .x = x,
+                                                     .y = args->state->run_in[touched->in_first + place]);
+            EMBED_CALL(cli_mark, StructureMarksCtx, .state = args->state, .side = &args->state->old, .token = x,
+                       .type = renamed ? CLI_RENAMED : CLI_CHANGED, .marks_callback = args->state->left_marks,
                        .count_pointer = &args->compare->left_marks);
         }
         for (unsigned int place = 0u; place < touched->in_count; place += 1u)
         {
-            const unsigned int y = g_cli_structure->run_in[touched->in_first + place];
-            const int renamed = paired && EMBED_CALL(cli_rename, StructureMarksCtx,
-                                                     .x = g_cli_structure->run_out[touched->out_first + place], .y = y);
-            EMBED_CALL(cli_mark, StructureMarksCtx, .side = &g_cli_structure->new, .token = y,
-                       .type = renamed ? CLI_RENAMED : CLI_CHANGED, .marks_callback = g_cli_structure->right_marks,
+            const unsigned int y = args->state->run_in[touched->in_first + place];
+            const int renamed = paired && EMBED_CALL(cli_rename, StructureMarksCtx, .state = args->state,
+                                                     .x = args->state->run_out[touched->out_first + place], .y = y);
+            EMBED_CALL(cli_mark, StructureMarksCtx, .state = args->state, .side = &args->state->new, .token = y,
+                       .type = renamed ? CLI_RENAMED : CLI_CHANGED, .marks_callback = args->state->right_marks,
                        .count_pointer = &args->compare->right_marks);
         }
     }
@@ -223,29 +224,27 @@ void cli_structure_touched_mark(const CliStructureCtx *args)
 // `CLI_RENAMED` where only renames touched it. It is `CLI_RESHAPED` where none of its tokens changed
 void cli_structure_lines_type(const CliStructureCtx *args)
 {
-    EMBED_CALL(cli_types, StructureMarksCtx, .marks = (const unsigned int (*)[4])g_cli_structure->left_marks,
-               .count = args->compare->left_marks, .worst = g_cli_structure->left_types,
-               .lines = g_cli_structure->old.lines);
-    EMBED_CALL(cli_types, StructureMarksCtx, .marks = (const unsigned int (*)[4])g_cli_structure->right_marks,
-               .count = args->compare->right_marks, .worst = g_cli_structure->right_types,
-               .lines = g_cli_structure->new.lines);
+    EMBED_CALL(cli_types, StructureMarksCtx, .state = args->state,
+               .marks = (const unsigned int (*)[4])args->state->left_marks, .count = args->compare->left_marks,
+               .worst = args->state->left_types, .lines = args->state->old.lines);
+    EMBED_CALL(cli_types, StructureMarksCtx, .state = args->state,
+               .marks = (const unsigned int (*)[4])args->state->right_marks, .count = args->compare->right_marks,
+               .worst = args->state->right_types, .lines = args->state->new.lines);
     for (unsigned int each = 0u; each < args->compare->hunks; each += 1u)
     {
-        const CliHunk *const hunk = &g_cli_structure->hunks[each];
+        const CliHunk *const hunk = &args->state->hunks[each];
         for (unsigned int at = 0u; at < hunk->out_count; at += 1u)
         {
-            const unsigned int line = g_cli_structure->outs[hunk->out_first + at];
-            g_cli_structure->left[line] = (g_cli_structure->left_types[line] == CLI_SAME)
-                                              ? (unsigned char)CLI_RESHAPED
-                                              : g_cli_structure->left_types[line];
+            const unsigned int line = args->state->outs[hunk->out_first + at];
+            args->state->left[line] = (args->state->left_types[line] == CLI_SAME) ? (unsigned char)CLI_RESHAPED
+                                                                                  : args->state->left_types[line];
         }
         for (unsigned int at = 0u; at < hunk->in_count; at += 1u)
         {
-            const unsigned int line = g_cli_structure->ins[hunk->in_first + at];
-            g_cli_structure->right[line] = (g_cli_structure->right_types[line] == CLI_SAME)
-                                               ? (unsigned char)CLI_RESHAPED
-                                               : g_cli_structure->right_types[line];
-            args->compare->reshaped += (g_cli_structure->right[line] == CLI_RESHAPED) ? 1u : 0u;
+            const unsigned int line = args->state->ins[hunk->in_first + at];
+            args->state->right[line] = (args->state->right_types[line] == CLI_SAME) ? (unsigned char)CLI_RESHAPED
+                                                                                    : args->state->right_types[line];
+            args->compare->reshaped += (args->state->right[line] == CLI_RESHAPED) ? 1u : 0u;
         }
     }
 }

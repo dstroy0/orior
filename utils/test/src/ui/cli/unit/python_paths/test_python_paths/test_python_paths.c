@@ -7,16 +7,18 @@
 
 static char s_dir[CLI_PATH_MAX_LEN];
 static char s_file[CLI_PATH_MAX_LEN];
+// the reading that each test reads a script into
+static CliPy s_py;
 
 // what the script `text` puts on its path is the `count` folders `required` of the tree, in order; `folders` skips what is not a folder
 static void assert_paths(const char *const *required, unsigned int count, const char *text, int folders)
 {
-    EMBED_CALL(cli_python_paths_size_internal.py_paths_in, CliPythonPathsSizeCtx, .file = s_file, .text = text, .size = CLI_UNITY_LENGTH(text));
+    EMBED_CALL(cli_python_paths_size_internal.py_paths_in, CliPythonPathsSizeCtx, .py = &s_py, .file = s_file, .text = text, .size = CLI_UNITY_LENGTH(text));
     unsigned int matched = 0u;
-    for (unsigned int at = 0u; at < g_cli_py.founds; at += 1u)
+    for (unsigned int at = 0u; at < s_py.founds; at += 1u)
     {
         char full[CLI_PATH_MAX_LEN];
-        if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .at = g_cli_py.found[at]), .full = full, .capacity = sizeof(full)) || (folders && !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full)))
+        if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = &s_py, .at = s_py.found[at]), .full = full, .capacity = sizeof(full)) || (folders && !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full)))
         {
             continue;
         }
@@ -28,7 +30,7 @@ static void assert_paths(const char *const *required, unsigned int count, const 
         TEST_ASSERT_EQUAL_STRING(expected, full);
         matched += 1u;
     }
-    cli_py_read_state_free();
+    cli_py_read_state_free(&s_py);
     TEST_ASSERT_EQUAL_UINT(count, matched);
     TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_python_owner));
 }
@@ -106,31 +108,31 @@ void test_the_folders_a_folder_scan_finds_are_read(void)
 void test_a_call_parses_with_its_three_arguments(void)
 {
     static const char s_call[] = "os.path.join(ROOT, 'a', \"b\")";
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .size = sizeof(s_call)));
-    const unsigned int expr = EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx, .text = s_call, .length = sizeof(s_call) - 1u);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .py = &s_py, .size = sizeof(s_call)));
+    const unsigned int expr = EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx, .py = &s_py, .text = s_call, .length = sizeof(s_call) - 1u);
     TEST_ASSERT_NOT_EQUAL(CLI_PY_NONE, expr);
-    TEST_ASSERT_EQUAL_INT(CLI_EXPR_CALL, g_cli_py.expr[expr].type);
-    TEST_ASSERT_EQUAL_UINT(3u, g_cli_py.expr[expr].count);
-    cli_py_read_state_free();
+    TEST_ASSERT_EQUAL_INT(CLI_EXPR_CALL, s_py.expr[expr].type);
+    TEST_ASSERT_EQUAL_UINT(3u, s_py.expr[expr].count);
+    cli_py_read_state_free(&s_py);
 }
 
 void test_an_f_string_does_not_parse(void)
 {
     static const char s_text[] = "f\"{ROOT}/x\"";
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .size = sizeof(s_text)));
-    TEST_ASSERT_EQUAL_UINT(CLI_PY_NONE, EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx, .text = s_text, .length = sizeof(s_text) - 1u));
-    cli_py_read_state_free();
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .py = &s_py, .size = sizeof(s_text)));
+    TEST_ASSERT_EQUAL_UINT(CLI_PY_NONE, EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx, .py = &s_py, .text = s_text, .length = sizeof(s_text) - 1u));
+    cli_py_read_state_free(&s_py);
 }
 
 void test_a_tuple_parses_with_its_two_items(void)
 {
     static const char s_text[] = "(HERE, PROOFING)";
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .size = sizeof(s_text)));
-    const unsigned int expr = EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx, .text = s_text, .length = sizeof(s_text) - 1u);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_python_paths_size_internal.py_read_state_alloc, CliPythonPathsSizeCtx, .py = &s_py, .size = sizeof(s_text)));
+    const unsigned int expr = EMBED_CALL(cli_python_paths_text_internal.py_parse, CliPythonPathsTextCtx, .py = &s_py, .text = s_text, .length = sizeof(s_text) - 1u);
     TEST_ASSERT_NOT_EQUAL(CLI_PY_NONE, expr);
-    TEST_ASSERT_EQUAL_INT(CLI_EXPR_MANY, g_cli_py.expr[expr].type);
-    TEST_ASSERT_EQUAL_UINT(2u, g_cli_py.expr[expr].count);
-    cli_py_read_state_free();
+    TEST_ASSERT_EQUAL_INT(CLI_EXPR_MANY, s_py.expr[expr].type);
+    TEST_ASSERT_EQUAL_UINT(2u, s_py.expr[expr].count);
+    cli_py_read_state_free(&s_py);
 }
 
 void test_the_parent_of_a_windows_path(void)

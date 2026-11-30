@@ -76,18 +76,38 @@ typedef struct
     VerbaLinea *err_msg;
     char *address;
 } GitBranchesCtx;
-// git run with `args` at `root`, what it wrote and reported let go: 1, or 0 with what it reported went wrong
-EMBED_INLINE int cli_run_quiet(const GitBranchesCtx *args)
+// What one call of cli_run_quiet works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char output_buf[CLI_GIT_OUTPUT_MAX_LEN];
+} CliRunQuietCell;
+
+// cli_run_quiet, working in `cell`
+EMBED_INLINE int cli_run_quiet_with(const GitBranchesCtx *args, CliRunQuietCell *cell)
 {
     const char *root = args->root;
     const char *const *arguments = args->request;
     unsigned int count = args->count;
     VerbaLinea *err_msg = args->err_msg;
-    static char s_output_buf[CLI_GIT_OUTPUT_MAX_LEN];
-    VerbaLinea out = {s_output_buf, sizeof(s_output_buf), 0ULL};
+    VerbaLinea out = {cell->output_buf, sizeof(cell->output_buf), 0ULL};
     const int ok = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root,
                               .request = arguments, .count = count, .out = &out, .err_msg = err_msg);
     return ok;
+}
+
+// git run with `args` at `root`, what it wrote and reported let go: 1, or 0 with what it reported went wrong
+EMBED_INLINE int cli_run_quiet(const GitBranchesCtx *args)
+{
+    CliRunQuietCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_run_quiet_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+    return done;
 }
 
 int cli_git_branch_act(const CliGitRootOutCfg *args)

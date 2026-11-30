@@ -6,8 +6,8 @@
 #include "../command_line/callback_cfg.h"
 #include "../command_line/command_line.h"
 #include "../command_line/commands.h"
-#include "../remote/remote_tree.h"
 #include "../command_line/pool.h"
+#include "../remote/remote_tree.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "archive.h"
@@ -31,8 +31,9 @@ typedef struct
 } CliEntry;
 
 // The entries of the folder in the listing now and their texts, in one cell at their max. Then the folders that hold
-// a file the patterns leave, a list made of the files cellblock, under the lock
-typedef struct
+// a file the patterns leave, a list made of the files cellblock. One call takes it and gives it back, and passes it
+// down to each helper
+typedef struct CliListing
 {
     CliEntry *item;
     unsigned int count;
@@ -44,8 +45,6 @@ typedef struct
     CliPatterns patterns;
     CliChildren children;
 } CliListing;
-
-static CliListing *s_listing;
 
 typedef struct FilesExplorerFolder FilesExplorerFolder;
 
@@ -71,64 +70,67 @@ typedef struct
     unsigned int depth;
     unsigned int *left;
     const CarcerMovableEntry *rows;
+    struct CliListing *listing;
 } FilesListCtx;
 // a text put in the entries' texts: its place
 EMBED_INLINE unsigned int cli_entry_text_store(const FilesListCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
-    if ((s_listing->used + length + 1ULL) > s_listing->text_capacity)
+    if ((args->listing->used + length + 1ULL) > args->listing->text_capacity)
     {
         return 0u;
     }
     // a place is below CLI_FILES_TEXT, which an unsigned int stores
-    const unsigned int at = (unsigned int)s_listing->used;
-    memor.cpy(&(MemoriaCfg){.dst = s_listing->text + at, .src = args->text, .bytes = length + 1ULL});
-    s_listing->used += length + 1ULL;
+    const unsigned int at = (unsigned int)args->listing->used;
+    memor.cpy(&(MemoriaCfg){.dst = args->listing->text + at, .src = args->text, .bytes = length + 1ULL});
+    args->listing->used += length + 1ULL;
     return at;
 }
 
 // an entry put after the entries
 EMBED_INLINE void cli_entry_append(const FilesListCtx *args)
 {
-    if (s_listing->count >= s_listing->item_capacity)
+    if (args->listing->count >= args->listing->item_capacity)
     {
         return;
     }
-    s_listing->item[s_listing->count] =
-        (CliEntry){EMBED_CALL(cli_entry_text_store, FilesListCtx, .text = args->name),
-                   EMBED_CALL(cli_entry_text_store, FilesListCtx, .text = args->path),
+    args->listing->item[args->listing->count] =
+        (CliEntry){EMBED_CALL(cli_entry_text_store, FilesListCtx, .listing = args->listing, .text = args->name),
+                   EMBED_CALL(cli_entry_text_store, FilesListCtx, .listing = args->listing, .text = args->path),
                    args->dir,
                    args->ignored,
                    args->archive,
-                   (args->raw != NULL) ? EMBED_CALL(cli_entry_text_store, FilesListCtx, .text = args->raw) : 0u,
+                   (args->raw != NULL)
+                       ? EMBED_CALL(cli_entry_text_store, FilesListCtx, .listing = args->listing, .text = args->raw)
+                       : 0u,
                    args->raw != NULL};
-    s_listing->count += 1u;
+    args->listing->count += 1u;
 }
 
 // the entries in the order the explorer shows them: folders first, then by name, case aside
 EMBED_INLINE void cli_entries_sort(const FilesListCtx *args)
 {
     (void)args;
-    for (unsigned int at = 1u; at < s_listing->count; at += 1u)
+    for (unsigned int at = 1u; at < args->listing->count; at += 1u)
     {
-        const CliEntry swap = s_listing->item[at];
+        const CliEntry swap = args->listing->item[at];
         unsigned int place = at;
         while (place > 0u)
         {
-            const CliEntry *const before = &s_listing->item[place - 1u];
+            const CliEntry *const before = &args->listing->item[place - 1u];
             const int first =
                 (swap.dir && !before->dir) ||
                 ((swap.dir == before->dir) &&
-                 EMBED_CALL(cli_text_size_one.before_folded, CliTextSizeOneCfg, .one = s_listing->text + swap.name,
-                            .other_pointer = s_listing->text + before->name));
+                 EMBED_CALL(cli_text_size_one.before_folded, CliTextSizeOneCfg, .one = args->listing->text + swap.name,
+                            .other_pointer = args->listing->text + before->name));
             if (!first)
             {
                 break;
             }
-            s_listing->item[place] = *before;
+            args->listing->item[place] = *before;
             place -= 1u;
         }
-        s_listing->item[place] = swap;
+        args->listing->item[place] = swap;
     }
 }
 
@@ -136,31 +138,31 @@ EMBED_INLINE void cli_entries_sort(const FilesListCtx *args)
 EMBED_INLINE CliFileEntries *cli_entries_alloc(const FilesListCtx *args)
 {
     unsigned long long bytes = 0ULL;
-    for (unsigned int at = 0u; at < s_listing->count; at += 1u)
+    for (unsigned int at = 0u; at < args->listing->count; at += 1u)
     {
-        const CliEntry *const one = &s_listing->item[at];
-        bytes += cellul.len(&(CatenaFinitaCfg){.src = s_listing->text + one->name, .cap = CLI_POOL_BYTES}) +
-                 cellul.len(&(CatenaFinitaCfg){.src = s_listing->text + one->path, .cap = CLI_POOL_BYTES}) + 2ULL;
+        const CliEntry *const one = &args->listing->item[at];
+        bytes += cellul.len(&(CatenaFinitaCfg){.src = args->listing->text + one->name, .cap = CLI_POOL_BYTES}) +
+                 cellul.len(&(CatenaFinitaCfg){.src = args->listing->text + one->path, .cap = CLI_POOL_BYTES}) + 2ULL;
     }
     // the caller gives the entries back within its call: a cell of the temporary tier
     CliFileEntries *const entries = g_platform_guard->temporary_buf_alloc(
-        sizeof(*entries) + (s_listing->count * sizeof(CliFileEntry)) + bytes, args->owner);
+        sizeof(*entries) + (args->listing->count * sizeof(CliFileEntry)) + bytes, args->owner);
     if (entries == NULL)
     {
         return NULL;
     }
-    entries->count = s_listing->count;
+    entries->count = args->listing->count;
     entries->entry = (CliFileEntry *)(void *)(entries + 1);
-    char *text = (char *)(void *)(entries->entry + s_listing->count);
-    for (unsigned int at = 0u; at < s_listing->count; at += 1u)
+    char *text = (char *)(void *)(entries->entry + args->listing->count);
+    for (unsigned int at = 0u; at < args->listing->count; at += 1u)
     {
-        const CliEntry *const one = &s_listing->item[at];
+        const CliEntry *const one = &args->listing->item[at];
         const unsigned long long name =
-            cellul.len(&(CatenaFinitaCfg){.src = s_listing->text + one->name, .cap = CLI_POOL_BYTES}) + 1ULL;
+            cellul.len(&(CatenaFinitaCfg){.src = args->listing->text + one->name, .cap = CLI_POOL_BYTES}) + 1ULL;
         const unsigned long long full =
-            cellul.len(&(CatenaFinitaCfg){.src = s_listing->text + one->path, .cap = CLI_POOL_BYTES}) + 1ULL;
-        memor.cpy(&(MemoriaCfg){.dst = text, .src = s_listing->text + one->name, .bytes = name});
-        memor.cpy(&(MemoriaCfg){.dst = text + name, .src = s_listing->text + one->path, .bytes = full});
+            cellul.len(&(CatenaFinitaCfg){.src = args->listing->text + one->path, .cap = CLI_POOL_BYTES}) + 1ULL;
+        memor.cpy(&(MemoriaCfg){.dst = text, .src = args->listing->text + one->name, .bytes = name});
+        memor.cpy(&(MemoriaCfg){.dst = text + name, .src = args->listing->text + one->path, .bytes = full});
         entries->entry[at] = (CliFileEntry){text, text + name, one->dir, one->ignored};
         text += name + full;
     }
@@ -182,7 +184,7 @@ EMBED_INLINE void cli_folders_of(const FilesListCtx *args)
         *args->bytes += args->counting ? (slash + 1ULL) : 0ULL;
         if (!args->counting)
         {
-            EMBED_CALL(cli_files_path_length_internal.put, CliFilesPathLengthCtx, .files = &s_listing->folders,
+            EMBED_CALL(cli_files_path_length_internal.put, CliFilesPathLengthCtx, .files = &args->listing->folders,
                        .path = file, .length = slash);
         }
     }
@@ -199,7 +201,7 @@ EMBED_INLINE void cli_folders_collect(const FilesListCtx *args)
     for (unsigned int pass = 0u; (files != NULL) && (pass < 2u); pass += 1u)
     {
         if ((pass == 1u) && !EMBED_CALL(cli_files_bytes_internal.work_init, CliFilesBytesCtx,
-                                        .files = &s_listing->folders, .count = count, .bytes = bytes))
+                                        .files = &args->listing->folders, .count = count, .bytes = bytes))
         {
             EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);
             return;
@@ -207,17 +209,17 @@ EMBED_INLINE void cli_folders_collect(const FilesListCtx *args)
         for (unsigned int index = 0u; index < files->count; index += 1u)
         {
             const char *const file = EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = index);
-            if (EMBED_CALL(cli_patterns_path.hides, CliPatternsPathCfg, .patterns = &s_listing->patterns, .path = file,
-                           .dir = 0))
+            if (EMBED_CALL(cli_patterns_path.hides, CliPatternsPathCfg, .patterns = &args->listing->patterns,
+                           .path = file, .dir = 0))
             {
                 continue;
             }
-            EMBED_CALL(cli_folders_of, FilesListCtx, .path = file, .counting = pass == 0u, .count = &count,
-                       .bytes = &bytes);
+            EMBED_CALL(cli_folders_of, FilesListCtx, .listing = args->listing, .path = file, .counting = pass == 0u,
+                       .count = &count, .bytes = &bytes);
         }
     }
     EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);
-    (void)EMBED_CALL(cli_files_bytes_internal.sort, CliFilesBytesCtx, .files = &s_listing->folders);
+    (void)EMBED_CALL(cli_files_bytes_internal.sort, CliFilesBytesCtx, .files = &args->listing->folders);
 }
 
 // A folder of the tree in the listing now: its path in the tree, git's view, and whether a pattern includes only what
@@ -228,6 +230,7 @@ typedef struct
     const char *folder;
     int git;
     int include_only;
+    CliListing *listing;
 } CliListResult;
 
 static void cli_listing_each(const CliEachNameIsFolderCfg *args)
@@ -247,14 +250,15 @@ static void cli_listing_each(const CliEachNameIsFolderCfg *args)
     EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = list_entries->root, .path = full,
                .relative_out = path);
     if ((args->is_folder && (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = ".git", .cap = CLI_POOL_BYTES}))) ||
-        EMBED_CALL(cli_patterns_path.hides, CliPatternsPathCfg, .patterns = &s_listing->patterns, .path = path,
-                   .dir = args->is_folder))
+        EMBED_CALL(cli_patterns_path.hides, CliPatternsPathCfg, .patterns = &list_entries->listing->patterns,
+                   .path = path, .dir = args->is_folder))
     {
         return;
     }
     if (list_entries->include_only && args->is_folder &&
-        !EMBED_CALL(cli_files_path_type.contains, CliFilesPathTypeCfg, .files = &s_listing->folders, .path = path) &&
-        !EMBED_CALL(cli_patterns_path.include_folder, CliPatternsPathCfg, .patterns = &s_listing->patterns,
+        !EMBED_CALL(cli_files_path_type.contains, CliFilesPathTypeCfg, .files = &list_entries->listing->folders,
+                    .path = path) &&
+        !EMBED_CALL(cli_patterns_path.include_folder, CliPatternsPathCfg, .patterns = &list_entries->listing->patterns,
                     .path = path))
     {
         return;
@@ -274,26 +278,26 @@ static void cli_listing_each(const CliEachNameIsFolderCfg *args)
     }
     const int archive =
         !args->is_folder && (EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = name) != CLI_ARCHIVE_NONE);
-    EMBED_CALL(cli_entry_append, FilesListCtx, .name = name, .path = path, .dir = args->is_folder || archive,
-               .ignored = ignored, .archive = archive, .raw = NULL);
+    EMBED_CALL(cli_entry_append, FilesListCtx, .listing = list_entries->listing, .name = name, .path = path,
+               .dir = args->is_folder || archive, .ignored = ignored, .archive = archive, .raw = NULL);
 }
 
 // One child of a folder of the far tree added to the listing. Each file of the far tree is one that git tracks or would
 // track, and git ignores none of them
 static void files_remote_child(void *context, const char *name, const char *path, int folder)
 {
-    (void)context;
-    EMBED_CALL(cli_entry_append, FilesListCtx, .name = name, .path = path, .dir = folder, .ignored = 0, .archive = 0,
-               .raw = NULL);
+    // Explicit cast reads the context as the listing of the call
+    CliListing *const listing = (CliListing *)context;
+    EMBED_CALL(cli_entry_append, FilesListCtx, .listing = listing, .name = name, .path = path, .dir = folder,
+               .ignored = 0, .archive = 0, .raw = NULL);
 }
 
-// the listing given back, the folders that hold its files with it, and the lock with it
-static void list_release(void)
+// the listing `listing` given back, and the folders that hold its files with it
+static void list_release(CliListing *listing)
 {
-    EMBED_CALL(cli_files_bytes_internal.clear, CliFilesBytesCtx, .files = &s_listing->folders);
-    g_platform_guard->persistent_buf_release(s_listing->item, g_cli_editor_owner);
-    g_platform_guard->persistent_buf_release(s_listing, g_cli_editor_owner);
-    s_listing = NULL;
+    EMBED_CALL(cli_files_bytes_internal.clear, CliFilesBytesCtx, .files = &listing->folders);
+    g_platform_guard->persistent_buf_release(listing->item, g_cli_editor_owner);
+    g_platform_guard->persistent_buf_release(listing, g_cli_editor_owner);
 }
 
 CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
@@ -301,42 +305,42 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
     const char *root = args->root;
     VerbaLinea *err_msg = args->err_msg;
     // the listing lives for the one call that reads a folder: a cell of the temporary tier
-    s_listing = g_platform_guard->temporary_buf_alloc(sizeof(*s_listing), g_cli_editor_owner);
-    if (s_listing == NULL)
+    CliListing *const listing = g_platform_guard->temporary_buf_alloc(sizeof(*listing), g_cli_editor_owner);
+    if (listing == NULL)
     {
         mmgr_line_put(err_msg, "a folder's listing could not be taken");
         return NULL;
     }
-    const unsigned long long item_bytes = (unsigned long long)CLI_LIST_MAX * sizeof(*s_listing->item);
+    const unsigned long long item_bytes = (unsigned long long)CLI_LIST_MAX * sizeof(*listing->item);
     char *const lists = g_platform_guard->temporary_buf_alloc(item_bytes + CLI_FILES_TEXT, g_cli_editor_owner);
-    s_listing->item = NULL;
-    s_listing->count = 0u;
-    s_listing->item_capacity = 0u;
-    s_listing->text = NULL;
-    s_listing->used = 0ULL;
-    s_listing->text_capacity = 0ULL;
+    listing->item = NULL;
+    listing->count = 0u;
+    listing->item_capacity = 0u;
+    listing->text = NULL;
+    listing->used = 0ULL;
+    listing->text_capacity = 0ULL;
     if (lists != NULL)
     {
-        s_listing->item = (CliEntry *)(void *)lists;
-        s_listing->item_capacity = CLI_LIST_MAX;
-        s_listing->text = lists + item_bytes;
-        s_listing->text_capacity = CLI_FILES_TEXT;
+        listing->item = (CliEntry *)(void *)lists;
+        listing->item_capacity = CLI_LIST_MAX;
+        listing->text = lists + item_bytes;
+        listing->text_capacity = CLI_FILES_TEXT;
     }
-    s_listing->folders = (CliFiles){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
+    listing->folders = (CliFiles){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
     CliFileEntries *entries = NULL;
     // In the remote mode the far host's tree gives the folder's children, as its imp listed them
     if (cli_command_line_remote())
     {
-        if (cli_remote_tree_children(args->dir, files_remote_child, NULL))
+        if (cli_remote_tree_children(args->dir, files_remote_child, listing))
         {
-            EMBED_CALL(cli_entries_sort, FilesListCtx, .owner = NULL);
-            entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .owner = args->owner);
+            EMBED_CALL(cli_entries_sort, FilesListCtx, .listing = listing, .owner = NULL);
+            entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .listing = listing, .owner = args->owner);
         }
         else
         {
             mmgr_line_put(err_msg, "the far host's tree has not come yet");
         }
-        list_release();
+        list_release(listing);
         return entries;
     }
     // an archive, and a folder within one, lists what the archive contains, in its own order
@@ -346,50 +350,50 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
                    .inner = inner))
     {
         if (EMBED_CALL(cli_archive_err_msg_root.list, CliArchiveErrMsgRootCfg, .root = root, .path = args->dir,
-                       .found = &s_listing->children, .err_msg = err_msg))
+                       .found = &listing->children, .err_msg = err_msg))
         {
-            for (unsigned int at = 0u; at < s_listing->children.count; at += 1u)
+            for (unsigned int at = 0u; at < listing->children.count; at += 1u)
             {
-                const CliChild *const child = &s_listing->children.item[at];
-                const char *const text = s_listing->children.text;
-                EMBED_CALL(cli_entry_append, FilesListCtx, .name = text + child->name, .path = text + child->path,
-                           .dir = child->dir, .ignored = 0, .archive = child->archive,
+                const CliChild *const child = &listing->children.item[at];
+                const char *const text = listing->children.text;
+                EMBED_CALL(cli_entry_append, FilesListCtx, .listing = listing, .name = text + child->name,
+                           .path = text + child->path, .dir = child->dir, .ignored = 0, .archive = child->archive,
                            .raw = child->has_raw ? (text + child->raw) : NULL);
             }
-            entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .owner = args->owner);
+            entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .listing = listing, .owner = args->owner);
         }
-        list_release();
+        list_release(listing);
         return entries;
     }
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = root, .relative = args->dir, .joined = folder,
                     .err_msg = err_msg))
     {
-        list_release();
+        list_release(listing);
         return NULL;
     }
     EMBED_CALL(cli_patterns_part.get, CliPatternsPartCfg, .part = CLI_PART_EXPLORER,
-               .patterns_out = &s_listing->patterns);
-    const int include_only = EMBED_CALL(cli_patterns.include_only, CliPatternsCfg, .patterns = &s_listing->patterns);
+               .patterns_out = &listing->patterns);
+    const int include_only = EMBED_CALL(cli_patterns.include_only, CliPatternsCfg, .patterns = &listing->patterns);
     EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = root);
     if (include_only)
     {
-        EMBED_CALL(cli_folders_collect, FilesListCtx, .root = root);
+        EMBED_CALL(cli_folders_collect, FilesListCtx, .listing = listing, .root = root);
     }
     // a tree git cannot read marks nothing as left out
-    CliListResult list_entries = {root, folder, cli_tree_git(), include_only};
+    CliListResult list_entries = {root, folder, cli_tree_git(), include_only, listing};
     const int read = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
                                 .each = cli_listing_each, .context_bytess = &list_entries);
     if (!read)
     {
         mmgr_line_put(err_msg, args->dir);
         mmgr_line_put(err_msg, ": it could not be read");
-        list_release();
+        list_release(listing);
         return NULL;
     }
-    EMBED_CALL(cli_entries_sort, FilesListCtx, .owner = NULL);
-    entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .owner = args->owner);
-    list_release();
+    EMBED_CALL(cli_entries_sort, FilesListCtx, .listing = listing, .owner = NULL);
+    entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .listing = listing, .owner = args->owner);
+    list_release(listing);
     return entries;
 }
 
@@ -802,14 +806,16 @@ void cli_files_explorer_stale(void)
                      .value = 1u);
 }
 
+// the count of the explorer's stale marks that the last look saw, kept from one look to the next
+static embed_atomic_u32 s_seen;
+
 int cli_files_explorer_changed(void)
 {
-    static unsigned int s_seen;
     const unsigned int marks =
         EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_explorer_stale);
-    const int changed = marks != s_seen;
-    s_seen = marks;
-    return changed;
+    // one exchange reads the count the last look saw and keeps this one, so that two looks never report one change
+    // twice
+    return EMBED_ATOMIC_EXCHANGE_32(&s_seen, marks) != marks;
 }
 
 void cli_files_explorer_collapse(void)

@@ -13,15 +13,18 @@ typedef struct
     const char *between;
     double bound;
     const char *after;
+    struct CliSchemaWork *work;
 } SchemaBoundsCtx;
 
 // a bound the number passes reported: the number, `between`, the bound, and `after`
 EMBED_INLINE void bounds_msg_write(const SchemaBoundsCtx *args)
 {
     args->msg->at = 0ULL;
-    EMBED_CALL(cli_schema_out_internal.number_show, CliSchemaOutCtx, .value_f64 = args->number, .out = args->msg);
+    EMBED_CALL(cli_schema_out_internal.number_show, CliSchemaOutCtx, .work = args->work, .value_f64 = args->number,
+               .out = args->msg);
     mmgr_line_put(args->msg, args->between);
-    EMBED_CALL(cli_schema_out_internal.number_show, CliSchemaOutCtx, .value_f64 = args->bound, .out = args->msg);
+    EMBED_CALL(cli_schema_out_internal.number_show, CliSchemaOutCtx, .work = args->work, .value_f64 = args->bound,
+               .out = args->msg);
     mmgr_line_put(args->msg, args->after);
 }
 
@@ -30,62 +33,64 @@ void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
     const CliJson *const json = &args->check->store->json;
     const CliSchemaNode *const one = &args->check->read->node[args->node];
     const double number = one->number;
-    const int draft4_min = EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .json = json,
-                                      .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                                         .map = args->map, .name = "exclusiveMinimum"));
-    const int draft4_max = EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .json = json,
-                                      .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                                         .map = args->map, .name = "exclusiveMaximum"));
+    const int draft4_min =
+        EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "exclusiveMinimum"));
+    const int draft4_max =
+        EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "exclusiveMaximum"));
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     double bound = 0.0;
-    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "minimum"),
+    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "minimum"),
                    .value_f64s = &bound) &&
         ((number < bound) || (draft4_min && (number == bound))))
     {
-        EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .msg = &msg, .number = number,
+        EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
                    .between = " is below the least the schema allows, ", .bound = bound,
                    .after = draft4_min ? ", itself left out" : "");
     }
-    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "max"),
+    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "max"),
                    .value_f64s = &bound) &&
         ((number > bound) || (draft4_max && (number == bound))))
     {
-        EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .msg = &msg, .number = number,
+        EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
                    .between = " is above the max the schema allows, ", .bound = bound,
                    .after = draft4_max ? ", itself left out" : "");
     }
-    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "exclusiveMinimum"),
+    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "exclusiveMinimum"),
                    .value_f64s = &bound) &&
         (number <= bound))
     {
-        EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .msg = &msg, .number = number, .between = " is not above ",
-                   .bound = bound, .after = ", as the schema requires");
+        EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
+                   .between = " is not above ", .bound = bound, .after = ", as the schema requires");
     }
-    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "exclusiveMaximum"),
+    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "exclusiveMaximum"),
                    .value_f64s = &bound) &&
         (number >= bound))
     {
-        EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .msg = &msg, .number = number, .between = " is not below ",
-                   .bound = bound, .after = ", as the schema requires");
+        EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
+                   .between = " is not below ", .bound = bound, .after = ", as the schema requires");
     }
-    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "multipleOf"),
+    if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "multipleOf"),
                    .value_f64s = &bound) &&
         (bound > 0.0))
     {
         const double ratio = number / bound;
         if (arith_abs(ratio - arith_round(ratio)) > 1e-9)
         {
-            EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .msg = &msg, .number = number,
+            EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
                        .between = " is no multiple of ", .bound = bound, .after = "");
         }
     }
@@ -101,14 +106,14 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
 {
     const CliJson *const json = &args->check->store->json;
     const CliSchemaNode *const one = &args->check->read->node[args->node];
-    const char *const text =
-        EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = args->check->read, .at = one->text_at);
+    const char *const text = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                        .read = args->check->read, .at = one->text_at);
     const unsigned long long length =
         EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = text, .size = one->text_size);
     unsigned long long bound = 0ULL;
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "minLength"),
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "minLength"),
                    .value_u64s = &bound) &&
         (length < bound))
     {
@@ -123,8 +128,8 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
                          .severity = CLI_BUILD_WARNING, .code = "schema-length");
     }
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "maxLength"),
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "maxLength"),
                    .value_u64s = &bound) &&
         (length > bound))
     {
@@ -139,10 +144,11 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
                          .severity = CLI_BUILD_WARNING, .code = "schema-length");
     }
     unsigned long long size = 0ULL;
-    const char *const pattern = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = json,
-                                           .map = args->map, .name = "pattern", .size_pointer = &size);
-    if ((pattern != NULL) && (EMBED_CALL(cli_schema_text_internal.matches, CliSchemaTextCtx, .pattern = pattern,
-                                         .pattern_size = size, .text = text, .size = one->text_size) == 0))
+    const char *const pattern = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
+                                           .json = json, .map = args->map, .name = "pattern", .size_pointer = &size);
+    if ((pattern != NULL) &&
+        (EMBED_CALL(cli_schema_text_internal.matches, CliSchemaTextCtx, .work = args->work, .pattern = pattern,
+                    .pattern_size = size, .text = text, .size = one->text_size) == 0))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         mmgr_line_put(&msg, "This string does not match the schema's pattern `");

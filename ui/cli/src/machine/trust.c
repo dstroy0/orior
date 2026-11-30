@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // trust.c: the reader's answers stored by folder, in trust.json in orior's home
 #include "../../../../includes/regexp/regexp.h"
+#include "../command_line/job_ring.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "trust_internal.h"
@@ -11,7 +12,14 @@
 #define CLI_TRUST_NODES_MORE 4u
 #define CLI_TRUST_TEXT_MORE 64u
 
-// the file of answers read and written under its lock
+// The jobs that read and write the file of answers, one at a time, on a claim and job ring of their own
+static CliJobRing s_trust_jobs = CLI_JOB_RING_INIT(s_trust_jobs);
+
+// `run` with `context` run as one job of the file of answers
+static void cli_trust_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_trust_jobs, run, context);
+}
 
 typedef struct
 {
@@ -51,17 +59,17 @@ EMBED_INLINE void cli_key(const TrustCtx *args)
     VerbaLinea line = {args->key, CLI_PATH_MAX_LEN, 0ULL};
     if (g_cli_system_facts.case_folded)
     {
-        static unsigned int s_characters[CLI_PATH_MAX_LEN];
+        unsigned int characters_read[CLI_PATH_MAX_LEN];
         const unsigned long long count =
             EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->folder,
                        .size = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = CLI_POOL_BYTES}),
-                       .characters = s_characters, .capacity_u64 = CLI_PATH_MAX_LEN);
+                       .characters = characters_read, .capacity_u64 = CLI_PATH_MAX_LEN);
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
             EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line,
-                       .character = (s_characters[at] == '\\') ? '/'
-                                                               : EMBED_CALL(regexp_character.lower, RegexpLetterCfg,
-                                                                            .character = s_characters[at]));
+                       .character = (characters_read[at] == '\\') ? '/'
+                                                                  : EMBED_CALL(regexp_character.lower, RegexpLetterCfg,
+                                                                               .character = characters_read[at]));
         }
     }
     else
@@ -84,8 +92,8 @@ int cli_trust_under(const CliTrustFolderInnerCfg *args)
            ((args->inner[length] == '\0') || (args->inner[length] == '/'));
 }
 
-// the file of answers at `path`, read into a tree in a cell of its own, with the lock taken. The call releases the cell
-// through persistent_buf_release. Its `trusted` and `refused` lists, each none where the file has no such list
+// the file of answers at `path`, read into a tree in a cell of its own, in a job of the answers. The call releases the
+// cell through persistent_buf_release. Its `trusted` and `refused` lists, each none where the file has no such list
 EMBED_INLINE void cli_state_read(const TrustCtx *args)
 {
     CliJson *json = args->json;
@@ -135,7 +143,7 @@ EMBED_INLINE unsigned long long cli_nearest(const TrustCtx *args)
     return nearest;
 }
 
-int cli_trust_answer_in(const CliTrustTreeCfg *args)
+static int cli_trust_answer_in_run(const CliTrustTreeCfg *args)
 {
     int *trusted = args->trusted;
     char key[CLI_PATH_MAX_LEN];
@@ -155,13 +163,57 @@ int cli_trust_answer_in(const CliTrustTreeCfg *args)
     return (by_trusted != 0ULL) || (by_refused != 0ULL);
 }
 
-int cli_trust_answer(const CliTrustTreeCfg *args)
+// One call of cli_trust_answer_in as a job of the trust: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliTrustTreeCfg *args;
+    int result;
+} CliTrustJobTrustAnswerIn;
+
+// the job of cli_trust_answer_in, run by the thread that holds the claim of the trust
+static void cli_trust_answer_in_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTrustJobTrustAnswerIn *const call = (CliTrustJobTrustAnswerIn *)context;
+    call->result = cli_trust_answer_in_run(call->args);
+}
+
+int cli_trust_answer_in(const CliTrustTreeCfg *args)
+{
+    CliTrustJobTrustAnswerIn call = {args, 0};
+    cli_trust_run(cli_trust_answer_in_job, &call);
+    return call.result;
+}
+
+static int cli_trust_answer_run(const CliTrustTreeCfg *args)
 {
     int *trusted = args->trusted;
     char path[CLI_PATH_MAX_LEN];
     *trusted = 0;
     return EMBED_CALL(cli_trust_file, TrustCtx, .path = path) &&
            EMBED_CALL(cli_trust_tree.answer_in, CliTrustTreeCfg, .path = path, .tree = args->tree, .trusted = trusted);
+}
+
+// One call of cli_trust_answer as a job of the trust: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliTrustTreeCfg *args;
+    int result;
+} CliTrustJobTrustAnswer;
+
+// the job of cli_trust_answer, run by the thread that holds the claim of the trust
+static void cli_trust_answer_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTrustJobTrustAnswer *const call = (CliTrustJobTrustAnswer *)context;
+    call->result = cli_trust_answer_run(call->args);
+}
+
+int cli_trust_answer(const CliTrustTreeCfg *args)
+{
+    CliTrustJobTrustAnswer call = {args, 0};
+    cli_trust_run(cli_trust_answer_job, &call);
+    return call.result;
 }
 
 // the folders of `list` written into `out` as JSON strings with commas between, the folder `tree` left out, and `tree`
@@ -194,7 +246,7 @@ EMBED_INLINE void cli_list_write(const TrustCtx *args)
     }
 }
 
-int cli_trust_answer_set(const CliTrustFolderCfg *args)
+static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
 {
     char path[CLI_PATH_MAX_LEN];
     if (args->path != NULL)
@@ -243,4 +295,26 @@ int cli_trust_answer_set(const CliTrustFolderCfg *args)
     }
     g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
     return written;
+}
+
+// One call of cli_trust_answer_set as a job of the trust: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliTrustFolderCfg *args;
+    int result;
+} CliTrustJobTrustAnswerSet;
+
+// the job of cli_trust_answer_set, run by the thread that holds the claim of the trust
+static void cli_trust_answer_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTrustJobTrustAnswerSet *const call = (CliTrustJobTrustAnswerSet *)context;
+    call->result = cli_trust_answer_set_run(call->args);
+}
+
+int cli_trust_answer_set(const CliTrustFolderCfg *args)
+{
+    CliTrustJobTrustAnswerSet call = {args, 0};
+    cli_trust_run(cli_trust_answer_set_job, &call);
+    return call.result;
 }

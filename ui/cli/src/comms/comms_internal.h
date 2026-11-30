@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// comms_internal.h: what the comms sources share: the parts, the listeners and each channel's traffic, under one lock;
-// and what a grant names (comms_grants.c)
+// comms_internal.h: what the comms sources share. That is the parts, the listeners and each channel's traffic, which
+// only a job of the comms reads and writes. Also what a grant names (comms_grants.c)
 #ifndef COMMS_INTERNAL_H
 #define COMMS_INTERNAL_H
 
@@ -103,6 +103,9 @@ typedef struct
 } CliCommsWorkState;
 
 extern CliCommsWorkState g_cli_comms;
+// `run` with `context` run as one job of the comms, after the jobs pushed before it, and returned from as it ends.
+// A job that runs a job of the comms runs it at once (comms.c)
+void cli_comms_run(void (*run)(void *context), void *context);
 
 // where each table starts in the tables' movable cell, and the cell's bytes: the parts, the listeners, then each
 // channel's traffic. The code reads and writes a record at its place through the guard

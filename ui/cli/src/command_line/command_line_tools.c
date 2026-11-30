@@ -364,8 +364,8 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
 {
     const unsigned int spec =
         EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &s_json, .type = CFG_JSON_OBJECT);
-    static char s_name[1u << 12u];
-    VerbaLinea name = {s_name, sizeof(s_name), 0ULL};
+    char name_text[1u << 12u];
+    VerbaLinea name = {name_text, sizeof(name_text), 0ULL};
     int replace = 0;
     unsigned int at = 0u;
     while (at < args->count)
@@ -397,7 +397,7 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
         at += 1u + reserved;
     }
     (void)mmgr_line_finish(&name);
-    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = spec, .name = "name", .text = s_name);
+    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = spec, .name = "name", .text = name_text);
     char folder[CLI_PATH_MAX_LEN];
     char why[4096];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};

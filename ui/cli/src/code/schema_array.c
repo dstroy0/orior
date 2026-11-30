@@ -20,6 +20,7 @@ typedef struct
     unsigned int map;
     const char *base;
     unsigned int depth;
+    struct CliSchemaWork *work;
 } SchemaArrayCtx;
 
 // a finding over an array's opening bracket: `before`, its count, `middle`, the bound and `after`
@@ -46,8 +47,8 @@ EMBED_INLINE void array_unique(const SchemaArrayCtx *args)
     {
         for (unsigned int earlier = read->node[args->node].first; earlier != item; earlier = read->node[earlier].next)
         {
-            if (EMBED_CALL(cli_schema_read_one_internal.same_values, CliSchemaReadOneCtx, .read = read, .one = earlier,
-                           .other = item))
+            if (EMBED_CALL(cli_schema_read_one_internal.same_values, CliSchemaReadOneCtx, .work = args->work,
+                           .read = read, .one = earlier, .other = item))
             {
                 VerbaLinea msg =
                     EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
@@ -71,10 +72,10 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
     unsigned int depth = args->depth;
     const CliJson *const json = &check->store->json;
     const CliSchemaRead *const read = check->read;
-    const unsigned int prefix =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = map, .name = "prefixItems");
-    const unsigned int items =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = map, .name = "items");
+    const unsigned int prefix = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                           .json = json, .map = map, .name = "prefixItems");
+    const unsigned int items = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                          .json = json, .map = map, .name = "items");
     unsigned int tuple = CLI_JSON_NONE;
     if ((prefix != CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                                 .json_read = json, .node = prefix, .type = CFG_JSON_ARRAY))
@@ -90,8 +91,8 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
     unsigned int rest = items;
     if (prefix == CLI_JSON_NONE)
     {
-        rest = (tuple != CLI_JSON_NONE) ? EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                                     .map = map, .name = "additionalItems")
+        rest = (tuple != CLI_JSON_NONE) ? EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                                     .json = json, .map = map, .name = "additionalItems")
                                         : items;
     }
     unsigned int place = (tuple != CLI_JSON_NONE) ? json->node[tuple].first : CLI_JSON_NONE;
@@ -100,8 +101,8 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
     {
         if (place != CLI_JSON_NONE)
         {
-            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = check, .node = item, .schema = place,
-                       .base = base, .key_schema_key = none, .depth = depth + 1u);
+            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = check,
+                       .node = item, .schema = place, .base = base, .key_schema_key = none, .depth = depth + 1u);
             place = json->node[place].next;
             continue;
         }
@@ -109,7 +110,8 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
         {
             continue;
         }
-        if (EMBED_CALL(cli_schema_json_node_internal.schema_false, CliSchemaJsonNodeCtx, .json = json, .node = rest))
+        if (EMBED_CALL(cli_schema_json_node_internal.schema_false, CliSchemaJsonNodeCtx, .work = args->work,
+                       .json = json, .node = rest))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
             mmgr_line_put(&msg, "The schema allows ");
@@ -120,8 +122,8 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
                              .severity = CLI_BUILD_WARNING, .code = "schema-items");
             continue;
         }
-        EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = check, .node = item, .schema = rest,
-                   .base = base, .key_schema_key = none, .depth = depth + 1u);
+        EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = check, .node = item,
+                   .schema = rest, .base = base, .key_schema_key = none, .depth = depth + 1u);
     }
 }
 
@@ -133,35 +135,35 @@ void cli_schema_array_check(const CliSchemaBaseMapCtx *args)
     const unsigned long long count = read->node[args->node].count;
     unsigned long long bound = 0ULL;
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "minItems"),
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "minItems"),
                    .value_u64s = &bound) &&
         (count < bound))
     {
-        EMBED_CALL(array_finding_append, SchemaArrayCtx, .check = args->check, .from = from,
+        EMBED_CALL(array_finding_append, SchemaArrayCtx, .work = args->work, .check = args->check, .from = from,
                    .before = "This array contains ", .count = count, .middle = ", fewer than the ", .bound = bound,
                    .after = " items the schema requires", .code = "schema-items");
     }
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "maxItems"),
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "maxItems"),
                    .value_u64s = &bound) &&
         (count > bound))
     {
-        EMBED_CALL(array_finding_append, SchemaArrayCtx, .check = args->check, .from = from,
+        EMBED_CALL(array_finding_append, SchemaArrayCtx, .work = args->work, .check = args->check, .from = from,
                    .before = "This array contains ", .count = count, .middle = ", more than the ", .bound = bound,
                    .after = " items the schema allows", .code = "schema-items");
     }
-    if (EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "uniqueItems")))
+    if (EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "uniqueItems")))
     {
-        EMBED_CALL(array_unique, SchemaArrayCtx, .check = args->check, .node = args->node);
+        EMBED_CALL(array_unique, SchemaArrayCtx, .work = args->work, .check = args->check, .node = args->node);
     }
-    EMBED_CALL(array_items, SchemaArrayCtx, .check = args->check, .node = args->node, .map = args->map,
-               .base = args->base, .depth = args->depth);
-    const unsigned int contains =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map, .name = "contains");
+    EMBED_CALL(array_items, SchemaArrayCtx, .work = args->work, .check = args->check, .node = args->node,
+               .map = args->map, .base = args->base, .depth = args->depth);
+    const unsigned int contains = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                             .json = json, .map = args->map, .name = "contains");
     if (contains == CLI_JSON_NONE)
     {
         return;
@@ -169,30 +171,30 @@ void cli_schema_array_check(const CliSchemaBaseMapCtx *args)
     unsigned long long matched = 0ULL;
     for (unsigned int item = read->node[args->node].first; item != CLI_SCHEMA_NONE; item = read->node[item].next)
     {
-        matched += EMBED_CALL(cli_schema_base_internal.fits, CliSchemaBaseCtx, .check = args->check, .node = item,
-                              .schema = contains, .base = args->base, .depth = args->depth)
+        matched += EMBED_CALL(cli_schema_base_internal.fits, CliSchemaBaseCtx, .work = args->work, .check = args->check,
+                              .node = item, .schema = contains, .base = args->base, .depth = args->depth)
                        ? 1u
                        : 0u;
     }
     unsigned long long min = 1ULL;
     (void)EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
-                     .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                        .name = "minContains"),
+                     .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                        .json = json, .map = args->map, .name = "minContains"),
                      .value_u64s = &min);
     if (matched < min)
     {
-        EMBED_CALL(array_finding_append, SchemaArrayCtx, .check = args->check, .from = from,
+        EMBED_CALL(array_finding_append, SchemaArrayCtx, .work = args->work, .check = args->check, .from = from,
                    .before = "This array contains ", .count = matched,
                    .middle = " of the items the schema's `contains` requires, fewer than ", .bound = min, .after = "",
                    .code = "schema-contains");
     }
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "maxContains"),
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "maxContains"),
                    .value_u64s = &bound) &&
         (matched > bound))
     {
-        EMBED_CALL(array_finding_append, SchemaArrayCtx, .check = args->check, .from = from,
+        EMBED_CALL(array_finding_append, SchemaArrayCtx, .work = args->work, .check = args->check, .from = from,
                    .before = "This array contains ", .count = matched,
                    .middle = " of the items the schema's `contains` requires, more than ", .bound = bound, .after = "",
                    .code = "schema-contains");

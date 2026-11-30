@@ -8,6 +8,7 @@
 #include "../text/json_tree.h"
 #include "../toolchains/toolchains.h"
 #include "embed_dispatch_layout.h"
+#include "plugins.h"
 #include "validate.h"
 
 typedef struct CliValidateProgramCtx CliValidateProgramCtx;
@@ -161,6 +162,25 @@ typedef struct
     unsigned long long lifted;
 } CliFinding;
 
+// the max tool plugins that a look over the plugins records
+#define CLI_VALIDATE_TOOLS (CLI_USER_PLUGINS + 256u)
+
+// What a look over the tool plugins finds: each tool by its id, with the last plugin of that id. The record holds the
+// plugin's place among the plugins, and whether the tool checks the language. On a second read it holds the place
+// that the call looks for, and whether the read succeeds
+typedef struct
+{
+    const char *language;
+    char ids[CLI_VALIDATE_TOOLS][CLI_NAME_MAX_LEN];
+    unsigned int positions[CLI_VALIDATE_TOOLS];
+    int checks[CLI_VALIDATE_TOOLS];
+    unsigned int count;
+    unsigned int seen;
+    int loading;
+    unsigned int needle;
+    int loaded;
+} CliToolLook;
+
 // The work state that one validation reads into: the tool's plugin.json and the tool, the code and its words, and the
 // theorems' names. Also the copy checked, the first check's messages and the last's, one line of the prover's read, and
 // the findings. Also the toolchains, the PATH's folders, the toolchain found, the PATH that a check runs with, and a
@@ -208,14 +228,15 @@ typedef struct
     int run_result;
     int late;
     unsigned long long lines;
+    CliToolLook look;
+    CliWords checks_words;
+    int checks_hit[CLI_VALIDATE_MESSAGES];
+    char checks_names[CLI_VALIDATE_BARRIERS][CLI_NAME_MAX_LEN];
 } CliValidateWorkState;
 
-// the work state, a cell that cli_validate_lock takes (validate.c)
-extern CliValidateWorkState *g_cli_validate;
-// the work state taken: 1, or 0 where the cells cannot meet it (validate.c)
-int cli_validate_lock(void);
-// the work state given back
-void cli_validate_release(void);
+// the work state of one validation taken, a cell of the temporary tier that the caller gives back. The result is the
+// work, or NULL where the cells cannot meet it (validate.c)
+CliValidateWorkState *cli_validate_work_taken(void);
 
 // whether the JSON array `array` contains the string of `length` bytes `text`; and whether `length` bytes of `text`
 // contain `part` (validate_tool.c)
@@ -229,13 +250,13 @@ int cli_validate_tool_read(const CliValidateIdCtx *args);
 // word of the code (validate_code.c)
 int cli_validate_code_get(const CliValidateTextCtx *args);
 // each word of the code, with its line and column, into the work state's words (validate_code.c)
-void cli_validate_words_get(void);
+void cli_validate_words_get(CliValidateWorkState *work);
 // the full name of each theorem that the code declares, with the namespaces open where it declares it, into the work
 // state's theorems (validate_code.c)
-void cli_validate_theorems_in(void);
+void cli_validate_theorems_in(CliValidateWorkState *work);
 // each use of a flagged word as a finding. The use is as a word or the last part of a dotted name, with `@` before it
 // or not (validate_code.c)
-void cli_validate_flags_in(void);
+void cli_validate_flags_in(CliValidateWorkState *work);
 
 // the messages in a check's output, into `messages`. The code records a line that is no message as an error with no
 // place, as a crash writes one (validate_messages.c)
@@ -294,6 +315,7 @@ struct CliValidateProgramCtx
     unsigned int *settings;
     char *dir;
     VerbaLinea *err_msg;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateTextCtx
@@ -304,6 +326,7 @@ struct CliValidateTextCtx
     unsigned long long *name_size;
     unsigned long long *list;
     unsigned long long *list_size;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateTextSizeCtx
@@ -314,6 +337,7 @@ struct CliValidateTextSizeCtx
     const unsigned long long *values;
     unsigned int count;
     VerbaLinea *changed;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateErrMsgCtx
@@ -322,6 +346,7 @@ struct CliValidateErrMsgCtx
     const CliWords *words_read;
     const char *dir_read;
     double *seconds;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateLengthCtx
@@ -330,6 +355,7 @@ struct CliValidateLengthCtx
     const CliFinding *finding;
     const char *message_text;
     const char *lifted;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateJsonCtx
@@ -338,6 +364,7 @@ struct CliValidateJsonCtx
     unsigned int array;
     const char *text;
     unsigned long long length;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateTextLengthCtx
@@ -345,6 +372,7 @@ struct CliValidateTextLengthCtx
     const char *text;
     unsigned long long length;
     const char *part;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateSizeCtx
@@ -352,6 +380,7 @@ struct CliValidateSizeCtx
     unsigned long long size;
     const char *output;
     CliProverMessages *messages;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateProjectCtx
@@ -359,6 +388,7 @@ struct CliValidateProjectCtx
     const char *project;
     const char *path;
     VerbaLinea *report;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateAnswersCtx
@@ -366,27 +396,32 @@ struct CliValidateAnswersCtx
     unsigned int answers;
     VerbaLinea *untrusted;
     CliAxioms *axioms;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateMessagesCtx
 {
     const CliProverMessages *messages_read;
     const CliProverMessage *message;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateCtx
 {
     unsigned int *keys;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateAtCtx
 {
     unsigned int at;
+    CliValidateWorkState *work;
 };
 
 struct CliValidateIdCtx
 {
     const char *id;
+    CliValidateWorkState *work;
 };
 
 typedef struct

@@ -81,12 +81,16 @@ EMBED_INLINE int profile_line_same(const ToolchainsOwnCtx *args)
            (memor.cmp(&(MemoriaCfg){.src = start, .other = args->line, .bytes = args->length}) == 0);
 }
 
-// The line `line`, `length` bytes, put at the end of each of the reader's shell profiles, or taken out of each where
-// `remove`. The call leaves a line already there as it is. On removal, it leaves a profile without the line as it is
-EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
+// What one call of profile_line_each works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_file[1u << 20u];
-    static char s_retained[1u << 20u];
+    char file[1u << 20u];
+    char retained[1u << 20u];
+} CliProfileLineEachCell;
+
+// profile_line_each, working in `cell`
+EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, CliProfileLineEachCell *cell)
+{
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = home,
                     .capacity = sizeof(home)))
@@ -116,16 +120,16 @@ EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
             continue;
         }
         unsigned long long size =
-            qry_member_file_read(path, (unsigned char *)s_file, sizeof(s_file) - args->length - 4u);
+            qry_member_file_read(path, (unsigned char *)cell->file, sizeof(cell->file) - args->length - 4u);
         size = (size == QRY_MEMBER_UNREAD) ? 0ULL : size;
         // every line of the file read, the one wanted found, and on removal every other line retained
-        VerbaLinea retained = {s_retained, sizeof(s_retained), 0ULL};
+        VerbaLinea retained = {cell->retained, sizeof(cell->retained), 0ULL};
         int there = 0;
-        const char *from = s_file;
-        const char *place = s_file;
-        while (place <= (s_file + size))
+        const char *from = cell->file;
+        const char *place = cell->file;
+        while (place <= (cell->file + size))
         {
-            if ((place == (s_file + size)) || (place[0] == '\n'))
+            if ((place == (cell->file + size)) || (place[0] == '\n'))
             {
                 const int same = EMBED_CALL(profile_line_same, ToolchainsOwnCtx, .line = args->line,
                                             .length = args->length, .start = from, .end = place);
@@ -143,12 +147,12 @@ EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
         {
             continue;
         }
-        const char *text = s_retained;
+        const char *text = cell->retained;
         unsigned long long written = mmgr_line_finish(&retained);
         if (!args->remove)
         {
-            VerbaLinea whole = {s_file, sizeof(s_file), size};
-            if ((size != 0ULL) && (s_file[size - 1u] != '\n'))
+            VerbaLinea whole = {cell->file, sizeof(cell->file), size};
+            if ((size != 0ULL) && (cell->file[size - 1u] != '\n'))
             {
                 mmgr_line_ch(&whole, '\n');
             }
@@ -160,7 +164,7 @@ EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
                 mmgr_line_put(args->err_msg, ": it is too large to add a line to");
                 return 0;
             }
-            text = s_file;
+            text = cell->file;
             written = whole.at;
         }
         if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
@@ -174,6 +178,22 @@ EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
     return 1;
 }
 
+// The line `line`, `length` bytes, put at the end of each of the reader's shell profiles, or taken out of each where
+// `remove`. The call leaves a line already there as it is. On removal, it leaves a profile without the line as it is
+EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
+{
+    CliProfileLineEachCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_toolchains_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = profile_line_each_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    return done;
+}
+
 // the profile line that puts `folder` on the PATH, into `out`: its length
 EMBED_INLINE unsigned long long path_line_made(const ToolchainsOwnCtx *args)
 {
@@ -184,33 +204,37 @@ EMBED_INLINE unsigned long long path_line_made(const ToolchainsOwnCtx *args)
     return mmgr_line_finish(args->out);
 }
 
-// `folder` taken out of the reader's Path in the registry, with each entry compared by its key. Every open program gets
-// notice that it changed. The call leaves a Path without the folder as it is
-EMBED_INLINE int registry_path_folder_cut(const ToolchainsOwnCtx *args)
+// What one call of registry_path_folder_cut works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_now[CLI_PATH_TEXT];
-    static char s_next[CLI_PATH_TEXT];
-    if (!EMBED_CALL(cli_out_capacity_internal.registry_user_value, CliOutCapacityCtx, .name = "Path", .out = s_now,
-                    .capacity = sizeof(s_now)))
+    char now[CLI_PATH_TEXT];
+    char next[CLI_PATH_TEXT];
+} CliRegistryPathFolderCutCell;
+
+// registry_path_folder_cut, working in `cell`
+EMBED_INLINE int registry_path_folder_cut_with(const ToolchainsOwnCtx *args, CliRegistryPathFolderCutCell *cell)
+{
+    if (!EMBED_CALL(cli_out_capacity_internal.registry_user_value, CliOutCapacityCtx, .name = "Path", .out = cell->now,
+                    .capacity = sizeof(cell->now)))
     {
         return 1;
     }
     char wanted[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_toolchains_dir_key.key_get, CliToolchainsDirKeyCfg, .dir = args->folder, .key = wanted);
-    VerbaLinea next = {s_next, sizeof(s_next), 0ULL};
+    VerbaLinea next = {cell->next, sizeof(cell->next), 0ULL};
     int cut = 0;
     const char parting[2] = {g_cli_system_facts.list_separator, '\0'};
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_now, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = cell->now, .cap = CLI_POOL_BYTES});
     for (unsigned long long from = 0ULL; from <= size;)
     {
         // each entry of the Path, to the next separator or to the Path's end
         const unsigned long long place = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
-                                                    .text = s_now, .at = from, .size = size, .set = parting);
+                                                    .text = cell->now, .at = from, .size = size, .set = parting);
         char entry[CLI_PATH_MAX_LEN];
         const unsigned long long length = place - from;
         if ((length > 0ULL) && (length < sizeof(entry)))
         {
-            memor.cpy(&(MemoriaCfg){.dst = entry, .src = s_now + from, .bytes = length});
+            memor.cpy(&(MemoriaCfg){.dst = entry, .src = cell->now + from, .bytes = length});
             entry[length] = '\0';
             char key[CLI_PATH_MAX_LEN];
             EMBED_CALL(cli_toolchains_dir_key.key_get, CliToolchainsDirKeyCfg, .dir = entry, .key = key);
@@ -224,14 +248,14 @@ EMBED_INLINE int registry_path_folder_cut(const ToolchainsOwnCtx *args)
                 {
                     mmgr_line_ch(&next, g_cli_system_facts.list_separator);
                 }
-                mmgr_line_put_n(&next, s_now + from, length);
+                mmgr_line_put_n(&next, cell->now + from, length);
             }
         }
         from = place + 1ULL;
     }
     (void)mmgr_line_finish(&next);
     if (cut && !EMBED_CALL(cli_err_msg_name_internal.registry_set_user_value, CliErrMsgNameCtx, .name = "Path",
-                           .value = s_next, .err_msg = args->err_msg))
+                           .value = cell->next, .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -242,10 +266,32 @@ EMBED_INLINE int registry_path_folder_cut(const ToolchainsOwnCtx *args)
     return 1;
 }
 
-// A folder added to the reader's own PATH. Where the reader's shell profiles hold the PATH, the folder goes in a line
-// at the end of each. Else it goes in the reader's Path in the registry, as text whose variables expand, and every open
-// program learns of the change
-EMBED_INLINE int cli_add_folder(const ToolchainsOwnCtx *args)
+// `folder` taken out of the reader's Path in the registry, with each entry compared by its key. Every open program gets
+// notice that it changed. The call leaves a Path without the folder as it is
+EMBED_INLINE int registry_path_folder_cut(const ToolchainsOwnCtx *args)
+{
+    CliRegistryPathFolderCutCell *const cell =
+        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_toolchains_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = registry_path_folder_cut_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    return done;
+}
+
+// What one call of cli_add_folder works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char now[CLI_PATH_TEXT];
+    char next[CLI_PATH_TEXT];
+} CliAddFolderCell;
+
+// cli_add_folder, working in `cell`
+EMBED_INLINE int cli_add_folder_with(const ToolchainsOwnCtx *args, CliAddFolderCell *cell)
 {
     const char *folder = args->folder;
     VerbaLinea *err_msg = args->err_msg;
@@ -257,24 +303,39 @@ EMBED_INLINE int cli_add_folder(const ToolchainsOwnCtx *args)
         return EMBED_CALL(profile_line_each, ToolchainsOwnCtx, .line = line, .length = length, .remove = 0,
                           .err_msg = err_msg);
     }
-    static char s_now[CLI_PATH_TEXT];
-    static char s_next[CLI_PATH_TEXT];
-    if (!EMBED_CALL(cli_out_capacity_internal.registry_user_value, CliOutCapacityCtx, .name = "Path", .out = s_now,
-                    .capacity = sizeof(s_now)))
+    if (!EMBED_CALL(cli_out_capacity_internal.registry_user_value, CliOutCapacityCtx, .name = "Path", .out = cell->now,
+                    .capacity = sizeof(cell->now)))
     {
-        s_now[0] = '\0';
+        cell->now[0] = '\0';
     }
-    if (EMBED_CALL(cli_toolchains_folder.join, CliToolchainsFolderCfg, .path_read = s_now, .folder_read = folder,
-                   .out_capacity = s_next, .size = sizeof(s_next)))
+    if (EMBED_CALL(cli_toolchains_folder.join, CliToolchainsFolderCfg, .path_read = cell->now, .folder_read = folder,
+                   .out_capacity = cell->next, .size = sizeof(cell->next)))
     {
         if (!EMBED_CALL(cli_err_msg_name_internal.registry_set_user_value, CliErrMsgNameCtx, .name = "Path",
-                        .value = s_next, .err_msg = err_msg))
+                        .value = cell->next, .err_msg = err_msg))
         {
             return 0;
         }
         cli_registry_announce();
     }
     return 1;
+}
+
+// A folder added to the reader's own PATH. Where the reader's shell profiles hold the PATH, the folder goes in a line
+// at the end of each. Else it goes in the reader's Path in the registry, as text whose variables expand, and every open
+// program learns of the change
+EMBED_INLINE int cli_add_folder(const ToolchainsOwnCtx *args)
+{
+    CliAddFolderCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_toolchains_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_add_folder_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    return done;
 }
 
 int cli_toolchains_add_to_path(const CliToolchainsErrMsgFolderCfg *args)

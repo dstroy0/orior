@@ -8,8 +8,8 @@
 #include "../toolchains/toolchains.h"
 #include "remote_internal.h"
 #include "remote_programs.h"
-#include "remote_tree.h"
 #include "remote_symbols.h"
+#include "remote_tree.h"
 #include "remote_views.h"
 
 // the bytes of a hello frame: its head, a token and a number
@@ -191,8 +191,8 @@ static unsigned int host_session_found(const unsigned char *hello)
             free_place = (free_place == CLI_REMOTE_SESSIONS) ? at : free_place;
             continue;
         }
-        if (memor.cmp(&(MemoriaCfg){.src = session->link.token, .other = &hello[REMOTE_HEAD],
-                                    .bytes = CLI_REMOTE_TOKEN}) == 0)
+        if (memor.cmp(&(MemoriaCfg){
+                .src = session->link.token, .other = &hello[REMOTE_HEAD], .bytes = CLI_REMOTE_TOKEN}) == 0)
         {
             return at;
         }
@@ -209,8 +209,8 @@ static unsigned int host_session_found(const unsigned char *hello)
     (void)mmgr_line_finish(&named);
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &session->link, .name = name, .far = 1,
-                    .recv = host_recv, .context = session, .err_msg = &err_msg))
+    if (!EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &session->link, .name = name, .far = 1, .recv = host_recv,
+                    .context = session, .err_msg = &err_msg))
     {
         return CLI_REMOTE_SESSIONS;
     }
@@ -223,15 +223,16 @@ static unsigned int host_session_found(const unsigned char *hello)
 static int host_waiting_read(unsigned int at, unsigned long long now_ms)
 {
     RemoteHostWaiting *const waiting = &s_host.waiting[at];
-    const long long got = platform_stream_read(waiting->stream, &waiting->hello[waiting->got],
-                                               REMOTE_HELLO_BYTES - waiting->got);
+    const long long got =
+        platform_stream_read(waiting->stream, &waiting->hello[waiting->got], REMOTE_HELLO_BYTES - waiting->got);
     // a count of at most the bytes of a hello
     waiting->got += (got > 0LL) ? (unsigned long long)got : 0ULL;
     const int whole = (waiting->got == REMOTE_HELLO_BYTES);
     const int hello = whole && (remote_number_read(waiting->hello, 4u) == (REMOTE_HELLO_BYTES - 4ULL)) &&
                       (waiting->hello[4] == REMOTE_HELLO);
     const unsigned int place = hello ? host_session_found(waiting->hello) : CLI_REMOTE_SESSIONS;
-    if ((got < 0LL) || (whole && (place == CLI_REMOTE_SESSIONS)) || ((now_ms - waiting->since_ms) > CLI_REMOTE_HELLO_MS))
+    if ((got < 0LL) || (whole && (place == CLI_REMOTE_SESSIONS)) ||
+        ((now_ms - waiting->since_ms) > CLI_REMOTE_HELLO_MS))
     {
         platform_stream_closed(waiting->stream);
         waiting->used = 0;
@@ -293,7 +294,8 @@ int cli_remote_host_step(const CliRemoteCfg *args)
     {
         for (unsigned int one = 0u; (one < CLI_REMOTE_PROGRAMS_MAX) && s_host.sessions[at].used && !running; one += 1u)
         {
-            running = s_host.sessions[at].programs.programs[one].used && !s_host.sessions[at].programs.programs[one].ended;
+            running =
+                s_host.sessions[at].programs.programs[one].used && !s_host.sessions[at].programs.programs[one].ended;
         }
     }
     (void)platform_streams_waited(waits, host_waits(waits), running ? 2ULL : args->wait_ms);
@@ -437,7 +439,15 @@ static int serve_host_started(const char *tree, VerbaLinea *err_msg)
     return platform_program_started(&start, &host);
 }
 
-int cli_remote_serve(const CliRemoteCfg *args)
+// What one call of cli_remote_serve works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned char up[REMOTE_SERVE_PIECE];
+    unsigned char down[REMOTE_SERVE_PIECE];
+} CliRemoteServeCell;
+
+// cli_remote_serve, working in `cell`
+static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *cell)
 {
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = args->tree,
@@ -463,8 +473,6 @@ int cli_remote_serve(const CliRemoteCfg *args)
         return 0;
     }
     // the bytes on the way each way: from the input to the host, and from the host to the output
-    static unsigned char s_up[REMOTE_SERVE_PIECE];
-    static unsigned char s_down[REMOTE_SERVE_PIECE];
     unsigned long long up_at = 0ULL;
     unsigned long long up_size = 0ULL;
     unsigned long long down_at = 0ULL;
@@ -479,7 +487,7 @@ int cli_remote_serve(const CliRemoteCfg *args)
         (void)platform_streams_waited(waits, 2u, 1000ULL);
         if (up_size == up_at)
         {
-            const long long got = platform_stream_read(input, s_up, sizeof(s_up));
+            const long long got = platform_stream_read(input, cell->up, sizeof(cell->up));
             ended = (got < 0LL);
             // a count of at most the bytes of the piece
             up_size = (got > 0LL) ? (unsigned long long)got : 0ULL;
@@ -487,24 +495,38 @@ int cli_remote_serve(const CliRemoteCfg *args)
         }
         if (!ended && (up_at < up_size))
         {
-            const long long put = platform_stream_written(host, &s_up[up_at], up_size - up_at);
+            const long long put = platform_stream_written(host, &cell->up[up_at], up_size - up_at);
             ended = (put < 0LL);
             up_at += (put > 0LL) ? (unsigned long long)put : 0ULL;
         }
         if (!ended && (down_size == down_at))
         {
-            const long long got = platform_stream_read(host, s_down, sizeof(s_down));
+            const long long got = platform_stream_read(host, cell->down, sizeof(cell->down));
             ended = (got < 0LL);
             down_size = (got > 0LL) ? (unsigned long long)got : 0ULL;
             down_at = 0ULL;
         }
         if (!ended && (down_at < down_size))
         {
-            const long long put = platform_stream_written(output, &s_down[down_at], down_size - down_at);
+            const long long put = platform_stream_written(output, &cell->down[down_at], down_size - down_at);
             ended = (put < 0LL);
             down_at += (put > 0LL) ? (unsigned long long)put : 0ULL;
         }
     }
     platform_stream_closed(host);
     return 1;
+}
+
+int cli_remote_serve(const CliRemoteCfg *args)
+{
+    CliRemoteServeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_remote_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_remote_serve_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    return done;
 }

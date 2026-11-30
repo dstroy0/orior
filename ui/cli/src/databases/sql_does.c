@@ -19,12 +19,14 @@ typedef struct
     long long depth;
 } CliSqlWord;
 
-// the words of a statement, in a cell of its tokens' count, and its tokens, a reading's list. The lock guards each
-// while the call reads one
-static CliSqlWord *s_words;
-static const CliSqlToken *s_tokens;
-// the tokens that the call reads the words off, given back after the words
-static CliSqlTokens s_words_tokens;
+// The words of one statement, in a cell of its tokens' count, and its tokens, a record of the call that reads it.
+// Then the tokens that the call reads the words off, given back after the words
+typedef struct
+{
+    CliSqlWord *words;
+    const CliSqlToken *tokens;
+    CliSqlTokens words_tokens;
+} CliSqlRead;
 
 typedef struct
 {
@@ -45,6 +47,7 @@ typedef struct
     char *out_capacity;
     unsigned long long capacity;
     CliShaped *shaped;
+    CliSqlRead *read;
 } SqlDoesCtx;
 // whether `length` bytes of `text` are `word` in either case
 EMBED_INLINE int cli_is(const SqlDoesCtx *args)
@@ -57,7 +60,8 @@ EMBED_INLINE int cli_in(const SqlDoesCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (EMBED_CALL(cli_is, SqlDoesCtx, .text = args->text, .length = args->length, .word_text = args->words[at]))
+        if (EMBED_CALL(cli_is, SqlDoesCtx, .read = args->read, .text = args->text, .length = args->length,
+                       .word_text = args->words[at]))
         {
             return 1;
         }
@@ -79,10 +83,11 @@ EMBED_INLINE unsigned int cli_words_get(const SqlDoesCtx *args)
     {
         return 0u;
     }
-    s_words = (tokens.count != 0u) ? g_platform_guard->temporary_buf_alloc(
-                                         (unsigned long long)tokens.count * sizeof(CliSqlWord), g_cli_db_owner)
-                                   : NULL;
-    for (unsigned int at = 0u; (s_words != NULL) && (at < tokens.count); at += 1u)
+    args->read->words = (tokens.count != 0u)
+                            ? g_platform_guard->temporary_buf_alloc(
+                                  (unsigned long long)tokens.count * sizeof(CliSqlWord), g_cli_db_owner)
+                            : NULL;
+    for (unsigned int at = 0u; (args->read->words != NULL) && (at < tokens.count); at += 1u)
     {
         const CliSqlToken token = tokens.at[at];
         const unsigned long long size = token.end - token.start;
@@ -104,27 +109,29 @@ EMBED_INLINE unsigned int cli_words_get(const SqlDoesCtx *args)
         else if (token.type == CLI_SQL_WORD)
         {
             const CliSqlWord word_text = {token.start, token.end, depth};
-            s_words[count] = word_text;
+            args->read->words[count] = word_text;
             count += 1u;
         }
     }
     // the tokens' cell stands under the words' until the call gives the words back: the tier takes no hole
-    s_words_tokens = tokens;
+    args->read->words_tokens = tokens;
     return count;
 }
 
 // the words' cell given back, then the tokens' under it
-EMBED_INLINE void cli_words_release(void)
+EMBED_INLINE void cli_words_release(CliSqlRead *read)
 {
-    g_platform_guard->persistent_buf_release(s_words, g_cli_db_owner);
-    s_words = NULL;
-    EMBED_CALL(cli_sql_text_length_dialect.tokens_free, CliSqlTextLengthDialectCfg, .tokens = &s_words_tokens);
+    g_platform_guard->persistent_buf_release(read->words, g_cli_db_owner);
+    read->words = NULL;
+    EMBED_CALL(cli_sql_text_length_dialect.tokens_free, CliSqlTextLengthDialectCfg, .tokens = &read->words_tokens);
 }
 
 EMBED_INLINE int cli_word_is(const SqlDoesCtx *args)
 {
-    return EMBED_CALL(cli_is, SqlDoesCtx, .text = args->statement + s_words[args->index].start,
-                      .length = s_words[args->index].end - s_words[args->index].start, .word_text = args->word_text);
+    return EMBED_CALL(cli_is, SqlDoesCtx, .read = args->read,
+                      .text = args->statement + args->read->words[args->index].start,
+                      .length = args->read->words[args->index].end - args->read->words[args->index].start,
+                      .word_text = args->word_text);
 }
 
 static const char *const s_writers[6] = {"insert", "update", "delete", "merge", "replace", "upsert"};
@@ -134,8 +141,9 @@ EMBED_INLINE int cli_writes(const SqlDoesCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (EMBED_CALL(cli_in, SqlDoesCtx, .text = args->statement + s_words[at].start,
-                       .length = s_words[at].end - s_words[at].start, .words = s_writers, .count = 6u))
+        if (EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = args->statement + args->read->words[at].start,
+                       .length = args->read->words[at].end - args->read->words[at].start, .words = s_writers,
+                       .count = 6u))
         {
             return 1;
         }
@@ -154,45 +162,48 @@ EMBED_INLINE unsigned int cli_does_lock(const SqlDoesCtx *args)
     static const char *const s_transactions[9] = {"begin",   "start", "commit", "rollback", "savepoint",
                                                   "release", "end",   "abort",  "xa"};
     const unsigned int count = cli_words_get(args);
-    const char *const first = (count != 0u) ? (args->statement + s_words[0].start) : "";
-    const unsigned long long size = (count != 0u) ? (s_words[0].end - s_words[0].start) : 0ULL;
-    if (EMBED_CALL(cli_is, SqlDoesCtx, .text = first, .length = size, .word_text = "select"))
+    const char *const first = (count != 0u) ? (args->statement + args->read->words[0].start) : "";
+    const unsigned long long size = (count != 0u) ? (args->read->words[0].end - args->read->words[0].start) : 0ULL;
+    if (EMBED_CALL(cli_is, SqlDoesCtx, .read = args->read, .text = first, .length = size, .word_text = "select"))
     {
         // SELECT ... INTO a new table makes it, in PostgreSQL; in MySQL it writes a file or a variable
         int into = 0;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            into = into || (EMBED_CALL(cli_word_is, SqlDoesCtx, .statement = args->statement, .index = at,
-                                       .word_text = "into") &&
-                            (s_words[at].depth == 0LL));
+            into = into || (EMBED_CALL(cli_word_is, SqlDoesCtx, .read = args->read, .statement = args->statement,
+                                       .index = at, .word_text = "into") &&
+                            (args->read->words[at].depth == 0LL));
         }
         return (into && (args->dialect == CLI_SQL_POSTGRES)) ? CLI_DOES_SHAPES : CLI_DOES_READS;
     }
-    if (EMBED_CALL(cli_is, SqlDoesCtx, .text = first, .length = size, .word_text = "with"))
+    if (EMBED_CALL(cli_is, SqlDoesCtx, .read = args->read, .text = first, .length = size, .word_text = "with"))
     {
-        return EMBED_CALL(cli_writes, SqlDoesCtx, .statement = args->statement, .count = count) ? CLI_DOES_WRITES
-                                                                                                : CLI_DOES_READS;
+        return EMBED_CALL(cli_writes, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count)
+                   ? CLI_DOES_WRITES
+                   : CLI_DOES_READS;
     }
-    if (EMBED_CALL(cli_in, SqlDoesCtx, .text = first, .length = size, .words = s_reads, .count = 6u))
+    if (EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = first, .length = size, .words = s_reads,
+                   .count = 6u))
     {
         return CLI_DOES_READS;
     }
-    if (EMBED_CALL(cli_is, SqlDoesCtx, .text = first, .length = size, .word_text = "explain"))
+    if (EMBED_CALL(cli_is, SqlDoesCtx, .read = args->read, .text = first, .length = size, .word_text = "explain"))
     {
         int analyze = 0;
         for (unsigned int at = 0u; (at < count) && (at < 4u); at += 1u)
         {
-            analyze =
-                analyze ||
-                EMBED_CALL(cli_word_is, SqlDoesCtx, .statement = args->statement, .index = at,
-                           .word_text = "analyze") ||
-                EMBED_CALL(cli_word_is, SqlDoesCtx, .statement = args->statement, .index = at, .word_text = "analyse");
+            analyze = analyze ||
+                      EMBED_CALL(cli_word_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .index = at,
+                                 .word_text = "analyze") ||
+                      EMBED_CALL(cli_word_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .index = at,
+                                 .word_text = "analyse");
         }
-        return (analyze && EMBED_CALL(cli_writes, SqlDoesCtx, .statement = args->statement, .count = count))
+        return (analyze &&
+                EMBED_CALL(cli_writes, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count))
                    ? CLI_DOES_WRITES
                    : CLI_DOES_READS;
     }
-    if (EMBED_CALL(cli_is, SqlDoesCtx, .text = first, .length = size, .word_text = "pragma"))
+    if (EMBED_CALL(cli_is, SqlDoesCtx, .read = args->read, .text = first, .length = size, .word_text = "pragma"))
     {
         for (unsigned long long at = 0ULL; at < args->length; at += 1ULL)
         {
@@ -203,24 +214,29 @@ EMBED_INLINE unsigned int cli_does_lock(const SqlDoesCtx *args)
         }
         return CLI_DOES_READS;
     }
-    if (EMBED_CALL(cli_in, SqlDoesCtx, .text = first, .length = size, .words = s_changes, .count = 12u))
+    if (EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = first, .length = size, .words = s_changes,
+                   .count = 12u))
     {
         return CLI_DOES_WRITES;
     }
-    if (EMBED_CALL(cli_in, SqlDoesCtx, .text = first, .length = size, .words = s_shapes, .count = 15u))
+    if (EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = first, .length = size, .words = s_shapes,
+                   .count = 15u))
     {
         return CLI_DOES_SHAPES;
     }
-    return EMBED_CALL(cli_in, SqlDoesCtx, .text = first, .length = size, .words = s_transactions, .count = 9u)
+    return EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = first, .length = size, .words = s_transactions,
+                      .count = 9u)
                ? CLI_DOES_TRANSACTION
                : CLI_DOES_OTHER;
 }
 
 unsigned int cli_sql_does(const CliSqlLengthCfg *args)
 {
-    const unsigned int does = EMBED_CALL(cli_does_lock, SqlDoesCtx, .statement = args->statement,
+    CliSqlRead record = {NULL, NULL, {0}};
+    CliSqlRead *const read = &record;
+    const unsigned int does = EMBED_CALL(cli_does_lock, SqlDoesCtx, .read = read, .statement = args->statement,
                                          .length = args->length, .dialect = args->dialect);
-    cli_words_release();
+    cli_words_release(read);
     return does;
 }
 
@@ -236,9 +252,9 @@ EMBED_INLINE unsigned int cli_level(const SqlDoesCtx *args)
     unsigned int level = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (s_words[at].depth == 0LL)
+        if (args->read->words[at].depth == 0LL)
         {
-            s_words[level] = s_words[at];
+            args->read->words[level] = args->read->words[at];
             level += 1u;
         }
     }
@@ -250,7 +266,7 @@ EMBED_INLINE unsigned int cli_find(const SqlDoesCtx *args)
 {
     for (unsigned int at = 0u; at < args->level; at += 1u)
     {
-        if (EMBED_CALL(cli_word_is, SqlDoesCtx, .statement = args->statement, .index = at,
+        if (EMBED_CALL(cli_word_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .index = at,
                        .word_text = args->word_text))
         {
             return at;
@@ -265,11 +281,12 @@ EMBED_INLINE unsigned long long cli_ends(const SqlDoesCtx *args)
     unsigned long long end = args->length;
     for (unsigned int at = 0u; at < args->level; at += 1u)
     {
-        if ((s_words[at].start > args->from) &&
-            EMBED_CALL(cli_in, SqlDoesCtx, .text = args->statement + s_words[at].start,
-                       .length = s_words[at].end - s_words[at].start, .words = args->stops, .count = args->count))
+        if ((args->read->words[at].start > args->from) &&
+            EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = args->statement + args->read->words[at].start,
+                       .length = args->read->words[at].end - args->read->words[at].start, .words = args->stops,
+                       .count = args->count))
         {
-            end = (s_words[at].start < end) ? s_words[at].start : end;
+            end = (args->read->words[at].start < end) ? args->read->words[at].start : end;
         }
     }
     return end;
@@ -299,8 +316,8 @@ EMBED_INLINE void cli_counts_added(const SqlDoesCtx *args)
             continue;
         }
         mmgr_line_put(args->out, (piece != 0ULL) ? " + (SELECT count(*) FROM " : "(SELECT count(*) FROM ");
-        EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .out = args->out, .statement = args->statement, .from = piece,
-                   .to = at);
+        EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .read = args->read, .out = args->out, .statement = args->statement,
+                   .from = piece, .to = at);
         mmgr_line_ch(args->out, ')');
         piece = at + 1ULL;
     }
@@ -314,64 +331,67 @@ EMBED_INLINE int cli_unbounded_lock(const SqlDoesCtx *args)
     static const char *const s_delete_stops[4] = {"using", "returning", "order", "limit"};
     static const char *const s_using_stops[1] = {"returning"};
     static const char *const s_truncate_stops[4] = {"restart", "continue", "cascade", "restrict"};
-    const unsigned int level = EMBED_CALL(cli_level, SqlDoesCtx, .count = cli_words_get(args));
+    const unsigned int level = EMBED_CALL(cli_level, SqlDoesCtx, .read = args->read, .count = cli_words_get(args));
     if (level == 0u)
     {
         return 0;
     }
-    const int bounded = EMBED_CALL(cli_find, SqlDoesCtx, .statement = args->statement, .level = level,
-                                   .word_text = "where") != CLI_SQL_NO_WORD;
+    const int bounded = EMBED_CALL(cli_find, SqlDoesCtx, .read = args->read, .statement = args->statement,
+                                   .level = level, .word_text = "where") != CLI_SQL_NO_WORD;
     VerbaLinea source = {args->out_capacity, args->capacity, 0ULL};
-    if (EMBED_CALL(cli_word_is, SqlDoesCtx, .statement = args->statement, .index = 0u, .word_text = "update") &&
+    if (EMBED_CALL(cli_word_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .index = 0u,
+                   .word_text = "update") &&
         !bounded)
     {
-        const unsigned int set =
-            EMBED_CALL(cli_find, SqlDoesCtx, .statement = args->statement, .level = level, .word_text = "set");
+        const unsigned int set = EMBED_CALL(cli_find, SqlDoesCtx, .read = args->read, .statement = args->statement,
+                                            .level = level, .word_text = "set");
         if (set == CLI_SQL_NO_WORD)
         {
             return 0;
         }
-        EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .out = &source, .statement = args->statement, .from = s_words[0].end,
-                   .to = s_words[set].start);
+        EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .read = args->read, .out = &source, .statement = args->statement,
+                   .from = args->read->words[0].end, .to = args->read->words[set].start);
     }
-    else if (EMBED_CALL(cli_word_is, SqlDoesCtx, .statement = args->statement, .index = 0u, .word_text = "delete") &&
+    else if (EMBED_CALL(cli_word_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .index = 0u,
+                        .word_text = "delete") &&
              !bounded)
     {
-        const unsigned int from =
-            EMBED_CALL(cli_find, SqlDoesCtx, .statement = args->statement, .level = level, .word_text = "from");
+        const unsigned int from = EMBED_CALL(cli_find, SqlDoesCtx, .read = args->read, .statement = args->statement,
+                                             .level = level, .word_text = "from");
         if (from == CLI_SQL_NO_WORD)
         {
             return 0;
         }
         const unsigned long long end =
-            EMBED_CALL(cli_ends, SqlDoesCtx, .statement = args->statement, .length = args->length, .level = level,
-                       .from = s_words[from].end, .stops = s_delete_stops, .count = 4u);
-        EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .out = &source, .statement = args->statement,
-                   .from = s_words[from].end, .to = end);
-        const unsigned int using =
-            EMBED_CALL(cli_find, SqlDoesCtx, .statement = args->statement, .level = level, .word_text = "using");
+            EMBED_CALL(cli_ends, SqlDoesCtx, .read = args->read, .statement = args->statement, .length = args->length,
+                       .level = level, .from = args->read->words[from].end, .stops = s_delete_stops, .count = 4u);
+        EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .read = args->read, .out = &source, .statement = args->statement,
+                   .from = args->read->words[from].end, .to = end);
+        const unsigned int using = EMBED_CALL(cli_find, SqlDoesCtx, .read = args->read, .statement = args->statement,
+                                              .level = level, .word_text = "using");
         if (using != CLI_SQL_NO_WORD)
         {
             mmgr_line_put(&source, ", ");
-            EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .out = &source, .statement = args->statement,
-                       .from = s_words[using].end,
-                       .to =
-                           EMBED_CALL(cli_ends, SqlDoesCtx, .statement = args->statement, .length = args->length,
-                                      .level = level, .from = s_words[using].end, .stops = s_using_stops, .count = 1u));
+            EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .read = args->read, .out = &source, .statement = args->statement,
+                       .from = args->read->words[using].end,
+                       .to = EMBED_CALL(cli_ends, SqlDoesCtx, .read = args->read, .statement = args->statement,
+                                        .length = args->length, .level = level, .from = args->read->words[using].end,
+                                        .stops = s_using_stops, .count = 1u));
         }
     }
-    else if (EMBED_CALL(cli_word_is, SqlDoesCtx, .statement = args->statement, .index = 0u, .word_text = "truncate"))
+    else if (EMBED_CALL(cli_word_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .index = 0u,
+                        .word_text = "truncate"))
     {
         const unsigned long long start =
-            ((level > 1u) &&
-             EMBED_CALL(cli_word_is, SqlDoesCtx, .statement = args->statement, .index = 1u, .word_text = "table"))
-                ? s_words[1].end
-                : s_words[0].end;
+            ((level > 1u) && EMBED_CALL(cli_word_is, SqlDoesCtx, .read = args->read, .statement = args->statement,
+                                        .index = 1u, .word_text = "table"))
+                ? args->read->words[1].end
+                : args->read->words[0].end;
         const unsigned long long end =
-            EMBED_CALL(cli_ends, SqlDoesCtx, .statement = args->statement, .length = args->length, .level = level,
-                       .from = start, .stops = s_truncate_stops, .count = 4u);
-        EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .out = &source, .statement = args->statement, .from = start,
-                   .to = end);
+            EMBED_CALL(cli_ends, SqlDoesCtx, .read = args->read, .statement = args->statement, .length = args->length,
+                       .level = level, .from = start, .stops = s_truncate_stops, .count = 4u);
+        EMBED_CALL(cli_trimmed_append, SqlDoesCtx, .read = args->read, .out = &source, .statement = args->statement,
+                   .from = start, .to = end);
         const unsigned long long names = mmgr_line_ok(&source) ? source.at : 0ULL;
         int list_entries = 0;
         for (unsigned long long at = 0ULL; at < names; at += 1ULL)
@@ -381,8 +401,8 @@ EMBED_INLINE int cli_unbounded_lock(const SqlDoesCtx *args)
         if (list_entries)
         {
             // the call counts each table that a TRUNCATE names alone, and adds the counts
-            EMBED_CALL(cli_counts_added, SqlDoesCtx, .out = args->out, .statement = args->out_capacity,
-                       .length = names);
+            EMBED_CALL(cli_counts_added, SqlDoesCtx, .read = args->read, .out = args->out,
+                       .statement = args->out_capacity, .length = names);
             return 1;
         }
     }
@@ -402,6 +422,8 @@ EMBED_INLINE int cli_unbounded_lock(const SqlDoesCtx *args)
 
 int cli_sql_unbounded(const CliSqlLengthDialectCfg *args)
 {
+    CliSqlRead record = {NULL, NULL, {0}};
+    CliSqlRead *const read = &record;
     // the tables' text is at max the statement's, a separator and its 0 after
     const unsigned long long capacity = args->length + 3ULL;
     char *const source = g_platform_guard->temporary_buf_alloc(capacity, g_cli_db_owner);
@@ -410,9 +432,9 @@ int cli_sql_unbounded(const CliSqlLengthDialectCfg *args)
         return 0;
     }
     const int found =
-        EMBED_CALL(cli_unbounded_lock, SqlDoesCtx, .statement = args->statement, .length = args->length,
+        EMBED_CALL(cli_unbounded_lock, SqlDoesCtx, .read = read, .statement = args->statement, .length = args->length,
                    .dialect = args->dialect, .out = args->out, .out_capacity = source, .capacity = capacity);
-    cli_words_release();
+    cli_words_release(read);
     g_platform_guard->persistent_buf_release(source, g_cli_db_owner);
     return found;
 }
@@ -421,8 +443,9 @@ int cli_sql_unbounded(const CliSqlLengthDialectCfg *args)
 EMBED_INLINE int cli_lower_is(const SqlDoesCtx *args)
 {
     return (args->index < args->count)
-               ? EMBED_CALL(cli_is, SqlDoesCtx, .text = args->statement + s_tokens[args->index].start,
-                            .length = s_tokens[args->index].end - s_tokens[args->index].start,
+               ? EMBED_CALL(cli_is, SqlDoesCtx, .read = args->read,
+                            .text = args->statement + args->read->tokens[args->index].start,
+                            .length = args->read->tokens[args->index].end - args->read->tokens[args->index].start,
                             .word_text = args->word_text)
                : (args->word_text[0] == '\0');
 }
@@ -435,7 +458,7 @@ EMBED_INLINE void cli_dot(const SqlDoesCtx *args)
     VerbaLinea line = {args->out_capacity, args->capacity, 0ULL};
     while (*at < args->count)
     {
-        const CliSqlToken *const token = &s_tokens[*at];
+        const CliSqlToken *const token = &args->read->tokens[*at];
         const char *const word_text = args->statement + token->start;
         const unsigned long long size = token->end - token->start;
         const int dot = (size == 1u) && (word_text[0] == '.');
@@ -456,8 +479,8 @@ EMBED_INLINE void cli_dot(const SqlDoesCtx *args)
 EMBED_INLINE void cli_lower_into(const SqlDoesCtx *args)
 {
     VerbaLinea line = {args->out_capacity, CLI_NAME_MAX_LEN, 0ULL};
-    for (unsigned long long at = (args->index < args->count) ? s_tokens[args->index].start : 0ULL;
-         (args->index < args->count) && (at < s_tokens[args->index].end); at += 1ULL)
+    for (unsigned long long at = (args->index < args->count) ? args->read->tokens[args->index].start : 0ULL;
+         (args->index < args->count) && (at < args->read->tokens[args->index].end); at += 1ULL)
     {
         const char character = args->statement[at];
         // Explicit cast reads the byte as its code point
@@ -474,9 +497,9 @@ EMBED_INLINE int cli_shaped_lock(const SqlDoesCtx *args)
                                             "definer", "algorithm", "sql",     "security"};
     static const char *const s_guards[4] = {"if", "not", "exists", "concurrently"};
     const unsigned int count = args->count;
-    EMBED_CALL(cli_lower_into, SqlDoesCtx, .statement = args->statement, .count = count, .index = 0u,
-               .out_capacity = args->shaped->verb);
-    if (!EMBED_CALL(cli_in, SqlDoesCtx, .text = args->shaped->verb,
+    EMBED_CALL(cli_lower_into, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count,
+               .index = 0u, .out_capacity = args->shaped->verb);
+    if (!EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = args->shaped->verb,
                     .length = cellul.len(&(CatenaFinitaCfg){.src = args->shaped->verb, .cap = CLI_POOL_BYTES}),
                     .words = s_verbs, .count = 6u))
     {
@@ -484,20 +507,22 @@ EMBED_INLINE int cli_shaped_lock(const SqlDoesCtx *args)
     }
     unsigned int at = 1u;
     if ((cellul.eq(&(CatenaFinitaCfg){.src = args->shaped->verb, .other = "create", .cap = CLI_POOL_BYTES})) &&
-        EMBED_CALL(cli_lower_is, SqlDoesCtx, .statement = args->statement, .count = count, .index = 1u,
-                   .word_text = "or") &&
-        EMBED_CALL(cli_lower_is, SqlDoesCtx, .statement = args->statement, .count = count, .index = 2u,
-                   .word_text = "replace"))
+        EMBED_CALL(cli_lower_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count,
+                   .index = 1u, .word_text = "or") &&
+        EMBED_CALL(cli_lower_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count,
+                   .index = 2u, .word_text = "replace"))
     {
         at = 3u;
     }
-    while ((at < count) && EMBED_CALL(cli_in, SqlDoesCtx, .text = args->statement + s_tokens[at].start,
-                                      .length = s_tokens[at].end - s_tokens[at].start, .words = s_skips, .count = 14u))
+    while ((at < count) &&
+           EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = args->statement + args->read->tokens[at].start,
+                      .length = args->read->tokens[at].end - args->read->tokens[at].start, .words = s_skips,
+                      .count = 14u))
     {
         at += 1u;
     }
-    EMBED_CALL(cli_lower_into, SqlDoesCtx, .statement = args->statement, .count = count, .index = at,
-               .out_capacity = args->shaped->type);
+    EMBED_CALL(cli_lower_into, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count,
+               .index = at, .out_capacity = args->shaped->type);
     if ((cellul.eq(&(CatenaFinitaCfg){.src = args->shaped->verb, .other = "truncate", .cap = CLI_POOL_BYTES})) &&
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->shaped->type, .other = "table", .cap = CLI_POOL_BYTES})))
     {
@@ -513,12 +538,14 @@ EMBED_INLINE int cli_shaped_lock(const SqlDoesCtx *args)
     {
         return 0;
     }
-    while ((at < count) && EMBED_CALL(cli_in, SqlDoesCtx, .text = args->statement + s_tokens[at].start,
-                                      .length = s_tokens[at].end - s_tokens[at].start, .words = s_guards, .count = 4u))
+    while ((at < count) &&
+           EMBED_CALL(cli_in, SqlDoesCtx, .read = args->read, .text = args->statement + args->read->tokens[at].start,
+                      .length = args->read->tokens[at].end - args->read->tokens[at].start, .words = s_guards,
+                      .count = 4u))
     {
         at += 1u;
     }
-    EMBED_CALL(cli_dot, SqlDoesCtx, .statement = args->statement, .count = count, .at = &at,
+    EMBED_CALL(cli_dot, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count, .at = &at,
                .out_capacity = args->shaped->name, .capacity = sizeof(args->shaped->name));
     if (args->shaped->name[0] == '\0')
     {
@@ -530,20 +557,21 @@ EMBED_INLINE int cli_shaped_lock(const SqlDoesCtx *args)
         (cellul.eq(&(CatenaFinitaCfg){.src = args->shaped->type, .other = "trigger", .cap = CLI_POOL_BYTES})))
     {
         unsigned int found = 0u;
-        while ((found < count) && !EMBED_CALL(cli_lower_is, SqlDoesCtx, .statement = args->statement, .count = count,
-                                              .index = found, .word_text = "on"))
+        while ((found < count) &&
+               !EMBED_CALL(cli_lower_is, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count,
+                           .index = found, .word_text = "on"))
         {
             found += 1u;
         }
         if (found < count)
         {
             unsigned int table = found + 1u;
-            table += EMBED_CALL(cli_lower_is, SqlDoesCtx, .statement = args->statement, .count = count, .index = table,
-                                .word_text = "only")
+            table += EMBED_CALL(cli_lower_is, SqlDoesCtx, .read = args->read, .statement = args->statement,
+                                .count = count, .index = table, .word_text = "only")
                          ? 1u
                          : 0u;
-            EMBED_CALL(cli_dot, SqlDoesCtx, .statement = args->statement, .count = count, .at = &table,
-                       .out_capacity = args->shaped->on, .capacity = sizeof(args->shaped->on));
+            EMBED_CALL(cli_dot, SqlDoesCtx, .read = args->read, .statement = args->statement, .count = count,
+                       .at = &table, .out_capacity = args->shaped->on, .capacity = sizeof(args->shaped->on));
             args->shaped->has_on = args->shaped->on[0] != '\0';
         }
     }
@@ -552,16 +580,19 @@ EMBED_INLINE int cli_shaped_lock(const SqlDoesCtx *args)
 
 int cli_sql_shape(const CliSqlLengthCfg *args)
 {
+    CliSqlRead record = {NULL, NULL, {0}};
+    CliSqlRead *const read = &record;
     CliSqlTokens tokens;
     if (!EMBED_CALL(cli_sql_text_length_dialect.tokens, CliSqlTextLengthDialectCfg, .text = args->statement,
                     .length = args->length, .dialect = args->dialect, .tokens = &tokens))
     {
         return 0;
     }
-    s_tokens = tokens.at;
-    const int found = EMBED_CALL(cli_shaped_lock, SqlDoesCtx, .statement = args->statement, .length = args->length,
-                                 .dialect = args->dialect, .shaped = args->shaped, .count = tokens.count);
-    s_tokens = NULL;
+    read->tokens = tokens.at;
+    const int found =
+        EMBED_CALL(cli_shaped_lock, SqlDoesCtx, .read = read, .statement = args->statement, .length = args->length,
+                   .dialect = args->dialect, .shaped = args->shaped, .count = tokens.count);
+    read->tokens = NULL;
     EMBED_CALL(cli_sql_text_length_dialect.tokens_free, CliSqlTextLengthDialectCfg, .tokens = &tokens);
     return found;
 }

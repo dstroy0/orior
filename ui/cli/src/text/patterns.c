@@ -4,12 +4,19 @@
 // pathspecs, and stored for each part of the window
 #include "patterns.h"
 #include "../../../../includes/regexp/regexp.h"
+#include "../command_line/job_ring.h"
 #include "text.h"
 
-// the patterns of each part, 1 in `s_created` where the call set them, and the lock that the call takes while it reads
-// or sets one
+// the patterns of each part, 1 in `s_created` where the call set them, each read and set in a job of the patterns ring
 static CliPatterns s_set[CLI_PARTS];
 static int s_created[CLI_PARTS];
+static CliJobRing s_patterns_jobs = CLI_JOB_RING_INIT(s_patterns_jobs);
+
+// `run` with `context` run as one job of the patterns ring
+static void patterns_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_patterns_jobs, run, context);
+}
 
 typedef struct
 {
@@ -443,24 +450,51 @@ EMBED_INLINE int cli_same_list(const PatternsCtx *args)
     return 1;
 }
 
-int cli_patterns_set(const CliPatternsLinesCountCfg *args)
+static int cli_patterns_set_run(const CliPatternsLinesCountCfg *args)
 {
-    static CliPatterns s_read;
+    // the patterns read, in a cell of the temporary tier of the set. A set that the cells cannot meet changes nothing
+    CliPatterns *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_cli_text_owner);
+    if (read == NULL)
+    {
+        return 0;
+    }
     EMBED_CALL(cli_patterns_lines.read, CliPatternsLinesCfg, .lines = args->lines, .count = args->count,
-               .patterns_out = &s_read);
+               .patterns_out = read);
     CliPatterns *const set_at = &s_set[args->part];
-    const int same = s_created[args->part] && (set_at->hides == s_read.hides) &&
-                     (set_at->includes == s_read.includes) &&
-                     EMBED_CALL(cli_same_list, PatternsCtx, .one = set_at, .list = set_at->hide, .other = &s_read,
-                                .other_list = s_read.hide, .count = s_read.hides) &&
-                     EMBED_CALL(cli_same_list, PatternsCtx, .one = set_at, .list = set_at->include, .other = &s_read,
-                                .other_list = s_read.include, .count = s_read.includes);
-    memor.cpy(&(MemoriaCfg){.dst = set_at, .src = &s_read, .bytes = sizeof(s_read)});
+    const int same = s_created[args->part] && (set_at->hides == read->hides) && (set_at->includes == read->includes) &&
+                     EMBED_CALL(cli_same_list, PatternsCtx, .one = set_at, .list = set_at->hide, .other = read,
+                                .other_list = read->hide, .count = read->hides) &&
+                     EMBED_CALL(cli_same_list, PatternsCtx, .one = set_at, .list = set_at->include, .other = read,
+                                .other_list = read->include, .count = read->includes);
+    memor.cpy(&(MemoriaCfg){.dst = set_at, .src = read, .bytes = sizeof(*read)});
     s_created[args->part] = 1;
+    g_platform_guard->persistent_buf_release(read, g_cli_text_owner);
     return !same;
 }
 
-void cli_patterns_get(const CliPatternsPartCfg *args)
+// One call of cli_patterns_set as a job of the patterns: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPatternsLinesCountCfg *args;
+    int result;
+} CliPatternsJobPatternsSet;
+
+// the job of cli_patterns_set, run by the thread that holds the claim of the patterns
+static void cli_patterns_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPatternsJobPatternsSet *const call = (CliPatternsJobPatternsSet *)context;
+    call->result = cli_patterns_set_run(call->args);
+}
+
+int cli_patterns_set(const CliPatternsLinesCountCfg *args)
+{
+    CliPatternsJobPatternsSet call = {args, 0};
+    patterns_run(cli_patterns_set_job, &call);
+    return call.result;
+}
+
+static void cli_patterns_get_run(const CliPatternsPartCfg *args)
 {
     if (s_created[args->part])
     {
@@ -473,4 +507,24 @@ void cli_patterns_get(const CliPatternsPartCfg *args)
         args->patterns_out->includes = 0u;
         args->patterns_out->used = 0u;
     }
+}
+
+// One call of cli_patterns_get as a job of the patterns: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPatternsPartCfg *args;
+} CliPatternsJobPatternsGet;
+
+// the job of cli_patterns_get, run by the thread that holds the claim of the patterns
+static void cli_patterns_get_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPatternsJobPatternsGet *const call = (CliPatternsJobPatternsGet *)context;
+    cli_patterns_get_run(call->args);
+}
+
+void cli_patterns_get(const CliPatternsPartCfg *args)
+{
+    CliPatternsJobPatternsGet call = {args};
+    patterns_run(cli_patterns_get_job, &call);
 }

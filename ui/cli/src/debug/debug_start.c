@@ -50,7 +50,7 @@ EMBED_INLINE int start_field(const DebugStartCtx *args)
 }
 
 // the language of the session `parent`, into `language`. 1, or 0 where the list does not hold it
-EMBED_INLINE int start_parent_language(const DebugStartCtx *args)
+EMBED_INLINE int start_parent_language_run(const DebugStartCtx *args)
 {
     int found = 0;
     for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
@@ -66,6 +66,28 @@ EMBED_INLINE int start_parent_language(const DebugStartCtx *args)
         }
     }
     return found;
+}
+
+// One call of start_parent_language as a job of the sessions: its arguments, and its result as the job ends
+typedef struct
+{
+    const DebugStartCtx *args;
+    int result;
+} CliSessionsJobStartParentLanguage;
+
+// the job of start_parent_language, run by the thread that holds the claim of the sessions
+static void start_parent_language_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSessionsJobStartParentLanguage *const call = (CliSessionsJobStartParentLanguage *)context;
+    call->result = start_parent_language_run(call->args);
+}
+
+EMBED_INLINE int start_parent_language(const DebugStartCtx *args)
+{
+    CliSessionsJobStartParentLanguage call = {args, 0};
+    cli_debug_run(start_parent_language_job, &call);
+    return call.result;
 }
 
 // the language and the adapter, read into `plan`. For a C file of a CMake or Meson build that impero configured, also

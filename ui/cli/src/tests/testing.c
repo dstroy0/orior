@@ -165,8 +165,8 @@ int cli_test_rules_in(const CliTestingRulesCfg *args)
 {
     cli_testing_rules.test_rules_own(args);
     static char s_key[256];
-    static char s_value[8192];
-    VerbaLinea value = {s_value, sizeof(s_value), 0ULL};
+    char value_text[8192];
+    VerbaLinea value = {value_text, sizeof(value_text), 0ULL};
     unsigned long long key_size = 0ULL;
     int keyed = 0;
     int inside = 0;
@@ -192,7 +192,7 @@ int cli_test_rules_in(const CliTestingRulesCfg *args)
             if (keyed)
             {
                 EMBED_CALL(testing_set, TestingCtx, .rules = args->rules, .key = s_key, .key_size = key_size,
-                           .value = s_value, .size = value.at);
+                           .value = value_text, .size = value.at);
                 keyed = 0;
             }
             inside =
@@ -215,7 +215,7 @@ int cli_test_rules_in(const CliTestingRulesCfg *args)
         if (keyed)
         {
             EMBED_CALL(testing_set, TestingCtx, .rules = args->rules, .key = s_key, .key_size = key_size,
-                       .value = s_value, .size = value.at);
+                       .value = value_text, .size = value.at);
             keyed = 0;
         }
         const char *const equals =
@@ -240,8 +240,8 @@ int cli_test_rules_in(const CliTestingRulesCfg *args)
     }
     if (keyed)
     {
-        EMBED_CALL(testing_set, TestingCtx, .rules = args->rules, .key = s_key, .key_size = key_size, .value = s_value,
-                   .size = value.at);
+        EMBED_CALL(testing_set, TestingCtx, .rules = args->rules, .key = s_key, .key_size = key_size,
+                   .value = value_text, .size = value.at);
     }
     return found;
 }

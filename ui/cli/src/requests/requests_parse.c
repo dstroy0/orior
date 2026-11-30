@@ -13,8 +13,6 @@
 #define CLI_REQUESTS_LINES (1u << 18u)
 #define CLI_REQUESTS_POOL_MORE 64ULL
 
-CliRequestsParsed g_cli_requests_parsed;
-
 // where each line of the file that the call reads starts and ends, cells of its count of lines allocated while the call
 // reads it
 static unsigned long long *s_line_start;
@@ -437,8 +435,14 @@ EMBED_INLINE unsigned long long parse_lines_count(const RequestsParseCtx *args)
     return lines;
 }
 
-// the file's lines read into the lines' cells, and its requests read: 1, or 0 where it is larger than `parsed` fits
-EMBED_INLINE int parse_read(const RequestsParseCtx *args)
+// What one call of parse_read works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliRequest request;
+} CliParseReadCell;
+
+// parse_read, working in `cell`
+EMBED_INLINE int parse_read_with(const RequestsParseCtx *args, CliParseReadCell *cell)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
@@ -480,7 +484,6 @@ EMBED_INLINE int parse_read(const RequestsParseCtx *args)
     }
     // a part counted is below CLI_REQUESTS_MAX, which an unsigned int stores
     args->parsed->requests_capacity = (unsigned int)parts;
-    static CliRequest s_request;
     unsigned long long first = 0ULL;
     while (first < lines)
     {
@@ -492,19 +495,34 @@ EMBED_INLINE int parse_read(const RequestsParseCtx *args)
         {
             next += 1ULL;
         }
-        if (EMBED_CALL(parse_request, RequestsParseCtx, .parsed = args->parsed, .request = &s_request, .text = text,
+        if (EMBED_CALL(parse_request, RequestsParseCtx, .parsed = args->parsed, .request = &cell->request, .text = text,
                        .first = first, .last = next - 1ULL))
         {
             args->parsed->full = args->parsed->full || (args->parsed->count == args->parsed->requests_capacity);
             if (args->parsed->count < args->parsed->requests_capacity)
             {
-                args->parsed->requests[args->parsed->count] = s_request;
+                args->parsed->requests[args->parsed->count] = cell->request;
                 args->parsed->count += 1u;
             }
         }
         first = next;
     }
     return !args->parsed->full;
+}
+
+// the file's lines read into the lines' cells, and its requests read: 1, or 0 where it is larger than `parsed` fits
+EMBED_INLINE int parse_read(const RequestsParseCtx *args)
+{
+    CliParseReadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_requests_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = parse_read_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_requests_owner);
+    return done;
 }
 
 int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args)

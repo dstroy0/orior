@@ -3,11 +3,20 @@
 // jupyter.c: a kernel started with a connection file of orior's, with its sockets connected while it starts and its
 // readers on threads of their own. The code references the kernel while it is in use, and lets it go with its last
 // reference
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "jupyter_internal.h"
 
 #include "../text/reply.h"
 #include "../text/text.h"
+
+// The jobs of the kernels, on a claim and job ring of their own
+static CliJobRing s_kernel_jobs = CLI_JOB_RING_INIT(s_kernel_jobs);
+
+void cli_kernel_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_kernel_jobs, run, context);
+}
 
 // how long a kernel has to start and answer that it is ready, and how long each query that it is ready waits, in
 // milliseconds
@@ -39,6 +48,14 @@ typedef struct
     unsigned int *ports_out;
 } JupyterCtx;
 
+// the place of the kernel `context` made free, as a job of the kernels
+static void jupyter_unplaced_job(void *context)
+{
+    // Explicit cast reads the context as the kernel whose place goes free
+    CliKernel *const kernel = (CliKernel *)context;
+    kernel->reserved = 0;
+}
+
 // a kernel let go with its last reference: its process ended where it runs, its sockets ended, and its readers waited
 // for. Its place goes back once they end. A reader that does not end, as one that reads a pipe that a child of the
 // kernel still references, keeps the place
@@ -51,12 +68,12 @@ EMBED_INLINE void jupyter_let_go(const JupyterCtx *args)
     EMBED_CALL(cli_sock_internal.socket_end, CliSockCtx, .sock = &kernel->control);
     EMBED_CALL(cli_sock_internal.socket_end, CliSockCtx, .sock = &kernel->iopub);
     const unsigned long long until = cli_clock_milliseconds() + CLI_KERNEL_READERS_WAIT;
-    while ((kernel->read_state > 0u) && (cli_clock_milliseconds() < until))
+    while ((EMBED_ATOMIC_LOAD(&kernel->read_state) > 0u) && (cli_clock_milliseconds() < until))
     {
         (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &kernel->wake,
                          .milliseconds_u64 = until - cli_clock_milliseconds());
     }
-    const int ended = (kernel->read_state == 0u);
+    const int ended = (EMBED_ATOMIC_LOAD(&kernel->read_state) == 0u);
     if (!ended)
     {
         return;
@@ -65,19 +82,56 @@ EMBED_INLINE void jupyter_let_go(const JupyterCtx *args)
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &kernel->control);
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &kernel->iopub);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &kernel->spawned);
-    kernel->reserved = 0;
+    cli_kernel_run(jupyter_unplaced_job, kernel);
 }
 
-void cli_jupyter_ref(const CliJupyterErrMsgKernelFileCfg *args)
+static void cli_jupyter_ref_run(const CliJupyterErrMsgKernelFileCfg *args)
 {
     args->kernel->refs += 1u;
 }
 
+// One call of cli_jupyter_ref as a job of the kernels: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliJupyterErrMsgKernelFileCfg *args;
+} CliKernelsJobJupyterRef;
+
+// the job of cli_jupyter_ref, run by the thread that holds the claim of the kernels
+static void cli_jupyter_ref_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliKernelsJobJupyterRef *const call = (CliKernelsJobJupyterRef *)context;
+    cli_jupyter_ref_run(call->args);
+}
+
+void cli_jupyter_ref(const CliJupyterErrMsgKernelFileCfg *args)
+{
+    CliKernelsJobJupyterRef call = {args};
+    cli_kernel_run(cli_jupyter_ref_job, &call);
+}
+
+// One release of a reference: the kernel, and whether it was the last
+typedef struct
+{
+    CliKernel *kernel;
+    int last;
+} CliKernelUnref;
+
+// a reference of the kernel given back, as a job of the kernels
+static void jupyter_unref_job(void *context)
+{
+    // Explicit cast reads the context as the release of the reference
+    CliKernelUnref *const unref = (CliKernelUnref *)context;
+    unref->kernel->refs -= 1u;
+    unref->last = (unref->kernel->refs == 0u);
+}
+
 void cli_jupyter_free(const CliJupyterErrMsgKernelFileCfg *args)
 {
-    args->kernel->refs -= 1u;
-    const int last = (args->kernel->refs == 0u);
-    if (last)
+    // the last reference lets the kernel go after the job, since the let-go waits on the readers, whose jobs it needs
+    CliKernelUnref unref = {args->kernel, 0};
+    cli_kernel_run(jupyter_unref_job, &unref);
+    if (unref.last)
     {
         EMBED_CALL(jupyter_let_go, JupyterCtx, .kernel = args->kernel);
     }
@@ -90,7 +144,7 @@ void cli_jupyter_free(const CliJupyterErrMsgKernelFileCfg *args)
 
 // a free kernel place taken, referenced once and made empty: the kernel, or NULL where every place is in use. The
 // places and their wire buffers stay fixed, outside the pool, where they punch no hole in the persistent tier
-static CliKernel *jupyter_position_alloc(void)
+static CliKernel *jupyter_position_alloc_run(void)
 {
     static CliKernel s_kernels[CLI_KERNELS_MAX];
     static char s_kernel_bytes[CLI_KERNELS_MAX][JUPYTER_KERNEL_BYTES];
@@ -125,12 +179,33 @@ static CliKernel *jupyter_position_alloc(void)
     kernel->shell_queue_from = 0ULL;
     kernel->wake = (CliWake)CLI_WAKE_INIT;
     memor.set(&(MemoriaCfg){.dst = kernel->waiters, .val = 0, .bytes = sizeof(kernel->waiters)});
-    kernel->read_state = 0u;
+    EMBED_ATOMIC_STORE(&kernel->read_state, 0u);
     kernel->listening = 0;
     kernel->debug_port = 0u;
     kernel->interrupt_event = 0ULL;
     kernel->connection[0] = '\0';
     return kernel;
+}
+
+// One call of jupyter_position_alloc as a job of the kernels: its arguments, and its result as the job ends
+typedef struct
+{
+    CliKernel *result;
+} CliKernelsJobJupyterPositionAlloc;
+
+// the job of jupyter_position_alloc, run by the thread that holds the claim of the kernels
+static void jupyter_position_alloc_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliKernelsJobJupyterPositionAlloc *const call = (CliKernelsJobJupyterPositionAlloc *)context;
+    call->result = jupyter_position_alloc_run();
+}
+
+static CliKernel *jupyter_position_alloc(void)
+{
+    CliKernelsJobJupyterPositionAlloc call = {NULL};
+    cli_kernel_run(jupyter_position_alloc_job, &call);
+    return call.result;
 }
 
 // how a process that ended reports so, as Rust writes an exit status on this system
@@ -232,9 +307,16 @@ EMBED_INLINE void jupyter_program(const JupyterCtx *args)
     mmgr_line_finish(&line);
 }
 
-// the connection file written, and the kernel's process started with its words, its settings and the PATH that every
-// step runs with. Its output and its errors read as the log channel: 1, or 0 with why given
-EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
+// What one call of jupyter_process_start works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char named[CLI_PATH_TEXT];
+    char word[CLI_PATH_TEXT];
+    char program[CLI_PATH_TEXT];
+} CliJupyterProcessStartCell;
+
+// jupyter_process_start, working in `cell`
+EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterProcessStartCell *cell)
 {
     CliKernel *kernel = args->kernel;
     const char *folder = args->folder;
@@ -281,27 +363,24 @@ EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
     kernel->words.full = 0;
     for (unsigned int at = 0u; at < spec->argv_count; at += 1u)
     {
-        static char s_named[CLI_PATH_TEXT];
-        static char s_word[CLI_PATH_TEXT];
         EMBED_CALL(jupyter_replace, JupyterCtx,
                    .text = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec,
                                       .at = spec->argv[at]),
-                   .name = "{connection_file}", .value = kernel->connection, .out = s_named,
-                   .capacity = sizeof(s_named));
-        EMBED_CALL(jupyter_replace, JupyterCtx, .text = s_named, .name = "{resource_dir}",
+                   .name = "{connection_file}", .value = kernel->connection, .out = cell->named,
+                   .capacity = sizeof(cell->named));
+        EMBED_CALL(jupyter_replace, JupyterCtx, .text = cell->named, .name = "{resource_dir}",
                    .value = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec,
                                        .at = spec->folder),
-                   .out = s_word, .capacity = sizeof(s_word));
-        static char s_program[CLI_PATH_TEXT];
+                   .out = cell->word, .capacity = sizeof(cell->word));
         if (at == 0u)
         {
-            EMBED_CALL(jupyter_program, JupyterCtx, .text = s_word,
+            EMBED_CALL(jupyter_program, JupyterCtx, .text = cell->word,
                        .folder = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec,
                                             .at = spec->folder),
-                       .out = s_program, .capacity = sizeof(s_program));
+                       .out = cell->program, .capacity = sizeof(cell->program));
         }
         EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &kernel->words,
-                   .word_text = (at == 0u) ? s_program : s_word);
+                   .word_text = (at == 0u) ? cell->program : cell->word);
     }
     if (kernel->words.count == 0u)
     {
@@ -339,6 +418,22 @@ EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
     EMBED_CALL(cli_jupyter_at_internal.kernel_reader_start, CliJupyterAtCtx, .kernel = kernel, .at = 3u);
     EMBED_CALL(cli_jupyter_at_internal.kernel_reader_start, CliJupyterAtCtx, .kernel = kernel, .at = 4u);
     return 1;
+}
+
+// the connection file written, and the kernel's process started with its words, its settings and the PATH that every
+// step runs with. Its output and its errors read as the log channel: 1, or 0 with why given
+EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
+{
+    CliJupyterProcessStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_notebook_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = jupyter_process_start_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_notebook_owner);
+    return done;
 }
 
 // the ports that the kernel bound, read back from its connection file once the kernel wrote them there. The code looks

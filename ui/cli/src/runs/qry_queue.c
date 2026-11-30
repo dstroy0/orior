@@ -7,17 +7,18 @@
 // one larger than half a ring, a whole file as a rule, to the run as it enters the queue. The party waits on it. A
 // channel's ring stays fixed outside the pool. It takes its place as the channel gets its first record, and stays while
 // its thread runs. Thus a channel that never got a record contains nothing.
+#include "../command_line/job_ring.h"
 #include "../text/json_tree.h"
 #include "qry.h"
 
-// One channel: its ring, where the next item goes and where the thread takes the next, and the bytes taken. Also its
-// thread, and whether the thread runs
+// One channel: its ring, where the next item goes and where the thread takes the next, and the bytes taken, an atomic
+// word. Also its thread, and whether the thread runs
 typedef struct
 {
     unsigned long long *ring;
     unsigned long long head;
     unsigned long long tail;
-    unsigned long long used;
+    embed_atomic_u64 used;
     CliThread thread;
     int started;
 } CliChannel;
@@ -43,10 +44,8 @@ _Static_assert(sizeof(CliQueued) == CLI_QUEUE_HEAD, "CliQueued must be the bytes
 
 static CliChannel s_channels[CLI_CHANNELS];
 static CliWake s_wake = CLI_WAKE_INIT;
-// what the queue did: the records appended, those that found no run or no capacity, and what the last of those reported
-static unsigned long long s_transferred;
-static unsigned long long s_failed;
-static char s_last_err[CLI_ERR_MSG_MAX_LEN];
+// The jobs that put an item in a channel's ring, one at a time, on a claim and job ring of their own
+static CliJobRing s_queue_jobs = CLI_JOB_RING_INIT(s_queue_jobs);
 
 typedef struct
 {
@@ -57,14 +56,14 @@ EMBED_INLINE unsigned char *cli_bytes(const QryQueueCtx *args)
     return (unsigned char *)(void *)args->channel->ring;
 }
 
-// one channel's thread: each item taken in turn, appended to its run with the lock let go, and its capacity given back
+// one channel's thread: each item taken in turn, appended to its run outside any job, and its capacity given back
 static void cli_channel_run(void *context)
 {
     CliChannel *const channel = (CliChannel *)context;
     for (;;)
     {
         unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-        while (channel->used == 0ULL)
+        while (EMBED_ATOMIC_LOAD(&channel->used) == 0ULL)
         {
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
             wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
@@ -74,7 +73,7 @@ static void cli_channel_run(void *context)
         if (((CLI_QUEUE_BYTES - channel->tail) < CLI_QUEUE_HEAD) || (item->total == 0ULL))
         {
             // the ring's end, past which no item is: the next is at its start
-            channel->used -= CLI_QUEUE_BYTES - channel->tail;
+            (void)EMBED_ATOMIC_ADD_64(&channel->used, 0ULL - (CLI_QUEUE_BYTES - channel->tail));
             channel->tail = 0ULL;
             continue;
         }
@@ -83,22 +82,83 @@ static void cli_channel_run(void *context)
         const unsigned char *const bytes = (const unsigned char *)(name + item->name_length + 1u);
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const int done = EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = path, .name = name, .bytes = bytes,
-                                    .size = item->size, .priority = item->priority, .err_msg = &err_msg);
-        mmgr_line_finish(&err_msg);
-        s_transferred += done ? 1ULL : 0ULL;
-        s_failed += done ? 0ULL : 1ULL;
-        if (!done)
-        {
-            memor.cpy(&(MemoriaCfg){.dst = s_last_err,
-                                    .src = why,
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = why, .cap = CLI_POOL_BYTES}) + 1u});
-        }
+        (void)EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = path, .name = name, .bytes = bytes,
+                         .size = item->size, .priority = item->priority, .err_msg = &err_msg);
         channel->tail += item->total;
-        channel->used -= item->total;
+        (void)EMBED_ATOMIC_ADD_64(&channel->used, 0ULL - item->total);
         channel->tail = (channel->tail == CLI_QUEUE_BYTES) ? 0ULL : channel->tail;
         EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
     }
+}
+
+// One item to put in a channel's ring: the channel, the item's record, and the bytes of its path and its name. Then
+// every byte that it takes, and whether the job put it
+typedef struct
+{
+    CliChannel *channel;
+    const CliQryPathNameCfg *record;
+    unsigned long long path_length;
+    unsigned long long name_length;
+    unsigned long long need;
+    int put;
+} CliQueuePut;
+
+// the item put in its channel's ring where the ring has the capacity, the channel's thread started first, as a job of
+// the queue's ring. Only the jobs move the head, and only the channel's thread lowers the bytes taken
+static void queue_put_job(void *context)
+{
+    // Explicit cast reads the context as the item to put
+    CliQueuePut *const put = (CliQueuePut *)context;
+    CliChannel *const channel = put->channel;
+    const unsigned long long need = put->need;
+    // each channel's ring stays fixed, outside the pool, where it punches no hole in the persistent tier
+    static unsigned long long s_rings[CLI_CHANNELS][CLI_QUEUE_BYTES / sizeof(unsigned long long)];
+    channel->ring = s_rings[channel - s_channels];
+    if (!channel->started)
+    {
+        channel->thread.run = cli_channel_run;
+        channel->thread.context = channel;
+        channel->thread.priority = PLATFORM_PRIORITY_RUN;
+        channel->started = EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &channel->thread);
+    }
+    const unsigned long long end_capacity = CLI_QUEUE_BYTES - channel->head;
+    const unsigned long long wrap = (end_capacity < need) ? end_capacity : 0ULL;
+    if ((CLI_QUEUE_BYTES - EMBED_ATOMIC_LOAD(&channel->used)) < (need + wrap))
+    {
+        return;
+    }
+    if (end_capacity < need)
+    {
+        if (end_capacity >= CLI_QUEUE_HEAD)
+        {
+            CliQueued *const marker =
+                (CliQueued *)(void *)(EMBED_CALL(cli_bytes, QryQueueCtx, .channel = channel) + channel->head);
+            marker->total = 0ULL;
+        }
+        (void)EMBED_ATOMIC_ADD_64(&channel->used, end_capacity);
+        channel->head = 0ULL;
+    }
+    unsigned char *const at = EMBED_CALL(cli_bytes, QryQueueCtx, .channel = channel) + channel->head;
+    // the path and the name are below a ring, and a priority one of three, which an unsigned int stores
+    const CliQueued item = {(unsigned int)put->path_length,
+                            (unsigned int)put->name_length,
+                            put->record->priority,
+                            0u,
+                            put->record->size,
+                            need};
+    memor.cpy(&(MemoriaCfg){.dst = at, .src = &item, .bytes = sizeof(item)});
+    memor.cpy(&(MemoriaCfg){.dst = at + CLI_QUEUE_HEAD, .src = put->record->path, .bytes = put->path_length + 1ULL});
+    memor.cpy(&(MemoriaCfg){.dst = at + CLI_QUEUE_HEAD + put->path_length + 1ULL,
+                            .src = put->record->name,
+                            .bytes = put->name_length + 1ULL});
+    memor.cpy(&(MemoriaCfg){.dst = at + CLI_QUEUE_HEAD + put->path_length + 1ULL + put->name_length + 1ULL,
+                            .src = put->record->bytes,
+                            .bytes = put->record->size});
+    channel->head += need;
+    channel->head = (channel->head == CLI_QUEUE_BYTES) ? 0ULL : channel->head;
+    // the add releases the item's bytes to the channel's thread, which loads the bytes taken before it reads them
+    (void)EMBED_ATOMIC_ADD_64(&channel->used, need);
+    put->put = 1;
 }
 
 void cli_qry_queue(const CliQryPathNameCfg *args)
@@ -116,63 +176,23 @@ void cli_qry_queue(const CliQryPathNameCfg *args)
         // the call appends a record too large for the ring, a whole file as a rule, as it enters the queue
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const int done = EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = args->path, .name = args->name,
-                                    .bytes = bytes, .size = args->size, .priority = priority, .err_msg = &err_msg);
-        mmgr_line_finish(&err_msg);
-        s_transferred += done ? 1ULL : 0ULL;
-        s_failed += done ? 0ULL : 1ULL;
-        if (!done)
-        {
-            memor.cpy(&(MemoriaCfg){.dst = s_last_err,
-                                    .src = why,
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = why, .cap = CLI_POOL_BYTES}) + 1u});
-        }
+        (void)EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = args->path, .name = args->name, .bytes = bytes,
+                         .size = args->size, .priority = priority, .err_msg = &err_msg);
         return;
     }
-    // each channel's ring stays fixed, outside the pool, where it punches no hole in the persistent tier
-    static unsigned long long s_rings[CLI_CHANNELS][CLI_QUEUE_BYTES / sizeof(unsigned long long)];
-    channel->ring = s_rings[channel - s_channels];
-    if (!channel->started)
-    {
-        channel->thread.run = cli_channel_run;
-        channel->thread.context = channel;
-        channel->thread.priority = PLATFORM_PRIORITY_RUN;
-        channel->started = EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &channel->thread);
-    }
+    // the item put in the ring by a job, where the ring has its capacity. Else the call waits for the channel's thread
+    // to take an item, outside the job, and looks again. The call reads the wake before the look, so that no take goes
+    // unseen
+    CliQueuePut put = {channel, args, path_length, name_length, need, 0};
     for (;;)
     {
-        const unsigned long long end_capacity = CLI_QUEUE_BYTES - channel->head;
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-        const unsigned long long wrap = (end_capacity < need) ? end_capacity : 0ULL;
-        if ((CLI_QUEUE_BYTES - channel->used) >= (need + wrap))
+        cli_job_ring_run(&s_queue_jobs, queue_put_job, &put);
+        if (put.put)
         {
             break;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
     }
-    const unsigned long long end_capacity = CLI_QUEUE_BYTES - channel->head;
-    if (end_capacity < need)
-    {
-        if (end_capacity >= CLI_QUEUE_HEAD)
-        {
-            CliQueued *const marker =
-                (CliQueued *)(void *)(EMBED_CALL(cli_bytes, QryQueueCtx, .channel = channel) + channel->head);
-            marker->total = 0ULL;
-        }
-        channel->used += end_capacity;
-        channel->head = 0ULL;
-    }
-    unsigned char *const at = EMBED_CALL(cli_bytes, QryQueueCtx, .channel = channel) + channel->head;
-    // the path and the name are below a ring, and a priority one of three, which an unsigned int stores
-    const CliQueued item = {(unsigned int)path_length, (unsigned int)name_length, priority, 0u, args->size, need};
-    memor.cpy(&(MemoriaCfg){.dst = at, .src = &item, .bytes = sizeof(item)});
-    memor.cpy(&(MemoriaCfg){.dst = at + CLI_QUEUE_HEAD, .src = args->path, .bytes = path_length + 1ULL});
-    memor.cpy(
-        &(MemoriaCfg){.dst = at + CLI_QUEUE_HEAD + path_length + 1ULL, .src = args->name, .bytes = name_length + 1ULL});
-    memor.cpy(&(MemoriaCfg){
-        .dst = at + CLI_QUEUE_HEAD + path_length + 1ULL + name_length + 1ULL, .src = bytes, .bytes = args->size});
-    channel->head += need;
-    channel->head = (channel->head == CLI_QUEUE_BYTES) ? 0ULL : channel->head;
-    channel->used += need;
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }

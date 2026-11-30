@@ -27,19 +27,19 @@ unsigned int cli_maven_compiler_plugin(const CliMavenXmlProjectCtx *args)
                                               .of = args->project, .path_pointer = s_build, .count = 2u),
                                    EMBED_CALL(cli_maven_xml_internal.xml_at_path, CliMavenXmlCtx, .xml = args->xml,
                                               .of = args->project, .path_pointer = s_managed, .count = 3u)};
-    static char s_artifact[1u << 10u];
+    char artifact_text[1u << 10u];
     for (unsigned int list = 0u; list < 2u; list += 1u)
     {
         for (unsigned int one = (lists[list] != CLI_XML_NONE) ? args->xml->element[lists[list]].first : CLI_XML_NONE;
              one != CLI_XML_NONE; one = args->xml->element[one].next)
         {
-            VerbaLinea artifact = {s_artifact, sizeof(s_artifact), 0ULL};
+            VerbaLinea artifact = {artifact_text, sizeof(artifact_text), 0ULL};
             if (EMBED_CALL(cli_maven_xml_name_internal.xml_by_name, CliMavenXmlNameCtx, .xml = args->xml,
                            .element = one, .name = "plugin") &&
                 EMBED_CALL(cli_maven_xml_out_internal.xml_text_get, CliMavenXmlOutCtx, .xml = args->xml, .of = one,
                            .name = "artifactId", .out = &artifact) &&
                 (artifact.at == 21u) &&
-                (memor.cmp(&(MemoriaCfg){.src = s_artifact, .other = "maven-compiler-plugin", .bytes = 21u}) == 0))
+                (memor.cmp(&(MemoriaCfg){.src = artifact_text, .other = "maven-compiler-plugin", .bytes = 21u}) == 0))
             {
                 return one;
             }

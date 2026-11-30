@@ -6,6 +6,8 @@
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
+// the run that each internal call of a test reads
+static CliDeployRun s_run;
 static const char s_script[] = "#!/bin/sh\r\necho hi\r\n";
 
 static char s_printed[1024];
@@ -18,7 +20,7 @@ static char s_release[32];
 static const char *left_out_by(const char *path)
 {
     static const char *const s_patterns[4] = {".git/", "*.map", "drafts/", "secret/key.txt"};
-    const char *const pattern = EMBED_CALL(cli_deploy_patterns_internal.left_out_by, CliDeployPatternsCtx, .patterns = s_patterns, .count = 4u, .path = path);
+    const char *const pattern = EMBED_CALL(cli_deploy_patterns_internal.left_out_by, CliDeployPatternsCtx, .run = &s_run, .patterns = s_patterns, .count = 4u, .path = path);
     return (pattern != NULL) ? pattern : "";
 }
 
@@ -26,7 +28,7 @@ static const char *left_out_by(const char *path)
 static const char *release_named(unsigned long long seconds)
 {
     VerbaLinea line = {s_release, sizeof(s_release), 0ull};
-    EMBED_CALL(cli_deploy_out_seconds_internal.release_name, CliDeployOutSecondsCtx, .seconds = seconds, .out = &line);
+    EMBED_CALL(cli_deploy_out_seconds_internal.release_name, CliDeployOutSecondsCtx, .run = &s_run, .seconds = seconds, .out = &line);
     (void)mmgr_line_finish(&line);
     return s_release;
 }
@@ -37,7 +39,7 @@ static int position_is_local(const char *text)
     CliDeployPosition place;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    return EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .text = text, .root = "C:/tree", .position_out = &place, .err_msg = &err_msg) ? place.here : -1;
+    return EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .run = &s_run, .text = text, .root = "C:/tree", .position_out = &place, .err_msg = &err_msg) ? place.here : -1;
 }
 
 // a line the run prints appended to the others, `|` between them
@@ -71,14 +73,14 @@ static unsigned long long tar_written(void)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "stream.tar", .joined = tar);
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    g_cli_deploy.root = dir;
-    g_cli_deploy.deployment.from = ".";
+    s_run.root = dir;
+    s_run.deployment.from = ".";
     CliDeploySent sent[2] = {{"run.sh", 0755u, ""}, {s_long_name, 0644u, ""}};
-    g_cli_deploy.sent = sent;
-    g_cli_deploy.sents = 2u;
-    const int written = EMBED_CALL(cli_deploy_err_msg_path_internal.tar, CliDeployErrMsgPathCtx, .path = tar, .preserved = NULL, .preserved_count = 0u, .time = 1000ull, .err_msg = &err_msg);
-    g_cli_deploy.sent = NULL;
-    g_cli_deploy.sents = 0u;
+    s_run.sent = sent;
+    s_run.sents = 2u;
+    const int written = EMBED_CALL(cli_deploy_err_msg_path_internal.tar, CliDeployErrMsgPathCtx, .run = &s_run, .path = tar, .preserved = NULL, .preserved_count = 0u, .time = 1000ull, .err_msg = &err_msg);
+    s_run.sent = NULL;
+    s_run.sents = 0u;
     TEST_ASSERT_TRUE(written);
     const unsigned long long size = qry_member_file_read(tar, s_stream, sizeof(s_stream));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
@@ -208,9 +210,9 @@ void test_a_tar_stream_is_complete_blocks(void)
 void test_a_difference_shows_the_removed_and_added_lines(void)
 {
     s_printed_line.at = 0ull;
-    g_cli_deploy.print = line_printed;
-    g_cli_deploy.context = NULL;
-    EMBED_CALL(cli_deploy_old_internal.difference, CliDeployOldCtx, .old = "a\nb\nc\n", .old_size = 6ull, .new_text = "a\nB\nc\n", .new_size = 6ull);
+    s_run.print = line_printed;
+    s_run.context = NULL;
+    EMBED_CALL(cli_deploy_old_internal.difference, CliDeployOldCtx, .run = &s_run, .old = "a\nb\nc\n", .old_size = 6ull, .new_text = "a\nB\nc\n", .new_size = 6ull);
     CLI_TEST_ASSERT_TEXT("  @@ line 2|  - b|  + B", s_printed, s_printed_line.at);
 }
 

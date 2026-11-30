@@ -25,33 +25,9 @@
 
 #include "../text/text.h"
 
-CliCatalogWorkState *g_cli_catalog;
-static CliCatalogWorkState s_catalog_work_state;
-
 // an entry's fields that are texts, and those that are lists of texts, in the order serde writes them
 static const char *const s_texts[6] = {"id", "name", "version", "about", "package", "sha256"};
 static const char *const s_lists[5] = {"reads", "writes", "reaches", "secrets", "starts"};
-
-int cli_plugin_catalog_lock(const CliPluginCatalogCtx *args)
-{
-    (void)args;
-    g_cli_catalog = &s_catalog_work_state;
-    g_cli_catalog->bytes = NULL;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &g_cli_catalog->json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return 1;
-}
-
-unsigned int cli_plugin_catalog_tree(const CliPluginCatalogCtx *args)
-{
-    g_platform_guard->persistent_buf_release(g_cli_catalog->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), g_cli_catalog->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&g_cli_catalog->json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
-                      .json = &g_cli_catalog->json, .text = args->text, .size = args->size_value, .nodes_more = 0u,
-                      .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_cli_plugins_owner);
-}
 
 typedef struct
 {

@@ -92,30 +92,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("utils/test/src/ui/cli/unit/schema/test_schema/test_schema.c");
-  run_test(test_json_reads_with_its_faults, "test_json_reads_with_its_faults", 129);
-  run_test(test_json_reads_with_its_positions, "test_json_reads_with_its_positions", 145);
-  run_test(test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell, "test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell", 162);
-  run_test(test_a_file_is_checked_against_the_schema_it_names, "test_a_file_is_checked_against_the_schema_it_names", 187);
-  run_test(test_a_property_adjacent_a_known_one_is_offered_it, "test_a_property_adjacent_a_known_one_is_offered_it", 205);
-  run_test(test_a_value_not_allowed_is_offered_the_nearest, "test_a_value_not_allowed_is_offered_the_nearest", 211);
-  run_test(test_nothing_else_is_found, "test_nothing_else_is_found", 217);
-  run_test(test_a_type_no_schema_knows_is_found, "test_a_type_no_schema_knows_is_found", 223);
-  run_test(test_a_bound_below_its_min_is_found, "test_a_bound_below_its_min_is_found", 228);
-  run_test(test_a_name_required_twice_is_found, "test_a_name_required_twice_is_found", 233);
-  run_test(test_a_2020_12_schema_is_checked_against_its_draft, "test_a_2020_12_schema_is_checked_against_its_draft", 238);
-  run_test(test_a_schema_not_stored_offers_its_fetch, "test_a_schema_not_stored_offers_its_fetch", 243);
-  run_test(test_a_key_the_schema_defines_completes, "test_a_key_the_schema_defines_completes", 257);
-  run_test(test_a_key_the_object_has_is_not_offered, "test_a_key_the_object_has_is_not_offered", 262);
-  run_test(test_a_key_begun_in_its_quotes_completes_inside_them, "test_a_key_begun_in_its_quotes_completes_inside_them", 267);
-  run_test(test_an_inner_objects_keys_complete, "test_an_inner_objects_keys_complete", 272);
-  run_test(test_a_value_completes_from_its_enum, "test_a_value_completes_from_its_enum", 277);
-  run_test(test_a_value_after_a_comment_completes_as_though_the_comment_were_not_there, "test_a_value_after_a_comment_completes_as_though_the_comment_were_not_there", 282);
-  run_test(test_an_items_value_completes_from_the_schema_at_its_place, "test_an_items_value_completes_from_the_schema_at_its_place", 288);
-  run_test(test_a_value_completes_from_the_pattern_its_key_matches, "test_a_value_completes_from_the_pattern_its_key_matches", 294);
-  run_test(test_a_boolean_completes, "test_a_boolean_completes", 299);
-  run_test(test_a_schema_completes_from_its_own_schema, "test_a_schema_completes_from_its_own_schema", 304);
-  run_test(test_every_schemas_text_and_tokens_are_released, "test_every_schemas_text_and_tokens_are_released", 309);
-  run_test(test_a_files_findings_and_indexed_lines_are_released, "test_a_files_findings_and_indexed_lines_are_released", 316);
+  run_test(test_json_reads_with_its_faults, "test_json_reads_with_its_faults", 135);
+  run_test(test_json_reads_with_its_positions, "test_json_reads_with_its_positions", 151);
+  run_test(test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell, "test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell", 168);
+  run_test(test_a_file_is_checked_against_the_schema_it_names, "test_a_file_is_checked_against_the_schema_it_names", 193);
+  run_test(test_a_property_adjacent_a_known_one_is_offered_it, "test_a_property_adjacent_a_known_one_is_offered_it", 211);
+  run_test(test_a_value_not_allowed_is_offered_the_nearest, "test_a_value_not_allowed_is_offered_the_nearest", 217);
+  run_test(test_nothing_else_is_found, "test_nothing_else_is_found", 223);
+  run_test(test_a_type_no_schema_knows_is_found, "test_a_type_no_schema_knows_is_found", 229);
+  run_test(test_a_bound_below_its_min_is_found, "test_a_bound_below_its_min_is_found", 234);
+  run_test(test_a_name_required_twice_is_found, "test_a_name_required_twice_is_found", 239);
+  run_test(test_a_2020_12_schema_is_checked_against_its_draft, "test_a_2020_12_schema_is_checked_against_its_draft", 244);
+  run_test(test_a_schema_not_stored_offers_its_fetch, "test_a_schema_not_stored_offers_its_fetch", 249);
+  run_test(test_a_key_the_schema_defines_completes, "test_a_key_the_schema_defines_completes", 263);
+  run_test(test_a_key_the_object_has_is_not_offered, "test_a_key_the_object_has_is_not_offered", 268);
+  run_test(test_a_key_begun_in_its_quotes_completes_inside_them, "test_a_key_begun_in_its_quotes_completes_inside_them", 273);
+  run_test(test_an_inner_objects_keys_complete, "test_an_inner_objects_keys_complete", 278);
+  run_test(test_a_value_completes_from_its_enum, "test_a_value_completes_from_its_enum", 283);
+  run_test(test_a_value_after_a_comment_completes_as_though_the_comment_were_not_there, "test_a_value_after_a_comment_completes_as_though_the_comment_were_not_there", 288);
+  run_test(test_an_items_value_completes_from_the_schema_at_its_place, "test_an_items_value_completes_from_the_schema_at_its_place", 294);
+  run_test(test_a_value_completes_from_the_pattern_its_key_matches, "test_a_value_completes_from_the_pattern_its_key_matches", 300);
+  run_test(test_a_boolean_completes, "test_a_boolean_completes", 305);
+  run_test(test_a_schema_completes_from_its_own_schema, "test_a_schema_completes_from_its_own_schema", 310);
+  run_test(test_every_schemas_text_and_tokens_are_released, "test_every_schemas_text_and_tokens_are_released", 315);
+  run_test(test_a_files_findings_and_indexed_lines_are_released, "test_a_files_findings_and_indexed_lines_are_released", 322);
 
   return UNITY_END();
 }

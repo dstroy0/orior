@@ -12,10 +12,10 @@
 // the max bytes of a finding's fixes
 #define CLI_CHECK_FIXES (1u << 16u)
 
-// A check as the call reads it, under the reading's lock: the checker's name, the tree, the file that `-` is for, and
-// the findings. Also the tree that the call reads a checker's JSON into, in a cell sized to that JSON and given back as
-// the reading ends
-typedef struct
+// A check as the call reads it, a cell of the temporary tier of the read. That is the checker's name, the tree, the
+// file that `-` is for, and the findings. Also the tree that the call reads a checker's JSON into, in a cell sized to that JSON
+// and given back as the reading ends
+struct CliCheckRead
 {
     const char *name;
     const char *root;
@@ -23,10 +23,7 @@ typedef struct
     CliFindings *findings;
     CliJson json;
     char fixes[CLI_CHECK_FIXES];
-} CliCheckRead;
-
-static CliCheckRead s_capacity;
-static CliCheckRead *s_read;
+};
 
 typedef struct
 {
@@ -41,6 +38,7 @@ typedef struct
     unsigned long long size;
     VerbaLinea *out_verba_linea_pointer;
     unsigned int place;
+    CliCheckRead *read;
 } CheckersReadCtx;
 // a path's key: with forward slashes, in lower case
 EMBED_INLINE void cli_key(const CheckersReadCtx *args)
@@ -115,10 +113,10 @@ unsigned int cli_checkers_file_get(const CliCheckersCtx *args)
     const int input = (cellul.eq(&(CatenaFinitaCfg){.src = supplied, .other = "-", .cap = CLI_POOL_BYTES})) ||
                       (cellul.eq(&(CatenaFinitaCfg){.src = supplied, .other = "<stdin>", .cap = CLI_POOL_BYTES})) ||
                       (cellul.eq(&(CatenaFinitaCfg){.src = supplied, .other = "stdin", .cap = CLI_POOL_BYTES}));
-    if (input && (s_read->path != NULL))
+    if (input && (args->read->path != NULL))
     {
-        return EMBED_CALL(cli_checkers_path_internal.file, CliCheckersPathCtx, .findings = s_read->findings,
-                          .path = s_read->path, .first = 0);
+        return EMBED_CALL(cli_checkers_path_internal.file, CliCheckersPathCtx, .findings = args->read->findings,
+                          .path = args->read->path, .first = 0);
     }
     const int absolute = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = supplied) != 0ULL;
     char path[CLI_PATH_MAX_LEN];
@@ -130,15 +128,15 @@ unsigned int cli_checkers_file_get(const CliCheckersCtx *args)
     }
     else
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_read->root, .relative = supplied, .joined = path);
+        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->read->root, .relative = supplied, .joined = path);
     }
-    return EMBED_CALL(cli_checkers_path_internal.file, CliCheckersPathCtx, .findings = s_read->findings, .path = path,
-                      .first = 0);
+    return EMBED_CALL(cli_checkers_path_internal.file, CliCheckersPathCtx, .findings = args->read->findings,
+                      .path = path, .first = 0);
 }
 
 void cli_checkers_finding_append(const CliCheckersFileCtx *args)
 {
-    CliFindings *const findings = s_read->findings;
+    CliFindings *const findings = args->read->findings;
     if ((args->file >= findings->files) || (findings->findings >= CLI_CHECK_FINDINGS))
     {
         return;
@@ -169,8 +167,8 @@ void cli_checkers_finding_append(const CliCheckersFileCtx *args)
     EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)args->finding->message, .length = args->finding->message_length);
     mmgr_line_put(&out, ",\"source\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &out, .text = s_read->name,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = s_read->name, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &out, .text = args->read->name,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->read->name, .cap = CLI_POOL_BYTES}));
     mmgr_line_put(&out, ",\"code\":");
     EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)args->finding->code, .length = args->finding->code_length);
@@ -194,14 +192,14 @@ EMBED_INLINE unsigned long long cli_span_is_whole_word(const CheckersReadCtx *ar
 {
     unsigned int node = args->node;
     const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                           .json_read = &s_read->json, .object = node, .name = args->key);
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_read->json, .node = member,
-                    .type = CFG_JSON_NUMBER))
+                                           .json_read = &args->read->json, .object = node, .name = args->key);
+    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->read->json,
+                    .node = member, .type = CFG_JSON_NUMBER))
     {
         return args->otherwise;
     }
-    const CliJsonNode *const one = &s_read->json.node[member];
-    const char *const digits = s_read->json.text + one->text;
+    const CliJsonNode *const one = &args->read->json.node[member];
+    const char *const digits = args->read->json.text + one->text;
     unsigned long long value = 0ULL;
     for (unsigned long long at = 0ULL; at < one->length; at += 1ULL)
     {
@@ -221,9 +219,9 @@ EMBED_INLINE const char *cli_text(const CheckersReadCtx *args)
     unsigned int node = args->node;
     unsigned long long *length = args->length;
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &s_read->json,
+        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &args->read->json,
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                      .json_read = &s_read->json, .object = node, .name = args->key),
+                                      .json_read = &args->read->json, .object = node, .name = args->key),
                    .length_pointer = length);
     if (text == NULL)
     {
@@ -238,18 +236,18 @@ EMBED_INLINE unsigned int cli_json_get(const CheckersReadCtx *args)
     unsigned long long size = args->size;
     char why[CLI_NAME_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_read->json,
-                      .text = args->out, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &unread,
-                      .owner = g_cli_toolchains_owner);
+    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                      .json = &args->read->json, .text = args->out, .size = size, .nodes_more = 0u, .text_more = 0ULL,
+                      .err_msg = &unread, .owner = g_cli_toolchains_owner);
 }
 
 // a place in ruff's findings, its row and column counted from one, written counted from zero as `{"line", "col"}`
 EMBED_INLINE void cli_position_write(const CheckersReadCtx *args)
 {
-    const unsigned long long row =
-        EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = args->place, .key = "row", .otherwise = 1ULL);
-    const unsigned long long column =
-        EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = args->place, .key = "column", .otherwise = 1ULL);
+    const unsigned long long row = EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read,
+                                              .node = args->place, .key = "row", .otherwise = 1ULL);
+    const unsigned long long column = EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read,
+                                                 .node = args->place, .key = "column", .otherwise = 1ULL);
     mmgr_line_put(args->out_verba_linea_pointer, "{\"line\":");
     mmgr_line_decimal(args->out_verba_linea_pointer, (row > 0ULL) ? (row - 1ULL) : 0ULL, 0u);
     mmgr_line_put(args->out_verba_linea_pointer, ",\"col\":");
@@ -261,8 +259,9 @@ EMBED_INLINE void cli_position_write(const CheckersReadCtx *args)
 EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
 {
     const char *out = args->out;
-    const CliJson *const json = &s_read->json;
-    const unsigned int root = EMBED_CALL(cli_json_get, CheckersReadCtx, .out = out, .size = args->size);
+    const CliJson *const json = &args->read->json;
+    const unsigned int root =
+        EMBED_CALL(cli_json_get, CheckersReadCtx, .read = args->read, .out = out, .size = args->size);
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                           .json_read = json, .array = root, .index = at) != CLI_JSON_NONE;
          at += 1u)
@@ -277,13 +276,14 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
                                             .object = one, .name = "fix");
         const unsigned int edits = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                               .object = fix, .name = "edits");
-        VerbaLinea fixes = {s_read->fixes, sizeof(s_read->fixes), 0ULL};
+        VerbaLinea fixes = {args->read->fixes, sizeof(args->read->fixes), 0ULL};
         if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = edits,
                        .type = CFG_JSON_ARRAY))
         {
             unsigned long long length = 0ULL;
-            const char *const title = EMBED_CALL(cli_text, CheckersReadCtx, .node = fix, .key = "message",
-                                                 .otherwise_text = "Fix it as ruff does", .length = &length);
+            const char *const title =
+                EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = fix, .key = "message",
+                           .otherwise_text = "Fix it as ruff does", .length = &length);
             mmgr_line_put(&fixes, "[{\"title\":");
             EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &fixes, .text = title,
                        .length = length);
@@ -295,15 +295,15 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
                 const unsigned int one_edit = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                                          .json_read = json, .array = edits, .index = edit);
                 mmgr_line_put(&fixes, (edit != 0u) ? ",{\"from\":" : "{\"from\":");
-                EMBED_CALL(cli_position_write, CheckersReadCtx, .out_verba_linea_pointer = &fixes,
+                EMBED_CALL(cli_position_write, CheckersReadCtx, .read = args->read, .out_verba_linea_pointer = &fixes,
                            .place = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                .json_read = json, .object = one_edit, .name = "location"));
                 mmgr_line_put(&fixes, ",\"to\":");
-                EMBED_CALL(cli_position_write, CheckersReadCtx, .out_verba_linea_pointer = &fixes,
+                EMBED_CALL(cli_position_write, CheckersReadCtx, .read = args->read, .out_verba_linea_pointer = &fixes,
                            .place = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                .json_read = json, .object = one_edit, .name = "end_location"));
-                const char *const content = EMBED_CALL(cli_text, CheckersReadCtx, .node = one_edit, .key = "content",
-                                                       .otherwise_text = "", .length = &length);
+                const char *const content = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one_edit,
+                                                       .key = "content", .otherwise_text = "", .length = &length);
                 mmgr_line_put(&fixes, ",\"text\":");
                 EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &fixes,
                            .text = content, .length = length);
@@ -317,27 +317,30 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
         }
         mmgr_line_finish(&fixes);
         unsigned long long name_length = 0ULL;
-        const char *const name = EMBED_CALL(cli_text, CheckersReadCtx, .node = one, .key = "filename",
-                                            .otherwise_text = "-", .length = &name_length);
-        CliFinding finding = {
-            EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = location, .key = "row", .otherwise = 1ULL),
-            EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = location, .key = "column", .otherwise = 1ULL),
-            1,
-            EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = end, .key = "row", .otherwise = 1ULL),
-            EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = end, .key = "column", .otherwise = 1ULL),
-            2u,
-            NULL,
-            0ULL,
-            NULL,
-            0ULL,
-            mmgr_line_ok(&fixes) ? s_read->fixes : "[]"};
-        finding.message = EMBED_CALL(cli_text, CheckersReadCtx, .node = one, .key = "message", .otherwise_text = "",
-                                     .length = &finding.message_length);
-        finding.code = EMBED_CALL(cli_text, CheckersReadCtx, .node = one, .key = "code", .otherwise_text = "",
-                                  .length = &finding.code_length);
-        EMBED_CALL(cli_checkers_file_internal.finding_append, CliCheckersFileCtx,
-                   .file =
-                       EMBED_CALL(cli_checkers_internal.file_get, CliCheckersCtx, .name = name, .length = name_length),
+        const char *const name = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one,
+                                            .key = "filename", .otherwise_text = "-", .length = &name_length);
+        CliFinding finding = {EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = location,
+                                         .key = "row", .otherwise = 1ULL),
+                              EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = location,
+                                         .key = "column", .otherwise = 1ULL),
+                              1,
+                              EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = end,
+                                         .key = "row", .otherwise = 1ULL),
+                              EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = end,
+                                         .key = "column", .otherwise = 1ULL),
+                              2u,
+                              NULL,
+                              0ULL,
+                              NULL,
+                              0ULL,
+                              mmgr_line_ok(&fixes) ? args->read->fixes : "[]"};
+        finding.message = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "message",
+                                     .otherwise_text = "", .length = &finding.message_length);
+        finding.code = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "code",
+                                  .otherwise_text = "", .length = &finding.code_length);
+        EMBED_CALL(cli_checkers_file_internal.finding_append, CliCheckersFileCtx, .read = args->read,
+                   .file = EMBED_CALL(cli_checkers_internal.file_get, CliCheckersCtx, .read = args->read, .name = name,
+                                      .length = name_length),
                    .finding = &finding);
     }
 }
@@ -345,7 +348,7 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
 // ESLint's findings, by file
 EMBED_INLINE void cli_eslint_read(const CheckersReadCtx *args)
 {
-    const CliJson *const json = &s_read->json;
+    const CliJson *const json = &args->read->json;
     const unsigned int root = cli_json_get(args);
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                           .json_read = json, .array = root, .index = at) != CLI_JSON_NONE;
@@ -354,8 +357,8 @@ EMBED_INLINE void cli_eslint_read(const CheckersReadCtx *args)
         const unsigned int file = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                              .json_read = json, .array = root, .index = at);
         unsigned long long name_length = 0ULL;
-        const char *const name = EMBED_CALL(cli_text, CheckersReadCtx, .node = file, .key = "filePath",
-                                            .otherwise_text = "-", .length = &name_length);
+        const char *const name = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = file,
+                                            .key = "filePath", .otherwise_text = "-", .length = &name_length);
         const unsigned int messages = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                  .json_read = json, .object = file, .name = "messages");
         for (unsigned int index = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
@@ -368,29 +371,32 @@ EMBED_INLINE void cli_eslint_read(const CheckersReadCtx *args)
                                            .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                               .json_read = json, .object = one, .name = "endLine"),
                                            .type = CFG_JSON_NUMBER);
-            CliFinding finding = {
-                EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "line", .otherwise = 1ULL),
-                EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "column", .otherwise = 1ULL),
-                has_end,
-                EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "endLine", .otherwise = 1ULL),
-                EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "endColumn", .otherwise = 1ULL),
-                (EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "severity",
-                            .otherwise = 0ULL) == 2ULL)
-                    ? 1u
-                    : 2u,
-                NULL,
-                0ULL,
-                NULL,
-                0ULL,
-                "[]"};
-            finding.message = EMBED_CALL(cli_text, CheckersReadCtx, .node = one, .key = "message", .otherwise_text = "",
-                                         .length = &finding.message_length);
-            finding.code = EMBED_CALL(cli_text, CheckersReadCtx, .node = one, .key = "ruleId", .otherwise_text = "",
-                                      .length = &finding.code_length);
-            EMBED_CALL(
-                cli_checkers_file_internal.finding_append, CliCheckersFileCtx,
-                .file = EMBED_CALL(cli_checkers_internal.file_get, CliCheckersCtx, .name = name, .length = name_length),
-                .finding = &finding);
+            CliFinding finding = {EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                             .key = "line", .otherwise = 1ULL),
+                                  EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                             .key = "column", .otherwise = 1ULL),
+                                  has_end,
+                                  EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                             .key = "endLine", .otherwise = 1ULL),
+                                  EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                             .key = "endColumn", .otherwise = 1ULL),
+                                  (EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                              .key = "severity", .otherwise = 0ULL) == 2ULL)
+                                      ? 1u
+                                      : 2u,
+                                  NULL,
+                                  0ULL,
+                                  NULL,
+                                  0ULL,
+                                  "[]"};
+            finding.message = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "message",
+                                         .otherwise_text = "", .length = &finding.message_length);
+            finding.code = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "ruleId",
+                                      .otherwise_text = "", .length = &finding.code_length);
+            EMBED_CALL(cli_checkers_file_internal.finding_append, CliCheckersFileCtx, .read = args->read,
+                       .file = EMBED_CALL(cli_checkers_internal.file_get, CliCheckersCtx, .read = args->read,
+                                          .name = name, .length = name_length),
+                       .finding = &finding);
         }
     }
 }
@@ -398,7 +404,7 @@ EMBED_INLINE void cli_eslint_read(const CheckersReadCtx *args)
 // ShellCheck's findings, each with its level as a severity and its code as SC and the number
 EMBED_INLINE void cli_shellcheck_read(const CheckersReadCtx *args)
 {
-    const CliJson *const json = &s_read->json;
+    const CliJson *const json = &args->read->json;
     const unsigned int comments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                              .object = cli_json_get(args), .name = "comments");
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
@@ -408,8 +414,8 @@ EMBED_INLINE void cli_shellcheck_read(const CheckersReadCtx *args)
         const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                             .json_read = json, .array = comments, .index = at);
         unsigned long long length = 0ULL;
-        const char *const level =
-            EMBED_CALL(cli_text, CheckersReadCtx, .node = one, .key = "level", .otherwise_text = "", .length = &length);
+        const char *const level = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "level",
+                                             .otherwise_text = "", .length = &length);
         unsigned int severity;
         if (cellul.eq(&(CatenaFinitaCfg){.src = level, .other = "error", .cap = CLI_POOL_BYTES}))
         {
@@ -435,35 +441,39 @@ EMBED_INLINE void cli_shellcheck_read(const CheckersReadCtx *args)
         {
             VerbaLinea written = {code, sizeof(code), 0ULL};
             mmgr_line_put(&written, "SC");
-            mmgr_line_decimal(
-                &written,
-                EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "code", .otherwise = 0ULL), 0u);
+            mmgr_line_decimal(&written,
+                              EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                         .key = "code", .otherwise = 0ULL),
+                              0u);
             mmgr_line_finish(&written);
         }
         const int has_end = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                           .json_read = json, .object = one, .name = "endLine"),
                                        .type = CFG_JSON_NUMBER);
-        CliFinding finding = {
-            EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "line", .otherwise = 1ULL),
-            EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "column", .otherwise = 1ULL),
-            has_end,
-            EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "endLine", .otherwise = 1ULL),
-            EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .node = one, .key = "endColumn", .otherwise = 1ULL),
-            severity,
-            NULL,
-            0ULL,
-            code,
-            cellul.len(&(CatenaFinitaCfg){.src = code, .cap = CLI_POOL_BYTES}),
-            "[]"};
-        finding.message = EMBED_CALL(cli_text, CheckersReadCtx, .node = one, .key = "message", .otherwise_text = "",
-                                     .length = &finding.message_length);
+        CliFinding finding = {EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                         .key = "line", .otherwise = 1ULL),
+                              EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                         .key = "column", .otherwise = 1ULL),
+                              has_end,
+                              EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                         .key = "endLine", .otherwise = 1ULL),
+                              EMBED_CALL(cli_span_is_whole_word, CheckersReadCtx, .read = args->read, .node = one,
+                                         .key = "endColumn", .otherwise = 1ULL),
+                              severity,
+                              NULL,
+                              0ULL,
+                              code,
+                              cellul.len(&(CatenaFinitaCfg){.src = code, .cap = CLI_POOL_BYTES}),
+                              "[]"};
+        finding.message = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "message",
+                                     .otherwise_text = "", .length = &finding.message_length);
         unsigned long long name_length = 0ULL;
-        const char *const name = EMBED_CALL(cli_text, CheckersReadCtx, .node = one, .key = "file",
+        const char *const name = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "file",
                                             .otherwise_text = "-", .length = &name_length);
-        EMBED_CALL(cli_checkers_file_internal.finding_append, CliCheckersFileCtx,
-                   .file =
-                       EMBED_CALL(cli_checkers_internal.file_get, CliCheckersCtx, .name = name, .length = name_length),
+        EMBED_CALL(cli_checkers_file_internal.finding_append, CliCheckersFileCtx, .read = args->read,
+                   .file = EMBED_CALL(cli_checkers_internal.file_get, CliCheckersCtx, .read = args->read, .name = name,
+                                      .length = name_length),
                    .finding = &finding);
     }
 }
@@ -474,40 +484,45 @@ void cli_checkers_read(const CliCheckersNameCtx *args)
     const char *root = args->root;
     const char *path = args->path;
     CliFindings *findings = args->findings;
-    s_read = &s_capacity;
-    s_read->name = name;
-    s_read->root = root;
-    s_read->path = path;
-    s_read->findings = findings;
+    CliCheckRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_cli_toolchains_owner);
+    if (read == NULL)
+    {
+        return;
+    }
+    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = sizeof(*read)});
+    read->name = name;
+    read->root = root;
+    read->path = path;
+    read->findings = findings;
     findings->files = 0u;
     findings->findings = 0u;
     findings->used = 0u;
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->reads, .other = "ruff", .cap = CLI_POOL_BYTES}))
     {
-        EMBED_CALL(cli_ruff_read, CheckersReadCtx, .out = args->out, .size = args->out_size);
+        EMBED_CALL(cli_ruff_read, CheckersReadCtx, .read = read, .out = args->out, .size = args->out_size);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->reads, .other = "eslint", .cap = CLI_POOL_BYTES}))
     {
-        EMBED_CALL(cli_eslint_read, CheckersReadCtx, .out = args->out, .size = args->out_size);
+        EMBED_CALL(cli_eslint_read, CheckersReadCtx, .read = read, .out = args->out, .size = args->out_size);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->reads, .other = "shellcheck", .cap = CLI_POOL_BYTES}))
     {
-        EMBED_CALL(cli_shellcheck_read, CheckersReadCtx, .out = args->out, .size = args->out_size);
+        EMBED_CALL(cli_shellcheck_read, CheckersReadCtx, .read = read, .out = args->out, .size = args->out_size);
     }
     else
     {
         // what it wrote, then, for a checker that writes its findings a line each, what it printed
-        EMBED_CALL(cli_checkers_text_internal.lines_read, CliCheckersTextCtx, .text = args->out,
+        EMBED_CALL(cli_checkers_text_internal.lines_read, CliCheckersTextCtx, .read = read, .text = args->out,
                    .size = args->out_size);
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->reads, .other = "lines", .cap = CLI_POOL_BYTES}))
         {
-            EMBED_CALL(cli_checkers_text_internal.lines_read, CliCheckersTextCtx, .text = args->err,
+            EMBED_CALL(cli_checkers_text_internal.lines_read, CliCheckersTextCtx, .read = read, .text = args->err,
                        .size = args->err_size);
         }
     }
-    g_platform_guard->persistent_buf_release(s_read->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), s_read->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_read->json),
+    g_platform_guard->persistent_buf_release(read->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), read->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    s_read = NULL;
+    g_platform_guard->persistent_buf_release(read, g_cli_toolchains_owner);
 }

@@ -105,17 +105,37 @@ static void tree_bytes_each(const CliEachNameIsFolderCfg *args)
     walk->path[length] = '\0';
 }
 
-unsigned long long cli_tree_bytes(const CliPathRootCtx *args)
+// What one call of cli_tree_bytes works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static CliTreeBytes s_walk;
-    VerbaLinea line = {s_walk.path, sizeof(s_walk.path), 0ULL};
+    CliTreeBytes walk;
+} CliTreeBytesCell;
+
+// cli_tree_bytes, working in `cell`
+static unsigned long long cli_tree_bytes_with(const CliPathRootCtx *args, CliTreeBytesCell *cell)
+{
+    VerbaLinea line = {cell->walk.path, sizeof(cell->walk.path), 0ULL};
     mmgr_line_put(&line, args->root);
-    s_walk.bytes = 0ULL;
+    cell->walk.bytes = 0ULL;
     if (mmgr_line_finish(&line) != 0ULL)
     {
-        EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = s_walk.path,
-                   .each = tree_bytes_each, .context_bytess = &s_walk);
+        EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = cell->walk.path,
+                   .each = tree_bytes_each, .context_bytess = &cell->walk);
     }
-    const unsigned long long bytes = s_walk.bytes;
+    const unsigned long long bytes = cell->walk.bytes;
     return bytes;
+}
+
+unsigned long long cli_tree_bytes(const CliPathRootCtx *args)
+{
+    CliTreeBytesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_machine_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const unsigned long long done = cli_tree_bytes_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
+    return done;
 }

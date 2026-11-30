@@ -347,10 +347,16 @@ int cli_ipc_listen(const CliIpcErrMsgCfg *args)
                       .region = NULL, .delivered = NULL, .err_msg = args->err_msg);
 }
 
-int cli_ipc_send(const CliIpcErrMsgCfg *args)
+// What one call of cli_ipc_send works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char request[CLI_TRANSFER_SMALL + CLI_NAME_MAX_LEN * 2u + 64u];
+} CliIpcSendCell;
+
+// cli_ipc_send, working in `cell`
+static int cli_ipc_send_with(const CliIpcErrMsgCfg *args, CliIpcSendCell *cell)
 {
     unsigned long long *delivered = args->delivered;
-    static char s_request[CLI_TRANSFER_SMALL + CLI_NAME_MAX_LEN * 2u + 64u];
     CliRegion region;
     const int long_body = (args->size > CLI_TRANSFER_SMALL);
     if (long_body && !EMBED_CALL(cli_transfer_region_bytes.region_with, CliTransferRegionBytesCfg, .region = &region,
@@ -358,7 +364,7 @@ int cli_ipc_send(const CliIpcErrMsgCfg *args)
     {
         return 0;
     }
-    VerbaLinea out = {s_request, sizeof(s_request), 0ULL};
+    VerbaLinea out = {cell->request, sizeof(cell->request), 0ULL};
     mmgr_line_ch(&out, CLI_IPC_TYPE_SEND);
     mmgr_line_put(&out, args->channel);
     mmgr_line_ch(&out, '\0');
@@ -382,6 +388,20 @@ int cli_ipc_send(const CliIpcErrMsgCfg *args)
         EMBED_CALL(cli_transfer_region_bytes.region_close, CliTransferRegionBytesCfg, .region = &region);
     }
     return request;
+}
+
+int cli_ipc_send(const CliIpcErrMsgCfg *args)
+{
+    CliIpcSendCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_ipc_send_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    return done;
 }
 
 int cli_ipc_next(const CliIpcClientCfg *args)

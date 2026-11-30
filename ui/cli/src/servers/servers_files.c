@@ -37,7 +37,7 @@ EMBED_INLINE void files_text_store(const ServersFilesCtx *args)
     unsigned long long size = args->size;
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = path, .key_out = key);
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_texts, .key = key,
+    (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_texts, .key = key,
                      .adjacent_value = path, .text = text, .size_value = size);
 }
 
@@ -45,37 +45,42 @@ EMBED_INLINE void files_text_store(const ServersFilesCtx *args)
 EMBED_INLINE int files_checked_sink(const ServersFilesCtx *args)
 {
     CliServersSink *sink = args->sink;
-    const int has = g_cli_servers.has_sink && (g_cli_servers.checked_root[0] != '\0');
+    CliServersTree tree;
+    cli_servers_tree_read(&tree);
+    const int has = tree.has_sink && (tree.checked_root[0] != '\0');
     if (has)
     {
-        memor.cpy(&(MemoriaCfg){.dst = args->root, .src = g_cli_servers.checked_root, .bytes = CLI_PATH_MAX_LEN});
-        *sink = g_cli_servers.sink;
+        memor.cpy(&(MemoriaCfg){.dst = args->root, .src = tree.checked_root, .bytes = CLI_PATH_MAX_LEN});
+        *sink = tree.sink;
     }
     return has;
 }
 
-int cli_servers_open(const CliServersRootCfg *args)
+// What one call of cli_servers_open works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliServerSpec spec;
+} CliServersOpenCell;
+
+// cli_servers_open, working in `cell`
+static int cli_servers_open_with(const CliServersRootCfg *args, CliServersOpenCell *cell)
 {
     const char *path = args->path;
     const char *text = args->text;
     const CliServersSink *sink = args->sink;
     VerbaLinea *err_msg = args->err_msg;
     EMBED_CALL(files_text_store, ServersFilesCtx, .path = path, .text = text, .size = args->size);
-    g_cli_servers.sink = *sink;
-    g_cli_servers.has_sink = 1;
-    VerbaLinea checked = {g_cli_servers.checked_root, CLI_PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&checked, args->root);
-    (void)mmgr_line_finish(&checked);
+    cli_servers_tree_checked(args->root, sink);
     EMBED_CALL(cli_servers_path_size_root_sink_internal.run_checkers, CliServersPathSizeRootSinkCtx, .root = args->root,
                .path = path, .text = text, .size = args->size, .disk = 1, .sink = sink);
     EMBED_CALL(cli_servers_path_size_root_sink_internal.check_own, CliServersPathSizeRootSinkCtx, .root = args->root,
                .path = path, .text = text, .size = args->size, .sink = sink);
     const int plugged = EMBED_CALL(cli_servers_path_size_language_internal.plugins_open, CliServersPathSizeLanguageCtx,
                                    .path = path, .language = args->language, .text = text, .size = args->size);
-    static CliServerSpec s_spec;
     const unsigned long long before = err_msg->at;
-    CliLsp *const server = EMBED_CALL(cli_servers_language_internal.server, CliServersLanguageCtx, .root = args->root,
-                                      .language = args->language, .sink = sink, .spec = &s_spec, .err_msg = err_msg);
+    CliLsp *const server =
+        EMBED_CALL(cli_servers_language_internal.server, CliServersLanguageCtx, .root = args->root,
+                   .language = args->language, .sink = sink, .spec = &cell->spec, .err_msg = err_msg);
     if (server == NULL)
     {
         // a file a plugin's server took is the editor's to report of its changes and its closing, its language's own
@@ -88,8 +93,8 @@ int cli_servers_open(const CliServersRootCfg *args)
         return 1;
     }
     char id[CLI_NAME_MAX_LEN];
-    EMBED_CALL(cli_servers_path_language_internal.id_get, CliServersPathLanguageCtx, .spec_read = &s_spec, .path = path,
-               .language = args->language, .id_out = id);
+    EMBED_CALL(cli_servers_path_language_internal.id_get, CliServersPathLanguageCtx, .spec_read = &cell->spec,
+               .path = path, .language = args->language, .id_out = id);
     // a file that the check has open is the editor's from here, and the code gets its clear as it closes. One that the
     // check gives in slices is the editor's to slice for its view. The code passes its diagnostics on as they come
     char uri[CLI_PATH_MAX_LEN];
@@ -108,11 +113,11 @@ int cli_servers_open(const CliServersRootCfg *args)
     int done = 0;
     if (EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = server, .path = path))
     {
-        done = s_spec.slices ? EMBED_CALL(cli_servers_path_size_root_internal.slice_send, CliServersPathSizeRootCtx,
-                                          .server = server, .root = args->root, .path = path, .id = NULL, .text = text,
-                                          .size = args->size, .err_msg = err_msg)
-                             : EMBED_CALL(cli_lsp_err_msg_text.change, CliLspErrMsgTextCfg, .lsp = server, .path = path,
-                                          .text = text, .length = args->size, .err_msg = err_msg);
+        done = cell->spec.slices ? EMBED_CALL(cli_servers_path_size_root_internal.slice_send, CliServersPathSizeRootCtx,
+                                              .server = server, .root = args->root, .path = path, .id = NULL,
+                                              .text = text, .size = args->size, .err_msg = err_msg)
+                                 : EMBED_CALL(cli_lsp_err_msg_text.change, CliLspErrMsgTextCfg, .lsp = server,
+                                              .path = path, .text = text, .length = args->size, .err_msg = err_msg);
         // a tab opened again on a file the server has open receives the diagnostics it last gave
         if (done)
         {
@@ -122,15 +127,16 @@ int cli_servers_open(const CliServersRootCfg *args)
     }
     else
     {
-        done = s_spec.slices ? EMBED_CALL(cli_servers_path_size_root_internal.slice_send, CliServersPathSizeRootCtx,
-                                          .server = server, .root = args->root, .path = path, .id = id, .text = text,
-                                          .size = args->size, .err_msg = err_msg)
-                             : EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = path,
-                                          .language_id = id, .text = text, .length = args->size, .err_msg = err_msg);
+        done = cell->spec.slices
+                   ? EMBED_CALL(cli_servers_path_size_root_internal.slice_send, CliServersPathSizeRootCtx,
+                                .server = server, .root = args->root, .path = path, .id = id, .text = text,
+                                .size = args->size, .err_msg = err_msg)
+                   : EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = path,
+                                .language_id = id, .text = text, .length = args->size, .err_msg = err_msg);
     }
     // the code opens a file that it gave its server as a slice again, as its language, in the server started after one
     // let go
-    if (done && s_spec.slices)
+    if (done && cell->spec.slices)
     {
         EMBED_CALL(cli_servers_path_language_internal.language_note, CliServersPathLanguageCtx, .path = path,
                    .language = args->language);
@@ -140,20 +146,40 @@ int cli_servers_open(const CliServersRootCfg *args)
     return done;
 }
 
-int cli_servers_change(const CliServersRootCfg *args)
+int cli_servers_open(const CliServersRootCfg *args)
+{
+    CliServersOpenCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_servers_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_servers_open_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
+    return done;
+}
+
+// What one call of cli_servers_change works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliServersSink sink;
+} CliServersChangeCell;
+
+// cli_servers_change, working in `cell`
+static int cli_servers_change_with(const CliServersRootCfg *args, CliServersChangeCell *cell)
 {
     const char *path = args->path;
     const char *text = args->text;
     VerbaLinea *err_msg = args->err_msg;
     EMBED_CALL(files_text_store, ServersFilesCtx, .path = path, .text = text, .size = args->size);
     char root[CLI_PATH_MAX_LEN];
-    static CliServersSink s_sink;
-    if (EMBED_CALL(files_checked_sink, ServersFilesCtx, .root = root, .sink = &s_sink))
+    if (EMBED_CALL(files_checked_sink, ServersFilesCtx, .root = root, .sink = &cell->sink))
     {
         EMBED_CALL(cli_servers_path_size_root_sink_internal.run_checkers, CliServersPathSizeRootSinkCtx, .root = root,
-                   .path = path, .text = text, .size = args->size, .disk = 0, .sink = &s_sink);
+                   .path = path, .text = text, .size = args->size, .disk = 0, .sink = &cell->sink);
         EMBED_CALL(cli_servers_path_size_root_sink_internal.check_own, CliServersPathSizeRootSinkCtx, .root = root,
-                   .path = path, .text = text, .size = args->size, .sink = &s_sink);
+                   .path = path, .text = text, .size = args->size, .sink = &cell->sink);
     }
     EMBED_CALL(cli_servers_path_size_language_internal.plugins_change, CliServersPathSizeLanguageCtx, .path = path,
                .text = text, .size = args->size);
@@ -172,14 +198,35 @@ int cli_servers_change(const CliServersRootCfg *args)
     return done;
 }
 
-int cli_servers_close(const CliServersPathOutErrMsgFromToCfg *args)
+int cli_servers_change(const CliServersRootCfg *args)
+{
+    CliServersChangeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_servers_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_servers_change_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
+    return done;
+}
+
+// What one call of cli_servers_close works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliServersSink sink;
+} CliServersCloseCell;
+
+// cli_servers_close, working in `cell`
+static int cli_servers_close_with(const CliServersPathOutErrMsgFromToCfg *args, CliServersCloseCell *cell)
 {
     const char *path = args->path;
     VerbaLinea *err_msg = args->err_msg;
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = path, .key_out = key);
-    EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_texts, .key = key);
-    EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_parses, .key = key);
+    EMBED_CALL(cli_servers_store_removed, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_texts, .key = key);
+    EMBED_CALL(cli_servers_store_removed, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_parses, .key = key);
     unsigned long long read = 0ULL;
     const unsigned char *const mapped = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
                                                    .size_pointer = &read, .owner = g_cli_servers_owner);
@@ -187,11 +234,10 @@ int cli_servers_close(const CliServersPathOutErrMsgFromToCfg *args)
     const int integer =
         (mapped != NULL) && EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = disk, .size = read);
     char root[CLI_PATH_MAX_LEN];
-    static CliServersSink s_sink;
-    if (integer && EMBED_CALL(files_checked_sink, ServersFilesCtx, .root = root, .sink = &s_sink))
+    if (integer && EMBED_CALL(files_checked_sink, ServersFilesCtx, .root = root, .sink = &cell->sink))
     {
         EMBED_CALL(cli_servers_path_size_root_sink_internal.check_own, CliServersPathSizeRootSinkCtx, .root = root,
-                   .path = path, .text = disk, .size = read, .sink = &s_sink);
+                   .path = path, .text = disk, .size = read, .sink = &cell->sink);
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
     EMBED_CALL(cli_servers_path_lsp_internal.plugins_close, CliServersPathLspCtx, .path = path);
@@ -211,7 +257,21 @@ int cli_servers_close(const CliServersPathOutErrMsgFromToCfg *args)
     return done;
 }
 
-int cli_servers_text_get(const CliServersPathOutErrMsgFromToCfg *args)
+int cli_servers_close(const CliServersPathOutErrMsgFromToCfg *args)
+{
+    CliServersCloseCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_servers_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_servers_close_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
+    return done;
+}
+
+static int cli_servers_text_get_run(const CliServersPathOutErrMsgFromToCfg *args)
 {
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
@@ -241,7 +301,29 @@ int cli_servers_text_get(const CliServersPathOutErrMsgFromToCfg *args)
     return 1;
 }
 
-char *cli_servers_text_alloc(const CliServersPathSizeTypeCtx *args)
+// One call of cli_servers_text_get as a job of the stores: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathOutErrMsgFromToCfg *args;
+    int result;
+} CliStoresJobServersTextGet;
+
+// the job of cli_servers_text_get, run by the thread that holds the claim of the stores
+static void cli_servers_text_get_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliStoresJobServersTextGet *const call = (CliStoresJobServersTextGet *)context;
+    call->result = cli_servers_text_get_run(call->args);
+}
+
+int cli_servers_text_get(const CliServersPathOutErrMsgFromToCfg *args)
+{
+    CliStoresJobServersTextGet call = {args, 0};
+    cli_servers_stores_run(cli_servers_text_get_job, &call);
+    return call.result;
+}
+
+static char *cli_servers_text_alloc_run(const CliServersPathSizeTypeCtx *args)
 {
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
@@ -269,7 +351,29 @@ char *cli_servers_text_alloc(const CliServersPathSizeTypeCtx *args)
     return reserved;
 }
 
-int cli_servers_text_measure(const CliServersPathSizeTypeCfg *args)
+// One call of cli_servers_text_alloc as a job of the stores: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathSizeTypeCtx *args;
+    char *result;
+} CliStoresJobServersTextAlloc;
+
+// the job of cli_servers_text_alloc, run by the thread that holds the claim of the stores
+static void cli_servers_text_alloc_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliStoresJobServersTextAlloc *const call = (CliStoresJobServersTextAlloc *)context;
+    call->result = cli_servers_text_alloc_run(call->args);
+}
+
+char *cli_servers_text_alloc(const CliServersPathSizeTypeCtx *args)
+{
+    CliStoresJobServersTextAlloc call = {args, NULL};
+    cli_servers_stores_run(cli_servers_text_alloc_job, &call);
+    return call.result;
+}
+
+static int cli_servers_text_measure_run(const CliServersPathSizeTypeCfg *args)
 {
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
@@ -288,4 +392,26 @@ int cli_servers_text_measure(const CliServersPathSizeTypeCfg *args)
                             .bytes = sizeof(one)});
     *args->size_pointer = one.text_size;
     return 1;
+}
+
+// One call of cli_servers_text_measure as a job of the stores: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathSizeTypeCfg *args;
+    int result;
+} CliStoresJobServersTextMeasure;
+
+// the job of cli_servers_text_measure, run by the thread that holds the claim of the stores
+static void cli_servers_text_measure_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliStoresJobServersTextMeasure *const call = (CliStoresJobServersTextMeasure *)context;
+    call->result = cli_servers_text_measure_run(call->args);
+}
+
+int cli_servers_text_measure(const CliServersPathSizeTypeCfg *args)
+{
+    CliStoresJobServersTextMeasure call = {args, 0};
+    cli_servers_stores_run(cli_servers_text_measure_job, &call);
+    return call.result;
 }

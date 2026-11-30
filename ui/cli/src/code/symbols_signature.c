@@ -510,7 +510,7 @@ EMBED_INLINE int cli_signature_store_written(const SymbolsSignatureCtx *args)
     return 1;
 }
 
-int cli_symbols_signature_read(const CliSymbolsPathTextSizeOutCfg *args)
+static int cli_symbols_signature_read_run(const CliSymbolsPathTextSizeOutCfg *args)
 {
     const char *path = args->path;
     CliSymbolSignature *const signature =
@@ -560,4 +560,26 @@ int cli_symbols_signature_read(const CliSymbolsPathTextSizeOutCfg *args)
         mmgr_line_put(args->err_msg, "the cells cannot meet the leaves of the lines passed");
     }
     return written;
+}
+
+// One call of cli_symbols_signature_read as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathTextSizeOutCfg *args;
+    int result;
+} CliTreeJobSymbolsSignatureRead;
+
+// the job of cli_symbols_signature_read, run by the thread that holds the claim of the tree
+static void cli_symbols_signature_read_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobSymbolsSignatureRead *const call = (CliTreeJobSymbolsSignatureRead *)context;
+    call->result = cli_symbols_signature_read_run(call->args);
+}
+
+int cli_symbols_signature_read(const CliSymbolsPathTextSizeOutCfg *args)
+{
+    CliTreeJobSymbolsSignatureRead call = {args, 0};
+    cli_tree_run(cli_symbols_signature_read_job, &call);
+    return call.result;
 }

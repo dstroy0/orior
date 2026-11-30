@@ -7,8 +7,6 @@
 #include "git.h"
 #include "review_internal.h"
 
-CliReview g_cli_review;
-
 // The lists that git gives a review, and the work state that holds the groups of pieces
 typedef struct
 {
@@ -43,4 +41,5 @@ typedef struct
     unsigned long long by_size;
     const char *subject_text;
     unsigned long long subject_size;
+    struct CliReview *review;
 } ReviewCtx;

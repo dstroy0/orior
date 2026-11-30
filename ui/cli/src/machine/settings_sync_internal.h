@@ -25,7 +25,7 @@ typedef struct CliSettingsSyncCtx CliSettingsSyncCtx;
 #define CLI_SETTINGS_SYNC_WRITTEN_CAPACITY (16ULL << 20u)
 
 // The work state that the call reads settings in: the tree, and a cell sized to the texts read into it. It begins empty
-// under the lock of the work that reads them, and goes back before the lock does
+// as the work that reads them begins, and goes back as that work ends
 typedef struct
 {
     CliJson json;

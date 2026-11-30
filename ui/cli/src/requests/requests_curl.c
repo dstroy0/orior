@@ -34,8 +34,8 @@ typedef struct
     int get;
 } CurlRead;
 
-// A read's work state, a cell taken with the lock and given back with it. That is the line's words, the line with its
-// carets taken off, the made texts and the body. Also the written request, and what the code reads
+// A read's work state, a cell of the temporary tier that the read takes and gives back. That is the line's words, the
+// line with its carets taken off, the made texts and the body. Also the written request, and what the code reads
 typedef struct
 {
     CliRequestsWords words;
@@ -47,8 +47,6 @@ typedef struct
     char written[CLI_REQUESTS_CURL_TEXT];
     CurlRead read;
 } CliCurlWorkState;
-
-static CliCurlWorkState *s_curl;
 
 typedef struct
 {
@@ -74,6 +72,7 @@ typedef struct
     const char *const *words;
     unsigned int count;
     int valued;
+    CliCurlWorkState *curl;
 } RequestsCurlCtx;
 // whether `size` bytes of `text` are `word`
 EMBED_INLINE int curl_is(const RequestsCurlCtx *args)
@@ -114,8 +113,8 @@ EMBED_INLINE int curl_header(const RequestsCurlCtx *args)
 // `size` bytes made into the pool of texts made: where they are
 EMBED_INLINE CurlText curl_init(const RequestsCurlCtx *args)
 {
-    const CurlText made = {s_curl->made + s_curl->created_line.at, args->size};
-    mmgr_line_put_n(&s_curl->created_line, args->bytes, args->size);
+    const CurlText made = {args->curl->made + args->curl->created_line.at, args->size};
+    mmgr_line_put_n(&args->curl->created_line, args->bytes, args->size);
     return made;
 }
 
@@ -146,7 +145,7 @@ EMBED_INLINE void curl_encode(const RequestsCurlCtx *args)
 // a piece of data put after those before it, joined by `&`
 EMBED_INLINE void curl_data_begin(const RequestsCurlCtx *args)
 {
-    mmgr_line_put(&s_curl->body_line, (args->read_out->data > 0u) ? "&" : "");
+    mmgr_line_put(&args->curl->body_line, (args->read_out->data > 0u) ? "&" : "");
     args->read_out->data += 1u;
 }
 
@@ -157,7 +156,7 @@ EMBED_INLINE int curl_among(const RequestsCurlCtx *args)
     unsigned int index = 0u;
     while (!among && (index < args->count))
     {
-        among = EMBED_CALL(curl_is, RequestsCurlCtx, .text = args->flag.at, .size = args->flag.size,
+        among = EMBED_CALL(curl_is, RequestsCurlCtx, .curl = args->curl, .text = args->flag.at, .size = args->flag.size,
                            .word_text = args->words[index]);
         index += 1u;
     }
@@ -184,9 +183,9 @@ EMBED_INLINE int curl_header_line(const RequestsCurlCtx *args)
                .start = &name_start, .end = &name_end);
     EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = args->value,
                .start = &text_start, .end = &text_end);
-    return EMBED_CALL(curl_header, RequestsCurlCtx, .read_out = args->read_out, .name = args->value + name_start,
-                      .name_size = name_end - name_start, .value = args->value + text_start,
-                      .value_size = text_end - text_start);
+    return EMBED_CALL(curl_header, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                      .name = args->value + name_start, .name_size = name_end - name_start,
+                      .value = args->value + text_start, .value_size = text_end - text_start);
 }
 
 // a piece of data of a -d or its kin, `value_size` bytes of `value`, put on the body. For --json, also the headers that
@@ -197,15 +196,17 @@ EMBED_INLINE int curl_data_put(const RequestsCurlCtx *args)
     static const char *const json[2] = {"Content-Type", "Accept"};
     static const char *const json_lower[2] = {"content-type", "accept"};
     curl_data_begin(args);
-    mmgr_line_put_n(&s_curl->body_line, args->value, args->value_size);
-    const int sent_json =
-        EMBED_CALL(curl_is, RequestsCurlCtx, .text = args->flag.at, .size = args->flag.size, .word_text = "--json");
+    mmgr_line_put_n(&args->curl->body_line, args->value, args->value_size);
+    const int sent_json = EMBED_CALL(curl_is, RequestsCurlCtx, .curl = args->curl, .text = args->flag.at,
+                                     .size = args->flag.size, .word_text = "--json");
     int fits = 1;
     unsigned int index = 0u;
     while (fits && sent_json && (index < 2u))
     {
-        fits = EMBED_CALL(curl_has, RequestsCurlCtx, .read = args->read_out, .lower = json_lower[index]) ||
-               EMBED_CALL(curl_header, RequestsCurlCtx, .read_out = args->read_out, .name = json[index],
+        fits = EMBED_CALL(curl_has, RequestsCurlCtx, .curl = args->curl, .read = args->read_out,
+                          .lower = json_lower[index]) ||
+               EMBED_CALL(curl_header, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                          .name = json[index],
                           .name_size = cellul.len(&(CatenaFinitaCfg){.src = json[index], .cap = CLI_POOL_BYTES}),
                           .value = "application/json", .value_size = 16u);
         index += 1u;
@@ -225,9 +226,9 @@ EMBED_INLINE void curl_urlencoded_put(const RequestsCurlCtx *args)
     const char *const equals =
         memor.chr(&(MemoriaCfg){.src = args->value, .val = '=', .bytes = (embed_word)args->value_size});
     const unsigned long long lead = (equals != NULL) ? ((unsigned long long)(equals - args->value) + 1u) : 0ULL;
-    mmgr_line_put_n(&s_curl->body_line, args->value, lead);
-    EMBED_CALL(curl_encode, RequestsCurlCtx, .text = args->value + lead, .size = args->value_size - lead,
-               .out = &s_curl->body_line);
+    mmgr_line_put_n(&args->curl->body_line, args->value, lead);
+    EMBED_CALL(curl_encode, RequestsCurlCtx, .curl = args->curl, .text = args->value + lead,
+               .size = args->value_size - lead, .out = &args->curl->body_line);
 }
 
 // the form `name=text` of a -F, `value_size` bytes of `value`, put on the read line. 1, or 0 where the line contains
@@ -257,12 +258,13 @@ EMBED_INLINE int curl_form_put(const RequestsCurlCtx *args)
 // 1, or 0 where the line contains the max headers
 EMBED_INLINE int curl_user_put(const RequestsCurlCtx *args)
 {
-    const unsigned long long start = s_curl->created_line.at;
-    mmgr_line_put(&s_curl->created_line, "Basic ");
-    EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &s_curl->created_line,
+    const unsigned long long start = args->curl->created_line.at;
+    mmgr_line_put(&args->curl->created_line, "Basic ");
+    EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &args->curl->created_line,
                .bytes = (const unsigned char *)args->value, .size = args->value_size);
-    return EMBED_CALL(curl_header, RequestsCurlCtx, .read_out = args->read_out, .name = "Authorization",
-                      .name_size = 13u, .value = s_curl->made + start, .value_size = s_curl->created_line.at - start);
+    return EMBED_CALL(curl_header, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                      .name = "Authorization", .name_size = 13u, .value = args->curl->made + start,
+                      .value_size = args->curl->created_line.at - start);
 }
 
 // the flag `flag` applied to the read line, `value_size` bytes of `value` its value. `valued` tells whether it is a
@@ -273,71 +275,74 @@ EMBED_INLINE int curl_flag_applied(const RequestsCurlCtx *args)
     const CurlText flag = args->flag;
     const CurlText value = {args->value, args->value_size};
     int fits = 1;
-    if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-X", "--request"},
-                   .count = 2u))
+    if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                   .words = (const char *const[]){"-X", "--request"}, .count = 2u))
     {
         args->read_out->method = value;
     }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-H", "--header"},
-                        .count = 2u))
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                        .words = (const char *const[]){"-H", "--header"}, .count = 2u))
     {
-        fits = EMBED_CALL(curl_header_line, RequestsCurlCtx, .read_out = args->read_out, .value = value.at,
-                          .value_size = value.size);
+        fits = EMBED_CALL(curl_header_line, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                          .value = value.at, .value_size = value.size);
     }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag,
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
                         .words = (const char *const[]){"-d", "--data", "--data-raw", "--data-binary", "--data-ascii",
                                                        "--json"},
                         .count = 6u))
     {
-        fits = EMBED_CALL(curl_data_put, RequestsCurlCtx, .read_out = args->read_out, .flag = flag, .value = value.at,
-                          .value_size = value.size);
-    }
-    else if (EMBED_CALL(curl_is, RequestsCurlCtx, .text = flag.at, .size = flag.size, .word_text = "--data-urlencode"))
-    {
-        EMBED_CALL(curl_urlencoded_put, RequestsCurlCtx, .read_out = args->read_out, .value = value.at,
-                   .value_size = value.size);
-    }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-F", "--form"},
-                        .count = 2u))
-    {
-        fits = EMBED_CALL(curl_form_put, RequestsCurlCtx, .read_out = args->read_out, .value = value.at,
-                          .value_size = value.size);
-    }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-u", "--user"},
-                        .count = 2u))
-    {
-        fits = EMBED_CALL(curl_user_put, RequestsCurlCtx, .read_out = args->read_out, .value = value.at,
-                          .value_size = value.size);
-    }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-A", "--user-agent"},
-                        .count = 2u))
-    {
-        fits = EMBED_CALL(curl_header, RequestsCurlCtx, .read_out = args->read_out, .name = "User-Agent",
-                          .name_size = 10u, .value = value.at, .value_size = value.size);
-    }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-e", "--referer"},
-                        .count = 2u))
-    {
-        fits = EMBED_CALL(curl_header, RequestsCurlCtx, .read_out = args->read_out, .name = "Referer", .name_size = 7u,
+        fits = EMBED_CALL(curl_data_put, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out, .flag = flag,
                           .value = value.at, .value_size = value.size);
     }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-b", "--cookie"},
-                        .count = 2u))
+    else if (EMBED_CALL(curl_is, RequestsCurlCtx, .curl = args->curl, .text = flag.at, .size = flag.size,
+                        .word_text = "--data-urlencode"))
     {
-        fits = EMBED_CALL(curl_header, RequestsCurlCtx, .read_out = args->read_out, .name = "Cookie", .name_size = 6u,
+        EMBED_CALL(curl_urlencoded_put, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                   .value = value.at, .value_size = value.size);
+    }
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                        .words = (const char *const[]){"-F", "--form"}, .count = 2u))
+    {
+        fits = EMBED_CALL(curl_form_put, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
                           .value = value.at, .value_size = value.size);
     }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-G", "--get"},
-                        .count = 2u))
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                        .words = (const char *const[]){"-u", "--user"}, .count = 2u))
+    {
+        fits = EMBED_CALL(curl_user_put, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                          .value = value.at, .value_size = value.size);
+    }
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                        .words = (const char *const[]){"-A", "--user-agent"}, .count = 2u))
+    {
+        fits = EMBED_CALL(curl_header, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                          .name = "User-Agent", .name_size = 10u, .value = value.at, .value_size = value.size);
+    }
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                        .words = (const char *const[]){"-e", "--referer"}, .count = 2u))
+    {
+        fits = EMBED_CALL(curl_header, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                          .name = "Referer", .name_size = 7u, .value = value.at, .value_size = value.size);
+    }
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                        .words = (const char *const[]){"-b", "--cookie"}, .count = 2u))
+    {
+        fits = EMBED_CALL(curl_header, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                          .name = "Cookie", .name_size = 6u, .value = value.at, .value_size = value.size);
+    }
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                        .words = (const char *const[]){"-G", "--get"}, .count = 2u))
     {
         args->read_out->get = 1;
     }
-    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .flag = flag, .words = (const char *const[]){"-I", "--head"},
-                        .count = 2u))
+    else if (EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = flag,
+                        .words = (const char *const[]){"-I", "--head"}, .count = 2u))
     {
-        args->read_out->method = EMBED_CALL(curl_init, RequestsCurlCtx, .bytes = "HEAD", .size = 4u);
+        args->read_out->method =
+            EMBED_CALL(curl_init, RequestsCurlCtx, .curl = args->curl, .bytes = "HEAD", .size = 4u);
     }
-    else if (EMBED_CALL(curl_is, RequestsCurlCtx, .text = flag.at, .size = flag.size, .word_text = "--url"))
+    else if (EMBED_CALL(curl_is, RequestsCurlCtx, .curl = args->curl, .text = flag.at, .size = flag.size,
+                        .word_text = "--url"))
     {
         args->read_out->url = value;
     }
@@ -391,21 +396,22 @@ EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
                                          "--key",
                                          "-c",
                                          "--cookie-jar"};
-    const int takes_value = EMBED_CALL(curl_among, RequestsCurlCtx, .flag = args->flag, .words = valued,
-                                       .count = sizeof(valued) / sizeof(valued[0]));
+    const int takes_value = EMBED_CALL(curl_among, RequestsCurlCtx, .curl = args->curl, .flag = args->flag,
+                                       .words = valued, .count = sizeof(valued) / sizeof(valued[0]));
     if (takes_value && (value.at == NULL))
     {
         *at += 1u;
-        if (*at >= s_curl->words.count)
+        if (*at >= args->curl->words.count)
         {
             mmgr_line_put_n(args->err_msg, args->flag.at, args->flag.size);
             mmgr_line_put(args->err_msg, " wants a value");
             return 0;
         }
-        value = (CurlText){s_curl->words.text + s_curl->words.word_text[*at].at, s_curl->words.word_text[*at].size};
+        value = (CurlText){args->curl->words.text + args->curl->words.word_text[*at].at,
+                           args->curl->words.word_text[*at].size};
     }
-    const int fits = EMBED_CALL(curl_flag_applied, RequestsCurlCtx, .read_out = args->read_out, .flag = args->flag,
-                                .value = value.at, .value_size = value.size, .valued = takes_value);
+    const int fits = EMBED_CALL(curl_flag_applied, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
+                                .flag = args->flag, .value = value.at, .value_size = value.size, .valued = takes_value);
     if (!fits)
     {
         mmgr_line_put(args->err_msg, "the curl line is larger than impero supports");
@@ -464,8 +470,8 @@ EMBED_INLINE void curl_forms(const RequestsCurlCtx *args)
         {
             unsigned long long start = 0ULL;
             unsigned long long length = 0ULL;
-            EMBED_CALL(curl_file_name, RequestsCurlCtx, .path = value.at + 1, .size = value.size - 1u, .start = &start,
-                       .length = &length);
+            EMBED_CALL(curl_file_name, RequestsCurlCtx, .curl = args->curl, .path = value.at + 1,
+                       .size = value.size - 1u, .start = &start, .length = &length);
             mmgr_line_put(args->out, "\"; filename=\"");
             mmgr_line_put_n(args->out, value.at + 1 + start, length);
             mmgr_line_put(args->out, "\"\n\n< ");
@@ -484,9 +490,9 @@ EMBED_INLINE void curl_forms(const RequestsCurlCtx *args)
 // the line read written as a request of a file into `out`
 EMBED_INLINE void curl_write(const RequestsCurlCtx *args)
 {
-    const int moved = args->read->get && (s_curl->body_line.at > 0u);
+    const int moved = args->read->get && (args->curl->body_line.at > 0u);
     const int forms = (args->read->forms > 0u);
-    const int body = forms || (!moved && (s_curl->body_line.at > 0u));
+    const int body = forms || (!moved && (args->curl->body_line.at > 0u));
     if (args->read->method.at != NULL)
     {
         mmgr_line_put_n(args->out, args->read->method.at, args->read->method.size);
@@ -504,7 +510,7 @@ EMBED_INLINE void curl_write(const RequestsCurlCtx *args)
                           .src = args->read->url.at, .val = '?', .bytes = (embed_word)args->read->url.size}) != NULL)
                          ? '&'
                          : '?');
-        mmgr_line_put_n(args->out, s_curl->body, s_curl->body_line.at);
+        mmgr_line_put_n(args->out, args->curl->body, args->curl->body_line.at);
     }
     mmgr_line_ch(args->out, '\n');
     for (unsigned int at = 0u; at < args->read->headers; at += 1u)
@@ -531,29 +537,29 @@ EMBED_INLINE void curl_write(const RequestsCurlCtx *args)
     {
         return;
     }
-    if (!EMBED_CALL(curl_has, RequestsCurlCtx, .read = args->read, .lower = "content-type"))
+    if (!EMBED_CALL(curl_has, RequestsCurlCtx, .curl = args->curl, .read = args->read, .lower = "content-type"))
     {
         mmgr_line_put(args->out, "Content-Type: application/x-www-form-urlencoded\n");
     }
     mmgr_line_ch(args->out, '\n');
     const int file =
-        (s_curl->body[0] == '@') &&
-        (memor.chr(&(MemoriaCfg){.src = s_curl->body, .val = '\n', .bytes = s_curl->body_line.at}) == NULL);
+        (args->curl->body[0] == '@') &&
+        (memor.chr(&(MemoriaCfg){.src = args->curl->body, .val = '\n', .bytes = args->curl->body_line.at}) == NULL);
     mmgr_line_put(args->out, file ? "< " : "");
-    mmgr_line_put_n(args->out, s_curl->body + (file ? 1u : 0u), s_curl->body_line.at - (file ? 1u : 0u));
+    mmgr_line_put_n(args->out, args->curl->body + (file ? 1u : 0u), args->curl->body_line.at - (file ? 1u : 0u));
     mmgr_line_ch(args->out, '\n');
 }
 
 // the words of the line read into the line read: 1, or 0 with why given
 EMBED_INLINE int curl_read(const RequestsCurlCtx *args)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_curl->read, .val = 0, .bytes = sizeof(s_curl->read)});
-    s_curl->created_line = (VerbaLinea){s_curl->made, sizeof(s_curl->made), 0ULL};
-    s_curl->body_line = (VerbaLinea){s_curl->body, sizeof(s_curl->body), 0ULL};
-    for (unsigned int at = 1u; at < s_curl->words.count; at += 1u)
+    memor.set(&(MemoriaCfg){.dst = &args->curl->read, .val = 0, .bytes = sizeof(args->curl->read)});
+    args->curl->created_line = (VerbaLinea){args->curl->made, sizeof(args->curl->made), 0ULL};
+    args->curl->body_line = (VerbaLinea){args->curl->body, sizeof(args->curl->body), 0ULL};
+    for (unsigned int at = 1u; at < args->curl->words.count; at += 1u)
     {
-        const CurlText word_text = {s_curl->words.text + s_curl->words.word_text[at].at,
-                                    s_curl->words.word_text[at].size};
+        const CurlText word_text = {args->curl->words.text + args->curl->words.word_text[at].at,
+                                    args->curl->words.word_text[at].size};
         const char *const equals =
             memor.chr(&(MemoriaCfg){.src = word_text.at, .val = '=', .bytes = (embed_word)word_text.size});
         const int split =
@@ -562,18 +568,18 @@ EMBED_INLINE int curl_read(const RequestsCurlCtx *args)
         const CurlText joined =
             split ? (CurlText){equals + 1, word_text.size - (unsigned long long)(equals - word_text.at) - 1u}
                   : (CurlText){NULL, 0ULL};
-        if (!EMBED_CALL(curl_flag, RequestsCurlCtx, .read_out = &s_curl->read, .flag = flag, .joined = joined,
-                        .at = &at, .err_msg = args->err_msg))
+        if (!EMBED_CALL(curl_flag, RequestsCurlCtx, .curl = args->curl, .read_out = &args->curl->read, .flag = flag,
+                        .joined = joined, .at = &at, .err_msg = args->err_msg))
         {
             return 0;
         }
     }
-    if (!mmgr_line_ok(&s_curl->created_line) || !mmgr_line_ok(&s_curl->body_line))
+    if (!mmgr_line_ok(&args->curl->created_line) || !mmgr_line_ok(&args->curl->body_line))
     {
         mmgr_line_put(args->err_msg, "the curl line is larger than impero supports");
         return 0;
     }
-    if (s_curl->read.url.at == NULL)
+    if (args->curl->read.url.at == NULL)
     {
         mmgr_line_put(args->err_msg, "the curl line names no address");
         return 0;
@@ -589,8 +595,8 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
                .end = &end);
     const char *text = args->line_text + start;
     unsigned long long length = end - start;
-    s_curl = g_platform_guard->temporary_buf_alloc(sizeof(*s_curl), g_cli_requests_owner);
-    if (s_curl == NULL)
+    CliCurlWorkState *const curl = g_platform_guard->temporary_buf_alloc(sizeof(*curl), g_cli_requests_owner);
+    if (curl == NULL)
     {
         mmgr_line_put(args->err_msg, "a curl line's reading could not be taken");
         return 0;
@@ -601,33 +607,33 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
                                .text = text, .size = length, .needle = "^\r\n") ||
                     EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,
                                .text = text, .size = length, .needle = "^\"");
-    VerbaLinea uncareted = {s_curl->uncareted, sizeof(s_curl->uncareted), 0ULL};
+    VerbaLinea uncareted = {curl->uncareted, sizeof(curl->uncareted), 0ULL};
     if (cmd)
     {
         EMBED_CALL(cli_requests_size_out_internal.uncareted, CliRequestsSizeOutCtx, .line = text, .size = length,
                    .out = &uncareted);
-        text = s_curl->uncareted;
+        text = curl->uncareted;
         length = uncareted.at;
     }
     int read = (!cmd || mmgr_line_ok(&uncareted)) &&
                EMBED_CALL(cli_requests_size_internal.words, CliRequestsSizeCtx, .line = text, .size = length,
-                          .words = &s_curl->words, .err_msg = args->err_msg);
+                          .words = &curl->words, .err_msg = args->err_msg);
     if (cmd && !mmgr_line_ok(&uncareted))
     {
         mmgr_line_put(args->err_msg, "the curl line is larger than impero supports");
     }
-    if (read && ((s_curl->words.count == 0u) ||
-                 !EMBED_CALL(curl_is, RequestsCurlCtx, .text = s_curl->words.text + s_curl->words.word_text[0].at,
-                             .size = s_curl->words.word_text[0].size, .word_text = "curl")))
+    if (read && ((curl->words.count == 0u) || !EMBED_CALL(curl_is, RequestsCurlCtx, .curl = curl,
+                                                          .text = curl->words.text + curl->words.word_text[0].at,
+                                                          .size = curl->words.word_text[0].size, .word_text = "curl")))
     {
         mmgr_line_put(args->err_msg, "the text is no curl line");
         read = 0;
     }
-    read = read && EMBED_CALL(curl_read, RequestsCurlCtx, .err_msg = args->err_msg);
-    VerbaLinea written = {s_curl->written, sizeof(s_curl->written), 0ULL};
+    read = read && EMBED_CALL(curl_read, RequestsCurlCtx, .curl = curl, .err_msg = args->err_msg);
+    VerbaLinea written = {curl->written, sizeof(curl->written), 0ULL};
     if (read)
     {
-        EMBED_CALL(curl_write, RequestsCurlCtx, .read = &s_curl->read, .out = &written);
+        EMBED_CALL(curl_write, RequestsCurlCtx, .curl = curl, .read = &curl->read, .out = &written);
         read = mmgr_line_ok(&written);
         if (!read)
         {
@@ -637,11 +643,10 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
     if (read)
     {
         EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
-                   .text = s_curl->written, .length = written.at);
+                   .text = curl->written, .length = written.at);
     }
     // a request's headers may carry a secret, and the pool leaves a cell as it is
-    mmgr_zero_buf(s_curl, sizeof(*s_curl));
-    g_platform_guard->persistent_buf_release(s_curl, g_cli_requests_owner);
-    s_curl = NULL;
+    mmgr_zero_buf(curl, sizeof(*curl));
+    g_platform_guard->persistent_buf_release(curl, g_cli_requests_owner);
     return read;
 }

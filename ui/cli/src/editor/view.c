@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// view.c: the editor's view of a stored text. One cell holds the views, under a lock of their own. A view reads the
-// text's lines under the documents' lock, and edits it through cli_document_edit, one edit a time. Each edit goes into
+// view.c: the editor's view of a stored text. One cell holds the views, which only a job of the views reads and
+// writes. A view reads the text's lines in jobs of the documents, and edits it through cli_document_edit, one edit a
+// time. Each edit goes into
 // a step with the text it took out. Thus an undo of the step writes that text back over what it put in.
 //
 // A column is in UTF-16 units, as the text's lines are in the store. The call reads the pointer's cell into a column,
@@ -9,12 +10,13 @@
 #include "view.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
+#include "../command_line/job_ring.h"
 #include "embed_types.h"
 
 #include "../../../../includes/regexp/regexp.h"
 #include "../code/symbols.h"
-#include "../command_line/pool.h"
 #include "../command_line/command_line.h"
+#include "../command_line/pool.h"
 #include "../plugins/plugins.h"
 #include "../remote/remote_views.h"
 #include "../servers/servers_internal.h"
@@ -257,6 +259,15 @@ typedef struct
 // the work changes it. A copy goes back before a call that reaches the table under the same key, and reads again
 // after it
 static const CarcerMovableEntry *s_views;
+
+// The jobs of the views, on a claim and job ring of their own
+static CliJobRing s_view_jobs = CLI_JOB_RING_INIT(s_view_jobs);
+
+// `run` with `context` run as one job of the views
+static void cli_view_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_view_jobs, run, context);
+}
 // the place of the view displayed and of the one displayed before it, each -1 for none
 static int s_displayed = -1;
 static int s_last = -1;
@@ -853,7 +864,7 @@ EMBED_INLINE void view_language_read(const ViewCtx *args)
 
 EMBED_INLINE void view_column_measure_all(const ViewCtx *args);
 
-int cli_view_open(const CliViewCfg *args)
+static int cli_view_open_run(const CliViewCfg *args)
 {
     const char *key = args->key;
     const char *path = args->path;
@@ -930,6 +941,28 @@ int cli_view_open(const CliViewCfg *args)
     return 1;
 }
 
+// One call of cli_view_open as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewCfg *args;
+    int result;
+} CliViewsJobViewOpen;
+
+// the job of cli_view_open, run by the thread that holds the claim of the views
+static void cli_view_open_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewOpen *const call = (CliViewsJobViewOpen *)context;
+    call->result = cli_view_open_run(call->args);
+}
+
+int cli_view_open(const CliViewCfg *args)
+{
+    CliViewsJobViewOpen call = {args, 0};
+    cli_view_run(cli_view_open_job, &call);
+    return call.result;
+}
+
 void cli_view_watch(const CliViewAtCfg *args)
 {
     s_watcher = args->watcher;
@@ -938,7 +971,7 @@ void cli_view_watch(const CliViewAtCfg *args)
 // On the view thread: every answer the pair workers pushed popped and its cell given back (view_pair_answers_taken)
 static void view_pair_answers_taken(void);
 
-void cli_view_close(const CliViewCfg *args)
+static void cli_view_close_run(const CliViewCfg *args)
 {
     // An answer of a pair ask that landed before the close holds a cell of the views' owner until a take of it. A
     // closed document leaves none behind
@@ -993,7 +1026,27 @@ void cli_view_close(const CliViewCfg *args)
     }
 }
 
-unsigned int cli_view_count(void)
+// One call of cli_view_close as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewCfg *args;
+} CliViewsJobViewClose;
+
+// the job of cli_view_close, run by the thread that holds the claim of the views
+static void cli_view_close_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewClose *const call = (CliViewsJobViewClose *)context;
+    cli_view_close_run(call->args);
+}
+
+void cli_view_close(const CliViewCfg *args)
+{
+    CliViewsJobViewClose call = {args};
+    cli_view_run(cli_view_close_job, &call);
+}
+
+static unsigned int cli_view_count_run(void)
 {
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < CLI_VIEWS; at += 1u)
@@ -1003,10 +1056,53 @@ unsigned int cli_view_count(void)
     return count;
 }
 
-int cli_view_key(const CliViewAtCfg *args)
+// One call of cli_view_count as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    unsigned int result;
+} CliViewsJobViewCount;
+
+// the job of cli_view_count, run by the thread that holds the claim of the views
+static void cli_view_count_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewCount *const call = (CliViewsJobViewCount *)context;
+    call->result = cli_view_count_run();
+}
+
+unsigned int cli_view_count(void)
+{
+    CliViewsJobViewCount call = {0};
+    cli_view_run(cli_view_count_job, &call);
+    return call.result;
+}
+
+static int cli_view_key_run(const CliViewAtCfg *args)
 {
     return EMBED_CALL(view_record_key, ViewCtx, .at_u32 = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at),
                       .key_out = args->key_out);
+}
+
+// One call of cli_view_key as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    int result;
+} CliViewsJobViewKey;
+
+// the job of cli_view_key, run by the thread that holds the claim of the views
+static void cli_view_key_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewKey *const call = (CliViewsJobViewKey *)context;
+    call->result = cli_view_key_run(call->args);
+}
+
+int cli_view_key(const CliViewAtCfg *args)
+{
+    CliViewsJobViewKey call = {args, 0};
+    cli_view_run(cli_view_key_job, &call);
+    return call.result;
 }
 
 int cli_view_path_at(const CliViewAtCfg *args)
@@ -1024,7 +1120,7 @@ int cli_view_path_at(const CliViewAtCfg *args)
     return 1;
 }
 
-const char *cli_view_name_at(const CliViewAtCfg *args)
+static const char *cli_view_name_at_run(const CliViewAtCfg *args)
 {
     if (!cli_view_path_at(&(CliViewAtCfg){.at = args->at, .path_out = args->path_out}))
     {
@@ -1036,17 +1132,81 @@ const char *cli_view_name_at(const CliViewAtCfg *args)
                       .set = "/\\");
 }
 
-int cli_view_displayed(void)
+// One call of cli_view_name_at as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    const char *result;
+} CliViewsJobViewNameAt;
+
+// the job of cli_view_name_at, run by the thread that holds the claim of the views
+static void cli_view_name_at_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewNameAt *const call = (CliViewsJobViewNameAt *)context;
+    call->result = cli_view_name_at_run(call->args);
+}
+
+const char *cli_view_name_at(const CliViewAtCfg *args)
+{
+    CliViewsJobViewNameAt call = {args, NULL};
+    cli_view_run(cli_view_name_at_job, &call);
+    return call.result;
+}
+
+static int cli_view_displayed_run(void)
 {
     return EMBED_CALL(view_tab_at, ViewCtx, .index = s_displayed);
 }
 
-int cli_view_last(void)
+// One call of cli_view_displayed as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    int result;
+} CliViewsJobViewDisplayed;
+
+// the job of cli_view_displayed, run by the thread that holds the claim of the views
+static void cli_view_displayed_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewDisplayed *const call = (CliViewsJobViewDisplayed *)context;
+    call->result = cli_view_displayed_run();
+}
+
+int cli_view_displayed(void)
+{
+    CliViewsJobViewDisplayed call = {-1};
+    cli_view_run(cli_view_displayed_job, &call);
+    return call.result;
+}
+
+static int cli_view_last_run(void)
 {
     return EMBED_CALL(view_tab_at, ViewCtx, .index = s_last);
 }
 
-void cli_view_show(const CliViewAtCfg *args)
+// One call of cli_view_last as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    int result;
+} CliViewsJobViewLast;
+
+// the job of cli_view_last, run by the thread that holds the claim of the views
+static void cli_view_last_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewLast *const call = (CliViewsJobViewLast *)context;
+    call->result = cli_view_last_run();
+}
+
+int cli_view_last(void)
+{
+    CliViewsJobViewLast call = {-1};
+    cli_view_run(cli_view_last_job, &call);
+    return call.result;
+}
+
+static void cli_view_show_run(const CliViewAtCfg *args)
 {
     const unsigned int place = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
     if (place != CLI_VIEWS)
@@ -1057,7 +1217,27 @@ void cli_view_show(const CliViewAtCfg *args)
     }
 }
 
-int cli_view_closing(const CliViewAtCfg *args)
+// One call of cli_view_show as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+} CliViewsJobViewShow;
+
+// the job of cli_view_show, run by the thread that holds the claim of the views
+static void cli_view_show_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewShow *const call = (CliViewsJobViewShow *)context;
+    cli_view_show_run(call->args);
+}
+
+void cli_view_show(const CliViewAtCfg *args)
+{
+    CliViewsJobViewShow call = {args};
+    cli_view_run(cli_view_show_job, &call);
+}
+
+static int cli_view_closing_run(const CliViewAtCfg *args)
 {
     const unsigned int place = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
     int closing = 0;
@@ -1072,7 +1252,29 @@ int cli_view_closing(const CliViewAtCfg *args)
     return closing;
 }
 
-void cli_view_closing_set(const CliViewAtCfg *args)
+// One call of cli_view_closing as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    int result;
+} CliViewsJobViewClosing;
+
+// the job of cli_view_closing, run by the thread that holds the claim of the views
+static void cli_view_closing_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewClosing *const call = (CliViewsJobViewClosing *)context;
+    call->result = cli_view_closing_run(call->args);
+}
+
+int cli_view_closing(const CliViewAtCfg *args)
+{
+    CliViewsJobViewClosing call = {args, 0};
+    cli_view_run(cli_view_closing_job, &call);
+    return call.result;
+}
+
+static void cli_view_closing_set_run(const CliViewAtCfg *args)
 {
     const unsigned int place = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
     if (place != CLI_VIEWS)
@@ -1083,6 +1285,26 @@ void cli_view_closing_set(const CliViewAtCfg *args)
                                 .src = &args->closing,
                                 .bytes = sizeof(args->closing)});
     }
+}
+
+// One call of cli_view_closing_set as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+} CliViewsJobViewClosingSet;
+
+// the job of cli_view_closing_set, run by the thread that holds the claim of the views
+static void cli_view_closing_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewClosingSet *const call = (CliViewsJobViewClosingSet *)context;
+    cli_view_closing_set_run(call->args);
+}
+
+void cli_view_closing_set(const CliViewAtCfg *args)
+{
+    CliViewsJobViewClosingSet call = {args};
+    cli_view_run(cli_view_closing_set_job, &call);
 }
 
 int cli_view_sticky(void)
@@ -1465,7 +1687,7 @@ EMBED_INLINE void view_units_store(const ViewCtx *args)
 }
 
 // The units of `line` read into the view's line cell, where they are not the line read last. A text in the store copies
-// under the documents' lock. A paged text reads through the pages and becomes units. Each goes through a temporary cell
+// in a job of the documents. A paged text reads through the pages and becomes units. Each goes through a temporary cell
 EMBED_INLINE void view_line_read(const ViewCtx *args)
 {
     unsigned long long line = args->line;
@@ -1501,8 +1723,8 @@ EMBED_INLINE void view_line_read(const ViewCtx *args)
     // The line's count first, then its units, each read as a job of the store. A line that changed between the two
     // reads gives no more units than the first count made room for
     unsigned long long length = 0ULL;
-    const int there = EMBED_CALL(cli_document_line_units, CliDocumentLineUnitsCfg, .key = args->view->key,
-                                 .line = line, .count = &length, .dst = NULL, .capacity = 0ULL, .from = 0ULL) != 0ULL;
+    const int there = EMBED_CALL(cli_document_line_units, CliDocumentLineUnitsCfg, .key = args->view->key, .line = line,
+                                 .count = &length, .dst = NULL, .capacity = 0ULL, .from = 0ULL) != 0ULL;
     if (there && EMBED_CALL(view_units_capacity, ViewCtx, .view = args->view, .units_u64 = length))
     {
         unsigned short *const units =
@@ -4272,40 +4494,26 @@ EMBED_INLINE void view_line_select(const ViewCtx *args)
                .extend = 1, .saved = 0);
 }
 
-// the ASCII marks in the order a collation of the root locale orders them, blanks before them, digits and characters
-// after
-static const char s_view_marks[] = "_-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
-
-// Each byte's first rank in the collation: a blank, a mark in its order, a digit, and a character whatever its case.
-// A byte past ASCII comes past them all. The table comes once
-static unsigned short s_view_ranks[256];
-
-static void view_ranks_init(void)
-{
-    if (s_view_ranks['a'] != 0u)
-    {
-        return;
-    }
-    for (unsigned int byte = 0u; byte < 256u; byte += 1u)
-    {
-        s_view_ranks[byte] = (unsigned short)(1000u + byte);
-    }
-    s_view_ranks[' '] = 1u;
-    s_view_ranks['\t'] = 1u;
-    for (unsigned int at = 0u; at + 1u < sizeof(s_view_marks); at += 1u)
-    {
-        s_view_ranks[(unsigned char)s_view_marks[at]] = (unsigned short)(2u + at);
-    }
-    for (unsigned int digit = '0'; digit <= '9'; digit += 1u)
-    {
-        s_view_ranks[digit] = (unsigned short)(100u + digit);
-    }
-    for (unsigned int character = 'a'; character <= 'z'; character += 1u)
-    {
-        s_view_ranks[character] = (unsigned short)(300u + character);
-        s_view_ranks[character - ('a' - 'A')] = (unsigned short)(300u + character);
-    }
-}
+// Each byte's first rank in the collation: a blank, then an ASCII mark in the order that a collation of the root locale
+// orders them. Then a digit, then a character whatever its case. A byte past ASCII comes past them all
+static const unsigned short s_view_ranks[256] = {
+    1000u, 1001u, 1002u, 1003u, 1004u, 1005u, 1006u, 1007u, 1008u, 1u,    1010u, 1011u, 1012u, 1013u, 1014u, 1015u,
+    1016u, 1017u, 1018u, 1019u, 1020u, 1021u, 1022u, 1023u, 1024u, 1025u, 1026u, 1027u, 1028u, 1029u, 1030u, 1031u,
+    1u,    7u,    11u,   23u,   33u,   24u,   22u,   10u,   12u,   13u,   19u,   27u,   4u,    3u,    9u,    20u,
+    148u,  149u,  150u,  151u,  152u,  153u,  154u,  155u,  156u,  157u,  6u,    5u,    28u,   29u,   30u,   8u,
+    18u,   397u,  398u,  399u,  400u,  401u,  402u,  403u,  404u,  405u,  406u,  407u,  408u,  409u,  410u,  411u,
+    412u,  413u,  414u,  415u,  416u,  417u,  418u,  419u,  420u,  421u,  422u,  14u,   21u,   15u,   26u,   2u,
+    25u,   397u,  398u,  399u,  400u,  401u,  402u,  403u,  404u,  405u,  406u,  407u,  408u,  409u,  410u,  411u,
+    412u,  413u,  414u,  415u,  416u,  417u,  418u,  419u,  420u,  421u,  422u,  16u,   31u,   17u,   32u,   1127u,
+    1128u, 1129u, 1130u, 1131u, 1132u, 1133u, 1134u, 1135u, 1136u, 1137u, 1138u, 1139u, 1140u, 1141u, 1142u, 1143u,
+    1144u, 1145u, 1146u, 1147u, 1148u, 1149u, 1150u, 1151u, 1152u, 1153u, 1154u, 1155u, 1156u, 1157u, 1158u, 1159u,
+    1160u, 1161u, 1162u, 1163u, 1164u, 1165u, 1166u, 1167u, 1168u, 1169u, 1170u, 1171u, 1172u, 1173u, 1174u, 1175u,
+    1176u, 1177u, 1178u, 1179u, 1180u, 1181u, 1182u, 1183u, 1184u, 1185u, 1186u, 1187u, 1188u, 1189u, 1190u, 1191u,
+    1192u, 1193u, 1194u, 1195u, 1196u, 1197u, 1198u, 1199u, 1200u, 1201u, 1202u, 1203u, 1204u, 1205u, 1206u, 1207u,
+    1208u, 1209u, 1210u, 1211u, 1212u, 1213u, 1214u, 1215u, 1216u, 1217u, 1218u, 1219u, 1220u, 1221u, 1222u, 1223u,
+    1224u, 1225u, 1226u, 1227u, 1228u, 1229u, 1230u, 1231u, 1232u, 1233u, 1234u, 1235u, 1236u, 1237u, 1238u, 1239u,
+    1240u, 1241u, 1242u, 1243u, 1244u, 1245u, 1246u, 1247u, 1248u, 1249u, 1250u, 1251u, 1252u, 1253u, 1254u, 1255u,
+};
 
 // The runs of digits at `from_u64s` in `text`, `size` bytes, and at `to_u64s` in `supplied`, `length` bytes. They
 // compare as the numbers they write, without their leading zeros, and each place moves past its run. Returns -1 or 1
@@ -4545,7 +4753,6 @@ static int view_lines_sort(const ViewCtx *args)
     }
     else
     {
-        view_ranks_init();
         EMBED_CALL(view_lines_merge, ViewCtx, .text = consumed, .start = start, .order = order, .work = work,
                    .count_u32 = count, .compare = view_lines_collated, .descending = args->descending);
     }
@@ -5664,8 +5871,8 @@ EMBED_INLINE int view_input_taken(const ViewCtx *args)
         break;
     }
     case CLI_VIEW_POSITION: {
-        // The cursor put at the line `row` and the unit `column`, each cut to the text, and the top goes with it. A place
-        // with `shift` keeps the anchor where it is, and the selection runs from it to the cursor
+        // The cursor put at the line `row` and the unit `column`, each cut to the text, and the top goes with it. A
+        // place with `shift` keeps the anchor where it is, and the selection runs from it to the cursor
         const unsigned long long lines = EMBED_CALL(view_lines, ViewCtx, .view_read = view);
         const unsigned long long last = (lines > 0ULL) ? lines - 1ULL : 0ULL;
         const unsigned long long line = (args->input->row < lines) ? args->input->row : last;
@@ -5993,8 +6200,8 @@ EMBED_INLINE unsigned long long view_rows_find(const ViewCtx *args)
     return low;
 }
 
-// A fold of the text kept among those seen where it opens on one of the frame's rows. The texts' lock comes here, and
-// no line reads under it
+// A fold of the text kept among those seen where it opens on one of the frame's rows. The call comes here in a job of
+// the documents, and reads no line there
 static void view_fold_visit(const CliFoldEachCfg *args)
 {
     CliViewFoldsSeen *const folds = args->context;
@@ -6287,7 +6494,7 @@ EMBED_INLINE unsigned int view_stickies(const ViewCtx *args)
     return count;
 }
 
-int cli_view_input(const CliViewInputCfg *args)
+static int cli_view_input_run(const CliViewInputCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6309,6 +6516,28 @@ int cli_view_input(const CliViewInputCfg *args)
         cli_remote_view_input(args->key, args->input);
     }
     return reserved;
+}
+
+// One call of cli_view_input as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewInputCfg *args;
+    int result;
+} CliViewsJobViewInput;
+
+// the job of cli_view_input, run by the thread that holds the claim of the views
+static void cli_view_input_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewInput *const call = (CliViewsJobViewInput *)context;
+    call->result = cli_view_input_run(call->args);
+}
+
+int cli_view_input(const CliViewInputCfg *args)
+{
+    CliViewsJobViewInput call = {args, 0};
+    cli_view_run(cli_view_input_job, &call);
+    return call.result;
 }
 
 // The frame `frame_read` of `bytes` bytes, built in a cell of this call, kept in the movable cell of the view `view`.
@@ -6528,7 +6757,7 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     return frame_bytes;
 }
 
-unsigned long long cli_view_frame_build(const CliViewAtCfg *args)
+static unsigned long long cli_view_frame_build_run(const CliViewAtCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6545,14 +6774,58 @@ unsigned long long cli_view_frame_build(const CliViewAtCfg *args)
     return bytes;
 }
 
-unsigned long long cli_view_frame_bytes(const CliViewAtCfg *args)
+// One call of cli_view_frame_build as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    unsigned long long result;
+} CliViewsJobViewFrameBuild;
+
+// the job of cli_view_frame_build, run by the thread that holds the claim of the views
+static void cli_view_frame_build_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewFrameBuild *const call = (CliViewsJobViewFrameBuild *)context;
+    call->result = cli_view_frame_build_run(call->args);
+}
+
+unsigned long long cli_view_frame_build(const CliViewAtCfg *args)
+{
+    CliViewsJobViewFrameBuild call = {args, 0};
+    cli_view_run(cli_view_frame_build_job, &call);
+    return call.result;
+}
+
+static unsigned long long cli_view_frame_bytes_run(const CliViewAtCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     return ((view != NULL) && (view->frame != NULL)) ? view->frame_bytes : 0ULL;
 }
 
-const CliViewFrame *cli_view_frame_read(const CliViewAtCfg *args)
+// One call of cli_view_frame_bytes as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    unsigned long long result;
+} CliViewsJobViewFrameBytes;
+
+// the job of cli_view_frame_bytes, run by the thread that holds the claim of the views
+static void cli_view_frame_bytes_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewFrameBytes *const call = (CliViewsJobViewFrameBytes *)context;
+    call->result = cli_view_frame_bytes_run(call->args);
+}
+
+unsigned long long cli_view_frame_bytes(const CliViewAtCfg *args)
+{
+    CliViewsJobViewFrameBytes call = {args, 0};
+    cli_view_run(cli_view_frame_bytes_job, &call);
+    return call.result;
+}
+
+static const CliViewFrame *cli_view_frame_read_run(const CliViewAtCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6575,14 +6848,58 @@ const CliViewFrame *cli_view_frame_read(const CliViewAtCfg *args)
     return frame;
 }
 
-unsigned long long cli_view_top(const CliViewAtCfg *args)
+// One call of cli_view_frame_read as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    const CliViewFrame *result;
+} CliViewsJobViewFrameRead;
+
+// the job of cli_view_frame_read, run by the thread that holds the claim of the views
+static void cli_view_frame_read_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewFrameRead *const call = (CliViewsJobViewFrameRead *)context;
+    call->result = cli_view_frame_read_run(call->args);
+}
+
+const CliViewFrame *cli_view_frame_read(const CliViewAtCfg *args)
+{
+    CliViewsJobViewFrameRead call = {args, NULL};
+    cli_view_run(cli_view_frame_read_job, &call);
+    return call.result;
+}
+
+static unsigned long long cli_view_top_run(const CliViewAtCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     return (view != NULL) ? view->top : 0ULL;
 }
 
-int cli_view_cursor(const CliViewCursorCfg *args)
+// One call of cli_view_top as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewAtCfg *args;
+    unsigned long long result;
+} CliViewsJobViewTop;
+
+// the job of cli_view_top, run by the thread that holds the claim of the views
+static void cli_view_top_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewTop *const call = (CliViewsJobViewTop *)context;
+    call->result = cli_view_top_run(call->args);
+}
+
+unsigned long long cli_view_top(const CliViewAtCfg *args)
+{
+    CliViewsJobViewTop call = {args, 0};
+    cli_view_run(cli_view_top_job, &call);
+    return call.result;
+}
+
+static int cli_view_cursor_run(const CliViewCursorCfg *args)
 {
     CliPosition *cursor = args->cursor;
     CliPosition *anchor = args->anchor;
@@ -6603,6 +6920,28 @@ int cli_view_cursor(const CliViewCursorCfg *args)
     return 1;
 }
 
+// One call of cli_view_cursor as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewCursorCfg *args;
+    int result;
+} CliViewsJobViewCursor;
+
+// the job of cli_view_cursor, run by the thread that holds the claim of the views
+static void cli_view_cursor_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewCursor *const call = (CliViewsJobViewCursor *)context;
+    call->result = cli_view_cursor_run(call->args);
+}
+
+int cli_view_cursor(const CliViewCursorCfg *args)
+{
+    CliViewsJobViewCursor call = {args, 0};
+    cli_view_run(cli_view_cursor_job, &call);
+    return call.result;
+}
+
 // The minimap's map the views keep: its movable cell, NULL for none, the cell's bytes, and the head written at the
 // cell's start. A map built again goes into the same cell while the lines fit it
 static const CarcerMovableEntry *s_view_map;
@@ -6618,7 +6957,7 @@ void cli_view_map_release(const CliViewMapCfg *args)
     s_view_map_head = (CliDocumentMapHead){0ULL, 0u, 0u};
 }
 
-int cli_view_map_place(const CliViewMapCfg *args)
+static int cli_view_map_place_run(const CliViewMapCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6641,6 +6980,28 @@ int cli_view_map_place(const CliViewMapCfg *args)
             .cell = s_view_map, .offset = 0ULL, .dst = &s_view_map_head, .bytes = sizeof(s_view_map_head)});
     }
     return s_view_map != NULL;
+}
+
+// One call of cli_view_map_place as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewMapCfg *args;
+    int result;
+} CliViewsJobViewMapPlace;
+
+// the job of cli_view_map_place, run by the thread that holds the claim of the views
+static void cli_view_map_place_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewMapPlace *const call = (CliViewsJobViewMapPlace *)context;
+    call->result = cli_view_map_place_run(call->args);
+}
+
+int cli_view_map_place(const CliViewMapCfg *args)
+{
+    CliViewsJobViewMapPlace call = {args, 0};
+    cli_view_run(cli_view_map_place_job, &call);
+    return call.result;
 }
 
 // the places of the first bar of the map's line `line` and of the line after it into `pair`: 1, or 0 where the map
@@ -6687,7 +7048,7 @@ int cli_view_map_lines(const CliViewMapCfg *args)
     return s_view_map != NULL;
 }
 
-int cli_view_path(const CliViewPathTypeCfg *args)
+static int cli_view_path_run(const CliViewPathTypeCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6700,7 +7061,29 @@ int cli_view_path(const CliViewPathTypeCfg *args)
     return view != NULL;
 }
 
-int cli_view_served_set(const CliViewFullCfg *args)
+// One call of cli_view_path as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewPathTypeCfg *args;
+    int result;
+} CliViewsJobViewPath;
+
+// the job of cli_view_path, run by the thread that holds the claim of the views
+static void cli_view_path_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewPath *const call = (CliViewsJobViewPath *)context;
+    call->result = cli_view_path_run(call->args);
+}
+
+int cli_view_path(const CliViewPathTypeCfg *args)
+{
+    CliViewsJobViewPath call = {args, 0};
+    cli_view_run(cli_view_path_job, &call);
+    return call.result;
+}
+
+static int cli_view_served_set_run(const CliViewFullCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6719,7 +7102,29 @@ int cli_view_served_set(const CliViewFullCfg *args)
     return view != NULL;
 }
 
-int cli_view_serve(const CliViewFullTypeCfg *args)
+// One call of cli_view_served_set as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewFullCfg *args;
+    int result;
+} CliViewsJobViewServedSet;
+
+// the job of cli_view_served_set, run by the thread that holds the claim of the views
+static void cli_view_served_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewServedSet *const call = (CliViewsJobViewServedSet *)context;
+    call->result = cli_view_served_set_run(call->args);
+}
+
+int cli_view_served_set(const CliViewFullCfg *args)
+{
+    CliViewsJobViewServedSet call = {args, 0};
+    cli_view_run(cli_view_served_set_job, &call);
+    return call.result;
+}
+
+static int cli_view_serve_run(const CliViewFullTypeCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6733,7 +7138,29 @@ int cli_view_serve(const CliViewFullTypeCfg *args)
     return served;
 }
 
-int cli_view_serving(const CliViewFullCfg *args)
+// One call of cli_view_serve as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewFullTypeCfg *args;
+    int result;
+} CliViewsJobViewServe;
+
+// the job of cli_view_serve, run by the thread that holds the claim of the views
+static void cli_view_serve_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewServe *const call = (CliViewsJobViewServe *)context;
+    call->result = cli_view_serve_run(call->args);
+}
+
+int cli_view_serve(const CliViewFullTypeCfg *args)
+{
+    CliViewsJobViewServe call = {args, 0};
+    cli_view_run(cli_view_serve_job, &call);
+    return call.result;
+}
+
+static int cli_view_serving_run(const CliViewFullCfg *args)
 {
     int serving = 0;
     char served[CLI_PATH_MAX_LEN];
@@ -6750,7 +7177,29 @@ int cli_view_serving(const CliViewFullCfg *args)
     return serving;
 }
 
-void cli_view_saved(const CliViewCfg *args)
+// One call of cli_view_serving as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewFullCfg *args;
+    int result;
+} CliViewsJobViewServing;
+
+// the job of cli_view_serving, run by the thread that holds the claim of the views
+static void cli_view_serving_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewServing *const call = (CliViewsJobViewServing *)context;
+    call->result = cli_view_serving_run(call->args);
+}
+
+int cli_view_serving(const CliViewFullCfg *args)
+{
+    CliViewsJobViewServing call = {args, 0};
+    cli_view_run(cli_view_serving_job, &call);
+    return call.result;
+}
+
+static void cli_view_saved_run(const CliViewCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6772,7 +7221,27 @@ void cli_view_saved(const CliViewCfg *args)
     }
 }
 
-void cli_view_unsaved(const CliViewCfg *args)
+// One call of cli_view_saved as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewCfg *args;
+} CliViewsJobViewSaved;
+
+// the job of cli_view_saved, run by the thread that holds the claim of the views
+static void cli_view_saved_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewSaved *const call = (CliViewsJobViewSaved *)context;
+    cli_view_saved_run(call->args);
+}
+
+void cli_view_saved(const CliViewCfg *args)
+{
+    CliViewsJobViewSaved call = {args};
+    cli_view_run(cli_view_saved_job, &call);
+}
+
+static void cli_view_unsaved_run(const CliViewCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6787,7 +7256,27 @@ void cli_view_unsaved(const CliViewCfg *args)
     }
 }
 
-int cli_view_modified(const CliViewCfg *args)
+// One call of cli_view_unsaved as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewCfg *args;
+} CliViewsJobViewUnsaved;
+
+// the job of cli_view_unsaved, run by the thread that holds the claim of the views
+static void cli_view_unsaved_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewUnsaved *const call = (CliViewsJobViewUnsaved *)context;
+    cli_view_unsaved_run(call->args);
+}
+
+void cli_view_unsaved(const CliViewCfg *args)
+{
+    CliViewsJobViewUnsaved call = {args};
+    cli_view_run(cli_view_unsaved_job, &call);
+}
+
+static int cli_view_modified_run(const CliViewCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6800,6 +7289,28 @@ int cli_view_modified(const CliViewCfg *args)
     return (view != NULL) && (view->save_point_lost || (step.last != view->save_point));
 }
 
+// One call of cli_view_modified as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewCfg *args;
+    int result;
+} CliViewsJobViewModified;
+
+// the job of cli_view_modified, run by the thread that holds the claim of the views
+static void cli_view_modified_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewModified *const call = (CliViewsJobViewModified *)context;
+    call->result = cli_view_modified_run(call->args);
+}
+
+int cli_view_modified(const CliViewCfg *args)
+{
+    CliViewsJobViewModified call = {args, 0};
+    cli_view_run(cli_view_modified_job, &call);
+    return call.result;
+}
+
 // what the file writer's line gets as a write of a text read whole: the text's lines put into it
 static int view_text_put(VerbaLinea *line, void *context)
 {
@@ -6808,7 +7319,7 @@ static int view_text_put(VerbaLinea *line, void *context)
                       .err_msg = saving->err_msg);
 }
 
-int cli_view_save(const CliViewSaveCfg *args)
+static int cli_view_save_run(const CliViewSaveCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6822,9 +7333,10 @@ int cli_view_save(const CliViewSaveCfg *args)
     const int written =
         cli_command_line_remote()
             ? cli_remote_view_save(args->key, args->err_msg)
-            : (view->paged ? EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg)
-                           : EMBED_CALL(cli_path_put_internal.file_put_write, CliPathPutCtx, .path = args->full,
-                                        .put = view_text_put, .context = (void *)args));
+            : (view->paged
+                   ? EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg)
+                   : EMBED_CALL(cli_path_put_internal.file_put_write, CliPathPutCtx, .path = args->full,
+                                .put = view_text_put, .context = (void *)args));
     if (written)
     {
         EMBED_CALL(cli_view_table.saved, CliViewCfg, .key = args->key);
@@ -6841,7 +7353,29 @@ int cli_view_save(const CliViewSaveCfg *args)
     return written;
 }
 
-int cli_view_changed_clear(const CliViewCfg *args)
+// One call of cli_view_save as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewSaveCfg *args;
+    int result;
+} CliViewsJobViewSave;
+
+// the job of cli_view_save, run by the thread that holds the claim of the views
+static void cli_view_save_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewSave *const call = (CliViewsJobViewSave *)context;
+    call->result = cli_view_save_run(call->args);
+}
+
+int cli_view_save(const CliViewSaveCfg *args)
+{
+    CliViewsJobViewSave call = {args, 0};
+    cli_view_run(cli_view_save_job, &call);
+    return call.result;
+}
+
+static int cli_view_changed_clear_run(const CliViewCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6856,6 +7390,28 @@ int cli_view_changed_clear(const CliViewCfg *args)
                                 .bytes = sizeof(CliView)});
     }
     return changed;
+}
+
+// One call of cli_view_changed_clear as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewCfg *args;
+    int result;
+} CliViewsJobViewChangedClear;
+
+// the job of cli_view_changed_clear, run by the thread that holds the claim of the views
+static void cli_view_changed_clear_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewChangedClear *const call = (CliViewsJobViewChangedClear *)context;
+    call->result = cli_view_changed_clear_run(call->args);
+}
+
+int cli_view_changed_clear(const CliViewCfg *args)
+{
+    CliViewsJobViewChangedClear call = {args, 0};
+    cli_view_run(cli_view_changed_clear_job, &call);
+    return call.result;
 }
 
 // The span of the word the place at `line`, `col` touches, inside it or at either end. Its first unit goes into `from`,
@@ -6884,7 +7440,7 @@ EMBED_INLINE int view_word_span(const ViewCtx *args)
     return end > start;
 }
 
-int cli_view_position_at(const CliViewRowCfg *args)
+static int cli_view_position_at_run(const CliViewRowCfg *args)
 {
     unsigned long long *line = args->line;
     unsigned long long *col = args->col;
@@ -6903,7 +7459,29 @@ int cli_view_position_at(const CliViewRowCfg *args)
     return view != NULL;
 }
 
-int cli_view_word_at(const CliViewLineCfg *args)
+// One call of cli_view_position_at as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewRowCfg *args;
+    int result;
+} CliViewsJobViewPositionAt;
+
+// the job of cli_view_position_at, run by the thread that holds the claim of the views
+static void cli_view_position_at_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewPositionAt *const call = (CliViewsJobViewPositionAt *)context;
+    call->result = cli_view_position_at_run(call->args);
+}
+
+int cli_view_position_at(const CliViewRowCfg *args)
+{
+    CliViewsJobViewPositionAt call = {args, 0};
+    cli_view_run(cli_view_position_at_job, &call);
+    return call.result;
+}
+
+static int cli_view_word_at_run(const CliViewLineCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6930,7 +7508,29 @@ int cli_view_word_at(const CliViewLineCfg *args)
     return found && (units != NULL);
 }
 
-int cli_view_prefix(const CliViewFromCfg *args)
+// One call of cli_view_word_at as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewLineCfg *args;
+    int result;
+} CliViewsJobViewWordAt;
+
+// the job of cli_view_word_at, run by the thread that holds the claim of the views
+static void cli_view_word_at_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewWordAt *const call = (CliViewsJobViewWordAt *)context;
+    call->result = cli_view_word_at_run(call->args);
+}
+
+int cli_view_word_at(const CliViewLineCfg *args)
+{
+    CliViewsJobViewWordAt call = {args, 0};
+    cli_view_run(cli_view_word_at_job, &call);
+    return call.result;
+}
+
+static int cli_view_prefix_run(const CliViewFromCfg *args)
 {
     unsigned long long *from = args->from;
     CliView copy;
@@ -6968,11 +7568,33 @@ int cli_view_prefix(const CliViewFromCfg *args)
     return 1;
 }
 
+// One call of cli_view_prefix as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewFromCfg *args;
+    int result;
+} CliViewsJobViewPrefix;
+
+// the job of cli_view_prefix, run by the thread that holds the claim of the views
+static void cli_view_prefix_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewPrefix *const call = (CliViewsJobViewPrefix *)context;
+    call->result = cli_view_prefix_run(call->args);
+}
+
+int cli_view_prefix(const CliViewFromCfg *args)
+{
+    CliViewsJobViewPrefix call = {args, 0};
+    cli_view_run(cli_view_prefix_job, &call);
+    return call.result;
+}
+
 // The hash table's entries, a power of two above the max words. Each is a word's offset in the text plus one, 0 for an
 // empty entry, and its length
 #define CLI_VIEW_WORD_TABLE 8192ULL
 
-void cli_view_words_each(const CliViewWordsCfg *args)
+static void cli_view_words_each_run(const CliViewWordsCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -6987,11 +7609,31 @@ void cli_view_words_each(const CliViewWordsCfg *args)
                .context = args->context);
 }
 
+// One call of cli_view_words_each as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewWordsCfg *args;
+} CliViewsJobViewWordsEach;
+
+// the job of cli_view_words_each, run by the thread that holds the claim of the views
+static void cli_view_words_each_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewWordsEach *const call = (CliViewsJobViewWordsEach *)context;
+    cli_view_words_each_run(call->args);
+}
+
+void cli_view_words_each(const CliViewWordsCfg *args)
+{
+    CliViewsJobViewWordsEach call = {args};
+    cli_view_run(cli_view_words_each_job, &call);
+}
+
 // The type of a step of edits the CLI answers during the write of its edits, which joins them. The step is of no type
 // once the write ends, and no edit after joins it
 #define CLI_VIEW_TYPE_EDITS 5u
 
-int cli_view_edits_apply(const CliViewEditsCfg *args)
+static int cli_view_edits_apply_run(const CliViewEditsCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7069,14 +7711,58 @@ int cli_view_edits_apply(const CliViewEditsCfg *args)
     return written;
 }
 
-unsigned long long cli_view_vim_lines(const CliViewVimCfg *args)
+// One call of cli_view_edits_apply as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewEditsCfg *args;
+    int result;
+} CliViewsJobViewEditsApply;
+
+// the job of cli_view_edits_apply, run by the thread that holds the claim of the views
+static void cli_view_edits_apply_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewEditsApply *const call = (CliViewsJobViewEditsApply *)context;
+    call->result = cli_view_edits_apply_run(call->args);
+}
+
+int cli_view_edits_apply(const CliViewEditsCfg *args)
+{
+    CliViewsJobViewEditsApply call = {args, 0};
+    cli_view_run(cli_view_edits_apply_job, &call);
+    return call.result;
+}
+
+static unsigned long long cli_view_vim_lines_run(const CliViewVimCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     return (view != NULL) ? EMBED_CALL(view_lines, ViewCtx, .view_read = view) : 0ULL;
 }
 
-const unsigned short *cli_view_vim_line(const CliViewVimCfg *args)
+// One call of cli_view_vim_lines as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+    unsigned long long result;
+} CliViewsJobViewVimLines;
+
+// the job of cli_view_vim_lines, run by the thread that holds the claim of the views
+static void cli_view_vim_lines_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimLines *const call = (CliViewsJobViewVimLines *)context;
+    call->result = cli_view_vim_lines_run(call->args);
+}
+
+unsigned long long cli_view_vim_lines(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimLines call = {args, 0};
+    cli_view_run(cli_view_vim_lines_job, &call);
+    return call.result;
+}
+
+static const unsigned short *cli_view_vim_line_run(const CliViewVimCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7094,20 +7780,64 @@ const unsigned short *cli_view_vim_line(const CliViewVimCfg *args)
     return EMBED_CALL(view_units_copy, ViewCtx, .view_read = view);
 }
 
+// One call of cli_view_vim_line as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+    const unsigned short *result;
+} CliViewsJobViewVimLine;
+
+// the job of cli_view_vim_line, run by the thread that holds the claim of the views
+static void cli_view_vim_line_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimLine *const call = (CliViewsJobViewVimLine *)context;
+    call->result = cli_view_vim_line_run(call->args);
+}
+
+const unsigned short *cli_view_vim_line(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimLine call = {args, NULL};
+    cli_view_run(cli_view_vim_line_job, &call);
+    return call.result;
+}
+
 void cli_view_vim_line_end(const CliViewVimCfg *args)
 {
     // the copy is the view's temporary take, passed out read-only and given back here
     g_platform_guard->persistent_buf_release((void *)(embed_word)args->units, g_cli_views_owner);
 }
 
-unsigned int cli_view_vim_rows(const CliViewVimCfg *args)
+static unsigned int cli_view_vim_rows_run(const CliViewVimCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     return (view != NULL) ? view->rows : 0u;
 }
 
-unsigned long long cli_view_vim_span_bytes(const CliViewVimCfg *args)
+// One call of cli_view_vim_rows as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+    unsigned int result;
+} CliViewsJobViewVimRows;
+
+// the job of cli_view_vim_rows, run by the thread that holds the claim of the views
+static void cli_view_vim_rows_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimRows *const call = (CliViewsJobViewVimRows *)context;
+    call->result = cli_view_vim_rows_run(call->args);
+}
+
+unsigned int cli_view_vim_rows(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimRows call = {args, 0};
+    cli_view_run(cli_view_vim_rows_job, &call);
+    return call.result;
+}
+
+static unsigned long long cli_view_vim_span_bytes_run(const CliViewVimCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7125,7 +7855,29 @@ unsigned long long cli_view_vim_span_bytes(const CliViewVimCfg *args)
     return bytes;
 }
 
-void cli_view_vim_span(const CliViewVimCfg *args)
+// One call of cli_view_vim_span_bytes as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+    unsigned long long result;
+} CliViewsJobViewVimSpanBytes;
+
+// the job of cli_view_vim_span_bytes, run by the thread that holds the claim of the views
+static void cli_view_vim_span_bytes_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimSpanBytes *const call = (CliViewsJobViewVimSpanBytes *)context;
+    call->result = cli_view_vim_span_bytes_run(call->args);
+}
+
+unsigned long long cli_view_vim_span_bytes(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimSpanBytes call = {args, 0};
+    cli_view_run(cli_view_vim_span_bytes_job, &call);
+    return call.result;
+}
+
+static void cli_view_vim_span_run(const CliViewVimCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7140,7 +7892,27 @@ void cli_view_vim_span(const CliViewVimCfg *args)
     }
 }
 
-int cli_view_vim_edit(const CliViewVimCfg *args)
+// One call of cli_view_vim_span as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+} CliViewsJobViewVimSpan;
+
+// the job of cli_view_vim_span, run by the thread that holds the claim of the views
+static void cli_view_vim_span_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimSpan *const call = (CliViewsJobViewVimSpan *)context;
+    cli_view_vim_span_run(call->args);
+}
+
+void cli_view_vim_span(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimSpan call = {args};
+    cli_view_run(cli_view_vim_span_job, &call);
+}
+
+static int cli_view_vim_edit_run(const CliViewVimCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7162,7 +7934,29 @@ int cli_view_vim_edit(const CliViewVimCfg *args)
     return edited;
 }
 
-int cli_view_vim_indent(const CliViewVimCfg *args)
+// One call of cli_view_vim_edit as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+    int result;
+} CliViewsJobViewVimEdit;
+
+// the job of cli_view_vim_edit, run by the thread that holds the claim of the views
+static void cli_view_vim_edit_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimEdit *const call = (CliViewsJobViewVimEdit *)context;
+    call->result = cli_view_vim_edit_run(call->args);
+}
+
+int cli_view_vim_edit(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimEdit call = {args, 0};
+    cli_view_run(cli_view_vim_edit_job, &call);
+    return call.result;
+}
+
+static int cli_view_vim_indent_run(const CliViewVimCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7186,7 +7980,29 @@ int cli_view_vim_indent(const CliViewVimCfg *args)
     return indented;
 }
 
-void cli_view_vim_place(const CliViewVimCfg *args)
+// One call of cli_view_vim_indent as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+    int result;
+} CliViewsJobViewVimIndent;
+
+// the job of cli_view_vim_indent, run by the thread that holds the claim of the views
+static void cli_view_vim_indent_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimIndent *const call = (CliViewsJobViewVimIndent *)context;
+    call->result = cli_view_vim_indent_run(call->args);
+}
+
+int cli_view_vim_indent(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimIndent call = {args, 0};
+    cli_view_run(cli_view_vim_indent_job, &call);
+    return call.result;
+}
+
+static void cli_view_vim_place_run(const CliViewVimCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7205,7 +8021,27 @@ void cli_view_vim_place(const CliViewVimCfg *args)
                             .bytes = sizeof(CliView)});
 }
 
-int cli_view_vim_step(const CliViewVimCfg *args)
+// One call of cli_view_vim_place as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+} CliViewsJobViewVimPlace;
+
+// the job of cli_view_vim_place, run by the thread that holds the claim of the views
+static void cli_view_vim_place_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimPlace *const call = (CliViewsJobViewVimPlace *)context;
+    cli_view_vim_place_run(call->args);
+}
+
+void cli_view_vim_place(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimPlace call = {args};
+    cli_view_run(cli_view_vim_place_job, &call);
+}
+
+static int cli_view_vim_step_run(const CliViewVimCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7224,6 +8060,28 @@ int cli_view_vim_step(const CliViewVimCfg *args)
                             .src = view,
                             .bytes = sizeof(CliView)});
     return stepped;
+}
+
+// One call of cli_view_vim_step as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+    int result;
+} CliViewsJobViewVimStep;
+
+// the job of cli_view_vim_step, run by the thread that holds the claim of the views
+static void cli_view_vim_step_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimStep *const call = (CliViewsJobViewVimStep *)context;
+    call->result = cli_view_vim_step_run(call->args);
+}
+
+int cli_view_vim_step(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimStep call = {args, 0};
+    cli_view_run(cli_view_vim_step_job, &call);
+    return call.result;
 }
 
 // The first of the view's matches whose start is not before `place`, by a binary search over the matches. They are in
@@ -7255,7 +8113,7 @@ EMBED_INLINE unsigned long long view_match_after(const ViewCtx *args)
     return low;
 }
 
-int cli_view_vim_find(const CliViewVimCfg *args)
+static int cli_view_vim_find_run(const CliViewVimCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -7331,4 +8189,26 @@ int cli_view_vim_find(const CliViewVimCfg *args)
                             .src = view,
                             .bytes = sizeof(CliView)});
     return 1;
+}
+
+// One call of cli_view_vim_find as a job of the views: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliViewVimCfg *args;
+    int result;
+} CliViewsJobViewVimFind;
+
+// the job of cli_view_vim_find, run by the thread that holds the claim of the views
+static void cli_view_vim_find_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliViewsJobViewVimFind *const call = (CliViewsJobViewVimFind *)context;
+    call->result = cli_view_vim_find_run(call->args);
+}
+
+int cli_view_vim_find(const CliViewVimCfg *args)
+{
+    CliViewsJobViewVimFind call = {args, 0};
+    cli_view_run(cli_view_vim_find_job, &call);
+    return call.result;
 }

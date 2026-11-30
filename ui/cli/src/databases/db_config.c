@@ -22,10 +22,6 @@ typedef struct
 #define CLI_DB_CONNECTIONS 256u
 #define CLI_DB_CONFIG_CAPACITY (1ULL << 20u)
 
-// the connections read, a cell of their count and one more for one saved, guarded under the lock from the read to
-// config_release
-static CliDbConnection *s_connections;
-
 unsigned int cli_db_port(const CliDbConnectionOutTypeCfg *args)
 {
     if (args->connection->port != 0u)
@@ -72,6 +68,7 @@ typedef struct
     const char *indent;
     VerbaLinea *out_verba_linea_pointer;
     unsigned int count;
+    CliDbConnection **connections;
 } DbConfigCtx;
 // a string member of the connection into `out`, sized for `capacity`, empty where it is none: 0 where it is there and
 // is no string
@@ -153,8 +150,8 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
     return 1;
 }
 
-// the connections that databases.json at the tree's top folder names, under the lock, in a cell of their count and one
-// more. The call gives it back with config_release either way. Their count, 0 where it is not there. Or -1 with why
+// the connections that databases.json at the tree's top folder names, in a cell of their count and one more, into
+// `connections`. The caller gives it back either way. Their count, 0 where it is not there. Or -1 with why
 // given where it does not read or the cellblock could not meet them
 static int config_read(const DbConfigCtx *args)
 {
@@ -184,8 +181,9 @@ static int config_read(const DbConfigCtx *args)
     {
         named += 1u;
     }
-    s_connections = g_platform_guard->temporary_buf_alloc((named + 1ULL) * sizeof(*s_connections), g_cli_db_owner);
-    if (s_connections == NULL)
+    *args->connections =
+        g_platform_guard->temporary_buf_alloc((named + 1ULL) * sizeof(*(*args->connections)), g_cli_db_owner);
+    if ((*args->connections) == NULL)
     {
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
@@ -207,7 +205,7 @@ static int config_read(const DbConfigCtx *args)
             !EMBED_CALL(cli_db_connection_err_msg.connection_get, CliDbConnectionErrMsgCfg, .json = &json,
                         .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                            .json_read = &json, .array = connections, .index = at),
-                        .connection_out = &s_connections[count], .err_msg = &read_err_msg))
+                        .connection_out = &(*args->connections)[count], .err_msg = &read_err_msg))
         {
             break;
         }
@@ -297,8 +295,8 @@ EMBED_INLINE void config_on_write(const DbConfigCtx *args)
     mmgr_line_ch(args->out_verba_linea_pointer, '}');
 }
 
-// the connections, `count` of them, written to databases.json as serde_json's pretty writer positions them out, under
-// the lock: 1, or 0 with why given
+// the connections of `connections`, `count` of them, written to databases.json as serde_json's pretty writer
+// positions them out: 1, or 0 with why given
 EMBED_INLINE int config_write(const DbConfigCtx *args)
 {
     const char *root = args->root;
@@ -311,7 +309,7 @@ EMBED_INLINE int config_write(const DbConfigCtx *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         mmgr_line_put(out_line, "    ");
-        EMBED_CALL(config_on_write, DbConfigCtx, .connection = &s_connections[at], .pretty = 1, .indent = "    ",
+        EMBED_CALL(config_on_write, DbConfigCtx, .connection = &(*args->connections)[at], .pretty = 1, .indent = "    ",
                    .out_verba_linea_pointer = out_line);
         mmgr_line_put(out_line, (at + 1u < args->count) ? ",\n" : "\n  ]\n}\n");
     }
@@ -329,20 +327,20 @@ EMBED_INLINE int config_write(const DbConfigCtx *args)
 
 int cli_db_by_name(const CliDbRootNameCfg *args)
 {
+    CliDbConnection *connections = NULL;
     CliDbConnection *connection = args->connection_out;
-    const int count = EMBED_CALL(config_read, DbConfigCtx, .root = args->root, .err_msg = args->err_msg);
+    const int count =
+        EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     for (int at = 0; at < count; at += 1)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_connections[at].name, .other = args->name, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = connections[at].name, .other = args->name, .cap = CLI_POOL_BYTES}))
         {
-            *connection = s_connections[at];
-            g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-            s_connections = NULL;
+            *connection = connections[at];
+            g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
             return 1;
         }
     }
-    g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-    s_connections = NULL;
+    g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
     if (count >= 0)
     {
         mmgr_line_put(args->err_msg, "databases.json names no connection ");
@@ -353,6 +351,7 @@ int cli_db_by_name(const CliDbRootNameCfg *args)
 
 int cli_db_save(const CliDbConnectionCfg *args)
 {
+    CliDbConnection *connections = NULL;
     unsigned long long start = 0ULL;
     unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->connection->name, .cap = CLI_POOL_BYTES});
     while ((start < end) &&
@@ -374,11 +373,11 @@ int cli_db_save(const CliDbConnectionCfg *args)
         mmgr_line_put(args->err_msg, " is no type of database impero supports: postgres, mysql or sqlite");
         return 0;
     }
-    const int count = EMBED_CALL(config_read, DbConfigCtx, .root = args->root, .err_msg = args->err_msg);
+    const int count =
+        EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     if (count < 0)
     {
-        g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-        s_connections = NULL;
+        g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
         return 0;
     }
     const char *const old = (args->was != NULL) ? args->was : args->connection->name;
@@ -387,84 +386,82 @@ int cli_db_save(const CliDbConnectionCfg *args)
     {
         if ((!cellul.eq(&(CatenaFinitaCfg){.src = old, .other = args->connection->name, .cap = CLI_POOL_BYTES})) &&
             (cellul.eq(&(CatenaFinitaCfg){
-                .src = s_connections[at].name, .other = args->connection->name, .cap = CLI_POOL_BYTES})))
+                .src = connections[at].name, .other = args->connection->name, .cap = CLI_POOL_BYTES})))
         {
-            g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-            s_connections = NULL;
+            g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
             mmgr_line_put(args->err_msg, "the tree names a connection ");
             mmgr_line_put(args->err_msg, args->connection->name);
             mmgr_line_put(args->err_msg, " already");
             return 0;
         }
         found = ((found < 0) &&
-                 (cellul.eq(&(CatenaFinitaCfg){.src = s_connections[at].name, .other = old, .cap = CLI_POOL_BYTES})))
+                 (cellul.eq(&(CatenaFinitaCfg){.src = connections[at].name, .other = old, .cap = CLI_POOL_BYTES})))
                     ? at
                     : found;
     }
     if ((found < 0) && (count == (int)CLI_DB_CONNECTIONS))
     {
-        g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-        s_connections = NULL;
+        g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
         mmgr_line_put(args->err_msg, "databases.json names as many connections as impero reads");
         return 0;
     }
-    s_connections[(found >= 0) ? found : count] = *args->connection;
+    connections[(found >= 0) ? found : count] = *args->connection;
     const int written =
-        EMBED_CALL(config_write, DbConfigCtx, .root = args->root,
+        EMBED_CALL(config_write, DbConfigCtx, .connections = &connections, .root = args->root,
                    .count = (found >= 0) ? (unsigned int)count : (unsigned int)count + 1u, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-    s_connections = NULL;
+    g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
     return written;
 }
 
 int cli_db_remove(const CliDbRootNameCfg *args)
 {
-    const int count = EMBED_CALL(config_read, DbConfigCtx, .root = args->root, .err_msg = args->err_msg);
+    CliDbConnection *connections = NULL;
+    const int count =
+        EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     if (count < 0)
     {
-        g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-        s_connections = NULL;
+        g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
         return 0;
     }
     unsigned int remaining = 0u;
     for (int at = 0; at < count; at += 1)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_connections[at].name, .other = args->name, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = connections[at].name, .other = args->name, .cap = CLI_POOL_BYTES}))
         {
             char account[CLI_PATH_MAX_LEN];
             char why[CLI_ERR_MSG_MAX_LEN];
             VerbaLinea account_line = {account, sizeof(account), 0ULL};
             VerbaLinea forgot = {why, sizeof(why), 0ULL};
-            EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = &s_connections[at],
+            EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = &connections[at],
                        .out = &account_line);
             mmgr_line_finish(&account_line);
             (void)EMBED_CALL(cli_err_msg_service_internal.keychain_forget, CliErrMsgServiceCtx, .service = "database",
                              .account = account, .err_msg = &forgot);
             continue;
         }
-        s_connections[remaining] = s_connections[at];
+        connections[remaining] = connections[at];
         remaining += 1u;
     }
-    const int written =
-        EMBED_CALL(config_write, DbConfigCtx, .root = args->root, .count = remaining, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-    s_connections = NULL;
+    const int written = EMBED_CALL(config_write, DbConfigCtx, .connections = &connections, .root = args->root,
+                                   .count = remaining, .err_msg = args->err_msg);
+    g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
     return written;
 }
 
 int cli_db_list(const CliDbOutRootCfg *args)
 {
-    const int read = EMBED_CALL(config_read, DbConfigCtx, .root = args->root, .err_msg = args->err_msg);
+    CliDbConnection *connections = NULL;
+    const int read =
+        EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     if (read < 0)
     {
-        g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-        s_connections = NULL;
+        g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
         return 0;
     }
     mmgr_line_ch(args->out, '[');
     for (int at = 0; at < read; at += 1)
     {
-        const CliDbConnection *const connection = &s_connections[at];
+        const CliDbConnection *const connection = &connections[at];
         CliDbOpen *opened = NULL;
         for (unsigned int one = 0u; (one < args->count) && (opened == NULL); one += 1u)
         {
@@ -514,7 +511,6 @@ int cli_db_list(const CliDbOutRootCfg *args)
         mmgr_line_put(args->out, list_entries ? ",\"passwordKept\":true}" : ",\"passwordKept\":false}");
     }
     mmgr_line_ch(args->out, ']');
-    g_platform_guard->persistent_buf_release(s_connections, g_cli_db_owner);
-    s_connections = NULL;
+    g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
     return 1;
 }

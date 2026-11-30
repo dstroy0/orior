@@ -15,9 +15,8 @@
 
 int cli_file_begin(const CliPathFileCtx *args)
 {
-    static unsigned long long s_count;
-    s_count += 1ULL;
-    const unsigned long long count = s_count;
+    static embed_atomic_u64 s_count;
+    const unsigned long long count = EMBED_ATOMIC_ADD_64(&s_count, 1ULL) + 1ULL;
     char adjacent[CLI_WRITING_MAX_LEN];
     VerbaLinea named = {adjacent, sizeof(adjacent), 0u, NULL, NULL, 0u};
     mmgr_line_ch(&named, '.');

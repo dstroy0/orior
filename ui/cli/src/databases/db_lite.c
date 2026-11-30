@@ -5,6 +5,7 @@
 // its rows a few lines at a time, and sends an interrupt from another thread. Each process's place is a cell taken as
 // it opens and given back as it closes. Its place here is empty while none is open in it
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../servers/lsp.h"
 #include "../tests/test_runs.h"
 #include "../text/text.h"
@@ -152,26 +153,57 @@ EMBED_INLINE int lite_query(const DbLiteCtx *args)
     return 1;
 }
 
-// the shim written to orior's temporary folder, once, its path into `path`: 1, or 0 where it could not be
-EMBED_INLINE int lite_shim(const DbLiteCtx *args)
+// whether the process wrote the shim's file, read and written with the write in a job of the shim ring
+static int s_shim_written;
+static CliJobRing s_shim_jobs = CLI_JOB_RING_INIT(s_shim_jobs);
+
+// `run` with `context` run as one job of the shim ring
+static void shim_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_shim_jobs, run, context);
+}
+
+EMBED_INLINE int lite_shim_run(const DbLiteCtx *args)
 {
     char *path = args->path;
-    static int s_written;
     char temporary[CLI_PATH_MAX_LEN];
     char folder[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = temporary, .relative = "orior-sqlite", .joined = folder);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "orior_sqlite.py", .joined = path);
-    if (!s_written)
+    if (!s_shim_written)
     {
-        s_written =
+        s_shim_written =
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder) &&
             EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                        .bytes = g_cli_db_lite_shim,
                        .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_db_lite_shim, .cap = CLI_POOL_BYTES}));
     }
-    const int written = s_written;
+    const int written = s_shim_written;
     return written;
+}
+
+// One call of lite_shim as a job of the shim: its arguments, and its result as the job ends
+typedef struct
+{
+    const DbLiteCtx *args;
+    int result;
+} CliShimJobLiteShim;
+
+// the job of lite_shim, run by the thread that holds the claim of the shim
+static void lite_shim_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliShimJobLiteShim *const call = (CliShimJobLiteShim *)context;
+    call->result = lite_shim_run(call->args);
+}
+
+// the shim written to orior's temporary folder, once, its path into `path`: 1, or 0 where it could not be
+EMBED_INLINE int lite_shim(const DbLiteCtx *args)
+{
+    CliShimJobLiteShim call = {args, 0};
+    shim_run(lite_shim_job, &call);
+    return call.result;
 }
 
 CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)

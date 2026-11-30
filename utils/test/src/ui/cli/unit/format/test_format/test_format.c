@@ -119,7 +119,10 @@ void test_a_crates_edition_is_read(void)
     char edition[CLI_NAME_MAX_LEN];
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_pkg, .relative = "a.rs", .joined = path);
-    EMBED_CALL(cli_format_internal.edition_get, CliFormatCtx, .path = path, .edition = edition);
+    CliFormatWorkState *const work = cli_format_work_taken();
+    TEST_ASSERT_NOT_NULL(work);
+    EMBED_CALL(cli_format_internal.edition_get, CliFormatCtx, .work = work, .path = path, .edition = edition);
+    cli_format_work_given(work);
     TEST_ASSERT_EQUAL_STRING("2024", edition);
 }
 

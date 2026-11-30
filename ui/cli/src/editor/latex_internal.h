@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_internal.h: what the LaTeX sources share: the work state that a make reads into under its lock. Also the names
+// latex_internal.h: what the LaTeX sources share: the work state that one make reads into. Also the names
 // that the engine writes, read as the tree's files. Last, what a make leaves, read: its log's errors, its pages, and
 // its SyncTeX boxes
 #ifndef LATEX_INTERNAL_H

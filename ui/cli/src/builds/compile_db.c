@@ -221,7 +221,7 @@ int cli_compile_white(const CliCompileDbCtx *args)
 
 void cli_compile_words_each(const CliCompileDbTextCtx *args)
 {
-    static char s_word[1u << 16u];
+    char word_text[1u << 16u];
     unsigned long long size = 0ULL;
     int quoted = 0;
     int any = 0;
@@ -237,16 +237,17 @@ void cli_compile_words_each(const CliCompileDbTextCtx *args)
         {
             if (any)
             {
-                EMBED_CALL(args->each, CliEachWordSizeCfg, .context = args->context, .word_text = s_word, .size = size);
+                EMBED_CALL(args->each, CliEachWordSizeCfg, .context = args->context, .word_text = word_text,
+                           .size = size);
                 size = 0ULL;
                 any = 0;
             }
         }
         else
         {
-            if (size < (sizeof(s_word) - 1ULL))
+            if (size < (sizeof(word_text) - 1ULL))
             {
-                s_word[size] = character;
+                word_text[size] = character;
                 size += 1ULL;
             }
             any = 1;
@@ -254,7 +255,7 @@ void cli_compile_words_each(const CliCompileDbTextCtx *args)
     }
     if (any)
     {
-        EMBED_CALL(args->each, CliEachWordSizeCfg, .context = args->context, .word_text = s_word, .size = size);
+        EMBED_CALL(args->each, CliEachWordSizeCfg, .context = args->context, .word_text = word_text, .size = size);
     }
 }
 

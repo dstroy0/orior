@@ -22,13 +22,6 @@ typedef struct
     unsigned int index;
 } CliSchemaFrame;
 
-// the open frames, in a table, and the open keys, where each starts and ends, in a table, and how many there are. Also
-// where the cursor is
-static CliSchemaTable s_frame;
-CliSchemaTable g_cli_schema_key;
-static unsigned int s_keys;
-CliSchemaSpot g_cli_schema_spot;
-
 int cli_schema_table_room(const CliSchemaTableCfg *args)
 {
     if (args->at >= args->table->capacity)
@@ -95,20 +88,21 @@ typedef struct
     char byte;
     unsigned int *frames_out;
     CliSchemaFrame *frame;
+    struct CliSchemaWork *work;
 } SchemaCompleteCtx;
 // a step put on the spot's steps, their table grown where it does not fit
 EMBED_INLINE void complete_step(const SchemaCompleteCtx *args)
 {
     const CliSchemaStep step = {args->key, args->from, args->to, args->index};
-    if (cli_schema_table_room(&(CliSchemaTableCfg){
-            .table = &g_cli_schema_spot.step, .at = g_cli_schema_spot.steps, .bytes = sizeof(step)}))
+    if (cli_schema_table_room(
+            &(CliSchemaTableCfg){.table = &args->work->spot.step, .at = args->work->spot.steps, .bytes = sizeof(step)}))
     {
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = g_cli_schema_spot.step.cell,
-                                .offset = (embed_word)g_cli_schema_spot.steps * sizeof(step),
+            &(CarcerMovableCfg){.cell = args->work->spot.step.cell,
+                                .offset = (embed_word)args->work->spot.steps * sizeof(step),
                                 .src = &step,
                                 .bytes = sizeof(step)});
-        g_cli_schema_spot.steps += 1u;
+        args->work->spot.steps += 1u;
     }
 }
 
@@ -131,7 +125,7 @@ EMBED_INLINE int complete_string(const SchemaCompleteCtx *args)
             if (args->frames > 0u)
             {
                 (void)g_platform_guard->movable_buf_read(
-                    &(CarcerMovableCfg){.cell = s_frame.cell,
+                    &(CarcerMovableCfg){.cell = args->work->frame.cell,
                                         .offset = (embed_word)(args->frames - 1u) * sizeof(last),
                                         .dst = &last,
                                         .bytes = sizeof(last)});
@@ -142,7 +136,7 @@ EMBED_INLINE int complete_string(const SchemaCompleteCtx *args)
                 last.key_from = *at + 1u;
                 last.key_to = end;
                 (void)g_platform_guard->movable_buf_write(
-                    &(CarcerMovableCfg){.cell = s_frame.cell,
+                    &(CarcerMovableCfg){.cell = args->work->frame.cell,
                                         .offset = (embed_word)(args->frames - 1u) * sizeof(last),
                                         .src = &last,
                                         .bytes = sizeof(last)});
@@ -186,14 +180,15 @@ EMBED_INLINE void complete_key_closed(const SchemaCompleteCtx *args)
 {
     CliSchemaFrame *const last = args->frame;
     const CliSchemaOpenKey key = {last->key_from, last->key_to};
-    if (last->has_key &&
-        cli_schema_table_room(&(CliSchemaTableCfg){.table = &g_cli_schema_key, .at = s_keys, .bytes = sizeof(key)}))
+    if (last->has_key && cli_schema_table_room(&(CliSchemaTableCfg){
+                             .table = &args->work->key, .at = args->work->keys, .bytes = sizeof(key)}))
     {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = g_cli_schema_key.cell,
-                                                                      .offset = (embed_word)s_keys * sizeof(key),
-                                                                      .src = &key,
-                                                                      .bytes = sizeof(key)});
-        s_keys += 1u;
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = args->work->key.cell,
+                                .offset = (embed_word)args->work->keys * sizeof(key),
+                                .src = &key,
+                                .bytes = sizeof(key)});
+        args->work->keys += 1u;
     }
     last->has_key = 0;
     last->colon = 0;
@@ -206,11 +201,13 @@ EMBED_INLINE void complete_opened(const SchemaCompleteCtx *args)
     const CliSchemaFrame *const last = args->frame;
     if ((last != NULL) && last->object && last->has_key && last->colon)
     {
-        EMBED_CALL(complete_step, SchemaCompleteCtx, .key = 1, .from = last->key_from, .to = last->key_to, .index = 0u);
+        EMBED_CALL(complete_step, SchemaCompleteCtx, .work = args->work, .key = 1, .from = last->key_from,
+                   .to = last->key_to, .index = 0u);
     }
     else if ((last != NULL) && !last->object)
     {
-        EMBED_CALL(complete_step, SchemaCompleteCtx, .key = 0, .from = 0ULL, .to = 0ULL, .index = last->index);
+        EMBED_CALL(complete_step, SchemaCompleteCtx, .work = args->work, .key = 0, .from = 0ULL, .to = 0ULL,
+                   .index = last->index);
     }
 }
 
@@ -225,7 +222,7 @@ EMBED_INLINE void complete_punctuation(const SchemaCompleteCtx *args)
     CliSchemaFrame top = {0};
     if (*frames > 0u)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_frame.cell,
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->frame.cell,
                                                                      .offset = (embed_word)(*frames - 1u) * sizeof(top),
                                                                      .dst = &top,
                                                                      .bytes = sizeof(top)});
@@ -235,16 +232,16 @@ EMBED_INLINE void complete_punctuation(const SchemaCompleteCtx *args)
     {
         last->colon = 1;
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_frame.cell,
+            &(CarcerMovableCfg){.cell = args->work->frame.cell,
                                 .offset = (embed_word)(*frames - 1u) * sizeof(top),
                                 .src = &top,
                                 .bytes = sizeof(top)});
     }
     else if ((byte == ',') && (last != NULL) && last->object)
     {
-        EMBED_CALL(complete_key_closed, SchemaCompleteCtx, .frame = last);
+        EMBED_CALL(complete_key_closed, SchemaCompleteCtx, .work = args->work, .frame = last);
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_frame.cell,
+            &(CarcerMovableCfg){.cell = args->work->frame.cell,
                                 .offset = (embed_word)(*frames - 1u) * sizeof(top),
                                 .src = &top,
                                 .bytes = sizeof(top)});
@@ -253,43 +250,44 @@ EMBED_INLINE void complete_punctuation(const SchemaCompleteCtx *args)
     {
         last->index += 1u;
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_frame.cell,
+            &(CarcerMovableCfg){.cell = args->work->frame.cell,
                                 .offset = (embed_word)(*frames - 1u) * sizeof(top),
                                 .src = &top,
                                 .bytes = sizeof(top)});
     }
     else if ((byte == '{') || (byte == '['))
     {
-        const CliSchemaFrame opened = {byte == '{', 0, 0ULL, 0ULL, 0, s_keys, 0u};
-        if (cli_schema_table_room(&(CliSchemaTableCfg){.table = &s_frame, .at = *frames, .bytes = sizeof(opened)}))
+        const CliSchemaFrame opened = {byte == '{', 0, 0ULL, 0ULL, 0, args->work->keys, 0u};
+        if (cli_schema_table_room(
+                &(CliSchemaTableCfg){.table = &args->work->frame, .at = *frames, .bytes = sizeof(opened)}))
         {
             (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = s_frame.cell,
+                &(CarcerMovableCfg){.cell = args->work->frame.cell,
                                     .offset = (embed_word)(*frames) * sizeof(opened),
                                     .src = &opened,
                                     .bytes = sizeof(opened)});
-            EMBED_CALL(complete_opened, SchemaCompleteCtx, .frame = last);
+            EMBED_CALL(complete_opened, SchemaCompleteCtx, .work = args->work, .frame = last);
             *frames += 1u;
         }
     }
     else if (((byte == '}') || (byte == ']')) && (*frames > 0u))
     {
         *frames -= 1u;
-        s_keys = top.keys_first;
-        g_cli_schema_spot.steps -= ((*frames > 0u) && (g_cli_schema_spot.steps > 0u)) ? 1u : 0u;
+        args->work->keys = top.keys_first;
+        args->work->spot.steps -= ((*frames > 0u) && (args->work->spot.steps > 0u)) ? 1u : 0u;
     }
 }
 
 int cli_schema_spot(const CliSchemaReadTextCtx *args)
 {
     unsigned int frames = 0u;
-    s_keys = 0u;
-    g_cli_schema_spot.steps = 0u;
-    g_cli_schema_spot.in_string = 0;
+    args->work->keys = 0u;
+    args->work->spot.steps = 0u;
+    args->work->spot.in_string = 0;
     for (unsigned long long at = 0ULL; at < args->size;)
     {
-        const unsigned long long past =
-            EMBED_CALL(complete_comment_end, SchemaCompleteCtx, .text = args->text, .size = args->size, .from = at);
+        const unsigned long long past = EMBED_CALL(complete_comment_end, SchemaCompleteCtx, .work = args->work,
+                                                   .text = args->text, .size = args->size, .from = at);
         if (past != at)
         {
             at = past;
@@ -298,14 +296,15 @@ int cli_schema_spot(const CliSchemaReadTextCtx *args)
         const char byte = args->text[at];
         if (byte != '"')
         {
-            EMBED_CALL(complete_punctuation, SchemaCompleteCtx, .byte = byte, .frames_out = &frames);
+            EMBED_CALL(complete_punctuation, SchemaCompleteCtx, .work = args->work, .byte = byte,
+                       .frames_out = &frames);
             at += 1u;
             continue;
         }
-        if (!EMBED_CALL(complete_string, SchemaCompleteCtx, .text = args->text, .size = args->size, .at = &at,
-                        .frames = frames))
+        if (!EMBED_CALL(complete_string, SchemaCompleteCtx, .work = args->work, .text = args->text, .size = args->size,
+                        .at = &at, .frames = frames))
         {
-            g_cli_schema_spot.in_string = 1;
+            args->work->spot.in_string = 1;
             break;
         }
     }
@@ -314,39 +313,40 @@ int cli_schema_spot(const CliSchemaReadTextCtx *args)
         return 0;
     }
     CliSchemaFrame top = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = s_frame.cell, .offset = (embed_word)(frames - 1u) * sizeof(top), .dst = &top, .bytes = sizeof(top)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->frame.cell,
+                                                                 .offset = (embed_word)(frames - 1u) * sizeof(top),
+                                                                 .dst = &top,
+                                                                 .bytes = sizeof(top)});
     const CliSchemaFrame *const last = &top;
     if (last->object)
     {
         if (last->colon)
         {
-            EMBED_CALL(complete_step, SchemaCompleteCtx, .key = 1, .from = last->has_key ? last->key_from : 0ULL,
-                       .to = last->has_key ? last->key_to : 0ULL, .index = 0u);
+            EMBED_CALL(complete_step, SchemaCompleteCtx, .work = args->work, .key = 1,
+                       .from = last->has_key ? last->key_from : 0ULL, .to = last->has_key ? last->key_to : 0ULL,
+                       .index = 0u);
         }
-        g_cli_schema_spot.at_key = !last->colon;
-        g_cli_schema_spot.keys_first = last->keys_first;
-        g_cli_schema_spot.keys = s_keys - last->keys_first;
+        args->work->spot.at_key = !last->colon;
+        args->work->spot.keys_first = last->keys_first;
+        args->work->spot.keys = args->work->keys - last->keys_first;
         return 1;
     }
-    EMBED_CALL(complete_step, SchemaCompleteCtx, .key = 0, .from = 0ULL, .to = 0ULL, .index = last->index);
-    g_cli_schema_spot.at_key = 0;
-    g_cli_schema_spot.keys_first = 0u;
-    g_cli_schema_spot.keys = 0u;
+    EMBED_CALL(complete_step, SchemaCompleteCtx, .work = args->work, .key = 0, .from = 0ULL, .to = 0ULL,
+               .index = last->index);
+    args->work->spot.at_key = 0;
+    args->work->spot.keys_first = 0u;
+    args->work->spot.keys = 0u;
     return 1;
 }
 
-// the schemas reached, in a table
-CliSchemaTable g_cli_schema_reached;
-
-void cli_schema_complete_free(void)
+void cli_schema_complete_free(CliSchemaWork *work)
 {
-    cli_schema_table_release(&(CliSchemaTableCfg){.table = &s_frame});
-    cli_schema_table_release(&(CliSchemaTableCfg){.table = &g_cli_schema_spot.step});
-    cli_schema_table_release(&(CliSchemaTableCfg){.table = &g_cli_schema_key});
-    cli_schema_table_release(&(CliSchemaTableCfg){.table = &g_cli_schema_reached});
-    g_cli_schema_spot.steps = 0u;
-    s_keys = 0u;
+    cli_schema_table_release(&(CliSchemaTableCfg){.table = &work->frame});
+    cli_schema_table_release(&(CliSchemaTableCfg){.table = &work->spot.step});
+    cli_schema_table_release(&(CliSchemaTableCfg){.table = &work->key});
+    cli_schema_table_release(&(CliSchemaTableCfg){.table = &work->reached});
+    work->spot.steps = 0u;
+    work->keys = 0u;
 }
 
 static void complete_schemas_at(const SchemaCompleteCtx *args);
@@ -354,21 +354,23 @@ static void complete_schemas_at(const SchemaCompleteCtx *args);
 // the schemas reached through the `$ref` of `schema`, read in the base it names
 EMBED_INLINE void complete_reference_reached(const SchemaCompleteCtx *args)
 {
-    CliSchemaStore *const store = g_cli_schema_store;
+    CliSchemaStore *const store = (&args->work->store);
     unsigned long long size = 0ULL;
-    const char *const reference = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = &store->json,
-                                             .map = args->schema, .name = "$ref", .size_pointer = &size);
+    const char *const reference =
+        EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = &store->json,
+                   .map = args->schema, .name = "$ref", .size_pointer = &size);
     // the base that the code reads a reference in, a cell kept while the code reaches the schemas under it
     char *const doc =
         (reference != NULL) ? g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN, g_cli_schema_owner) : NULL;
     if (doc != NULL)
     {
-        const unsigned int target = EMBED_CALL(cli_schema_size_internal.resolve, CliSchemaSizeCtx, .store = store,
-                                               .base = args->base, .reference = reference, .size = size, .key = doc);
+        const unsigned int target =
+            EMBED_CALL(cli_schema_size_internal.resolve, CliSchemaSizeCtx, .work = args->work, .store = store,
+                       .base = args->base, .reference = reference, .size = size, .key = doc);
         if (target != CLI_SCHEMA_NONE)
         {
-            EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .text = args->text, .schema = target, .base = doc,
-                       .at_u32 = args->at_u32, .depth = args->depth + 1u);
+            EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = target,
+                       .base = doc, .at_u32 = args->at_u32, .depth = args->depth + 1u);
         }
     }
     g_platform_guard->persistent_buf_release(doc, g_cli_schema_owner);
@@ -378,25 +380,25 @@ EMBED_INLINE void complete_reference_reached(const SchemaCompleteCtx *args)
 // its `then` and its `else`
 EMBED_INLINE void complete_branches_reached(const SchemaCompleteCtx *args)
 {
-    const CliJson *const json = &g_cli_schema_store->json;
+    const CliJson *const json = &args->work->store.json;
     static const char *const s_words[5] = {"allOf", "anyOf", "oneOf", "then", "else"};
     for (unsigned int word_text = 0u; word_text < 5u; word_text += 1u)
     {
-        const unsigned int all = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                            .map = args->schema, .name = s_words[word_text]);
+        const unsigned int all = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                            .json = json, .map = args->schema, .name = s_words[word_text]);
         if ((word_text < 3u) && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                            .node = all, .type = CFG_JSON_ARRAY))
         {
             for (unsigned int one = json->node[all].first; one != CLI_JSON_NONE; one = json->node[one].next)
             {
-                EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .text = args->text, .schema = one,
-                           .base = args->base, .at_u32 = args->at_u32, .depth = args->depth + 1u);
+                EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text,
+                           .schema = one, .base = args->base, .at_u32 = args->at_u32, .depth = args->depth + 1u);
             }
         }
         else if ((word_text >= 3u) && (all != CLI_JSON_NONE))
         {
-            EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .text = args->text, .schema = all, .base = args->base,
-                       .at_u32 = args->at_u32, .depth = args->depth + 1u);
+            EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = all,
+                       .base = args->base, .at_u32 = args->at_u32, .depth = args->depth + 1u);
         }
     }
 }
@@ -405,9 +407,9 @@ EMBED_INLINE void complete_branches_reached(const SchemaCompleteCtx *args)
 // `patternProperties` that the name matches. Else it is its `additionalProperties`, where none of them names it
 EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
 {
-    const CliJson *const json = &g_cli_schema_store->json;
+    const CliJson *const json = &args->work->store.json;
     CliSchemaStep stepped = {0, 0ULL, 0ULL, 0u};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_schema_spot.step.cell,
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->spot.step.cell,
                                                                  .offset = (embed_word)args->at_u32 * sizeof(stepped),
                                                                  .dst = &stepped,
                                                                  .bytes = sizeof(stepped)});
@@ -418,18 +420,19 @@ EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = key, .src = args->text + step->from, .bytes = (embed_word)key_size});
     key[key_size] = '\0';
     int any = 0;
-    const unsigned int named = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                          .map = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx,
-                                                            .json = json, .map = args->schema, .name = "properties"),
-                                          .name = key);
+    const unsigned int named =
+        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                   .map = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                     .map = args->schema, .name = "properties"),
+                   .name = key);
     if (named != CLI_JSON_NONE)
     {
         any = 1;
-        EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .text = args->text, .schema = named, .base = args->base,
-                   .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
+        EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = named,
+                   .base = args->base, .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
     }
-    const unsigned int patterns = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                             .map = args->schema, .name = "patternProperties");
+    const unsigned int patterns = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                             .json = json, .map = args->schema, .name = "patternProperties");
     for (unsigned int one = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                        .node = patterns, .type = CFG_JSON_OBJECT)
                                 ? json->node[patterns].first
@@ -437,22 +440,22 @@ EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
          one != CLI_JSON_NONE; one = json->node[one].next)
     {
         const char *const pattern = json->text + json->node[one].key;
-        if (EMBED_CALL(cli_schema_text_internal.matches, CliSchemaTextCtx, .pattern = pattern,
+        if (EMBED_CALL(cli_schema_text_internal.matches, CliSchemaTextCtx, .work = args->work, .pattern = pattern,
                        .pattern_size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = CLI_POOL_BYTES}),
                        .text = key, .size = key_size) == 1)
         {
             any = 1;
-            EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .text = args->text, .schema = one, .base = args->base,
-                       .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
+            EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = one,
+                       .base = args->base, .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
         }
     }
-    const unsigned int additional = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                               .map = args->schema, .name = "additionalProperties");
+    const unsigned int additional = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                               .json = json, .map = args->schema, .name = "additionalProperties");
     if (!any && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                            .node = additional, .type = CFG_JSON_OBJECT))
     {
-        EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .text = args->text, .schema = additional, .base = args->base,
-                   .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
+        EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = additional,
+                   .base = args->base, .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
     }
 }
 
@@ -460,18 +463,18 @@ EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
 // of its `items` given as a list. Else it is its `items` given as one schema, or else its `additionalItems`
 EMBED_INLINE void complete_index_reached(const SchemaCompleteCtx *args)
 {
-    const CliJson *const json = &g_cli_schema_store->json;
-    unsigned int tuple = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->schema,
-                                    .name = "prefixItems");
-    const unsigned int items =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->schema, .name = "items");
+    const CliJson *const json = &args->work->store.json;
+    unsigned int tuple = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                    .map = args->schema, .name = "prefixItems");
+    const unsigned int items = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                          .json = json, .map = args->schema, .name = "items");
     if ((tuple == CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                                .json_read = json, .node = items, .type = CFG_JSON_ARRAY))
     {
         tuple = items;
     }
     CliSchemaStep stepped = {0, 0ULL, 0ULL, 0u};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_schema_spot.step.cell,
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->spot.step.cell,
                                                                  .offset = (embed_word)args->at_u32 * sizeof(stepped),
                                                                  .dst = &stepped,
                                                                  .bytes = sizeof(stepped)});
@@ -480,13 +483,13 @@ EMBED_INLINE void complete_index_reached(const SchemaCompleteCtx *args)
     const unsigned int rest = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                          .node = items, .type = CFG_JSON_OBJECT)
                                   ? items
-                                  : EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                               .map = args->schema, .name = "additionalItems");
+                                  : EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                               .json = json, .map = args->schema, .name = "additionalItems");
     const unsigned int reached = (positioned != CLI_JSON_NONE) ? positioned : rest;
     if (reached != CLI_JSON_NONE)
     {
-        EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .text = args->text, .schema = reached, .base = args->base,
-                   .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
+        EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = reached,
+                   .base = args->base, .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
     }
 }
 
@@ -494,18 +497,18 @@ EMBED_INLINE void complete_index_reached(const SchemaCompleteCtx *args)
 static void complete_schemas_at(const SchemaCompleteCtx *args)
 {
     if ((args->depth > CLI_SCHEMA_DEEPEST) || (args->schema == CLI_SCHEMA_NONE) ||
-        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &g_cli_schema_store->json,
+        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->work->store.json,
                     .node = args->schema, .type = CFG_JSON_OBJECT))
     {
         return;
     }
     complete_reference_reached(args);
     complete_branches_reached(args);
-    if (args->at_u32 < g_cli_schema_spot.steps)
+    if (args->at_u32 < args->work->spot.steps)
     {
         CliSchemaStep stepped = {0, 0ULL, 0ULL, 0u};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_schema_spot.step.cell,
+            &(CarcerMovableCfg){.cell = args->work->spot.step.cell,
                                 .offset = (embed_word)args->at_u32 * sizeof(stepped),
                                 .dst = &stepped,
                                 .bytes = sizeof(stepped)});
@@ -521,11 +524,11 @@ static void complete_schemas_at(const SchemaCompleteCtx *args)
     else
     {
         if (cli_schema_table_room(&(CliSchemaTableCfg){
-                .table = &g_cli_schema_reached, .at = g_cli_schema_reached.count, .bytes = sizeof(args->schema)}))
+                .table = &args->work->reached, .at = args->work->reached.count, .bytes = sizeof(args->schema)}))
         {
             (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = g_cli_schema_reached.cell,
-                                    .offset = (embed_word)(g_cli_schema_reached.count - 1u) * sizeof(args->schema),
+                &(CarcerMovableCfg){.cell = args->work->reached.cell,
+                                    .offset = (embed_word)(args->work->reached.count - 1u) * sizeof(args->schema),
                                     .src = &args->schema,
                                     .bytes = sizeof(args->schema)});
         }
@@ -535,12 +538,13 @@ static void complete_schemas_at(const SchemaCompleteCtx *args)
 void cli_schema_detail(const CliSchemaJsonOutCtx *args)
 {
     unsigned long long size = 0ULL;
-    const char *description = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = args->json,
-                                         .map = args->schema, .name = "description", .size_pointer = &size);
+    const char *description =
+        EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = args->json,
+                   .map = args->schema, .name = "description", .size_pointer = &size);
     description = (description != NULL)
                       ? description
-                      : EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = args->json,
-                                   .map = args->schema, .name = "title", .size_pointer = &size);
+                      : EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
+                                   .json = args->json, .map = args->schema, .name = "title", .size_pointer = &size);
     if (description != NULL)
     {
         unsigned long long line =
@@ -549,8 +553,8 @@ void cli_schema_detail(const CliSchemaJsonOutCtx *args)
         mmgr_line_put_n(args->out, description, line);
         return;
     }
-    const unsigned int type = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = args->json,
-                                         .map = args->schema, .name = "type");
+    const unsigned int type = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                         .json = args->json, .map = args->schema, .name = "type");
     if (type == CLI_JSON_NONE)
     {
         return;
@@ -568,7 +572,7 @@ void cli_schema_detail(const CliSchemaJsonOutCtx *args)
 
 void cli_schema_reached_get(const CliSchemaTextBaseCtx *args)
 {
-    g_cli_schema_reached.count = 0u;
-    EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .text = args->text, .schema = args->schema, .base = args->base,
-               .at_u32 = 0u, .depth = 0u);
+    args->work->reached.count = 0u;
+    EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = args->schema,
+               .base = args->base, .at_u32 = 0u, .depth = 0u);
 }

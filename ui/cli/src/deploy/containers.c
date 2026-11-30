@@ -29,8 +29,6 @@ typedef struct
     unsigned int one;
     int has_other;
     unsigned int other;
-    const CliContainer *one_container_pointer;
-    const CliContainer *other_container_pointer;
     VerbaLinea *out;
     int has;
     unsigned int at;
@@ -44,28 +42,29 @@ EMBED_INLINE int cli_tool_run(const ContainersCtx *args)
     unsigned int count = args->count;
     CliRunResult *run_result = args->run_result;
     VerbaLinea *err_msg = args->err_msg;
-    static CliWords s_words;
-    s_words.count = 0u;
-    s_words.used = 0u;
-    s_words.full = 0;
-    if (!EMBED_CALL(cli_runner_variable.program_words, CliRunnerVariableCfg, .variable = variable, .words = &s_words))
+    CliWords words_read;
+    words_read.count = 0u;
+    words_read.used = 0u;
+    words_read.full = 0;
+    if (!EMBED_CALL(cli_runner_variable.program_words, CliRunnerVariableCfg, .variable = variable,
+                    .words = &words_read))
     {
-        s_words.count = 0u;
-        s_words.used = 0u;
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        words_read.count = 0u;
+        words_read.used = 0u;
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                    .word_text = args->program);
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                    .word_text = args->request[at]);
     }
-    s_words.word_text[s_words.count] = NULL;
+    words_read.word_text[words_read.count] = NULL;
     char why[CLI_NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    const int started =
-        !s_words.full && EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = s_words.word_text, .folder = NULL,
-                                    .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &unstarted);
+    const int started = !words_read.full &&
+                        EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words_read.word_text, .folder = NULL,
+                                   .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &unstarted);
     if (!started)
     {
         mmgr_line_put(err_msg, args->program);
@@ -124,8 +123,6 @@ int cli_containers_tool(const CliContainersVariableCtx *args)
     }
     return 0;
 }
-
-CliContainers g_cli_containers;
 
 int cli_containers_act(const CliContainersCfg *args)
 {

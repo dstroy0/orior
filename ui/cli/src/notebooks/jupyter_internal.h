@@ -50,7 +50,7 @@ typedef struct
     int waiting;
     char id[CLI_KERNEL_ID];
     VerbaLinea *reply;
-    int answered;
+    embed_atomic_u32 answered;
 } CliKernelWaiter;
 
 // A reader of a kernel's: the kernel, the channel it reads, its socket or its pipe, its capacity and the capacity's
@@ -71,11 +71,12 @@ typedef struct
 } CliKernelReader;
 
 // A kernel: whether its place is taken and how many reference it; its spec; the words, settings, PATH and interrupt
-// event's number its process is started with; its process, whether it has ended and its code; its sockets and the locks
-// a write to each is made under; the id of the request in flight on the shell, "" for none, and the requests queued
-// behind it, each its id, its size and its message whole, a line read from `shell_queue_from`, under the shell's lock;
-// its key, session and connection file; the requests waiting on replies, its readers still reading, under its lock and
-// woken by its wake; the port debugpy listens at, under a lock of its own; its interrupt event on Windows; who receives
+// event's number its process is started with; its process, whether it has ended and its code; its sockets, each
+// written in a job of the wire; the id of the request in flight on the shell, "" for none, and the requests queued
+// behind it, each its id, its size and its message whole, a line read from `shell_queue_from`, in jobs of the wire;
+// its key, session and connection file; the requests waiting on replies, in jobs of the kernels, and its readers still
+// reading, an atomic word, woken by its wake; the port debugpy listens at, in a job of the debug ring; its interrupt
+// event on Windows; who receives
 // it; its readers and their capacities
 struct CliKernel
 {
@@ -99,7 +100,7 @@ struct CliKernel
     char session[24];
     char connection[CLI_PATH_MAX_LEN];
     CliKernelWaiter waiters[CLI_KERNEL_WAITERS];
-    unsigned int read_state;
+    embed_atomic_u32 read_state;
     CliWake wake;
     unsigned int debug_port;
     int listening;
@@ -116,8 +117,10 @@ struct CliKernel
     unsigned char *err_capacity;
 };
 
-// the lock a kernel's references are counted under; each kernel is one of CLI_KERNELS_MAX fixed places with its wire
-// buffers and its shell queue, taken as it starts and made free as it is let go (jupyter.c)
+// `run` with `context` run as one job of the kernels, which count references and take places in jobs. Each kernel is
+// one of CLI_KERNELS_MAX fixed places with its wire buffers and its shell queue. A kernel takes its place as it
+// starts, and the place goes free as its last reference goes (jupyter.c)
+void cli_kernel_run(void (*run)(void *context), void *context);
 
 // a text of a spec by its place, "" for none (jupyter_specs.c)
 const char *cli_kernel_text(const CliJupyterSpecCtx *args);
@@ -169,13 +172,13 @@ unsigned long long cli_kernel_next(void);
 void cli_kernel_id_init(const CliJupyterSessionCtx *args);
 void cli_kernel_now_write(const CliJupyterOutCtx *args);
 
-// a message of `msg_type` with `length` bytes of JSON content signed and sent whole on `socket` under `lock`, its
-// header carrying `id`, or on the shell queued where a request is in flight on it: 1, or 0 where the connection failed
-// or the cells cannot meet it; the reply to `parent` received on the shell, the request in flight there done where it
-// is `parent`'s, and the next queued sent; and a message's frames read back, past the routing frames before the mark,
-// its signature checked, written as the page reads a message with `channel`, its parent's id into `parent`, sized for
-// CLI_KERNEL_ID, "" where it is longer: 1, or 0 where the frames are not a whole message signed with the kernel's key,
-// or what they contain is no JSON (jupyter_wire.c)
+// A message of `msg_type` with `length` bytes of JSON content, signed and sent whole on `socket` in a job of the
+// kernels. Its header holds `id`. On the shell it goes in the queue where a request is in flight there. 1, or 0 where
+// the connection failed or the cells cannot meet it. Then the reply to `parent` received on the shell. The request in
+// flight there ends where it is `parent`'s, and the next queued goes out. Then a message's frames read back, past the
+// routing frames before the mark, and its signature checked. The page reads it as a message with `channel`, and its
+// parent's id goes into `parent`, sized for CLI_KERNEL_ID, "" where it is longer. 1, or 0 where the frames are not a
+// whole message signed with the kernel's key, or what they contain is no JSON (jupyter_wire.c)
 int cli_kernel_frames_send(const CliJupyterKernelCtx *args);
 void cli_kernel_shell_answer(const CliJupyterKernelParentCtx *args);
 int cli_kernel_message_write(const CliJupyterOutCtx *args);

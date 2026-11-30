@@ -7,11 +7,17 @@
 #include "../toolchains/toolchains.h"
 #include "db_internal.h"
 
-int cli_db_tunnel_open(const CliDbHostCtx *args)
+// What one call of cli_db_tunnel_open works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliWords words;
+    char path[CLI_PATH_TEXT];
+} CliDbTunnelOpenCell;
+
+// cli_db_tunnel_open, working in `cell`
+static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell *cell)
 {
     unsigned int port = args->port;
-    static CliWords s_words;
-    static char s_path[CLI_PATH_TEXT];
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned int local = 0u;
@@ -42,26 +48,27 @@ int cli_db_tunnel_open(const CliDbHostCtx *args)
                                    "ServerAliveInterval=15",
                                    "-o",
                                    "ServerAliveCountMax=3"};
-    s_words.count = 0u;
-    s_words.used = 0u;
-    s_words.full = 0;
+    cell->words.count = 0u;
+    cell->words.used = 0u;
+    cell->words.full = 0;
     if (!EMBED_CALL(cli_runner_variable.program_words, CliRunnerVariableCfg, .variable = "ORIOR_SSH",
-                    .words = &s_words))
+                    .words = &cell->words))
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = "ssh");
     }
     for (unsigned int at = 0u; at < 11u; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = words[at]);
     }
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                .word_text = args->through);
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_path, .size = sizeof(s_path));
-    const PlatformSetting settings[1] = {{"PATH", s_path}};
+    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
+               .size = sizeof(cell->path));
+    const PlatformSetting settings[1] = {{"PATH", cell->path}};
     const int started = EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = &args->tunnel->child,
-                                   .words = s_words.word_text, .folder = NULL, .settings = settings, .count = 1u,
+                                   .words = cell->words.word_text, .folder = NULL, .settings = settings, .count = 1u,
                                    .detached = 1, .err_msg = &err_msg);
     if (!started)
     {
@@ -153,6 +160,20 @@ int cli_db_tunnel_open(const CliDbHostCtx *args)
         }
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
     }
+}
+
+int cli_db_tunnel_open(const CliDbHostCtx *args)
+{
+    CliDbTunnelOpenCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_db_tunnel_open_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    return done;
 }
 
 int cli_db_tunnel_alive(const CliDbHostCtx *args)

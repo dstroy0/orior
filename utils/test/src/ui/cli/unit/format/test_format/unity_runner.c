@@ -100,14 +100,14 @@ int main(void)
   run_test(test_prettiers_width_is_read_from_its_json, "test_prettiers_width_is_read_from_its_json", 107);
   run_test(test_a_width_is_read_from_the_nearest_folder_above, "test_a_width_is_read_from_the_nearest_folder_above", 112);
   run_test(test_a_crates_edition_is_read, "test_a_crates_edition_is_read", 117);
-  run_test(test_a_language_with_no_formatter_has_no_width, "test_a_language_with_no_formatter_has_no_width", 126);
-  run_test(test_markdown_prose_has_no_width_unless_it_wraps, "test_markdown_prose_has_no_width_unless_it_wraps", 131);
-  run_test(test_prettiers_width_is_the_margin_of_a_script, "test_prettiers_width_is_the_margin_of_a_script", 137);
-  run_test(test_markdown_prose_allocs_the_width_where_it_wraps, "test_markdown_prose_allocs_the_width_where_it_wraps", 148);
-  run_test(test_a_python_file_is_python, "test_a_python_file_is_python", 154);
-  run_test(test_an_extensions_case_does_not_matter, "test_an_extensions_case_does_not_matter", 159);
-  run_test(test_of_two_languages_the_first_by_id_wins, "test_of_two_languages_the_first_by_id_wins", 164);
-  run_test(test_a_file_with_no_extension_has_no_language, "test_a_file_with_no_extension_has_no_language", 169);
+  run_test(test_a_language_with_no_formatter_has_no_width, "test_a_language_with_no_formatter_has_no_width", 129);
+  run_test(test_markdown_prose_has_no_width_unless_it_wraps, "test_markdown_prose_has_no_width_unless_it_wraps", 134);
+  run_test(test_prettiers_width_is_the_margin_of_a_script, "test_prettiers_width_is_the_margin_of_a_script", 140);
+  run_test(test_markdown_prose_allocs_the_width_where_it_wraps, "test_markdown_prose_allocs_the_width_where_it_wraps", 151);
+  run_test(test_a_python_file_is_python, "test_a_python_file_is_python", 157);
+  run_test(test_an_extensions_case_does_not_matter, "test_an_extensions_case_does_not_matter", 162);
+  run_test(test_of_two_languages_the_first_by_id_wins, "test_of_two_languages_the_first_by_id_wins", 167);
+  run_test(test_a_file_with_no_extension_has_no_language, "test_a_file_with_no_extension_has_no_language", 172);
 
   return UNITY_END();
 }

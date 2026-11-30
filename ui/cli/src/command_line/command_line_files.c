@@ -105,7 +105,14 @@ EMBED_INLINE void files_full(const CommandLineFilesCtx *args)
     }
 }
 
-EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
+// What one call of files_run_words works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char path[CLI_PATH_TEXT];
+} CliFilesRunWordsCell;
+
+// files_run_words, working in `cell`
+EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesRunWordsCell *cell)
 {
     const char *named = args->named;
     const char *const *words = args->words;
@@ -115,13 +122,13 @@ EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "run-file takes the one file to run");
         return CLI_WRONG;
     }
-    static char s_root[CLI_PATH_MAX_LEN];
-    static char s_err_buf[4096];
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
-    if (!EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = named, .root = s_root,
+    char root_text[CLI_PATH_MAX_LEN];
+    char err_buf[4096];
+    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
+    if (!EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = named, .root = root_text,
                     .err_msg = &err_msg))
     {
-        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_err_buf,
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = err_buf,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return CLI_NO_CODE;
     }
@@ -135,10 +142,10 @@ EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
         return CLI_NO_CODE;
     }
     VerbaLinea run = {s_work_state->read, sizeof(s_work_state->read), 0ULL};
-    if (!EMBED_CALL(cli_run_file.line, CliRunFileCfg, .root = s_root, .path = path, .language = language, .out = &run,
-                    .err_msg = &err_msg))
+    if (!EMBED_CALL(cli_run_file.line, CliRunFileCfg, .root = root_text, .path = path, .language = language,
+                    .out = &run, .err_msg = &err_msg))
     {
-        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_err_buf,
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = err_buf,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return CLI_NO_CODE;
     }
@@ -152,14 +159,14 @@ EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
     char bash[CLI_PATH_MAX_LEN];
     if ((line == NULL) || !EMBED_CALL(cli_runner_name.bash, CliRunnerNameCfg, .path = bash, .err_msg = &err_msg))
     {
-        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_err_buf,
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = err_buf,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return CLI_NO_CODE;
     }
     EMBED_CALL(files_err, CommandLineFilesCtx, .one = "$ ", .two = line, .three = "");
-    static char s_path[CLI_PATH_TEXT];
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_path, .size = sizeof(s_path));
-    const PlatformSetting setting = {"PATH", s_path};
+    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
+               .size = sizeof(cell->path));
+    const PlatformSetting setting = {"PATH", cell->path};
     const char *const command[4] = {bash, "-c", line, NULL};
     long long run_result = 0LL;
     err_msg.at = 0ULL;
@@ -167,7 +174,7 @@ EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
     if (!EMBED_CALL(cli_words_err_msg_settings_internal.spawn_share, CliWordsErrMsgSettingsCtx, .words = command,
                     .settings = &setting, .count = 1u, .code = &run_result, .err_msg = &err_msg))
     {
-        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_err_buf,
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = err_buf,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
     }
     else if (run_result >= 0LL)
@@ -176,6 +183,20 @@ EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
         code = (int)run_result;
     }
     return code;
+}
+
+EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
+{
+    CliFilesRunWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = files_run_words_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    return done;
 }
 
 // the first item of the array member of `node` named `name`, or CLI_JSON_NONE where it has none
@@ -409,7 +430,7 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
         return CLI_WRONG;
     }
     int code = 0;
-    static char s_err_buf[4096];
+    char err_buf[4096];
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const char *const file = args->words[at];
@@ -430,12 +451,12 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
             continue;
         }
         VerbaLinea report = {s_work_state->read, sizeof(s_work_state->read), 0ULL};
-        VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+        VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
         if (!EMBED_CALL(cli_validate_path.validate, CliValidatePathCfg, .id_read = tool, .path = path,
                         .report = &report, .err_msg = &err_msg))
         {
             (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(files_err, CommandLineFilesCtx, .one = file, .two = ": ", .three = s_err_buf);
+            EMBED_CALL(files_err, CommandLineFilesCtx, .one = file, .two = ": ", .three = err_buf);
             code = CLI_NO_CODE;
             continue;
         }
@@ -470,7 +491,7 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
 // CLI_NO_CODE also where it would change
 EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
 {
-    static char s_err_buf[4096];
+    char err_buf[4096];
     const char *const file = args->file;
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(files_full, CommandLineFilesCtx, .word_text = file, .full = full);
@@ -490,11 +511,11 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
         return CLI_NO_CODE;
     }
     VerbaLinea formatted = {s_work_state->made, sizeof(s_work_state->made), 0ULL};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
     if (!EMBED_CALL(cli_format_path.format, CliFormatPathCfg, .path = full, .language = language,
                     .text = s_work_state->read, .length = size, .out = &formatted, .err_msg = &err_msg))
     {
-        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_err_buf,
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = err_buf,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return CLI_NO_CODE;
     }

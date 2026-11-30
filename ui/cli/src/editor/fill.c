@@ -9,10 +9,6 @@
 #include "../text/text.h"
 #include "fill_internal.h"
 
-const char **g_cli_fill_slice;
-unsigned long long *g_cli_fill_slice_size;
-unsigned int g_cli_fill_slices;
-
 int cli_fill_line_at(const CliFillTextSizeCtx *args)
 {
     unsigned int index = args->index;
@@ -146,8 +142,8 @@ void cli_fill_words(const CliFillFilledCtx *args)
     int empty = 1;
     for (unsigned int at = args->slice; at < args->slice + args->count; at += 1u)
     {
-        const char *const text = g_cli_fill_slice[at];
-        const unsigned long long size = g_cli_fill_slice_size[at];
+        const char *const text = args->slice_text[at];
+        const unsigned long long size = args->slice_size[at];
         unsigned long long walk = 0ULL;
         unsigned long long word_text = 0ULL;
         unsigned long long length = 0ULL;

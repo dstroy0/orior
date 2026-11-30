@@ -4,6 +4,75 @@
 #include "../command_line/pool.h"
 #include "runner_internal.h"
 
+// a free place of the runs taken for a new run, given the next number, and marked used and not stopped. The call runs
+// as a job of the runs. The context is where the place goes, NULL where every place runs
+static void runs_taken_job(void *context)
+{
+    // Explicit cast reads the context as where the place goes
+    CliRun **const taken = (CliRun **)context;
+    for (unsigned int at = 0u; (*taken == NULL) && (at < CLI_RUNS_MAX); at += 1u)
+    {
+        CliRun *const run = &g_cli_runs[at];
+        if (!run->used || run->ended)
+        {
+            g_cli_next_run += 1ULL;
+            run->run = g_cli_next_run;
+            run->used = 1;
+            run->ended = 0;
+            EMBED_ATOMIC_STORE(&run->stopped, 0u);
+            run->process = 0ULL;
+            run->group = 0ULL;
+            *taken = run;
+        }
+    }
+}
+
+// the place of a run that did not start given back, as a job of the runs
+static void runs_given_back_job(void *context)
+{
+    // Explicit cast reads the context as the run
+    CliRun *const run = (CliRun *)context;
+    run->ended = 1;
+}
+
+// A look at the run of a number: the number, whether it still goes, and its process and its group
+typedef struct
+{
+    unsigned long long run_number;
+    int going;
+    unsigned long long process;
+    unsigned long long group;
+} CliRunsLook;
+
+// whether the run of the number still goes, as a job of the runs
+static void runs_going_job(void *context)
+{
+    // Explicit cast reads the context as the look
+    CliRunsLook *const look = (CliRunsLook *)context;
+    for (unsigned int at = 0u; at < CLI_RUNS_MAX; at += 1u)
+    {
+        const CliRun *const run = &g_cli_runs[at];
+        look->going = look->going || (run->used && (run->run == look->run_number) && !run->ended);
+    }
+}
+
+// the run of the number marked stopped, and its process and its group read, as a job of the runs
+static void runs_stopped_job(void *context)
+{
+    // Explicit cast reads the context as the look
+    CliRunsLook *const look = (CliRunsLook *)context;
+    for (unsigned int at = 0u; at < CLI_RUNS_MAX; at += 1u)
+    {
+        CliRun *const run = &g_cli_runs[at];
+        if (run->used && (run->run == look->run_number))
+        {
+            EMBED_ATOMIC_STORE(&run->stopped, 1u);
+            look->process = run->process;
+            look->group = run->group;
+        }
+    }
+}
+
 typedef struct
 {
     unsigned char **at;
@@ -133,12 +202,18 @@ void cli_run_unpinned(const CliRunnerRunCtx *args)
     args->pinned->cell = NULL;
 }
 
-int cli_runs_start(const CliRunnerErrMsgCfg *args)
+// What one call of cli_runs_start works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliCommand checked;
+    char displayed[CLI_COMMAND_TEXT];
+} CliRunsStartCell;
+
+// cli_runs_start, working in `cell`
+static int cli_runs_start_with(const CliRunnerErrMsgCfg *args, CliRunsStartCell *cell)
 {
     CliRunSink sink = args->sink;
     unsigned long long *run_number = args->run_number_pointer;
-    static CliCommand s_checked;
-    static char s_displayed[CLI_COMMAND_TEXT];
     if (!cli_runner_err_msg.check(args))
     {
         return 0;
@@ -148,26 +223,20 @@ int cli_runs_start(const CliRunnerErrMsgCfg *args)
     for (unsigned int at = 0u; at < job_at->steps; at += 1u)
     {
         const CliStep *const step = &args->catalog->step[job_at->step_first + at];
-        VerbaLinea displayed = {s_displayed, sizeof(s_displayed), 0ULL};
+        VerbaLinea displayed = {cell->displayed, sizeof(cell->displayed), 0ULL};
         if ((step->program != CLI_PROGRAM_CREATED) &&
             EMBED_CALL(cli_runner_command_table.runs, CliRunnerCommandCfg, .catalog = args->catalog, .step = step,
                        .values = args->values) &&
             !EMBED_CALL(cli_runner_command_table.command, CliRunnerCommandCfg, .root = args->root,
-                        .catalog = args->catalog, .step = step, .values = args->values, .command = &s_checked,
+                        .catalog = args->catalog, .step = step, .values = args->values, .command = &cell->checked,
                         .displayed = &displayed, .err_msg = args->err_msg))
         {
             return 0;
         }
     }
+    // a free place taken and given its number in one job of the runs
     CliRun *run = NULL;
-    {
-        unsigned int at = 0u;
-        while ((run == NULL) && (at < CLI_RUNS_MAX))
-        {
-            run = (!g_cli_runs[at].used || g_cli_runs[at].ended) ? &g_cli_runs[at] : NULL;
-            at += 1u;
-        }
-    }
+    cli_runs_run(runs_taken_job, &run);
     if (run == NULL)
     {
         mmgr_line_put(args->err_msg, "more runs go at once than impero supports");
@@ -176,6 +245,7 @@ int cli_runs_start(const CliRunnerErrMsgCfg *args)
     if (!EMBED_CALL(cli_runner_run_internal.run_cells_alloc, CliRunnerRunCtx, .run = run, .catalog = args->catalog,
                     .job = args->job, .err_msg = args->err_msg))
     {
+        cli_runs_run(runs_given_back_job, run);
         return 0;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -184,13 +254,6 @@ int cli_runs_start(const CliRunnerErrMsgCfg *args)
                             .src = args->root,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES}) + 1u});
     run->sink = sink;
-    g_cli_next_run += 1ULL;
-    run->run = g_cli_next_run;
-    run->used = 1;
-    run->ended = 0;
-    run->stopped = 0;
-    run->process = 0ULL;
-    run->group = 0ULL;
     cli_lines_clear(&(CliRunLinesCfg){.lines = run->lines});
     run->has_first = 0;
     run->began = cli_clock_milliseconds();
@@ -229,17 +292,28 @@ int cli_runs_start(const CliRunnerErrMsgCfg *args)
     return 1;
 }
 
+int cli_runs_start(const CliRunnerErrMsgCfg *args)
+{
+    CliRunsStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_runs_start_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    return done;
+}
+
 void cli_runs_wait(const CliRunnerErrMsgRunNumberCfg *args)
 {
     for (;;)
     {
-        int going = 0;
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &g_cli_runs_wake);
-        for (unsigned int at = 0u; at < CLI_RUNS_MAX; at += 1u)
-        {
-            going = going || (g_cli_runs[at].used && (g_cli_runs[at].run == args->run_number) && !g_cli_runs[at].ended);
-        }
-        if (!going)
+        CliRunsLook look = {args->run_number, 0, 0ULL, 0ULL};
+        cli_runs_run(runs_going_job, &look);
+        if (!look.going)
         {
             break;
         }
@@ -249,17 +323,11 @@ void cli_runs_wait(const CliRunnerErrMsgRunNumberCfg *args)
 
 int cli_runs_stop(const CliRunnerErrMsgRunNumberCfg *args)
 {
-    unsigned long long process = 0ULL;
-    unsigned long long group = 0ULL;
-    for (unsigned int at = 0u; at < CLI_RUNS_MAX; at += 1u)
-    {
-        if (g_cli_runs[at].used && (g_cli_runs[at].run == args->run_number))
-        {
-            g_cli_runs[at].stopped = 1;
-            process = g_cli_runs[at].process;
-            group = g_cli_runs[at].group;
-        }
-    }
+    // the run marked stopped and its process read in one job of the runs, then ended outside it
+    CliRunsLook look = {args->run_number, 0, 0ULL, 0ULL};
+    cli_runs_run(runs_stopped_job, &look);
+    const unsigned long long process = look.process;
+    const unsigned long long group = look.group;
     EMBED_CALL(cli_group_internal.spawn_group_end, CliGroupCtx, .group = group);
     if (process != 0ULL)
     {

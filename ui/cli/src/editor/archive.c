@@ -132,13 +132,19 @@ void cli_gz_inner(const CliArchiveNameOutCtx *args)
     mmgr_line_finish(&line);
 }
 
-int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args)
+// What one call of cli_members_get works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char names[CLI_QRY_NAMES][CLI_NAME_MAX_LEN];
+} CliMembersGetCell;
+
+// cli_members_get, working in `cell`
+static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMembersGetCell *cell)
 {
     const unsigned char *bytes = args->bytes;
     unsigned long long size = args->size;
     unsigned long long *unpacked_size = args->unpacked_size;
     VerbaLinea *err_msg = args->err_msg;
-    static char s_names[CLI_QRY_NAMES][CLI_NAME_MAX_LEN];
     args->members->count = 0u;
     args->members->used = 1ULL;
     args->members->text[0] = '\0';
@@ -189,17 +195,31 @@ int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args)
     }
     // each name's blobs joined, the name a member of its own
     const unsigned int count = EMBED_CALL(cli_qry_data.member_names, CliQryDataCfg, .data = bytes, .size = size,
-                                          .names = s_names, .capacity = CLI_QRY_NAMES);
+                                          .names = cell->names, .capacity = CLI_QRY_NAMES);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         EMBED_CALL(cli_archive_size_internal.member_append, CliArchiveSizeCtx, .members = args->members,
-                   .name_u32 =
-                       EMBED_CALL(cli_archive_members_internal.name_store, CliArchiveMembersCtx,
-                                  .members = args->members, .name = s_names[at],
-                                  .length = cellul.len(&(CatenaFinitaCfg){.src = s_names[at], .cap = CLI_POOL_BYTES})),
+                   .name_u32 = EMBED_CALL(
+                       cli_archive_members_internal.name_store, CliArchiveMembersCtx, .members = args->members,
+                       .name = cell->names[at],
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = cell->names[at], .cap = CLI_POOL_BYTES})),
                    .raw = 0u, .has_raw = 0, .dir = 0, .size = 0ULL, .at = 0ULL);
     }
     return 1;
+}
+
+int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args)
+{
+    CliMembersGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_editor_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_members_get_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_editor_owner);
+    return done;
 }
 
 int cli_data_get(const CliArchiveBytesCtx *args)

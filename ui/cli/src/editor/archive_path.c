@@ -6,8 +6,6 @@
 #include "../text/text.h"
 #include "archive_internal.h"
 
-CliLevels *g_cli_archive_levels;
-
 // the capacities of the levels, in one list
 #define CLI_ARCHIVE_BUFFERS ((3u * CLI_ARCHIVE_DEPTH) - 1u + 1u)
 
@@ -23,10 +21,11 @@ typedef struct
     const CliDescent *descent;
     const CliParts *parts;
     const char *prefix;
+    CliLevels *levels;
 } ArchivePathCtx;
 EMBED_INLINE CliByteBuffer *cli_archive_buffers(const ArchivePathCtx *args)
 {
-    CliLevels *const levels = g_cli_archive_levels;
+    CliLevels *const levels = args->levels;
     if (args->at < CLI_ARCHIVE_DEPTH)
     {
         return &levels->unpacked[args->at];
@@ -42,31 +41,31 @@ EMBED_INLINE CliByteBuffer *cli_archive_buffers(const ArchivePathCtx *args)
     return &levels->tar;
 }
 
-int cli_archive_lock(const CliArchiveErrMsgPartsCtx *args)
+CliLevels *cli_archive_levels_taken(VerbaLinea *err_msg)
 {
-    // the levels live from the lock to its unlock within one call: a cell of the temporary tier
-    g_cli_archive_levels = g_platform_guard->temporary_buf_alloc(sizeof(*g_cli_archive_levels), g_cli_editor_owner);
-    if (g_cli_archive_levels == NULL)
+    // the levels live within one call: a cell of the temporary tier
+    CliLevels *const levels = g_platform_guard->temporary_buf_alloc(sizeof(*levels), g_cli_editor_owner);
+    if (levels == NULL)
     {
-        mmgr_line_put(args->err_msg, "the archives a path runs through could not be taken");
-        return 0;
+        mmgr_line_put(err_msg, "the archives a path runs through could not be taken");
+        return NULL;
     }
     for (unsigned int at = 0u; at < CLI_ARCHIVE_BUFFERS; at += 1u)
     {
-        *EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at) = (CliByteBuffer){NULL, 0ULL};
+        *EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at, .levels = levels) = (CliByteBuffer){NULL, 0ULL};
     }
-    return 1;
+    levels->parts.count = 0u;
+    return levels;
 }
 
-void cli_archive_release(void)
+void cli_archive_release(CliLevels *levels)
 {
     for (unsigned int at = 0u; at < CLI_ARCHIVE_BUFFERS; at += 1u)
     {
-        g_platform_guard->persistent_buf_release(EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at)->bytes,
-                                                 g_cli_editor_owner);
+        g_platform_guard->persistent_buf_release(
+            EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at, .levels = levels)->bytes, g_cli_editor_owner);
     }
-    g_platform_guard->persistent_buf_release(g_cli_archive_levels, g_cli_editor_owner);
-    g_cli_archive_levels = NULL;
+    g_platform_guard->persistent_buf_release(levels, g_cli_editor_owner);
 }
 
 int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args)
@@ -221,9 +220,8 @@ int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args)
                    .out_capacity = inner);
         if (!EMBED_CALL(cli_archive_bytes_size_err_msg_internal.members_get, CliArchiveBytesSizeErrMsgCtx,
                         .bytes = args->descent->bytes, .size = args->descent->size, .type = args->descent->type,
-                        .inner = inner, .members = &g_cli_archive_levels->members[0],
-                        .unpacked = &g_cli_archive_levels->unpacked[0], .unpacked_size = &unpacked,
-                        .err_msg = args->err_msg))
+                        .inner = inner, .members = &args->levels->members[0], .unpacked = &args->levels->unpacked[0],
+                        .unpacked_size = &unpacked, .err_msg = args->err_msg))
         {
             return 0;
         }
@@ -234,7 +232,7 @@ int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args)
             EMBED_CALL(cli_archive_out_internal.join, CliArchiveOutCtx, .parts_read = args->parts_read,
                        .from = args->descent->left, .to = cut, .out_capacity = path);
             const CliMember *const member = EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
-                                                       .members_read = &g_cli_archive_levels->members[0], .name = path);
+                                                       .members_read = &args->levels->members[0], .name = path);
             const unsigned int nested = EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = path);
             if ((member == NULL) || (nested == CLI_ARCHIVE_NONE))
             {
@@ -243,14 +241,14 @@ int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args)
             unsigned long long size = 0ULL;
             if (!EMBED_CALL(cli_archive_bytes_internal.data_get, CliArchiveBytesCtx, .bytes = args->descent->bytes,
                             .size = args->descent->size, .type = args->descent->type,
-                            .unpacked_bytes = g_cli_archive_levels->unpacked[0].bytes, .unpacked_size_value = unpacked,
-                            .members_read = &g_cli_archive_levels->members[0], .member = member,
-                            .out_buffer_pointer = &g_cli_archive_levels->inner[buffer], .out_size = &size,
+                            .unpacked_bytes = args->levels->unpacked[0].bytes, .unpacked_size_value = unpacked,
+                            .members_read = &args->levels->members[0], .member = member,
+                            .out_buffer_pointer = &args->levels->inner[buffer], .out_size = &size,
                             .err_msg = args->err_msg))
             {
                 return 0;
             }
-            args->descent->bytes = g_cli_archive_levels->inner[buffer].bytes;
+            args->descent->bytes = args->levels->inner[buffer].bytes;
             args->descent->size = size;
             args->descent->type = nested;
             memor.cpy(&(MemoriaCfg){.dst = args->descent->name,
@@ -307,7 +305,7 @@ EMBED_INLINE unsigned int cli_text_store(const ArchivePathCtx *args)
 EMBED_INLINE void cli_children(const ArchivePathCtx *args)
 {
     const CliParts *parts = args->parts;
-    const CliMembers *const members = &g_cli_archive_levels->members[0];
+    const CliMembers *const members = &args->levels->members[0];
     const unsigned int depth = parts->count - args->descent->left;
     args->found->count = 0u;
     args->found->used = 1ULL;
@@ -463,23 +461,24 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
 
 int cli_archive_list(const CliArchiveErrMsgRootCfg *args)
 {
-    static CliParts s_parts;
     CliDescent descent;
     char file[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_archive_err_msg_parts_internal.lock, CliArchiveErrMsgPartsCtx, .err_msg = args->err_msg))
+    CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
+    if (levels == NULL)
     {
         return 0;
     }
+    CliParts *const parts = &levels->parts;
     if (!EMBED_CALL(cli_archive_err_msg_internal.open, CliArchiveErrMsgCtx, .root = args->root, .path = args->path,
-                    .missing = " is no archive", .descent = &descent, .parts = &s_parts, .file = file,
+                    .missing = " is no archive", .descent = &descent, .parts = parts, .file = file,
                     .err_msg = args->err_msg))
     {
-        cli_archive_release();
+        cli_archive_release(levels);
         return 0;
     }
     const unsigned char *const mapped = descent.bytes;
     const int done = EMBED_CALL(cli_archive_err_msg_parts_internal.descend, CliArchiveErrMsgPartsCtx,
-                                .descent = &descent, .parts_read = &s_parts, .err_msg = args->err_msg);
+                                .descent = &descent, .parts_read = parts, .err_msg = args->err_msg, .levels = levels);
     if (done)
     {
         char prefix[CLI_PATH_MAX_LEN];
@@ -491,49 +490,48 @@ int cli_archive_list(const CliArchiveErrMsgRootCfg *args)
         length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = prefix, .at = length,
                             .set = "/");
         prefix[length] = '\0';
-        EMBED_CALL(cli_children, ArchivePathCtx, .descent = &descent, .parts = &s_parts, .prefix = prefix,
-                   .found = args->found);
+        EMBED_CALL(cli_children, ArchivePathCtx, .descent = &descent, .parts = parts, .prefix = prefix,
+                   .found = args->found, .levels = levels);
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
-    cli_archive_release();
+    cli_archive_release(levels);
     return done;
 }
 
 int cli_archive_each(const CliArchiveErrMsgCfg *args)
 {
-    static CliParts s_parts;
     CliDescent descent;
     char file[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_archive_err_msg_parts_internal.lock, CliArchiveErrMsgPartsCtx, .err_msg = args->err_msg))
+    CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
+    if (levels == NULL)
     {
         return 0;
     }
+    CliParts *const parts = &levels->parts;
     if (!EMBED_CALL(cli_archive_err_msg_internal.open, CliArchiveErrMsgCtx, .root = args->root, .path = args->path,
-                    .missing = " is in no archive", .descent = &descent, .parts = &s_parts, .file = file,
+                    .missing = " is in no archive", .descent = &descent, .parts = parts, .file = file,
                     .err_msg = args->err_msg))
     {
-        cli_archive_release();
+        cli_archive_release(levels);
         return 0;
     }
     const unsigned char *const mapped = descent.bytes;
     int done = EMBED_CALL(cli_archive_err_msg_parts_internal.descend, CliArchiveErrMsgPartsCtx, .descent = &descent,
-                          .parts_read = &s_parts, .err_msg = args->err_msg);
+                          .parts_read = parts, .err_msg = args->err_msg, .levels = levels);
     char required[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_archive_out_internal.join, CliArchiveOutCtx, .parts_read = &s_parts, .from = descent.left,
-               .to = s_parts.count, .out_capacity = required);
+    EMBED_CALL(cli_archive_out_internal.join, CliArchiveOutCtx, .parts_read = parts, .from = descent.left,
+               .to = parts->count, .out_capacity = required);
     char inner[CLI_NAME_MAX_LEN];
     EMBED_CALL(cli_archive_name_out_internal.gz_inner, CliArchiveNameOutCtx, .name = descent.name,
                .out_capacity = inner);
     unsigned long long unpacked = 0ULL;
-    done =
-        done && EMBED_CALL(cli_archive_bytes_size_err_msg_internal.members_get, CliArchiveBytesSizeErrMsgCtx,
-                           .bytes = descent.bytes, .size = descent.size, .type = descent.type, .inner = inner,
-                           .members = &g_cli_archive_levels->members[0], .unpacked = &g_cli_archive_levels->unpacked[0],
-                           .unpacked_size = &unpacked, .err_msg = args->err_msg);
-    const CliMember *const member =
-        done ? EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
-                          .members_read = &g_cli_archive_levels->members[0], .name = required)
-             : NULL;
+    done = done && EMBED_CALL(cli_archive_bytes_size_err_msg_internal.members_get, CliArchiveBytesSizeErrMsgCtx,
+                              .bytes = descent.bytes, .size = descent.size, .type = descent.type, .inner = inner,
+                              .members = &levels->members[0], .unpacked = &levels->unpacked[0],
+                              .unpacked_size = &unpacked, .err_msg = args->err_msg);
+    const CliMember *const member = done ? EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
+                                                      .members_read = &levels->members[0], .name = required)
+                                         : NULL;
     if (done && (member == NULL))
     {
         mmgr_line_put(args->err_msg, descent.name);
@@ -542,21 +540,20 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
         done = 0;
     }
     unsigned long long data_size = 0ULL;
-    done = done && EMBED_CALL(cli_archive_bytes_internal.data_get, CliArchiveBytesCtx, .bytes = descent.bytes,
-                              .size = descent.size, .type = descent.type,
-                              .unpacked_bytes = g_cli_archive_levels->unpacked[0].bytes,
-                              .unpacked_size_value = unpacked, .members_read = &g_cli_archive_levels->members[0],
-                              .member = member, .out_buffer_pointer = &g_cli_archive_levels->written[0],
-                              .out_size = &data_size, .err_msg = args->err_msg);
-    // The member's bytes and a 0 go into a movable cell of this module. The copy lets the archive's lock go before the
-    // cell goes to `each`
+    done =
+        done && EMBED_CALL(cli_archive_bytes_internal.data_get, CliArchiveBytesCtx, .bytes = descent.bytes,
+                           .size = descent.size, .type = descent.type, .unpacked_bytes = levels->unpacked[0].bytes,
+                           .unpacked_size_value = unpacked, .members_read = &levels->members[0], .member = member,
+                           .out_buffer_pointer = &levels->written[0], .out_size = &data_size, .err_msg = args->err_msg);
+    // The member's bytes and a 0 go into a movable cell of this module. The copy lets the call give its levels back
+    // before the cell goes to `each`
     const CarcerMovableEntry *const cell =
         done ? g_platform_guard->movable_buf_alloc(data_size + 1ULL, g_cli_editor_owner) : NULL;
     static const char s_end = '\0';
     const int written =
         (cell != NULL) &&
-        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = 0ULL, .src = g_cli_archive_levels->written[0].bytes, .bytes = data_size}) &&
+        g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = levels->written[0].bytes, .bytes = data_size}) &&
         g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = data_size, .src = &s_end, .bytes = sizeof(s_end)});
     if (done && !written)
@@ -564,7 +561,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
         mmgr_line_put(args->err_msg, "the file read out of the archive could not be stored");
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
-    cli_archive_release();
+    cli_archive_release(levels);
     if (written)
     {
         args->each(&(CliArchiveEachCfg){.context = args->context, .cell = cell, .size = data_size});

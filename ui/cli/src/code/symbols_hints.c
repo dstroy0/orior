@@ -146,7 +146,7 @@ EMBED_INLINE void hints_arguments(const SymbolsHintsCtx *args)
     }
 }
 
-int cli_symbols_hints(const CliSymbolsPathTextSizeContextCfg *args)
+static int cli_symbols_hints_run(const CliSymbolsPathTextSizeContextCfg *args)
 {
     CliLeafRead read;
     const int leaved = EMBED_CALL(cli_symbols_path_internal.leaves_save, CliSymbolsPathCtx, .path = args->path,
@@ -197,4 +197,26 @@ int cli_symbols_hints(const CliSymbolsPathTextSizeContextCfg *args)
         read.capacity = 0u;
     }
     return done;
+}
+
+// One call of cli_symbols_hints as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathTextSizeContextCfg *args;
+    int result;
+} CliTreeJobSymbolsHints;
+
+// the job of cli_symbols_hints, run by the thread that holds the claim of the tree
+static void cli_symbols_hints_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobSymbolsHints *const call = (CliTreeJobSymbolsHints *)context;
+    call->result = cli_symbols_hints_run(call->args);
+}
+
+int cli_symbols_hints(const CliSymbolsPathTextSizeContextCfg *args)
+{
+    CliTreeJobSymbolsHints call = {args, 0};
+    cli_tree_run(cli_symbols_hints_job, &call);
+    return call.result;
 }

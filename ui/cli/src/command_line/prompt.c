@@ -155,23 +155,43 @@ int cli_prompt_open(const CliPromptCfg *args)
     return 1;
 }
 
-int cli_prompt_answer(const CliPromptCfg *args)
+// What one call of cli_prompt_answer works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    Prompt answered;
+} CliPromptAnswerCell;
+
+// cli_prompt_answer, working in `cell`
+static int cli_prompt_answer_with(const CliPromptCfg *args, CliPromptAnswerCell *cell)
 {
     if (!s_prompt.asked || ((args->at >= s_prompt.choices) && (args->at != CLI_PROMPT_NONE)))
     {
         return 0;
     }
     // the ask cleared before its continuation runs, which may open the next; its cells released after
-    static Prompt s_answered;
-    s_answered = s_prompt;
+    cell->answered = s_prompt;
     memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = sizeof(s_prompt)});
-    if (s_answered.then != NULL)
+    if (cell->answered.then != NULL)
     {
-        EMBED_CALL(s_answered.then, CliPromptCfg, .at = args->at, .text = s_answered.text,
-                   .size = s_answered.field.length, .context = s_answered.context);
+        EMBED_CALL(cell->answered.then, CliPromptCfg, .at = args->at, .text = cell->answered.text,
+                   .size = cell->answered.field.length, .context = cell->answered.context);
     }
-    EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &s_answered.field, .owner = g_cli_command_line_owner);
+    EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &cell->answered.field, .owner = g_cli_command_line_owner);
     return 1;
+}
+
+int cli_prompt_answer(const CliPromptCfg *args)
+{
+    CliPromptAnswerCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_prompt_answer_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    return done;
 }
 
 int cli_prompt_asked(const CliPromptCfg *args)

@@ -351,19 +351,25 @@ EMBED_INLINE void entries_unknown_section(const VersionCatalogEntriesCtx *args)
                .to = args->section_versions_section_pointer->to, .open = "[", .close = "]");
 }
 
-void cli_versions_check(const CliVersionCatalogTextCtx *args)
+// What one call of cli_versions_check works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliVersionsCheck check;
+} CliVersionsCheckCell;
+
+// cli_versions_check, working in `cell`
+static void cli_versions_check_with(const CliVersionCatalogTextCtx *args, CliVersionsCheckCell *cell)
 {
     const char *root = args->root;
     const CliBuildLines *lines = args->lines;
     CliBuildFindings *found = args->found;
-    static CliVersionsCheck s_check;
     if (!cli_version_catalog_text_internal.versions_parse(args))
     {
         cli_versions_free();
         return;
     }
-    s_check.lines = lines;
-    s_check.found = found;
+    cell->check.lines = lines;
+    cell->check.found = found;
     char folder[CLI_PATH_MAX_LEN];
     char above[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->path, .out = above) ||
@@ -374,10 +380,10 @@ void cli_versions_check(const CliVersionCatalogTextCtx *args)
         (void)mmgr_line_finish(&copy);
     }
     EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = root, .folder = folder,
-               .out_capacity = s_check.folder);
+               .out_capacity = cell->check.folder);
     char build[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = s_check.folder, .joined = build);
-    EMBED_CALL(cli_builds_internal.gradle_program, CliBuildsCtx, .folder = build, .out = s_check.program);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = cell->check.folder, .joined = build);
+    EMBED_CALL(cli_builds_internal.gradle_program, CliBuildsCtx, .folder = build, .out = cell->check.program);
     for (unsigned int at = 0u; at < g_cli_versions.errors; at += 1u)
     {
         const CliVersionsError *const error = &g_cli_versions.error[at];
@@ -390,10 +396,10 @@ void cli_versions_check(const CliVersionCatalogTextCtx *args)
     }
     // a dependency's coordinates are a module, or a group and a name, of the catalog's texts. With its version, they
     // are twice that. The call checks the entries only where it gets these cells and the accessors
-    s_check.capacity = g_cli_versions.used + 2ULL;
-    s_check.coordinates = g_platform_guard->temporary_buf_alloc(3ULL * s_check.capacity, g_cli_versions_owner);
-    s_check.full = (s_check.coordinates != NULL) ? s_check.coordinates + s_check.capacity : NULL;
-    const int met = (s_check.coordinates != NULL) &&
+    cell->check.capacity = g_cli_versions.used + 2ULL;
+    cell->check.coordinates = g_platform_guard->temporary_buf_alloc(3ULL * cell->check.capacity, g_cli_versions_owner);
+    cell->check.full = (cell->check.coordinates != NULL) ? cell->check.coordinates + cell->check.capacity : NULL;
+    const int met = (cell->check.coordinates != NULL) &&
                     EMBED_CALL(cli_version_catalog_name_internal.versions_names_get, CliVersionCatalogNameCtx,
                                .name = "versions", .names_out = &g_cli_versions_known) &&
                     EMBED_CALL(cli_version_catalog_name_internal.versions_names_get, CliVersionCatalogNameCtx,
@@ -411,7 +417,7 @@ void cli_versions_check(const CliVersionCatalogTextCtx *args)
         }
         if (type == 5u)
         {
-            EMBED_CALL(entries_unknown_section, VersionCatalogEntriesCtx, .check = &s_check,
+            EMBED_CALL(entries_unknown_section, VersionCatalogEntriesCtx, .check = &cell->check,
                        .section_versions_section_pointer = section);
             continue;
         }
@@ -419,29 +425,42 @@ void cli_versions_check(const CliVersionCatalogTextCtx *args)
              entry = g_cli_versions.field[entry].next)
         {
             const CliVersionsField *const field = &g_cli_versions.field[entry];
-            EMBED_CALL(entries_alias, VersionCatalogEntriesCtx, .check = &s_check, .entry = field, .section = name,
+            EMBED_CALL(entries_alias, VersionCatalogEntriesCtx, .check = &cell->check, .entry = field, .section = name,
                        .first = section->first);
             if (type == 0u)
             {
                 EMBED_CALL(cli_version_catalog_check_entry_internal.versions_check_version,
-                           CliVersionCatalogCheckEntryCtx, .check = &s_check, .entry = field);
+                           CliVersionCatalogCheckEntryCtx, .check = &cell->check, .entry = field);
             }
             else if (type == 1u)
             {
-                EMBED_CALL(entries_library, VersionCatalogEntriesCtx, .check = &s_check, .entry = field);
+                EMBED_CALL(entries_library, VersionCatalogEntriesCtx, .check = &cell->check, .entry = field);
             }
             else if (type == 2u)
             {
-                EMBED_CALL(entries_bundle, VersionCatalogEntriesCtx, .check = &s_check, .entry = field);
+                EMBED_CALL(entries_bundle, VersionCatalogEntriesCtx, .check = &cell->check, .entry = field);
             }
             else
             {
-                EMBED_CALL(entries_plugin, VersionCatalogEntriesCtx, .check = &s_check, .entry = field);
+                EMBED_CALL(entries_plugin, VersionCatalogEntriesCtx, .check = &cell->check, .entry = field);
             }
         }
     }
-    g_platform_guard->persistent_buf_release(s_check.coordinates, g_cli_versions_owner);
-    s_check.coordinates = NULL;
-    s_check.full = NULL;
+    g_platform_guard->persistent_buf_release(cell->check.coordinates, g_cli_versions_owner);
+    cell->check.coordinates = NULL;
+    cell->check.full = NULL;
     cli_versions_free();
+}
+
+void cli_versions_check(const CliVersionCatalogTextCtx *args)
+{
+    CliVersionsCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_versions_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_versions_check_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_versions_owner);
 }

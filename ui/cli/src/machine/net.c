@@ -3,6 +3,7 @@
 // net.c: a request to reach an address. The call refuses it where the window blocks impero from the network, and logs
 // it where the window lets impero on
 #include "net.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../deploy/devcontainer.h"
 #include "../text/json_tree.h"
@@ -16,9 +17,16 @@
 #define CLI_NET_LINE_MORE (4ULL << 10u)
 
 // Whether the window blocks impero from the network: 0 where the window did not set it, and the call reads
-// settings.json. 1 where it lets impero on, and 2 where it blocks impero from it. The call reads and sets it under the
-// lock, which also guards the file of addresses
-static int s_disabled;
+// settings.json. 1 where it lets impero on, and 2 where it blocks impero from it. It is an atomic word. Then the jobs
+// that write the file of addresses, one at a time, on a claim and job ring of their own
+static embed_atomic_u32 s_disabled;
+static CliJobRing s_net_jobs = CLI_JOB_RING_INIT(s_net_jobs);
+
+// `run` with `context` run as one job of the file of addresses
+static void cli_net_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_net_jobs, run, context);
+}
 
 typedef struct
 {
@@ -42,7 +50,7 @@ EMBED_INLINE CfgJsonToken *cli_net_tokens(const NetCtx *args)
 
 void cli_net_disable(const CliNetCfg *args)
 {
-    s_disabled = args->off ? 2 : 1;
+    EMBED_ATOMIC_STORE(&s_disabled, args->off ? 2u : 1u);
 }
 
 // `settings.json` in orior's folder read as JSON with comments: whether its `network` is `off`
@@ -92,11 +100,12 @@ static int cli_settings_off(void)
 int cli_net_is_disable(void)
 {
     int disabled;
-    if (s_disabled == 1)
+    const unsigned int window_set = EMBED_ATOMIC_LOAD(&s_disabled);
+    if (window_set == 1u)
     {
         disabled = 0;
     }
-    else if (s_disabled == 2)
+    else if (window_set == 2u)
     {
         disabled = 1;
     }
@@ -189,7 +198,7 @@ int cli_net_path(const CliNetAddressCfg *args)
 
 // One address reached logged as a line of network.jsonl, the file cut to its last CLI_NET_LOG_MAX_LINES where it
 // contains twice as many
-EMBED_INLINE void net_log(const NetCtx *args)
+EMBED_INLINE void net_log_run(const NetCtx *args)
 {
     char folder[CLI_PATH_MAX_LEN];
     char path[CLI_PATH_MAX_LEN];
@@ -247,6 +256,26 @@ EMBED_INLINE void net_log(const NetCtx *args)
                .bytes = line.out + ((lines > (2u * CLI_NET_LOG_MAX_LINES)) ? from : 0ULL),
                .size = line.at - ((lines > (2u * CLI_NET_LOG_MAX_LINES)) ? from : 0ULL));
     g_platform_guard->persistent_buf_release(line.out, g_cli_machine_owner);
+}
+
+// One call of net_log as a job of the net: its arguments, and its result as the job ends
+typedef struct
+{
+    const NetCtx *args;
+} CliNetJobNetLog;
+
+// the job of net_log, run by the thread that holds the claim of the net
+static void net_log_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliNetJobNetLog *const call = (CliNetJobNetLog *)context;
+    net_log_run(call->args);
+}
+
+EMBED_INLINE void net_log(const NetCtx *args)
+{
+    CliNetJobNetLog call = {args};
+    cli_net_run(net_log_job, &call);
 }
 
 int cli_net_reach(const CliNetAddressCfg *args)

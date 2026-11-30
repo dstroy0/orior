@@ -268,7 +268,7 @@ EMBED_INLINE void calls_file_released(const SymbolsCallsCtx *args)
     }
 }
 
-int cli_symbols_function_at(const CliSymbolsPathContextLineCfg *args)
+static int cli_symbols_function_at_run(const CliSymbolsPathContextLineCfg *args)
 {
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
@@ -289,6 +289,28 @@ int cli_symbols_function_at(const CliSymbolsPathContextLineCfg *args)
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
+}
+
+// One call of cli_symbols_function_at as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathContextLineCfg *args;
+    int result;
+} CliTreeJobSymbolsFunctionAt;
+
+// the job of cli_symbols_function_at, run by the thread that holds the claim of the tree
+static void cli_symbols_function_at_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobSymbolsFunctionAt *const call = (CliTreeJobSymbolsFunctionAt *)context;
+    call->result = cli_symbols_function_at_run(call->args);
+}
+
+int cli_symbols_function_at(const CliSymbolsPathContextLineCfg *args)
+{
+    CliTreeJobSymbolsFunctionAt call = {args, 0};
+    cli_tree_run(cli_symbols_function_at_job, &call);
+    return call.result;
 }
 
 // the call at `at` of those found
@@ -394,7 +416,7 @@ EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
     return read >= 0;
 }
 
-int cli_symbols_callers(const CliSymbolsPathContextLineCfg *args)
+static int cli_symbols_callers_run(const CliSymbolsPathContextLineCfg *args)
 {
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
@@ -451,6 +473,28 @@ int cli_symbols_callers(const CliSymbolsPathContextLineCfg *args)
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
+}
+
+// One call of cli_symbols_callers as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathContextLineCfg *args;
+    int result;
+} CliTreeJobSymbolsCallers;
+
+// the job of cli_symbols_callers, run by the thread that holds the claim of the tree
+static void cli_symbols_callers_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobSymbolsCallers *const call = (CliTreeJobSymbolsCallers *)context;
+    call->result = cli_symbols_callers_run(call->args);
+}
+
+int cli_symbols_callers(const CliSymbolsPathContextLineCfg *args)
+{
+    CliTreeJobSymbolsCallers call = {args, 0};
+    cli_tree_run(cli_symbols_callers_job, &call);
+    return call.result;
 }
 
 // The definition of a call found as Go to Definition finds it: the calls found, and where the call is
@@ -514,7 +558,7 @@ EMBED_INLINE void calls_callees_dispatch(const SymbolsCallsCtx *args)
     }
 }
 
-int cli_symbols_callees(const CliSymbolsPathContextLineCfg *args)
+static int cli_symbols_callees_run(const CliSymbolsPathContextLineCfg *args)
 {
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
@@ -561,4 +605,26 @@ int cli_symbols_callees(const CliSymbolsPathContextLineCfg *args)
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
+}
+
+// One call of cli_symbols_callees as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathContextLineCfg *args;
+    int result;
+} CliTreeJobSymbolsCallees;
+
+// the job of cli_symbols_callees, run by the thread that holds the claim of the tree
+static void cli_symbols_callees_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobSymbolsCallees *const call = (CliTreeJobSymbolsCallees *)context;
+    call->result = cli_symbols_callees_run(call->args);
+}
+
+int cli_symbols_callees(const CliSymbolsPathContextLineCfg *args)
+{
+    CliTreeJobSymbolsCallees call = {args, 0};
+    cli_tree_run(cli_symbols_callees_job, &call);
+    return call.result;
 }

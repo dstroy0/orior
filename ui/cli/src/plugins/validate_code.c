@@ -12,7 +12,7 @@
 
 int cli_validate_code_get(const CliValidateTextCtx *args)
 {
-    char *const out = g_cli_validate->code;
+    char *const out = args->work->code;
     unsigned long long used = 0ULL;
     unsigned long long at = 0ULL;
     unsigned long long depth = 0ULL;
@@ -103,7 +103,7 @@ int cli_validate_code_get(const CliValidateTextCtx *args)
         }
         at += reserved;
     }
-    g_cli_validate->code_size = used;
+    args->work->code_size = used;
     return 1;
 }
 
@@ -116,6 +116,7 @@ typedef struct
     unsigned long long size;
     const char *one;
     unsigned long long length;
+    CliValidateWorkState *work;
 } ValidateCodeCtx;
 // whether a character is whitespace, as Unicode has it
 EMBED_INLINE int code_white(const ValidateCodeCtx *args)
@@ -145,11 +146,11 @@ EMBED_INLINE int code_word_character(const ValidateCodeCtx *args)
     return !code_white(args) && (args->character != 0x27e8u) && (args->character != 0x27e9u);
 }
 
-void cli_validate_words_get(void)
+void cli_validate_words_get(CliValidateWorkState *work)
 {
-    const char *const code = g_cli_validate->code;
-    const unsigned long long size = g_cli_validate->code_size;
-    g_cli_validate->word_count = 0u;
+    const char *const code = work->code;
+    const unsigned long long size = work->code_size;
+    work->word_count = 0u;
     unsigned int line = 0u;
     unsigned int col = 0u;
     unsigned long long at = 0ULL;
@@ -166,7 +167,7 @@ void cli_validate_words_get(void)
         unsigned long long reserved =
             EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
                        .text_bytes = (const unsigned char *)code, .length = size, .at = at, .character = &character);
-        if (!EMBED_CALL(code_word_character, ValidateCodeCtx, .character = character))
+        if (!EMBED_CALL(code_word_character, ValidateCodeCtx, .work = work, .character = character))
         {
             col += 1u;
             at += reserved;
@@ -174,7 +175,7 @@ void cli_validate_words_get(void)
         }
         const unsigned long long start = at;
         const unsigned int start_col = col;
-        while ((at < size) && EMBED_CALL(code_word_character, ValidateCodeCtx, .character = character))
+        while ((at < size) && EMBED_CALL(code_word_character, ValidateCodeCtx, .work = work, .character = character))
         {
             at += reserved;
             col += 1u;
@@ -183,11 +184,11 @@ void cli_validate_words_get(void)
                                                 .character = &character)
                                    : 0ULL;
         }
-        if (g_cli_validate->word_count < CLI_VALIDATE_WORDS)
+        if (work->word_count < CLI_VALIDATE_WORDS)
         {
-            g_cli_validate->words[g_cli_validate->word_count] =
+            work->words[work->word_count] =
                 (CliCodeWord){start, (unsigned int)(at - start), line, start_col, col - start_col};
-            g_cli_validate->word_count += 1u;
+            work->word_count += 1u;
         }
     }
 }
@@ -196,26 +197,26 @@ void cli_validate_words_get(void)
 EMBED_INLINE int code_word_is(const ValidateCodeCtx *args)
 {
     return (cellul.len(&(CatenaFinitaCfg){.src = args->with, .cap = CLI_POOL_BYTES}) == args->word_text->size) &&
-           (memor.cmp(&(MemoriaCfg){.src = g_cli_validate->code + args->word_text->start,
+           (memor.cmp(&(MemoriaCfg){.src = args->work->code + args->word_text->start,
                                     .other = args->with,
                                     .bytes = args->word_text->size}) == 0);
 }
 
-void cli_validate_theorems_in(void)
+void cli_validate_theorems_in(CliValidateWorkState *work)
 {
-    const GuiTool *const tool = &g_cli_validate->tool;
-    const CliCodeWord *const words = g_cli_validate->words;
-    const unsigned int count = g_cli_validate->word_count;
+    const GuiTool *const tool = &work->tool;
+    const CliCodeWord *const words = work->words;
+    const unsigned int count = work->word_count;
     // the open namespaces and sections, each a word of the code, or none for a section
     unsigned int spaces[CLI_VALIDATE_SPACES];
     unsigned int open = 0u;
-    g_cli_validate->theorem_count = 0u;
-    g_cli_validate->name_used = 0ULL;
+    work->theorem_count = 0u;
+    work->name_used = 0ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const CliCodeWord *const word_text = &words[at];
         const CliCodeWord *const next = (at + 1u < count) ? &words[at + 1u] : NULL;
-        if (EMBED_CALL(code_word_is, ValidateCodeCtx, .word_text = word_text, .with = "namespace"))
+        if (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "namespace"))
         {
             if ((next != NULL) && (open < CLI_VALIDATE_SPACES))
             {
@@ -224,11 +225,12 @@ void cli_validate_theorems_in(void)
             }
             continue;
         }
-        if (EMBED_CALL(code_word_is, ValidateCodeCtx, .word_text = word_text, .with = "section") ||
-            (EMBED_CALL(code_word_is, ValidateCodeCtx, .word_text = word_text, .with = "noncomputable") &&
-             (next != NULL) && EMBED_CALL(code_word_is, ValidateCodeCtx, .word_text = next, .with = "section")))
+        if (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "section") ||
+            (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "noncomputable") &&
+             (next != NULL) &&
+             EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = next, .with = "section")))
         {
-            if (EMBED_CALL(code_word_is, ValidateCodeCtx, .word_text = word_text, .with = "section") &&
+            if (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "section") &&
                 (open < CLI_VALIDATE_SPACES))
             {
                 spaces[open] = CLI_JSON_NONE;
@@ -236,41 +238,40 @@ void cli_validate_theorems_in(void)
             }
             continue;
         }
-        if (EMBED_CALL(code_word_is, ValidateCodeCtx, .word_text = word_text, .with = "end"))
+        if (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "end"))
         {
             open -= (open > 0u) ? 1u : 0u;
             continue;
         }
-        if ((next == NULL) || !EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx,
-                                          .json = &g_cli_validate->json, .array = tool->declarations,
-                                          .text = g_cli_validate->code + word_text->start, .length = word_text->size))
+        if ((next == NULL) ||
+            !EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .work = work, .json = &work->json,
+                        .array = tool->declarations, .text = work->code + word_text->start, .length = word_text->size))
         {
             continue;
         }
         // a name from the root is whole as the text gives it
-        const char *name = g_cli_validate->code + next->start;
+        const char *name = work->code + next->start;
         unsigned long long name_size = next->size;
         const int rooted =
             (name_size >= 7ULL) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "_root_.", .bytes = 7u}) == 0);
-        VerbaLinea full = {g_cli_validate->names + g_cli_validate->name_used,
-                           CLI_VALIDATE_NAMES - g_cli_validate->name_used, 0ULL};
+        VerbaLinea full = {work->names + work->name_used, CLI_VALIDATE_NAMES - work->name_used, 0ULL};
         for (unsigned int space = 0u; !rooted && (space < open); space += 1u)
         {
             if (spaces[space] != CLI_JSON_NONE)
             {
                 const CliCodeWord *const named = &words[spaces[space]];
-                mmgr_line_put_n(&full, g_cli_validate->code + named->start, named->size);
+                mmgr_line_put_n(&full, work->code + named->start, named->size);
                 mmgr_line_ch(&full, '.');
             }
         }
         mmgr_line_put_n(&full, rooted ? name + 7 : name, rooted ? name_size - 7ULL : name_size);
-        if ((mmgr_line_finish(&full) == 0ULL) || (g_cli_validate->theorem_count == CLI_VALIDATE_THEOREMS))
+        if ((mmgr_line_finish(&full) == 0ULL) || (work->theorem_count == CLI_VALIDATE_THEOREMS))
         {
             continue;
         }
-        g_cli_validate->theorems[g_cli_validate->theorem_count] = g_cli_validate->name_used;
-        g_cli_validate->theorem_count += 1u;
-        g_cli_validate->name_used += full.at + 1ULL;
+        work->theorems[work->theorem_count] = work->name_used;
+        work->theorem_count += 1u;
+        work->name_used += full.at + 1ULL;
     }
 }
 
@@ -284,14 +285,14 @@ EMBED_INLINE int code_flag_hit(const ValidateCodeCtx *args)
                  .src = args->bare + args->size - args->length, .other = args->one, .bytes = args->length}) == 0));
 }
 
-void cli_validate_flags_in(void)
+void cli_validate_flags_in(CliValidateWorkState *work)
 {
-    const GuiTool *const tool = &g_cli_validate->tool;
-    const CliJson *const json = &g_cli_validate->json;
-    for (unsigned int at = 0u; at < g_cli_validate->word_count; at += 1u)
+    const GuiTool *const tool = &work->tool;
+    const CliJson *const json = &work->json;
+    for (unsigned int at = 0u; at < work->word_count; at += 1u)
     {
-        const CliCodeWord *const word_text = &g_cli_validate->words[at];
-        const char *bare = g_cli_validate->code + word_text->start;
+        const CliCodeWord *const word_text = &work->words[at];
+        const char *bare = work->code + word_text->start;
         unsigned long long size = word_text->size;
         {
             const unsigned long long lead = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
@@ -314,8 +315,8 @@ void cli_validate_flags_in(void)
                                .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                                   .json_read = json, .array = flagged->words, .index = index),
                                .length_pointer = &length);
-                hit = (one != NULL) && EMBED_CALL(code_flag_hit, ValidateCodeCtx, .bare = bare, .size = size,
-                                                  .one = one, .length = length);
+                hit = (one != NULL) && EMBED_CALL(code_flag_hit, ValidateCodeCtx, .work = work, .bare = bare,
+                                                  .size = size, .one = one, .length = length);
             }
             if (!hit)
             {
@@ -335,8 +336,8 @@ void cli_validate_flags_in(void)
                                         -1,
                                         0ULL,
                                         0ULL};
-            EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .finding = &finding,
-                       .message_text = message, .length = line.at, .lifted = NULL);
+            EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .work = work,
+                       .finding = &finding, .message_text = message, .length = line.at, .lifted = NULL);
             break;
         }
     }

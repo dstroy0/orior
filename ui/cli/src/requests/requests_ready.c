@@ -7,8 +7,6 @@
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
-static CliRequestsValues s_values;
-
 typedef struct
 {
     VerbaLinea *err_msg;
@@ -24,6 +22,7 @@ typedef struct
     const CliRequest *request;
     const char *env;
     CliRequestsSent *sent;
+    CliRequestsValues *values_kept;
 } RequestsReadyCtx;
 // the reason a request did not fit what impero supports
 EMBED_INLINE void ready_full_err(const RequestsReadyCtx *args)
@@ -39,13 +38,13 @@ EMBED_INLINE int ready_fill(const RequestsReadyCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     VerbaLinea line = {out, args->capacity, 0ULL};
     if (!EMBED_CALL(cli_requests_text_size_internal.fill, CliRequestsTextSizeCtx, .text = args->parsed->text + text.at,
-                    .size = text.size, .values_read = &s_values, .out = &line, .err_msg = err_msg))
+                    .size = text.size, .values_read = args->values_kept, .out = &line, .err_msg = err_msg))
     {
         return 0;
     }
     if (mmgr_line_finish(&line) == 0ULL)
     {
-        EMBED_CALL(ready_full_err, RequestsReadyCtx, .err_msg = err_msg);
+        EMBED_CALL(ready_full_err, RequestsReadyCtx, .values_kept = args->values_kept, .err_msg = err_msg);
         return 0;
     }
     return 1;
@@ -106,7 +105,7 @@ EMBED_INLINE int ready_body_file(const RequestsReadyCtx *args)
     return fits;
 }
 
-// the request made ready, the requests' lock acquired and the file read: 1, or 0 with why given
+// the request made ready and the file read: 1, or 0 with why given
 EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
 {
     const char *root = args->root;
@@ -115,7 +114,7 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
     VerbaLinea *body = args->body;
     VerbaLinea *err_msg = args->err_msg;
     if (!EMBED_CALL(cli_requests_err_msg_root_internal.values, CliRequestsErrMsgRootCtx, .root = root, .path = path,
-                    .env = env, .values = &s_values, .err_msg = err_msg))
+                    .env = env, .values = args->values_kept, .err_msg = err_msg))
     {
         return 0;
     }
@@ -123,21 +122,22 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
     {
         const CliRequestsText name = args->parsed->variable_name[at];
         const CliRequestsText value = args->parsed->variable_value[at];
-        if (!EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = &s_values,
+        if (!EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = args->values_kept,
                         .name = args->parsed->text + name.at, .name_size = name.size,
                         .value = args->parsed->text + value.at, .value_size = value.size))
         {
-            EMBED_CALL(ready_full_err, RequestsReadyCtx, .err_msg = err_msg);
+            EMBED_CALL(ready_full_err, RequestsReadyCtx, .values_kept = args->values_kept, .err_msg = err_msg);
             return 0;
         }
     }
     if ((args->request->method.size >= sizeof(args->sent->method)) ||
-        !EMBED_CALL(ready_fill, RequestsReadyCtx, .parsed = args->parsed, .text = args->request->url,
-                    .out = args->sent->url, .capacity = sizeof(args->sent->url), .err_msg = err_msg))
+        !EMBED_CALL(ready_fill, RequestsReadyCtx, .values_kept = args->values_kept, .parsed = args->parsed,
+                    .text = args->request->url, .out = args->sent->url, .capacity = sizeof(args->sent->url),
+                    .err_msg = err_msg))
     {
         if (args->request->method.size >= sizeof(args->sent->method))
         {
-            EMBED_CALL(ready_full_err, RequestsReadyCtx, .err_msg = err_msg);
+            EMBED_CALL(ready_full_err, RequestsReadyCtx, .values_kept = args->values_kept, .err_msg = err_msg);
         }
         return 0;
     }
@@ -157,7 +157,7 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
         const embed_word scheme_size = cellul.len(&(CatenaFinitaCfg){.src = scheme, .cap = CLI_POOL_BYTES});
         if (length + scheme_size + 1u > sizeof(args->sent->url))
         {
-            EMBED_CALL(ready_full_err, RequestsReadyCtx, .err_msg = err_msg);
+            EMBED_CALL(ready_full_err, RequestsReadyCtx, .values_kept = args->values_kept, .err_msg = err_msg);
             return 0;
         }
         memor.move_up(
@@ -167,12 +167,12 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
     args->sent->headers = args->request->headers;
     for (unsigned int at = 0u; at < args->request->headers; at += 1u)
     {
-        if (!EMBED_CALL(ready_fill, RequestsReadyCtx, .parsed = args->parsed, .text = args->request->header_name[at],
-                        .out = args->sent->header_name[at], .capacity = sizeof(args->sent->header_name[at]),
-                        .err_msg = err_msg) ||
-            !EMBED_CALL(ready_fill, RequestsReadyCtx, .parsed = args->parsed, .text = args->request->header_value[at],
-                        .out = args->sent->header_value[at], .capacity = sizeof(args->sent->header_value[at]),
-                        .err_msg = err_msg))
+        if (!EMBED_CALL(ready_fill, RequestsReadyCtx, .values_kept = args->values_kept, .parsed = args->parsed,
+                        .text = args->request->header_name[at], .out = args->sent->header_name[at],
+                        .capacity = sizeof(args->sent->header_name[at]), .err_msg = err_msg) ||
+            !EMBED_CALL(ready_fill, RequestsReadyCtx, .values_kept = args->values_kept, .parsed = args->parsed,
+                        .text = args->request->header_value[at], .out = args->sent->header_value[at],
+                        .capacity = sizeof(args->sent->header_value[at]), .err_msg = err_msg))
         {
             return 0;
         }
@@ -185,18 +185,18 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
     {
         made = EMBED_CALL(cli_requests_text_size_internal.fill, CliRequestsTextSizeCtx,
                           .text = args->parsed->text + args->request->body.at, .size = args->request->body.size,
-                          .values_read = &s_values, .out = body, .err_msg = err_msg);
+                          .values_read = args->values_kept, .out = body, .err_msg = err_msg);
         if (made && !mmgr_line_ok(body))
         {
-            EMBED_CALL(ready_full_err, RequestsReadyCtx, .err_msg = err_msg);
+            EMBED_CALL(ready_full_err, RequestsReadyCtx, .values_kept = args->values_kept, .err_msg = err_msg);
             made = 0;
         }
         args->sent->body_size = made ? body->at : 0ULL;
     }
     else if (args->request->has_body_file)
     {
-        made = EMBED_CALL(ready_body_file, RequestsReadyCtx, .root = root, .path = path,
-                          .name = args->parsed->text + args->request->body_file.at, .body = body,
+        made = EMBED_CALL(ready_body_file, RequestsReadyCtx, .values_kept = args->values_kept, .root = root,
+                          .path = path, .name = args->parsed->text + args->request->body_file.at, .body = body,
                           .size = &args->sent->body_size, .err_msg = err_msg);
     }
     // the body's cell is the cell that it ended in, as a line moves as it fills
@@ -206,9 +206,16 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
 
 int cli_requests_ready(const CliRequestsTextCtx *args)
 {
-    const CliRequestsParsed *const parsed = &g_cli_requests_parsed;
+    // the values that the call makes the request ready with
+    CliRequestsValues values;
+    memor.set(&(MemoriaCfg){.dst = &values, .val = 0, .bytes = sizeof(values)});
+    CliRequestsValues *const values_kept = &values;
+    // the file of this call, parsed
+    CliRequestsParsed parsed_file;
+    memor.set(&(MemoriaCfg){.dst = &parsed_file, .val = 0, .bytes = sizeof(parsed_file)});
+    const CliRequestsParsed *const parsed = &parsed_file;
     const int whole = EMBED_CALL(cli_requests_text_size_parsed_internal.parse, CliRequestsTextSizeParsedCtx,
-                                 .text = args->text, .size = args->size, .parsed = &g_cli_requests_parsed);
+                                 .text = args->text, .size = args->size, .parsed = &parsed_file);
     const CliRequest *const request =
         whole ? EMBED_CALL(cli_requests_internal.at, CliRequestsCtx, .parsed_read = parsed, .line_u64 = args->line_u64)
               : NULL;
@@ -223,14 +230,14 @@ int cli_requests_ready(const CliRequestsTextCtx *args)
     }
     else
     {
-        ready = EMBED_CALL(ready_init, RequestsReadyCtx, .root = args->root, .path = args->path, .parsed = parsed,
-                           .request = request, .env = args->env, .sent = args->sent_out, .body = args->body,
-                           .err_msg = args->err_msg);
-        g_platform_guard->persistent_buf_release(s_values.text, g_cli_requests_owner);
-        s_values.text = NULL;
-        s_values.capacity = 0ULL;
-        s_values.used = 0ULL;
-        s_values.count = 0u;
+        ready = EMBED_CALL(ready_init, RequestsReadyCtx, .values_kept = values_kept, .root = args->root,
+                           .path = args->path, .parsed = parsed, .request = request, .env = args->env,
+                           .sent = args->sent_out, .body = args->body, .err_msg = args->err_msg);
+        g_platform_guard->persistent_buf_release(values_kept->text, g_cli_requests_owner);
+        values_kept->text = NULL;
+        values_kept->capacity = 0ULL;
+        values_kept->used = 0ULL;
+        values_kept->count = 0u;
         if (ready && (args->key != NULL))
         {
             EMBED_CALL(cli_requests_parsed_internal.key, CliRequestsParsedCtx, .parsed_read = parsed,
@@ -238,15 +245,15 @@ int cli_requests_ready(const CliRequestsTextCtx *args)
         }
     }
     // the call copied what it sends out of the read file. Thus it gives back the read file here
-    g_platform_guard->persistent_buf_release(g_cli_requests_parsed.requests, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(g_cli_requests_parsed.text, g_cli_requests_owner);
-    g_cli_requests_parsed.requests = NULL;
-    g_cli_requests_parsed.requests_capacity = 0u;
-    g_cli_requests_parsed.text = NULL;
-    g_cli_requests_parsed.text_capacity = 0ULL;
-    g_cli_requests_parsed.count = 0u;
-    g_cli_requests_parsed.variables = 0u;
-    g_cli_requests_parsed.used = 0ULL;
-    g_cli_requests_parsed.full = 0;
+    g_platform_guard->persistent_buf_release(parsed_file.requests, g_cli_requests_owner);
+    g_platform_guard->persistent_buf_release(parsed_file.text, g_cli_requests_owner);
+    parsed_file.requests = NULL;
+    parsed_file.requests_capacity = 0u;
+    parsed_file.text = NULL;
+    parsed_file.text_capacity = 0ULL;
+    parsed_file.count = 0u;
+    parsed_file.variables = 0u;
+    parsed_file.used = 0ULL;
+    parsed_file.full = 0;
     return ready;
 }

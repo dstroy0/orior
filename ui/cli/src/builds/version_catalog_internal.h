@@ -277,6 +277,7 @@ struct CliVersionCatalogLinesCtx
     const char *name;
     const char *displayed;
     const CliVersionsAliases *aliases_read;
+    const struct CliGradleScript *script;
 };
 
 struct CliVersionCatalogCheckCtx

@@ -71,12 +71,12 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
                 "files changed there and of files gone from the tree");
         return CLI_WRONG;
     }
-    static char s_root[CLI_PATH_MAX_LEN];
+    char root_text[CLI_PATH_MAX_LEN];
     VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
     if ((named != NULL) ? !EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = named,
-                                      .root = s_root, .err_msg = &err_msg)
-                        : !EMBED_CALL(cli_path_capacity_internal.folder_current, CliPathCapacityCtx, .path_out = s_root,
-                                      .capacity_bytes = sizeof(s_root)))
+                                      .root = root_text, .err_msg = &err_msg)
+                        : !EMBED_CALL(cli_path_capacity_internal.folder_current, CliPathCapacityCtx,
+                                      .path_out = root_text, .capacity_bytes = sizeof(root_text)))
     {
         if (named == NULL)
         {
@@ -90,7 +90,7 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
     const int remove =
         (args->count > 4u) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = args->words[4], .other = "delete them", .cap = CLI_POOL_BYTES}));
-    if (!EMBED_CALL(cli_deploy_root.run, CliDeployRootCfg, .root = s_root, .name = args->words[1], .act = act,
+    if (!EMBED_CALL(cli_deploy_root.run, CliDeployRootCfg, .root = root_text, .name = args->words[1], .act = act,
                     .replace = replace, .remove = remove, .print = programs_out, .context = NULL, .err_msg = &err_msg))
     {
         return EMBED_CALL(programs_fail, CommandLineProgramsCtx, .err_msg = &err_msg, .code = CLI_WRONG);

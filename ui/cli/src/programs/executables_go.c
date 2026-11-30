@@ -161,13 +161,15 @@ void cli_go_mains(const CliExecutablesTextModuleCtx *args)
     }
 }
 
-// the programs that can build a bin, with the one that a job takes first unless the job says otherwise. That is Bun
-// where the package contains Bun's lock, and Deno where it contains Deno's settings. Else it is Node itself where the
-// script requires no module outside Node, which a single executable of Node's cannot contain. Else it is the bundlers,
-// those that the machine has before those it lacks
-void cli_npm_builders(const CliExecutablesFolderCtx *args)
+// What one call of cli_npm_builders works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_outside[4][CLI_NAME_MAX_LEN];
+    char outside[4][CLI_NAME_MAX_LEN];
+} CliNpmBuildersCell;
+
+// cli_npm_builders, working in `cell`
+static void cli_npm_builders_with(const CliExecutablesFolderCtx *args, CliNpmBuildersCell *cell)
+{
     static const char *const s_bun[3] = {"bun", "deno", "node"};
     static const char *const s_deno[3] = {"deno", "bun", "node"};
     static const char *const s_node[3] = {"node", "bun", "deno"};
@@ -191,8 +193,8 @@ void cli_npm_builders(const CliExecutablesFolderCtx *args)
     {
         order = s_deno;
     }
-    else if (EMBED_CALL(cli_sea_table.outside, CliSeaCfg, .text = args->script, .found = s_outside, .capacity = 4u) ==
-             0u)
+    else if (EMBED_CALL(cli_sea_table.outside, CliSeaCfg, .text = args->script, .found = cell->outside,
+                        .capacity = 4u) == 0u)
     {
         order = s_node;
     }
@@ -217,4 +219,21 @@ void cli_npm_builders(const CliExecutablesFolderCtx *args)
     args->one->with[1] = (!has_bun && has_deno) ? "bun" : "deno";
     args->one->with[2] = "node";
     args->one->withs = 3u;
+}
+
+// the programs that can build a bin, with the one that a job takes first unless the job says otherwise. That is Bun
+// where the package contains Bun's lock, and Deno where it contains Deno's settings. Else it is Node itself where the
+// script requires no module outside Node, which a single executable of Node's cannot contain. Else it is the bundlers,
+// those that the machine has before those it lacks
+void cli_npm_builders(const CliExecutablesFolderCtx *args)
+{
+    CliNpmBuildersCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_executables_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_npm_builders_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_executables_owner);
 }

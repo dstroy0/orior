@@ -28,6 +28,7 @@ typedef struct
     char *target_out;
     VerbaLinea *out;
     int comma;
+    struct CliPending *pending;
 } FilesPasteCtx;
 // whether a byte parts a path
 EMBED_INLINE int cli_parts(const FilesPasteCtx *args)
@@ -132,7 +133,7 @@ void cli_paste_free(const CliFilesFolderCtx *args)
 
 // A walk's paths still to go to, each a pair, where it is and where it goes, the last put the first taken. Also the
 // names that a folder contains as the call reads it
-typedef struct
+typedef struct CliPending
 {
     char text[CLI_PENDING_TEXT];
     unsigned long long used;
@@ -145,9 +146,6 @@ typedef struct
     int full;
 } CliPending;
 
-// the walk's pairs that wait, a cell taken with the walk's lock and given back with it
-static CliPending *s_pending;
-
 // a pair put to go to: 1, or 0 where the walk has capacity for no more
 EMBED_INLINE int cli_pending_append(const FilesPasteCtx *args)
 {
@@ -155,49 +153,53 @@ EMBED_INLINE int cli_pending_append(const FilesPasteCtx *args)
         cellul.len(&(CatenaFinitaCfg){.src = args->source, .cap = CLI_POOL_BYTES}) + 1ULL;
     const unsigned long long target_length =
         cellul.len(&(CatenaFinitaCfg){.src = args->target, .cap = CLI_POOL_BYTES}) + 1ULL;
-    if ((s_pending->count >= CLI_PENDING_MAX) || ((s_pending->used + source_length + target_length) > CLI_PENDING_TEXT))
+    if ((args->pending->count >= CLI_PENDING_MAX) ||
+        ((args->pending->used + source_length + target_length) > CLI_PENDING_TEXT))
     {
-        s_pending->full = 1;
+        args->pending->full = 1;
         return 0;
     }
-    s_pending->start[s_pending->count] = s_pending->used;
-    memor.cpy(&(MemoriaCfg){.dst = s_pending->text + s_pending->used, .src = args->source, .bytes = source_length});
+    args->pending->start[args->pending->count] = args->pending->used;
+    memor.cpy(
+        &(MemoriaCfg){.dst = args->pending->text + args->pending->used, .src = args->source, .bytes = source_length});
     memor.cpy(&(MemoriaCfg){
-        .dst = s_pending->text + s_pending->used + source_length, .src = args->target, .bytes = target_length});
-    s_pending->used += source_length + target_length;
-    s_pending->count += 1u;
+        .dst = args->pending->text + args->pending->used + source_length, .src = args->target, .bytes = target_length});
+    args->pending->used += source_length + target_length;
+    args->pending->count += 1u;
     return 1;
 }
 
 static void cli_pending_name(const CliEachNameIsFolderCfg *args)
 {
+    // Explicit cast reads the context as the pairs of the walk
+    CliPending *const pending = (CliPending *)args->context;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) + 1ULL;
-    if ((s_pending->name_count >= CLI_PENDING_MAX) || ((s_pending->names_used + length) > CLI_PENDING_TEXT))
+    if ((pending->name_count >= CLI_PENDING_MAX) || ((pending->names_used + length) > CLI_PENDING_TEXT))
     {
-        s_pending->full = 1;
+        pending->full = 1;
         return;
     }
-    s_pending->name_start[s_pending->name_count] = s_pending->names_used;
-    memor.cpy(&(MemoriaCfg){.dst = s_pending->names + s_pending->names_used, .src = args->name, .bytes = length});
-    s_pending->names_used += length;
-    s_pending->name_count += 1u;
+    pending->name_start[pending->name_count] = pending->names_used;
+    memor.cpy(&(MemoriaCfg){.dst = pending->names + pending->names_used, .src = args->name, .bytes = length});
+    pending->names_used += length;
+    pending->name_count += 1u;
 }
 
 // a folder's entries put to go to, the first last, for the walk to take it first. 1, or 0 with why given
 EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
 {
-    s_pending->name_count = 0u;
-    s_pending->names_used = 0ULL;
+    args->pending->name_count = 0u;
+    args->pending->names_used = 0ULL;
     if (!EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->source,
-                    .each = cli_pending_name, .context_bytess = NULL))
+                    .each = cli_pending_name, .context_bytess = args->pending))
     {
         mmgr_line_put(args->err_msg, args->source);
         mmgr_line_put(args->err_msg, ": it could not be read");
         return 0;
     }
-    for (unsigned int index = s_pending->name_count; !s_pending->full && (index > 0u); index -= 1u)
+    for (unsigned int index = args->pending->name_count; !args->pending->full && (index > 0u); index -= 1u)
     {
-        const char *const name = s_pending->names + s_pending->name_start[index - 1u];
+        const char *const name = args->pending->names + args->pending->name_start[index - 1u];
         char from[CLI_PATH_MAX_LEN];
         char to[CLI_PATH_MAX_LEN];
         VerbaLinea from_line = {from, sizeof(from), 0ULL};
@@ -208,11 +210,11 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
         mmgr_line_put(&to_line, args->target);
         mmgr_line_ch(&to_line, '/');
         mmgr_line_put(&to_line, name);
-        s_pending->full = s_pending->full || (mmgr_line_finish(&from_line) == 0ULL) ||
-                          (mmgr_line_finish(&to_line) == 0ULL) ||
-                          !EMBED_CALL(cli_pending_append, FilesPasteCtx, .source = from, .target = to);
+        args->pending->full =
+            args->pending->full || (mmgr_line_finish(&from_line) == 0ULL) || (mmgr_line_finish(&to_line) == 0ULL) ||
+            !EMBED_CALL(cli_pending_append, FilesPasteCtx, .pending = args->pending, .source = from, .target = to);
     }
-    if (s_pending->full)
+    if (args->pending->full)
     {
         mmgr_line_put(args->err_msg, args->source);
         mmgr_line_put(args->err_msg, ": it contains more than a paste takes");
@@ -224,20 +226,21 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
 int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
 {
     // the walk's pending list lives for the one walk: a cell of the temporary tier
-    s_pending = g_platform_guard->temporary_buf_alloc(sizeof(*s_pending), g_cli_editor_owner);
-    if (s_pending == NULL)
+    CliPending *const pending = g_platform_guard->temporary_buf_alloc(sizeof(*pending), g_cli_editor_owner);
+    if (pending == NULL)
     {
         mmgr_line_put(args->err_msg, "a paste's walk could not be taken");
         return 0;
     }
-    s_pending->count = 0u;
-    s_pending->used = 0ULL;
-    s_pending->full = 0;
-    int walked = EMBED_CALL(cli_pending_append, FilesPasteCtx, .source = args->source, .target = args->target);
-    while (walked && (s_pending->count > 0u))
+    pending->count = 0u;
+    pending->used = 0ULL;
+    pending->full = 0;
+    int walked = EMBED_CALL(cli_pending_append, FilesPasteCtx, .pending = pending, .source = args->source,
+                            .target = args->target);
+    while (walked && (pending->count > 0u))
     {
-        s_pending->count -= 1u;
-        const char *const pair = s_pending->text + s_pending->start[s_pending->count];
+        pending->count -= 1u;
+        const char *const pair = pending->text + pending->start[pending->count];
         char from[CLI_PATH_MAX_LEN];
         char to[CLI_PATH_MAX_LEN];
         memor.cpy(&(MemoriaCfg){.dst = from,
@@ -250,15 +253,14 @@ int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
                          .src = pair + cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = CLI_POOL_BYTES}) + 1,
                          .cap = CLI_POOL_BYTES}) +
                      1u});
-        s_pending->used = s_pending->start[s_pending->count];
+        pending->used = pending->start[pending->count];
         const int folder = EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = from);
         walked = EMBED_CALL(args->each, CliPasteEachCfg, .context = args->context, .source = from, .target = to,
                             .folder = folder, .err_msg = args->err_msg) &&
-                 (!folder || EMBED_CALL(cli_pending_entries, FilesPasteCtx, .source = from, .target = to,
-                                        .err_msg = args->err_msg));
+                 (!folder || EMBED_CALL(cli_pending_entries, FilesPasteCtx, .pending = pending, .source = from,
+                                        .target = to, .err_msg = args->err_msg));
     }
-    g_platform_guard->persistent_buf_release(s_pending, g_cli_editor_owner);
-    s_pending = NULL;
+    g_platform_guard->persistent_buf_release(pending, g_cli_editor_owner);
     return walked;
 }
 
@@ -308,10 +310,10 @@ int cli_paste_by_name(const CliFilesErrMsgCtx *args)
 // one file or folder of a copy's walk made where it goes: a folder made, and a file copied whole
 static int cli_paste_copied(const CliPasteEachCfg *args)
 {
-    const int made = args->folder ? EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx,
-                                               .folder = args->target)
-                                  : EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = args->source,
-                                               .to = args->target);
+    const int made =
+        args->folder
+            ? EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->target)
+            : EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = args->source, .to = args->target);
     if (!made)
     {
         mmgr_line_put(args->err_msg, args->source);
@@ -367,11 +369,11 @@ int cli_files_paste(const CliFilesPasteCfg *args)
         }
         EMBED_CALL(cli_files_folder_internal.paste_free, CliFilesFolderCtx, .folder = folder, .name_read = name,
                    .path_out = target);
-        const int done = args->moving ? EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = source,
-                                                   .to = target)
-                                      : EMBED_CALL(cli_files_context_err_msg_internal.paste_walk,
-                                                   CliFilesContextErrMsgCtx, .source = source, .target = target,
-                                                   .each = cli_paste_copied, .err_msg = args->err_msg);
+        const int done =
+            args->moving
+                ? EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = source, .to = target)
+                : EMBED_CALL(cli_files_context_err_msg_internal.paste_walk, CliFilesContextErrMsgCtx, .source = source,
+                             .target = target, .each = cli_paste_copied, .err_msg = args->err_msg);
         if (!done)
         {
             return args->moving ? EMBED_CALL(cli_unmoved, FilesPasteCtx, .path = source, .err_msg = args->err_msg) : 0;

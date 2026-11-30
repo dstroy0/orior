@@ -92,9 +92,12 @@ void cli_requests_full_err(const CliRequestsTextCtx *args)
 
 int cli_requests_on_parse(const CliRequestsTextCfg *args)
 {
-    const CliRequestsParsed *const parsed = &g_cli_requests_parsed;
+    // the file of this call, parsed
+    CliRequestsParsed parsed_file;
+    memor.set(&(MemoriaCfg){.dst = &parsed_file, .val = 0, .bytes = sizeof(parsed_file)});
+    const CliRequestsParsed *const parsed = &parsed_file;
     const int whole = EMBED_CALL(cli_requests_text_size_parsed_internal.parse, CliRequestsTextSizeParsedCtx,
-                                 .text = args->text, .size = args->size, .parsed = &g_cli_requests_parsed);
+                                 .text = args->text, .size = args->size, .parsed = &parsed_file);
     if (whole)
     {
         mmgr_line_put(args->out, "{\"requests\":[");
@@ -109,16 +112,16 @@ int cli_requests_on_parse(const CliRequestsTextCfg *args)
                    .values = parsed->variable_value, .count = parsed->variables, .out = args->out);
         mmgr_line_ch(args->out, '}');
     }
-    g_platform_guard->persistent_buf_release(g_cli_requests_parsed.requests, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(g_cli_requests_parsed.text, g_cli_requests_owner);
-    g_cli_requests_parsed.requests = NULL;
-    g_cli_requests_parsed.requests_capacity = 0u;
-    g_cli_requests_parsed.text = NULL;
-    g_cli_requests_parsed.text_capacity = 0ULL;
-    g_cli_requests_parsed.count = 0u;
-    g_cli_requests_parsed.variables = 0u;
-    g_cli_requests_parsed.used = 0ULL;
-    g_cli_requests_parsed.full = 0;
+    g_platform_guard->persistent_buf_release(parsed_file.requests, g_cli_requests_owner);
+    g_platform_guard->persistent_buf_release(parsed_file.text, g_cli_requests_owner);
+    parsed_file.requests = NULL;
+    parsed_file.requests_capacity = 0u;
+    parsed_file.text = NULL;
+    parsed_file.text_capacity = 0ULL;
+    parsed_file.count = 0u;
+    parsed_file.variables = 0u;
+    parsed_file.used = 0ULL;
+    parsed_file.full = 0;
     if (!whole)
     {
         EMBED_CALL(cli_requests_text_internal.full_err, CliRequestsTextCtx, .err_msg = args->err_msg);
@@ -140,26 +143,29 @@ void cli_requests_key(const CliRequestsParsedCtx *args)
 
 int cli_requests_key_at(const CliRequestsTextCfg *args)
 {
+    // the file of this call, parsed
+    CliRequestsParsed parsed_file;
+    memor.set(&(MemoriaCfg){.dst = &parsed_file, .val = 0, .bytes = sizeof(parsed_file)});
     const int whole = EMBED_CALL(cli_requests_text_size_parsed_internal.parse, CliRequestsTextSizeParsedCtx,
-                                 .text = args->text, .size = args->size, .parsed = &g_cli_requests_parsed);
+                                 .text = args->text, .size = args->size, .parsed = &parsed_file);
     const CliRequest *const request = whole ? EMBED_CALL(cli_requests_internal.at, CliRequestsCtx,
-                                                         .parsed_read = &g_cli_requests_parsed, .line_u64 = args->line)
+                                                         .parsed_read = &parsed_file, .line_u64 = args->line)
                                             : NULL;
     if (request != NULL)
     {
-        EMBED_CALL(cli_requests_parsed_internal.key, CliRequestsParsedCtx, .parsed_read = &g_cli_requests_parsed,
+        EMBED_CALL(cli_requests_parsed_internal.key, CliRequestsParsedCtx, .parsed_read = &parsed_file,
                    .request = request, .out = args->out);
     }
-    g_platform_guard->persistent_buf_release(g_cli_requests_parsed.requests, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(g_cli_requests_parsed.text, g_cli_requests_owner);
-    g_cli_requests_parsed.requests = NULL;
-    g_cli_requests_parsed.requests_capacity = 0u;
-    g_cli_requests_parsed.text = NULL;
-    g_cli_requests_parsed.text_capacity = 0ULL;
-    g_cli_requests_parsed.count = 0u;
-    g_cli_requests_parsed.variables = 0u;
-    g_cli_requests_parsed.used = 0ULL;
-    g_cli_requests_parsed.full = 0;
+    g_platform_guard->persistent_buf_release(parsed_file.requests, g_cli_requests_owner);
+    g_platform_guard->persistent_buf_release(parsed_file.text, g_cli_requests_owner);
+    parsed_file.requests = NULL;
+    parsed_file.requests_capacity = 0u;
+    parsed_file.text = NULL;
+    parsed_file.text_capacity = 0ULL;
+    parsed_file.count = 0u;
+    parsed_file.variables = 0u;
+    parsed_file.used = 0ULL;
+    parsed_file.full = 0;
     if (!whole)
     {
         EMBED_CALL(cli_requests_text_internal.full_err, CliRequestsTextCtx, .err_msg = args->err_msg);

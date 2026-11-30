@@ -35,6 +35,7 @@ typedef struct
     CliSchemaStore *store;
     unsigned long long *size_pointer;
     int *mapped;
+    struct CliSchemaWork *work;
 } SchemaStoreCtx;
 // a URL as a key among those impero bundles, no scheme and no `#` and no `/` at its end, into `out`
 EMBED_INLINE void store_url_key(const SchemaStoreCtx *args)
@@ -54,7 +55,7 @@ int cli_schema_cache_path(const CliSchemaUrlCtx *args)
     char schemas[CLI_PATH_MAX_LEN];
     char key[CLI_PATH_MAX_LEN];
     VerbaLinea line = {key, sizeof(key), 0ULL};
-    EMBED_CALL(store_url_key, SchemaStoreCtx, .url = args->url, .out = &line);
+    EMBED_CALL(store_url_key, SchemaStoreCtx, .work = args->work, .url = args->url, .out = &line);
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder) || !mmgr_line_ok(&line))
     {
         return 0;
@@ -178,7 +179,7 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
     {
         char required[CLI_PATH_MAX_LEN];
         VerbaLinea line = {required, sizeof(required), 0ULL};
-        EMBED_CALL(store_url_key, SchemaStoreCtx, .url = args->key, .out = &line);
+        EMBED_CALL(store_url_key, SchemaStoreCtx, .work = args->work, .url = args->key, .out = &line);
         for (unsigned int at = 0u; at < 5u; at += 1u)
         {
             if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_schema_bundled[at][0], .cap = CLI_POOL_BYTES}) ==
@@ -190,7 +191,7 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
                 return g_cli_schema_bundled[at][1];
             }
         }
-        if (!EMBED_CALL(cli_schema_url_internal.cache_path, CliSchemaUrlCtx, .url = args->key,
+        if (!EMBED_CALL(cli_schema_url_internal.cache_path, CliSchemaUrlCtx, .work = args->work, .url = args->key,
                         .out_capacity = path_buf))
         {
             return NULL;
@@ -220,7 +221,7 @@ EMBED_INLINE unsigned int store_read(const SchemaStoreCtx *args)
     {
         return CLI_JSON_NONE;
     }
-    EMBED_CALL(store_strip, SchemaStoreCtx, .text = text, .size = size, .stripped = stripped);
+    EMBED_CALL(store_strip, SchemaStoreCtx, .work = args->work, .text = text, .size = size, .stripped = stripped);
     const unsigned int tokens_max =
         EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = stripped, .size = size) + 1u;
     CfgJsonToken *const tokens = (tokens_max <= CLI_SCHEMA_TOKENS)
@@ -253,17 +254,18 @@ unsigned int cli_schema_load(const CliSchemaStoreCtx *args)
         }
     }
     if ((args->store->documents >= CLI_SCHEMA_DOCUMENTS) ||
-        EMBED_CALL(store_missing, SchemaStoreCtx, .store_read = args->store, .key = args->key_read))
+        EMBED_CALL(store_missing, SchemaStoreCtx, .work = args->work, .store_read = args->store, .key = args->key_read))
     {
         return CLI_SCHEMA_NONE;
     }
     unsigned long long size = 0ULL;
     int mapped = 0;
-    const char *const text =
-        EMBED_CALL(store_text_get, SchemaStoreCtx, .key = args->key_read, .size_pointer = &size, .mapped = &mapped);
+    const char *const text = EMBED_CALL(store_text_get, SchemaStoreCtx, .work = args->work, .key = args->key_read,
+                                        .size_pointer = &size, .mapped = &mapped);
     const unsigned int root =
         ((text != NULL) && EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = text, .size = size))
-            ? EMBED_CALL(store_read, SchemaStoreCtx, .store = args->store, .text = text, .size = size)
+            ? EMBED_CALL(store_read, SchemaStoreCtx, .work = args->work, .store = args->store, .text = text,
+                         .size = size)
             : CLI_JSON_NONE;
     if (mapped)
     {
@@ -271,7 +273,7 @@ unsigned int cli_schema_load(const CliSchemaStoreCtx *args)
     }
     if (root == CLI_JSON_NONE)
     {
-        EMBED_CALL(store_missed, SchemaStoreCtx, .store = args->store, .key = args->key_read);
+        EMBED_CALL(store_missed, SchemaStoreCtx, .work = args->work, .store = args->store, .key = args->key_read);
         return CLI_SCHEMA_NONE;
     }
     VerbaLinea line = {args->store->key[args->store->documents], CLI_PATH_MAX_LEN, 0ULL};

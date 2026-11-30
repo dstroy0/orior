@@ -135,9 +135,10 @@ struct CliDbOpen
     CliDbLink query;
     CliDbLink meta;
     CliDbStop stop;
-    int has_stop;
+    embed_atomic_u32 has_stop;
     CliDbStop meta_stop;
-    int has_meta_stop;
+    embed_atomic_u32 has_meta_stop;
+    EmbedTurnstiles stop_turnstiles;
     int busy;
     CliDbTunnel tunnel;
     CliDbResults results;

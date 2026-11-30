@@ -227,8 +227,8 @@ void cli_versions_complete(const CliVersionCatalogTextSizeAtCtx *args)
         keys = s_version_keys;
         count = 5u;
     }
-    static char s_detail[1u << 12u];
-    VerbaLinea detail = {s_detail, sizeof(s_detail), 0ULL};
+    char detail_text[1u << 12u];
+    VerbaLinea detail = {detail_text, sizeof(detail_text), 0ULL};
     mmgr_line_put(&detail, "key of [");
     mmgr_line_put_n(&detail, section, section_size);
     mmgr_line_ch(&detail, ']');
@@ -239,6 +239,6 @@ void cli_versions_complete(const CliVersionCatalogTextSizeAtCtx *args)
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = args->text + start,
                    .token_size = args->at_u64 - start, .value = keys[one],
                    .value_size = cellul.len(&(CatenaFinitaCfg){.src = keys[one], .cap = CLI_POOL_BYTES}),
-                   .type = "field", .detail = s_detail, .detail_size = detail.at);
+                   .type = "field", .detail = detail_text, .detail_size = detail.at);
     }
 }

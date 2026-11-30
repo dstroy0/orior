@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // format_internal.h: what the format sources share. That is the manifest read, and the toolchain that formats a
-// language. Also the nearest settings file read, under the formatting's lock
+// language. Also the nearest settings file read, into the work state of the call
 #ifndef FORMAT_INTERNAL_H
 #define FORMAT_INTERNAL_H
 #include "../command_line/pool.h"
@@ -29,10 +29,10 @@ typedef struct
     char path[CLI_PATH_TEXT];
 } CliFormatWorkState;
 
-extern CliFormatWorkState g_cli_format;
-
-// the work state's manifest and settings given back, and the formatting's lock with them (format.c)
-void cli_format_release(void);
+// the work state of one call taken, a cell of the temporary tier with its tree empty. The result is the work state,
+// or NULL where the cells cannot meet it. Then its manifest, its settings and its cell given back (format.c)
+CliFormatWorkState *cli_format_work_taken(void);
+void cli_format_work_given(CliFormatWorkState *work);
 
 // the manifest read into the work state, and the toolchain that formats `language` in it: the tool, or CLI_JSON_NONE
 // with why given where none does (format.c)
@@ -51,7 +51,7 @@ void cli_format_fail(const CliFormatErrMsgCtx *args);
 // the caller names one, and before any table where it names none. 1 with it into `number`, or 0 (format_width.c)
 int cli_format_number_in(const CliFormatTextCtx *args);
 // the Rust edition of the crate that contains the file at `path`, as its Cargo.toml names it, or 2021 where the crate
-// names none of its own. It goes into `edition`, sized for CLI_NAME_MAX_LEN, under the formatting's lock (format.c)
+// names none of its own. It goes into `edition`, sized for CLI_NAME_MAX_LEN, in the work state of the call (format.c)
 void cli_format_edition_get(const CliFormatCtx *args);
 
 struct CliFormatErrMsgCtx
@@ -60,6 +60,7 @@ struct CliFormatErrMsgCtx
     const char *path;
     const char *program;
     const CliRunResult *run_result;
+    CliFormatWorkState *work;
 };
 
 struct CliFormatTextCtx
@@ -68,6 +69,7 @@ struct CliFormatTextCtx
     const char *table;
     const char *key;
     unsigned int *number;
+    CliFormatWorkState *work;
 };
 
 struct CliFormatPathCtx
@@ -75,24 +77,28 @@ struct CliFormatPathCtx
     const char *path;
     const char *const *names;
     unsigned int count;
+    CliFormatWorkState *work;
 };
 
 struct CliFormatCtx
 {
     const char *path;
     char *edition;
+    CliFormatWorkState *work;
 };
 
 struct CliFormatLanguageCtx
 {
     const char *language;
     VerbaLinea *err_msg;
+    CliFormatWorkState *work;
 };
 
 struct CliFormatBytesCtx
 {
     const char *bytes;
     unsigned long long size;
+    CliFormatWorkState *work;
 };
 
 typedef struct

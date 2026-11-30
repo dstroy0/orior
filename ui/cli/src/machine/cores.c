@@ -7,8 +7,8 @@
 #include "settings.h"
 #include "state.h"
 
-// the reserved cores, 0 before anything gave them, under the lock
-static unsigned int s_reserved;
+// the reserved cores, 0 before anything gave them, an atomic word
+static embed_atomic_u32 s_reserved;
 
 // What the reserved cores come from, in a cell taken as the call first reads them and given back as it reserves them.
 // That is the reader's chain, an empty chain for a tree, and the layers of the two
@@ -26,7 +26,8 @@ unsigned int cli_cores_machine(void)
 
 void cli_cores_reserve(const CliCoresCfg *args)
 {
-    s_reserved = (args->reserved > CLI_CORES_RESERVED_MIN) ? args->reserved : CLI_CORES_RESERVED_MIN;
+    EMBED_ATOMIC_STORE(&s_reserved,
+                       (args->reserved > CLI_CORES_RESERVED_MIN) ? args->reserved : CLI_CORES_RESERVED_MIN);
 }
 
 typedef struct
@@ -63,10 +64,10 @@ EMBED_INLINE int cli_count(const CoresCtx *args)
 
 unsigned int cli_cores_on_reserve(void)
 {
-    if (s_reserved != 0u)
+    const unsigned int given = EMBED_ATOMIC_LOAD(&s_reserved);
+    if (given != 0u)
     {
-        const unsigned int reserved = s_reserved;
-        return reserved;
+        return given;
     }
     CliCoresRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_cli_settings_owner);
     if (read == NULL)
@@ -117,8 +118,8 @@ unsigned int cli_cores_on_reserve(void)
     read->reader.files = 0u;
     read->reader.problems = 0u;
     g_platform_guard->persistent_buf_release(read, g_cli_settings_owner);
-    s_reserved = (reserved > CLI_CORES_RESERVED_MIN) ? reserved : CLI_CORES_RESERVED_MIN;
-    reserved = s_reserved;
+    reserved = (reserved > CLI_CORES_RESERVED_MIN) ? reserved : CLI_CORES_RESERVED_MIN;
+    EMBED_ATOMIC_STORE(&s_reserved, reserved);
     return reserved;
 }
 

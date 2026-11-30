@@ -4,18 +4,23 @@
 // canceled job. Also the printers that a CUPS server shares
 #include "ipp.h"
 
-// the request and the answer, under the lock while the call sends one. Also the id of the next request
-static CliIppMessage s_request;
-static CliIppMessage s_answer;
-static unsigned int s_next = 1u;
-
-// the request and the answer, given back once the call reads the answer, and the lock given with them
-static void cli_jobs_let_go(void)
+// The request of one call and the answer to it, which the call holds
+typedef struct
 {
-    g_platform_guard->persistent_buf_release(s_request.group, g_cli_ipp_owner);
-    s_request = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
-    g_platform_guard->persistent_buf_release(s_answer.group, g_cli_ipp_owner);
-    s_answer = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
+    CliIppMessage request;
+    CliIppMessage answer;
+} CliIppJobsExchange;
+
+// the id of the next request, an atomic word that any thread steps
+static embed_atomic_u32 s_next = {1u};
+
+// the request and the answer, given back once the call reads the answer
+static void cli_jobs_let_go(CliIppJobsExchange *exchange)
+{
+    g_platform_guard->persistent_buf_release(exchange->request.group, g_cli_ipp_owner);
+    exchange->request = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
+    g_platform_guard->persistent_buf_release(exchange->answer.group, g_cli_ipp_owner);
+    exchange->answer = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
 }
 
 int cli_ipp_status(const CliIppCodeCfg *args)
@@ -73,6 +78,7 @@ typedef struct
     const char *name;
     char (*list)[CLI_NAME_MAX_LEN];
     int truth;
+    CliIppJobsExchange *exchange;
 } IppJobsCtx;
 // the request begun with the operation group every request opens with, the printer's address in it
 EMBED_INLINE void cli_operation(const IppJobsCtx *args)
@@ -89,8 +95,7 @@ EMBED_INLINE void cli_operation(const IppJobsCtx *args)
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = "orior", .cap = CLI_POOL_BYTES}) + 1u});
     }
     EMBED_CALL(cli_ipp_message_code.begin, CliIppMessageCodeCfg, .message = args->request, .code = code,
-               .request_id = s_next);
-    s_next += 1u;
+               .request_id = EMBED_ATOMIC_ADD_32(&s_next, 1u));
     EMBED_CALL(cli_ipp_message_tag.group, CliIppMessageTagCfg, .message = args->request, .tag = CLI_IPP_OPERATION);
     EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = args->request, .name = "attributes-charset");
     EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = args->request, .tag = CLI_IPP_CHARSET,
@@ -116,14 +121,15 @@ EMBED_INLINE int cli_answer(const IppJobsCtx *args)
     const unsigned char *document = args->document;
     unsigned long long size = args->size;
     VerbaLinea *err_msg = args->err_msg;
-    if (!EMBED_CALL(cli_ipp_size.exchange, CliIppSizeCfg, .uri = uri, .request = &s_request, .document = document,
-                    .size = size, .answer = &s_answer, .err_msg = err_msg))
+    if (!EMBED_CALL(cli_ipp_size.exchange, CliIppSizeCfg, .uri = uri, .request = &args->exchange->request,
+                    .document = document, .size = size, .answer = &args->exchange->answer, .err_msg = err_msg))
     {
         return 0;
     }
     char words[CLI_PATH_MAX_LEN];
     VerbaLinea status = {words, sizeof(words), 0ULL};
-    const int ok = EMBED_CALL(cli_ipp_code.status, CliIppCodeCfg, .code = s_answer.code, .err_msg = &status);
+    const int ok =
+        EMBED_CALL(cli_ipp_code.status, CliIppCodeCfg, .code = args->exchange->answer.code, .err_msg = &status);
     mmgr_line_finish(&status);
     if (ok)
     {
@@ -131,8 +137,8 @@ EMBED_INLINE int cli_answer(const IppJobsCtx *args)
     }
     mmgr_line_put(err_msg, words);
     char detail[CLI_PATH_MAX_LEN];
-    if (EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &s_answer,
-                   .group = EMBED_CALL(cli_ipp_tag.group_get, CliIppTagCfg, .message_read = &s_answer,
+    if (EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &args->exchange->answer,
+                   .group = EMBED_CALL(cli_ipp_tag.group_get, CliIppTagCfg, .message_read = &args->exchange->answer,
                                        .tag = CLI_IPP_OPERATION, .after = 0u),
                    .name = "status-message", .out = detail, .capacity = sizeof(detail)))
     {
@@ -147,57 +153,63 @@ EMBED_INLINE unsigned int cli_texts(const IppJobsCtx *args)
 {
     const CliIppGroup *group = args->group;
     const char *name = args->name;
-    const CliIppAttribute *const attribute =
-        EMBED_CALL(cli_ipp_name.get, CliIppNameCfg, .message_read = &s_answer, .group = group, .name = name);
+    const CliIppAttribute *const attribute = EMBED_CALL(
+        cli_ipp_name.get, CliIppNameCfg, .message_read = &args->exchange->answer, .group = group, .name = name);
     unsigned int count = 0u;
     for (unsigned int at = 0u; (attribute != NULL) && (at < attribute->count) && (count < CLI_IPP_LISTING); at += 1u)
     {
-        count += EMBED_CALL(cli_ipp_message_value.value_text, CliIppMessageValueCfg, .message_read = &s_answer,
-                            .value_ipp_value_pointer = &s_answer.value[attribute->first + at], .out = args->list[count],
-                            .capacity = CLI_NAME_MAX_LEN)
-                     ? 1u
-                     : 0u;
+        count +=
+            EMBED_CALL(cli_ipp_message_value.value_text, CliIppMessageValueCfg, .message_read = &args->exchange->answer,
+                       .value_ipp_value_pointer = &args->exchange->answer.value[attribute->first + at],
+                       .out = args->list[count], .capacity = CLI_NAME_MAX_LEN)
+                ? 1u
+                : 0u;
     }
     return count;
 }
 
 int cli_ipp_print(const CliIppSizeErrMsgCfg *args)
 {
-    EMBED_CALL(cli_operation, IppJobsCtx, .request = &s_request, .code = 0x0002u, .uri = args->uri, .with_uri = 1);
-    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "job-name");
-    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_NAME,
+    // the request of this call and the answer to it
+    CliIppJobsExchange record;
+    memor.set(&(MemoriaCfg){.dst = &record, .val = 0, .bytes = sizeof(record)});
+    CliIppJobsExchange *const exchange = &record;
+    EMBED_CALL(cli_operation, IppJobsCtx, .exchange = exchange, .request = &exchange->request, .code = 0x0002u,
+               .uri = args->uri, .with_uri = 1);
+    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "job-name");
+    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_NAME,
                .text = args->job->name);
-    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "document-format");
-    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_MIME,
+    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "document-format");
+    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_MIME,
                .text = args->job->format);
-    EMBED_CALL(cli_ipp_message_tag.group, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_JOB);
-    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "media");
-    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_KEYWORD,
+    EMBED_CALL(cli_ipp_message_tag.group, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_JOB);
+    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "media");
+    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_KEYWORD,
                .text = args->job->media);
-    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "print-color-mode");
-    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_KEYWORD,
+    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "print-color-mode");
+    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_KEYWORD,
                .text = args->job->gray ? "monochrome" : "color");
     if (args->job->copies > 1u)
     {
-        EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "copies");
+        EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "copies");
         // a count of copies is far below what an int represents
-        EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &s_request, .type = CLI_IPP_INTEGER,
-                   .value = (int)args->job->copies);
+        EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &exchange->request,
+                   .type = CLI_IPP_INTEGER, .value = (int)args->job->copies);
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->job->format, .other = "application/pdf", .cap = CLI_POOL_BYTES}))
     {
-        EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "orientation-requested");
-        EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &s_request, .type = CLI_IPP_ENUM,
-                   .value = args->job->landscape ? 4 : 3);
+        EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "orientation-requested");
+        EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &exchange->request,
+                   .type = CLI_IPP_ENUM, .value = args->job->landscape ? 4 : 3);
     }
-    const int answered = EMBED_CALL(cli_answer, IppJobsCtx, .uri = args->uri, .document = args->document,
-                                    .size = args->size, .err_msg = args->err_msg);
+    const int answered = EMBED_CALL(cli_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri,
+                                    .document = args->document, .size = args->size, .err_msg = args->err_msg);
     const int found =
-        answered && EMBED_CALL(cli_ipp_name.first_number, CliIppNameCfg, .message_read = &s_answer,
-                               .group = EMBED_CALL(cli_ipp_tag.group_get, CliIppTagCfg, .message_read = &s_answer,
-                                                   .tag = CLI_IPP_JOB, .after = 0u),
+        answered && EMBED_CALL(cli_ipp_name.first_number, CliIppNameCfg, .message_read = &exchange->answer,
+                               .group = EMBED_CALL(cli_ipp_tag.group_get, CliIppTagCfg,
+                                                   .message_read = &exchange->answer, .tag = CLI_IPP_JOB, .after = 0u),
                                .name = "job-id", .number = args->id_pointer);
-    cli_jobs_let_go();
+    cli_jobs_let_go(exchange);
     if (answered && !found)
     {
         mmgr_line_put(args->err_msg, "the printer took the job and gave it no id");
@@ -207,52 +219,67 @@ int cli_ipp_print(const CliIppSizeErrMsgCfg *args)
 
 int cli_ipp_job_state(const CliIppErrMsgUriCfg *args)
 {
+    // the request of this call and the answer to it
+    CliIppJobsExchange record;
+    memor.set(&(MemoriaCfg){.dst = &record, .val = 0, .bytes = sizeof(record)});
+    CliIppJobsExchange *const exchange = &record;
     int *state = args->state;
-    EMBED_CALL(cli_operation, IppJobsCtx, .request = &s_request, .code = 0x0009u, .uri = args->uri, .with_uri = 1);
-    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "job-id");
-    EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &s_request, .type = CLI_IPP_INTEGER,
-               .value = args->id);
-    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "requested-attributes");
-    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_KEYWORD,
+    EMBED_CALL(cli_operation, IppJobsCtx, .exchange = exchange, .request = &exchange->request, .code = 0x0009u,
+               .uri = args->uri, .with_uri = 1);
+    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "job-id");
+    EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &exchange->request,
+               .type = CLI_IPP_INTEGER, .value = args->id);
+    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "requested-attributes");
+    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_KEYWORD,
                .text = "job-state");
-    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_KEYWORD,
+    EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_KEYWORD,
                .text = "job-state-reasons");
-    if (!EMBED_CALL(cli_answer, IppJobsCtx, .uri = args->uri, .document = NULL, .size = 0ULL, .err_msg = args->err_msg))
+    if (!EMBED_CALL(cli_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri, .document = NULL, .size = 0ULL,
+                    .err_msg = args->err_msg))
     {
-        cli_jobs_let_go();
+        cli_jobs_let_go(exchange);
         return 0;
     }
-    const CliIppGroup *const group =
-        EMBED_CALL(cli_ipp_tag.group_get, CliIppTagCfg, .message_read = &s_answer, .tag = CLI_IPP_JOB, .after = 0u);
+    const CliIppGroup *const group = EMBED_CALL(cli_ipp_tag.group_get, CliIppTagCfg, .message_read = &exchange->answer,
+                                                .tag = CLI_IPP_JOB, .after = 0u);
     *state = 3;
-    EMBED_CALL(cli_ipp_name.first_number, CliIppNameCfg, .message_read = &s_answer, .group = group, .name = "job-state",
-               .number = state);
+    EMBED_CALL(cli_ipp_name.first_number, CliIppNameCfg, .message_read = &exchange->answer, .group = group,
+               .name = "job-state", .number = state);
     char list_entries[CLI_IPP_LISTING][CLI_NAME_MAX_LEN];
-    const unsigned int count =
-        EMBED_CALL(cli_texts, IppJobsCtx, .group = group, .name = "job-state-reasons", .list = list_entries);
+    const unsigned int count = EMBED_CALL(cli_texts, IppJobsCtx, .exchange = exchange, .group = group,
+                                          .name = "job-state-reasons", .list = list_entries);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(args->reasons, (at != 0u) ? ", " : "");
         mmgr_line_put(args->reasons, list_entries[at]);
     }
-    cli_jobs_let_go();
+    cli_jobs_let_go(exchange);
     return 1;
 }
 
 int cli_ipp_cancel(const CliIppErrMsgUriCfg *args)
 {
-    EMBED_CALL(cli_operation, IppJobsCtx, .request = &s_request, .code = 0x0008u, .uri = args->uri, .with_uri = 1);
-    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "job-id");
-    EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &s_request, .type = CLI_IPP_INTEGER,
-               .value = args->id);
-    const int done =
-        EMBED_CALL(cli_answer, IppJobsCtx, .uri = args->uri, .document = NULL, .size = 0ULL, .err_msg = args->err_msg);
-    cli_jobs_let_go();
+    // the request of this call and the answer to it
+    CliIppJobsExchange record;
+    memor.set(&(MemoriaCfg){.dst = &record, .val = 0, .bytes = sizeof(record)});
+    CliIppJobsExchange *const exchange = &record;
+    EMBED_CALL(cli_operation, IppJobsCtx, .exchange = exchange, .request = &exchange->request, .code = 0x0008u,
+               .uri = args->uri, .with_uri = 1);
+    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "job-id");
+    EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &exchange->request,
+               .type = CLI_IPP_INTEGER, .value = args->id);
+    const int done = EMBED_CALL(cli_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri, .document = NULL,
+                                .size = 0ULL, .err_msg = args->err_msg);
+    cli_jobs_let_go(exchange);
     return done;
 }
 
 int cli_ipp_cups_printers(const CliIppErrMsgHostCfg *args)
 {
+    // the request of this call and the answer to it
+    CliIppJobsExchange record;
+    memor.set(&(MemoriaCfg){.dst = &record, .val = 0, .bytes = sizeof(record)});
+    CliIppJobsExchange *const exchange = &record;
     static const char *const s_requested[4] = {"printer-name", "printer-uri-supported", "printer-info",
                                                "printer-make-and-model"};
     char uri[CLI_PATH_MAX_LEN];
@@ -263,57 +290,62 @@ int cli_ipp_cups_printers(const CliIppErrMsgHostCfg *args)
     mmgr_line_decimal(&line, args->port_value, 1u);
     mmgr_line_ch(&line, '/');
     mmgr_line_finish(&line);
-    EMBED_CALL(cli_operation, IppJobsCtx, .request = &s_request, .code = 0x4002u, .uri = uri, .with_uri = 0);
-    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_request, .name = "requested-attributes");
+    EMBED_CALL(cli_operation, IppJobsCtx, .exchange = exchange, .request = &exchange->request, .code = 0x4002u,
+               .uri = uri, .with_uri = 0);
+    EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "requested-attributes");
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &s_request, .tag = CLI_IPP_KEYWORD,
+        EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_KEYWORD,
                    .text = s_requested[at]);
     }
-    if (!EMBED_CALL(cli_answer, IppJobsCtx, .uri = uri, .document = NULL, .size = 0ULL, .err_msg = args->err_msg))
+    if (!EMBED_CALL(cli_answer, IppJobsCtx, .exchange = exchange, .uri = uri, .document = NULL, .size = 0ULL,
+                    .err_msg = args->err_msg))
     {
-        cli_jobs_let_go();
+        cli_jobs_let_go(exchange);
         return -1;
     }
     int count = 0;
-    for (unsigned int at = 0u; at < s_answer.groups; at += 1u)
+    for (unsigned int at = 0u; at < exchange->answer.groups; at += 1u)
     {
-        const CliIppGroup *const group = &s_answer.group[at];
+        const CliIppGroup *const group = &exchange->answer.group[at];
         if ((group->tag != CLI_IPP_PRINTER) || ((unsigned int)count >= args->capacity_u32))
         {
             continue;
         }
         CliIppShared *const one = &args->shared[count];
-        if (!EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &s_answer, .group = group,
+        if (!EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &exchange->answer, .group = group,
                         .name = "printer-name", .out = one->name, .capacity = sizeof(one->name)))
         {
             continue;
         }
-        const CliIppAttribute *const uris = EMBED_CALL(cli_ipp_name.get, CliIppNameCfg, .message_read = &s_answer,
-                                                       .group = group, .name = "printer-uri-supported");
+        const CliIppAttribute *const uris =
+            EMBED_CALL(cli_ipp_name.get, CliIppNameCfg, .message_read = &exchange->answer, .group = group,
+                       .name = "printer-uri-supported");
         int found = 0;
         for (unsigned int each = 0u; !found && (uris != NULL) && (each < uris->count); each += 1u)
         {
-            found = EMBED_CALL(cli_ipp_message_value.value_text, CliIppMessageValueCfg, .message_read = &s_answer,
-                               .value_ipp_value_pointer = &s_answer.value[uris->first + each], .out = one->uri,
-                               .capacity = sizeof(one->uri)) &&
-                    (cellul.starts(&(CatenaFinitaCfg){.src = one->uri, .other = "ipp://", .cap = CLI_POOL_BYTES}));
+            found =
+                EMBED_CALL(cli_ipp_message_value.value_text, CliIppMessageValueCfg, .message_read = &exchange->answer,
+                           .value_ipp_value_pointer = &exchange->answer.value[uris->first + each], .out = one->uri,
+                           .capacity = sizeof(one->uri)) &&
+                (cellul.starts(&(CatenaFinitaCfg){.src = one->uri, .other = "ipp://", .cap = CLI_POOL_BYTES}));
         }
-        if (!found && !EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &s_answer, .group = group,
-                                  .name = "printer-uri-supported", .out = one->uri, .capacity = sizeof(one->uri)))
+        if (!found &&
+            !EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &exchange->answer, .group = group,
+                        .name = "printer-uri-supported", .out = one->uri, .capacity = sizeof(one->uri)))
         {
             continue;
         }
-        if (!EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &s_answer, .group = group,
+        if (!EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &exchange->answer, .group = group,
                         .name = "printer-info", .out = one->about, .capacity = sizeof(one->about)) ||
             (one->about[0] == '\0'))
         {
             one->about[0] = '\0';
-            EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &s_answer, .group = group,
+            EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &exchange->answer, .group = group,
                        .name = "printer-make-and-model", .out = one->about, .capacity = sizeof(one->about));
         }
         count += 1;
     }
-    cli_jobs_let_go();
+    cli_jobs_let_go(exchange);
     return count;
 }

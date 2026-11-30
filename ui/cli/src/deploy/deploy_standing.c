@@ -42,6 +42,8 @@ typedef struct
     const char *hash;
     int first;
     VerbaLinea *record;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 } DeployStandingCtx;
 // the lines of `size` bytes of `lines->text`, as Rust's str::lines splits them, into its starts and sizes where they
 // are not NULL, `max` at max. Their count, or more than `max` where there are more
@@ -89,17 +91,17 @@ EMBED_INLINE void existing_line_print(const DeployStandingCtx *args)
     mmgr_line_put(&print_line, "  ");
     mmgr_line_put(&print_line, args->mark);
     mmgr_line_put_n(&print_line, args->text, args->size);
-    EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .line = &print_line);
+    EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 
 void cli_deploy_difference(const CliDeployOldCtx *args)
 {
     CliDeployLines olds_lines = {args->old, NULL, NULL};
     CliDeployLines news_lines = {args->new_text, NULL, NULL};
-    const unsigned int olds = EMBED_CALL(existing_lines, DeployStandingCtx, .lines = &olds_lines,
-                                         .size = args->old_size, .max = CLI_DEPLOY_COMPARED + 1u);
-    const unsigned int news = EMBED_CALL(existing_lines, DeployStandingCtx, .lines = &news_lines,
-                                         .size = args->new_size, .max = CLI_DEPLOY_LINES);
+    const unsigned int olds = EMBED_CALL(existing_lines, DeployStandingCtx, .work = args->work, .run = args->run,
+                                         .lines = &olds_lines, .size = args->old_size, .max = CLI_DEPLOY_COMPARED + 1u);
+    const unsigned int news = EMBED_CALL(existing_lines, DeployStandingCtx, .work = args->work, .run = args->run,
+                                         .lines = &news_lines, .size = args->new_size, .max = CLI_DEPLOY_LINES);
     if ((olds > CLI_DEPLOY_COMPARED + 1u) || (news > CLI_DEPLOY_LINES))
     {
         return;
@@ -115,19 +117,21 @@ void cli_deploy_difference(const CliDeployOldCtx *args)
     olds_lines.size = counted + olds;
     news_lines.start = counted + (2u * olds);
     news_lines.size = counted + (2u * olds) + news;
-    (void)EMBED_CALL(existing_lines, DeployStandingCtx, .lines = &olds_lines, .size = args->old_size, .max = olds);
-    (void)EMBED_CALL(existing_lines, DeployStandingCtx, .lines = &news_lines, .size = args->new_size, .max = news);
+    (void)EMBED_CALL(existing_lines, DeployStandingCtx, .work = args->work, .run = args->run, .lines = &olds_lines,
+                     .size = args->old_size, .max = olds);
+    (void)EMBED_CALL(existing_lines, DeployStandingCtx, .work = args->work, .run = args->run, .lines = &news_lines,
+                     .size = args->new_size, .max = news);
     unsigned int head = 0u;
     while ((head < olds) && (head < news) &&
-           EMBED_CALL(existing_same, DeployStandingCtx, .old = &olds_lines, .one = head, .new_lines = &news_lines,
-                      .other = head))
+           EMBED_CALL(existing_same, DeployStandingCtx, .work = args->work, .run = args->run, .old = &olds_lines,
+                      .one = head, .new_lines = &news_lines, .other = head))
     {
         head += 1u;
     }
     unsigned int tail = 0u;
     while ((head + tail < olds) && (head + tail < news) &&
-           EMBED_CALL(existing_same, DeployStandingCtx, .old = &olds_lines, .one = olds - tail - 1u,
-                      .new_lines = &news_lines, .other = news - tail - 1u))
+           EMBED_CALL(existing_same, DeployStandingCtx, .work = args->work, .run = args->run, .old = &olds_lines,
+                      .one = olds - tail - 1u, .new_lines = &news_lines, .other = news - tail - 1u))
     {
         tail += 1u;
     }
@@ -135,16 +139,17 @@ void cli_deploy_difference(const CliDeployOldCtx *args)
     VerbaLinea mark_line = {mark, sizeof(mark), 0ULL};
     mmgr_line_put(&mark_line, "@@ line ");
     mmgr_line_decimal(&mark_line, head + 1u, 1u);
-    EMBED_CALL(existing_line_print, DeployStandingCtx, .mark = "", .text = mark, .size = mark_line.at);
+    EMBED_CALL(existing_line_print, DeployStandingCtx, .work = args->work, .run = args->run, .mark = "", .text = mark,
+               .size = mark_line.at);
     for (unsigned int at = head; at < olds - tail; at += 1u)
     {
-        EMBED_CALL(existing_line_print, DeployStandingCtx, .mark = "- ", .text = args->old + olds_lines.start[at],
-                   .size = olds_lines.size[at]);
+        EMBED_CALL(existing_line_print, DeployStandingCtx, .work = args->work, .run = args->run, .mark = "- ",
+                   .text = args->old + olds_lines.start[at], .size = olds_lines.size[at]);
     }
     for (unsigned int at = head; at < news - tail; at += 1u)
     {
-        EMBED_CALL(existing_line_print, DeployStandingCtx, .mark = "+ ", .text = args->new_text + news_lines.start[at],
-                   .size = news_lines.size[at]);
+        EMBED_CALL(existing_line_print, DeployStandingCtx, .work = args->work, .run = args->run, .mark = "+ ",
+                   .text = args->new_text + news_lines.start[at], .size = news_lines.size[at]);
     }
     g_platform_guard->persistent_buf_release(counted, g_cli_deploy_owner);
 }
@@ -156,7 +161,7 @@ EMBED_INLINE char *existing_theirs(const DeployStandingCtx *args)
 {
     const char *path = args->path;
     unsigned long long *size = args->size_pointer;
-    const CliDeployPosition *const place = &g_cli_deploy.place[args->index];
+    const CliDeployPosition *const place = &args->run->place[args->index];
     const unsigned long long capacity = CLI_DEPLOY_COMPARED + 2ULL;
     char *const theirs = g_platform_guard->temporary_buf_alloc(capacity, g_cli_deploy_owner);
     VerbaLinea text = mmgr_line_over(theirs, capacity);
@@ -184,8 +189,9 @@ EMBED_INLINE char *existing_theirs(const DeployStandingCtx *args)
         mmgr_line_finish(&command);
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea none = {why, sizeof(why), 0ULL};
-        read = EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .place = place, .line_text = line,
-                          .input = NULL, .size = 0ULL, .out = &text, .err_msg = &none);
+        read =
+            EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .work = args->work, .run = args->run,
+                       .place = place, .line_text = line, .input = NULL, .size = 0ULL, .out = &text, .err_msg = &none);
     }
     *size = text.at;
     if (!read || !mmgr_line_ok(&text) || (*size > CLI_DEPLOY_COMPARED) ||
@@ -204,8 +210,8 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
     const char *path = args->path;
     char place[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea position_line = {place, sizeof(place), 0ULL};
-    EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .place = &g_cli_deploy.place[index],
-               .out = &position_line);
+    EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
+               .place = &args->run->place[index], .out = &position_line);
     char line[CLI_PATH_MAX_LEN * 4u];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
     mmgr_line_put(&print_line, path);
@@ -213,7 +219,7 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
     mmgr_line_put_n(&print_line, place, position_line.at);
     mmgr_line_put(&print_line, args->replace ? " since it was last sent there, and is replaced:"
                                              : " since it was last sent there, and is retained:");
-    EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .line = &print_line);
+    EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
     char there[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea there_line = {there, sizeof(there), 0ULL};
     mmgr_line_put(&there_line, args->folder);
@@ -221,9 +227,9 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
     mmgr_line_put(&there_line, path);
     mmgr_line_finish(&there_line);
     unsigned long long theirs_size = 0ULL;
-    char *const theirs =
-        EMBED_CALL(existing_theirs, DeployStandingCtx, .index = index, .path = there, .size_pointer = &theirs_size);
-    const CliDeployRun *const run = &g_cli_deploy;
+    char *const theirs = EMBED_CALL(existing_theirs, DeployStandingCtx, .work = args->work, .run = args->run,
+                                    .index = index, .path = there, .size_pointer = &theirs_size);
+    const CliDeployRun *const run = args->run;
     for (unsigned int sent = 0u; (theirs != NULL) && (sent < run->sents); sent += 1u)
     {
         if (!cellul.eq(&(CatenaFinitaCfg){.src = run->sent[sent].path, .other = path, .cap = CLI_POOL_BYTES}))
@@ -232,7 +238,8 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
         }
         char full[(2u * CLI_PATH_MAX_LEN) + 2u];
         VerbaLinea full_line = {full, sizeof(full), 0ULL};
-        EMBED_CALL(cli_deploy_out_index_internal.full, CliDeployOutIndexCtx, .index = sent, .out = &full_line);
+        EMBED_CALL(cli_deploy_out_index_internal.full, CliDeployOutIndexCtx, .work = args->work, .run = args->run,
+                   .index = sent, .out = &full_line);
         mmgr_line_finish(&full_line);
         unsigned long long size = 0ULL;
         const unsigned char *const ours_index = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
@@ -240,8 +247,8 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
         if ((ours_index != NULL) && EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg,
                                                .bytes = (const char *)ours_index, .size = size))
         {
-            EMBED_CALL(cli_deploy_old_internal.difference, CliDeployOldCtx, .old = theirs, .old_size = theirs_size,
-                       .new_text = (const char *)ours_index, .new_size = size);
+            EMBED_CALL(cli_deploy_old_internal.difference, CliDeployOldCtx, .work = args->work, .run = args->run,
+                       .old = theirs, .old_size = theirs_size, .new_text = (const char *)ours_index, .new_size = size);
         }
         g_platform_guard->persistent_buf_release((void *)(embed_word)ours_index, g_cli_deploy_owner);
         break;
@@ -254,8 +261,8 @@ EMBED_INLINE void existing_remove(const DeployStandingCtx *args)
 {
     char place[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea position_line = {place, sizeof(place), 0ULL};
-    EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .place = &g_cli_deploy.place[args->index],
-               .out = &position_line);
+    EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
+               .place = &args->run->place[args->index], .out = &position_line);
     char line[CLI_PATH_MAX_LEN * 4u];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
     mmgr_line_put(&print_line, args->path);
@@ -264,7 +271,7 @@ EMBED_INLINE void existing_remove(const DeployStandingCtx *args)
     mmgr_line_put(&print_line, " and no longer in the tree, and is ");
     const char *const removed = args->releases ? "left out of the new release" : "deleted";
     mmgr_line_put(&print_line, !args->remove ? "retained" : removed);
-    EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .line = &print_line);
+    EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 
 // the files that the place has that changed there since the call last sent them, with their hashes there. Where
@@ -272,35 +279,38 @@ EMBED_INLINE void existing_remove(const DeployStandingCtx *args)
 // the run's pool. Their count
 EMBED_INLINE unsigned int existing_list(const DeployStandingCtx *args)
 {
-    CliDeployRun *const run = &g_cli_deploy;
+    CliDeployRun *const run = args->run;
     unsigned int count = 0u;
-    for (unsigned int at = 0u; at < g_cli_deploy_there_count; at += 1u)
+    for (unsigned int at = 0u; at < args->work->there_count; at += 1u)
     {
-        const CliDeployPair *const there = &g_cli_deploy_there[at];
-        const char *const ours = EMBED_CALL(cli_deploy_count_internal.ours, CliDeployCountCtx, .path = there->path);
+        const CliDeployPair *const there = &args->work->there[at];
+        const char *const ours = EMBED_CALL(cli_deploy_count_internal.ours, CliDeployCountCtx, .work = args->work,
+                                            .run = args->run, .path = there->path);
         const char *const last =
-            args->deleted ? NULL
-                          : EMBED_CALL(cli_deploy_count_internal.find, CliDeployCountCtx, .pairs = g_cli_deploy_last,
-                                       .count = g_cli_deploy_last_count, .path = there->path);
+            args->deleted
+                ? NULL
+                : EMBED_CALL(cli_deploy_count_internal.find, CliDeployCountCtx, .work = args->work, .run = args->run,
+                             .pairs = args->work->last, .count = args->work->last_count, .path = there->path);
         const int list_entries =
             args->deleted
-                ? ((ours == NULL) &&
-                   (EMBED_CALL(cli_deploy_patterns_internal.left_out_by, CliDeployPatternsCtx, .patterns = run->pattern,
-                               .count = run->patterns, .path = there->path) == NULL))
+                ? ((ours == NULL) && (EMBED_CALL(cli_deploy_patterns_internal.left_out_by, CliDeployPatternsCtx,
+                                                 .work = args->work, .run = args->run, .patterns = run->pattern,
+                                                 .count = run->patterns, .path = there->path) == NULL))
                 : ((last != NULL) &&
                    !cellul.eq(&(CatenaFinitaCfg){.src = last, .other = there->text, .cap = CLI_POOL_BYTES}) &&
                    ((ours == NULL) ||
                     !cellul.eq(&(CatenaFinitaCfg){.src = ours, .other = there->text, .cap = CLI_POOL_BYTES})));
         if (list_entries && (args->list != NULL))
         {
-            args->list[count].path = EMBED_CALL(
-                cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .pool = &run->pool, .text = there->path,
-                .size = cellul.len(&(CatenaFinitaCfg){.src = there->path, .cap = CLI_POOL_BYTES}));
+            args->list[count].path =
+                EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .work = args->work, .run = args->run,
+                           .pool = &run->pool, .text = there->path,
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = there->path, .cap = CLI_POOL_BYTES}));
             args->list[count].text =
                 args->deleted
                     ? NULL
-                    : EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .pool = &run->pool,
-                                 .text = there->text,
+                    : EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .work = args->work,
+                                 .run = args->run, .pool = &run->pool, .text = there->text,
                                  .size = cellul.len(&(CatenaFinitaCfg){.src = there->text, .cap = CLI_POOL_BYTES}));
         }
         count += list_entries ? 1u : 0u;
@@ -310,28 +320,32 @@ EMBED_INLINE unsigned int existing_list(const DeployStandingCtx *args)
 
 int cli_deploy_existing(const CliDeployErrMsgIndexCtx *args)
 {
-    CliDeployRun *const run = &g_cli_deploy;
+    CliDeployRun *const run = args->run;
     if (!cli_deploy_err_msg_index_internal.hashes(args))
     {
         return 0;
     }
     cli_deploy_err_msg_index_internal.last_read(args);
-    const unsigned int changed = EMBED_CALL(existing_list, DeployStandingCtx, .deleted = 0, .list = NULL);
-    const unsigned int deleted = EMBED_CALL(existing_list, DeployStandingCtx, .deleted = 1, .list = NULL);
+    const unsigned int changed =
+        EMBED_CALL(existing_list, DeployStandingCtx, .work = args->work, .run = args->run, .deleted = 0, .list = NULL);
+    const unsigned int deleted =
+        EMBED_CALL(existing_list, DeployStandingCtx, .work = args->work, .run = args->run, .deleted = 1, .list = NULL);
     run->changed_list[args->index] =
-        (changed > 0u) ? EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .pool = &run->pool,
-                                    .size = (unsigned long long)changed * sizeof(CliDeployPair))
-                       : NULL;
+        (changed > 0u)
+            ? EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
+                         .pool = &run->pool, .size = (unsigned long long)changed * sizeof(CliDeployPair))
+            : NULL;
     run->removed_list[args->index] =
-        (deleted > 0u) ? EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .pool = &run->pool,
-                                    .size = (unsigned long long)deleted * sizeof(CliDeployPair))
-                       : NULL;
+        (deleted > 0u)
+            ? EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
+                         .pool = &run->pool, .size = (unsigned long long)deleted * sizeof(CliDeployPair))
+            : NULL;
     if (!run->pool.refused)
     {
-        run->changed[args->index] =
-            EMBED_CALL(existing_list, DeployStandingCtx, .deleted = 0, .list = run->changed_list[args->index]);
-        run->deleted[args->index] =
-            EMBED_CALL(existing_list, DeployStandingCtx, .deleted = 1, .list = run->removed_list[args->index]);
+        run->changed[args->index] = EMBED_CALL(existing_list, DeployStandingCtx, .work = args->work, .run = args->run,
+                                               .deleted = 0, .list = run->changed_list[args->index]);
+        run->deleted[args->index] = EMBED_CALL(existing_list, DeployStandingCtx, .work = args->work, .run = args->run,
+                                               .deleted = 1, .list = run->removed_list[args->index]);
     }
     if (run->pool.refused)
     {
@@ -343,12 +357,12 @@ int cli_deploy_existing(const CliDeployErrMsgIndexCtx *args)
     const int releases = !run->deployment.in_position && !run->place[args->index].here;
     for (unsigned int at = 0u; at < run->changed[args->index]; at += 1u)
     {
-        EMBED_CALL(existing_change, DeployStandingCtx, .index = args->index, .folder = args->folder,
-                   .path = run->changed_list[args->index][at].path, .replace = args->replace);
+        EMBED_CALL(existing_change, DeployStandingCtx, .work = args->work, .run = args->run, .index = args->index,
+                   .folder = args->folder, .path = run->changed_list[args->index][at].path, .replace = args->replace);
     }
     for (unsigned int at = 0u; at < run->deleted[args->index]; at += 1u)
     {
-        EMBED_CALL(existing_remove, DeployStandingCtx, .index = args->index,
+        EMBED_CALL(existing_remove, DeployStandingCtx, .work = args->work, .run = args->run, .index = args->index,
                    .path = run->removed_list[args->index][at].path, .releases = releases, .remove = args->remove);
     }
     return 1;
@@ -367,11 +381,11 @@ EMBED_INLINE void existing_member(const DeployStandingCtx *args)
 
 void cli_deploy_record(const CliDeployErrMsgIndexCtx *args)
 {
-    const CliDeployRun *const run = &g_cli_deploy;
+    const CliDeployRun *const run = args->run;
     char path[CLI_PATH_MAX_LEN];
     char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_deploy_index_path_internal.record_path, CliDeployIndexPathCtx, .index = args->index,
-                    .path_out = path) ||
+    if (!EMBED_CALL(cli_deploy_index_path_internal.record_path, CliDeployIndexPathCtx, .work = args->work,
+                    .run = args->run, .index = args->index, .path_out = path) ||
         !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
     {
         return;
@@ -400,13 +414,13 @@ void cli_deploy_record(const CliDeployErrMsgIndexCtx *args)
         }
         else
         {
-            order = EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, .left = run->sent[sent].path,
-                               .right = preserved[other].path);
+            order = EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, .work = args->work, .run = args->run,
+                               .left = run->sent[sent].path, .right = preserved[other].path);
         }
         const char *const name = (order <= 0) ? run->sent[sent].path : preserved[other].path;
         const char *const hash = (order < 0) ? run->sent[sent].hash : preserved[other].text;
-        EMBED_CALL(existing_member, DeployStandingCtx, .path = name, .hash = hash, .first = first,
-                   .record = record_line);
+        EMBED_CALL(existing_member, DeployStandingCtx, .work = args->work, .run = args->run, .path = name, .hash = hash,
+                   .first = first, .record = record_line);
         first = 0;
         sent += (order <= 0) ? 1u : 0u;
         other += (order >= 0) ? 1u : 0u;

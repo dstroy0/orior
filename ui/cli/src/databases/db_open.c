@@ -5,12 +5,16 @@
 // and makes it again, tunnel and all, where its connection broke. Also the session's zone, and the statement that each
 // link runs, stopped from another thread.
 //
-// Each connection is a cell taken as it opens and given back as it closes, its place here empty while none is open in
-// it. The call sends a stop under the stop lock, and lets a link's stop go under it before the link closes. Thus no
-// stop reaches a closed link
+// Each connection is a record of its place, which one compare-and-swap takes as it opens, and a store gives back as
+// it closes. A stop goes inside a pass of the connection's turnstiles. A link's stop goes to 0 and the passes drain
+// before the link closes. Thus no stop reaches a closed link
 #include "db_internal.h"
 
-static CliDbOpen *s_opens[CLI_DB_OPENS];
+// the records of the connections, one for each connection open at once, and whether a connection holds each place. A record
+// holds its link and its password. Thus the records stay fixed outside the pool, where they punch no hole in the
+// persistent tier
+static CliDbOpen s_places[CLI_DB_OPENS];
+static embed_atomic_u32 s_taken[CLI_DB_OPENS];
 
 typedef struct
 {
@@ -19,7 +23,7 @@ typedef struct
     int runs;
     CliDbFailure *failure;
     CliDbStop *stop;
-    int *has_stop;
+    embed_atomic_u32 *has_stop;
     int (*work)(const CliEachLinkFailureCfg *args);
     void *context;
 } DbOpenCtx;
@@ -99,19 +103,20 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
 {
     const CliDbConnection *config = args->config;
     CliDbOpen *open = NULL;
+    // the first free place taken with one compare-and-swap from 0
     unsigned int entry_at = 0u;
-    while ((entry_at < CLI_DB_OPENS) && (s_opens[entry_at] != NULL))
+    for (; entry_at < CLI_DB_OPENS; entry_at += 1u)
     {
-        entry_at += 1u;
+        embed_u32 free_place = 0u;
+        if (EMBED_ATOMIC_CAS_32(&s_taken[entry_at], &free_place, 1u))
+        {
+            break;
+        }
     }
-    // a connection's record holds its link and its password. Thus the records stay fixed outside the pool, one for each
-    // connection open at once. There they punch no hole in the persistent tier
-    static CliDbOpen s_places[CLI_DB_OPENS];
     if (entry_at < CLI_DB_OPENS)
     {
         open = &s_places[entry_at];
         memor.set(&(MemoriaCfg){.dst = open, .val = 0, .bytes = sizeof(*open)});
-        s_opens[entry_at] = open;
     }
     if (open == NULL)
     {
@@ -173,10 +178,11 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
     }
     (void)cellul.copy(&(CatenaFinitaCfg){
         .dst = open->version, .src = (version != NULL) ? version : "", .cap = sizeof(open->version)});
-    open->has_stop =
-        EMBED_CALL(cli_db_internal.link_cancel_thread, CliDbCtx, .link_read = &open->query, .stop = &open->stop);
-    open->has_meta_stop =
-        EMBED_CALL(cli_db_internal.link_cancel_thread, CliDbCtx, .link_read = &open->meta, .stop = &open->meta_stop);
+    // each stop is whole before its word reads 1
+    EMBED_ATOMIC_STORE(&open->has_stop, (embed_u32)EMBED_CALL(cli_db_internal.link_cancel_thread, CliDbCtx,
+                                                              .link_read = &open->query, .stop = &open->stop));
+    EMBED_ATOMIC_STORE(&open->has_meta_stop, (embed_u32)EMBED_CALL(cli_db_internal.link_cancel_thread, CliDbCtx,
+                                                                   .link_read = &open->meta, .stop = &open->meta_stop));
     EMBED_CALL(cli_db_failure_context_internal.zone_read, CliDbFailureContextCtx, .open = open);
     return open;
 }
@@ -184,8 +190,9 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
 void cli_db_close(const CliDbErrMsgCfg *args)
 {
     // no stop reaches the links once they close: one sent finishes first, and the call sends none after
-    args->open->has_stop = 0;
-    args->open->has_meta_stop = 0;
+    EMBED_ATOMIC_STORE(&args->open->has_stop, 0u);
+    EMBED_ATOMIC_STORE(&args->open->has_meta_stop, 0u);
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &args->open->stop_turnstiles);
     EMBED_CALL(cli_db_link_internal.link_close, CliDbLinkCtx, .link = &args->open->query);
     EMBED_CALL(cli_db_link_internal.link_close, CliDbLinkCtx, .link = &args->open->meta);
     EMBED_CALL(cli_db_host_internal.tunnel_close, CliDbHostCtx, .tunnel = &args->open->tunnel);
@@ -193,12 +200,10 @@ void cli_db_close(const CliDbErrMsgCfg *args)
     {
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = args->open->results.path);
     }
-    for (unsigned int entry_at = 0u; entry_at < CLI_DB_OPENS; entry_at += 1u)
-    {
-        s_opens[entry_at] = (s_opens[entry_at] == args->open) ? NULL : s_opens[entry_at];
-    }
-    // the connection's password lies in its record, zeroed as it closes
+    // the connection's password lies in its record, zeroed as it closes. Then its place goes free
     mmgr_zero_buf(args->open, sizeof(*args->open));
+    // the record lies in the table of the places, at or past its start
+    EMBED_ATOMIC_STORE(&s_taken[(unsigned int)(args->open - s_places)], 0u);
 }
 
 // a link taken and passed to `work`, made first where it is none, and let go where its connection broke. The next
@@ -207,7 +212,7 @@ static int open_with(const DbOpenCtx *args)
 {
     CliDbLink *link = args->link;
     CliDbStop *stop = args->stop;
-    int *has_stop = args->has_stop;
+    embed_atomic_u32 *has_stop = args->has_stop;
     if (link->type == CLI_DB_LINK_NONE)
     {
         if (!EMBED_CALL(open_link, DbOpenCtx, .open = args->open, .link = link, .runs = args->runs,
@@ -215,7 +220,8 @@ static int open_with(const DbOpenCtx *args)
         {
             return 0;
         }
-        *has_stop = EMBED_CALL(cli_db_internal.link_cancel_thread, CliDbCtx, .link_read = link, .stop = stop);
+        EMBED_ATOMIC_STORE(has_stop, (embed_u32)EMBED_CALL(cli_db_internal.link_cancel_thread, CliDbCtx,
+                                                           .link_read = link, .stop = stop));
     }
     args->open->busy += args->runs ? 1 : 0;
     const int done =
@@ -224,8 +230,9 @@ static int open_with(const DbOpenCtx *args)
     if (!done && (cellul.starts(&(CatenaFinitaCfg){
                      .src = args->failure->message, .other = "the connection broke", .cap = CLI_POOL_BYTES})))
     {
-        // the link's stop let go before it closes: no stop reaches it closed
-        *has_stop = 0;
+        // the link's stop let go and the passes drained before it closes: no stop reaches it closed
+        EMBED_ATOMIC_STORE(has_stop, 0u);
+        EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &args->open->stop_turnstiles);
         EMBED_CALL(cli_db_link_internal.link_close, CliDbLinkCtx, .link = link);
         if (args->runs)
         {
@@ -291,9 +298,15 @@ void cli_db_zone(const CliDbOutCountCfg *args)
 
 int cli_db_stop(const CliDbErrMsgCfg *args)
 {
-    const int has = args->open->has_stop;
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &args->open->stop_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&args);
+    // the word and the stop read, and the stop sent, inside one pass. A let-go drains the pass before it closes the
+    // link
+    const int has = (int)EMBED_ATOMIC_LOAD(&args->open->has_stop);
     const int sent = has && EMBED_CALL(cli_db_stop_internal.stop_send, CliDbStopCtx, .stop_read = &args->open->stop,
                                        .err_msg = args->err_msg);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &args->open->stop_turnstiles, place);
     if (!has)
     {
         mmgr_line_put(args->err_msg, "nothing runs");
@@ -303,9 +316,15 @@ int cli_db_stop(const CliDbErrMsgCfg *args)
 
 int cli_db_stop_read_state(const CliDbErrMsgCfg *args)
 {
-    const int has = args->open->has_meta_stop;
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &args->open->stop_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&args);
+    // the word and the stop read, and the stop sent, inside one pass. A let-go drains the pass before it closes the
+    // link
+    const int has = (int)EMBED_ATOMIC_LOAD(&args->open->has_meta_stop);
     const int sent = has && EMBED_CALL(cli_db_stop_internal.stop_send, CliDbStopCtx,
                                        .stop_read = &args->open->meta_stop, .err_msg = args->err_msg);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &args->open->stop_turnstiles, place);
     if (!has)
     {
         mmgr_line_put(args->err_msg, "nothing is read");

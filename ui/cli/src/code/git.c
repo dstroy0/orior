@@ -309,25 +309,31 @@ EMBED_INLINE void cli_changed_at(const GitCtx *args)
     EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
 }
 
-void cli_git_change(const CliGitRootReposCfg *args)
+// What one call of cli_git_change works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliRepositories repositories;
+} CliGitChangeCell;
+
+// cli_git_change, working in `cell`
+static void cli_git_change_with(const CliGitRootReposCfg *args, CliGitChangeCell *cell)
 {
     const char *const *repos = args->repos;
     unsigned int count = args->count;
-    static CliRepositories s_repositories;
     static const char *s_paths[CLI_GIT_REPOSITORIES];
     args->found_changed_list_pointer->count = 0u;
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &args->found_changed_list_pointer->text);
     if (!args->named)
     {
         EMBED_CALL(cli_git_root_found_repositories.repositories, CliGitRootFoundRepositoriesCfg, .root = args->root,
-                   .found_repositories_pointer = &s_repositories);
-        for (unsigned int at = 0u; at < s_repositories.count; at += 1u)
+                   .found_repositories_pointer = &cell->repositories);
+        for (unsigned int at = 0u; at < cell->repositories.count; at += 1u)
         {
-            s_paths[at] = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &s_repositories.text,
-                                     .at = s_repositories.item[at].path);
+            s_paths[at] = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
+                                     .text_read = &cell->repositories.text, .at = cell->repositories.item[at].path);
         }
         repos = s_paths;
-        count = s_repositories.count;
+        count = cell->repositories.count;
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -346,5 +352,18 @@ void cli_git_change(const CliGitRootReposCfg *args)
         }
     }
     EMBED_CALL(cli_git_text.text_end, CliGitTextCfg, .text = &args->found_changed_list_pointer->text);
-    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_repositories.text);
+    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &cell->repositories.text);
+}
+
+void cli_git_change(const CliGitRootReposCfg *args)
+{
+    CliGitChangeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_git_change_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
 }

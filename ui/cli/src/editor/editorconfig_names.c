@@ -372,32 +372,53 @@ static int cli_spread_match(const EditorconfigNamesCtx *args)
                       .pending = args->pending);
 }
 
-// By its name alone where the pattern has no `/`, and by its path from the `.editorconfig`'s folder where it has
-// one
-int cli_editorconfig_names(const CliEditorconfigPatternCfg *args)
+// What one call of cli_editorconfig_names works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static unsigned int s_pattern[CLI_PATH_MAX_LEN];
-    static unsigned int s_target[CLI_PATH_MAX_LEN];
-    static CliSpreading s_spreading;
+    unsigned int pattern[CLI_PATH_MAX_LEN];
+    unsigned int target[CLI_PATH_MAX_LEN];
+    CliSpreading spreading;
+} CliEditorconfigNamesCell;
+
+// cli_editorconfig_names, working in `cell`
+static int cli_editorconfig_names_with(const CliEditorconfigPatternCfg *args, CliEditorconfigNamesCell *cell)
+{
     const unsigned long long length =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->pattern, .size = args->size,
-                   .characters = s_pattern, .capacity_u64 = CLI_PATH_MAX_LEN);
+                   .characters = cell->pattern, .capacity_u64 = CLI_PATH_MAX_LEN);
     unsigned long long slash = 0ULL;
-    while ((slash < length) && (s_pattern[slash] != '/'))
+    while ((slash < length) && (cell->pattern[slash] != '/'))
     {
         slash += 1ULL;
     }
     const char *const target = (slash < length) ? args->relative : args->name;
     unsigned long long from = 0ULL;
-    while ((slash < length) && (from < length) && (s_pattern[from] == '/'))
+    while ((slash < length) && (from < length) && (cell->pattern[from] == '/'))
     {
         from += 1ULL;
     }
-    s_spreading.target = s_target;
-    s_spreading.target_length = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = target,
-                                           .size = cellul.len(&(CatenaFinitaCfg){.src = target, .cap = CLI_POOL_BYTES}),
-                                           .characters = s_target, .capacity_u64 = CLI_PATH_MAX_LEN);
-    s_spreading.tried = 0u;
-    return EMBED_CALL(cli_spread_match, EditorconfigNamesCtx, .spreading = &s_spreading, .built = 0ULL,
-                      .at = s_pattern + from, .length = length - from, .pending = NULL);
+    cell->spreading.target = cell->target;
+    cell->spreading.target_length =
+        EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = target,
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = target, .cap = CLI_POOL_BYTES}),
+                   .characters = cell->target, .capacity_u64 = CLI_PATH_MAX_LEN);
+    cell->spreading.tried = 0u;
+    return EMBED_CALL(cli_spread_match, EditorconfigNamesCtx, .spreading = &cell->spreading, .built = 0ULL,
+                      .at = cell->pattern + from, .length = length - from, .pending = NULL);
+}
+
+// By its name alone where the pattern has no `/`, and by its path from the `.editorconfig`'s folder where it has
+// one
+int cli_editorconfig_names(const CliEditorconfigPatternCfg *args)
+{
+    CliEditorconfigNamesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_editor_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_editorconfig_names_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_editor_owner);
+    return done;
 }

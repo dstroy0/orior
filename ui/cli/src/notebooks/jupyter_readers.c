@@ -19,8 +19,37 @@ typedef struct
 // a reader's end notified, the kernel's waiters woken
 EMBED_INLINE void jupyter_reader_end(const JupyterReadersCtx *args)
 {
-    args->kernel->read_state -= 1u;
+    (void)EMBED_ATOMIC_ADD_32(&args->kernel->read_state, 0xffffffffu);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &args->kernel->wake);
+}
+
+// A reply to a request: the kernel, the id of the request that it answers, the reply, and whether a waiter took it
+typedef struct
+{
+    CliKernel *kernel;
+    const char *parent;
+    const char *message;
+    unsigned long long size;
+    int answered;
+} CliKernelAnswer;
+
+// the reply written into the waiter of its request, where one waits, as a job of the kernels
+static void jupyter_answered_job(void *context)
+{
+    // Explicit cast reads the context as the reply
+    CliKernelAnswer *const answer = (CliKernelAnswer *)context;
+    for (unsigned int at = 0u; !answer->answered && (at < CLI_KERNEL_WAITERS); at += 1u)
+    {
+        CliKernelWaiter *const waiter = &answer->kernel->waiters[at];
+        if (waiter->waiting &&
+            (cellul.eq(&(CatenaFinitaCfg){.src = waiter->id, .other = answer->parent, .cap = CLI_POOL_BYTES})))
+        {
+            mmgr_line_put_n(waiter->reply, answer->message, answer->size);
+            waiter->waiting = 0;
+            EMBED_ATOMIC_STORE(&waiter->answered, 1u);
+            answer->answered = 1;
+        }
+    }
 }
 
 // a message received. A reply on the shell ends the request in flight there. A reply goes to the request that waits on
@@ -36,18 +65,12 @@ EMBED_INLINE void jupyter_recv(const JupyterReadersCtx *args)
     }
     if (args->reader->replies && (parent[0] != '\0'))
     {
-        for (unsigned int at = 0u; at < CLI_KERNEL_WAITERS; at += 1u)
+        CliKernelAnswer answer = {kernel, parent, args->message, args->size, 0};
+        cli_kernel_run(jupyter_answered_job, &answer);
+        if (answer.answered)
         {
-            CliKernelWaiter *const waiter = &kernel->waiters[at];
-            if (waiter->waiting &&
-                (cellul.eq(&(CatenaFinitaCfg){.src = waiter->id, .other = parent, .cap = CLI_POOL_BYTES})))
-            {
-                mmgr_line_put_n(waiter->reply, args->message, args->size);
-                waiter->answered = 1;
-                waiter->waiting = 0;
-                EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &kernel->wake);
-                return;
-            }
+            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &kernel->wake);
+            return;
         }
     }
     EMBED_CALL(kernel->recv, CliKernelRecvCfg, .context = kernel->context, .message = args->message,
@@ -148,7 +171,7 @@ void cli_kernel_reader_start(const CliJupyterAtCtx *args)
     CliKernelReader *const reader = &kernel->readers[args->at];
     reader->kernel = kernel;
     reader->thread = (CliThread){(args->at < 3u) ? &jupyter_socket_read : &jupyter_log_read, reader};
-    kernel->read_state += 1u;
+    (void)EMBED_ATOMIC_ADD_32(&kernel->read_state, 1u);
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &reader->thread))
     {
         EMBED_CALL(jupyter_reader_end, JupyterReadersCtx, .kernel = kernel);

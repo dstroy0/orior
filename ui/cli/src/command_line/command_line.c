@@ -83,10 +83,10 @@ void cli_wrap(const CliCommandLineTextCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
-    static char s_line[1u << 16u];
+    char line_text[1u << 16u];
     const unsigned long long comment_prefix_size =
         cellul.len(&(CatenaFinitaCfg){.src = args->lead, .cap = CLI_POOL_BYTES});
-    VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+    VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
     mmgr_line_put(&line, args->lead);
     unsigned long long at = 0ULL;
     unsigned long long word_text = 0ULL;
@@ -97,7 +97,7 @@ void cli_wrap(const CliCommandLineTextCtx *args)
         const int started = (line.at > comment_prefix_size);
         if (started && (line.at + 1ULL + length > args->max))
         {
-            EMBED_CALL(args->each, CliEachLineSizeCfg, .context = args->context, .line = s_line, .size = line.at);
+            EMBED_CALL(args->each, CliEachLineSizeCfg, .context = args->context, .line = line_text, .size = line.at);
             line.at = comment_prefix_size;
         }
         mmgr_line_put(&line, (line.at > comment_prefix_size) ? " " : "");
@@ -105,7 +105,7 @@ void cli_wrap(const CliCommandLineTextCtx *args)
     }
     if (line.at > comment_prefix_size)
     {
-        EMBED_CALL(args->each, CliEachLineSizeCfg, .context = args->context, .line = s_line, .size = line.at);
+        EMBED_CALL(args->each, CliEachLineSizeCfg, .context = args->context, .line = line_text, .size = line.at);
     }
 }
 
@@ -176,7 +176,14 @@ CliCatalog *cli_command_line_catalog(const CliCommandLineWordCtx *args)
     return &s_catalog;
 }
 
-unsigned int cli_job_by_name(const CliCommandLineCatalogAmongCtx *args)
+// What one call of cli_job_by_name works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned int many[CLI_LINE_JOBS];
+} CliJobByNameCell;
+
+// cli_job_by_name, working in `cell`
+static unsigned int cli_job_by_name_with(const CliCommandLineCatalogAmongCtx *args, CliJobByNameCell *cell)
 {
     const CliCatalog *catalog = args->catalog;
     const unsigned int jobs = (args->among != NULL) ? args->among_count : catalog->jobs;
@@ -194,7 +201,6 @@ unsigned int cli_job_by_name(const CliCommandLineCatalogAmongCtx *args)
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
     unsigned int found = CLI_CATALOG_NONE;
     unsigned int count = 0u;
-    static unsigned int s_many[CLI_LINE_JOBS];
     for (unsigned int one = 0u; one < jobs; one += 1u)
     {
         const unsigned int at = (args->among != NULL) ? args->among[one] : one;
@@ -211,7 +217,7 @@ unsigned int cli_job_by_name(const CliCommandLineCatalogAmongCtx *args)
                                                   .cap = CLI_POOL_BYTES})))
         {
             found = at;
-            s_many[count] = at;
+            cell->many[count] = at;
             count += 1u;
         }
     }
@@ -234,9 +240,23 @@ unsigned int cli_job_by_name(const CliCommandLineCatalogAmongCtx *args)
     {
         mmgr_line_put(args->err_msg, "\n  ");
         mmgr_line_put(args->err_msg, EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
-                                                .text_u32 = catalog->job[s_many[at]].id));
+                                                .text_u32 = catalog->job[cell->many[at]].id));
     }
     return CLI_CATALOG_NONE;
+}
+
+unsigned int cli_job_by_name(const CliCommandLineCatalogAmongCtx *args)
+{
+    CliJobByNameCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_line_catalog_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const unsigned int done = cli_job_by_name_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_line_catalog_owner);
+    return done;
 }
 
 typedef struct
@@ -296,8 +316,8 @@ int cli_job_values(const CliCommandLineCatalogCtx *args)
             {
                 return 0;
             }
-            static char s_free[1u << 16u];
-            VerbaLinea free = {s_free, sizeof(s_free), 0ULL};
+            char free_text[1u << 16u];
+            VerbaLinea free = {free_text, sizeof(free_text), 0ULL};
             for (unsigned int word_text = at + 1u; word_text < count; word_text += 1u)
             {
                 mmgr_line_put(&free, (word_text > at + 1u) ? " " : "");
@@ -306,7 +326,7 @@ int cli_job_values(const CliCommandLineCatalogCtx *args)
             }
             (void)mmgr_line_finish(&free);
             EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = values,
-                       .key = "arguments", .value = s_free);
+                       .key = "arguments", .value = free_text);
             break;
         }
         const char *const equals =

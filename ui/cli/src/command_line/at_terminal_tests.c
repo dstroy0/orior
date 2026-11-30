@@ -25,15 +25,19 @@ typedef struct
 #define CLI_AT_TERMINAL_LINES (1u << 20u)
 #define CLI_AT_TERMINAL_TRANSFERRED (8ULL << 20u)
 
-// what a run of tests reported: the failed tests and the coverage, each a line, and the counts once it finishes. Also
-// whether it finished, under the lock that its waiter waits on
-static CliTestLines s_failed;
-static CliTestLines s_covered;
-static char s_counts[4096];
-static unsigned long long s_counts_used;
-static int s_done;
-static int s_good;
-static CliWake s_wake = CLI_WAKE_INIT;
+// What one run of tests reported, a record of the call that runs it. That is the failed tests and the coverage,
+// each a line, and the counts once it finishes. Then whether the counts are good, and whether it finished, an atomic word
+// that the thread of the events stores after the rest. The waiter waits on the wake
+typedef struct
+{
+    CliTestLines failed;
+    CliTestLines covered;
+    char counts[4096];
+    unsigned long long counts_used;
+    int good;
+    embed_atomic_u32 done;
+    CliWake wake;
+} CliTestsReport;
 
 typedef struct
 {
@@ -47,6 +51,7 @@ typedef struct
     unsigned int done;
     CliJson *json_out;
     PlatformText *grown;
+    CliTestsReport *report;
 } AtTerminalTestsCtx;
 // `size` bytes of `text` put after the lines buffered, a line of its own, a line past the max the lines contain left
 // out
@@ -107,13 +112,13 @@ EMBED_INLINE unsigned long long tests_integer(const AtTerminalTestsCtx *args)
 EMBED_INLINE void tests_counts(const AtTerminalTestsCtx *args)
 {
     const CliJson *json = args->json;
-    VerbaLinea line = {s_counts, sizeof(s_counts), 0ULL};
-    const unsigned long long passed =
-        EMBED_CALL(tests_integer, AtTerminalTestsCtx, .json = json, .node = args->done, .name = "passed");
-    const unsigned long long failed =
-        EMBED_CALL(tests_integer, AtTerminalTestsCtx, .json = json, .node = args->done, .name = "failed");
-    const unsigned long long skipped =
-        EMBED_CALL(tests_integer, AtTerminalTestsCtx, .json = json, .node = args->done, .name = "skipped");
+    VerbaLinea line = {args->report->counts, sizeof(args->report->counts), 0ULL};
+    const unsigned long long passed = EMBED_CALL(tests_integer, AtTerminalTestsCtx, .report = args->report,
+                                                 .json = json, .node = args->done, .name = "passed");
+    const unsigned long long failed = EMBED_CALL(tests_integer, AtTerminalTestsCtx, .report = args->report,
+                                                 .json = json, .node = args->done, .name = "failed");
+    const unsigned long long skipped = EMBED_CALL(tests_integer, AtTerminalTestsCtx, .report = args->report,
+                                                  .json = json, .node = args->done, .name = "skipped");
     mmgr_line_decimal(&line, passed, 1u);
     mmgr_line_put(&line, " passed, ");
     mmgr_line_decimal(&line, failed, 1u);
@@ -159,14 +164,16 @@ EMBED_INLINE void tests_counts(const AtTerminalTestsCtx *args)
         mmgr_line_put(&line, ": ");
         mmgr_line_put_n(&line, err_text, size);
     }
-    s_counts_used = mmgr_line_ok(&line) ? line.at : 0ULL;
-    s_good = (failed == 0ULL) && (passed + skipped > 0ULL);
+    args->report->counts_used = mmgr_line_ok(&line) ? line.at : 0ULL;
+    args->report->good = (failed == 0ULL) && (passed + skipped > 0ULL);
 }
 
 // what a run reports, taken and read into a tree of its size, given back after. That is a failed test, a file's
 // coverage, and the counts at its end
 static void tests_event(const CliEachJsonSizeCfg *args)
 {
+    // Explicit cast reads the context of the sink as the report of the run
+    CliTestsReport *const report = (CliTestsReport *)args->context;
     unsigned long long size = args->size;
     CliJson tree;
     CliJson *const json = &tree;
@@ -215,7 +222,7 @@ static void tests_event(const CliEachJsonSizeCfg *args)
             mmgr_line_put(&failed, (id != NULL) ? id : "");
             mmgr_line_put(&failed, ": ");
             mmgr_line_put_n(&failed, output, first);
-            EMBED_CALL(tests_line_append, AtTerminalTestsCtx, .lines = &s_failed, .text = line,
+            EMBED_CALL(tests_line_append, AtTerminalTestsCtx, .report = report, .lines = &report->failed, .text = line,
                        .size = mmgr_line_ok(&failed) ? failed.at : 0ULL);
         }
     }
@@ -254,15 +261,15 @@ static void tests_event(const CliEachJsonSizeCfg *args)
             mmgr_line_put(&covered, " of ");
             mmgr_line_decimal(&covered, ran_count + missed_count, 1u);
             mmgr_line_put(&covered, " lines ran");
-            EMBED_CALL(tests_line_append, AtTerminalTestsCtx, .lines = &s_covered, .text = line,
+            EMBED_CALL(tests_line_append, AtTerminalTestsCtx, .report = report, .lines = &report->covered, .text = line,
                        .size = mmgr_line_ok(&covered) ? covered.at : 0ULL);
         }
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = what, .other = "done", .cap = CLI_POOL_BYTES}))
     {
-        EMBED_CALL(tests_counts, AtTerminalTestsCtx, .json = json, .done = root);
-        s_done = 1;
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+        EMBED_CALL(tests_counts, AtTerminalTestsCtx, .report = report, .json = json, .done = root);
+        EMBED_ATOMIC_STORE(&report->done, 1u);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &report->wake);
     }
     g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
@@ -276,33 +283,33 @@ int cli_at_terminal_tests(const CliAtTerminalRootCfg *args)
     unsigned int count = args->count;
     int cover = args->cover;
     VerbaLinea *err_msg = args->err_msg;
-    EMBED_CALL(tests_lines_begin, AtTerminalTestsCtx, .lines = &s_failed);
-    EMBED_CALL(tests_lines_begin, AtTerminalTestsCtx, .lines = &s_covered);
-    s_counts_used = 0ULL;
-    s_done = 0;
-    s_good = 0;
-    const CliJsonSink sink = {tests_event, NULL};
+    CliTestsReport record = {.counts_used = 0ULL, .good = 0, .wake = CLI_WAKE_INIT};
+    CliTestsReport *const report = &record;
+    EMBED_ATOMIC_STORE(&report->done, 0u);
+    EMBED_CALL(tests_lines_begin, AtTerminalTestsCtx, .report = report, .lines = &report->failed);
+    EMBED_CALL(tests_lines_begin, AtTerminalTestsCtx, .report = report, .lines = &report->covered);
+    const CliJsonSink sink = {tests_event, report};
     unsigned long long run = 0ULL;
     if (!EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = root, .supplied = supplied, .count = count,
                     .parallel = 1, .cover = cover, .sink = sink, .number = &run, .err_msg = err_msg))
     {
-        platform_text_ended(&s_failed.line);
-        s_failed.lines = 0ULL;
-        platform_text_ended(&s_covered.line);
-        s_covered.lines = 0ULL;
+        platform_text_ended(&report->failed.line);
+        report->failed.lines = 0ULL;
+        platform_text_ended(&report->covered.line);
+        report->covered.lines = 0ULL;
         return 0;
     }
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    while (!s_done)
+    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &report->wake);
+    while (!EMBED_ATOMIC_LOAD(&report->done))
     {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &report->wake, .seen = wake_seen);
+        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &report->wake);
     }
-    VerbaLinea *const into = s_good ? args->out : err_msg;
-    EMBED_CALL(tests_lines_write, AtTerminalTestsCtx, .lines = &s_failed, .into = into);
-    EMBED_CALL(tests_lines_write, AtTerminalTestsCtx, .lines = &s_covered, .into = into);
-    mmgr_line_put_n(into, s_counts, s_counts_used);
-    const int good = s_good;
+    VerbaLinea *const into = report->good ? args->out : err_msg;
+    EMBED_CALL(tests_lines_write, AtTerminalTestsCtx, .report = report, .lines = &report->failed, .into = into);
+    EMBED_CALL(tests_lines_write, AtTerminalTestsCtx, .report = report, .lines = &report->covered, .into = into);
+    mmgr_line_put_n(into, report->counts, report->counts_used);
+    const int good = report->good;
     return good;
 }
 
@@ -325,15 +332,15 @@ EMBED_INLINE unsigned int tests_tree_get(const AtTerminalTestsCtx *args)
     return root;
 }
 
-int cli_at_terminal_alloc(const CliAtTerminalCountCfg *args)
+// the import of `args` with the settings it reads in `there`, a cell of the call: 1, or 0 with why given
+static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransferred *there)
 {
     const char *home = args->home;
     const char *from = args->from;
     unsigned int count = args->count;
     VerbaLinea *out = args->out;
     VerbaLinea *err_msg = args->err_msg;
-    static CliTransferred s_there;
-    if (!EMBED_CALL(cli_settings_sync_from.read, CliSettingsSyncFromCfg, .from = from, .there_out = &s_there,
+    if (!EMBED_CALL(cli_settings_sync_from.read, CliSettingsSyncFromCfg, .from = from, .there_out = there,
                     .err_msg = err_msg))
     {
         return 0;
@@ -341,7 +348,7 @@ int cli_at_terminal_alloc(const CliAtTerminalCountCfg *args)
     PlatformText differences;
     platform_text_begun(&differences, CLI_AT_TERMINAL_TRANSFERRED, platform_place_g_cli_command_line_owner,
                         PLATFORM_TIER_TEMPORARY);
-    EMBED_CALL(cli_settings_sync_home.differences, CliSettingsSyncHomeCfg, .home = home, .there = &s_there,
+    EMBED_CALL(cli_settings_sync_home.differences, CliSettingsSyncHomeCfg, .home = home, .there = there,
                .out = &differences.line);
     CliJson tree;
     CliJson *const json = &tree;
@@ -440,7 +447,7 @@ int cli_at_terminal_alloc(const CliAtTerminalCountCfg *args)
         platform_text_begun(&allocating, CLI_AT_TERMINAL_TRANSFERRED, platform_place_g_cli_command_line_owner,
                             PLATFORM_TIER_TEMPORARY);
         done = EMBED_CALL(cli_settings_sync_home.take, CliSettingsSyncHomeCfg, .home = home, .from = from,
-                          .there = &s_there, .positions = chosen_positions, .count = positions, .keys = chosen_keys,
+                          .there = there, .positions = chosen_positions, .count = positions, .keys = chosen_keys,
                           .key_count = keys, .out = &allocating.line, .err_msg = err_msg);
         CliJson consumed_tree;
         const unsigned int consumed =
@@ -476,6 +483,22 @@ int cli_at_terminal_alloc(const CliAtTerminalCountCfg *args)
     g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    return done;
+}
+
+int cli_at_terminal_alloc(const CliAtTerminalCountCfg *args)
+{
+    // the settings that the import reads, a cell of this call
+    CliTransferred *const there = g_platform_guard->temporary_buf_alloc(sizeof(*there), g_cli_command_line_owner);
+    if (there == NULL)
+    {
+        mmgr_line_put(args->err_msg, "the cell the settings of an import are read into could not be taken");
+        return 0;
+    }
+    // the read of the settings takes an empty record, each place and value NULL
+    memor.set(&(MemoriaCfg){.dst = there, .val = 0, .bytes = sizeof(*there)});
+    const int done = at_terminal_alloc_into(args, there);
+    g_platform_guard->persistent_buf_release(there, g_cli_command_line_owner);
     return done;
 }
 

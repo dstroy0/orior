@@ -33,18 +33,19 @@ typedef struct
     const unsigned long long *from_read;
     const unsigned long long *to_read;
     unsigned int count;
+    const CliGradleScript *script;
 } GradleReferencesCtx;
 // the run of word characters from `at`: its size
 EMBED_INLINE unsigned long long references_word(const GradleReferencesCtx *args)
 {
     unsigned long long at = args->at;
     unsigned long long end = at;
-    while (end < g_cli_gradle.size)
+    while (end < args->script->size)
     {
         unsigned long long length = 0ULL;
         if (!EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg,
-                        .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = g_cli_gradle.text,
-                                                .size = g_cli_gradle.size, .at = end, .length = &length)))
+                        .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->script->text,
+                                                .size = args->script->size, .at = end, .length = &length)))
         {
             break;
         }
@@ -57,12 +58,13 @@ EMBED_INLINE unsigned long long references_word(const GradleReferencesCtx *args)
 EMBED_INLINE unsigned int references_chain(const GradleReferencesCtx *args)
 {
     unsigned long long start = args->start;
-    const char *const text = g_cli_gradle.text;
+    const char *const text = args->script->text;
     unsigned int count = 0u;
     int going = 1;
     while (going)
     {
-        const unsigned long long length = EMBED_CALL(references_word, GradleReferencesCtx, .at = start);
+        const unsigned long long length =
+            EMBED_CALL(references_word, GradleReferencesCtx, .script = args->script, .at = start);
         if ((length == 0u) || (count == CLI_GRADLE_SEGMENTS))
         {
             going = 0;
@@ -71,7 +73,7 @@ EMBED_INLINE unsigned int references_chain(const GradleReferencesCtx *args)
         args->from[count] = start;
         args->to[count] = start + length;
         count += 1u;
-        if ((start + length < g_cli_gradle.size) && (text[start + length] == '.'))
+        if ((start + length < args->script->size) && (text[start + length] == '.'))
         {
             start += length + 1u;
             continue;
@@ -83,8 +85,8 @@ EMBED_INLINE unsigned int references_chain(const GradleReferencesCtx *args)
     {
         const unsigned long long end = args->to[count - 1u];
         const unsigned long long lead = end + EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg,
-                                                         .text = text + end, .size = g_cli_gradle.size - end);
-        count -= ((lead < g_cli_gradle.size) && (text[lead] == '(')) ? 1u : 0u;
+                                                         .text = text + end, .size = args->script->size - end);
+        count -= ((lead < args->script->size) && (text[lead] == '(')) ? 1u : 0u;
     }
     for (int popped = 1; popped && (count > 0u);)
     {
@@ -139,7 +141,7 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     const char *name = args->name;
     const unsigned long long *from = args->from_read;
     const unsigned long long *to = args->to_read;
-    const char *const text = g_cli_gradle.text;
+    const char *const text = args->script->text;
     unsigned int section = 0u;
     const char *type = NULL;
     unsigned int path_from = 0u;
@@ -154,7 +156,7 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     CliBuildAdjacent adjacent;
     EMBED_CALL(cli_builds_size.build_adjacent_begin, CliBuildsSizeCfg, .adjacent = &adjacent, .name = path,
                .size = path_size);
-    static char s_known[1u << 12u];
+    char known_text[1u << 12u];
     for (unsigned int at = 0u; at < args->aliases->count; at += 1u)
     {
         const CliVersionsAlias *const alias = &args->aliases->alias[at];
@@ -162,11 +164,11 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
         {
             continue;
         }
-        VerbaLinea known = {s_known, sizeof(s_known), 0ULL};
+        VerbaLinea known = {known_text, sizeof(known_text), 0ULL};
         EMBED_CALL(cli_version_catalog_size_out_alias_internal.versions_accessor, CliVersionCatalogSizeOutAliasCtx,
                    .alias = args->aliases->text + alias->alias_at, .size = alias->alias_size, .out = &known);
         if ((known.at == path_size) &&
-            (memor.cmp(&(MemoriaCfg){.src = s_known, .other = path, .bytes = (embed_word)path_size}) == 0))
+            (memor.cmp(&(MemoriaCfg){.src = known_text, .other = path, .bytes = (embed_word)path_size}) == 0))
         {
             return;
         }
@@ -227,14 +229,14 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
 
 void cli_gradle_references(const CliVersionCatalogLinesCtx *args)
 {
-    const char *const text = g_cli_gradle.text;
-    const unsigned long long size = g_cli_gradle.size;
+    const char *const text = args->script->text;
+    const unsigned long long size = args->script->size;
     const unsigned long long name_size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
     unsigned long long at = 0ULL;
     while (at + name_size + 1u <= size)
     {
         if ((memor.cmp(&(MemoriaCfg){.src = text + at, .other = args->name, .bytes = (embed_word)name_size}) != 0) ||
-            (text[at + name_size] != '.') || (g_cli_gradle.class_of[at] != CLI_GRADLE_CODE))
+            (text[at + name_size] != '.') || (args->script->class_of[at] != CLI_GRADLE_CODE))
         {
             at += 1u;
             continue;
@@ -251,13 +253,13 @@ void cli_gradle_references(const CliVersionCatalogLinesCtx *args)
         }
         unsigned long long from[CLI_GRADLE_SEGMENTS];
         unsigned long long to[CLI_GRADLE_SEGMENTS];
-        const unsigned int count =
-            EMBED_CALL(references_chain, GradleReferencesCtx, .start = at + name_size + 1u, .from = from, .to = to);
+        const unsigned int count = EMBED_CALL(references_chain, GradleReferencesCtx, .script = args->script,
+                                              .start = at + name_size + 1u, .from = from, .to = to);
         if (count > 0u)
         {
-            EMBED_CALL(references_one, GradleReferencesCtx, .lines = args->lines, .found = args->found,
-                       .name = args->name, .displayed = args->displayed, .aliases = args->aliases_read,
-                       .from_read = from, .to_read = to, .count = count);
+            EMBED_CALL(references_one, GradleReferencesCtx, .script = args->script, .lines = args->lines,
+                       .found = args->found, .name = args->name, .displayed = args->displayed,
+                       .aliases = args->aliases_read, .from_read = from, .to_read = to, .count = count);
         }
         at += name_size;
         at += 1u;

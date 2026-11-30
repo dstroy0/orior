@@ -4,6 +4,7 @@
 // what each tool's search found, cached in toolchains_found.json there, so a tool is searched for again only where what
 // the search reads has changed
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
@@ -41,6 +42,16 @@ typedef struct
 } CliToolsFound;
 
 static CliToolsFound s_found;
+
+// The jobs that read and write the cache, the chosen tools' cell and the manifest's hash. They run one at a time, on a
+// claim and job ring of their own
+static CliJobRing s_toolchains_jobs = CLI_JOB_RING_INIT(s_toolchains_jobs);
+
+// `run` with `context` run as one job of the toolchains ring
+static void toolchains_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_toolchains_jobs, run, context);
+}
 
 // the states a search is cached with: those found by what the search reads, not by a variable or the tree
 static const char *const s_found_states[4] = {"chosen", "path", "found", "missing"};
@@ -103,7 +114,7 @@ EMBED_INLINE unsigned int cli_chosen_read(const ToolchainsChosenCtx *args)
                       .text_more = CLI_PATH_MAX_LEN + CLI_NAME_MAX_LEN);
 }
 
-int cli_toolchains_on_choose(const CliToolchainsIdFolderCfg *args)
+static int cli_toolchains_on_choose_run(const CliToolchainsIdFolderCfg *args)
 {
     CliJson json;
     char path[CLI_PATH_MAX_LEN];
@@ -123,6 +134,28 @@ int cli_toolchains_on_choose(const CliToolchainsIdFolderCfg *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = ((&json)),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return supplied != NULL;
+}
+
+// One call of cli_toolchains_on_choose as a job of the toolchains: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliToolchainsIdFolderCfg *args;
+    int result;
+} CliToolchainsJobToolchainsOnChoose;
+
+// the job of cli_toolchains_on_choose, run by the thread that holds the claim of the toolchains
+static void cli_toolchains_on_choose_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliToolchainsJobToolchainsOnChoose *const call = (CliToolchainsJobToolchainsOnChoose *)context;
+    call->result = cli_toolchains_on_choose_run(call->args);
+}
+
+int cli_toolchains_on_choose(const CliToolchainsIdFolderCfg *args)
+{
+    CliToolchainsJobToolchainsOnChoose call = {args, 0};
+    toolchains_run(cli_toolchains_on_choose_job, &call);
+    return call.result;
 }
 
 // The toolchains the reader chose, each a record of its id then its folder, in a movable cell the process holds and
@@ -147,11 +180,21 @@ EMBED_INLINE const CarcerMovableEntry *cli_chosen_cell_grown(const ToolchainsCho
     return s_chosen_cell;
 }
 
-void cli_toolchains_chosen_each(const CliToolchainsContextCfg *args)
+// The chosen tools copied out: each a record of its id then its folder, in a cell of the temporary tier, and how many
+typedef struct
 {
+    char *records;
+    unsigned int count;
+} ChosenRecords;
+
+// the reader's chosen tools read, written as records into the process's cell, and copied out, as a job of the
+// toolchains ring
+static void chosen_records_job(void *context)
+{
+    // Explicit cast reads the context as the copy
+    ChosenRecords *const chosen_records = (ChosenRecords *)context;
     CliJson json;
     char path[CLI_PATH_MAX_LEN];
-    unsigned int count = 0u;
     const unsigned int chosen = EMBED_CALL(cli_chosen_read, ToolchainsChosenCtx, .json = &json, .path = path);
     // a read the cells refused has no tree, and tells nothing
     if (chosen == CLI_JSON_NONE)
@@ -163,7 +206,8 @@ void cli_toolchains_chosen_each(const CliToolchainsContextCfg *args)
         return;
     }
     EMBED_CALL(cli_json_tree_object_name.json_sort, CliJsonTreeObjectNameCfg, .json = &json, .object = chosen);
-    // the items counted first, the process's cell grown to a record for each, then each written as its id and folder
+    // the items chosen_records->counted first, the process's cell grown to a record for each, then each written as its
+    // id and folder
     unsigned int items = 0u;
     for (unsigned int item = json.node[chosen].first; item != CLI_JSON_NONE; item = json.node[item].next)
     {
@@ -183,33 +227,47 @@ void cli_toolchains_chosen_each(const CliToolchainsContextCfg *args)
                 &(CatenaFinitaCfg){.dst = id, .src = json.text + json.node[item].key, .cap = CLI_NAME_MAX_LEN});
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = cell,
-                .offset = (embed_word)count * CLI_CHOSEN_RECORD,
+                .offset = (embed_word)chosen_records->count * CLI_CHOSEN_RECORD,
                 .src = id,
                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_NAME_MAX_LEN}) + 1ULL});
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = cell,
-                .offset = ((embed_word)count * CLI_CHOSEN_RECORD) + CLI_NAME_MAX_LEN,
+                .offset = ((embed_word)chosen_records->count * CLI_CHOSEN_RECORD) + CLI_NAME_MAX_LEN,
                 .src = folder,
                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_PATH_MAX_LEN}) + 1ULL});
-            count += 1u;
+            chosen_records->count += 1u;
         }
     }
     g_platform_guard->persistent_buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = ((&json)),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    for (unsigned int at = 0u; at < count; at += 1u)
+    chosen_records->records =
+        (chosen_records->count > 0u)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)chosen_records->count * CLI_CHOSEN_RECORD,
+                                                    g_cli_toolchains_owner)
+            : NULL;
+    if (chosen_records->records != NULL)
     {
-        char id[CLI_NAME_MAX_LEN];
-        char folder[CLI_PATH_MAX_LEN];
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = cell, .offset = (embed_word)at * CLI_CHOSEN_RECORD, .dst = id, .bytes = CLI_NAME_MAX_LEN});
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell,
-                                .offset = ((embed_word)at * CLI_CHOSEN_RECORD) + CLI_NAME_MAX_LEN,
-                                .dst = folder,
-                                .bytes = CLI_PATH_MAX_LEN});
-        EMBED_CALL(args->each_callback, CliEachIdFolderCfg, .context = args->context, .id = id, .folder = folder);
+                                .offset = 0ULL,
+                                .dst = chosen_records->records,
+                                .bytes = (embed_word)chosen_records->count * CLI_CHOSEN_RECORD});
     }
+}
+
+void cli_toolchains_chosen_each(const CliToolchainsContextCfg *args)
+{
+    // the records copied out in a job, and each passed on after it
+    ChosenRecords chosen_records = {NULL, 0u};
+    toolchains_run(chosen_records_job, &chosen_records);
+    for (unsigned int at = 0u; (chosen_records.records != NULL) && (at < chosen_records.count); at += 1u)
+    {
+        const char *const record = chosen_records.records + ((unsigned long long)at * CLI_CHOSEN_RECORD);
+        EMBED_CALL(args->each_callback, CliEachIdFolderCfg, .context = args->context, .id = record,
+                   .folder = record + CLI_NAME_MAX_LEN);
+    }
+    g_platform_guard->persistent_buf_release(chosen_records.records, g_cli_toolchains_owner);
 }
 
 int cli_toolchains_choose(const CliToolchainsIdCfg *args)
@@ -372,7 +430,7 @@ EMBED_INLINE unsigned long long found_against(const ToolchainsChosenCtx *args)
     return hash;
 }
 
-// the place of the tool cached of `id`, or the cache's count where none is. Under the cache's lock
+// the place of the tool cached of `id`, or the cache's count where none is, in a job of the toolchains ring
 EMBED_INLINE unsigned int found_position(const ToolchainsChosenCtx *args)
 {
     unsigned int place = 0u;
@@ -393,9 +451,9 @@ EMBED_INLINE unsigned int found_position(const ToolchainsChosenCtx *args)
     return place;
 }
 
-// tool `id` cached as found `state`, with `program`, in its place or after the others, in a cell sized to its texts,
-// the cell it replaces given back: 1, or 0 where the id is too long, the state is none of the four, the cache is
-// at its max or the cells cannot meet it. Under the cache's lock
+// tool `id` cached as found `state`, with `program`, in its place or after the others, in a cell sized to its texts.
+// The cell it replaces goes back. 1, or 0 where the id is too long or the state is none of the four. Also 0 where
+// the cache is at its max or the cells cannot meet it. The call runs in a job of the toolchains ring
 EMBED_INLINE int found_append(const ToolchainsChosenCtx *args)
 {
     const unsigned long long id_length = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_NAME_MAX_LEN});
@@ -451,7 +509,7 @@ EMBED_INLINE const char *found_state(const ToolchainsChosenCtx *args)
 }
 
 // the cache read from toolchains_found.json once, and emptied where what the search reads is not what it was as the
-// cache was made. Under the cache's lock
+// cache was made, in a job of the toolchains ring
 static void found_current(const ToolchainsChosenCtx *args)
 {
     unsigned long long against = args->against;
@@ -515,7 +573,8 @@ static void found_current(const ToolchainsChosenCtx *args)
     }
 }
 
-// the cache written to toolchains_found.json where it changed since it was, its folder made. Under the cache's lock
+// the cache written to toolchains_found.json where it changed since it was, its folder made, in a job of the toolchains
+// ring
 static void found_write(void)
 {
     char path[CLI_PATH_MAX_LEN];
@@ -566,7 +625,7 @@ static void found_write(void)
     s_found.changed = !EMBED_CALL(cli_file_internal.file_end, CliFileCtx, .file = &file, .whole = written);
 }
 
-int cli_toolchains_found_cache(const CliToolchainsIdCtx *args)
+static int cli_toolchains_found_cache_run(const CliToolchainsIdCtx *args)
 {
     const char *id = args->id;
     const char (*path)[CLI_PATH_MAX_LEN] = args->path_callback;
@@ -601,7 +660,29 @@ int cli_toolchains_found_cache(const CliToolchainsIdCtx *args)
     return cached;
 }
 
-void cli_toolchains_found_append(const CliToolchainsIdPathCtx *args)
+// One call of cli_toolchains_found_cache as a job of the toolchains: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliToolchainsIdCtx *args;
+    int result;
+} CliToolchainsJobToolchainsFoundCache;
+
+// the job of cli_toolchains_found_cache, run by the thread that holds the claim of the toolchains
+static void cli_toolchains_found_cache_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliToolchainsJobToolchainsFoundCache *const call = (CliToolchainsJobToolchainsFoundCache *)context;
+    call->result = cli_toolchains_found_cache_run(call->args);
+}
+
+int cli_toolchains_found_cache(const CliToolchainsIdCtx *args)
+{
+    CliToolchainsJobToolchainsFoundCache call = {args, 0};
+    toolchains_run(cli_toolchains_found_cache_job, &call);
+    return call.result;
+}
+
+static void cli_toolchains_found_append_run(const CliToolchainsIdPathCtx *args)
 {
     const char *id = args->id;
     const char (*path)[CLI_PATH_MAX_LEN] = args->path_callback;
@@ -622,16 +703,78 @@ void cli_toolchains_found_append(const CliToolchainsIdPathCtx *args)
     }
 }
 
-void cli_toolchains_found_ref(void)
+// One call of cli_toolchains_found_append as a job of the toolchains: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliToolchainsIdPathCtx *args;
+} CliToolchainsJobToolchainsFoundAppend;
+
+// the job of cli_toolchains_found_append, run by the thread that holds the claim of the toolchains
+static void cli_toolchains_found_append_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliToolchainsJobToolchainsFoundAppend *const call = (CliToolchainsJobToolchainsFoundAppend *)context;
+    cli_toolchains_found_append_run(call->args);
+}
+
+void cli_toolchains_found_append(const CliToolchainsIdPathCtx *args)
+{
+    CliToolchainsJobToolchainsFoundAppend call = {args};
+    toolchains_run(cli_toolchains_found_append_job, &call);
+}
+
+static void cli_toolchains_found_ref_run(void)
 {
     s_found.refs += 1u;
 }
 
-void cli_toolchains_found_let(void)
+// One call of cli_toolchains_found_ref as a job of the toolchains: its arguments, and its result as the job ends
+typedef struct
+{
+    int ran;
+} CliToolchainsJobToolchainsFoundRef;
+
+// the job of cli_toolchains_found_ref, run by the thread that holds the claim of the toolchains
+static void cli_toolchains_found_ref_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliToolchainsJobToolchainsFoundRef *const call = (CliToolchainsJobToolchainsFoundRef *)context;
+    call->ran = 1;
+    cli_toolchains_found_ref_run();
+}
+
+void cli_toolchains_found_ref(void)
+{
+    CliToolchainsJobToolchainsFoundRef call = {0};
+    toolchains_run(cli_toolchains_found_ref_job, &call);
+}
+
+static void cli_toolchains_found_let_run(void)
 {
     s_found.refs -= 1u;
     if (s_found.refs == 0u)
     {
         found_write();
     }
+}
+
+// One call of cli_toolchains_found_let as a job of the toolchains: its arguments, and its result as the job ends
+typedef struct
+{
+    int ran;
+} CliToolchainsJobToolchainsFoundLet;
+
+// the job of cli_toolchains_found_let, run by the thread that holds the claim of the toolchains
+static void cli_toolchains_found_let_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliToolchainsJobToolchainsFoundLet *const call = (CliToolchainsJobToolchainsFoundLet *)context;
+    call->ran = 1;
+    cli_toolchains_found_let_run();
+}
+
+void cli_toolchains_found_let(void)
+{
+    CliToolchainsJobToolchainsFoundLet call = {0};
+    toolchains_run(cli_toolchains_found_let_job, &call);
 }

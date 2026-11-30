@@ -13,6 +13,7 @@
 // as the event `plugin-server`, `{plugin, method, params, request}`. Here `request` is the id of a request that waits
 // until the plugin answers it, null for a notification.
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../machine/overseer.h"
 #include "../plugins/plugins.h"
 #include "../toolchains/toolchains.h"
@@ -43,7 +44,26 @@ typedef struct
 // the max plugins whose servers run at once
 #define CLI_SERVERS_PLUGINS 8u
 
+// the places of the plugins' servers, each read and written in a job of the plugins ring. A place in use with no
+// server is one whose start goes on
 static CliPluginServer s_plugin[CLI_SERVERS_PLUGINS];
+
+// The jobs that reach the places, one at a time, on a claim and job ring of their own
+static CliJobRing s_plugins_jobs = CLI_JOB_RING_INIT(s_plugins_jobs);
+
+// `run` with `context` run as one job of the plugins ring
+static void cli_plugins_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_plugins_jobs, run, context);
+}
+
+// A look at the place of a plugin's server: the plugin's id, its place, and the server there
+typedef struct
+{
+    const char *id;
+    unsigned int at;
+    CliLsp *lsp;
+} PluginsLook;
 
 // What a plugin's start reads: its id, its plugin.json read into a tree, and that plugin.json's root there
 typedef struct
@@ -68,7 +88,8 @@ typedef struct
     CliPluginServer *plugin_out;
     const CliPluginsChange *change;
 } ServersPluginsCtx;
-// the place of the running server of plugin `id`, or CLI_SERVERS_PLUGINS where none runs. Under the plugins' lock
+// the place of the server of plugin `id`, one that runs or starts, or CLI_SERVERS_PLUGINS where it has none. The
+// call runs in a job of the plugins ring
 EMBED_INLINE unsigned int plugins_position(const ServersPluginsCtx *args)
 {
     unsigned int at = 0u;
@@ -146,13 +167,14 @@ static void plugins_recv(const CliLspRecvCfg *args)
     g_platform_guard->persistent_buf_release(text, g_cli_servers_owner);
 }
 
-// What one start of a plugin's server holds: the start's own arguments, the place that it takes, and whether its
-// server started
+// What one start of a plugin's server holds: the start's own arguments, the place that it takes, whether its
+// server started, and the server
 typedef struct
 {
     const CliServersRootSinkCfg *start;
     unsigned int at;
     int started;
+    CliLsp *lsp;
 } PluginsStarting;
 
 // the languages of the plugin's `server` read into its place: each name, and its name in the protocol from `ids`
@@ -277,8 +299,9 @@ static void plugins_started(const CliEachPluginCfg *args)
     EMBED_CALL(cli_servers_text_internal.plugin_folder_append, CliServersTextCtx, .written = &optioned,
                .text = (start->options != NULL) ? start->options : "null",
                .length = (start->options != NULL) ? start->length : 4ULL, .folder = folder, .escaped = 1);
+    // the place is the start's own until the job that puts the server there, as no reader reads a place with no
+    // server
     CliPluginServer *const plugin = &s_plugin[starting->at];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = plugin->id, .src = start->id, .cap = CLI_NAME_MAX_LEN});
     plugins_languages_read(json, server, plugin);
     plugin->sink = (start->sink != NULL) ? *start->sink : (CliServersSink){0};
     const char *methods[CLI_LSP_METHODS];
@@ -291,32 +314,68 @@ static void plugins_started(const CliEachPluginCfg *args)
                          .length = optioned.at, .recv = plugins_recv, .context = plugin, .overseen = start->id,
                          .overseen_role = CLI_OVERSEER_SERVER, .methods = methods, .method_count = method_count)
             : NULL;
-    plugin->lsp = lsp;
-    plugin->used = (lsp != NULL);
+    starting->lsp = lsp;
     starting->started = (lsp != NULL);
     g_platform_guard->persistent_buf_release(words, g_cli_servers_owner);
     g_platform_guard->persistent_buf_release(options, g_cli_servers_owner);
 }
 
-int cli_servers_plugin_start(const CliServersRootSinkCfg *args)
+// the place of the plugin's server reserved, as a job of the plugins ring. That is its own place where one runs or
+// starts, else a free place marked in use with the plugin's id and no server. CLI_SERVERS_PLUGINS where every place is in use
+static void plugins_reserved_job(void *context)
 {
-    if (EMBED_CALL(plugins_position, ServersPluginsCtx, .id = args->id) < CLI_SERVERS_PLUGINS)
+    // Explicit cast reads the context as the look at the place
+    PluginsLook *const look = (PluginsLook *)context;
+    look->at = EMBED_CALL(plugins_position, ServersPluginsCtx, .id = look->id);
+    if (look->at < CLI_SERVERS_PLUGINS)
     {
-        return 1;
+        look->lsp = s_plugin[look->at].lsp;
+        return;
     }
     unsigned int at = 0u;
     while ((at < CLI_SERVERS_PLUGINS) && s_plugin[at].used)
     {
         at += 1u;
     }
-    if (at == CLI_SERVERS_PLUGINS)
+    if (at < CLI_SERVERS_PLUGINS)
+    {
+        s_plugin[at].used = 1;
+        s_plugin[at].lsp = NULL;
+        s_plugin[at].languages = 0u;
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_plugin[at].id, .src = look->id, .cap = CLI_NAME_MAX_LEN});
+    }
+    look->at = (at < CLI_SERVERS_PLUGINS) ? at : CLI_SERVERS_PLUGINS;
+    look->lsp = NULL;
+}
+
+// the server that a start made put in its place, or the place made free where none started, as a job of the plugins
+// ring
+static void plugins_placed_job(void *context)
+{
+    // Explicit cast reads the context as the start
+    PluginsStarting *const starting = (PluginsStarting *)context;
+    s_plugin[starting->at].lsp = starting->lsp;
+    s_plugin[starting->at].used = (starting->lsp != NULL);
+}
+
+int cli_servers_plugin_start(const CliServersRootSinkCfg *args)
+{
+    // a place found in use is the plugin's own, whose server runs or starts
+    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, NULL};
+    cli_plugins_run(plugins_reserved_job, &look);
+    if ((look.at < CLI_SERVERS_PLUGINS) && (look.lsp != NULL))
+    {
+        return 1;
+    }
+    if (look.at == CLI_SERVERS_PLUGINS)
     {
         mmgr_line_put(args->err_msg, "the servers of too many plugins run");
         return 0;
     }
-    PluginsStarting starting = {args, at, 0};
+    PluginsStarting starting = {args, look.at, 0, NULL};
     (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = args->id, .each = plugins_started,
                      .context = &starting);
+    cli_plugins_run(plugins_placed_job, &starting);
     return starting.started;
 }
 
@@ -334,15 +393,41 @@ int cli_servers_plugin_answer(const CliServersErrMsgIdCfg *args)
     return done;
 }
 
+// the place of the plugin's server made free where the server runs, and the server taken, as a job of the plugins
+// ring
+static void plugins_taken_job(void *context)
+{
+    // Explicit cast reads the context as the look at the place
+    PluginsLook *const look = (PluginsLook *)context;
+    look->at = EMBED_CALL(plugins_position, ServersPluginsCtx, .id = look->id);
+    look->lsp = (look->at < CLI_SERVERS_PLUGINS) ? s_plugin[look->at].lsp : NULL;
+    if (look->lsp != NULL)
+    {
+        s_plugin[look->at].used = 0;
+        s_plugin[look->at].lsp = NULL;
+    }
+}
+
+// the server of the plugin that runs, referenced, as a job of the plugins ring: NULL where none runs
+static void plugins_referenced_job(void *context)
+{
+    // Explicit cast reads the context as the look at the place
+    PluginsLook *const look = (PluginsLook *)context;
+    look->at = EMBED_CALL(plugins_position, ServersPluginsCtx, .id = look->id);
+    look->lsp = (look->at < CLI_SERVERS_PLUGINS) ? s_plugin[look->at].lsp : NULL;
+    if (look->lsp != NULL)
+    {
+        EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = look->lsp);
+    }
+}
+
 void cli_servers_plugin_stop(const CliServersRootSinkCfg *args)
 {
-    const unsigned int at = EMBED_CALL(plugins_position, ServersPluginsCtx, .id = args->id);
-    CliLsp *const lsp = (at < CLI_SERVERS_PLUGINS) ? s_plugin[at].lsp : NULL;
-    if (at < CLI_SERVERS_PLUGINS)
-    {
-        s_plugin[at].used = 0;
-        s_plugin[at].lsp = NULL;
-    }
+    // the place made free in a job where its server runs, and the server stopped after the job. A place whose start
+    // goes on stays the start's
+    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, NULL};
+    cli_plugins_run(plugins_taken_job, &look);
+    CliLsp *const lsp = look.lsp;
     if (lsp != NULL)
     {
         EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = lsp);
@@ -353,12 +438,9 @@ void cli_servers_plugin_stop(const CliServersRootSinkCfg *args)
 // the server of plugin `id`, referenced, or NULL with why given where none runs
 CliLsp *cli_servers_plugin_get(const CliServersErrMsgServerCtx *args)
 {
-    const unsigned int at = EMBED_CALL(plugins_position, ServersPluginsCtx, .id = args->id);
-    CliLsp *const lsp = (at < CLI_SERVERS_PLUGINS) ? s_plugin[at].lsp : NULL;
-    if (lsp != NULL)
-    {
-        EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = lsp);
-    }
+    PluginsLook look = {args->id, CLI_SERVERS_PLUGINS, NULL};
+    cli_plugins_run(plugins_referenced_job, &look);
+    CliLsp *const lsp = look.lsp;
     if (lsp == NULL)
     {
         mmgr_line_put(args->err_msg, "no server of the plugin ");
@@ -411,28 +493,57 @@ int cli_servers_plugin_notify(const CliServersErrMsgCfg *args)
     return done;
 }
 
+// The servers that a change goes to: the change, and each server referenced with the name of the file's language for
+// it. The name is NULL where the server does not serve it. Each name is a copy in `names`, which a stop of its server does not change. Last,
+// their count
+typedef struct
+{
+    const CliPluginsChange *change;
+    CliLsp *owners[CLI_SERVERS_PLUGINS];
+    const char *named[CLI_SERVERS_PLUGINS];
+    char names[CLI_SERVERS_PLUGINS][CLI_NAME_MAX_LEN];
+    unsigned int count;
+} PluginsGathered;
+
+// each running server that serves the changed file's language or has the file open, referenced, as a job of the
+// plugins ring
+static void plugins_gathered_job(void *context)
+{
+    // Explicit cast reads the context as the servers gathered
+    PluginsGathered *const gathered = (PluginsGathered *)context;
+    for (unsigned int at = 0u; at < CLI_SERVERS_PLUGINS; at += 1u)
+    {
+        const char *const name =
+            (s_plugin[at].used && (s_plugin[at].lsp != NULL) && (gathered->change->language != NULL))
+                ? EMBED_CALL(plugins_by_name, ServersPluginsCtx, .plugin = &s_plugin[at],
+                             .language = gathered->change->language)
+                : NULL;
+        if (s_plugin[at].used && (s_plugin[at].lsp != NULL) &&
+            ((name != NULL) || EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = s_plugin[at].lsp,
+                                          .path = gathered->change->path)))
+        {
+            EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = s_plugin[at].lsp);
+            gathered->owners[gathered->count] = s_plugin[at].lsp;
+            // the name copied out of the place, which a later start can take
+            (void)cellul.copy(&(CatenaFinitaCfg){
+                .dst = gathered->names[gathered->count], .src = (name != NULL) ? name : "", .cap = CLI_NAME_MAX_LEN});
+            gathered->named[gathered->count] = (name != NULL) ? gathered->names[gathered->count] : NULL;
+            gathered->count += 1u;
+        }
+    }
+}
+
 // what the editor did to a file, sent to each plugin server that serves it or has it open. The call returns how many
 // servers got it
 static unsigned int plugins_change_send(const ServersPluginsCtx *args)
 {
-    CliLsp *owners[CLI_SERVERS_PLUGINS];
-    const char *named[CLI_SERVERS_PLUGINS];
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; at < CLI_SERVERS_PLUGINS; at += 1u)
-    {
-        const char *const name = (s_plugin[at].used && (args->change->language != NULL))
-                                     ? EMBED_CALL(plugins_by_name, ServersPluginsCtx, .plugin = &s_plugin[at],
-                                                  .language = args->change->language)
-                                     : NULL;
-        if (s_plugin[at].used && ((name != NULL) || EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg,
-                                                               .lsp = s_plugin[at].lsp, .path = args->change->path)))
-        {
-            EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = s_plugin[at].lsp);
-            owners[count] = s_plugin[at].lsp;
-            named[count] = name;
-            count += 1u;
-        }
-    }
+    // the servers that serve the file or have it open gathered and referenced in a job, and each sent the change
+    // after it
+    PluginsGathered gathered = {args->change, {NULL}, {NULL}, {{0}}, 0u};
+    cli_plugins_run(plugins_gathered_job, &gathered);
+    CliLsp *const *const owners = gathered.owners;
+    const char *const *const named = gathered.named;
+    const unsigned int count = gathered.count;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -479,8 +590,20 @@ void cli_servers_plugins_close(const CliServersPathLspCtx *args)
     (void)EMBED_CALL(plugins_change_send, ServersPluginsCtx, .change = &change);
 }
 
-CliLsp *cli_servers_plugin_owner_get(const CliServersPathIdCtx *args)
+// A look for the next plugin server that has a file open: the look's arguments, and the server found
+typedef struct
 {
+    const CliServersPathIdCtx *args;
+    CliLsp *found;
+} PluginsOwner;
+
+// the next plugin server from `at` that has the file open, referenced, its id written, as a job of the plugins
+// ring
+static void plugins_owner_job(void *context)
+{
+    // Explicit cast reads the context as the look for an owner
+    PluginsOwner *const owner = (PluginsOwner *)context;
+    const CliServersPathIdCtx *const args = owner->args;
     unsigned int *at = args->at_pointer;
     const char *path = args->path;
     CliLsp *found = NULL;
@@ -488,12 +611,20 @@ CliLsp *cli_servers_plugin_owner_get(const CliServersPathIdCtx *args)
     {
         const CliPluginServer *const plugin = &s_plugin[*at];
         *at += 1u;
-        if (plugin->used && EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = plugin->lsp, .path = path))
+        if (plugin->used && (plugin->lsp != NULL) &&
+            EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = plugin->lsp, .path = path))
         {
             EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = plugin->lsp);
             found = plugin->lsp;
             memor.cpy(&(MemoriaCfg){.dst = args->id_out, .src = plugin->id, .bytes = CLI_NAME_MAX_LEN});
         }
     }
-    return found;
+    owner->found = found;
+}
+
+CliLsp *cli_servers_plugin_owner_get(const CliServersPathIdCtx *args)
+{
+    PluginsOwner owner = {args, NULL};
+    cli_plugins_run(plugins_owner_job, &owner);
+    return owner.found;
 }

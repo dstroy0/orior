@@ -6,15 +6,15 @@
 
 unsigned int cli_review_text_append(const CliReviewTextLengthCtx *args)
 {
-    if ((args->length + 1ULL) > (g_cli_review.text_capacity - g_cli_review.used))
+    if ((args->length + 1ULL) > (args->review->text_capacity - args->review->used))
     {
         return 0u;
     }
-    const unsigned int at = g_cli_review.used;
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_review.text + at, .src = args->text, .bytes = args->length});
-    g_cli_review.text[at + args->length] = '\0';
+    const unsigned int at = args->review->used;
+    memor.cpy(&(MemoriaCfg){.dst = args->review->text + at, .src = args->text, .bytes = args->length});
+    args->review->text[at + args->length] = '\0';
     // the texts are below CLI_REVIEW_TEXT bytes, which an unsigned int stores
-    g_cli_review.used += (unsigned int)args->length + 1u;
+    args->review->used += (unsigned int)args->length + 1u;
     return at;
 }
 
@@ -23,13 +23,13 @@ int cli_review_text_add(const CliReviewLineCtx *args)
     unsigned int *at = args->at;
     unsigned long long *size = args->size;
     // a text stored moves the texts' end
-    const unsigned int was = g_cli_review.used;
+    const unsigned int was = args->review->used;
     if (args->written && mmgr_line_ok(&args->line->line))
     {
-        *at = EMBED_CALL(cli_review_text_length_internal.text_append, CliReviewTextLengthCtx, .text = args->line->cell,
-                         .length = platform_text_size(args->line));
+        *at = EMBED_CALL(cli_review_text_length_internal.text_append, CliReviewTextLengthCtx, .review = args->review,
+                         .text = args->line->cell, .length = platform_text_size(args->line));
     }
-    const int added = g_cli_review.used != was;
+    const int added = args->review->used != was;
     *size = added ? platform_text_size(args->line) : 0ULL;
     platform_text_ended(args->line);
     return added;

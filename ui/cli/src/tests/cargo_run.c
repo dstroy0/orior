@@ -333,7 +333,7 @@ static void run_worker(void *context)
     EMBED_CALL(cli_test_runs_text_worker_internal.test_file_let_go, CliTestRunsTextWorkerCtx, .text = seen,
                .size = seen_size);
     CliTestRun *const run = worker->run;
-    run->going -= 1u;
+    (void)EMBED_ATOMIC_ADD_32(&run->going, 0xffffffffu);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &run->wake);
 }
 
@@ -351,15 +351,19 @@ EMBED_INLINE void run_target_words(const CargoRunCtx *args)
     }
 }
 
-// the cargo test of one target started for its given tests, with the words that rust-analyzer gives an editor. A thread
-// of its own reads it: 1, or 0 with why given
-EMBED_INLINE int run_target_start(const CargoRunCtx *args)
+// What one call of run_target_start works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliWords words;
+    char path[CLI_PATH_TEXT];
+} CliRunTargetStartCell;
+
+// run_target_start, working in `cell`
+EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStartCell *cell)
 {
     CliTestRun *run = args->run;
     const char *cargo = args->cargo;
     VerbaLinea *err_msg = args->err_msg;
-    static CliWords s_words;
-    static char s_path[CLI_PATH_TEXT];
     if (run->worker_count == CLI_TEST_WORKERS)
     {
         mmgr_line_put(err_msg, "no more processes are run at once");
@@ -378,25 +382,25 @@ EMBED_INLINE int run_target_start(const CargoRunCtx *args)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = run->root, .relative = first->manifest, .joined = manifest);
     EMBED_CALL(cli_cargo_report.cargo_workspace_get, CliCargoReportCfg, .root = run->root, .package = package,
                .workspace = worker->workspace);
-    s_words.count = 0u;
-    s_words.used = 0u;
-    s_words.full = 0;
+    cell->words.count = 0u;
+    cell->words.used = 0u;
+    cell->words.full = 0;
     const char *const head[3] = {cargo, "test", "--package"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = head[at]);
     }
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                .word_text = first->package);
-    EMBED_CALL(run_target_words, CargoRunCtx, .words = &s_words, .target = &first->target);
+    EMBED_CALL(run_target_words, CargoRunCtx, .words = &cell->words, .target = &first->target);
     const char *const middle[5] = {"--no-fail-fast", "--color", "never", "--manifest-path", manifest};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = middle[at]);
     }
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                .word_text = "--");
     worker->named = run->named_count;
     unsigned long long names = 0ULL;
@@ -422,25 +426,26 @@ EMBED_INLINE int run_target_start(const CargoRunCtx *args)
     {
         for (unsigned int at = worker->named; at < run->named_count; at += 1u)
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                        .word_text = run->named[at].full);
         }
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = "--exact");
     }
     const char *const tail[3] = {"--show-output", "--color", "never"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = tail[at]);
     }
     if (args->group->named)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = "--include-ignored");
     }
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_path, .size = sizeof(s_path));
-    const PlatformSetting settings[2] = {{"PATH", s_path}, {"CARGO_TERM_COLOR", "never"}};
+    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
+               .size = sizeof(cell->path));
+    const PlatformSetting settings[2] = {{"PATH", cell->path}, {"CARGO_TERM_COLOR", "never"}};
     worker->run = run;
     worker->index = run->worker_count;
     worker->cargo = 1;
@@ -460,7 +465,7 @@ EMBED_INLINE int run_target_start(const CargoRunCtx *args)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = run->scratch, .relative = name, .joined = worker->seen);
     const int started =
         EMBED_CALL(cli_words_err_msg_internal.spawn_as, CliWordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
-                   .spawned = &worker->spawned, .words = s_words.word_text, .folder = package, .settings = settings,
+                   .spawned = &worker->spawned, .words = cell->words.word_text, .folder = package, .settings = settings,
                    .count = 2u, .detached = 1, .err_msg = err_msg);
     run->worker_count += started ? 1u : 0u;
     if (!started)
@@ -468,13 +473,29 @@ EMBED_INLINE int run_target_start(const CargoRunCtx *args)
         return 0;
     }
     EMBED_CALL(cli_test_runs_worker_line_internal.test_errors_start, CliTestRunsWorkerLineCtx, .worker = worker);
-    run->going += 1u;
+    (void)EMBED_ATOMIC_ADD_32(&run->going, 1u);
     worker->thread = (CliThread){run_worker, worker, PLATFORM_PRIORITY_GUEST};
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &worker->thread))
     {
         run_worker(worker);
     }
     return 1;
+}
+
+// the cargo test of one target started for its given tests, with the words that rust-analyzer gives an editor. A thread
+// of its own reads it: 1, or 0 with why given
+EMBED_INLINE int run_target_start(const CargoRunCtx *args)
+{
+    CliRunTargetStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_cargo_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = run_target_start_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_cargo_owner);
+    return done;
 }
 
 int cli_cargo_workers_start(const CliTestRunsRunInputCtx *args)

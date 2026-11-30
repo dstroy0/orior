@@ -202,7 +202,7 @@ EMBED_INLINE unsigned int cli_rank_in(const SymbolsFindCtx *args)
     return args->count + ((args->count < args->capacity) ? 1u : 0u);
 }
 
-int cli_tree_names_each(const CliSymbolsPathEachCfg *args)
+static int cli_tree_names_each_run(const CliSymbolsPathEachCfg *args)
 {
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
     if (file >= CLI_BRANCHES_MAX)
@@ -230,18 +230,43 @@ int cli_tree_names_each(const CliSymbolsPathEachCfg *args)
     return 1;
 }
 
-int cli_tree_declarations_each(const CliSymbolsQueryMaxCfg *args)
+// One call of cli_tree_names_each as a job of the tree: its arguments, and its result as the job ends
+typedef struct
 {
-    // The ranked list is a movable cell of this call's own. Callers on the view thread and on the workers search at
-    // once, and a list that the calls share mixes their results
-    const unsigned int capacity = (args->max < CLI_SYMBOLS_FOUND) ? args->max : CLI_SYMBOLS_FOUND;
-    const CarcerMovableEntry *const ranked =
-        g_platform_guard->movable_buf_alloc(((capacity != 0u) ? capacity : 1u) * sizeof(CliScored), g_cli_code_owner);
-    if (ranked == NULL)
-    {
-        return 0;
-    }
-    unsigned int count = 0u;
+    const CliSymbolsPathEachCfg *args;
+    int result;
+} CliTreeJobTreeNamesEach;
+
+// the job of cli_tree_names_each, run by the thread that holds the claim of the tree
+static void cli_tree_names_each_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobTreeNamesEach *const call = (CliTreeJobTreeNamesEach *)context;
+    call->result = cli_tree_names_each_run(call->args);
+}
+
+int cli_tree_names_each(const CliSymbolsPathEachCfg *args)
+{
+    CliTreeJobTreeNamesEach call = {args, 0};
+    cli_tree_run(cli_tree_names_each_job, &call);
+    return call.result;
+}
+
+// One ranked search of the tree: the query, the ranked list and its capacity, and how many it ranked
+typedef struct
+{
+    const CliSymbolsQueryMaxCfg *args;
+    const CarcerMovableEntry *ranked;
+    unsigned int capacity;
+    unsigned int count;
+} CliTreeRanking;
+
+// Each declaration of the tree that the query names put in the ranked list, run as a job of the tree. The job reads
+// each branch into a copy cell of its own, sized to the largest branch as the job runs
+static void cli_tree_ranked_job(void *context)
+{
+    // Explicit cast reads the context as the ranked search
+    CliTreeRanking *const ranking = (CliTreeRanking *)context;
     char *const scratch = cli_branch_copy_alloc();
     for (unsigned int file = 0u; (scratch != NULL) && (file < g_cli_branch_count); file += 1u)
     {
@@ -258,57 +283,104 @@ int cli_tree_declarations_each(const CliSymbolsQueryMaxCfg *args)
                 &EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_declarations, CliSymbolsTreeBranchScratchCfg,
                             .scratch_read = scratch)[each];
             CliScored scored = {0LL, file, each};
-            if (!EMBED_CALL(cli_symbols_query.score, CliSymbolsQueryCfg, .query = args->query,
+            if (!EMBED_CALL(cli_symbols_query.score, CliSymbolsQueryCfg, .query = ranking->args->query,
                             .name = scratch + symbol->name, .name_length = symbol->length, .points = &scored.points))
             {
                 continue;
             }
-            count = EMBED_CALL(cli_rank_in, SymbolsFindCtx, .one_scored_pointer = &scored, .found = ranked,
-                               .count = count, .capacity = capacity);
+            ranking->count =
+                EMBED_CALL(cli_rank_in, SymbolsFindCtx, .one_scored_pointer = &scored, .found = ranking->ranked,
+                           .count = ranking->count, .capacity = ranking->capacity);
         }
     }
-    // each found's name, type, path and line of text, written into this call's own arrays and passed to the caller.
-    // A line of text is no longer than its max
-    const int reading = g_cli_tree_walking;
-    for (unsigned int at = 0u; (scratch != NULL) && (at < count); at += 1u)
+    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+}
+
+// One found declaration as the tree holds it: its place in the ranked list. Then its name, type, path from the
+// tree's top, whole path and line, each read out of the tree. `read` is 0 where the cells cannot meet the copy
+typedef struct
+{
+    CliScored entry;
+    int read;
+    char name[CLI_PATH_MAX_LEN];
+    unsigned long long name_length;
+    char type[CLI_PATH_MAX_LEN];
+    char tree_path[CLI_PATH_MAX_LEN];
+    char full[CLI_PATH_MAX_LEN];
+    unsigned int line;
+} CliTreeFound;
+
+// The found declaration `entry` read out of the tree, run as a job of the tree. The job reads its branch into a copy
+// cell of its own
+static void cli_tree_found_job(void *context)
+{
+    // Explicit cast reads the context as the found declaration
+    CliTreeFound *const found = (CliTreeFound *)context;
+    char *const scratch = cli_branch_copy_alloc();
+    found->read = scratch != NULL;
+    if (scratch == NULL)
     {
-        CliScored entry;
+        return;
+    }
+    CliTreeBranch read;
+    EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = found->entry.file, .branch_out = &read);
+    const CliTreeBranch *const branch = &read;
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = branch->cell, .dst = scratch, .bytes = branch->bytes});
+    const CliDeclaration *const symbol =
+        &EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_declarations, CliSymbolsTreeBranchScratchCfg,
+                    .branch = branch, .scratch_read = scratch)[found->entry.symbol];
+    const char *const path = EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_path,
+                                        CliSymbolsTreeBranchScratchCfg, .branch = branch, .scratch_read = scratch);
+    VerbaLinea named = mmgr_line_over(found->name, sizeof(found->name));
+    EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &named,
+               .text_bytes = (const unsigned char *)(scratch + symbol->name), .length = symbol->length);
+    found->name_length = mmgr_line_finish(&named);
+    VerbaLinea typed = mmgr_line_over(found->type, sizeof(found->type));
+    mmgr_line_put(&typed, scratch + symbol->type);
+    (void)mmgr_line_finish(&typed);
+    VerbaLinea pathed = mmgr_line_over(found->tree_path, sizeof(found->tree_path));
+    mmgr_line_put(&pathed, path);
+    (void)mmgr_line_finish(&pathed);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_tree_root, .relative = path, .joined = found->full);
+    found->line = symbol->line;
+    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+}
+
+int cli_tree_declarations_each(const CliSymbolsQueryMaxCfg *args)
+{
+    // The ranked list is a movable cell of this call's own. Callers on the view thread and on the workers search at
+    // once, and a list that the calls share mixes their results
+    const unsigned int capacity = (args->max < CLI_SYMBOLS_FOUND) ? args->max : CLI_SYMBOLS_FOUND;
+    const CarcerMovableEntry *const ranked =
+        g_platform_guard->movable_buf_alloc(((capacity != 0u) ? capacity : 1u) * sizeof(CliScored), g_cli_code_owner);
+    if (ranked == NULL)
+    {
+        return 0;
+    }
+    CliTreeRanking ranking = {args, ranked, capacity, 0u};
+    cli_tree_run(cli_tree_ranked_job, &ranking);
+    // each found's name, type, path and line of text, written into this call's own record and passed to the caller.
+    // A line of text is no longer than its max
+    const int reading = (int)EMBED_ATOMIC_LOAD(&g_cli_tree_walking);
+    for (unsigned int at = 0u; at < ranking.count; at += 1u)
+    {
+        CliTreeFound found = {.read = 0};
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = ranked, .offset = at * sizeof(CliScored), .dst = &entry, .bytes = sizeof(entry)});
-        CliTreeBranch read;
-        EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = entry.file, .branch_out = &read);
-        const CliTreeBranch *const branch = &read;
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = branch->cell, .dst = scratch, .bytes = branch->bytes});
-        const CliDeclaration *const symbol =
-            &EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_declarations, CliSymbolsTreeBranchScratchCfg,
-                        .branch = branch, .scratch_read = scratch)[entry.symbol];
-        const char *const path = EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_path,
-                                            CliSymbolsTreeBranchScratchCfg, .branch = branch, .scratch_read = scratch);
-        char name[CLI_PATH_MAX_LEN];
-        VerbaLinea named = mmgr_line_over(name, sizeof(name));
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &named,
-                   .text_bytes = (const unsigned char *)(scratch + symbol->name), .length = symbol->length);
-        const unsigned long long name_length = mmgr_line_finish(&named);
-        char type[CLI_PATH_MAX_LEN];
-        VerbaLinea typed = mmgr_line_over(type, sizeof(type));
-        mmgr_line_put(&typed, scratch + symbol->type);
-        (void)mmgr_line_finish(&typed);
-        char tree_path[CLI_PATH_MAX_LEN];
-        VerbaLinea pathed = mmgr_line_over(tree_path, sizeof(tree_path));
-        mmgr_line_put(&pathed, path);
-        (void)mmgr_line_finish(&pathed);
-        char full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_tree_root, .relative = path, .joined = full);
+            .cell = ranked, .offset = at * sizeof(CliScored), .dst = &found.entry, .bytes = sizeof(found.entry)});
+        cli_tree_run(cli_tree_found_job, &found);
+        if (!found.read)
+        {
+            continue;
+        }
         char line_text[4ULL * CLI_SYMBOL_LINE_MAX];
         VerbaLinea lined = mmgr_line_over(line_text, sizeof(line_text));
-        EMBED_CALL(find_line_write, SymbolsFindCtx, .path = full, .line = symbol->line, .out = &lined);
+        EMBED_CALL(find_line_write, SymbolsFindCtx, .path = found.full, .line = found.line, .out = &lined);
         const unsigned long long text_length = mmgr_line_finish(&lined);
-        EMBED_CALL(args->each, CliEachFoundCfg, .context = args->context, .name = name, .name_length = name_length,
-                   .type = type, .path = tree_path, .text = line_text, .text_length = text_length,
-                   .line = symbol->line);
+        EMBED_CALL(args->each, CliEachFoundCfg, .context = args->context, .name = found.name,
+                   .name_length = found.name_length, .type = found.type, .path = found.tree_path, .text = line_text,
+                   .text_length = text_length, .line = found.line);
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
     (void)g_platform_guard->movable_buf_release(ranked, g_cli_code_owner);
     return reading;
 }

@@ -59,12 +59,19 @@ EMBED_INLINE void search_hit_write(const CommandLineSearchCtx *args)
     g_platform_guard->persistent_buf_release(line.out, g_cli_command_line_owner);
 }
 
-int cli_console_search(const CliCommandLineWordsCountCtx *args)
+// What one call of cli_console_search works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliPatterns none;
+} CliConsoleSearchCell;
+
+// cli_console_search, working in `cell`
+static int cli_console_search_with(const CliCommandLineWordsCountCtx *args, CliConsoleSearchCell *cell)
 {
     const char *named = args->named;
     CliSearching how = {0, 0, 0, 0};
-    static char s_query[1u << 12u];
-    VerbaLinea query = {s_query, sizeof(s_query), 0ULL};
+    char query_text[1u << 12u];
+    VerbaLinea query = {query_text, sizeof(query_text), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const int is_case =
@@ -91,17 +98,16 @@ int cli_console_search(const CliCommandLineWordsCountCtx *args)
                    .text = "search needs text: imp edit search <text>");
         return CLI_WRONG;
     }
-    static char s_root[CLI_PATH_MAX_LEN];
+    char root_text[CLI_PATH_MAX_LEN];
     char why[1u << 14u];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = named, .root = s_root,
+    if (!EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = named, .root = root_text,
                     .err_msg = &err_msg))
     {
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = why,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return CLI_NO_CODE;
     }
-    static CliPatterns s_none;
     PlatformText found;
     platform_text_begun(&found, CLI_SEARCH_HITS_CAPACITY, platform_place_g_cli_command_line_owner,
                         PLATFORM_TIER_TEMPORARY);
@@ -111,8 +117,8 @@ int cli_console_search(const CliCommandLineWordsCountCtx *args)
                    .text = "the hits of a search could not be given a cell");
         return CLI_WRONG;
     }
-    if (!EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = s_root, .query = s_query,
-                    .how = how, .set = &s_none, .out = &found.line, .err_msg = &err_msg))
+    if (!EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = root_text, .query = query_text,
+                    .how = how, .set = &cell->none, .out = &found.line, .err_msg = &err_msg))
     {
         platform_text_ended(&found);
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = why,
@@ -140,4 +146,18 @@ int cli_console_search(const CliCommandLineWordsCountCtx *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&hits),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return any ? 0 : 1;
+}
+
+int cli_console_search(const CliCommandLineWordsCountCtx *args)
+{
+    CliConsoleSearchCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_console_search_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    return done;
 }

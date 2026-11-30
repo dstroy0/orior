@@ -125,16 +125,23 @@ int cli_kernel_has_ipykernel(const CliJupyterCtx *args)
     return found.has_kernel;
 }
 
-unsigned int cli_kernel_pythons(const CliJupyterPythonsCtx *args)
+// What one call of cli_kernel_pythons works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliTreeEnvironment environment;
+} CliKernelPythonsCell;
+
+// cli_kernel_pythons, working in `cell`
+static unsigned int cli_kernel_pythons_with(const CliJupyterPythonsCtx *args, CliKernelPythonsCell *cell)
 {
     int *has_environment = args->has_environment;
-    static CliTreeEnvironment s_environment;
     unsigned int count = 0u;
     *has_environment =
-        EMBED_CALL(cli_toolchains_table.environment, CliToolchainsCfg, .environment_out = &s_environment);
-    if (*has_environment && s_environment.has_python)
+        EMBED_CALL(cli_toolchains_table.environment, CliToolchainsCfg, .environment_out = &cell->environment);
+    if (*has_environment && cell->environment.has_python)
     {
-        memor.cpy(&(MemoriaCfg){.dst = args->pythons[count], .src = s_environment.python, .bytes = CLI_PATH_MAX_LEN});
+        memor.cpy(
+            &(MemoriaCfg){.dst = args->pythons[count], .src = cell->environment.python, .bytes = CLI_PATH_MAX_LEN});
         count += 1u;
     }
     char python[CLI_PATH_MAX_LEN];
@@ -151,23 +158,44 @@ unsigned int cli_kernel_pythons(const CliJupyterPythonsCtx *args)
     return count;
 }
 
-unsigned int cli_kernel_data_folders(const CliJupyterPythonsPythonCountCtx *args)
+unsigned int cli_kernel_pythons(const CliJupyterPythonsCtx *args)
+{
+    CliKernelPythonsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_notebook_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const unsigned int done = cli_kernel_pythons_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_notebook_owner);
+    return done;
+}
+
+// What one call of cli_kernel_data_folders works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char paths[CLI_PATH_TEXT];
+} CliKernelDataFoldersCell;
+
+// cli_kernel_data_folders, working in `cell`
+static unsigned int cli_kernel_data_folders_with(const CliJupyterPythonsPythonCountCtx *args,
+                                                 CliKernelDataFoldersCell *cell)
 {
     char (*folders)[CLI_PATH_MAX_LEN] = args->folders;
     unsigned int count = 0u;
-    static char s_paths[CLI_PATH_TEXT];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "JUPYTER_PATH",
-                   .value_out = s_paths, .capacity = sizeof(s_paths)))
+                   .value_out = cell->paths, .capacity = sizeof(cell->paths)))
     {
         const char between[2] = {g_cli_system_facts.list_separator, '\0'};
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_paths, .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = cell->paths, .cap = CLI_POOL_BYTES});
         for (unsigned long long from = 0ULL; from <= size;)
         {
             // each entry of the path list, to the next separator or to the list's end
             const unsigned long long at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
-                                                     .text = s_paths, .at = from, .size = size, .set = between);
+                                                     .text = cell->paths, .at = from, .size = size, .set = between);
             count = EMBED_CALL(jupyter_entry_append, JupyterFoldersCtx, .folders = folders, .count = count,
-                               .name = s_paths + from, .end = s_paths + at);
+                               .name = cell->paths + from, .end = cell->paths + at);
             from = at + 1ULL;
         }
     }
@@ -185,4 +213,18 @@ unsigned int cli_kernel_data_folders(const CliJupyterPythonsPythonCountCtx *args
         }
     }
     return EMBED_CALL(cli_jupyter_system.shared_folders, CliJupyterSystemCtx, .folders = folders, .count = count);
+}
+
+unsigned int cli_kernel_data_folders(const CliJupyterPythonsPythonCountCtx *args)
+{
+    CliKernelDataFoldersCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_notebook_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const unsigned int done = cli_kernel_data_folders_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_notebook_owner);
+    return done;
 }

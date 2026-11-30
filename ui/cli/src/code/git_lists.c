@@ -15,6 +15,7 @@ typedef struct
     unsigned long long size;
     CliCommits *found;
     void (*each)(const CliIdWhenCreatedCfg *args);
+    void *context;
     const char *folder;
     const char *what;
     const char *displayed;
@@ -61,7 +62,8 @@ EMBED_INLINE void cli_commits_get(const GitListsCtx *args)
 }
 
 // What makes a commit the same as another under another id: its author, the time that the author made it, and its
-// message. One for each commit found elsewhere, and whether one of the branch's own is the same, guarded by the lock
+// message. One for each commit found elsewhere, and whether one of the branch's own is the same. The record is a
+// local of the call that finds them
 typedef struct
 {
     CliGitText made;
@@ -70,8 +72,6 @@ typedef struct
     int ours[CLI_GIT_COMMITS];
     CliCommits found;
 } CliElsewhere;
-
-static CliElsewhere s_elsewhere;
 
 // the records `id\x1fwhen\x1fauthor\x1fat\x1fmessage\x1e` of what git wrote, passed to `each` with the commit's id and
 // its time. Also its author, the time that the author made it, and its message, joined by `\x1f`, with the message's
@@ -109,8 +109,9 @@ EMBED_INLINE void cli_records(const GitListsCtx *args)
             message_end =
                 message + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = message,
                                      .at = (unsigned long long)(message_end - message), .set = CLI_TEXT_WHITE);
-            EMBED_CALL(args->each, CliIdWhenCreatedCfg, .id = fields[0], .id_length = lengths[0], .when = when,
-                       .made = fields[2], .created_length = (unsigned long long)(message_end - fields[2]));
+            EMBED_CALL(args->each, CliIdWhenCreatedCfg, .context = args->context, .id = fields[0],
+                       .id_length = lengths[0], .when = when, .made = fields[2],
+                       .created_length = (unsigned long long)(message_end - fields[2]));
         }
         record = next;
     }
@@ -121,7 +122,9 @@ static void cli_elsewhere_each(const CliIdWhenCreatedCfg *args)
 {
     const char *id = args->id;
     long long when = args->when;
-    CliCommits *const found = &s_elsewhere.found;
+    // Explicit cast reads the context as the record of the call
+    CliElsewhere *const elsewhere = (CliElsewhere *)args->context;
+    CliCommits *const found = &elsewhere->found;
     if (found->count >= CLI_GIT_COMMITS)
     {
         return;
@@ -145,25 +148,27 @@ static void cli_elsewhere_each(const CliIdWhenCreatedCfg *args)
     one->when = when;
     one->subject = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &found->text, .from = message,
                               .length = (unsigned long long)(line_end - message));
-    s_elsewhere.at[found->count] = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &s_elsewhere.made,
-                                              .from = args->made, .length = args->created_length);
-    s_elsewhere.length[found->count] = args->created_length;
-    s_elsewhere.ours[found->count] = 0;
+    elsewhere->at[found->count] = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &elsewhere->made,
+                                             .from = args->made, .length = args->created_length);
+    elsewhere->length[found->count] = args->created_length;
+    elsewhere->ours[found->count] = 0;
     found->count += 1u;
 }
 
 // a commit of the branch's own marks each found elsewhere that is the same
 static void cli_ours_each(const CliIdWhenCreatedCfg *args)
 {
-    for (unsigned int at = 0u; at < s_elsewhere.found.count; at += 1u)
+    // Explicit cast reads the context as the record of the call
+    CliElsewhere *const elsewhere = (CliElsewhere *)args->context;
+    for (unsigned int at = 0u; at < elsewhere->found.count; at += 1u)
     {
-        if ((s_elsewhere.length[at] == args->created_length) &&
+        if ((elsewhere->length[at] == args->created_length) &&
             (memor.cmp(&(MemoriaCfg){.src = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
-                                                       .text_read = &s_elsewhere.made, .at = s_elsewhere.at[at]),
+                                                       .text_read = &elsewhere->made, .at = elsewhere->at[at]),
                                      .other = args->made,
                                      .bytes = args->created_length}) == 0))
         {
-            s_elsewhere.ours[at] = 1;
+            elsewhere->ours[at] = 1;
         }
     }
 }
@@ -171,23 +176,26 @@ static void cli_ours_each(const CliIdWhenCreatedCfg *args)
 void cli_git_elsewhere(const CliGitRootFileErrMsgCfg *args)
 {
     static const char *const s_format = "--format=%H%x1f%ct%x1f%ae%x1f%at%x1f%B%x1e";
+    CliElsewhere record;
+    CliElsewhere *const elsewhere = &record;
     args->found->count = 0u;
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &args->found->text);
-    s_elsewhere.found.count = 0u;
-    EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &s_elsewhere.found.text);
-    EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &s_elsewhere.made);
+    elsewhere->found.count = 0u;
+    EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &elsewhere->found.text);
+    EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &elsewhere->made);
     const char *const theirs[8] = {"log",  "--branches",  "--remotes",   "--not",
                                    "HEAD", "--no-merges", CLI_GIT_LIMIT, s_format};
     CliGitResult *const result = cli_git_alloc();
     if (EMBED_CALL(cli_git_result_internal.query, CliGitResultCtx, .root = args->root, .request = theirs, .count = 8u,
                    .result = result))
     {
-        EMBED_CALL(cli_records, GitListsCtx, .out = result->out, .size = result->out_size, .each = cli_elsewhere_each);
+        EMBED_CALL(cli_records, GitListsCtx, .out = result->out, .size = result->out_size, .each = cli_elsewhere_each,
+                   .context = elsewhere);
     }
     long long oldest = 0LL;
-    for (unsigned int at = 0u; at < s_elsewhere.found.count; at += 1u)
+    for (unsigned int at = 0u; at < elsewhere->found.count; at += 1u)
     {
-        oldest = ((at == 0u) || (s_elsewhere.found.item[at].when < oldest)) ? s_elsewhere.found.item[at].when : oldest;
+        oldest = ((at == 0u) || (elsewhere->found.item[at].when < oldest)) ? elsewhere->found.item[at].when : oldest;
     }
     char since[64];
     VerbaLinea line = {since, sizeof(since), 0ULL};
@@ -201,25 +209,26 @@ void cli_git_elsewhere(const CliGitRootFileErrMsgCfg *args)
     mmgr_line_finish(&line);
     const char *const ours[5] = {"log", "HEAD", "--no-merges", since, s_format};
     // where the call cannot read the branch's own commits, it reports no commit elsewhere. Else it would report each
-    const int read = (s_elsewhere.found.count != 0u) &&
-                     EMBED_CALL(cli_git_result_internal.query, CliGitResultCtx, .root = args->root, .request = ours,
-                                .count = 5u, .result = result);
+    const int read =
+        (elsewhere->found.count != 0u) && EMBED_CALL(cli_git_result_internal.query, CliGitResultCtx, .root = args->root,
+                                                     .request = ours, .count = 5u, .result = result);
     if (read)
     {
-        EMBED_CALL(cli_records, GitListsCtx, .out = result->out, .size = result->out_size, .each = cli_ours_each);
+        EMBED_CALL(cli_records, GitListsCtx, .out = result->out, .size = result->out_size, .each = cli_ours_each,
+                   .context = elsewhere);
     }
     EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
-    for (unsigned int at = 0u; read && (at < s_elsewhere.found.count); at += 1u)
+    for (unsigned int at = 0u; read && (at < elsewhere->found.count); at += 1u)
     {
-        const CliCommit *const one = &s_elsewhere.found.item[at];
-        if (s_elsewhere.ours[at])
+        const CliCommit *const one = &elsewhere->found.item[at];
+        if (elsewhere->ours[at])
         {
             continue;
         }
         const char *const id = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
-                                          .text_read = &s_elsewhere.found.text, .at = one->id);
+                                          .text_read = &elsewhere->found.text, .at = one->id);
         const char *const subject = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
-                                               .text_read = &s_elsewhere.found.text, .at = one->subject);
+                                               .text_read = &elsewhere->found.text, .at = one->subject);
         CliCommit *const commit = &args->found->item[args->found->count];
         args->found->count += 1u;
         commit->id = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = id,
@@ -229,8 +238,8 @@ void cli_git_elsewhere(const CliGitRootFileErrMsgCfg *args)
             EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = subject,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = subject, .cap = CLI_POOL_BYTES}));
     }
-    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_elsewhere.found.text);
-    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_elsewhere.made);
+    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &elsewhere->found.text);
+    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &elsewhere->made);
 }
 
 int cli_git_commits(const CliGitRootFileErrMsgCfg *args)

@@ -17,15 +17,6 @@
 #include "../text/text.h"
 #include "schema_internal.h"
 
-// A piece of the stack of bases that a check reads from, with its bytes after it. It holds the piece before it, its
-// capacity, and how many of its bytes are in use
-typedef struct SchemaBasesPiece
-{
-    struct SchemaBasesPiece *before;
-    unsigned int capacity;
-    unsigned int used;
-} SchemaBasesPiece;
-
 // A mark on the stack: the newest piece and its bytes used, the stack cut back to it as a level of the check ends
 typedef struct
 {
@@ -33,8 +24,8 @@ typedef struct
     unsigned int used;
 } SchemaBasesMark;
 
-// the newest piece of the stack, NULL where a check holds none, and the bytes a piece holds at least
-static SchemaBasesPiece *s_bases;
+// the bytes a piece of the stack holds at least. The newest piece is `bases` of the work, NULL where a check holds
+// none
 #define CLI_SCHEMA_BASES_PIECE 4096u
 
 typedef struct
@@ -57,13 +48,14 @@ typedef struct
     unsigned int finding;
     unsigned int size;
     SchemaBasesMark mark;
+    struct CliSchemaWork *work;
 } SchemaCheckCtx;
 
 // `size` bytes taken on the stack, a new piece taken where the newest lacks them: where they start, NULL where the
 // cells refuse the piece
 EMBED_INLINE char *bases_alloc(const SchemaCheckCtx *args)
 {
-    if ((s_bases == NULL) || (s_bases->capacity - s_bases->used < args->size))
+    if ((args->work->bases == NULL) || (args->work->bases->capacity - args->work->bases->used < args->size))
     {
         const unsigned int capacity = (args->size > CLI_SCHEMA_BASES_PIECE) ? args->size : CLI_SCHEMA_BASES_PIECE;
         SchemaBasesPiece *const piece = g_platform_guard->temporary_buf_alloc(
@@ -72,38 +64,38 @@ EMBED_INLINE char *bases_alloc(const SchemaCheckCtx *args)
         {
             return NULL;
         }
-        *piece = (SchemaBasesPiece){s_bases, capacity, 0u};
-        s_bases = piece;
+        *piece = (SchemaBasesPiece){args->work->bases, capacity, 0u};
+        args->work->bases = piece;
     }
-    char *const at = (char *)(void *)(s_bases + 1) + s_bases->used;
-    s_bases->used += args->size;
+    char *const at = (char *)(void *)(args->work->bases + 1) + args->work->bases->used;
+    args->work->bases->used += args->size;
     return at;
 }
 
 // the stack as it stands, to cut it back to
-EMBED_INLINE SchemaBasesMark bases_mark(void)
+EMBED_INLINE SchemaBasesMark bases_mark(const CliSchemaWork *work)
 {
-    return (SchemaBasesMark){s_bases, (s_bases != NULL) ? s_bases->used : 0u};
+    return (SchemaBasesMark){work->bases, (work->bases != NULL) ? work->bases->used : 0u};
 }
 
 // the stack cut back to `mark`, the pieces taken past it given back
 EMBED_INLINE void bases_release(const SchemaCheckCtx *args)
 {
-    while (s_bases != args->mark.piece)
+    while (args->work->bases != args->mark.piece)
     {
-        SchemaBasesPiece *const before = s_bases->before;
-        g_platform_guard->persistent_buf_release(s_bases, g_cli_schema_owner);
-        s_bases = before;
+        SchemaBasesPiece *const before = args->work->bases->before;
+        g_platform_guard->persistent_buf_release(args->work->bases, g_cli_schema_owner);
+        args->work->bases = before;
     }
-    if (s_bases != NULL)
+    if (args->work->bases != NULL)
     {
-        s_bases->used = args->mark.used;
+        args->work->bases->used = args->mark.used;
     }
 }
 
-void cli_schema_bases_free(void)
+void cli_schema_bases_free(CliSchemaWork *work)
 {
-    EMBED_CALL(bases_release, SchemaCheckCtx, .mark = (SchemaBasesMark){NULL, 0u});
+    EMBED_CALL(bases_release, SchemaCheckCtx, .work = work, .mark = (SchemaBasesMark){NULL, 0u});
 }
 
 // the span a finding about a value is on: its key's where it has one, its own where it has none
@@ -121,14 +113,13 @@ EMBED_INLINE void check_notes_drop(const SchemaCheckCtx *args)
     unsigned int count = args->count;
     unsigned int fixes = args->fixes;
     unsigned int remaining = count;
-    static unsigned int s_moved[CLI_BUILD_FINDINGS];
     for (unsigned int at = count; at < args->found->count; at += 1u)
     {
-        s_moved[at] = CLI_BUILD_NONE;
+        args->work->texts.check_notes_drop_moved[at] = CLI_BUILD_NONE;
         if (args->found->finding[at].severity != CLI_BUILD_NOTE)
         {
             args->found->finding[remaining] = args->found->finding[at];
-            s_moved[at] = remaining;
+            args->work->texts.check_notes_drop_moved[at] = remaining;
             remaining += 1u;
         }
     }
@@ -136,7 +127,7 @@ EMBED_INLINE void check_notes_drop(const SchemaCheckCtx *args)
     for (unsigned int at = fixes; at < args->found->fixes; at += 1u)
     {
         const unsigned int finding = args->found->fix[at].finding;
-        const unsigned int moved = (finding >= count) ? s_moved[finding] : finding;
+        const unsigned int moved = (finding >= count) ? args->work->texts.check_notes_drop_moved[finding] : finding;
         if (moved != CLI_BUILD_NONE)
         {
             args->found->fix[fix_count] = args->found->fix[at];
@@ -155,8 +146,9 @@ unsigned int cli_schema_trial(const CliSchemaBaseNodeCtx *args)
     const unsigned int fixes = found->fixes;
     const unsigned int used = found->used;
     const CliSchemaKey none = {0, 0ULL, 0ULL};
-    EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = args->check, .node = args->node,
-               .schema = args->schema, .base = args->base, .key_schema_key = none, .depth = args->depth + 1u);
+    EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = args->check,
+               .node = args->node, .schema = args->schema, .base = args->base, .key_schema_key = none,
+               .depth = args->depth + 1u);
     unsigned int tried = 0u;
     for (unsigned int at = count; at < found->count; at += 1u)
     {
@@ -164,7 +156,8 @@ unsigned int cli_schema_trial(const CliSchemaBaseNodeCtx *args)
     }
     if (args->record)
     {
-        EMBED_CALL(check_notes_drop, SchemaCheckCtx, .found = found, .count = count, .fixes = fixes);
+        EMBED_CALL(check_notes_drop, SchemaCheckCtx, .work = args->work, .found = found, .count = count,
+                   .fixes = fixes);
         return tried;
     }
     found->count = count;
@@ -175,9 +168,9 @@ unsigned int cli_schema_trial(const CliSchemaBaseNodeCtx *args)
 
 int cli_schema_fits(const CliSchemaBaseCtx *args)
 {
-    return EMBED_CALL(cli_schema_base_node_internal.trial, CliSchemaBaseNodeCtx, .check = args->check,
-                      .node = args->node, .schema = args->schema, .base = args->base, .depth = args->depth,
-                      .record = 0) == 0u;
+    return EMBED_CALL(cli_schema_base_node_internal.trial, CliSchemaBaseNodeCtx, .work = args->work,
+                      .check = args->check, .node = args->node, .schema = args->schema, .base = args->base,
+                      .depth = args->depth, .record = 0) == 0u;
 }
 
 // `anyOf` and `oneOf`: the value fits one of the choices, or exactly one. Where it fits none, the check gives the
@@ -196,8 +189,8 @@ EMBED_INLINE void check_choose(const SchemaCheckCtx *args)
          choice = json->node[choice].next)
     {
         const unsigned int tried =
-            EMBED_CALL(cli_schema_base_node_internal.trial, CliSchemaBaseNodeCtx, .check = check, .node = node,
-                       .schema = choice, .base = base, .depth = depth, .record = 0);
+            EMBED_CALL(cli_schema_base_node_internal.trial, CliSchemaBaseNodeCtx, .work = args->work, .check = check,
+                       .node = node, .schema = choice, .base = base, .depth = depth, .record = 0);
         fitting += (tried == 0u) ? 1u : 0u;
         if ((nearest == CLI_JSON_NONE) || (tried < min))
         {
@@ -207,15 +200,15 @@ EMBED_INLINE void check_choose(const SchemaCheckCtx *args)
     }
     if ((fitting == 0u) && (nearest != CLI_JSON_NONE))
     {
-        (void)EMBED_CALL(cli_schema_base_node_internal.trial, CliSchemaBaseNodeCtx, .check = check, .node = node,
-                         .schema = nearest, .base = base, .depth = depth, .record = 1);
+        (void)EMBED_CALL(cli_schema_base_node_internal.trial, CliSchemaBaseNodeCtx, .work = args->work, .check = check,
+                         .node = node, .schema = nearest, .base = base, .depth = depth, .record = 1);
     }
     else if (args->exactly && (fitting > 1u))
     {
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(check_span, SchemaCheckCtx, .check_read = check, .node = node, .key = args->key, .from = &from,
-                   .to = &to);
+        EMBED_CALL(check_span, SchemaCheckCtx, .work = args->work, .check_read = check, .node = node, .key = args->key,
+                   .from = &from, .to = &to);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
         mmgr_line_put(&msg, "This value fits ");
         mmgr_line_decimal(&msg, fitting, 1u);
@@ -232,14 +225,14 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
     unsigned int node = args->node;
     unsigned int map = args->map;
     const CliJson *const json = &args->check->store->json;
-    const unsigned int types =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = map, .name = "type");
+    const unsigned int types = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                          .json = json, .map = map, .name = "type");
     if (types == CLI_JSON_NONE)
     {
         return 1;
     }
-    const char *const type =
-        EMBED_CALL(cli_schema_internal.type, CliSchemaCtx, .node_schema_node_pointer = &args->check->read->node[node]);
+    const char *const type = EMBED_CALL(cli_schema_internal.type, CliSchemaCtx, .work = args->work,
+                                        .node_schema_node_pointer = &args->check->read->node[node]);
     const unsigned int single = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                            .node = types, .type = CFG_JSON_STRING)
                                     ? types
@@ -273,7 +266,7 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
     const CliSchemaNode *const value = &args->check->read->node[node];
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     mmgr_line_put(&msg, "A value of type ");
-    EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .type = type,
+    EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .work = args->work, .type = type,
                .size = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = CLI_POOL_BYTES}), .out = &msg);
     mmgr_line_put(&msg, " is here, where the schema requires ");
     int first_listing = 1;
@@ -286,8 +279,8 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
         if (allowed != NULL)
         {
             mmgr_line_put(&msg, first_listing ? "" : " or ");
-            EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .type = allowed, .size = size,
-                       .out = &msg);
+            EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .work = args->work,
+                       .type = allowed, .size = size, .out = &msg);
             first_listing = 0;
         }
     }
@@ -304,8 +297,8 @@ EMBED_INLINE void check_values_adjacent(const SchemaCheckCtx *args)
     const CliSchemaNode *const value = &args->check->read->node[args->node];
     CliBuildAdjacent adjacent;
     EMBED_CALL(cli_builds_size.build_adjacent_begin, CliBuildsSizeCfg, .adjacent = &adjacent,
-               .name = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = args->check->read,
-                                  .at = value->text_at),
+               .name = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                  .read = args->check->read, .at = value->text_at),
                .size = value->text_size);
     for (unsigned int one = json->node[args->choices].first; one != CLI_JSON_NONE; one = json->node[one].next)
     {
@@ -324,13 +317,13 @@ EMBED_INLINE void check_values_adjacent(const SchemaCheckCtx *args)
         mmgr_line_put(&title, "Change to \"");
         mmgr_line_put_n(&title, adjacent.adjacent[at], adjacent.adjacent_size[at]);
         mmgr_line_ch(&title, '"');
-        static char s_quoted[1u << 13u];
-        VerbaLinea quoted = {s_quoted, sizeof(s_quoted), 0ULL};
+        VerbaLinea quoted = {args->work->texts.check_values_adjacent_quoted,
+                             sizeof(args->work->texts.check_values_adjacent_quoted), 0ULL};
         EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &quoted,
                    .text = adjacent.adjacent[at], .length = adjacent.adjacent_size[at]);
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = args->check->found,
                    .finding = args->finding, .title = &title, .lines = args->check->lines, .from = value->from,
-                   .to = value->to, .text = s_quoted, .size = quoted.at);
+                   .to = value->to, .text = args->work->texts.check_values_adjacent_quoted, .size = quoted.at);
     }
 }
 
@@ -341,31 +334,31 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
     unsigned int map = args->map;
     const CliJson *const json = &args->check->store->json;
     const CliSchemaNode *const value = &args->check->read->node[node];
-    const unsigned int choices =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = map, .name = "enum");
+    const unsigned int choices = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                            .json = json, .map = map, .name = "enum");
     if ((choices != CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                                  .json_read = json, .node = choices, .type = CFG_JSON_ARRAY))
     {
         int any = 0;
         for (unsigned int one = json->node[choices].first; !any && (one != CLI_JSON_NONE); one = json->node[one].next)
         {
-            any = EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .read = args->check->read,
-                             .node = node, .json = json, .value = one);
+            any = EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .work = args->work,
+                             .read = args->check->read, .node = node, .json = json, .value = one);
         }
         if (!any)
         {
             VerbaLinea msg =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-            EMBED_CALL(cli_schema_read_node_internal.displayed_value, CliSchemaReadNodeCtx, .read = args->check->read,
-                       .node = node, .out = &msg);
+            EMBED_CALL(cli_schema_read_node_internal.displayed_value, CliSchemaReadNodeCtx, .work = args->work,
+                       .read = args->check->read, .node = node, .out = &msg);
             mmgr_line_put(&msg, " is none of the values the schema allows: ");
             unsigned int displayed = 0u;
             for (unsigned int one = json->node[choices].first; (one != CLI_JSON_NONE) && (displayed < 12u);
                  one = json->node[one].next)
             {
                 mmgr_line_put(&msg, (displayed > 0u) ? ", " : "");
-                EMBED_CALL(cli_schema_json_value_internal.show, CliSchemaJsonValueCtx, .json = json, .value = one,
-                           .out = &msg);
+                EMBED_CALL(cli_schema_json_value_internal.show, CliSchemaJsonValueCtx, .work = args->work, .json = json,
+                           .value = one, .out = &msg);
                 displayed += 1u;
             }
             const unsigned int finding =
@@ -374,21 +367,21 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
                            .severity = CLI_BUILD_WARNING, .code = "schema-enum");
             if (value->type == CLI_SCHEMA_TEXT)
             {
-                EMBED_CALL(check_values_adjacent, SchemaCheckCtx, .check = args->check, .node = node, .json = json,
-                           .choices = choices, .finding = finding);
+                EMBED_CALL(check_values_adjacent, SchemaCheckCtx, .work = args->work, .check = args->check,
+                           .node = node, .json = json, .choices = choices, .finding = finding);
             }
         }
     }
-    const unsigned int required =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = map, .name = "const");
+    const unsigned int required = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                             .json = json, .map = map, .name = "const");
     if ((required != CLI_JSON_NONE) &&
-        !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .read = args->check->read, .node = node,
-                    .json = json, .value = required))
+        !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .work = args->work,
+                    .read = args->check->read, .node = node, .json = json, .value = required))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         mmgr_line_put(&msg, "The schema requires ");
-        EMBED_CALL(cli_schema_json_value_internal.show, CliSchemaJsonValueCtx, .json = json, .value = required,
-                   .out = &msg);
+        EMBED_CALL(cli_schema_json_value_internal.show, CliSchemaJsonValueCtx, .work = args->work, .json = json,
+                   .value = required, .out = &msg);
         mmgr_line_put(&msg, " here");
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                          .message = &msg, .lines = args->check->lines, .from = value->from, .to = value->to,
@@ -402,8 +395,8 @@ EMBED_INLINE const char *check_base(const SchemaCheckCtx *args)
     const CliJson *json = args->json;
     unsigned int map = args->map;
     unsigned long long size = 0ULL;
-    const char *const id = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = json, .map = map,
-                                      .name = "$id", .size_pointer = &size);
+    const char *const id = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
+                                      .json = json, .map = map, .name = "$id", .size_pointer = &size);
     unsigned long long found = 0ULL;
     if ((id == NULL) || !EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = id, .length_value = size,
                                     .required = "://", .size = 3u, .at_pointer = &found))
@@ -412,8 +405,9 @@ EMBED_INLINE const char *check_base(const SchemaCheckCtx *args)
     }
     size = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = id, .at = size, .set = "#");
     // a base is at most a path long, which an unsigned int counts
-    char *const base_at =
-        (size < CLI_PATH_MAX_LEN) ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .size = (unsigned int)size + 1u) : NULL;
+    char *const base_at = (size < CLI_PATH_MAX_LEN) ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .work = args->work,
+                                                                 .size = (unsigned int)size + 1u)
+                                                    : NULL;
     if (base_at == NULL)
     {
         return args->base;
@@ -427,16 +421,17 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
 {
     const CliJson *const json = &args->check->store->json;
     if ((args->depth > CLI_SCHEMA_DEEPEST) || (args->schema == CLI_SCHEMA_NONE) ||
-        EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .json = json, .node = args->schema))
+        EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = args->schema))
     {
         return;
     }
-    if (EMBED_CALL(cli_schema_json_node_internal.schema_false, CliSchemaJsonNodeCtx, .json = json,
+    if (EMBED_CALL(cli_schema_json_node_internal.schema_false, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
                    .node = args->schema))
     {
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(check_span, SchemaCheckCtx, .check_read = args->check, .node = args->node,
+        EMBED_CALL(check_span, SchemaCheckCtx, .work = args->work, .check_read = args->check, .node = args->node,
                    .key = args->key_schema_key, .from = &from, .to = &to);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         mmgr_line_put(&msg, "The schema allows no value here");
@@ -450,33 +445,36 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
     {
         return;
     }
-    const SchemaBasesMark mark = bases_mark();
-    const char *const here =
-        EMBED_CALL(check_base, SchemaCheckCtx, .json = json, .map = args->schema, .base = args->base);
+    const SchemaBasesMark mark = bases_mark(args->work);
+    const char *const here = EMBED_CALL(check_base, SchemaCheckCtx, .work = args->work, .json = json,
+                                        .map = args->schema, .base = args->base);
     unsigned long long size = 0ULL;
-    const char *const reference = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = json,
-                                             .map = args->schema, .name = "$ref", .size_pointer = &size);
-    char *const doc = (reference != NULL) ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .size = CLI_PATH_MAX_LEN) : NULL;
+    const char *const reference = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
+                                             .json = json, .map = args->schema, .name = "$ref", .size_pointer = &size);
+    char *const doc = (reference != NULL)
+                          ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .work = args->work, .size = CLI_PATH_MAX_LEN)
+                          : NULL;
     if (doc != NULL)
     {
         const unsigned int found =
-            EMBED_CALL(cli_schema_size_internal.resolve, CliSchemaSizeCtx, .store = args->check->store, .base = here,
-                       .reference = reference, .size = size, .key = doc);
+            EMBED_CALL(cli_schema_size_internal.resolve, CliSchemaSizeCtx, .work = args->work,
+                       .store = args->check->store, .base = here, .reference = reference, .size = size, .key = doc);
         if (found != CLI_SCHEMA_NONE)
         {
-            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = args->check, .node = args->node,
-                       .schema = found, .base = doc, .key_schema_key = args->key_schema_key, .depth = args->depth + 1u);
+            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = args->check,
+                       .node = args->node, .schema = found, .base = doc, .key_schema_key = args->key_schema_key,
+                       .depth = args->depth + 1u);
         }
     }
-    if (EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->schema,
-                                      .name = "deprecated")) &&
+    if (EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->schema, .name = "deprecated")) &&
         args->key_schema_key.has_key)
     {
         unsigned long long message_size = 0ULL;
         const char *const message =
-            EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = json, .map = args->schema,
-                       .name = "deprecationMessage", .size_pointer = &message_size);
+            EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = json,
+                       .map = args->schema, .name = "deprecationMessage", .size_pointer = &message_size);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         mmgr_line_put_n(&msg, args->check->text + args->key_schema_key.from,
                         args->key_schema_key.to - args->key_schema_key.from);
@@ -490,65 +488,70 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
                          .message = &msg, .lines = args->check->lines, .from = args->key_schema_key.from,
                          .to = args->key_schema_key.to, .severity = CLI_BUILD_NOTE, .code = "schema-deprecated");
     }
-    if (EMBED_CALL(check_type, SchemaCheckCtx, .check = args->check, .node = args->node, .map = args->schema))
+    if (EMBED_CALL(check_type, SchemaCheckCtx, .work = args->work, .check = args->check, .node = args->node,
+                   .map = args->schema))
     {
-        EMBED_CALL(check_values, SchemaCheckCtx, .check = args->check, .node = args->node, .map = args->schema);
+        EMBED_CALL(check_values, SchemaCheckCtx, .work = args->work, .check = args->check, .node = args->node,
+                   .map = args->schema);
         const unsigned char type = args->check->read->node[args->node].type;
         switch (type)
         {
         case CLI_SCHEMA_NUMBER: {
-            EMBED_CALL(cli_schema_base_map_internal.number_check, CliSchemaBaseMapCtx, .check = args->check,
-                       .node = args->node, .map = args->schema);
+            EMBED_CALL(cli_schema_base_map_internal.number_check, CliSchemaBaseMapCtx, .work = args->work,
+                       .check = args->check, .node = args->node, .map = args->schema);
             break;
         }
         case CLI_SCHEMA_TEXT: {
-            EMBED_CALL(cli_schema_base_map_internal.text_check, CliSchemaBaseMapCtx, .check = args->check,
-                       .node = args->node, .map = args->schema);
+            EMBED_CALL(cli_schema_base_map_internal.text_check, CliSchemaBaseMapCtx, .work = args->work,
+                       .check = args->check, .node = args->node, .map = args->schema);
             break;
         }
         case CLI_SCHEMA_ARRAY: {
-            EMBED_CALL(cli_schema_base_map_internal.array_check, CliSchemaBaseMapCtx, .check = args->check,
-                       .node = args->node, .map = args->schema, .base = here, .depth = args->depth);
+            EMBED_CALL(cli_schema_base_map_internal.array_check, CliSchemaBaseMapCtx, .work = args->work,
+                       .check = args->check, .node = args->node, .map = args->schema, .base = here,
+                       .depth = args->depth);
             break;
         }
         case CLI_SCHEMA_OBJECT: {
-            EMBED_CALL(cli_schema_base_map_internal.object_check, CliSchemaBaseMapCtx, .check = args->check,
-                       .node = args->node, .map = args->schema, .base = here, .key_schema_key = args->key_schema_key,
-                       .depth = args->depth);
+            EMBED_CALL(cli_schema_base_map_internal.object_check, CliSchemaBaseMapCtx, .work = args->work,
+                       .check = args->check, .node = args->node, .map = args->schema, .base = here,
+                       .key_schema_key = args->key_schema_key, .depth = args->depth);
             break;
         }
         default: {
             break;
         }
         }
-        const unsigned int all = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                            .map = args->schema, .name = "allOf");
+        const unsigned int all = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                            .json = json, .map = args->schema, .name = "allOf");
         for (unsigned int one = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                            .node = all, .type = CFG_JSON_ARRAY)
                                     ? json->node[all].first
                                     : CLI_JSON_NONE;
              one != CLI_JSON_NONE; one = json->node[one].next)
         {
-            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = args->check, .node = args->node,
-                       .schema = one, .base = here, .key_schema_key = args->key_schema_key, .depth = args->depth + 1u);
+            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = args->check,
+                       .node = args->node, .schema = one, .base = here, .key_schema_key = args->key_schema_key,
+                       .depth = args->depth + 1u);
         }
         static const char *const s_words[2] = {"anyOf", "oneOf"};
         for (unsigned int word_text = 0u; word_text < 2u; word_text += 1u)
         {
-            const unsigned int choices = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                                    .map = args->schema, .name = s_words[word_text]);
+            const unsigned int choices = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                                    .json = json, .map = args->schema, .name = s_words[word_text]);
             if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = choices,
                            .type = CFG_JSON_ARRAY))
             {
-                EMBED_CALL(check_choose, SchemaCheckCtx, .check = args->check, .node = args->node, .choices = choices,
-                           .base = here, .key = args->key_schema_key, .depth = args->depth, .exactly = word_text == 1u);
+                EMBED_CALL(check_choose, SchemaCheckCtx, .work = args->work, .check = args->check, .node = args->node,
+                           .choices = choices, .base = here, .key = args->key_schema_key, .depth = args->depth,
+                           .exactly = word_text == 1u);
             }
         }
-        const unsigned int not_one = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                                .map = args->schema, .name = "not");
+        const unsigned int not_one = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                                .json = json, .map = args->schema, .name = "not");
         if ((not_one != CLI_JSON_NONE) &&
-            EMBED_CALL(cli_schema_base_internal.fits, CliSchemaBaseCtx, .check = args->check, .node = args->node,
-                       .schema = not_one, .base = here, .depth = args->depth))
+            EMBED_CALL(cli_schema_base_internal.fits, CliSchemaBaseCtx, .work = args->work, .check = args->check,
+                       .node = args->node, .schema = not_one, .base = here, .depth = args->depth))
         {
             const CliSchemaNode *const value = &args->check->read->node[args->node];
             VerbaLinea msg =
@@ -558,23 +561,24 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
                              .message = &msg, .lines = args->check->lines, .from = value->from, .to = value->to,
                              .severity = CLI_BUILD_WARNING, .code = "schema-not");
         }
-        const unsigned int condition =
-            EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->schema, .name = "if");
+        const unsigned int condition = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                                  .json = json, .map = args->schema, .name = "if");
         if (condition != CLI_JSON_NONE)
         {
             const unsigned int branch = EMBED_CALL(
-                cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->schema,
-                .name = EMBED_CALL(cli_schema_base_internal.fits, CliSchemaBaseCtx, .check = args->check,
-                                   .node = args->node, .schema = condition, .base = here, .depth = args->depth)
+                cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json, .map = args->schema,
+                .name = EMBED_CALL(cli_schema_base_internal.fits, CliSchemaBaseCtx, .work = args->work,
+                                   .check = args->check, .node = args->node, .schema = condition, .base = here,
+                                   .depth = args->depth)
                             ? "then"
                             : "else");
             if (branch != CLI_JSON_NONE)
             {
-                EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = args->check, .node = args->node,
-                           .schema = branch, .base = here, .key_schema_key = args->key_schema_key,
+                EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = args->check,
+                           .node = args->node, .schema = branch, .base = here, .key_schema_key = args->key_schema_key,
                            .depth = args->depth + 1u);
             }
         }
     }
-    EMBED_CALL(bases_release, SchemaCheckCtx, .mark = mark);
+    EMBED_CALL(bases_release, SchemaCheckCtx, .work = args->work, .mark = mark);
 }

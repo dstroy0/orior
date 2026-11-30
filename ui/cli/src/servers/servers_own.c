@@ -127,7 +127,7 @@ void cli_servers_check_own(const CliServersPathSizeRootSinkCtx *args)
     EMBED_CALL(cli_builds_path_text.build_input_names, CliBuildsPathTextCfg, .path = args->path, .text = args->text,
                .size = size, .each = own_name_append, .context = &names);
     const int integer = mmgr_line_ok(&names);
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_input, .key = key,
+    (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_input, .key = key,
                      .adjacent_value = "", .text = integer ? names.out : "", .size_value = integer ? names.at : 0ULL);
     g_platform_guard->persistent_buf_release(supplied, g_cli_servers_owner);
     // the job made in a cell of this call's own, then copied into the cell the servers' thread takes it from
@@ -156,7 +156,7 @@ void cli_servers_check_own(const CliServersPathSizeRootSinkCtx *args)
 }
 
 // whether the file of `key` had findings of orior's own before
-EMBED_INLINE int own_had(const ServersOwnCtx *args)
+EMBED_INLINE int own_had_run(const ServersOwnCtx *args)
 {
     const char *key = args->key;
     const unsigned int place =
@@ -200,6 +200,28 @@ EMBED_INLINE int own_had(const ServersOwnCtx *args)
     }
     g_platform_guard->persistent_buf_release(stored, g_cli_servers_owner);
     return had;
+}
+
+// One call of own_had as a job of the stores: its arguments, and its result as the job ends
+typedef struct
+{
+    const ServersOwnCtx *args;
+    int result;
+} CliStoresJobOwnHad;
+
+// the job of own_had, run by the thread that holds the claim of the stores
+static void own_had_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliStoresJobOwnHad *const call = (CliStoresJobOwnHad *)context;
+    call->result = own_had_run(call->args);
+}
+
+EMBED_INLINE int own_had(const ServersOwnCtx *args)
+{
+    CliStoresJobOwnHad call = {args, 0};
+    cli_servers_stores_run(own_had_job, &call);
+    return call.result;
 }
 
 // the findings of the file at `path` of the tree `root`, read where it lies on the disk. The call writes them on

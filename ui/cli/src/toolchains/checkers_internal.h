@@ -6,6 +6,7 @@
 #include "checkers.h"
 #include "embed_dispatch_layout.h"
 
+typedef struct CliCheckRead CliCheckRead;
 typedef struct CliCheckersNameCtx CliCheckersNameCtx;
 typedef struct CliCheckersPathCtx CliCheckersPathCtx;
 typedef struct CliCheckersCtx CliCheckersCtx;
@@ -90,18 +91,21 @@ struct CliCheckersCtx
 {
     const char *name;
     unsigned long long length;
+    CliCheckRead *read;
 };
 
 struct CliCheckersFileCtx
 {
     unsigned int file;
     const CliFinding *finding;
+    CliCheckRead *read;
 };
 
 struct CliCheckersTextCtx
 {
     const char *text;
     unsigned long long size;
+    CliCheckRead *read;
 };
 
 typedef struct

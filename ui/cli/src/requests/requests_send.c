@@ -9,36 +9,40 @@
 #include "requests_internal.h"
 
 // the max requests sent at once, each in a fixed work state outside the pool, with its body, its raw answer and the
-// answer undone. There they punch no hole in the persistent tier. Also how many the call took, and the wake of a
-// request that waits for one to end
+// answer undone. There they punch no hole in the persistent tier. Also each place's word, 1 while a request holds
+// it, and the wake of a request that waits for one to end
 #define CLI_REQUESTS_WORK_STATES 2u
 #define REQUESTS_WORK_BYTES                                                                                            \
     ((unsigned long long)CLI_REQUESTS_READ_STATE + (3ULL * ((unsigned long long)CLI_REQUESTS_BODY + 1ULL)))
 static CliRequestsWorkState s_work_states[CLI_REQUESTS_WORK_STATES];
 static unsigned char s_work_bytes[CLI_REQUESTS_WORK_STATES][REQUESTS_WORK_BYTES];
-static unsigned char s_work_taken[CLI_REQUESTS_WORK_STATES];
+static embed_atomic_u32 s_work_taken[CLI_REQUESTS_WORK_STATES];
 
-static unsigned int s_capacities_used;
 static CliWake s_wake = CLI_WAKE_INIT;
 
 CliRequestsWorkState *cli_requests_work_state_alloc(void)
 {
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    while (s_capacities_used == CLI_REQUESTS_WORK_STATES)
+    // the first free place taken with one compare-and-swap from 0. Where a request holds every place, the call
+    // waits for a release and looks again. The call reads the wake before the look, so that no release between them
+    // goes unseen
+    unsigned int place = CLI_REQUESTS_WORK_STATES;
+    while (place == CLI_REQUESTS_WORK_STATES)
     {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        for (unsigned int at = 0u; (place == CLI_REQUESTS_WORK_STATES) && (at < CLI_REQUESTS_WORK_STATES); at += 1u)
+        {
+            embed_u32 free_place = 0u;
+            place = EMBED_ATOMIC_CAS_32(&s_work_taken[at], &free_place, 1u) ? at : place;
+        }
+        if (place == CLI_REQUESTS_WORK_STATES)
+        {
+            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
+        }
     }
-    // a free work state: its read state, the body, the raw answer and the answer undone in its fixed bytes. The
-    // request's thread reads and writes them while the request goes
-    unsigned int place = 0u;
-    while ((place < CLI_REQUESTS_WORK_STATES) && (s_work_taken[place] != 0u))
-    {
-        place += 1u;
-    }
+    // the work state of the place: its read state, the body, the raw answer and the answer undone in its fixed
+    // bytes. The request's thread reads and writes them while the request goes
     const unsigned long long body_bytes = (unsigned long long)CLI_REQUESTS_BODY + 1ULL;
     CliRequestsWorkState *const work_state = &s_work_states[place];
-    s_work_taken[place] = 1u;
     memor.set(&(MemoriaCfg){.dst = work_state, .val = 0, .bytes = sizeof(*work_state)});
     work_state->read_state = s_work_bytes[place];
     char *const body_cell = (char *)(void *)(work_state->read_state + CLI_REQUESTS_READ_STATE);
@@ -46,7 +50,6 @@ CliRequestsWorkState *cli_requests_work_state_alloc(void)
     work_state->raw = mmgr_line_over(body_cell + body_bytes, body_bytes);
     work_state->unpacked = (unsigned char *)(void *)(body_cell + (2ULL * body_bytes));
     work_state->unpacked_capacity = CLI_REQUESTS_BODY;
-    s_capacities_used += 1u;
     return work_state;
 }
 
@@ -63,8 +66,7 @@ void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args)
     mmgr_zero_buf(args->work_state->unpacked, args->work_state->answer.size);
     const unsigned int place = (unsigned int)(args->work_state - s_work_states);
     mmgr_zero_buf(args->work_state, sizeof(*args->work_state));
-    s_work_taken[place] = 0u;
-    s_capacities_used -= 1u;
+    EMBED_ATOMIC_STORE(&s_work_taken[place], 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 

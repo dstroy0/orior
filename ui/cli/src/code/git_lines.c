@@ -190,15 +190,19 @@ EMBED_INLINE void cli_commit_read(const GitLinesCtx *args)
     }
 }
 
-// `git blame --porcelain` read. A line of a commit's id and the line's numbers comes before each line of the file. The
-// commit's own lines come the first time that it comes, and the line itself after a tab
-EMBED_INLINE void cli_history_get(const GitLinesCtx *args)
+// What one call of cli_history_get works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned int positions[CLI_GIT_POSITIONS];
+} CliHistoryGetCell;
+
+// cli_history_get, working in `cell`
+EMBED_INLINE void cli_history_get_with(const GitLinesCtx *args, CliHistoryGetCell *cell)
 {
     unsigned long long size = args->size;
-    static unsigned int s_positions[CLI_GIT_POSITIONS];
     for (unsigned int at = 0u; at < CLI_GIT_POSITIONS; at += 1u)
     {
-        s_positions[at] = CLI_GIT_NO_POSITION;
+        cell->positions[at] = CLI_GIT_NO_POSITION;
     }
     unsigned int at = 0u;
     const char *line = args->out;
@@ -226,7 +230,8 @@ EMBED_INLINE void cli_history_get(const GitLinesCtx *args)
         line = next;
         if ((key_length == 40ULL) && EMBED_CALL(cli_all_hex, GitLinesCtx, .text = key, .length = 40ULL))
         {
-            at = EMBED_CALL(cli_commit_placed, GitLinesCtx, .found = args->found, .positions = s_positions, .key = key);
+            at = EMBED_CALL(cli_commit_placed, GitLinesCtx, .found = args->found, .positions = cell->positions,
+                            .key = key);
         }
         else if (at < args->found->commits)
         {
@@ -235,6 +240,21 @@ EMBED_INLINE void cli_history_get(const GitLinesCtx *args)
                        .length = (unsigned long long)(stop - value));
         }
     }
+}
+
+// `git blame --porcelain` read. A line of a commit's id and the line's numbers comes before each line of the file. The
+// commit's own lines come the first time that it comes, and the line itself after a tab
+EMBED_INLINE void cli_history_get(const GitLinesCtx *args)
+{
+    CliHistoryGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_history_get_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
 }
 
 // whether `text` ends with `tail`

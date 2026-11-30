@@ -10,18 +10,24 @@
 // the max groups one menu of jobs names
 #define CLI_MENU_GROUPS 64u
 
-unsigned int cli_menu_jobs(const CliCommandLineCatalogMenuCtx *args)
+// What one call of cli_menu_jobs works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_groups[CLI_MENU_GROUPS][CLI_LABEL_MAX_LEN];
+    char groups[CLI_MENU_GROUPS][CLI_LABEL_MAX_LEN];
+} CliMenuJobsCell;
+
+// cli_menu_jobs, working in `cell`
+static unsigned int cli_menu_jobs_with(const CliCommandLineCatalogMenuCtx *args, CliMenuJobsCell *cell)
+{
     const unsigned int groups = EMBED_CALL(cli_commands_menu_groups.menu_groups, CliCommandsMenuGroupsCfg,
-                                           .menu = args->menu, .groups = s_groups, .capacity = CLI_MENU_GROUPS);
+                                           .menu = args->menu, .groups = cell->groups, .capacity = CLI_MENU_GROUPS);
     unsigned int count = 0u;
     for (unsigned int at = 0u; (at < args->catalog->jobs) && (count < CLI_LINE_JOBS); at += 1u)
     {
         for (unsigned int group = 0u; group < groups; group += 1u)
         {
             if (cellul.eq(&(CatenaFinitaCfg){
-                    .src = args->catalog->job[at].group, .other = s_groups[group], .cap = CLI_POOL_BYTES}))
+                    .src = args->catalog->job[at].group, .other = cell->groups[group], .cap = CLI_POOL_BYTES}))
             {
                 args->list_entries[count] = at;
                 count += 1u;
@@ -30,6 +36,20 @@ unsigned int cli_menu_jobs(const CliCommandLineCatalogMenuCtx *args)
         }
     }
     return count;
+}
+
+unsigned int cli_menu_jobs(const CliCommandLineCatalogMenuCtx *args)
+{
+    CliMenuJobsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const unsigned int done = cli_menu_jobs_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    return done;
 }
 
 typedef struct
@@ -100,7 +120,14 @@ static void menus_chains(const CommandLineChainsCtx *args)
     }
 }
 
-int cli_menu_lines(const CliCommandLineWordCtx *args)
+// What one call of cli_menu_lines works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned int list_result[CLI_LINE_JOBS];
+} CliMenuLinesCell;
+
+// cli_menu_lines, working in `cell`
+static int cli_menu_lines_with(const CliCommandLineWordCtx *args, CliMenuLinesCell *cell)
 {
     char word_text[CLI_LABEL_MAX_LEN];
     EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = args->menu, .word_out = word_text);
@@ -131,14 +158,13 @@ int cli_menu_lines(const CliCommandLineWordCtx *args)
         return CLI_NO_CODE;
     }
     const CliCatalog *const catalog = cli_command_line_word_internal.catalog(args);
-    static unsigned int s_list_result[CLI_LINE_JOBS];
     const unsigned int count =
         EMBED_CALL(cli_command_line_catalog_menu_internal.menu_jobs, CliCommandLineCatalogMenuCtx, .catalog = catalog,
-                   .menu = args->menu, .list_entries = s_list_result);
+                   .menu = args->menu, .list_entries = cell->list_result);
     EMBED_CALL(cli_commands_menu_split.menu_split, CliCommandsMenuSplitCfg, .menu = args->menu, .split = split);
     if (split[0] != '\0')
     {
-        EMBED_CALL(menus_subjects, CommandLineMenusCtx, .catalog = catalog, .list_entries = s_list_result,
+        EMBED_CALL(menus_subjects, CommandLineMenusCtx, .catalog = catalog, .list_entries = cell->list_result,
                    .count = count);
         return 0;
     }
@@ -146,12 +172,33 @@ int cli_menu_lines(const CliCommandLineWordCtx *args)
     {
         EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx,
                    .text = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
-                                      .text_u32 = catalog->job[s_list_result[at]].id));
+                                      .text_u32 = catalog->job[cell->list_result[at]].id));
     }
     return 0;
 }
 
-int cli_menu_job(const CliCommandLineWordsCountMenuCtx *args)
+int cli_menu_lines(const CliCommandLineWordCtx *args)
+{
+    CliMenuLinesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_menu_lines_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    return done;
+}
+
+// What one call of cli_menu_job works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned int list_result[CLI_LINE_JOBS];
+} CliMenuJobCell;
+
+// cli_menu_job, working in `cell`
+static int cli_menu_job_with(const CliCommandLineWordsCountMenuCtx *args, CliMenuJobCell *cell)
 {
     const char *named = args->named;
     static char s_root[CLI_PATH_MAX_LEN];
@@ -166,9 +213,8 @@ int cli_menu_job(const CliCommandLineWordsCountMenuCtx *args)
     }
     const CliCatalog *const catalog =
         EMBED_CALL(cli_command_line_word_internal.catalog, CliCommandLineWordCtx, .root = s_root);
-    static unsigned int s_list_result[CLI_LINE_JOBS];
     unsigned int jobs = EMBED_CALL(cli_command_line_catalog_menu_internal.menu_jobs, CliCommandLineCatalogMenuCtx,
-                                   .catalog = catalog, .menu = args->menu, .list_entries = s_list_result);
+                                   .catalog = catalog, .menu = args->menu, .list_entries = cell->list_result);
     unsigned int next = 0u;
     char split[CLI_LABEL_MAX_LEN];
     EMBED_CALL(cli_commands_menu_split.menu_split, CliCommandsMenuSplitCfg, .menu = args->menu, .split = split);
@@ -186,10 +232,10 @@ int cli_menu_job(const CliCommandLineWordsCountMenuCtx *args)
         for (unsigned int at = 0u; at < jobs; at += 1u)
         {
             EMBED_CALL(cli_command_line_catalog_job_internal.job_subject, CliCommandLineCatalogJobCtx,
-                       .catalog = catalog, .job = s_list_result[at], .subject = subject);
+                       .catalog = catalog, .job = cell->list_result[at], .subject = subject);
             if (cellul.eq(&(CatenaFinitaCfg){.src = subject, .other = name, .cap = CLI_POOL_BYTES}))
             {
-                s_list_result[listing_count] = s_list_result[at];
+                cell->list_result[listing_count] = cell->list_result[at];
                 listing_count += 1u;
             }
         }
@@ -218,7 +264,7 @@ int cli_menu_job(const CliCommandLineWordsCountMenuCtx *args)
             {
                 EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx,
                            .text = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
-                                              .text_u32 = catalog->job[s_list_result[at]].id));
+                                              .text_u32 = catalog->job[cell->list_result[at]].id));
             }
             return 0;
         }
@@ -230,7 +276,7 @@ int cli_menu_job(const CliCommandLineWordsCountMenuCtx *args)
     }
     err_msg.at = 0ULL;
     const unsigned int job = EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name,
-                                        CliCommandLineCatalogAmongCtx, .catalog = catalog, .among = s_list_result,
+                                        CliCommandLineCatalogAmongCtx, .catalog = catalog, .among = cell->list_result,
                                         .among_count = jobs, .name = args->words[next], .err_msg = &err_msg);
     if (job == CLI_CATALOG_NONE)
     {
@@ -241,4 +287,18 @@ int cli_menu_job(const CliCommandLineWordsCountMenuCtx *args)
     EMBED_CALL(cli_command_line_root_internal.job_show, CliCommandLineRootCtx, .root = s_root, .catalog = catalog,
                .job = job);
     return 0;
+}
+
+int cli_menu_job(const CliCommandLineWordsCountMenuCtx *args)
+{
+    CliMenuJobCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_menu_job_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    return done;
 }

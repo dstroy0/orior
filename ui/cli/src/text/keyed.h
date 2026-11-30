@@ -8,7 +8,8 @@
 // reports a put that the cellblock or the entries cannot fit, with the store's name.
 //
 // A reader gets the entry: its cell, the token that the movable reads, writes and compares take, and where its three
-// texts start in it. This file locks nothing of a store's own, because each store owns its own lock (keyed.c).
+// texts start in it. This file guards nothing of a store's own. The owner of each store reads and writes it in jobs
+// of a ring of its own (keyed.c).
 #ifndef KEYED_H
 #define KEYED_H
 #include "../command_line/cli_internal.h"

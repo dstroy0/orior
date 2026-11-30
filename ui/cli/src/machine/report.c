@@ -4,6 +4,7 @@
 // settings kept as they are. Also what identifies the reporter, struck from a report, an error's fingerprint, and the
 // run's recent errors
 #include "report.h"
+#include "../command_line/job_ring.h"
 #include "embed_types.h"
 
 #include "../command_line/pool.h"
@@ -13,6 +14,15 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "memoria_anularis/memoria_anularis.h"
 
+// The jobs of the reports, on a claim and job ring of their own
+static CliJobRing s_report_jobs = CLI_JOB_RING_INIT(s_report_jobs);
+
+// `run` with `context` run as one job of the reports
+static void cli_report_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_report_jobs, run, context);
+}
+
 // the latest errors kept for a report that requests them, and the max bytes of each. The nodes and the bytes of texts
 // that a tree of the settings keeps over for the answer, beyond its copy of the settings. Also the extra bytes that the
 // code takes for the written settings and a struck text
@@ -21,16 +31,16 @@
 #define CLI_REPORT_ANSWER_TEXT 64ULL
 #define CLI_REPORT_STRUCK_MORE 64ULL
 
-// the run's recent errors, movable cells each of its error's bytes with their end, the segments of MMgr's ring, under
-// the lock. The code lays the ring out over its part of the rings block at the first error. Its segments are a power of
-// two over the max kept
+// the run's recent errors, movable cells each of its error's bytes with their end. They are the segments of MMgr's
+// ring, which only a job of the reports reads and writes. The code lays the ring out over its part of the rings block at the first
+// error. Its segments are a power of two over the max kept
 EMBED_STATIC_ASSERT(MMGR_RING_POW2(CLI_REPORT_RETAIN_RING) && (CLI_REPORT_RETAIN_RING >= CLI_REPORT_RETAIN_MAX),
                     "the errors ring's segments are a power of two over the errors retained");
 static mmgr_ring s_errors_ring;
 static const CarcerMovableEntry **s_errors;
 static int s_errors_positioned;
 
-// settings.json read and written whole under its lock
+// settings.json read and written whole, in a job of the reports
 
 int cli_report_category_know(const CliReportCategoryTextCfg *args)
 {
@@ -72,7 +82,7 @@ EMBED_INLINE int cli_settings_path(const ReportCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// settings.json read, with the lock taken, into a tree of its own sized to it. Where `copied` is 1, the tree has
+// settings.json read, in a job of the reports, into a tree of its own sized to it. Where `copied` is 1, the tree has
 // capacity over for a copy of it and the answer. Its object, or CLI_JSON_NONE where it is not there or does not read.
 // Then the tree keeps capacity for the answer alone where `copied` is 1. The code releases the tree through
 // persistent_buf_release
@@ -145,7 +155,7 @@ EMBED_INLINE int cli_answer(const ReportCtx *args)
     return answered;
 }
 
-int cli_report_auto(void)
+static int cli_report_auto_run(void)
 {
     char none[CLI_NAME_MAX_LEN];
     int on = 0;
@@ -154,10 +164,52 @@ int cli_report_auto(void)
            EMBED_CALL(cli_answer, ReportCtx, .on = &on) && on;
 }
 
-int cli_report_prompt(void)
+// One call of cli_report_auto as a job of the report: its arguments, and its result as the job ends
+typedef struct
+{
+    int result;
+} CliReportJobReportAuto;
+
+// the job of cli_report_auto, run by the thread that holds the claim of the report
+static void cli_report_auto_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReportJobReportAuto *const call = (CliReportJobReportAuto *)context;
+    call->result = cli_report_auto_run();
+}
+
+int cli_report_auto(void)
+{
+    CliReportJobReportAuto call = {0};
+    cli_report_run(cli_report_auto_job, &call);
+    return call.result;
+}
+
+static int cli_report_prompt_run(void)
 {
     int on = 0;
     return EMBED_CALL(cli_answer, ReportCtx, .on = &on);
+}
+
+// One call of cli_report_prompt as a job of the report: its arguments, and its result as the job ends
+typedef struct
+{
+    int result;
+} CliReportJobReportPrompt;
+
+// the job of cli_report_prompt, run by the thread that holds the claim of the report
+static void cli_report_prompt_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReportJobReportPrompt *const call = (CliReportJobReportPrompt *)context;
+    call->result = cli_report_prompt_run();
+}
+
+int cli_report_prompt(void)
+{
+    CliReportJobReportPrompt call = {0};
+    cli_report_run(cli_report_prompt_job, &call);
+    return call.result;
 }
 
 void cli_report_prompt_once(void)
@@ -195,7 +247,7 @@ void cli_report_prompt_once(void)
     }
 }
 
-int cli_report_set_auto(const CliReportOnCfg *args)
+static int cli_report_set_auto_run(const CliReportOnCfg *args)
 {
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_settings_path, ReportCtx, .path = path))
@@ -251,6 +303,28 @@ int cli_report_set_auto(const CliReportOnCfg *args)
         mmgr_line_put(args->err_msg, ": it could not be written");
     }
     return written;
+}
+
+// One call of cli_report_set_auto as a job of the report: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliReportOnCfg *args;
+    int result;
+} CliReportJobReportSetAuto;
+
+// the job of cli_report_set_auto, run by the thread that holds the claim of the report
+static void cli_report_set_auto_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReportJobReportSetAuto *const call = (CliReportJobReportSetAuto *)context;
+    call->result = cli_report_set_auto_run(call->args);
+}
+
+int cli_report_set_auto(const CliReportOnCfg *args)
+{
+    CliReportJobReportSetAuto call = {args, 0};
+    cli_report_run(cli_report_set_auto_job, &call);
+    return call.result;
 }
 
 // `text` with every `found` in it, ASCII's case aside, put as `put`, into `out`
@@ -395,7 +469,7 @@ void cli_report_fingerprint(const CliReportCategoryTextCfg *args)
     mmgr_line_finish(&line);
 }
 
-void cli_report_save(const CliReportTextCfg *args)
+static void cli_report_save_run(const CliReportTextCfg *args)
 {
     char *const line_cell = g_platform_guard->temporary_buf_alloc(CLI_REPORT_ERROR, g_cli_machine_owner);
     if (line_cell == NULL)
@@ -442,7 +516,27 @@ void cli_report_save(const CliReportTextCfg *args)
     anularis.seg_publish(&(AnularisCfg){.ring = &s_errors_ring});
 }
 
-void cli_report_recent(const CliReportRootOutCfg *args)
+// One call of cli_report_save as a job of the report: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliReportTextCfg *args;
+} CliReportJobReportSave;
+
+// the job of cli_report_save, run by the thread that holds the claim of the report
+static void cli_report_save_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReportJobReportSave *const call = (CliReportJobReportSave *)context;
+    cli_report_save_run(call->args);
+}
+
+void cli_report_save(const CliReportTextCfg *args)
+{
+    CliReportJobReportSave call = {args};
+    cli_report_run(cli_report_save_job, &call);
+}
+
+static void cli_report_recent_run(const CliReportRootOutCfg *args)
 {
     if (!s_errors_positioned)
     {
@@ -463,6 +557,26 @@ void cli_report_recent(const CliReportRootOutCfg *args)
         mmgr_line_put(args->out, copied);
     }
     g_platform_guard->persistent_buf_release(copied, g_cli_machine_owner);
+}
+
+// One call of cli_report_recent as a job of the report: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliReportRootOutCfg *args;
+} CliReportJobReportRecent;
+
+// the job of cli_report_recent, run by the thread that holds the claim of the report
+static void cli_report_recent_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliReportJobReportRecent *const call = (CliReportJobReportRecent *)context;
+    cli_report_recent_run(call->args);
+}
+
+void cli_report_recent(const CliReportRootOutCfg *args)
+{
+    CliReportJobReportRecent call = {args};
+    cli_report_run(cli_report_recent_job, &call);
 }
 
 const char *cli_report_panic_category(const CliReportCfg *args)

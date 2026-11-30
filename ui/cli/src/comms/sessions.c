@@ -245,7 +245,14 @@ int cli_sessions_join_words(const CliSessionsCfg *args)
     return 1;
 }
 
-int cli_sessions_join(const CliSessionsCfg *args)
+// What one call of cli_sessions_join works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliWords words;
+} CliSessionsJoinCell;
+
+// cli_sessions_join, working in `cell`
+static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCell *cell)
 {
     if (args->address == NULL)
     {
@@ -320,16 +327,29 @@ int cli_sessions_join(const CliSessionsCfg *args)
         mmgr_line_put(args->err_msg, "the address does not fit the relay's line");
         return 0;
     }
-    static CliWords s_words;
     EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = &address, .line = line, .terminal = 0,
-               .words = &s_words, .forward = forward_read);
-    if (s_words.full)
+               .words = &cell->words, .forward = forward_read);
+    if (cell->words.full)
     {
         mmgr_line_put(args->err_msg, "the link's words do not fit");
         return 0;
     }
-    return EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = args->address, .words = s_words.word_text,
+    return EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = args->address, .words = cell->words.word_text,
                       .err_msg = args->err_msg);
+}
+
+int cli_sessions_join(const CliSessionsCfg *args)
+{
+    CliSessionsJoinCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_sessions_join_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    return done;
 }
 
 int cli_sessions_leave(const CliSessionsCfg *args)
@@ -401,7 +421,14 @@ void cli_sessions_list(const CliSessionsCfg *args)
     }
 }
 
-int cli_sessions_send(const CliSessionsCfg *args)
+// What one call of cli_sessions_send works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char body[CLI_SESSIONS_FRAME];
+} CliSessionsSendCell;
+
+// cli_sessions_send, working in `cell`
+static int cli_sessions_send_with(const CliSessionsCfg *args, CliSessionsSendCell *cell)
 {
     if (s_sessions.pending)
     {
@@ -418,8 +445,7 @@ int cli_sessions_send(const CliSessionsCfg *args)
         mmgr_line_put(args->err_msg, "a menu and a command are needed");
         return 0;
     }
-    static char s_body[CLI_SESSIONS_FRAME];
-    VerbaLinea body = {s_body, sizeof(s_body), 0ULL};
+    VerbaLinea body = {cell->body, sizeof(cell->body), 0ULL};
     s_sessions.id += 1ULL;
     mmgr_line_decimal(&body, s_sessions.id, 1u);
     mmgr_line_ch(&body, '\0');
@@ -447,10 +473,24 @@ int cli_sessions_send(const CliSessionsCfg *args)
         session.got = 0ULL;
         // a far end that stopped reading ended. Its line in the answer says so, with no wait for it
         session.answered = !EMBED_CALL(sessions_frame_write, SessionsOpCtx, .pipe_handle = session.child.in,
-                                       .bytes_read = (const unsigned char *)s_body, .size = body.at);
+                                       .bytes_read = (const unsigned char *)cell->body, .size = body.at);
         EMBED_CALL(session_write, SessionsOpCtx, .at = at, .session_read = &session);
     }
     return 1;
+}
+
+int cli_sessions_send(const CliSessionsCfg *args)
+{
+    CliSessionsSendCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_sessions_send_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    return done;
 }
 
 int cli_sessions_pending(void)
@@ -797,12 +837,14 @@ EMBED_INLINE void relay_text_put(const SessionsOpCtx *args)
     mmgr_line_put_n(out, text + from, ((to - from) < fits) ? (to - from) : fits);
 }
 
-// One request answered: its fields cut at their 0s, and the command run in a process of its own. It runs as this
-// program runs one from the command line, `imp [--root tree] <menu> <command> [words]`. Where a window is open on the
-// host, that process sends the command through the interface. Where none is, impero runs it here as the terminal can,
-// or opens the window to run it. The answer's mark is the exit code's, and its text is what the process printed. The
-// code cuts the text to what a frame of the answer's carries, and writes it as a frame to `pipe_handle`
-EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
+// What one call of relay_answered works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char reply[SESSIONS_ANSWER];
+} CliRelayAnsweredCell;
+
+// relay_answered, working in `cell`
+EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnsweredCell *cell)
 {
     const char *const body = (const char *)args->bytes_read;
     // the program's own path, a root word and its folder, the fields, and the NULL a run ends at
@@ -857,8 +899,7 @@ EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
                          .count = 0u, .run_result = run_result, .err_msg = &err_msg);
     }
     const int done = ran && (run_result->code == 0LL);
-    static char s_reply[SESSIONS_ANSWER];
-    VerbaLinea reply = {s_reply, sizeof(s_reply), 0ULL};
+    VerbaLinea reply = {cell->reply, sizeof(cell->reply), 0ULL};
     mmgr_line_put(&reply, id);
     mmgr_line_ch(&reply, '\0');
     mmgr_line_ch(&reply, done ? CLI_REACH_DONE : CLI_REACH_REFUSED);
@@ -880,12 +921,36 @@ EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     }
     (void)EMBED_CALL(sessions_frame_write, SessionsOpCtx, .pipe_handle = args->pipe_handle,
-                     .bytes_read = (const unsigned char *)s_reply, .size = mmgr_line_ok(&reply) ? reply.at : 0ULL);
+                     .bytes_read = (const unsigned char *)cell->reply, .size = mmgr_line_ok(&reply) ? reply.at : 0ULL);
 }
 
-int cli_sessions_relay(const CliSessionsCfg *args)
+// One request answered: its fields cut at their 0s, and the command run in a process of its own. It runs as this
+// program runs one from the command line, `imp [--root tree] <menu> <command> [words]`. Where a window is open on the
+// host, that process sends the command through the interface. Where none is, impero runs it here as the terminal can,
+// or opens the window to run it. The answer's mark is the exit code's, and its text is what the process printed. The
+// code cuts the text to what a frame of the answer's carries, and writes it as a frame to `pipe_handle`
+EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
 {
-    static unsigned char s_body[CLI_SESSIONS_FRAME];
+    CliRelayAnsweredCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    relay_answered_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+}
+
+// What one call of cli_sessions_relay works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned char body[CLI_SESSIONS_FRAME];
+} CliSessionsRelayCell;
+
+// cli_sessions_relay, working in `cell`
+static int cli_sessions_relay_with(const CliSessionsCfg *args, CliSessionsRelayCell *cell)
+{
     const unsigned long long in = cli_standard_input();
     const unsigned long long out = cli_standard_output();
     if ((args->address != NULL) && (args->root != NULL) &&
@@ -902,16 +967,30 @@ int cli_sessions_relay(const CliSessionsCfg *args)
             return 1;
         }
         const unsigned long long size = EMBED_CALL(sessions_head_read, SessionsOpCtx, .bytes_read = head);
-        if ((size == 0ULL) || (size > sizeof(s_body)))
+        if ((size == 0ULL) || (size > sizeof(cell->body)))
         {
             // a frame no request fits is the end of what this far end reads
             return 1;
         }
-        if (!EMBED_CALL(sessions_read_whole, SessionsOpCtx, .pipe_handle = in, .bytes = s_body, .size = size))
+        if (!EMBED_CALL(sessions_read_whole, SessionsOpCtx, .pipe_handle = in, .bytes = cell->body, .size = size))
         {
             return 1;
         }
-        EMBED_CALL(relay_answered, SessionsOpCtx, .root = args->root, .pipe_handle = out, .bytes_read = s_body,
+        EMBED_CALL(relay_answered, SessionsOpCtx, .root = args->root, .pipe_handle = out, .bytes_read = cell->body,
                    .size = size);
     }
+}
+
+int cli_sessions_relay(const CliSessionsCfg *args)
+{
+    CliSessionsRelayCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_sessions_relay_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    return done;
 }

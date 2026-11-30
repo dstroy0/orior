@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_tree.h: what the tree's sources share. That is its stored branches, each with its declarations in a cell of
-// its own, and the lock that guards their reads and writes. Also whether a walk goes
+// its own. Also the ring of jobs that runs every read and write of them. Also whether a walk goes
 #ifndef SYMBOLS_TREE_H
 #define SYMBOLS_TREE_H
 #include "embed_dispatch_layout.h"
@@ -52,14 +52,19 @@ typedef struct
     unsigned int below;
 } CliTreeBranch;
 
-// the folder that the tree reads, its top, written under the lock as a tree opens (symbols.c)
+// the folder that the tree reads, its top, written by a job of the tree as a tree opens (symbols.c)
 extern char g_cli_tree_root[CLI_PATH_MAX_LEN];
 // how many of the CLI_BRANCHES_MAX places the branches took (symbols_table.c)
 extern unsigned int g_cli_branch_count;
 // whether a walk goes (symbols.c)
-extern int g_cli_tree_walking;
+extern embed_atomic_u32 g_cli_tree_walking;
 
-// the branch at the place `file`, read into `branch_out`. The caller holds the lock for this call and each below
+// `run` with `context` run as one job of the tree, after the jobs pushed before it, and returned from as it ends.
+// A job that runs a job of the tree runs it at once (symbols.c)
+void cli_tree_run(void (*run)(void *context), void *context);
+
+// the branch at the place `file`, read into `branch_out`. The caller runs in a job of the tree for this call and
+// each below
 // (symbols_table.c)
 void cli_branch_read(const CliSymbolsTreeAtCfg *args);
 // `branch` written at the place `file`

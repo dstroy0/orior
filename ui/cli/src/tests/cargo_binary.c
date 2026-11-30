@@ -12,9 +12,6 @@
 // the max bytes of one line of Cargo's words read
 #define CLI_CARGO_LINE_TEXT (1ULL << 20u)
 
-static CliCargoTests s_binary_tests;
-static char s_path[CLI_PATH_TEXT];
-
 typedef struct
 {
     const CliCargoTarget *target;
@@ -152,8 +149,14 @@ EMBED_INLINE int binary_read(const CargoBinaryCtx *args)
     return 0;
 }
 
-// the program for the test found `one` built, read and written into `program`: 1, or 0 with why given
-EMBED_INLINE int binary_build(const CargoBinaryCtx *args)
+// What one call of binary_build works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char path[CLI_PATH_TEXT];
+} CliBinaryBuildCell;
+
+// binary_build, working in `cell`
+EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCell *cell)
 {
     const char *root = args->root;
     VerbaLinea *err_msg = args->err_msg;
@@ -188,8 +191,9 @@ EMBED_INLINE int binary_build(const CargoBinaryCtx *args)
     words[count] = "--manifest-path";
     words[count + 1u] = manifest;
     words[count + 2u] = NULL;
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_path, .size = sizeof(s_path));
-    const PlatformSetting settings[1] = {{"PATH", s_path}};
+    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
+               .size = sizeof(cell->path));
+    const PlatformSetting settings[1] = {{"PATH", cell->path}};
     CliRunResult *const run_result = cli_run_result_alloc();
     if (!EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = args->package, .settings = settings,
                     .count = 1u, .run_result = run_result, .err_msg = err_msg))
@@ -222,15 +226,38 @@ EMBED_INLINE int binary_build(const CargoBinaryCtx *args)
     return built;
 }
 
-int cli_cargo_binary(const CliCargoTestsIdCfg *args)
+// the program for the test found `one` built, read and written into `program`: 1, or 0 with why given
+EMBED_INLINE int binary_build(const CargoBinaryCtx *args)
 {
-    EMBED_CALL(cli_cargo_tests_table.cargo_find, CliCargoTestsCfg, .root = args->root, .tests = &s_binary_tests);
+    CliBinaryBuildCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_tests_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = binary_build_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_tests_owner);
+    return done;
+}
+
+// What one call of cli_cargo_binary works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliCargoTests binary_tests;
+} CliCargoBinaryCell;
+
+// cli_cargo_binary, working in `cell`
+static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryCell *cell)
+{
+    EMBED_CALL(cli_cargo_tests_table.cargo_find, CliCargoTestsCfg, .root = args->root, .tests = &cell->binary_tests);
     const CliCargoFound *one = NULL;
-    for (unsigned int at = 0u; (one == NULL) && (s_binary_tests.found != NULL) && (at < s_binary_tests.count); at += 1u)
+    for (unsigned int at = 0u; (one == NULL) && (cell->binary_tests.found != NULL) && (at < cell->binary_tests.count);
+         at += 1u)
     {
         one = (cellul.eq(&(CatenaFinitaCfg){
-                  .src = s_binary_tests.found[at].test.id, .other = args->id, .cap = CLI_POOL_BYTES}))
-                  ? &s_binary_tests.found[at]
+                  .src = cell->binary_tests.found[at].test.id, .other = args->id, .cap = CLI_POOL_BYTES}))
+                  ? &cell->binary_tests.found[at]
                   : NULL;
     }
     int built = 0;
@@ -257,14 +284,28 @@ int cli_cargo_binary(const CliCargoTestsIdCfg *args)
                               .bytes = cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = CLI_POOL_BYTES}) + 1u});
         }
     }
-    CliCargoPiece *piece = s_binary_tests.pieces;
+    CliCargoPiece *piece = cell->binary_tests.pieces;
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
         g_platform_guard->persistent_buf_release(piece, g_cli_cargo_owner);
         piece = next;
     }
-    g_platform_guard->persistent_buf_release(s_binary_tests.found, g_cli_cargo_owner);
-    s_binary_tests = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
+    g_platform_guard->persistent_buf_release(cell->binary_tests.found, g_cli_cargo_owner);
+    cell->binary_tests = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
     return built;
+}
+
+int cli_cargo_binary(const CliCargoTestsIdCfg *args)
+{
+    CliCargoBinaryCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_tests_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_cargo_binary_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_tests_owner);
+    return done;
 }

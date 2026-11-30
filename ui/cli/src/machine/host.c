@@ -113,16 +113,16 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
         if (valid_name)
         {
             char path[CLI_PATH_MAX_LEN];
-            static char s_text[4096];
+            char text_text[4096];
             VerbaLinea path_line = {path, sizeof(path), 0ULL};
             mmgr_line_put(&path_line, args->into);
             mmgr_line_ch(&path_line, '/');
             mmgr_line_put(&path_line, name);
-            VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+            VerbaLinea text = {text_text, sizeof(text_text), 0ULL};
             EMBED_CALL(cli_host.are_in, CliHostCfg, .name = name, .line = &text);
             if ((mmgr_line_finish(&path_line) == 0ULL) || !mmgr_line_ok(&text) ||
                 !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                            .bytes = s_text, .size = text.at) ||
+                            .bytes = text_text, .size = text.at) ||
                 !EMBED_CALL(cli_path_file_internal.file_runnable, CliPathFileCtx, .path = path))
             {
                 mmgr_line_put(args->err_msg, path);
@@ -137,10 +137,15 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
     return count;
 }
 
-// Inside a sandbox, a stand-in made for each program on the machine's PATH. Their folder goes first on orior's own
-// PATH, which all that it starts take. How many it made, -1 with why given, or -2 outside a sandbox. It runs as impero
-// starts, before it starts anything else
-long long cli_host_prepare(const CliHostIntoCfg *args)
+// What one call of cli_host_prepare works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char names[1u << 22u];
+    char old[QUERY_ENVIRONMENT_MAX_LEN];
+} CliHostPrepareCell;
+
+// cli_host_prepare, working in `cell`
+static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepareCell *cell)
 {
     if (!cli_sandbox())
     {
@@ -156,20 +161,19 @@ long long cli_host_prepare(const CliHostIntoCfg *args)
         mmgr_line_put(args->err_msg, "flatpak-spawn: it could not be started");
         return -1LL;
     }
-    static char s_names[1u << 22u];
     unsigned long long length = 0ULL;
     for (;;)
     {
         const unsigned long long got =
             EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &list_entries,
-                       .piece = s_names + length, .capacity_u64 = sizeof(s_names) - 1u - length);
+                       .piece = cell->names + length, .capacity_u64 = sizeof(cell->names) - 1u - length);
         if (got == 0ULL)
         {
             break;
         }
         length += got;
     }
-    s_names[length] = '\0';
+    cell->names[length] = '\0';
     if (EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &list_entries) != 0LL)
     {
         mmgr_line_put(args->err_msg, "flatpak-spawn --host: it did not list the machine's programs");
@@ -181,25 +185,41 @@ long long cli_host_prepare(const CliHostIntoCfg *args)
         mmgr_line_put(args->err_msg, "the stand-ins have no folder");
         return -1LL;
     }
-    const long long made = EMBED_CALL(cli_host_into.are_ins_write, CliHostIntoCfg, .into = into, .names = s_names,
+    const long long made = EMBED_CALL(cli_host_into.are_ins_write, CliHostIntoCfg, .into = into, .names = cell->names,
                                       .err_msg = args->err_msg);
     if (made >= 0LL)
     {
-        static char s_path[32768];
-        static char s_old[QUERY_ENVIRONMENT_MAX_LEN];
-        VerbaLinea path = {s_path, sizeof(s_path), 0ULL};
+        char path_text[32768];
+        VerbaLinea path = {path_text, sizeof(path_text), 0ULL};
         mmgr_line_put(&path, into);
         if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
-                       .value_out = s_old, .capacity = sizeof(s_old)))
+                       .value_out = cell->old, .capacity = sizeof(cell->old)))
         {
             mmgr_line_ch(&path, ':');
-            mmgr_line_put(&path, s_old);
+            mmgr_line_put(&path, cell->old);
         }
         // impero starts nothing before this, and no thread of its own runs yet
         if (mmgr_line_finish(&path) != 0ULL)
         {
-            EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH", .value = s_path);
+            EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH", .value = path_text);
         }
     }
     return made;
+}
+
+// Inside a sandbox, a stand-in made for each program on the machine's PATH. Their folder goes first on orior's own
+// PATH, which all that it starts take. How many it made, -1 with why given, or -2 outside a sandbox. It runs as impero
+// starts, before it starts anything else
+long long cli_host_prepare(const CliHostIntoCfg *args)
+{
+    CliHostPrepareCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_machine_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const long long done = cli_host_prepare_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
+    return done;
 }

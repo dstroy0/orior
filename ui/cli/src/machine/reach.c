@@ -259,8 +259,8 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
 {
     CliIpcClient *client = args->client;
     VerbaLinea *err_msg = args->err_msg;
-    static char s_request_buf[1u << 16u];
-    static char s_body[1u << 16u];
+    char request_buf[1u << 16u];
+    char body_text[1u << 16u];
     unsigned char secret[8];
     char id[24];
     char channel[64];
@@ -284,7 +284,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     {
         return 0;
     }
-    VerbaLinea request_line = {s_request_buf, sizeof(s_request_buf), 0ULL};
+    VerbaLinea request_line = {request_buf, sizeof(request_buf), 0ULL};
     mmgr_line_put(&request_line, id);
     mmgr_line_ch(&request_line, '\0');
     mmgr_line_put(&request_line, args->menu);
@@ -311,7 +311,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     // window received and did not answer
     char from[CLI_NAME_MAX_LEN];
     char reply_channel[CLI_NAME_MAX_LEN];
-    VerbaLinea body = {s_body, sizeof(s_body), 0ULL};
+    VerbaLinea body = {body_text, sizeof(body_text), 0ULL};
     if (!EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = CLI_REACH_WAIT,
                     .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
     {

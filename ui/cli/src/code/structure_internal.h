@@ -136,9 +136,9 @@ typedef struct
     CliNameRecord room[CLI_STRUCTURE_NAME_RUN];
 } CliNameOrder;
 
-// Everything one compare stores, guarded by the compare's lock while it runs (structure_compare.c): with the band of
+// Everything one compare stores, a record of that compare that each context passes down. It holds the band of
 // Myers' frontier for each edit, and the names
-typedef struct
+typedef struct CliStructureState
 {
     int frontier[(2u * CLI_MAX_EDITS) + 3u];
     int trace[(CLI_MAX_EDITS + 2u) * (CLI_MAX_EDITS + 2u)];
@@ -177,9 +177,6 @@ typedef struct
     unsigned int renames[CLI_STRUCTURE_TOKENS];
 } CliStructureState;
 
-// the one compare's state, a cell taken with the compare's lock and given back with it (structure_compare.c)
-extern CliStructureState *g_cli_structure;
-
 // the renamed names of a compare, found in order. Their count (structure_marks.c)
 unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *args);
 // the tokens of each moved line, marked moved
@@ -199,6 +196,7 @@ struct CliStructureACtx
     unsigned int m;
     CliStep *steps;
     unsigned int capacity;
+    struct CliStructureState *state;
 };
 
 struct CliStructureTextCtx
@@ -206,6 +204,7 @@ struct CliStructureTextCtx
     const char *text;
     unsigned long long size;
     CliSide *side;
+    struct CliStructureState *state;
 };
 
 struct CliStructureCompareRenamesCtx
@@ -213,29 +212,34 @@ struct CliStructureCompareRenamesCtx
     const CliCompare *compare_read;
     unsigned int renames;
     VerbaLinea *out;
+    struct CliStructureState *state;
 };
 
 struct CliStructureOneCtx
 {
     const void *one;
     const void *other;
+    struct CliStructureState *state;
 };
 
 struct CliStructureOldCtx
 {
     CliSide *old;
     CliSide *now;
+    struct CliStructureState *state;
 };
 
 struct CliStructureSideCtx
 {
     const CliSide *side_read;
     unsigned int token;
+    struct CliStructureState *state;
 };
 
 struct CliStructureCtx
 {
     CliCompare *compare;
+    struct CliStructureState *state;
 };
 
 typedef struct

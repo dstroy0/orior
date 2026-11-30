@@ -250,9 +250,15 @@ EMBED_INLINE int cli_space(const RunnerCtx *args)
     return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r'));
 }
 
-int cli_runner_shell_words(const CliRunnerTextCfg *args)
+// What one call of cli_runner_shell_words works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_word[CLI_WORDS_TEXT];
+    char word[CLI_WORDS_TEXT];
+} CliRunnerShellWordsCell;
+
+// cli_runner_shell_words, working in `cell`
+static int cli_runner_shell_words_with(const CliRunnerTextCfg *args, CliRunnerShellWordsCell *cell)
+{
     unsigned long long length = 0ULL;
     int started = 0;
     char quote = '\0';
@@ -266,14 +272,14 @@ int cli_runner_shell_words(const CliRunnerTextCfg *args)
         }
         else if ((quote == '"') && (character == '\\'))
         {
-            s_word[length] = (at[1] != '\0') ? at[1] : '\\';
-            length += (length + 1u < sizeof(s_word)) ? 1ULL : 0ULL;
+            cell->word[length] = (at[1] != '\0') ? at[1] : '\\';
+            length += (length + 1u < sizeof(cell->word)) ? 1ULL : 0ULL;
             at += (at[1] != '\0') ? 1 : 0;
         }
         else if (quote != '\0')
         {
-            s_word[length] = character;
-            length += (length + 1u < sizeof(s_word)) ? 1ULL : 0ULL;
+            cell->word[length] = character;
+            length += (length + 1u < sizeof(cell->word)) ? 1ULL : 0ULL;
         }
         else if ((character == '\'') || (character == '"'))
         {
@@ -284,17 +290,17 @@ int cli_runner_shell_words(const CliRunnerTextCfg *args)
         {
             if (started)
             {
-                s_word[length] = '\0';
+                cell->word[length] = '\0';
                 EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
-                           .word_text = s_word);
+                           .word_text = cell->word);
                 length = 0ULL;
                 started = 0;
             }
         }
         else
         {
-            s_word[length] = character;
-            length += (length + 1u < sizeof(s_word)) ? 1ULL : 0ULL;
+            cell->word[length] = character;
+            length += (length + 1u < sizeof(cell->word)) ? 1ULL : 0ULL;
             started = 1;
         }
         at += 1;
@@ -307,21 +313,55 @@ int cli_runner_shell_words(const CliRunnerTextCfg *args)
     }
     if (started)
     {
-        s_word[length] = '\0';
+        cell->word[length] = '\0';
         EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = s_word);
+                   .word_text = cell->word);
     }
     return 1;
 }
 
+int cli_runner_shell_words(const CliRunnerTextCfg *args)
+{
+    CliRunnerShellWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_runner_shell_words_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    return done;
+}
+
 EMBED_INLINE int cli_runner_text_words(const RunnerCtx *args);
+
+// What one call of cli_runner_program_words works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char text[QUERY_ENVIRONMENT_MAX_LEN];
+} CliRunnerProgramWordsCell;
+
+// cli_runner_program_words, working in `cell`
+static int cli_runner_program_words_with(const CliRunnerVariableCfg *args, CliRunnerProgramWordsCell *cell)
+{
+    const int words_read = EMBED_CALL(cli_runner_text_words, RunnerCtx, .variable = args->variable,
+                                      .text_out = cell->text, .capacity = sizeof(cell->text), .words = args->words);
+    return words_read;
+}
 
 int cli_runner_program_words(const CliRunnerVariableCfg *args)
 {
-    static char s_text[QUERY_ENVIRONMENT_MAX_LEN];
-    const int words_read = EMBED_CALL(cli_runner_text_words, RunnerCtx, .variable = args->variable, .text_out = s_text,
-                                      .capacity = sizeof(s_text), .words = args->words);
-    return words_read;
+    CliRunnerProgramWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_runner_program_words_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    return done;
 }
 
 // the program that `variable` names, read into `text`, sized for `capacity`, with its words put into `words`. 1, or 0

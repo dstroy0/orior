@@ -13,6 +13,7 @@
 #define LSP_H
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
+#include "../command_line/job_ring.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliLspErrMsgCfg CliLspErrMsgCfg;
@@ -77,11 +78,13 @@ typedef struct
     unsigned long long end;
 } CliLspReader;
 
-// Where a framed message goes: a function that writes `size` bytes whole, 1, or 0 where it could not, and its sink
+// Where a framed message goes: a function that writes `size` bytes whole, 1, or 0 where it could not, and its sink.
+// Then the ring that each message goes out whole on, one at a time, which the writer's owner keeps
 typedef struct
 {
     int (*write)(const CliSinkBytesSizeCfg *args);
     void *sink;
+    CliJobRing *writes;
 } CliLspWriter;
 
 // A piece of a message's body: its bytes, written as they are, or as a JSON string's characters where `quoted`. The
@@ -98,7 +101,8 @@ typedef struct
 // a piece of a message written as the literal `text_` is, its size counted from the literal
 #define CLI_LSP_RAW(text_) {(text_), sizeof(text_) - 1ULL, 0, NULL, 0ULL}
 
-// `size` bytes of a JSON body, framed and written whole by `writer` under `lock`. 1, or 0 with why (lsp_wire.c)
+// `size` bytes of a JSON body, framed and written whole by `writer`, as one job of its ring. 1, or 0 with why
+// (lsp_wire.c)
 int cli_lsp_send(const CliLspWriterCfg *args);
 // the same for a body made of `count` pieces, each text written as a JSON string's characters as it goes. Thus the call
 // never copies a file's whole text. It answers as cli_lsp_send does

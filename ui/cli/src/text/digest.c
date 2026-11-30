@@ -225,16 +225,16 @@ void cli_hmac_sha256_text(const CliDigestTextCfg *args)
 void cli_pbkdf2_sha256(const CliDigestPasswordCfg *args)
 {
     // the salt and the block's number, 1, big-endian, as the first round's message
-    static unsigned char s_first[4096u + 4u];
+    unsigned char first_text[4096u + 4u];
     const unsigned long long salt_len = (args->salt_size < 4096ULL) ? args->salt_size : 4096ULL;
-    memor.cpy(&(MemoriaCfg){.dst = s_first, .src = args->salt, .bytes = (embed_word)salt_len});
-    s_first[salt_len] = 0u;
-    s_first[salt_len + 1u] = 0u;
-    s_first[salt_len + 2u] = 0u;
-    s_first[salt_len + 3u] = 1u;
+    memor.cpy(&(MemoriaCfg){.dst = first_text, .src = args->salt, .bytes = (embed_word)salt_len});
+    first_text[salt_len] = 0u;
+    first_text[salt_len + 1u] = 0u;
+    first_text[salt_len + 2u] = 0u;
+    first_text[salt_len + 3u] = 1u;
     unsigned char last[32];
     EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = args->password,
-               .key_size = args->password_size, .message = s_first, .message_size = salt_len + 4ULL,
+               .key_size = args->password_size, .message = first_text, .message_size = salt_len + 4ULL,
                .signed_digest = last);
     memor.cpy(&(MemoriaCfg){.dst = args->derived, .src = last, .bytes = 32u});
     for (unsigned int round = 1u; round < args->rounds; round += 1u)

@@ -4,6 +4,7 @@
 // call reports what each process receives. The run ends once its processes do, with its coverage and its counts
 // reported
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../machine/cores.h"
 #include "../programs/executables.h"
@@ -11,21 +12,31 @@
 
 #include "../text/text.h"
 
-int g_cli_test_stopped;
+embed_atomic_u32 g_cli_test_stopped;
 
 static CliTestRun *s_runs[CLI_TEST_RUNS];
 static CliWake s_runs_wake = CLI_WAKE_INIT;
 static CliTestRun *s_going;
 static unsigned long long s_last;
-static unsigned long long s_scratch;
+static embed_atomic_u64 s_scratch;
+
+// The jobs that read and write the places of the runs, the run that goes, the last number and each run's reports.
+// They run one at a time, on a claim and job ring of their own
+static CliJobRing s_tests_jobs = CLI_JOB_RING_INIT(s_tests_jobs);
+
+// `run` with `context` run as one job of the tests ring
+static void tests_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_tests_jobs, run, context);
+}
 
 int cli_test_stop(void)
 {
-    const int stopped = g_cli_test_stopped;
+    const int stopped = (EMBED_ATOMIC_LOAD(&g_cli_test_stopped) != 0u);
     return stopped;
 }
 
-const char *cli_test_append(const CliTestRunsRunTextCtx *args)
+static const char *cli_test_append_run(const CliTestRunsRunTextCtx *args)
 {
     const char *put = "";
     if (args->run->used + args->length + 1ULL <= CLI_TEST_TEXT)
@@ -39,7 +50,29 @@ const char *cli_test_append(const CliTestRunsRunTextCtx *args)
     return put;
 }
 
-void cli_test_outcome_count(const CliTestRunsRunLengthCtx *args)
+// One call of cli_test_append as a job of the tests: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliTestRunsRunTextCtx *args;
+    const char *result;
+} CliTestsJobTestAppend;
+
+// the job of cli_test_append, run by the thread that holds the claim of the tests
+static void cli_test_append_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTestsJobTestAppend *const call = (CliTestsJobTestAppend *)context;
+    call->result = cli_test_append_run(call->args);
+}
+
+const char *cli_test_append(const CliTestRunsRunTextCtx *args)
+{
+    CliTestsJobTestAppend call = {args, ""};
+    tests_run(cli_test_append_job, &call);
+    return call.result;
+}
+
+static void cli_test_outcome_count_run(const CliTestRunsRunLengthCtx *args)
 {
     args->run->passed +=
         (cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "passed", .cap = CLI_POOL_BYTES})) ? 1ULL : 0ULL;
@@ -52,7 +85,27 @@ void cli_test_outcome_count(const CliTestRunsRunLengthCtx *args)
             : 0ULL;
 }
 
-void cli_test_message_set(const CliTestRunsRunTextCtx *args)
+// One call of cli_test_outcome_count as a job of the tests: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliTestRunsRunLengthCtx *args;
+} CliTestsJobTestOutcomeCount;
+
+// the job of cli_test_outcome_count, run by the thread that holds the claim of the tests
+static void cli_test_outcome_count_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTestsJobTestOutcomeCount *const call = (CliTestsJobTestOutcomeCount *)context;
+    cli_test_outcome_count_run(call->args);
+}
+
+void cli_test_outcome_count(const CliTestRunsRunLengthCtx *args)
+{
+    CliTestsJobTestOutcomeCount call = {args};
+    tests_run(cli_test_outcome_count_job, &call);
+}
+
+static void cli_test_message_set_run(const CliTestRunsRunTextCtx *args)
 {
     if (args->run->message[0] == '\0')
     {
@@ -60,6 +113,26 @@ void cli_test_message_set(const CliTestRunsRunTextCtx *args)
         mmgr_line_put_n(&line, args->text, args->length);
         mmgr_line_finish(&line);
     }
+}
+
+// One call of cli_test_message_set as a job of the tests: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliTestRunsRunTextCtx *args;
+} CliTestsJobTestMessageSet;
+
+// the job of cli_test_message_set, run by the thread that holds the claim of the tests
+static void cli_test_message_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTestsJobTestMessageSet *const call = (CliTestsJobTestMessageSet *)context;
+    cli_test_message_set_run(call->args);
+}
+
+void cli_test_message_set(const CliTestRunsRunTextCtx *args)
+{
+    CliTestsJobTestMessageSet call = {args};
+    tests_run(cli_test_message_set_job, &call);
 }
 
 typedef struct
@@ -183,13 +256,29 @@ void cli_test_result_emit(const CliTestRunsOutcomeCtx *args)
     }
 }
 
+// the run no more the run that goes, as a job of the tests ring
+static void test_unwent_job(void *context)
+{
+    // Explicit cast reads the context as the run
+    const CliTestRun *const run = (const CliTestRun *)context;
+    s_going = (s_going == run) ? NULL : s_going;
+}
+
+// the run's place given back, as a job of the tests ring
+static void test_placed_free_job(void *context)
+{
+    // Explicit cast reads the context as the run
+    const CliTestRun *const run = (const CliTestRun *)context;
+    s_runs[run->place] = NULL;
+}
+
 // a run ended once each of its threads did. That is its coverage reported, its processes waited for, and its counts and
 // what it reports reported. Also its folder taken away, and its place given back
 static void test_end(void *context)
 {
     CliTestRun *const run = (CliTestRun *)context;
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->wake);
-    while (run->going > 0u)
+    while (EMBED_ATOMIC_LOAD(&run->going) > 0u)
     {
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &run->wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->wake);
@@ -204,8 +293,8 @@ static void test_end(void *context)
             EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &worker->spawned);
         }
     }
-    const int stopped = g_cli_test_stopped;
-    s_going = (s_going == run) ? NULL : s_going;
+    const int stopped = (EMBED_ATOMIC_LOAD(&g_cli_test_stopped) != 0u);
+    tests_run(test_unwent_job, run);
     char done[CLI_TEST_MESSAGE_MAX_LEN + 512u];
     VerbaLinea out = {done, sizeof(done), 0ULL};
     mmgr_line_put(&out, "{\"type\":\"done\",\"run\":");
@@ -230,14 +319,25 @@ static void test_end(void *context)
     {
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = run->scratch);
     }
-    s_runs[run->place] = NULL;
+    tests_run(test_placed_free_job, run);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_runs_wake);
+}
+
+// the run that goes taken and made none, as a job of the tests ring
+static void test_stopped_job(void *context)
+{
+    // Explicit cast reads the context as where the run goes
+    const CliTestRun **const run = (const CliTestRun **)context;
+    *run = s_going;
+    s_going = NULL;
 }
 
 void cli_test_runs_stop(void)
 {
-    g_cli_test_stopped = 1;
-    const CliTestRun *const run = s_going;
+    EMBED_ATOMIC_STORE(&g_cli_test_stopped, 1u);
+    // the run that goes taken in a job, and its processes ended after it
+    const CliTestRun *run = NULL;
+    tests_run(test_stopped_job, &run);
     for (unsigned int at = 0u; (run != NULL) && (at < run->worker_count); at += 1u)
     {
         if (run->workers[at].spawned.process != 0ULL)
@@ -245,7 +345,37 @@ void cli_test_runs_stop(void)
             EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &run->workers[at].spawned);
         }
     }
-    s_going = NULL;
+}
+
+// a run's record holds the wake that its workers wait on. Thus the records stay fixed outside the pool, one for each
+// run place. There they punch no hole in the persistent tier
+static CliTestRun s_places[CLI_TEST_RUNS];
+
+// the first free place of the runs taken into `context`, CLI_TEST_RUNS where every place runs, as a job of the tests
+// ring
+static void test_placed_job(void *context)
+{
+    // Explicit cast reads the context as where the place goes
+    unsigned int *const at = (unsigned int *)context;
+    *at = 0u;
+    while ((*at < CLI_TEST_RUNS) && (s_runs[*at] != NULL))
+    {
+        *at += 1u;
+    }
+    if (*at < CLI_TEST_RUNS)
+    {
+        s_runs[*at] = &s_places[*at];
+    }
+}
+
+// the run given the next number and made the run that goes, as a job of the tests ring
+static void test_going_job(void *context)
+{
+    // Explicit cast reads the context as the run
+    CliTestRun *const run = (CliTestRun *)context;
+    s_last += 1ULL;
+    run->number = s_last;
+    s_going = run;
 }
 
 // a place for a run taken once one is free, the run a cell given back as it ends, made empty, its number the next. The
@@ -257,28 +387,18 @@ static CliTestRun *test_run_alloc(void)
     while (at == CLI_TEST_RUNS)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_runs_wake);
-        at = 0u;
-        while ((at < CLI_TEST_RUNS) && (s_runs[at] != NULL))
-        {
-            at += 1u;
-        }
+        tests_run(test_placed_job, &at);
         if (at == CLI_TEST_RUNS)
         {
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_runs_wake, .seen = wake_seen);
         }
     }
-    // a run's record holds the wake that its workers wait on. Thus the records stay fixed outside the pool, one for
-    // each run place. There they punch no hole in the persistent tier
-    static CliTestRun s_places[CLI_TEST_RUNS];
     run = &s_places[at];
     run->place = at;
-    s_runs[at] = run;
-    s_last += 1ULL;
-    run->number = s_last;
-    g_cli_test_stopped = 0;
-    s_going = run;
+    tests_run(test_going_job, run);
+    EMBED_ATOMIC_STORE(&g_cli_test_stopped, 0u);
     run->wake = (CliWake)CLI_WAKE_INIT;
-    run->going = 0u;
+    EMBED_ATOMIC_STORE(&run->going, 0u);
     run->passed = 0ULL;
     run->failed = 0ULL;
     run->skipped = 0ULL;
@@ -413,8 +533,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     mmgr_line_put(&name_line, "orior-tests-");
     mmgr_line_decimal(&name_line, cli_process_own(), 1u);
     mmgr_line_ch(&name_line, '-');
-    mmgr_line_decimal(&name_line, s_scratch, 1u);
-    s_scratch += 1ULL;
+    mmgr_line_decimal(&name_line, EMBED_ATOMIC_ADD_64(&s_scratch, 1ULL), 1u);
     mmgr_line_finish(&name_line);
     EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = temporary, .relative = name, .joined = run->scratch);

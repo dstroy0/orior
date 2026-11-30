@@ -30,6 +30,8 @@ static CliSchemaRead s_read;
 static char s_out[1u << 18u];
 static CliCompletions s_items;
 static char s_dir[CLI_PATH_MAX_LEN];
+// the work that the internal calls of each test read and write in
+static CliSchemaWork *s_work;
 static const CliJson *s_json;
 
 // the findings of `text`, the file `name` of the tree at `root`, read into the shared tree: the array's node
@@ -108,7 +110,7 @@ static int error_contains(const char *part)
 {
     for (unsigned int at = 0u; at < s_read.errors; at += 1u)
     {
-        if (cellul.find(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = &s_read, .at = s_read.error[at].message_at), .cap = CLI_POOL_BYTES, .other = part, .other_cap = CLI_POOL_BYTES}) != NULL)
+        if (cellul.find(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = s_work, .read = &s_read, .at = s_read.error[at].message_at), .cap = CLI_POOL_BYTES, .other = part, .other_cap = CLI_POOL_BYTES}) != NULL)
         {
             return 1;
         }
@@ -120,15 +122,19 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("schema", s_dir);
+    s_work = cli_schema_work_taken();
+    TEST_ASSERT_NOT_NULL(s_work);
 }
 
 void tearDown(void)
 {
+    cli_schema_free(s_work);
+    s_work = NULL;
 }
 
 void test_json_reads_with_its_faults(void)
 {
-    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .text = s_faulty_text, .size = sizeof(s_faulty_text) - 1u, .read_out = &s_read);
+    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .work = s_work, .text = s_faulty_text, .size = sizeof(s_faulty_text) - 1u, .read_out = &s_read);
     TEST_ASSERT_EQUAL_UINT(3u, s_read.errors);
     TEST_ASSERT_TRUE(error_contains("No item follows"));
     TEST_ASSERT_TRUE(error_contains("`tru` is no value"));
@@ -144,7 +150,7 @@ void test_json_reads_with_its_faults(void)
 
 void test_json_reads_with_its_positions(void)
 {
-    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .text = s_faulty_text, .size = sizeof(s_faulty_text) - 1u, .read_out = &s_read);
+    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .work = s_work, .text = s_faulty_text, .size = sizeof(s_faulty_text) - 1u, .read_out = &s_read);
     TEST_ASSERT_NOT_EQUAL(CLI_SCHEMA_NONE, s_read.root);
     const CliSchemaNode *const root = &s_read.node[s_read.root];
     TEST_ASSERT_EQUAL_INT(CLI_SCHEMA_OBJECT, root->type);
@@ -169,7 +175,7 @@ void test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell(void)
         mmgr_line_put(&many, (item == 0u) ? "{\"k\": 1}" : ",{\"k\": 1}");
     }
     mmgr_line_ch(&many, ']');
-    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .text = s_many, .size = many.at, .read_out = &s_read);
+    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .work = s_work, .text = s_many, .size = many.at, .read_out = &s_read);
     TEST_ASSERT_EQUAL_UINT(0u, s_read.errors);
     TEST_ASSERT_FALSE(s_read.full);
     TEST_ASSERT_EQUAL_UINT(6001u, s_read.nodes);

@@ -395,10 +395,18 @@ static void cli_fullest_each(const CliEachNameIsFolderCfg *args)
     g_platform_guard->persistent_buf_release(text, g_cli_executables_owner);
 }
 
-void cli_executables_run_result_advice(const CliExecutablesRootCfg *args)
+// What one call of cli_executables_run_result_advice works in, a cell of the temporary tier that the call takes and
+// gives back
+typedef struct
+{
+    CliFullest fullest;
+} CliExecutablesRunResultAdviceCell;
+
+// cli_executables_run_result_advice, working in `cell`
+static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *args,
+                                                   CliExecutablesRunResultAdviceCell *cell)
 {
     const CliRunLines *lines = args->lines;
-    static CliFullest s_fullest;
     char print_buf[CLI_PATH_MAX_LEN * 2u];
     const char *const reason = cli_executables_host.unstarted(args);
     if (reason != NULL)
@@ -484,18 +492,18 @@ void cli_executables_run_result_advice(const CliExecutablesRootCfg *args)
         }
         else
         {
-            s_fullest.folder = folder;
-            s_fullest.module = module;
-            s_fullest.length = length;
-            VerbaLinea best = {s_fullest.best, sizeof(s_fullest.best), 0ULL};
+            cell->fullest.folder = folder;
+            cell->fullest.module = module;
+            cell->fullest.length = length;
+            VerbaLinea best = {cell->fullest.best, sizeof(cell->fullest.best), 0ULL};
             mmgr_line_put_n(&best, module, length);
             mmgr_line_finish(&best);
             EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
-                       .each = cli_fullest_each, .context_bytess = &s_fullest);
-            mmgr_line_put(&line, s_fullest.best);
+                       .each = cli_fullest_each, .context_bytess = &cell->fullest);
+            mmgr_line_put(&line, cell->fullest.best);
             mmgr_line_put(&line, " is a module the frozen program imports by its name as it runs, which PyInstaller "
                                  "cannot see: add '");
-            mmgr_line_put(&line, s_fullest.best);
+            mmgr_line_put(&line, cell->fullest.best);
             mmgr_line_put(&line, "' to hiddenimports in ");
             mmgr_line_put(&line, spec);
         }
@@ -504,4 +512,18 @@ void cli_executables_run_result_advice(const CliExecutablesRootCfg *args)
     }
     g_platform_guard->persistent_buf_release(read, g_cli_executables_owner);
     g_platform_guard->persistent_buf_release(warned, g_cli_executables_owner);
+}
+
+void cli_executables_run_result_advice(const CliExecutablesRootCfg *args)
+{
+    CliExecutablesRunResultAdviceCell *const cell =
+        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_executables_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_executables_run_result_advice_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_executables_owner);
 }

@@ -11,9 +11,9 @@
 #include "embed_types.h"
 #include "print.h"
 
-// The listing, its layout and the characters a run is arranged from, sized to the longest run: the work state, a cell
-// taken with the lock printing is done under, its lists cells of their own at their max, every one given back with the
-// lock
+// The listing, its layout and the characters that the code arranges a run from, sized to the longest run: the work
+// state. A job of the print ring sets it up with its lists, cells of their own at their max. The job gives every one
+// back as it ends
 typedef struct
 {
     CliPrintListing listing;
@@ -22,7 +22,7 @@ typedef struct
     unsigned int characters_capacity;
 } CliPrintWorkState;
 
-// the work state, NULL where the cells could not meet it, and the lock printing is done under
+// the work state, NULL outside a job of the print ring
 static CliPrintWorkState *s_work_state;
 
 void cli_print_alloc(void)

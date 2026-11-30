@@ -6,6 +6,59 @@
 #include "../command_line/callback_cfg.h"
 #include "debug_internal.h"
 
+// The start of the clear of a step across: the session, and whether a clear starts
+typedef struct
+{
+    CliDebugSession *session;
+    int clears;
+} CliDebugClearing;
+
+// The end of the clear of a step across, as a job of the sessions. The clear's use goes back, and the place goes
+// free where nothing else holds it
+static void across_cleared_job(void *context)
+{
+    // Explicit cast reads the context as the session that the clear is of
+    CliDebugSession *const session = (CliDebugSession *)context;
+    session->clearing = 0;
+    session->users -= 1u;
+    if (!session->list_entries && session->adapter_ended && (session->users == 0u))
+    {
+        EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = session);
+        cli_json_stored_release(&(CliJsonStoredCfg){.stored = &session->start});
+        session->reserved = 0;
+    }
+}
+
+// The start of the clear of a step across, as a job of the sessions: 1 where a clear starts, its use taken
+static void across_clearing_job(void *context)
+{
+    // Explicit cast reads the context as the session and whether its clear starts
+    CliDebugClearing *const clearing = (CliDebugClearing *)context;
+    CliDebugSession *const session = clearing->session;
+    clearing->clears = session->has_across && !session->clearing;
+    if (clearing->clears)
+    {
+        session->has_across = 0;
+        session->cleared = session->across;
+        session->clearing = 1;
+        session->users += 1u;
+    }
+}
+
+// The last event of an adapter, as a job of the sessions: the place goes free once nothing else uses it
+static void adapter_ended_job(void *context)
+{
+    // Explicit cast reads the context as the session whose adapter ended
+    CliDebugSession *const session = (CliDebugSession *)context;
+    session->adapter_ended = 1;
+    if (!session->list_entries && (session->users == 0u))
+    {
+        EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = session);
+        cli_json_stored_release(&(CliJsonStoredCfg){.stored = &session->start});
+        session->reserved = 0;
+    }
+}
+
 // the breakpoints a step across set on the native session taken away, on a thread of their own
 static void step_across_clear(void *context)
 {
@@ -25,14 +78,7 @@ static void step_across_clear(void *context)
         EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
         EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = native);
     }
-    session->clearing = 0;
-    session->users -= 1u;
-    if (!session->list_entries && session->adapter_ended && (session->users == 0u))
-    {
-        EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = session);
-        cli_json_stored_release(&(CliJsonStoredCfg){.stored = &session->start});
-        session->reserved = 0;
-    }
+    cli_debug_run(across_cleared_job, session);
 }
 
 typedef struct
@@ -47,7 +93,7 @@ typedef struct
 // a stop read into `json` at `root`, reported as a data breakpoint's stop. That is where the session's data breakpoints
 // are lldb's watchpoints, and the stop is at a breakpoint none of whose numbers the reader placed. 1 with it written
 // into `out`, or 0 where the call reports it as it came
-EMBED_INLINE int stop_rewritten(const DebugEventsCtx *args)
+EMBED_INLINE int stop_rewritten_run(const DebugEventsCtx *args)
 {
     CliJson *json = args->json;
     VerbaLinea *out = args->out;
@@ -56,7 +102,7 @@ EMBED_INLINE int stop_rewritten(const DebugEventsCtx *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                       .object = args->root, .name = "reason"),
                    .length_pointer = NULL);
-    const int watching = args->session->watching;
+    const int watching = (int)EMBED_ATOMIC_LOAD(&args->session->watching);
     if ((args->root == CLI_JSON_NONE) || (reason == NULL) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "breakpoint", .cap = CLI_POOL_BYTES})) || !watching)
     {
@@ -107,6 +153,28 @@ EMBED_INLINE int stop_rewritten(const DebugEventsCtx *args)
     return !json->full && mmgr_line_ok(out);
 }
 
+// One call of stop_rewritten as a job of the sessions: its arguments, and its result as the job ends
+typedef struct
+{
+    const DebugEventsCtx *args;
+    int result;
+} CliSessionsJobStopRewritten;
+
+// the job of stop_rewritten, run by the thread that holds the claim of the sessions
+static void stop_rewritten_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSessionsJobStopRewritten *const call = (CliSessionsJobStopRewritten *)context;
+    call->result = stop_rewritten_run(call->args);
+}
+
+EMBED_INLINE int stop_rewritten(const DebugEventsCtx *args)
+{
+    CliSessionsJobStopRewritten call = {args, 0};
+    cli_debug_run(stop_rewritten_job, &call);
+    return call.result;
+}
+
 // a stop's body reported as a data breakpoint's stop, as stop_rewritten reports it. The call reads the body into a tree
 // taken to its size and given back. 1 with the body written into `out`, or 0 where the call reports it as it came
 EMBED_INLINE int data_stop_rewritten(const DebugEventsCtx *args)
@@ -132,7 +200,7 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
     CliDebugSession *const session = (CliDebugSession *)context;
     if (cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "initialized", .cap = CLI_POOL_BYTES}))
     {
-        session->initialized = 1;
+        EMBED_ATOMIC_STORE(&session->initialized, 1u);
         EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_debug.wake);
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "process", .cap = CLI_POOL_BYTES}))
@@ -150,7 +218,7 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
                                           .object = root, .name = "systemProcessId"),
                        .value_u64s = &pid))
         {
-            session->pid = pid;
+            EMBED_ATOMIC_STORE(&session->pid, pid);
         }
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
@@ -159,13 +227,11 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
     if (cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "stopped", .cap = CLI_POOL_BYTES}))
     {
         // a stop ends a step across, and its breakpoints go
-        const int clears = session->has_across && !session->clearing;
+        CliDebugClearing clearing = {session, 0};
+        cli_debug_run(across_clearing_job, &clearing);
+        const int clears = clearing.clears;
         if (clears)
         {
-            session->has_across = 0;
-            session->cleared = session->across;
-            session->clearing = 1;
-            session->users += 1u;
             session->clearer = (CliThread){step_across_clear, session};
         }
         if (clears && !EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &session->clearer))
@@ -188,12 +254,6 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
     if (cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "adapterStopped", .cap = CLI_POOL_BYTES}))
     {
         // the adapter's last event: the call can free its place once nothing else uses it
-        session->adapter_ended = 1;
-        if (!session->list_entries && (session->users == 0u))
-        {
-            EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = session);
-            cli_json_stored_release(&(CliJsonStoredCfg){.stored = &session->start});
-            session->reserved = 0;
-        }
+        cli_debug_run(adapter_ended_job, session);
     }
 }

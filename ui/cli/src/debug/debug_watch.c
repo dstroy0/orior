@@ -125,23 +125,34 @@ EMBED_INLINE int watch_by_lldb(const DebugWatchCtx *args)
     {
         return 0;
     }
-    session->watching = 1;
+    EMBED_ATOMIC_STORE(&session->watching, 1u);
     return 1;
 }
 
-// the data breakpoint `data` added to the session's and all of them set again
-EMBED_INLINE int watch_set(const DebugWatchCtx *args)
+// A data breakpoint added: the session, the breakpoint, the answer its request goes in, and whether the session had
+// room for it
+typedef struct
 {
-    CliDebugSession *session = args->session;
-    VerbaLinea *err_msg = args->err_msg;
-    CliDebugAnswer *const answer = cli_debug_answer_alloc();
-    const int capacity = (session->data_count < session->data_capacity);
-    if (capacity)
+    CliDebugSession *session;
+    const char *data;
+    CliDebugAnswer *answer;
+    int capacity;
+} CliDebugWatching;
+
+// the data breakpoint put after the session's where it has room, and each of them written into the answer, as a job
+// of the sessions
+static void watch_listed_job(void *context)
+{
+    // Explicit cast reads the context as the data breakpoint added
+    CliDebugWatching *const listing = (CliDebugWatching *)context;
+    CliDebugSession *const session = listing->session;
+    listing->capacity = (session->data_count < session->data_capacity);
+    if (listing->capacity)
     {
         // the breakpoint's text with its end written into its place of the data cell, cut to the place
         char placed[CLI_NAME_MAX_LEN];
         VerbaLinea line = {placed, sizeof(placed), 0ULL};
-        mmgr_line_put_max(&line, args->data, CLI_NAME_MAX_LEN - 1u);
+        mmgr_line_put_max(&line, listing->data, CLI_NAME_MAX_LEN - 1u);
         (void)mmgr_line_finish(&line);
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = session->data_cell,
@@ -150,7 +161,7 @@ EMBED_INLINE int watch_set(const DebugWatchCtx *args)
                                 .bytes = CLI_NAME_MAX_LEN});
         session->data_count += 1u;
     }
-    mmgr_line_put(&answer->args.line, "{\"breakpoints\":[");
+    mmgr_line_put(&listing->answer->args.line, "{\"breakpoints\":[");
     for (unsigned int at = 0u; at < session->data_count; at += 1u)
     {
         char placed[CLI_NAME_MAX_LEN];
@@ -159,12 +170,23 @@ EMBED_INLINE int watch_set(const DebugWatchCtx *args)
                                 .offset = (unsigned long long)at * CLI_NAME_MAX_LEN,
                                 .dst = placed,
                                 .bytes = CLI_NAME_MAX_LEN});
-        mmgr_line_put(&answer->args.line, (at > 0u) ? ",{\"dataId\":" : "{\"dataId\":");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &answer->args.line,
-                   .text_bytes = (const unsigned char *)placed,
+        mmgr_line_put(&listing->answer->args.line, (at > 0u) ? ",{\"dataId\":" : "{\"dataId\":");
+        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg,
+                   .out = &listing->answer->args.line, .text_bytes = (const unsigned char *)placed,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = placed, .cap = CLI_NAME_MAX_LEN}));
-        mmgr_line_put(&answer->args.line, ",\"accessType\":\"write\"}");
+        mmgr_line_put(&listing->answer->args.line, ",\"accessType\":\"write\"}");
     }
+}
+
+// the data breakpoint `data` added to the session's and all of them set again
+EMBED_INLINE int watch_set(const DebugWatchCtx *args)
+{
+    CliDebugSession *session = args->session;
+    VerbaLinea *err_msg = args->err_msg;
+    CliDebugAnswer *const answer = cli_debug_answer_alloc();
+    CliDebugWatching watching = {session, args->data, answer, 0};
+    cli_debug_run(watch_listed_job, &watching);
+    const int capacity = watching.capacity;
     mmgr_line_put(&answer->args.line, "]}");
     if (!capacity)
     {

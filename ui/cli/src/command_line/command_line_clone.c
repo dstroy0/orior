@@ -57,12 +57,12 @@ int cli_clone_words(const CliCommandLineWordsCountCtx *args)
                          .capacity_bytes = sizeof(parent));
     }
     char target[CLI_PATH_MAX_LEN];
-    static char s_err_buf[4096];
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    char err_buf[4096];
+    VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
     if (!EMBED_CALL(cli_git_err_msg_folder.clone_folder, CliGitErrMsgFolderCfg, .url = url, .parent = parent,
                     .folder = target, .err_msg = &err_msg))
     {
-        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_err_buf,
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = err_buf,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return CLI_WRONG;
     }
@@ -73,7 +73,7 @@ int cli_clone_words(const CliCommandLineWordsCountCtx *args)
         // where git wrote why, it is on the screen already
         if (!displayed.wrote)
         {
-            EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_err_buf,
+            EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = err_buf,
                        .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         }
         return CLI_NO_CODE;

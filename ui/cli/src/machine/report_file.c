@@ -2,16 +2,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // report_file.c: a report filed. That is through the reporter's GitHub CLI where the CLI holds a sign-in, and as
 // nothing where its error is already an open issue. Otherwise it is the new-issue page filled in, opened in the browser
+#include "../command_line/job_ring.h"
 #include "../text/text.h"
 #include "net.h"
 #include "report_internal.h"
+
+// The jobs that file reports, one at a time, on a claim and job ring of their own
+static CliJobRing s_report_file_jobs = CLI_JOB_RING_INIT(s_report_file_jobs);
+
+// `run` with `context` run as one job that files reports, one at a time
+static void cli_filing_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_report_file_jobs, run, context);
+}
 
 // the max reports that a run files on its own, and the bytes that the call writes a struck field of a report in
 #define CLI_REPORT_AUTO 5u
 
 #define CLI_REPORT_FIELD_CAPACITY (4ULL << 20u)
 
-// the fingerprints of the errors this run filed, under the lock
+// the fingerprints of the errors this run filed, which only a job that files reports reads and writes
 static char s_filed[CLI_REPORT_AUTO][17];
 static unsigned int s_filed_count;
 
@@ -102,8 +112,6 @@ int cli_report_open_url(const CliReportErrMsgCfg *args)
     return 1;
 }
 
-// the lock that the call strikes and files a report under, one at a time
-
 // a field of a report struck into `into`, a line begun here, grown to the field, and ended with platform_text_ended.
 // The field, "" where the pool refuses its cells
 EMBED_INLINE const char *cli_on_strike(const ReportFileCtx *args)
@@ -120,8 +128,9 @@ EMBED_INLINE const char *cli_on_strike(const ReportFileCtx *args)
     return (mmgr_line_finish(&into->line) != 0ULL) ? into->cell : "";
 }
 
-// the report struck as `report`, filed through the reporter's GitHub CLI, under the lock. Where its error is already an
-// open issue, it files as nothing. 1 with `filed` set, or 0 where the CLI holds no sign-in or did not file it
+// the report struck as `report`, filed through the reporter's GitHub CLI, in a job that files reports. Where its error is
+// already an open issue, it files as nothing. 1 with `filed` set, or 0 where the CLI holds no sign-in or did not file
+// it
 EMBED_INLINE int cli_file_by_gh(const ReportFileCtx *args)
 {
     const CliReport *report = args->report;
@@ -252,15 +261,35 @@ static void cli_file_as(const ReportFileCtx *args)
     }
 }
 
-void cli_report_file(const CliReportRootCfg *args)
+static void cli_report_file_run(const CliReportRootCfg *args)
 {
     EMBED_CALL(cli_file_as, ReportFileCtx, .supplied = args->report, .root = args->root, .open = 1,
                .filed = args->filed);
 }
 
-int cli_report_error(const CliReportCategoryCfg *args)
+// One call of cli_report_file as a job that files reports: its arguments, and its result as the job ends
+typedef struct
 {
-    static char s_scrubbed[CLI_NAME_MAX_LEN * 2u];
+    const CliReportRootCfg *args;
+} CliFilingJobReportFile;
+
+// the job of cli_report_file, run by the thread that holds the claim of the jobs that file reports
+static void cli_report_file_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliFilingJobReportFile *const call = (CliFilingJobReportFile *)context;
+    cli_report_file_run(call->args);
+}
+
+void cli_report_file(const CliReportRootCfg *args)
+{
+    CliFilingJobReportFile call = {args};
+    cli_filing_run(cli_report_file_job, &call);
+}
+
+static int cli_report_error_run(const CliReportCategoryCfg *args)
+{
+    char scrubbed_read[CLI_NAME_MAX_LEN * 2u];
     PlatformText report_line;
     platform_text_begun(&report_line, 2ULL * CLI_REPORT_FIELD_CAPACITY, platform_place_g_cli_machine_owner,
                         PLATFORM_TIER_TEMPORARY);
@@ -314,12 +343,12 @@ int cli_report_error(const CliReportCategoryCfg *args)
     VerbaLinea cut = {title, sizeof(title), 0ULL};
     mmgr_line_put_n(&cut, full, at);
     mmgr_line_finish(&cut);
-    VerbaLinea scrubbed = {s_scrubbed, sizeof(s_scrubbed), 0ULL};
+    VerbaLinea scrubbed = {scrubbed_read, sizeof(scrubbed_read), 0ULL};
     EMBED_CALL(cli_report_text.scrub, CliReportTextCfg, .text = title, .root = args->root, .out = &scrubbed);
     mmgr_line_finish(&scrubbed);
     char print[17];
     EMBED_CALL(cli_report_category_text.fingerprint, CliReportCategoryTextCfg, .category = args->category,
-               .text = s_scrubbed, .out_capacity = print);
+               .text = scrubbed_read, .out_capacity = print);
     int known = 0;
     unsigned int each = 0u;
     while (!known && (each < s_filed_count))
@@ -352,4 +381,26 @@ int cli_report_error(const CliReportCategoryCfg *args)
     EMBED_CALL(cli_file_as, ReportFileCtx, .supplied = &report, .root = args->root, .open = 0, .filed = args->filed);
     platform_text_ended(&what);
     return 1;
+}
+
+// One call of cli_report_error as a job that files reports: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliReportCategoryCfg *args;
+    int result;
+} CliFilingJobReportError;
+
+// the job of cli_report_error, run by the thread that holds the claim of the jobs that file reports
+static void cli_report_error_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliFilingJobReportError *const call = (CliFilingJobReportError *)context;
+    call->result = cli_report_error_run(call->args);
+}
+
+int cli_report_error(const CliReportCategoryCfg *args)
+{
+    CliFilingJobReportError call = {args, 0};
+    cli_filing_run(cli_report_error_job, &call);
+    return call.result;
 }

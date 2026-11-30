@@ -13,9 +13,6 @@
 #include "../editor/document.h"
 #include "servers_internal.h"
 
-// a server's capabilities read into a tree taken to their size, under their lock
-static CliJson s_capable;
-
 typedef struct
 {
     CliLsp *server;
@@ -29,8 +26,9 @@ typedef struct
     unsigned int from;
     unsigned int to;
     VerbaLinea *err_msg;
+    CliJson *capabilities_tree;
 } ServersHintsCtx;
-// the capability `name` of the server read, with the capabilities' lock taken: its node
+// the capability `name` of the server read into the tree of the call: its node
 EMBED_INLINE unsigned int hints_capability(const ServersHintsCtx *args)
 {
     const char *name = args->name;
@@ -46,63 +44,80 @@ EMBED_INLINE unsigned int hints_capability(const ServersHintsCtx *args)
                      .out = capabilities, .capacity = length + 1ULL);
     char quiet[256];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
-    const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
-                                         .json = &s_capable, .text = capabilities, .size = length, .nodes_more = 0u,
-                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_servers_owner);
+    const unsigned int root =
+        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                   .json = args->capabilities_tree, .text = capabilities, .size = length, .nodes_more = 0u,
+                   .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_servers_owner);
     g_platform_guard->persistent_buf_release(capabilities, g_cli_servers_owner);
-    return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_capable, .object = root,
-                      .name = name);
+    return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->capabilities_tree,
+                      .object = root, .name = name);
 }
 
 int cli_servers_capable(const CliServersServerCtx *args)
 {
-    const unsigned int member =
-        EMBED_CALL(hints_capability, ServersHintsCtx, .server = args->server, .name = args->name);
+    // the server's capabilities read into a tree of this call, taken to their size
+    CliJson capabilities_record;
+    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = sizeof(capabilities_record)});
+    CliJson *const capabilities_tree = &capabilities_record;
+    const unsigned int member = EMBED_CALL(hints_capability, ServersHintsCtx, .capabilities_tree = capabilities_tree,
+                                           .server = args->server, .name = args->name);
     const int capable = (member != CLI_JSON_NONE) &&
-                        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_capable,
-                                    .node = member, .type = CFG_JSON_NULL) &&
-                        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_capable,
-                                    .node = member, .type = CFG_JSON_FALSE);
-    g_platform_guard->persistent_buf_release(s_capable.node, mmgr_owner_of_buf(platform_pool_series(), s_capable.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_capable),
+                        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+                                    .json_read = capabilities_tree, .node = member, .type = CFG_JSON_NULL) &&
+                        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+                                    .json_read = capabilities_tree, .node = member, .type = CFG_JSON_FALSE);
+    g_platform_guard->persistent_buf_release(capabilities_tree->node,
+                                             mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return capable;
 }
 
 int cli_servers_capable_true(const CliServersServerCtx *args)
 {
-    const unsigned int member =
-        EMBED_CALL(hints_capability, ServersHintsCtx, .server = args->server, .name = args->name);
-    const int capable = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_capable,
-                                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                                      .json_read = &s_capable, .object = member, .name = args->inner),
-                                   .type = CFG_JSON_TRUE);
-    g_platform_guard->persistent_buf_release(s_capable.node, mmgr_owner_of_buf(platform_pool_series(), s_capable.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_capable),
+    // the server's capabilities read into a tree of this call, taken to their size
+    CliJson capabilities_record;
+    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = sizeof(capabilities_record)});
+    CliJson *const capabilities_tree = &capabilities_record;
+    const unsigned int member = EMBED_CALL(hints_capability, ServersHintsCtx, .capabilities_tree = capabilities_tree,
+                                           .server = args->server, .name = args->name);
+    const int capable =
+        EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = capabilities_tree,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                      .json_read = capabilities_tree, .object = member, .name = args->inner),
+                   .type = CFG_JSON_TRUE);
+    g_platform_guard->persistent_buf_release(capabilities_tree->node,
+                                             mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return capable;
 }
 
 int cli_servers_capable_command(const CliServersServerCommandCtx *args)
 {
-    const unsigned int member =
-        EMBED_CALL(hints_capability, ServersHintsCtx, .server = args->server, .name = "executeCommandProvider");
+    // the server's capabilities read into a tree of this call, taken to their size
+    CliJson capabilities_record;
+    memor.set(&(MemoriaCfg){.dst = &capabilities_record, .val = 0, .bytes = sizeof(capabilities_record)});
+    CliJson *const capabilities_tree = &capabilities_record;
+    const unsigned int member = EMBED_CALL(hints_capability, ServersHintsCtx, .capabilities_tree = capabilities_tree,
+                                           .server = args->server, .name = "executeCommandProvider");
     const unsigned int commands = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                             .json_read = &s_capable, .object = member, .name = "commands");
+                                             .json_read = capabilities_tree, .object = member, .name = "commands");
     int list_entries = 0;
-    for (unsigned int one = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_capable,
-                                       .node = commands, .type = CFG_JSON_ARRAY)
-                                ? s_capable.node[commands].first
+    for (unsigned int one = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+                                       .json_read = capabilities_tree, .node = commands, .type = CFG_JSON_ARRAY)
+                                ? capabilities_tree->node[commands].first
                                 : CLI_JSON_NONE;
-         !list_entries && (one != CLI_JSON_NONE); one = s_capable.node[one].next)
+         !list_entries && (one != CLI_JSON_NONE); one = capabilities_tree->node[one].next)
     {
         const char *const name = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
-                                            .json_read = &s_capable, .node = one, .length_pointer = NULL);
+                                            .json_read = capabilities_tree, .node = one, .length_pointer = NULL);
         list_entries =
             (name != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = args->command, .cap = CLI_POOL_BYTES});
     }
-    g_platform_guard->persistent_buf_release(s_capable.node, mmgr_owner_of_buf(platform_pool_series(), s_capable.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_capable),
+    g_platform_guard->persistent_buf_release(capabilities_tree->node,
+                                             mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return list_entries;
 }

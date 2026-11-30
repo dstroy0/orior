@@ -20,11 +20,11 @@ int main(int count, char **supplied)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (EMBED_CALL(cli_host_into.prepare, CliHostIntoCfg, .err_msg = &err_msg) == -1LL)
     {
-        static char s_line[4096u + 8u];
-        VerbaLinea msg = {s_line, sizeof(s_line), 0ULL};
+        char line[4096u + 8u];
+        VerbaLinea msg = {line, sizeof(line), 0ULL};
         mmgr_line_put(&msg, "orior: ");
         mmgr_line_put_n(&msg, why, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
-        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_line,
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = line,
                    .size = mmgr_line_ok(&msg) ? msg.at : 0ULL);
     }
     // every process a command starts is under this one, and ends with it

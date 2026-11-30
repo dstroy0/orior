@@ -290,7 +290,7 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
                                              .to = reach, .lines_page_piece = put, .err_msg = err_msg);
 }
 
-int cli_pages_edit(const CliPagesOutErrMsgCfg *args)
+static int cli_pages_edit_run(const CliPagesOutErrMsgCfg *args)
 {
     CliPaged *const one =
         EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = args->err_msg);
@@ -318,7 +318,29 @@ int cli_pages_edit(const CliPagesOutErrMsgCfg *args)
     return written;
 }
 
-int cli_pages_change(const CliPagesPathCfg *args)
+// One call of cli_pages_edit as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesOutErrMsgCfg *args;
+    int result;
+} CliPagesJobPagesEdit;
+
+// the job of cli_pages_edit, run by the thread that holds the claim of the pages
+static void cli_pages_edit_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesEdit *const call = (CliPagesJobPagesEdit *)context;
+    call->result = cli_pages_edit_run(call->args);
+}
+
+int cli_pages_edit(const CliPagesOutErrMsgCfg *args)
+{
+    CliPagesJobPagesEdit call = {args, 0};
+    cli_pages_run(cli_pages_edit_job, &call);
+    return call.result;
+}
+
+static int cli_pages_change_run(const CliPagesPathCfg *args)
 {
     CliPaged *const one =
         EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = args->err_msg);
@@ -351,6 +373,28 @@ int cli_pages_change(const CliPagesPathCfg *args)
         mmgr_line_ch(args->out, ']');
     }
     return one != NULL;
+}
+
+// One call of cli_pages_change as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesPathCfg *args;
+    int result;
+} CliPagesJobPagesChange;
+
+// the job of cli_pages_change, run by the thread that holds the claim of the pages
+static void cli_pages_change_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesChange *const call = (CliPagesJobPagesChange *)context;
+    call->result = cli_pages_change_run(call->args);
+}
+
+int cli_pages_change(const CliPagesPathCfg *args)
+{
+    CliPagesJobPagesChange call = {args, 0};
+    cli_pages_run(cli_pages_change_job, &call);
+    return call.result;
 }
 
 // the bytes that a block of UTF-16 lines for find takes over the lines read. That is a unit for each byte at max. A
@@ -438,7 +482,7 @@ EMBED_INLINE unsigned long long cli_total(const PagesEditCtx *args)
     return total;
 }
 
-int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args)
+static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
 {
     const CliDocNeedle *needle = args->needle;
     unsigned long long max = args->max;
@@ -509,7 +553,29 @@ int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args)
     return read;
 }
 
-int cli_pages_save(const CliPagesPathCfg *args)
+// One call of cli_pages_find as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesOutErrMsgNeedleCfg *args;
+    int result;
+} CliPagesJobPagesFind;
+
+// the job of cli_pages_find, run by the thread that holds the claim of the pages
+static void cli_pages_find_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesFind *const call = (CliPagesJobPagesFind *)context;
+    call->result = cli_pages_find_run(call->args);
+}
+
+int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args)
+{
+    CliPagesJobPagesFind call = {args, 0};
+    cli_pages_run(cli_pages_find_job, &call);
+    return call.result;
+}
+
+static int cli_pages_save_run(const CliPagesPathCfg *args)
 {
     VerbaLinea *err_msg = args->err_msg;
     CliPaged *const one =
@@ -518,7 +584,7 @@ int cli_pages_save(const CliPagesPathCfg *args)
     {
         return 0;
     }
-    const int done = one->index.done;
+    const int done = EMBED_ATOMIC_LOAD(&one->index.done);
     if (!done)
     {
         mmgr_line_put(err_msg, "the file is still being read: it saves once it is read whole");
@@ -602,4 +668,26 @@ int cli_pages_save(const CliPagesPathCfg *args)
     const int opened = EMBED_CALL(cli_pages_err_msg_internal.page_open_read_state, CliPagesErrMsgCtx, .key = args->key,
                                   .path = path, .behind = 0, .out = args->out, .err_msg = err_msg);
     return opened;
+}
+
+// One call of cli_pages_save as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesPathCfg *args;
+    int result;
+} CliPagesJobPagesSave;
+
+// the job of cli_pages_save, run by the thread that holds the claim of the pages
+static void cli_pages_save_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesSave *const call = (CliPagesJobPagesSave *)context;
+    call->result = cli_pages_save_run(call->args);
+}
+
+int cli_pages_save(const CliPagesPathCfg *args)
+{
+    CliPagesJobPagesSave call = {args, 0};
+    cli_pages_run(cli_pages_save_job, &call);
+    return call.result;
 }

@@ -55,14 +55,21 @@ typedef struct
     unsigned int count;
     unsigned int depth;
 } BinaryLdCtx;
-// The folders that a file of the loader's settings names, with those of the files it includes among them, four includes
-// deep at max. The call puts them into `folders` after `count`, and returns the count after
-static unsigned int cli_ld_conf(const BinaryLdCtx *args)
+// What one call of cli_ld_conf works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char text[5][CLI_LD_CONF_BYTES];
+    CliIncluded included[5];
+} CliLdConfCell;
+
+// the conf file read, its includes read in turn, each in a cell of its own read
+static unsigned int cli_ld_conf(const BinaryLdCtx *args);
+
+// cli_ld_conf, working in `cell`
+static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cell)
 {
     unsigned int count = args->count;
-    static char s_text[5][CLI_LD_CONF_BYTES];
-    static CliIncluded s_included[5];
-    char *const text = s_text[args->depth];
+    char *const text = cell->text[args->depth];
     const unsigned long long size = qry_member_file_read(args->path, (unsigned char *)text, CLI_LD_CONF_BYTES - 1u);
     // QRY_MEMBER_UNREAD is above every size
     if (size >= CLI_LD_CONF_BYTES)
@@ -127,7 +134,7 @@ static unsigned int cli_ld_conf(const BinaryLdCtx *args)
                                 .src = slash + 1,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = slash + 1, .cap = CLI_POOL_BYTES}) + 1u});
         char *const star = cellul.chr(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES, .byte = '*'});
-        CliIncluded *const included = &s_included[args->depth];
+        CliIncluded *const included = &cell->included[args->depth];
         included->tail = (star != NULL) ? (star + 1) : "";
         if (star != NULL)
         {
@@ -152,6 +159,22 @@ static unsigned int cli_ld_conf(const BinaryLdCtx *args)
         }
     }
     return count;
+}
+
+// The folders that a file of the loader's settings names, with those of the files it includes among them, four includes
+// deep at max. The call puts them into `folders` after `count`, and returns the count after
+static unsigned int cli_ld_conf(const BinaryLdCtx *args)
+{
+    CliLdConfCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_executables_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const unsigned int done = cli_ld_conf_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_executables_owner);
+    return done;
 }
 
 unsigned int cli_binary_linux_folders(const CliBinaryCfg *args)

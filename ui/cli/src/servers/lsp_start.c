@@ -57,7 +57,7 @@ static int lsp_input_write(const CliSinkBytesSizeCfg *args)
 // outside the pool, one for each server that runs at once. There they punch no hole in the persistent tier
 static CliLsp *lsp_position_alloc(void)
 {
-    static unsigned int s_started;
+    static embed_atomic_u32 s_started;
     static CliLsp s_places[CLI_LSP_PLACES];
     CliLsp *lsp = NULL;
     for (unsigned int at = 0u; (lsp == NULL) && (at < CLI_LSP_PLACES); at += 1u)
@@ -67,9 +67,8 @@ static CliLsp *lsp_position_alloc(void)
     if (lsp != NULL)
     {
         lsp->reserved = 1;
-        lsp->refs = 1u;
-        lsp->number = s_started;
-        s_started += 1u;
+        EMBED_ATOMIC_STORE(&lsp->refs, 1u);
+        lsp->number = EMBED_ATOMIC_ADD_32(&s_started, 1u);
     }
     if (lsp != NULL)
     {
@@ -82,7 +81,9 @@ static CliLsp *lsp_position_alloc(void)
         lsp->read_state = 0u;
         lsp->capabilities = NULL;
         lsp->capabilities_size = 0ULL;
-        lsp->input = (CliLspWriter){lsp_input_write, lsp};
+        // the ring that each message to the server goes out whole on, begun empty
+        lsp->writes = (CliJobRing)CLI_JOB_RING_INIT(lsp->writes);
+        lsp->input = (CliLspWriter){lsp_input_write, lsp, &lsp->writes};
     }
     return lsp;
 }
@@ -235,8 +236,8 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     }
     // the box's three settings of the folder for temporary files come after the start's own
     const unsigned int settings_given = (args->setting_count < 61u) ? args->setting_count : 61u;
-    memor.cpy(
-        &(MemoriaCfg){.dst = lsp->settings, .src = args->settings, .bytes = settings_given * sizeof(args->settings[0])});
+    memor.cpy(&(MemoriaCfg){
+        .dst = lsp->settings, .src = args->settings, .bytes = settings_given * sizeof(args->settings[0])});
     // the box is temporary: the child reads it as it starts, and the start gives it back
     CliBox *const box = g_platform_guard->temporary_buf_alloc(sizeof(CliBox), g_cli_servers_owner);
     char name[CLI_NAME_MAX_LEN];
@@ -244,9 +245,9 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     mmgr_line_put(&named, "server_");
     mmgr_line_decimal(&named, lsp->number, 1u);
     (void)mmgr_line_finish(&named);
-    const int boxed = (box != NULL) && cli_box_made(args->root, args->program,
-                                                    (lsp->overseen[0] != '\0') ? lsp->overseen : name, args->more,
-                                                    box, args->err_msg);
+    const int boxed =
+        (box != NULL) && cli_box_made(args->root, args->program, (lsp->overseen[0] != '\0') ? lsp->overseen : name,
+                                      args->more, box, args->err_msg);
     const unsigned int settings_used = settings_given + (boxed ? 3u : 0u);
     if (boxed)
     {

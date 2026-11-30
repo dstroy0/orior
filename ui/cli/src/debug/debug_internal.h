@@ -114,12 +114,12 @@ typedef struct
     const CarcerMovableEntry *positioned_cell;
     unsigned int positioned_count;
     unsigned int positioned_capacity;
-    int watching;
-    int scripted;
+    embed_atomic_u32 watching;
+    embed_atomic_u32 scripted;
     int has_across;
     unsigned long long across;
-    unsigned long long pid;
-    int initialized;
+    embed_atomic_u64 pid;
+    embed_atomic_u32 initialized;
     CliDebugSink sink;
     CliThread provider;
     int releasing;
@@ -129,9 +129,10 @@ typedef struct
     CliJsonStored start;
 } CliDebugSession;
 
-// a place freed, its lists and its tree given back, under the sessions' lock (debug_position.c)
+// a place freed, its lists and its tree given back. The caller runs in a job of the sessions (debug_position.c)
 
-// The sessions, the number the next takes, their lock and the wake of a session's adapter reporting it is initialized
+// The sessions, the number the next takes, and the wake that moves as a session's adapter reports its initialize. Only a
+// job of the sessions reads and writes the places
 typedef struct
 {
     CliDebugSession sessions[CLI_DEBUG_SESSIONS];
@@ -140,12 +141,15 @@ typedef struct
 } CliDebugWorkState;
 
 extern CliDebugWorkState g_cli_debug;
+// `run` with `context` run as one job of the sessions, after the jobs pushed before it, and returned from as it
+// ends. A job that runs a job of the sessions runs it at once (debug_session.c)
+void cli_debug_run(void (*run)(void *context), void *context);
 
 // A request sent to an adapter: whether it is taken; the line its arguments are written on, grown to them; and the
 // answer's body read as a tree taken to its size, its root
 typedef struct
 {
-    int reserved;
+    embed_atomic_u32 reserved;
     PlatformText args;
     CliJson json;
     unsigned int root;

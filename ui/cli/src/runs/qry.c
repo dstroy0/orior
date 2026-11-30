@@ -3,6 +3,7 @@
 // qry.c: a run read from its shared memory while its writer runs, and from its .qry where none does. Also its records
 // of a name, joined, records appended to it, and the run that the window joins
 #include "qry.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 
@@ -23,7 +24,8 @@ typedef struct
 } CliView;
 
 // the viewed runs, in a movable cell that grows as the window views more at once. Also the run that the window is a
-// member of to append to, and the run that the window's own work goes to. One lock holds them all
+// member of to append to, and the run that the window's own work goes to. A job of the query ring reads and writes
+// each
 static const CarcerMovableEntry *s_views;
 static unsigned int s_views_capacity;
 static char s_member[CLI_PATH_MAX_LEN];
@@ -31,6 +33,15 @@ static int s_membered;
 static char s_window[CLI_PATH_MAX_LEN];
 static int s_windowed;
 static int s_window_read;
+
+// The jobs that reach the views and the runs of the window, one at a time, on a claim and job ring of their own
+static CliJobRing s_qry_jobs = CLI_JOB_RING_INIT(s_qry_jobs);
+
+// `run` with `context` run as one job of the query ring
+static void cli_qry_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_qry_jobs, run, context);
+}
 
 typedef struct
 {
@@ -46,7 +57,7 @@ typedef struct
 } QryCtx;
 // The run at `path`, viewed while its writer writes. Its shared memory, or NULL where it writes no more or never made
 // the run. A view stays pinned only while its run's writer writes. Each call lets go of every view whose writer
-// stopped, whichever run it is of. The caller holds the lock
+// stopped, whichever run it is of. The call runs in a job of the query ring
 static QryShared *cli_view(const QryCtx *args)
 {
     for (unsigned int at = 0u; at < s_views_capacity; at += 1u)
@@ -154,7 +165,7 @@ EMBED_INLINE int cli_by_name(const QryCtx *args)
                 .src = QRY_RECORD_NAME(args->record), .other = args->name, .bytes = args->record->name_length}) == 0);
 }
 
-int cli_qry_joined_bytes(const CliQryPathOutCfg *args)
+static int cli_qry_joined_bytes_run(const CliQryPathOutCfg *args)
 {
     QryShared *const run = EMBED_CALL(cli_view, QryCtx, .path = args->path);
     const QryRecord *record = NULL;
@@ -187,6 +198,28 @@ int cli_qry_joined_bytes(const CliQryPathOutCfg *args)
         return 0;
     }
     return 1;
+}
+
+// One call of cli_qry_joined_bytes as a job of the qry: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliQryPathOutCfg *args;
+    int result;
+} CliQryJobQryJoinedBytes;
+
+// the job of cli_qry_joined_bytes, run by the thread that holds the claim of the qry
+static void cli_qry_joined_bytes_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliQryJobQryJoinedBytes *const call = (CliQryJobQryJoinedBytes *)context;
+    call->result = cli_qry_joined_bytes_run(call->args);
+}
+
+int cli_qry_joined_bytes(const CliQryPathOutCfg *args)
+{
+    CliQryJobQryJoinedBytes call = {args, 0};
+    cli_qry_run(cli_qry_joined_bytes_job, &call);
+    return call.result;
 }
 
 unsigned int cli_qry_member_names(const CliQryDataCfg *args)
@@ -242,7 +275,7 @@ void cli_qry_member_join(const CliQryOutCfg *args)
     }
 }
 
-int cli_qry_append(const CliQryPathCfg *args)
+static int cli_qry_append_run(const CliQryPathCfg *args)
 {
     const void *bytes = args->bytes;
     if (args->priority > QRY_ORDINARY)
@@ -280,11 +313,34 @@ int cli_qry_append(const CliQryPathCfg *args)
     return appended;
 }
 
+// One call of cli_qry_append as a job of the qry: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliQryPathCfg *args;
+    int result;
+} CliQryJobQryAppend;
+
+// the job of cli_qry_append, run by the thread that holds the claim of the qry
+static void cli_qry_append_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliQryJobQryAppend *const call = (CliQryJobQryAppend *)context;
+    call->result = cli_qry_append_run(call->args);
+}
+
+int cli_qry_append(const CliQryPathCfg *args)
+{
+    CliQryJobQryAppend call = {args, 0};
+    cli_qry_run(cli_qry_append_job, &call);
+    return call.result;
+}
+
 int cli_qry_ready(const CliQryPathPanickedCfg *args)
 {
     for (unsigned int tried = 0u; tried < 3000u; tried += 1u)
     {
-        const int viewed = EMBED_CALL(cli_view, QryCtx, .path = args->path) != NULL;
+        unsigned long long panicked = 0ULL;
+        const int viewed = cli_qry_existing(&(CliQryPathPanickedCfg){.path = args->path, .panicked = &panicked});
         if (viewed)
         {
             return 1;
@@ -294,7 +350,7 @@ int cli_qry_ready(const CliQryPathPanickedCfg *args)
     return 0;
 }
 
-int cli_qry_stop(const CliQryPathOutCfg *args)
+static int cli_qry_stop_run(const CliQryPathOutCfg *args)
 {
     if (s_membered)
     {
@@ -312,8 +368,30 @@ int cli_qry_stop(const CliQryPathOutCfg *args)
     return 1;
 }
 
-// the run that the window's work goes to, read from QRY the first time that a caller requests it. The caller holds the
-// lock
+// One call of cli_qry_stop as a job of the qry: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliQryPathOutCfg *args;
+    int result;
+} CliQryJobQryStop;
+
+// the job of cli_qry_stop, run by the thread that holds the claim of the qry
+static void cli_qry_stop_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliQryJobQryStop *const call = (CliQryJobQryStop *)context;
+    call->result = cli_qry_stop_run(call->args);
+}
+
+int cli_qry_stop(const CliQryPathOutCfg *args)
+{
+    CliQryJobQryStop call = {args, 0};
+    cli_qry_run(cli_qry_stop_job, &call);
+    return call.result;
+}
+
+// the run that the window's work goes to, read from QRY the first time that a caller requests it. The read runs in a
+// job of the query ring
 static void cli_window_read(void)
 {
     if (!s_window_read)
@@ -325,7 +403,7 @@ static void cli_window_read(void)
     }
 }
 
-int cli_qry_join(const CliQryCfg *args)
+static int cli_qry_join_run(const CliQryCfg *args)
 {
     cli_window_read();
     const int joined = s_windowed;
@@ -336,7 +414,29 @@ int cli_qry_join(const CliQryCfg *args)
     return joined;
 }
 
-void cli_qry_join_window(const CliQryPathPanickedCfg *args)
+// One call of cli_qry_join as a job of the qry: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliQryCfg *args;
+    int result;
+} CliQryJobQryJoin;
+
+// the job of cli_qry_join, run by the thread that holds the claim of the qry
+static void cli_qry_join_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliQryJobQryJoin *const call = (CliQryJobQryJoin *)context;
+    call->result = cli_qry_join_run(call->args);
+}
+
+int cli_qry_join(const CliQryCfg *args)
+{
+    CliQryJobQryJoin call = {args, 0};
+    cli_qry_run(cli_qry_join_job, &call);
+    return call.result;
+}
+
+static void cli_qry_join_window_run(const CliQryPathPanickedCfg *args)
 {
     s_window_read = 1;
     s_windowed = (args->path != NULL) &&
@@ -347,7 +447,27 @@ void cli_qry_join_window(const CliQryPathPanickedCfg *args)
         .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_windowed ? args->path : "", .cap = CLI_POOL_BYTES}) + 1u});
 }
 
-int cli_qry_existing(const CliQryPathPanickedCfg *args)
+// One call of cli_qry_join_window as a job of the qry: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliQryPathPanickedCfg *args;
+} CliQryJobQryJoinWindow;
+
+// the job of cli_qry_join_window, run by the thread that holds the claim of the qry
+static void cli_qry_join_window_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliQryJobQryJoinWindow *const call = (CliQryJobQryJoinWindow *)context;
+    cli_qry_join_window_run(call->args);
+}
+
+void cli_qry_join_window(const CliQryPathPanickedCfg *args)
+{
+    CliQryJobQryJoinWindow call = {args};
+    cli_qry_run(cli_qry_join_window_job, &call);
+}
+
+static int cli_qry_existing_run(const CliQryPathPanickedCfg *args)
 {
     unsigned long long *panicked = args->panicked;
     const QryShared *const run = EMBED_CALL(cli_view, QryCtx, .path = args->path);
@@ -355,7 +475,29 @@ int cli_qry_existing(const CliQryPathPanickedCfg *args)
     return run != NULL;
 }
 
-int cli_qry_records(const CliQryPathFromEachCfg *args)
+// One call of cli_qry_existing as a job of the qry: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliQryPathPanickedCfg *args;
+    int result;
+} CliQryJobQryExisting;
+
+// the job of cli_qry_existing, run by the thread that holds the claim of the qry
+static void cli_qry_existing_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliQryJobQryExisting *const call = (CliQryJobQryExisting *)context;
+    call->result = cli_qry_existing_run(call->args);
+}
+
+int cli_qry_existing(const CliQryPathPanickedCfg *args)
+{
+    CliQryJobQryExisting call = {args, 0};
+    cli_qry_run(cli_qry_existing_job, &call);
+    return call.result;
+}
+
+static int cli_qry_records_run(const CliQryPathFromEachCfg *args)
 {
     QryShared *const run = EMBED_CALL(cli_view, QryCtx, .path = args->path);
     const QryRecord *record = NULL;
@@ -384,4 +526,26 @@ int cli_qry_records(const CliQryPathFromEachCfg *args)
     *args->next = at;
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_runs_owner);
     return 0;
+}
+
+// One call of cli_qry_records as a job of the qry: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliQryPathFromEachCfg *args;
+    int result;
+} CliQryJobQryRecords;
+
+// the job of cli_qry_records, run by the thread that holds the claim of the qry
+static void cli_qry_records_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliQryJobQryRecords *const call = (CliQryJobQryRecords *)context;
+    call->result = cli_qry_records_run(call->args);
+}
+
+int cli_qry_records(const CliQryPathFromEachCfg *args)
+{
+    CliQryJobQryRecords call = {args, 0};
+    cli_qry_run(cli_qry_records_job, &call);
+    return call.result;
 }

@@ -78,16 +78,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("utils/test/src/ui/cli/unit/python_paths/test_python_paths/test_python_paths.c");
-  run_test(test_a_folder_found_by_walking_up_is_read, "test_a_folder_found_by_walking_up_is_read", 63);
-  run_test(test_the_folders_of_a_loop_over_named_folders_are_read, "test_the_folders_of_a_loop_over_named_folders_are_read", 73);
-  run_test(test_pathlib_parents_and_a_split_path_are_read, "test_pathlib_parents_and_a_split_path_are_read", 83);
-  run_test(test_the_folders_a_folder_scan_finds_are_read, "test_the_folders_a_folder_scan_finds_are_read", 92);
-  run_test(test_a_call_parses_with_its_three_arguments, "test_a_call_parses_with_its_three_arguments", 106);
-  run_test(test_an_f_string_does_not_parse, "test_an_f_string_does_not_parse", 117);
-  run_test(test_a_tuple_parses_with_its_two_items, "test_a_tuple_parses_with_its_two_items", 125);
-  run_test(test_the_parent_of_a_windows_path, "test_the_parent_of_a_windows_path", 136);
-  run_test(test_the_parent_of_a_folder_on_a_windows_drive_is_the_drive, "test_the_parent_of_a_folder_on_a_windows_drive_is_the_drive", 141);
-  run_test(test_the_parent_of_a_posix_path, "test_the_parent_of_a_posix_path", 151);
+  run_test(test_a_folder_found_by_walking_up_is_read, "test_a_folder_found_by_walking_up_is_read", 65);
+  run_test(test_the_folders_of_a_loop_over_named_folders_are_read, "test_the_folders_of_a_loop_over_named_folders_are_read", 75);
+  run_test(test_pathlib_parents_and_a_split_path_are_read, "test_pathlib_parents_and_a_split_path_are_read", 85);
+  run_test(test_the_folders_a_folder_scan_finds_are_read, "test_the_folders_a_folder_scan_finds_are_read", 94);
+  run_test(test_a_call_parses_with_its_three_arguments, "test_a_call_parses_with_its_three_arguments", 108);
+  run_test(test_an_f_string_does_not_parse, "test_an_f_string_does_not_parse", 119);
+  run_test(test_a_tuple_parses_with_its_two_items, "test_a_tuple_parses_with_its_two_items", 127);
+  run_test(test_the_parent_of_a_windows_path, "test_the_parent_of_a_windows_path", 138);
+  run_test(test_the_parent_of_a_folder_on_a_windows_drive_is_the_drive, "test_the_parent_of_a_folder_on_a_windows_drive_is_the_drive", 143);
+  run_test(test_the_parent_of_a_posix_path, "test_the_parent_of_a_posix_path", 153);
 
   return UNITY_END();
 }

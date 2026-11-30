@@ -21,15 +21,24 @@ typedef struct
     char file[CLI_PATH_MAX_LEN];
     char why[CLI_PATH_MAX_LEN];
 } CliCreated;
-// the runs open, the next run's number, whether runs share this process's console, and the lock and wake over them
+// the runs open and the next run's number, each read and written in a job of the runs. Then whether runs share this
+// process's console, an atomic word, and the wake over the runs
 CliRun g_cli_runs[CLI_RUNS_MAX];
 unsigned long long g_cli_next_run;
-static int s_attached;
+static embed_atomic_u32 s_attached;
 CliWake g_cli_runs_wake = CLI_WAKE_INIT;
+
+// The jobs of the runs, one at a time, on a claim and job ring of their own
+static CliJobRing s_runs_jobs = CLI_JOB_RING_INIT(s_runs_jobs);
+
+void cli_runs_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_runs_jobs, run, context);
+}
 
 void cli_runs_attach(void)
 {
-    s_attached = 1;
+    EMBED_ATOMIC_STORE(&s_attached, 1u);
 }
 
 double cli_run_since(const CliRunnerCtx *args)
@@ -67,8 +76,61 @@ typedef struct
 // whether a reader has stopped the run
 EMBED_INLINE int cli_stopping(const RunnerRunCtx *args)
 {
-    const int stopped = args->run_read->stopped;
+    const int stopped = (int)EMBED_ATOMIC_LOAD(&args->run_read->stopped);
     return stopped;
+}
+
+// One step's spawn: the run and its command, and the process and why it failed. Then whether a reader stopped the run
+// first, and whether the process started
+typedef struct
+{
+    CliRun *run;
+    const CliCommand *command;
+    PlatformProgram *spawned;
+    VerbaLinea *err_msg;
+    int stopped;
+    int started;
+} CliRunSpawn;
+
+// the step's process started and joined to its run, where no reader stopped the run, as a job of the runs
+static void run_spawn_job(void *context)
+{
+    // Explicit cast reads the context as the step's spawn
+    CliRunSpawn *const spawn = (CliRunSpawn *)context;
+    CliRun *const run = spawn->run;
+    const CliCommand *const command = spawn->command;
+    spawn->stopped = (EMBED_ATOMIC_LOAD(&run->stopped) != 0u);
+    if (spawn->stopped)
+    {
+        return;
+    }
+    spawn->started =
+        EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = spawn->spawned,
+                   .words = command->words.word_text, .folder = command->has_folder ? command->folder : NULL,
+                   .settings = command->setting, .count = command->settings,
+                   .detached = (EMBED_ATOMIC_LOAD(&s_attached) == 0u), .err_msg = spawn->err_msg);
+    if (spawn->started)
+    {
+        run->process = spawn->spawned->id;
+        run->group = spawn->spawned->group;
+    }
+}
+
+// the step's process let go of its run once it ended, as a job of the runs
+static void run_unspawned_job(void *context)
+{
+    // Explicit cast reads the context as the run
+    CliRun *const run = (CliRun *)context;
+    run->process = 0ULL;
+    run->group = 0ULL;
+}
+
+// the run marked ended, its place free again, as a job of the runs
+static void run_ended_job(void *context)
+{
+    // Explicit cast reads the context as the run
+    CliRun *const run = (CliRun *)context;
+    run->ended = 1;
 }
 
 // A line the run prints of its own, on its errors
@@ -194,23 +256,20 @@ static int cli_step(const RunnerRunCtx *args)
     EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command,
                .name = CLI_RUN_VARIABLE, .value = number);
     *step_began = EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = run);
-    // the run is looked at last, and the process joined to it, under one acquisition of the lock: Stop, which marks the
-    // run and then reads it, either finds the process there or prevents it from starting
-    if (run->stopped)
-    {
-        return 0;
-    }
+    // the call looks at the run last, and joins the process to it, in one job of the runs. Stop marks the run and then
+    // reads it in a job. Thus it either finds the process there or prevents its start
     PlatformProgram spawned;
     char why[CLI_PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int started = EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = &spawned,
-                                   .words = command->words.word_text,
-                                   .folder = command->has_folder ? command->folder : NULL, .settings = command->setting,
-                                   .count = command->settings, .detached = !s_attached, .err_msg = &err_msg);
+    CliRunSpawn spawn = {run, command, &spawned, &err_msg, 0, 0};
+    cli_runs_run(run_spawn_job, &spawn);
+    if (spawn.stopped)
+    {
+        return 0;
+    }
+    const int started = spawn.started;
     if (started)
     {
-        run->process = spawned.id;
-        run->group = spawned.group;
         run->has_first = 0;
     }
     if (!started)
@@ -228,8 +287,7 @@ static int cli_step(const RunnerRunCtx *args)
     EMBED_CALL(cli_runner_run_spawned_internal.run_output_relay, CliRunnerRunSpawnedCtx, .run = run,
                .spawned = &spawned);
     const long long exit_code = EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
-    run->process = 0ULL;
-    run->group = 0ULL;
+    cli_runs_run(run_unspawned_job, run);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
     *has_code = exit_code >= 0LL;
     *code = exit_code;
@@ -284,13 +342,16 @@ EMBED_INLINE int cli_after_step(const RunnerRunCtx *args)
     return has_code && (code == 0LL);
 }
 
-// the commands that sign the program, and the lock they are made under, one run signing at a time
-static CliCommand s_signing[4];
-static char s_signing_displayed[4][CLI_PATH_MAX_LEN * 4u];
+// The commands that sign the program and what each displays, a cell of the temporary tier of one signing
+typedef struct
+{
+    CliCommand commands[4];
+    char displayed[4][CLI_PATH_MAX_LEN * 4u];
+} CliSigning;
 
 // The program the build made signed: each signing command run as a step, then what signing it reported. 1 where the run
 // goes on
-EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
+static int cli_sign_with(const RunnerRunCtx *args, CliSigning *signing)
 {
     int *has_code = args->has_code;
     int *built = args->built;
@@ -304,7 +365,7 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int steps =
         EMBED_CALL(cli_executables_err_msg.sign_steps, CliExecutablesErrMsgCfg, .file = args->made->file,
-                   .commands = s_signing, .displayed = s_signing_displayed, .capacity = 4u, .err_msg = &err_msg);
+                   .commands = signing->commands, .displayed = signing->displayed, .capacity = 4u, .err_msg = &err_msg);
     if (steps < 0)
     {
         mmgr_line_finish(&err_msg);
@@ -319,8 +380,8 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
     {
         double began = 0.0;
         if (EMBED_CALL(cli_stopping, RunnerRunCtx, .run_read = args->run) ||
-            !EMBED_CALL(cli_step, RunnerRunCtx, .run = args->run, .command = &s_signing[at],
-                        .displayed = s_signing_displayed[at], .view_out = args->view_out, .has_code = has_code,
+            !EMBED_CALL(cli_step, RunnerRunCtx, .run = args->run, .command = &signing->commands[at],
+                        .displayed = signing->displayed[at], .view_out = args->view_out, .has_code = has_code,
                         .code = args->code, .step_began = &began))
         {
             *has_code = EMBED_CALL(cli_stopping, RunnerRunCtx, .run_read = args->run) ? *has_code : 0;
@@ -336,6 +397,26 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
         const QuerySink sink = {cli_run_print, args->run};
         EMBED_CALL(cli_executables_table.signature_print, CliExecutablesCfg, .file = args->made->file, .sink = sink);
     }
+    return goes;
+}
+
+// The program the build made signed, its commands in a cell of the temporary tier of this signing. 1 where the run
+// goes on
+EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
+{
+    CliSigning *const signing = g_platform_guard->temporary_buf_alloc(sizeof(*signing), g_cli_runs_owner);
+    if (signing == NULL)
+    {
+        EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = args->run,
+                   .text = "the signing could not be given its cell");
+        *args->has_code = 0;
+        *args->built = 0;
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = signing, .val = 0, .bytes = sizeof(*signing)});
+    const int goes = cli_sign_with(args, signing);
+    g_platform_guard->persistent_buf_release(signing, g_cli_runs_owner);
     return goes;
 }
 
@@ -363,7 +444,7 @@ EMBED_INLINE void cli_run_end(const RunnerRunCtx *args)
     }
     run->job_cell = NULL;
     run->lines = NULL;
-    run->ended = 1;
+    cli_runs_run(run_ended_job, run);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_runs_wake);
 }
 

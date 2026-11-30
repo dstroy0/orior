@@ -3,6 +3,7 @@
 // runner_internal.h: a run as runner_run.c stores it and runner_lines.c carries its lines
 #ifndef RUNNER_INTERNAL_H
 #define RUNNER_INTERNAL_H
+#include "../command_line/job_ring.h"
 #include "embed_dispatch_layout.h"
 #include "runner.h"
 
@@ -40,7 +41,7 @@ typedef struct
     unsigned long long text_at;
     CliThread thread;
     int ended;
-    int stopped;
+    embed_atomic_u32 stopped;
     unsigned long long process;
     unsigned long long group;
     CliRunLines *lines;
@@ -78,10 +79,12 @@ void cli_run_output_relay(const CliRunnerRunSpawnedCtx *args);
 // file. Each goes by its path in the tree, in order and each once, into `views`, sized for CLI_VIEWS_MAX. Their count
 unsigned int cli_run_pages(const CliRunnerRootCtx *args);
 
-// the runs open, the next run's number, and the lock and wake over them (runner_run.c)
+// the runs open, the next run's number, each read and written in a job of the runs, and the wake over them. Then
+// `run` with `context` run as one job of the runs (runner_run.c)
 extern CliRun g_cli_runs[CLI_RUNS_MAX];
 extern unsigned long long g_cli_next_run;
 extern CliWake g_cli_runs_wake;
+void cli_runs_run(void (*run)(void *context), void *context);
 // a run's steps taken in turn, its end reported after the last: the function its thread runs
 void cli_run_steps(void *context);
 

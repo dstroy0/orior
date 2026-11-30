@@ -32,6 +32,7 @@ typedef struct
     unsigned int member;
     unsigned int properties;
     unsigned int additional;
+    struct CliSchemaWork *work;
 } SchemaObjectCtx;
 
 // whether the object contains the key `name`
@@ -43,7 +44,7 @@ EMBED_INLINE int object_has(const SchemaObjectCtx *args)
         const CliSchemaMember *const member = &read->member[at];
         if ((member->key_size == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
-                                                       .read = read, .at = member->key_at),
+                                                       .work = args->work, .read = read, .at = member->key_at),
                                      .other = args->name,
                                      .bytes = (embed_word)args->size}) == 0))
         {
@@ -65,8 +66,8 @@ EMBED_INLINE unsigned int object_missing(const SchemaObjectCtx *args)
         unsigned long long size = 0ULL;
         const char *const name = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
                                             .json_read = json, .node = one, .length_pointer = &size);
-        if ((name == NULL) || EMBED_CALL(object_has, SchemaObjectCtx, .read = args->check_read->read, .node = node,
-                                         .name = name, .size = size))
+        if ((name == NULL) || EMBED_CALL(object_has, SchemaObjectCtx, .work = args->work,
+                                         .read = args->check_read->read, .node = node, .name = name, .size = size))
         {
             continue;
         }
@@ -108,8 +109,8 @@ EMBED_INLINE void object_dependent(const SchemaObjectCtx *args)
     static const char *const s_words[3] = {"dependencies", "dependentRequired", "dependentSchemas"};
     for (unsigned int word_text = 0u; word_text < 3u; word_text += 1u)
     {
-        const unsigned int all = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = map,
-                                            .name = s_words[word_text]);
+        const unsigned int all = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                            .json = json, .map = map, .name = s_words[word_text]);
         for (unsigned int needs = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                              .node = all, .type = CFG_JSON_OBJECT)
                                       ? json->node[all].first
@@ -126,7 +127,7 @@ EMBED_INLINE void object_dependent(const SchemaObjectCtx *args)
                 member =
                     ((one->key_size == size) &&
                      (memor.cmp(&(MemoriaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
-                                                                .read = read, .at = one->key_at),
+                                                                .work = args->work, .read = read, .at = one->key_at),
                                               .other = name,
                                               .bytes = (embed_word)size}) == 0))
                         ? at
@@ -140,15 +141,15 @@ EMBED_INLINE void object_dependent(const SchemaObjectCtx *args)
             if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = needs,
                             .type = CFG_JSON_ARRAY))
             {
-                EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = check, .node = node,
-                           .schema = needs, .base = base, .key_schema_key = key, .depth = depth + 1u);
+                EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = check,
+                           .node = node, .schema = needs, .base = base, .key_schema_key = key, .depth = depth + 1u);
                 continue;
             }
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
             mmgr_line_put_n(&msg, check->text + one->from, one->to - one->from);
             mmgr_line_put(&msg, " requires ");
-            if (EMBED_CALL(object_missing, SchemaObjectCtx, .check_read = check, .node = node, .names = needs,
-                           .out = &msg) > 0u)
+            if (EMBED_CALL(object_missing, SchemaObjectCtx, .work = args->work, .check_read = check, .node = node,
+                           .names = needs, .out = &msg) > 0u)
             {
                 mmgr_line_put(&msg, " beside it, which this object has not");
                 (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found,
@@ -172,14 +173,15 @@ EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
     {
         return;
     }
-    if (!EMBED_CALL(cli_schema_json_node_internal.schema_false, CliSchemaJsonNodeCtx, .json = json,
+    if (!EMBED_CALL(cli_schema_json_node_internal.schema_false, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
                     .node = args->additional))
     {
         if (one->value != CLI_SCHEMA_NONE)
         {
             const CliSchemaKey key = {1, one->from, one->to};
-            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = check, .node = one->value,
-                       .schema = args->additional, .base = base, .key_schema_key = key, .depth = depth + 1u);
+            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = check,
+                       .node = one->value, .schema = args->additional, .base = base, .key_schema_key = key,
+                       .depth = depth + 1u);
         }
         return;
     }
@@ -191,8 +193,8 @@ EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
                                             .severity = CLI_BUILD_WARNING, .code = "schema-property");
     CliBuildAdjacent adjacent;
     EMBED_CALL(cli_builds_size.build_adjacent_begin, CliBuildsSizeCfg, .adjacent = &adjacent,
-               .name = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = check->read,
-                                  .at = one->key_at),
+               .name = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                  .read = check->read, .at = one->key_at),
                .size = one->key_size);
     for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                       .node = args->properties, .type = CFG_JSON_OBJECT)
@@ -210,13 +212,13 @@ EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
         mmgr_line_put(&title, "Change to \"");
         mmgr_line_put_n(&title, adjacent.adjacent[at], adjacent.adjacent_size[at]);
         mmgr_line_ch(&title, '"');
-        static char s_quoted[1u << 13u];
-        VerbaLinea quoted = {s_quoted, sizeof(s_quoted), 0ULL};
+        VerbaLinea quoted = {args->work->texts.object_additional_quoted,
+                             sizeof(args->work->texts.object_additional_quoted), 0ULL};
         EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &quoted,
                    .text = adjacent.adjacent[at], .length = adjacent.adjacent_size[at]);
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = check->found, .finding = finding,
-                   .title = &title, .lines = check->lines, .from = one->from, .to = one->to, .text = s_quoted,
-                   .size = quoted.at);
+                   .title = &title, .lines = check->lines, .from = one->from, .to = one->to,
+                   .text = args->work->texts.object_additional_quoted, .size = quoted.at);
     }
 }
 
@@ -237,8 +239,8 @@ EMBED_INLINE void object_name(const SchemaObjectCtx *args)
         CLI_SCHEMA_TEXT, 0, 0.0, one->from, one->to, one->key_at, one->key_size, CLI_SCHEMA_NONE, 0u, CLI_SCHEMA_NONE};
     read->nodes += 1u;
     const CliSchemaKey none = {0, 0ULL, 0ULL};
-    EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = check, .node = at, .schema = args->names,
-               .base = base, .key_schema_key = none, .depth = depth + 1u);
+    EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = check, .node = at,
+               .schema = args->names, .base = base, .key_schema_key = none, .depth = depth + 1u);
     read->nodes = at;
 }
 
@@ -253,34 +255,34 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
     const unsigned long long count = read->node[args->node].count;
     unsigned long long bound = 0ULL;
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "minProperties"),
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "minProperties"),
                    .value_u64s = &bound) &&
         (count < bound))
     {
-        EMBED_CALL(object_count_finding_append, SchemaObjectCtx, .check = args->check, .from = from, .to = to,
-                   .count = count, .middle = ", fewer than the ", .bound = bound,
+        EMBED_CALL(object_count_finding_append, SchemaObjectCtx, .work = args->work, .check = args->check, .from = from,
+                   .to = to, .count = count, .middle = ", fewer than the ", .bound = bound,
                    .after = " properties the schema requires");
     }
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
-                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map,
-                                      .name = "maxProperties"),
+                   .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                      .map = args->map, .name = "maxProperties"),
                    .value_u64s = &bound) &&
         (count > bound))
     {
-        EMBED_CALL(object_count_finding_append, SchemaObjectCtx, .check = args->check, .from = from, .to = to,
-                   .count = count, .middle = ", more than the ", .bound = bound,
+        EMBED_CALL(object_count_finding_append, SchemaObjectCtx, .work = args->work, .check = args->check, .from = from,
+                   .to = to, .count = count, .middle = ", more than the ", .bound = bound,
                    .after = " properties the schema allows");
     }
-    const unsigned int required =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->map, .name = "required");
+    const unsigned int required = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                             .json = json, .map = args->map, .name = "required");
     if ((required != CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                                   .json_read = json, .node = required, .type = CFG_JSON_ARRAY))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         mmgr_line_put(&msg, "This object has no ");
-        if (EMBED_CALL(object_missing, SchemaObjectCtx, .check_read = args->check, .node = args->node,
-                       .names = required, .out = &msg) > 0u)
+        if (EMBED_CALL(object_missing, SchemaObjectCtx, .work = args->work, .check_read = args->check,
+                       .node = args->node, .names = required, .out = &msg) > 0u)
         {
             mmgr_line_put(&msg, ", which the schema requires");
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
@@ -288,38 +290,39 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
                              .severity = CLI_BUILD_WARNING, .code = "schema-required");
         }
     }
-    EMBED_CALL(object_dependent, SchemaObjectCtx, .check = args->check, .node = args->node, .map = args->map,
-               .base = args->base, .key = args->key_schema_key, .depth = args->depth);
-    const unsigned int properties = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                               .map = args->map, .name = "properties");
-    const unsigned int patterns = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                             .map = args->map, .name = "patternProperties");
-    const unsigned int additional = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                               .map = args->map, .name = "additionalProperties");
-    const unsigned int names = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                          .map = args->map, .name = "propertyNames");
+    EMBED_CALL(object_dependent, SchemaObjectCtx, .work = args->work, .check = args->check, .node = args->node,
+               .map = args->map, .base = args->base, .key = args->key_schema_key, .depth = args->depth);
+    const unsigned int properties = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                               .json = json, .map = args->map, .name = "properties");
+    const unsigned int patterns = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                             .json = json, .map = args->map, .name = "patternProperties");
+    const unsigned int additional = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                               .json = json, .map = args->map, .name = "additionalProperties");
+    const unsigned int names = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                          .json = json, .map = args->map, .name = "propertyNames");
     for (unsigned int member = read->node[args->node].first; member != CLI_SCHEMA_NONE;
          member = read->member[member].next)
     {
         const CliSchemaMember *const one = &read->member[member];
-        const char *const name =
-            EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = read, .at = one->key_at);
+        const char *const name = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                            .read = read, .at = one->key_at);
         const CliSchemaKey here = {1, one->from, one->to};
         if (names != CLI_JSON_NONE)
         {
-            EMBED_CALL(object_name, SchemaObjectCtx, .check = args->check, .member = member, .names = names,
-                       .base = args->base, .depth = args->depth);
+            EMBED_CALL(object_name, SchemaObjectCtx, .work = args->work, .check = args->check, .member = member,
+                       .names = names, .base = args->base, .depth = args->depth);
         }
         int matched = 0;
-        const unsigned int schema =
-            EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = properties, .name = name);
+        const unsigned int schema = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                               .json = json, .map = properties, .name = name);
         if (schema != CLI_JSON_NONE)
         {
             matched = 1;
             if (one->value != CLI_SCHEMA_NONE)
             {
-                EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = args->check, .node = one->value,
-                           .schema = schema, .base = args->base, .key_schema_key = here, .depth = args->depth + 1u);
+                EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = args->check,
+                           .node = one->value, .schema = schema, .base = args->base, .key_schema_key = here,
+                           .depth = args->depth + 1u);
             }
         }
         for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
@@ -329,7 +332,7 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
              at != CLI_JSON_NONE; at = json->node[at].next)
         {
             const char *const pattern = json->text + json->node[at].key;
-            if (EMBED_CALL(cli_schema_text_internal.matches, CliSchemaTextCtx, .pattern = pattern,
+            if (EMBED_CALL(cli_schema_text_internal.matches, CliSchemaTextCtx, .work = args->work, .pattern = pattern,
                            .pattern_size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = CLI_POOL_BYTES}),
                            .text = name, .size = one->key_size) != 1)
             {
@@ -338,13 +341,14 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
             matched = 1;
             if (one->value != CLI_SCHEMA_NONE)
             {
-                EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = args->check, .node = one->value,
-                           .schema = at, .base = args->base, .key_schema_key = here, .depth = args->depth + 1u);
+                EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = args->check,
+                           .node = one->value, .schema = at, .base = args->base, .key_schema_key = here,
+                           .depth = args->depth + 1u);
             }
         }
         if (!matched)
         {
-            EMBED_CALL(object_additional, SchemaObjectCtx, .check = args->check, .member = member,
+            EMBED_CALL(object_additional, SchemaObjectCtx, .work = args->work, .check = args->check, .member = member,
                        .properties = properties, .additional = additional, .base = args->base, .depth = args->depth);
         }
     }

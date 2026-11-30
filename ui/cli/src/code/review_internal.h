@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // review_internal.h: what the review sources share. That is the files that a change touched, with their texts, and the
-// pieces and the files named apart that the comparison of them gives. The review's lock guards them
+// pieces and the files named apart that the comparison of them gives. One review holds them in a record of its own
 #ifndef REVIEW_INTERNAL_H
 #define REVIEW_INTERNAL_H
 #include "embed_dispatch_layout.h"
@@ -59,8 +59,8 @@ typedef struct
 
 // A review: the files, their texts, the pieces, their texts and calls, and the files named apart. The texts and the
 // calls are in one cell at their max, and the comparison's capacity is a cell of cli_review_compared_bytes(). The code
-// takes each for one review under its lock, and gives each back before it lets the lock go
-typedef struct
+// takes each for one review, and gives each back before that review ends
+typedef struct CliReview
 {
     void *compared;
     CliReviewFile file[CLI_REVIEW_FILES];
@@ -79,9 +79,6 @@ typedef struct
     unsigned int others;
 } CliReview;
 
-// the review read, and the cells the review occupies (review.c)
-extern CliReview g_cli_review;
-
 // `length` bytes put in the pieces' texts, a 0 after them: their place, 0 where they do not fit, an empty text there
 // (review_compare.c)
 unsigned int cli_review_piece_text_append(const CliReviewTextLengthCtx *args);
@@ -93,7 +90,7 @@ int cli_review_text_add(const CliReviewLineCtx *args);
 
 // the files compared: the pieces, sorted by path and line, each with the pieces that it calls. Also the files named
 // apart, sorted, each once, in the comparison's capacity (review_compare.c)
-void cli_review_compare(void);
+void cli_review_compare(CliReview *review);
 // the bytes that the comparison's capacity takes
 unsigned long long cli_review_compared_bytes(void);
 
@@ -112,6 +109,7 @@ struct CliReviewOneCtx
     const char *other;
     unsigned long long *same;
     unsigned long long *longest;
+    struct CliReview *review;
 };
 
 struct CliReviewLineCtx
@@ -120,24 +118,28 @@ struct CliReviewLineCtx
     int written;
     unsigned int *at;
     unsigned long long *size;
+    struct CliReview *review;
 };
 
 struct CliReviewCtx
 {
     const char *text;
     const char *name;
+    struct CliReview *review;
 };
 
 struct CliReviewTextLengthCtx
 {
     const char *text;
     unsigned long long length;
+    struct CliReview *review;
 };
 
 struct CliReviewTextLengthTypeCtx
 {
     const char **text_pointer;
     unsigned long long *length_pointer;
+    struct CliReview *review;
 };
 
 typedef struct

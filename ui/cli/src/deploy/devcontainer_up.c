@@ -6,8 +6,6 @@
 #include "../text/text.h"
 #include "devcontainer.h"
 
-// the lock taken while the call stores docker's words and output
-
 // how a container is stays running, in place of the image's own command: a POSIX shell's line, ended at once by docker
 // stop
 #define CLI_CONTAINER_IDLE_SCRIPT "trap 'exit 0' TERM; while sleep 1 & wait $!; do :; done"
@@ -362,13 +360,14 @@ EMBED_INLINE int cli_commands_run(const DevcontainerUpCtx *args)
 {
     const CliPlan *plan = args->plan;
     const char *container = args->container;
-    static CliWords s_words;
+    CliWords words_read;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+        memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
         EMBED_CALL(cli_devcontainer_plan_table.plan_exec_words, CliDevcontainerPlanCfg, .plan = plan,
-                   .container = container, .command = &args->commands[at], .words = &s_words);
-        if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &s_words, .sink = args->sink, .err_msg = args->err_msg))
+                   .container = container, .command = &args->commands[at], .words = &words_read);
+        if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,
+                        .err_msg = args->err_msg))
         {
             return 0;
         }
@@ -383,29 +382,29 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
 {
     const CliPlan *plan = args->plan;
     char *address = args->address;
-    static CliWords s_words;
-    static char s_output[CLI_DOCKER_OUTPUT];
+    CliWords words_read;
+    char output[CLI_DOCKER_OUTPUT];
     const char *const service =
         EMBED_CALL(cli_devcontainer_plan_at.plan_text, CliDevcontainerPlanAtCfg, .plan = plan, .at = plan->service);
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
     EMBED_CALL(cli_devcontainer_plan_words.plan_compose_words, CliDevcontainerPlanWordsCfg, .plan = plan,
-               .words = &s_words);
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+               .words = &words_read);
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "ps");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "-a");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "-q");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = service);
     const int made =
-        EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &s_words, .out = s_output) && (s_output[0] != '\0');
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+        EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &words_read, .out = output) && (output[0] != '\0');
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
     EMBED_CALL(cli_devcontainer_plan_words.plan_compose_words, CliDevcontainerPlanWordsCfg, .plan = plan,
-               .words = &s_words);
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+               .words = &words_read);
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "up");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "-d");
     int named = plan->services.count == 0u;
     for (unsigned int at = 0u; at < plan->services.count; at += 1u)
@@ -413,28 +412,28 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
         const char *const each = EMBED_CALL(cli_devcontainer_plan_at.plan_text, CliDevcontainerPlanAtCfg, .plan = plan,
                                             .at = plan->services.at[at]);
         named = named || (cellul.eq(&(CatenaFinitaCfg){.src = each, .other = service, .cap = CLI_POOL_BYTES}));
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                    .word_text = each);
     }
     if (!named)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                    .word_text = service);
     }
-    if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &s_words, .sink = args->sink, .err_msg = args->err_msg))
+    if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink, .err_msg = args->err_msg))
     {
         return 0;
     }
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
     EMBED_CALL(cli_devcontainer_plan_words.plan_compose_words, CliDevcontainerPlanWordsCfg, .plan = plan,
-               .words = &s_words);
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+               .words = &words_read);
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "ps");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "-q");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = service);
-    if (!EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &s_words, .out = s_output) || (s_output[0] == '\0'))
+    if (!EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &words_read, .out = output) || (output[0] == '\0'))
     {
         mmgr_line_put(args->err_msg, "docker compose started no ");
         mmgr_line_put(args->err_msg, service);
@@ -443,10 +442,10 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
     // the first line of what docker wrote, its end left off
     char container[CLI_PATH_MAX_LEN];
     unsigned long long length = 0ULL;
-    length = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = s_output, .at = 0ULL,
-                        .size = cellul.len(&(CatenaFinitaCfg){.src = s_output, .cap = CLI_POOL_BYTES}), .set = "\n");
+    length = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = output, .at = 0ULL,
+                        .size = cellul.len(&(CatenaFinitaCfg){.src = output, .cap = CLI_POOL_BYTES}), .set = "\n");
     length = (length < sizeof(container)) ? length : (sizeof(container) - 1u);
-    memor.cpy(&(MemoriaCfg){.dst = container, .src = s_output, .bytes = (embed_word)length});
+    memor.cpy(&(MemoriaCfg){.dst = container, .src = output, .bytes = (embed_word)length});
     length -= ((length != 0ULL) && (container[length - 1u] == '\r')) ? 1ULL : 0ULL;
     container[length] = '\0';
     const int run = made ? EMBED_CALL(cli_commands_run, DevcontainerUpCtx, .plan = plan, .container = container,
@@ -468,8 +467,8 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
 {
     const CliPlan *plan = args->plan;
     char *address = args->address;
-    static CliWords s_words;
-    static char s_output[CLI_DOCKER_OUTPUT];
+    CliWords words_read;
+    char output[CLI_DOCKER_OUTPUT];
     if (plan->source == CLI_SOURCE_COMPOSE)
     {
         return EMBED_CALL(cli_compose_up, DevcontainerUpCtx, .plan = plan, .sink = args->sink, .address = address,
@@ -477,25 +476,25 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
     }
     const char *const name =
         EMBED_CALL(cli_devcontainer_plan_at.plan_text, CliDevcontainerPlanAtCfg, .plan = plan, .at = plan->name);
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "inspect");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "-f");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "{{.State.Running}}");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = name);
-    if (EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &s_words, .out = s_output))
+    if (EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &words_read, .out = output))
     {
-        if (!cellul.eq(&(CatenaFinitaCfg){.src = s_output, .other = "true", .cap = CLI_POOL_BYTES}))
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = output, .other = "true", .cap = CLI_POOL_BYTES}))
         {
-            memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+            memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
+            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                        .word_text = "start");
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &words_read,
                        .word_text = name);
-            if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &s_words, .sink = args->sink,
+            if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,
                             .err_msg = args->err_msg) ||
                 !EMBED_CALL(cli_commands_run, DevcontainerUpCtx, .plan = plan, .container = name,
                             .commands = plan->on_start, .count = plan->on_starts, .sink = args->sink,
@@ -523,22 +522,24 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
     }
     else
     {
-        memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+        memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
         if (!EMBED_CALL(cli_devcontainer_plan_words.plan_build_words, CliDevcontainerPlanWordsCfg, .plan = plan,
-                        .words = &s_words, .image = image))
+                        .words = &words_read, .image = image))
         {
             mmgr_line_put(args->err_msg, "the description names no image");
             return 0;
         }
-        if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &s_words, .sink = args->sink, .err_msg = args->err_msg))
+        if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,
+                        .err_msg = args->err_msg))
         {
             return 0;
         }
     }
-    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+    memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
     EMBED_CALL(cli_devcontainer_plan_words_image.plan_run_words, CliDevcontainerPlanWordsImageCfg, .plan = plan,
-               .image_read = image, .words = &s_words);
-    if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &s_words, .sink = args->sink, .err_msg = args->err_msg) ||
+               .image_read = image, .words = &words_read);
+    if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,
+                    .err_msg = args->err_msg) ||
         !EMBED_CALL(cli_commands_run, DevcontainerUpCtx, .plan = plan, .container = name, .commands = plan->on_create,
                     .count = plan->on_creates, .sink = args->sink, .err_msg = args->err_msg) ||
         !EMBED_CALL(cli_commands_run, DevcontainerUpCtx, .plan = plan, .container = name, .commands = plan->on_start,

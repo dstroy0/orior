@@ -2,10 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // jupyter_debug.c: a kernel's next run of a file's code, made ready for the debugger under that file's name. From the
 // first ask, debugpy listens in the kernel's process.
+#include "../command_line/job_ring.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "jupyter_internal.h"
+
+// The jobs that get a kernel ready to debug, one at a time, on a claim and job ring of their own
+static CliJobRing s_debug_ready_jobs = CLI_JOB_RING_INIT(s_debug_ready_jobs);
+
+// `run` with `context` run as one job of the debug ring
+static void cli_debug_ready_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_debug_ready_jobs, run, context);
+}
 
 // how long the kernel has to ready the run, in milliseconds
 #define CLI_KERNEL_DEBUG_WAIT 30000ULL
@@ -165,8 +175,8 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
     return 1;
 }
 
-// the request to get ready, sent to the kernel, and its reply read, under the kernel's debug lock
-EMBED_INLINE int jupyter_debug_request(const JupyterDebugCtx *args)
+// the request to get ready, sent to the kernel, and its reply read, as one job of the debug ring
+EMBED_INLINE int jupyter_debug_request_run(const JupyterDebugCtx *args)
 {
     CliKernel *kernel = args->kernel;
     VerbaLinea *err_msg = args->err_msg;
@@ -214,6 +224,28 @@ EMBED_INLINE int jupyter_debug_request(const JupyterDebugCtx *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return read;
+}
+
+// One call of jupyter_debug_request as a job of the debug_ready: its arguments, and its result as the job ends
+typedef struct
+{
+    const JupyterDebugCtx *args;
+    int result;
+} CliDebugReadyJobJupyterDebugRequest;
+
+// the job of jupyter_debug_request, run by the thread that holds the claim of the debug_ready
+static void jupyter_debug_request_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliDebugReadyJobJupyterDebugRequest *const call = (CliDebugReadyJobJupyterDebugRequest *)context;
+    call->result = jupyter_debug_request_run(call->args);
+}
+
+EMBED_INLINE int jupyter_debug_request(const JupyterDebugCtx *args)
+{
+    CliDebugReadyJobJupyterDebugRequest call = {args, 0};
+    cli_debug_ready_run(jupyter_debug_request_job, &call);
+    return call.result;
 }
 
 int cli_jupyter_debug_next(const CliJupyterErrMsgKernelFileCfg *args)

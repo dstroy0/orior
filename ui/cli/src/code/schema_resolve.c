@@ -33,6 +33,7 @@ typedef struct
     const char *base;
     const char *target;
     char *out_capacity;
+    struct CliSchemaWork *work;
 } SchemaResolveCtx;
 // a fragment of a reference with its `%XX` escapes read into `out`
 EMBED_INLINE void resolve_percent_decode(const SchemaResolveCtx *args)
@@ -135,18 +136,18 @@ static unsigned int resolve_anchor(const SchemaResolveCtx *args)
                    .type = CFG_JSON_OBJECT))
     {
         unsigned long long length = 0ULL;
-        const char *const anchor = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = json,
-                                              .map = node, .name = "$anchor", .size_pointer = &length);
+        const char *const anchor = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
+                                              .json = json, .map = node, .name = "$anchor", .size_pointer = &length);
         if ((anchor != NULL) && (length == size) &&
             (memor.cmp(&(MemoriaCfg){.src = anchor, .other = name, .bytes = (embed_word)size}) == 0))
         {
             return node;
         }
-        const char *id = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = json, .map = node,
-                                    .name = "$id", .size_pointer = &length);
+        const char *id = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = json,
+                                    .map = node, .name = "$id", .size_pointer = &length);
         id = (id != NULL) ? id
-                          : EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = json, .map = node,
-                                       .name = "id", .size_pointer = &length);
+                          : EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
+                                       .json = json, .map = node, .name = "id", .size_pointer = &length);
         if ((id != NULL) && (length == size + 1u) && (id[0] == '#') &&
             (memor.cmp(&(MemoriaCfg){.src = id + 1, .other = name, .bytes = (embed_word)size}) == 0))
         {
@@ -162,8 +163,8 @@ static unsigned int resolve_anchor(const SchemaResolveCtx *args)
     }
     for (unsigned int child = json->node[node].first; child != CLI_JSON_NONE; child = json->node[child].next)
     {
-        const unsigned int found =
-            EMBED_CALL(resolve_anchor, SchemaResolveCtx, .json = json, .node = child, .name = name, .size = size);
+        const unsigned int found = EMBED_CALL(resolve_anchor, SchemaResolveCtx, .work = args->work, .json = json,
+                                              .node = child, .name = name, .size = size);
         if (found != CLI_JSON_NONE)
         {
             return found;
@@ -264,11 +265,11 @@ unsigned int cli_schema_resolve(const CliSchemaSizeCtx *args)
     }
     else
     {
-        EMBED_CALL(resolve_join, SchemaResolveCtx, .base = args->base, .target = args->reference, .size = hash,
-                   .out_capacity = args->key);
+        EMBED_CALL(resolve_join, SchemaResolveCtx, .work = args->work, .base = args->base, .target = args->reference,
+                   .size = hash, .out_capacity = args->key);
     }
-    const unsigned int doc =
-        EMBED_CALL(cli_schema_store_internal.load, CliSchemaStoreCtx, .store = args->store, .key_read = args->key);
+    const unsigned int doc = EMBED_CALL(cli_schema_store_internal.load, CliSchemaStoreCtx, .work = args->work,
+                                        .store = args->store, .key_read = args->key);
     if (doc == CLI_SCHEMA_NONE)
     {
         return CLI_SCHEMA_NONE;
@@ -281,15 +282,18 @@ unsigned int cli_schema_resolve(const CliSchemaSizeCtx *args)
     }
     if (fragment[0] == '/')
     {
-        static char s_decoded[1u << 14u];
-        VerbaLinea decoded = {s_decoded, sizeof(s_decoded), 0ULL};
-        EMBED_CALL(resolve_percent_decode, SchemaResolveCtx, .text = fragment, .size = fragment_size, .out = &decoded);
-        const unsigned int found = EMBED_CALL(resolve_pointer, SchemaResolveCtx, .json = &args->store->json,
-                                              .node = doc, .pointer = s_decoded, .size = decoded.at);
+        VerbaLinea decoded = {args->work->texts.cli_schema_resolve_decoded,
+                              sizeof(args->work->texts.cli_schema_resolve_decoded), 0ULL};
+        EMBED_CALL(resolve_percent_decode, SchemaResolveCtx, .work = args->work, .text = fragment,
+                   .size = fragment_size, .out = &decoded);
+        const unsigned int found =
+            EMBED_CALL(resolve_pointer, SchemaResolveCtx, .work = args->work, .json = &args->store->json, .node = doc,
+                       .pointer = args->work->texts.cli_schema_resolve_decoded, .size = decoded.at);
         return (found != CLI_JSON_NONE) ? found : CLI_SCHEMA_NONE;
     }
-    const unsigned int found = EMBED_CALL(resolve_anchor, SchemaResolveCtx, .json = &args->store->json, .node = doc,
-                                          .name = fragment, .size = fragment_size);
+    const unsigned int found =
+        EMBED_CALL(resolve_anchor, SchemaResolveCtx, .work = args->work, .json = &args->store->json, .node = doc,
+                   .name = fragment, .size = fragment_size);
     return (found != CLI_JSON_NONE) ? found : CLI_SCHEMA_NONE;
 }
 
@@ -307,7 +311,7 @@ int cli_schema_on_get(const CliSchemaReadCtx *args)
         const CliSchemaMember *const member = &args->read->member[at];
         if ((member->key_size != 7u) ||
             (memor.cmp(&(MemoriaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
-                                                       .read = args->read, .at = member->key_at),
+                                                       .work = args->work, .read = args->read, .at = member->key_at),
                                      .other = "$schema",
                                      .bytes = 7u}) != 0))
         {
@@ -318,8 +322,8 @@ int cli_schema_on_get(const CliSchemaReadCtx *args)
         {
             break;
         }
-        const char *const text =
-            EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = args->read, .at = value->text_at);
+        const char *const text = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                            .read = args->read, .at = value->text_at);
         unsigned long long found = 0ULL;
         if (EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text, .length_value = value->text_size,
                        .required = "://", .size = 3u, .at_pointer = &found) &&
@@ -332,8 +336,8 @@ int cli_schema_on_get(const CliSchemaReadCtx *args)
         }
         else
         {
-            EMBED_CALL(resolve_join, SchemaResolveCtx, .base = args->path, .target = text, .size = value->text_size,
-                       .out_capacity = args->key);
+            EMBED_CALL(resolve_join, SchemaResolveCtx, .work = args->work, .base = args->path, .target = text,
+                       .size = value->text_size, .out_capacity = args->key);
         }
         *named = 1;
         *from = value->from;

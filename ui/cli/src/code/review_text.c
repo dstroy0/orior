@@ -22,6 +22,7 @@ typedef struct
     const char *text;
     unsigned long long size;
     CliTextLines *lines;
+    struct CliReview *review;
 } ReviewTextCtx;
 // the lines `size` bytes of `text` can contain, its newlines and one, up to CLI_REVIEW_LINES
 EMBED_INLINE unsigned int text_lines_max(const ReviewTextCtx *args)
@@ -86,8 +87,10 @@ int cli_review_share(const CliReviewOneCtx *args)
     const unsigned long long one_size = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = CLI_POOL_BYTES});
     const unsigned long long other_size = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_POOL_BYTES});
     // both texts' lines, and a mark for each of the first's that one of the second's contains, in one cell
-    const unsigned int one_max = EMBED_CALL(text_lines_max, ReviewTextCtx, .text = args->one, .size = one_size);
-    const unsigned int other_max = EMBED_CALL(text_lines_max, ReviewTextCtx, .text = other, .size = other_size);
+    const unsigned int one_max =
+        EMBED_CALL(text_lines_max, ReviewTextCtx, .review = args->review, .text = args->one, .size = one_size);
+    const unsigned int other_max =
+        EMBED_CALL(text_lines_max, ReviewTextCtx, .review = args->review, .text = other, .size = other_size);
     const unsigned long long words = (2ULL * one_max) + (2ULL * other_max);
     unsigned int *const cell =
         g_platform_guard->temporary_buf_alloc((words * sizeof(unsigned int)) + one_max, g_cli_review_owner);
@@ -98,8 +101,10 @@ int cli_review_share(const CliReviewOneCtx *args)
     CliTextLines first = {cell, cell + one_max, 0u, one_max};
     CliTextLines second = {cell + (2u * one_max), cell + (2u * one_max) + other_max, 0u, other_max};
     unsigned char *const used = (unsigned char *)(cell + words);
-    EMBED_CALL(cli_lines_get, ReviewTextCtx, .text = args->one, .size = one_size, .lines = &first);
-    EMBED_CALL(cli_lines_get, ReviewTextCtx, .text = other, .size = other_size, .lines = &second);
+    EMBED_CALL(cli_lines_get, ReviewTextCtx, .review = args->review, .text = args->one, .size = one_size,
+               .lines = &first);
+    EMBED_CALL(cli_lines_get, ReviewTextCtx, .review = args->review, .text = other, .size = other_size,
+               .lines = &second);
     *longest = (first.lines > second.lines) ? first.lines : second.lines;
     *same = 0ULL;
     memor.set(&(MemoriaCfg){.dst = used, .val = 0, .bytes = first.lines});
@@ -107,13 +112,13 @@ int cli_review_share(const CliReviewOneCtx *args)
     {
         const char *right_text = other + second.start[right];
         unsigned long long right_length = second.length[right];
-        EMBED_CALL(cli_review_text_length_type_internal.trim, CliReviewTextLengthTypeCtx, .text_pointer = &right_text,
-                   .length_pointer = &right_length);
+        EMBED_CALL(cli_review_text_length_type_internal.trim, CliReviewTextLengthTypeCtx, .review = args->review,
+                   .text_pointer = &right_text, .length_pointer = &right_length);
         for (unsigned int left = 0u; left < first.lines; left += 1u)
         {
             const char *left_text = args->one + first.start[left];
             unsigned long long left_length = first.length[left];
-            EMBED_CALL(cli_review_text_length_type_internal.trim, CliReviewTextLengthTypeCtx,
+            EMBED_CALL(cli_review_text_length_type_internal.trim, CliReviewTextLengthTypeCtx, .review = args->review,
                        .text_pointer = &left_text, .length_pointer = &left_length);
             if (!used[left] && (left_length == right_length) &&
                 (memor.cmp(&(MemoriaCfg){.src = left_text, .other = right_text, .bytes = left_length}) == 0))

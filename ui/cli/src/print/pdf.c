@@ -61,11 +61,16 @@ EMBED_INLINE unsigned char cli_win_ansi(const PdfCtx *args)
     return '?';
 }
 
-// `length` bytes of `text` as a PDF string of WinAnsi bytes, its brackets and backslashes escaped
-EMBED_INLINE void cli_string(const PdfCtx *args)
+// What one call of cli_string works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned int characters[CLI_PATH_MAX_LEN * 4u];
+} CliStringCell;
+
+// cli_string, working in `cell`
+EMBED_INLINE void cli_string_with(const PdfCtx *args, CliStringCell *cell)
 {
     const char *text = args->text;
-    static unsigned int s_characters[CLI_PATH_MAX_LEN * 4u];
     mmgr_line_ch(args->out, '(');
     unsigned long long done = 0ULL;
     while (done < args->length)
@@ -81,10 +86,10 @@ EMBED_INLINE void cli_string(const PdfCtx *args)
         const unsigned long long piece = (cut > 0ULL) ? cut : max;
         const unsigned long long count =
             EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text + done, .size = piece,
-                       .characters = s_characters, .capacity_u64 = CLI_PATH_MAX_LEN * 4u);
+                       .characters = cell->characters, .capacity_u64 = CLI_PATH_MAX_LEN * 4u);
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
-            const unsigned char byte = EMBED_CALL(cli_win_ansi, PdfCtx, .character = s_characters[at]);
+            const unsigned char byte = EMBED_CALL(cli_win_ansi, PdfCtx, .character = cell->characters[at]);
             if ((byte == '(') || (byte == ')') || (byte == '\\'))
             {
                 mmgr_line_ch(args->out, '\\');
@@ -97,6 +102,20 @@ EMBED_INLINE void cli_string(const PdfCtx *args)
     mmgr_line_ch(args->out, ')');
 }
 
+// `length` bytes of `text` as a PDF string of WinAnsi bytes, its brackets and backslashes escaped
+EMBED_INLINE void cli_string(const PdfCtx *args)
+{
+    CliStringCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_print_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_string_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_print_owner);
+}
+
 // a hex digit in upper case
 EMBED_INLINE char cli_upper_hex(const PdfCtx *args)
 {
@@ -104,19 +123,24 @@ EMBED_INLINE char cli_upper_hex(const PdfCtx *args)
     return s_digits[args->value & 0x0fu];
 }
 
-// `text` as a PDF text string in UTF-16, for the document's title
-EMBED_INLINE void cli_text_string(const PdfCtx *args)
+// What one call of cli_text_string works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned int characters[CLI_PATH_MAX_LEN];
+} CliTextStringCell;
+
+// cli_text_string, working in `cell`
+EMBED_INLINE void cli_text_string_with(const PdfCtx *args, CliTextStringCell *cell)
 {
     const char *text = args->text;
-    static unsigned int s_characters[CLI_PATH_MAX_LEN];
     mmgr_line_put(args->out, "<FEFF");
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}),
-                   .characters = s_characters, .capacity_u64 = CLI_PATH_MAX_LEN);
+                   .characters = cell->characters, .capacity_u64 = CLI_PATH_MAX_LEN);
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
-        const unsigned int character = s_characters[at];
+        const unsigned int character = cell->characters[at];
         unsigned int units[2] = {character, 0u};
         unsigned int unit_count = 1u;
         if (character >= 0x10000u)
@@ -134,6 +158,20 @@ EMBED_INLINE void cli_text_string(const PdfCtx *args)
         }
     }
     mmgr_line_ch(args->out, '>');
+}
+
+// `text` as a PDF text string in UTF-16, for the document's title
+EMBED_INLINE void cli_text_string(const PdfCtx *args)
+{
+    CliTextStringCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_print_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_text_string_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_print_owner);
 }
 
 // a number written with `positions` digits after the point, rounded

@@ -13,10 +13,13 @@
 // the bytes that the call takes a values' pool with, and that it writes a value as JSON in
 #define CLI_REQUESTS_OBJECT_CAPACITY (1ULL << 20u)
 
-// the environment file read, a tree in a cell sized to it, and the names of the environments. They are under the lock,
-// and go back before it does
-static CliJson s_json;
-static CliRequestsValues s_names;
+// The environment file read, a tree in a cell sized to it, and the names of the environments. They are a record of the
+// call that reads them, which gives both back before it returns
+typedef struct
+{
+    CliJson json;
+    CliRequestsValues names;
+} CliRequestsEnvironments;
 
 // the environment files, the shared one first
 static const char *const s_files[2] = {CLI_REQUESTS_PUBLIC, CLI_REQUESTS_PRIVATE};
@@ -34,6 +37,7 @@ typedef struct
     unsigned int member;
     const char *ignore;
     int *joined;
+    CliRequestsEnvironments *environments;
 } RequestsValuesCtx;
 // 1 where `path` is `base` or is under it
 EMBED_INLINE int values_under(const RequestsValuesCtx *args)
@@ -77,7 +81,7 @@ int cli_requests_nearest(const CliRequestsRootCtx *args)
     return 0;
 }
 
-// the environment file at `file` read into the tree, the lock acquired: its object, or CLI_JSON_NONE with why given
+// the environment file at `file` read into the tree of the call: its object, or CLI_JSON_NONE with why given
 EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;
@@ -94,12 +98,14 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
     }
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea read_err_msg = {why, sizeof(why), 0ULL};
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    g_platform_guard->persistent_buf_release(args->environments->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), args->environments->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int object = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
-                                           .json = &s_json, .text = (const char *)bytes, .size = size, .nodes_more = 0u,
-                                           .text_more = 0ULL, .err_msg = &read_err_msg, .owner = g_cli_requests_owner);
+    const unsigned int object =
+        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                   .json = &args->environments->json, .text = (const char *)bytes, .size = size, .nodes_more = 0u,
+                   .text_more = 0ULL, .err_msg = &read_err_msg, .owner = g_cli_requests_owner);
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
     if (object == CLI_JSON_NONE)
     {
@@ -108,8 +114,8 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
         mmgr_line_put_n(err_msg, why, read_err_msg.at);
         return CLI_JSON_NONE;
     }
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_json, .node = object,
-                    .type = CFG_JSON_OBJECT))
+    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->environments->json,
+                    .node = object, .type = CFG_JSON_OBJECT))
     {
         mmgr_line_put(err_msg, args->file);
         mmgr_line_put(err_msg, " contains no object of environments");
@@ -182,7 +188,7 @@ EMBED_INLINE void values_full_err(const RequestsValuesCtx *args)
     mmgr_line_put(args->err_msg, "the values of the environment are larger than impero supports");
 }
 
-// the names of the environments of the file at `path`, put in s_names, with the lock taken. Also the tree's paths of
+// the names of the environments of the file at `path`, put in the names of the call. Also the tree's paths of
 // the shared file and the private one into `relative`, where `has` shows it is there. 1, or 0 with why given
 EMBED_INLINE int values_list(const RequestsValuesCtx *args)
 {
@@ -191,11 +197,11 @@ EMBED_INLINE int values_list(const RequestsValuesCtx *args)
     char (*relative)[CLI_PATH_MAX_LEN] = args->relative;
     int read = 1;
     int fits = 1;
-    g_platform_guard->persistent_buf_release(s_names.text, g_cli_requests_owner);
-    s_names.text = NULL;
-    s_names.capacity = 0ULL;
-    s_names.used = 0ULL;
-    s_names.count = 0u;
+    g_platform_guard->persistent_buf_release(args->environments->names.text, g_cli_requests_owner);
+    args->environments->names.text = NULL;
+    args->environments->names.capacity = 0ULL;
+    args->environments->names.used = 0ULL;
+    args->environments->names.count = 0u;
     unsigned int at = 0u;
     while (read && fits && (at < 2u))
     {
@@ -207,17 +213,18 @@ EMBED_INLINE int values_list(const RequestsValuesCtx *args)
             at += 1u;
             continue;
         }
-        const unsigned int object = EMBED_CALL(values_read, RequestsValuesCtx, .file = file, .err_msg = args->err_msg);
+        const unsigned int object = EMBED_CALL(values_read, RequestsValuesCtx, .environments = args->environments,
+                                               .file = file, .err_msg = args->err_msg);
         read = (object != CLI_JSON_NONE);
-        for (unsigned int member = read ? s_json.node[object].first : CLI_JSON_NONE; fits && (member != CLI_JSON_NONE);
-             member = s_json.node[member].next)
+        for (unsigned int member = read ? args->environments->json.node[object].first : CLI_JSON_NONE;
+             fits && (member != CLI_JSON_NONE); member = args->environments->json.node[member].next)
         {
-            const char *const key = s_json.text + s_json.node[member].key;
-            fits =
-                (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "$shared", .cap = CLI_POOL_BYTES})) ||
-                EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = &s_names, .name = key,
-                           .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}), .value = "",
-                           .value_size = 0ULL);
+            const char *const key = args->environments->json.text + args->environments->json.node[member].key;
+            fits = (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "$shared", .cap = CLI_POOL_BYTES})) ||
+                   EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx,
+                              .values = &args->environments->names, .name = key,
+                              .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}),
+                              .value = "", .value_size = 0ULL);
         }
         EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = file,
                    .relative_out = relative[at]);
@@ -232,18 +239,24 @@ EMBED_INLINE int values_list(const RequestsValuesCtx *args)
 
 int cli_requests_environments(const CliRequestsTextCfg *args)
 {
+    // the environment file of this call and the names of its environments
+    CliRequestsEnvironments environments_read;
+    memor.set(&(MemoriaCfg){.dst = &environments_read, .val = 0, .bytes = sizeof(environments_read)});
+    CliRequestsEnvironments *const environments = &environments_read;
     char relative[2][CLI_PATH_MAX_LEN];
     int has[2] = {0, 0};
-    const int list_entries = EMBED_CALL(values_list, RequestsValuesCtx, .root = args->root, .path = args->path,
-                                        .relative = relative, .has = has, .err_msg = args->err_msg);
+    const int list_entries =
+        EMBED_CALL(values_list, RequestsValuesCtx, .environments = environments, .root = args->root, .path = args->path,
+                   .relative = relative, .has = has, .err_msg = args->err_msg);
     if (list_entries)
     {
         mmgr_line_put(args->out, "{\"names\":[");
-        for (unsigned int at = 0u; at < s_names.count; at += 1u)
+        for (unsigned int at = 0u; at < environments->names.count; at += 1u)
         {
             mmgr_line_put(args->out, (at > 0u) ? "," : "");
             EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
-                       .text = s_names.text + s_names.name[at].at, .length = s_names.name[at].size);
+                       .text = environments->names.text + environments->names.name[at].at,
+                       .length = environments->names.name[at].size);
         }
         static const char *const keys[2] = {"],\"shared\":", ",\"private\":"};
         for (unsigned int index = 0u; index < 2u; index += 1u)
@@ -262,13 +275,14 @@ int cli_requests_environments(const CliRequestsTextCfg *args)
         }
         mmgr_line_ch(args->out, '}');
     }
-    g_platform_guard->persistent_buf_release(s_names.text, g_cli_requests_owner);
-    s_names.text = NULL;
-    s_names.capacity = 0ULL;
-    s_names.used = 0ULL;
-    s_names.count = 0u;
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    g_platform_guard->persistent_buf_release(environments->names.text, g_cli_requests_owner);
+    environments->names.text = NULL;
+    environments->names.capacity = 0ULL;
+    environments->names.used = 0ULL;
+    environments->names.count = 0u;
+    g_platform_guard->persistent_buf_release(environments->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return list_entries;
 }
@@ -278,10 +292,11 @@ int cli_requests_environments(const CliRequestsTextCfg *args)
 EMBED_INLINE int values_member_append(const RequestsValuesCtx *args)
 {
     CliRequestsValues *values = args->values;
-    const char *const key = s_json.text + s_json.node[args->member].key;
+    const char *const key = args->environments->json.text + args->environments->json.node[args->member].key;
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
-                                        .json_read = &s_json, .node = args->member, .length_pointer = &length);
+    const char *const text =
+        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+                   .json_read = &args->environments->json, .node = args->member, .length_pointer = &length);
     if (text != NULL)
     {
         return EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = values, .name = key,
@@ -295,8 +310,8 @@ EMBED_INLINE int values_member_append(const RequestsValuesCtx *args)
     {
         return 0;
     }
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &s_json, .node = args->member,
-               .out = &written.line, .indent = 0u, .sorted = 0);
+    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &args->environments->json,
+               .node = args->member, .out = &written.line, .indent = 0u, .sorted = 0);
     const int put =
         mmgr_line_ok(&written.line) &&
         EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = values, .name = key,
@@ -308,6 +323,10 @@ EMBED_INLINE int values_member_append(const RequestsValuesCtx *args)
 
 int cli_requests_values(const CliRequestsErrMsgRootCtx *args)
 {
+    // the environment file of this call and the names of its environments
+    CliRequestsEnvironments environments_read;
+    memor.set(&(MemoriaCfg){.dst = &environments_read, .val = 0, .bytes = sizeof(environments_read)});
+    CliRequestsEnvironments *const environments = &environments_read;
     g_platform_guard->persistent_buf_release(args->values->text, g_cli_requests_owner);
     args->values->text = NULL;
     args->values->capacity = 0ULL;
@@ -325,36 +344,44 @@ int cli_requests_values(const CliRequestsErrMsgRootCtx *args)
             at += 1u;
             continue;
         }
-        const unsigned int object = EMBED_CALL(values_read, RequestsValuesCtx, .file = file, .err_msg = args->err_msg);
+        const unsigned int object = EMBED_CALL(values_read, RequestsValuesCtx, .environments = environments,
+                                               .file = file, .err_msg = args->err_msg);
         read = (object != CLI_JSON_NONE);
         for (unsigned int group = 0u; read && fits && (group < ((args->env != NULL) ? 2u : 1u)); group += 1u)
         {
             const unsigned int set =
-                EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
+                EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &environments->json,
                            .object = object, .name = (group == 0u) ? "$shared" : args->env);
-            for (unsigned int member = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
-                                                  .json_read = &s_json, .node = set, .type = CFG_JSON_OBJECT)
-                                           ? s_json.node[set].first
-                                           : CLI_JSON_NONE;
-                 fits && (member != CLI_JSON_NONE); member = s_json.node[member].next)
+            for (unsigned int member =
+                     EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+                                .json_read = &environments->json, .node = set, .type = CFG_JSON_OBJECT)
+                         ? environments->json.node[set].first
+                         : CLI_JSON_NONE;
+                 fits && (member != CLI_JSON_NONE); member = environments->json.node[member].next)
             {
-                fits = EMBED_CALL(values_member_append, RequestsValuesCtx, .values = args->values, .member = member);
+                fits = EMBED_CALL(values_member_append, RequestsValuesCtx, .environments = environments,
+                                  .values = args->values, .member = member);
             }
         }
         at += 1u;
     }
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    g_platform_guard->persistent_buf_release(environments->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!fits)
     {
-        EMBED_CALL(values_full_err, RequestsValuesCtx, .err_msg = args->err_msg);
+        EMBED_CALL(values_full_err, RequestsValuesCtx, .environments = environments, .err_msg = args->err_msg);
     }
     return read && fits;
 }
 
 int cli_requests_verifies(const CliRequestsErrMsgRootCtx *args)
 {
+    // the environment file of this call and the names of its environments
+    CliRequestsEnvironments environments_read;
+    memor.set(&(MemoriaCfg){.dst = &environments_read, .val = 0, .bytes = sizeof(environments_read)});
+    CliRequestsEnvironments *const environments = &environments_read;
     if (args->env == NULL)
     {
         return 1;
@@ -369,20 +396,24 @@ int cli_requests_verifies(const CliRequestsErrMsgRootCtx *args)
         const unsigned int object =
             EMBED_CALL(cli_requests_root_internal.nearest, CliRequestsRootCtx, .root = args->root, .path = args->path,
                        .name = s_files[at], .found = file)
-                ? EMBED_CALL(values_read, RequestsValuesCtx, .file = file, .err_msg = &err_msg)
+                ? EMBED_CALL(values_read, RequestsValuesCtx, .environments = environments, .file = file,
+                             .err_msg = &err_msg)
                 : CLI_JSON_NONE;
         const unsigned int set = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                            .json_read = &s_json, .object = object, .name = args->env);
-        const unsigned int ssl = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                            .json_read = &s_json, .object = set, .name = "SSLConfiguration");
-        verifies = !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_json,
-                               .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                                  .json_read = &s_json, .object = ssl, .name = "verifyHostCertificate"),
-                               .type = CFG_JSON_FALSE);
+                                            .json_read = &environments->json, .object = object, .name = args->env);
+        const unsigned int ssl =
+            EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &environments->json,
+                       .object = set, .name = "SSLConfiguration");
+        verifies = !EMBED_CALL(
+            cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &environments->json,
+            .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &environments->json,
+                               .object = ssl, .name = "verifyHostCertificate"),
+            .type = CFG_JSON_FALSE);
         at += 1u;
     }
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    g_platform_guard->persistent_buf_release(environments->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return verifies;
 }
@@ -422,8 +453,9 @@ EMBED_INLINE int values_ignore(const RequestsValuesCtx *args)
     return named;
 }
 
-// the reader's private file written at `file`: an empty set for each environment named in s_names, or for `dev` where
-// none is. It goes as serde_json's pretty writer lays out the object. 1, or 0 where the call could not write it
+// the reader's private file written at `file`: an empty set for each environment named in the names of the call, or for
+// `dev` where none is. It goes as serde_json's pretty writer lays out the object. 1, or 0 where the call could not
+// write it
 EMBED_INLINE int values_private_write(const RequestsValuesCtx *args)
 {
     PlatformText object_grown;
@@ -435,14 +467,15 @@ EMBED_INLINE int values_private_write(const RequestsValuesCtx *args)
         return 0;
     }
     mmgr_line_ch(object_line, '{');
-    for (unsigned int at = 0u; at < s_names.count; at += 1u)
+    for (unsigned int at = 0u; at < args->environments->names.count; at += 1u)
     {
         mmgr_line_put(object_line, (at > 0u) ? ",\n  " : "\n  ");
         EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = object_line,
-                   .text = s_names.text + s_names.name[at].at, .length = s_names.name[at].size);
+                   .text = args->environments->names.text + args->environments->names.name[at].at,
+                   .length = args->environments->names.name[at].size);
         mmgr_line_put(object_line, ": {}");
     }
-    if (s_names.count == 0u)
+    if (args->environments->names.count == 0u)
     {
         mmgr_line_put(object_line, "\n  \"dev\": {}");
     }
@@ -456,6 +489,10 @@ EMBED_INLINE int values_private_write(const RequestsValuesCtx *args)
 
 int cli_requests_private_init(const CliRequestsTextCfg *args)
 {
+    // the environment file of this call and the names of its environments
+    CliRequestsEnvironments environments_read;
+    memor.set(&(MemoriaCfg){.dst = &environments_read, .val = 0, .bytes = sizeof(environments_read)});
+    CliRequestsEnvironments *const environments = &environments_read;
     char file[CLI_PATH_MAX_LEN];
     char relative[2][CLI_PATH_MAX_LEN];
     if (EMBED_CALL(cli_requests_root_internal.nearest, CliRequestsRootCtx, .root = args->root, .path = args->path,
@@ -494,11 +531,12 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
         return 0;
     }
     int has[2] = {0, 0};
-    int done = EMBED_CALL(values_list, RequestsValuesCtx, .root = args->root, .path = args->path, .relative = relative,
-                          .has = has, .err_msg = args->err_msg);
+    int done = EMBED_CALL(values_list, RequestsValuesCtx, .environments = environments, .root = args->root,
+                          .path = args->path, .relative = relative, .has = has, .err_msg = args->err_msg);
     int joined = 1;
     const char *failed = NULL;
-    if (done && !EMBED_CALL(values_ignore, RequestsValuesCtx, .ignore = ignore, .joined = &joined))
+    if (done && !EMBED_CALL(values_ignore, RequestsValuesCtx, .environments = environments, .ignore = ignore,
+                            .joined = &joined))
     {
         // the call gives a tree with no .gitignore one, which an empty file's `joined` leaves to the second write to
         // make
@@ -511,16 +549,17 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     }
     if (done)
     {
-        done = EMBED_CALL(values_private_write, RequestsValuesCtx, .file = file);
+        done = EMBED_CALL(values_private_write, RequestsValuesCtx, .environments = environments, .file = file);
         failed = done ? NULL : file;
     }
-    g_platform_guard->persistent_buf_release(s_names.text, g_cli_requests_owner);
-    s_names.text = NULL;
-    s_names.capacity = 0ULL;
-    s_names.used = 0ULL;
-    s_names.count = 0u;
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    g_platform_guard->persistent_buf_release(environments->names.text, g_cli_requests_owner);
+    environments->names.text = NULL;
+    environments->names.capacity = 0ULL;
+    environments->names.used = 0ULL;
+    environments->names.count = 0u;
+    g_platform_guard->persistent_buf_release(environments->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (failed != NULL)
     {

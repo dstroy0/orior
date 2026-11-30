@@ -18,7 +18,7 @@
 // the first of the texts stored, and the last serial a text took. The thread that holds the store's claim alone reads
 // and writes them
 static CliStoredText *s_stored;
-static unsigned long long s_serial;
+static embed_atomic_u64 s_serial;
 
 // the places of the ring of the store's jobs as a shift, also the max jobs in flight
 #define CLI_DOC_JOBS_SHIFT 6u
@@ -30,8 +30,8 @@ typedef struct
     void *context;
 } CliDocumentJob;
 
-// The jobs of the store: a ticket ring of embedded_types over its places, behind its turnstiles. A caller pushes its job
-// under the next ticket. Then the claim word: one compare-and-swap from 0 makes the caller the thread that runs the
+// The jobs of the store: a ticket ring of embedded_types over its places, behind its turnstiles. A caller pushes its
+// job under the next ticket. Then the claim word: one compare-and-swap from 0 makes the caller the thread that runs the
 // jobs, and the store of 0 gives the claim back. The wake moves at each release and each give of the claim. The thread
 // that holds the claim alone reads and writes the next ticket that it pops
 static EmbedTicketRingSlot s_job_slots[1u << CLI_DOC_JOBS_SHIFT];
@@ -48,9 +48,9 @@ static _Thread_local int t_claimed;
 // whether the job of the ticket `ticket` ended: its place released, or given to a later ticket after its release
 static int document_job_done(embed_u32 ticket)
 {
-    const embed_u64 current =
-        EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
-                   .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, &s_jobs, (embed_u64)ticket)->stamp);
+    const embed_u64 current = EMBED_CALL(
+        embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
+        .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, &s_jobs, (embed_u64)ticket)->stamp);
     return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) != ticket) ||
            ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
 }
@@ -69,16 +69,16 @@ static int document_job_one(void)
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
     void *popped = NULL;
     embed_u64 found = 0u;
-    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_job_turnstiles, address, &s_jobs,
-                     stamp, &popped, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_job_turnstiles, address, &s_jobs, stamp,
+                     &popped, &found);
     // Explicit cast reads the job of the place as the job that its caller pushed
     CliDocumentJob *const job = (CliDocumentJob *)popped;
     if (job != NULL)
     {
         job->run(job->context);
     }
-    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_job_turnstiles, &s_jobs,
-                     stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_job_turnstiles, &s_jobs, stamp,
+                     &found);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_job_wake);
     return 1;
 }
@@ -141,8 +141,7 @@ CliStoredText *cli_document_texts(void)
 
 void cli_document_serial_move(const CliDocumentCtx *args)
 {
-    s_serial += 1ULL;
-    args->one->serial = s_serial;
+    args->one->serial = EMBED_ATOMIC_ADD_64(&s_serial, 1ULL) + 1ULL;
 }
 
 void cli_document_holder_add(const CliDocumentCtx *args)

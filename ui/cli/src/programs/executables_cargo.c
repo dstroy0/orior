@@ -318,11 +318,17 @@ EMBED_INLINE void cargo_bins_found(const ExecutablesCargoCtx *args)
     }
 }
 
-void cli_cargo_bins(const CliExecutablesNamesCtx *args)
+// What one call of cli_cargo_bins works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static CliBins s_bins;
+    CliBins bins;
+} CliCargoBinsCell;
+
+// cli_cargo_bins, working in `cell`
+static void cli_cargo_bins_with(const CliExecutablesNamesCtx *args, CliCargoBinsCell *cell)
+{
     args->names->count = 0u;
-    CliBins *const bins = &s_bins;
+    CliBins *const bins = &cell->bins;
     bins->count = 0u;
     bins->allocations = 0u;
     bins->more.count = 0u;
@@ -363,4 +369,17 @@ void cli_cargo_bins(const CliExecutablesNamesCtx *args)
         EMBED_CALL(cargo_bins_found, ExecutablesCargoCtx, .bins = bins, .package = package, .folder = folder,
                    .names = args->names);
     }
+}
+
+void cli_cargo_bins(const CliExecutablesNamesCtx *args)
+{
+    CliCargoBinsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_executables_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_cargo_bins_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_executables_owner);
 }

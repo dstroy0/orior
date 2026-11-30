@@ -36,6 +36,7 @@ typedef struct
     unsigned int count;
     VerbaLinea *out;
     VerbaLinea *changed;
+    CliValidateWorkState *work;
 } ValidateMessagesCtx;
 // the next line of `size` bytes from `at`, split at "\n", with a "\r" before it taken off. 1 with its start and size,
 // or 0 where none remains
@@ -123,11 +124,11 @@ EMBED_INLINE void messages_append(const ValidateMessagesCtx *args)
     unsigned long long text_size = args->text_size;
     const char *type = args->type;
     unsigned long long type_size = args->type_size;
-    args->message->text =
-        EMBED_CALL(messages_write, ValidateMessagesCtx, .messages = args->messages, .text = text, .length = text_size);
+    args->message->text = EMBED_CALL(messages_write, ValidateMessagesCtx, .work = args->work,
+                                     .messages = args->messages, .text = text, .length = text_size);
     args->message->text_size = text_size;
-    args->message->type =
-        EMBED_CALL(messages_write, ValidateMessagesCtx, .messages = args->messages, .text = type, .length = type_size);
+    args->message->type = EMBED_CALL(messages_write, ValidateMessagesCtx, .work = args->work,
+                                     .messages = args->messages, .text = type, .length = type_size);
     args->message->type_size = type_size;
     if ((args->messages->count < CLI_VALIDATE_MESSAGES) && (args->message->text != CLI_VALIDATE_NONE) &&
         (args->message->type != CLI_VALIDATE_NONE))
@@ -137,31 +138,37 @@ EMBED_INLINE void messages_append(const ValidateMessagesCtx *args)
     }
 }
 
-void cli_validate_messages_get(const CliValidateSizeCtx *args)
+// What one call of cli_validate_messages_get works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_loose[CLI_VALIDATE_LOOSE];
-    VerbaLinea loose = {s_loose, sizeof(s_loose), 0ULL};
+    char loose[CLI_VALIDATE_LOOSE];
+} CliValidateMessagesGetCell;
+
+// cli_validate_messages_get, working in `cell`
+static void cli_validate_messages_get_with(const CliValidateSizeCtx *args, CliValidateMessagesGetCell *cell)
+{
+    VerbaLinea loose = {cell->loose, sizeof(cell->loose), 0ULL};
     args->messages->count = 0u;
     args->messages->used = 0ULL;
     CliJson json;
     unsigned long long at = 0ULL;
     unsigned long long start = 0ULL;
     unsigned long long length = 0ULL;
-    while (EMBED_CALL(messages_line, ValidateMessagesCtx, .text = args->output, .size = args->size, .at = &at,
-                      .start = &start, .length_pointer = &length))
+    while (EMBED_CALL(messages_line, ValidateMessagesCtx, .work = args->work, .text = args->output, .size = args->size,
+                      .at = &at, .start = &start, .length_pointer = &length))
     {
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
-                   .node_json_node_pointer = g_cli_validate->line_nodes, .nodes_max = CLI_VALIDATE_LINE_NODES,
-                   .text_out = g_cli_validate->line_text, .text_max = CLI_VALIDATE_LINE_TEXT);
+                   .node_json_node_pointer = args->work->line_nodes, .nodes_max = CLI_VALIDATE_LINE_NODES,
+                   .text_out = args->work->line_text, .text_max = CLI_VALIDATE_LINE_TEXT);
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea unread = {why, sizeof(why), 0ULL};
         const unsigned int value =
             EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &json,
-                       .text = args->output + start, .size = length, .tokens = g_cli_validate->line_tokens,
+                       .text = args->output + start, .size = length, .tokens = args->work->line_tokens,
                        .tokens_max = CLI_VALIDATE_LINE_NODES, .err_msg = &unread);
         if (value == CLI_JSON_NONE)
         {
-            EMBED_CALL(messages_trim, ValidateMessagesCtx, .text = args->output, .start = &start,
+            EMBED_CALL(messages_trim, ValidateMessagesCtx, .work = args->work, .text = args->output, .start = &start,
                        .length_pointer = &length);
             if (length > 0ULL)
             {
@@ -174,16 +181,16 @@ void cli_validate_messages_get(const CliValidateSizeCtx *args)
         unsigned long long col = 0ULL;
         unsigned long long end_line = 0ULL;
         unsigned long long end_col = 0ULL;
-        (void)EMBED_CALL(messages_position, ValidateMessagesCtx, .json = &json, .object = value, .key = "pos",
-                         .part = "line", .value = &line);
-        (void)EMBED_CALL(messages_position, ValidateMessagesCtx, .json = &json, .object = value, .key = "pos",
-                         .part = "column", .value = &col);
+        (void)EMBED_CALL(messages_position, ValidateMessagesCtx, .work = args->work, .json = &json, .object = value,
+                         .key = "pos", .part = "line", .value = &line);
+        (void)EMBED_CALL(messages_position, ValidateMessagesCtx, .work = args->work, .json = &json, .object = value,
+                         .key = "pos", .part = "column", .value = &col);
         // the call reads lines from 1 as lines from 0, with a 32-bit number's wrapping as Rust's has it
         CliProverMessage message;
         message.line = (unsigned int)((line > 1ULL) ? line : 1ULL) - 1u;
         message.col = (unsigned int)col;
-        if (EMBED_CALL(messages_position, ValidateMessagesCtx, .json = &json, .object = value, .key = "endPos",
-                       .part = "line", .value = &end_line))
+        if (EMBED_CALL(messages_position, ValidateMessagesCtx, .work = args->work, .json = &json, .object = value,
+                       .key = "endPos", .part = "line", .value = &end_line))
         {
             message.end_line = (unsigned int)((end_line > 1ULL) ? end_line : 1ULL) - 1u;
         }
@@ -191,8 +198,8 @@ void cli_validate_messages_get(const CliValidateSizeCtx *args)
         {
             message.end_line = message.line;
         }
-        message.end_col = EMBED_CALL(messages_position, ValidateMessagesCtx, .json = &json, .object = value,
-                                     .key = "endPos", .part = "column", .value = &end_col)
+        message.end_col = EMBED_CALL(messages_position, ValidateMessagesCtx, .work = args->work, .json = &json,
+                                     .object = value, .key = "endPos", .part = "column", .value = &end_col)
                               ? (unsigned int)end_col
                               : message.col + 1u;
         const char *const severity =
@@ -228,16 +235,29 @@ void cli_validate_messages_get(const CliValidateSizeCtx *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
                                           .object = value, .name = "type"),
                        .length_pointer = &type_size);
-        EMBED_CALL(messages_append, ValidateMessagesCtx, .messages = args->messages, .message = &message,
-                   .text = (text != NULL) ? text : "", .text_size = text_size, .type = (type != NULL) ? type : "",
-                   .type_size = type_size);
+        EMBED_CALL(messages_append, ValidateMessagesCtx, .work = args->work, .messages = args->messages,
+                   .message = &message, .text = (text != NULL) ? text : "", .text_size = text_size,
+                   .type = (type != NULL) ? type : "", .type_size = type_size);
     }
     if (loose.at > 0ULL)
     {
         CliProverMessage message = {1u, 0u, 0u, 0u, 1u, 0ULL, 0ULL, 0ULL, 0ULL};
-        EMBED_CALL(messages_append, ValidateMessagesCtx, .messages = args->messages, .message = &message,
-                   .text = s_loose, .text_size = loose.at, .type = "", .type_size = 0ULL);
+        EMBED_CALL(messages_append, ValidateMessagesCtx, .work = args->work, .messages = args->messages,
+                   .message = &message, .text = cell->loose, .text_size = loose.at, .type = "", .type_size = 0ULL);
     }
+}
+
+void cli_validate_messages_get(const CliValidateSizeCtx *args)
+{
+    CliValidateMessagesGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_plugins_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_validate_messages_get_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_plugins_owner);
 }
 
 // whether the JSON array `array` contains a string `text` contains
@@ -257,7 +277,7 @@ EMBED_INLINE int messages_any_in(const ValidateMessagesCtx *args)
                                           .json_read = json, .array = array, .index = index),
                        .length_pointer = NULL);
         if ((part != NULL) && EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx,
-                                         .text = text, .length = length, .part = part))
+                                         .work = args->work, .text = text, .length = length, .part = part))
         {
             return 1;
         }
@@ -267,19 +287,20 @@ EMBED_INLINE int messages_any_in(const ValidateMessagesCtx *args)
 
 int cli_validate_barrier_get(const CliValidateMessagesCtx *args)
 {
-    const CliJson *const json = &g_cli_validate->json;
-    const GuiTool *const tool = &g_cli_validate->tool;
+    const CliJson *const json = &args->work->json;
+    const GuiTool *const tool = &args->work->tool;
     const char *const text = args->messages_read->text + args->message->text;
     for (unsigned int at = 0u; at < tool->barrier_count; at += 1u)
     {
         const CliBarrier *const barrier = &tool->barriers[at];
         const int stopped =
-            EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .json = json, .array = barrier->types,
-                       .text = args->messages_read->text + args->message->type, .length = args->message->type_size) ||
-            EMBED_CALL(messages_any_in, ValidateMessagesCtx, .json = json, .array = barrier->phrases, .text = text,
-                       .length = args->message->text_size);
-        if (stopped && !EMBED_CALL(messages_any_in, ValidateMessagesCtx, .json = json, .array = barrier->unless,
-                                   .text = text, .length = args->message->text_size))
+            EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .work = args->work, .json = json,
+                       .array = barrier->types, .text = args->messages_read->text + args->message->type,
+                       .length = args->message->type_size) ||
+            EMBED_CALL(messages_any_in, ValidateMessagesCtx, .work = args->work, .json = json,
+                       .array = barrier->phrases, .text = text, .length = args->message->text_size);
+        if (stopped && !EMBED_CALL(messages_any_in, ValidateMessagesCtx, .work = args->work, .json = json,
+                                   .array = barrier->unless, .text = text, .length = args->message->text_size))
         {
             return (int)at;
         }
@@ -302,8 +323,8 @@ int cli_validate_axioms_get(const CliValidateTextCtx *args)
     *name_size = ((closed != NULL) ? (unsigned long long)(closed - args->text) : args->size) - 1ULL;
     *list = 0ULL;
     *list_size = 0ULL;
-    if (EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx, .text = args->text,
-                   .length = args->size, .part = "does not depend on any axioms"))
+    if (EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx, .work = args->work,
+                   .text = args->text, .length = args->size, .part = "does not depend on any axioms"))
     {
         return 1;
     }
@@ -320,7 +341,8 @@ int cli_validate_axioms_get(const CliValidateTextCtx *args)
     }
     unsigned long long start = at + sizeof(s_mark) - 1ULL;
     unsigned long long length = args->size - start;
-    EMBED_CALL(messages_trim, ValidateMessagesCtx, .text = args->text, .start = &start, .length_pointer = &length);
+    EMBED_CALL(messages_trim, ValidateMessagesCtx, .work = args->work, .text = args->text, .start = &start,
+               .length_pointer = &length);
     const unsigned long long lead = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
                                                .text = args->text, .at = start, .size = start + length, .set = "[") -
                                     start;
@@ -405,27 +427,27 @@ EMBED_INLINE void copy_line(const ValidateMessagesCtx *args)
 
 unsigned long long cli_validate_copy_get(const CliValidateTextSizeCtx *args)
 {
-    VerbaLinea out = {g_cli_validate->copy, CLI_VALIDATE_COPY, 0ULL};
+    VerbaLinea out = {args->work->copy, CLI_VALIDATE_COPY, 0ULL};
     unsigned long long at = 0ULL;
     unsigned long long start = 0ULL;
     unsigned long long length = 0ULL;
     unsigned long long number = 0ULL;
-    while (EMBED_CALL(messages_line, ValidateMessagesCtx, .text = args->text, .size = args->size, .at = &at,
-                      .start = &start, .length_pointer = &length))
+    while (EMBED_CALL(messages_line, ValidateMessagesCtx, .work = args->work, .text = args->text, .size = args->size,
+                      .at = &at, .start = &start, .length_pointer = &length))
     {
         number += 1ULL;
-        EMBED_CALL(copy_line, ValidateMessagesCtx, .line = args->text + start, .length = length, .number = number,
-                   .names = args->names, .values = args->values, .count = args->count, .out = &out,
+        EMBED_CALL(copy_line, ValidateMessagesCtx, .work = args->work, .line = args->text + start, .length = length,
+                   .number = number, .names = args->names, .values = args->values, .count = args->count, .out = &out,
                    .changed = args->changed);
     }
     if (number == 0ULL)
     {
         mmgr_line_ch(&out, '\n');
     }
-    const GuiTool *const tool = &g_cli_validate->tool;
-    for (unsigned int theorem = 0u; tool->audited && (theorem < g_cli_validate->theorem_count); theorem += 1u)
+    const GuiTool *const tool = &args->work->tool;
+    for (unsigned int theorem = 0u; tool->audited && (theorem < args->work->theorem_count); theorem += 1u)
     {
-        const char *const name = g_cli_validate->names + g_cli_validate->theorems[theorem];
+        const char *const name = args->work->names + args->work->theorems[theorem];
         EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &out, .text = tool->print, .name = "{name}",
                    .value = name);
         mmgr_line_ch(&out, '\n');

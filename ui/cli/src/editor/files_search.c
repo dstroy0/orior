@@ -129,9 +129,8 @@ EMBED_INLINE void cli_search(const FilesSearchCtx *args)
     if (EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = args->path,
                    .id_out = language))
     {
-        EMBED_CALL(cli_shape_languages.search, CliShapeLanguagesCfg, .language = language,
-                   .src = (const char *)bytes, .size = size, .pattern = s_search.needle.query,
-                   .each = cli_shape_hit_append, .context = &file);
+        EMBED_CALL(cli_shape_languages.search, CliShapeLanguagesCfg, .language = language, .src = (const char *)bytes,
+                   .size = size, .pattern = s_search.needle.query, .each = cli_shape_hit_append, .context = &file);
     }
 }
 
@@ -442,11 +441,17 @@ void cli_search_located_free(void)
     s_search.located = 0;
 }
 
-int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
+// What one call of cli_files_search works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliPatterns patterns;
+    CliWords specs;
+} CliFilesSearchCell;
+
+// cli_files_search, working in `cell`
+static int cli_files_search_with(const CliFilesRootOutErrMsgCfg *args, CliFilesSearchCell *cell)
 {
     const char *root = args->root;
-    static CliPatterns s_patterns;
-    static CliWords s_specs;
     // the lines left located by the last search go before the next
     cli_search_located_free();
     s_search.each = args->each;
@@ -460,22 +465,22 @@ int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
         }
         return 1;
     }
-    EMBED_CALL(cli_patterns_part.get, CliPatternsPartCfg, .part = CLI_PART_SEARCH, .patterns_out = &s_patterns);
-    s_specs.count = 0u;
-    s_specs.used = 0u;
-    s_specs.full = 0;
-    EMBED_CALL(cli_patterns.include_specs, CliPatternsCfg, .patterns = args->set, .words = &s_specs);
-    if (s_specs.count == 0u)
+    EMBED_CALL(cli_patterns_part.get, CliPatternsPartCfg, .part = CLI_PART_SEARCH, .patterns_out = &cell->patterns);
+    cell->specs.count = 0u;
+    cell->specs.used = 0u;
+    cell->specs.full = 0;
+    EMBED_CALL(cli_patterns.include_specs, CliPatternsCfg, .patterns = args->set, .words = &cell->specs);
+    if (cell->specs.count == 0u)
     {
-        EMBED_CALL(cli_patterns.include_specs, CliPatternsCfg, .patterns = &s_patterns, .words = &s_specs);
+        EMBED_CALL(cli_patterns.include_specs, CliPatternsCfg, .patterns = &cell->patterns, .words = &cell->specs);
     }
-    if (s_specs.count == 0u)
+    if (cell->specs.count == 0u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_specs,
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->specs,
                    .word_text = ".");
     }
-    EMBED_CALL(cli_patterns.hidden_specs, CliPatternsCfg, .patterns = &s_patterns, .words = &s_specs);
-    EMBED_CALL(cli_patterns.hidden_specs, CliPatternsCfg, .patterns = args->set, .words = &s_specs);
+    EMBED_CALL(cli_patterns.hidden_specs, CliPatternsCfg, .patterns = &cell->patterns, .words = &cell->specs);
+    EMBED_CALL(cli_patterns.hidden_specs, CliPatternsCfg, .patterns = args->set, .words = &cell->specs);
     s_search.root = root;
     // git reads no pattern of code, and the workers match one in each file
     if (args->how.regex && !args->how.shape)
@@ -485,12 +490,12 @@ int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
         // files' order
         if (s_search.located)
         {
-            EMBED_CALL(cli_search_paths, FilesSearchCtx, .root = root, .patterns = &s_patterns, .set = args->set);
+            EMBED_CALL(cli_search_paths, FilesSearchCtx, .root = root, .patterns = &cell->patterns, .set = args->set);
             s_search.stores = 1u;
         }
         const int received =
             EMBED_CALL(cli_files_root_internal.search_by_git, CliFilesRootCtx, .root = root, .query = args->query,
-                       .how = args->how, .specs = &s_specs, .patterns = &s_patterns, .set = args->set,
+                       .how = args->how, .specs = &cell->specs, .patterns = &cell->patterns, .set = args->set,
                        .out = s_search.located ? NULL : args->out, .err_msg = args->err_msg,
                        .each = s_search.located ? cli_git_hit_store : args->each, .context = args->context);
         if (received != CLI_GIT_SEARCH_NONE)
@@ -507,7 +512,7 @@ int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
             s_search.located = args->located;
         }
     }
-    EMBED_CALL(cli_search_paths, FilesSearchCtx, .root = root, .patterns = &s_patterns, .set = args->set);
+    EMBED_CALL(cli_search_paths, FilesSearchCtx, .root = root, .patterns = &cell->patterns, .set = args->set);
     // a character count is below CLI_FUZZY_CHARACTERS, which an unsigned int stores
     const unsigned int characters =
         (unsigned int)EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->query,
@@ -533,4 +538,18 @@ int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
         EMBED_CALL(cli_files_picked_internal.picked_let, CliFilesPickedCtx, .picked = &s_search.paths);
     }
     return 1;
+}
+
+int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
+{
+    CliFilesSearchCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_search_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_files_search_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_search_owner);
+    return done;
 }

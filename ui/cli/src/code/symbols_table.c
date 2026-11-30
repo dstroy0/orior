@@ -41,7 +41,6 @@ static unsigned int s_ordered;
 static unsigned int s_emptied;
 static CliBranchRecord s_run[CLI_BRANCH_RUN];
 static unsigned int s_run_count;
-static CliBranchRecord s_run_room[CLI_BRANCH_RUN];
 // the files located and their paths' bytes
 static unsigned int s_files;
 static unsigned long long s_file_bytes;
@@ -73,12 +72,18 @@ static int cli_record_order(const void *left, const void *right)
     return (one->hash < other->hash) ? -1 : ((one->hash > other->hash) ? 1 : 0);
 }
 
-// the run sorted once and merged into the order from its end, each record marked empty taken out as it goes
-EMBED_INLINE void cli_run_merged(const SymbolsTableCtx *args)
+// What one call of cli_run_merged works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliBranchRecord run_room[CLI_BRANCH_RUN];
+} CliRunMergedCell;
+
+// cli_run_merged, working in `cell`
+EMBED_INLINE void cli_run_merged_with(const SymbolsTableCtx *args, CliRunMergedCell *cell)
 {
     (void)args;
     (void)memor.sort(&(MemoriaCfg){.dst = s_run,
-                                   .scratch = s_run_room,
+                                   .scratch = cell->run_room,
                                    .count = s_run_count,
                                    .bytes = sizeof(CliBranchRecord),
                                    .order = cli_record_order});
@@ -113,6 +118,20 @@ EMBED_INLINE void cli_run_merged(const SymbolsTableCtx *args)
     s_ordered = kept + s_run_count;
     s_emptied = 0u;
     s_run_count = 0u;
+}
+
+// the run sorted once and merged into the order from its end, each record marked empty taken out as it goes
+EMBED_INLINE void cli_run_merged(const SymbolsTableCtx *args)
+{
+    CliRunMergedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_code_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_run_merged_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_code_owner);
 }
 
 // the first record of the order at or past `hash`, by a binary search: its place in the order, `s_ordered` where none
@@ -191,8 +210,8 @@ const CliDeclaration *cli_branch_copy_declarations(const CliSymbolsTreeBranchScr
 
 void cli_branch_path_read(const CliSymbolsTreeBranchPathCfg *args)
 {
-    const embed_word measured =
-        g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = args->branch->cell, .offset = args->branch->path});
+    const embed_word measured = g_platform_guard->movable_buf_measure(
+        &(CarcerMovableCfg){.cell = args->branch->cell, .offset = args->branch->path});
     const embed_word bytes = (measured < CLI_PATH_MAX_LEN) ? measured : (CLI_PATH_MAX_LEN - 1u);
 
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -257,8 +276,8 @@ EMBED_INLINE unsigned int cli_place_taken(const SymbolsTableCtx *args)
     }
     if (s_chunk[chunk] == NULL)
     {
-        s_chunk[chunk] = g_platform_guard->movable_buf_alloc((unsigned long long)CLI_BRANCH_CHUNK * sizeof(CliTreeBranch),
-                                                        g_cli_code_owner);
+        s_chunk[chunk] = g_platform_guard->movable_buf_alloc(
+            (unsigned long long)CLI_BRANCH_CHUNK * sizeof(CliTreeBranch), g_cli_code_owner);
         if (s_chunk[chunk] == NULL)
         {
             return CLI_BRANCHES_MAX;

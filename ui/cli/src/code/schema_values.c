@@ -118,6 +118,7 @@ typedef struct
     const char *text;
     VerbaLinea *out;
     unsigned int node_u32;
+    struct CliSchemaWork *work;
 } SchemaValuesCtx;
 // the last member of the file's object `object` keyed as `key` that contains a value, CLI_SCHEMA_NONE where none does
 EMBED_INLINE unsigned int values_member(const SchemaValuesCtx *args)
@@ -129,7 +130,7 @@ EMBED_INLINE unsigned int values_member(const SchemaValuesCtx *args)
         const CliSchemaMember *const member = &read->member[at];
         if ((member->value != CLI_SCHEMA_NONE) && (member->key_size == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
-                                                       .read = read, .at = member->key_at),
+                                                       .work = args->work, .read = read, .at = member->key_at),
                                      .other = args->key,
                                      .bytes = (embed_word)args->size}) == 0))
         {
@@ -148,9 +149,9 @@ EMBED_INLINE unsigned int values_keys(const SchemaValuesCtx *args)
     {
         const CliSchemaMember *const member = &read->member[at];
         count += ((member->value != CLI_SCHEMA_NONE) &&
-                  (EMBED_CALL(values_member, SchemaValuesCtx, .read = read, .object = args->object,
-                              .key = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = read,
-                                                .at = member->key_at),
+                  (EMBED_CALL(values_member, SchemaValuesCtx, .work = args->work, .read = read, .object = args->object,
+                              .key = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
+                                                .work = args->work, .read = read, .at = member->key_at),
                               .size = member->key_size) == at))
                      ? 1u
                      : 0u;
@@ -169,12 +170,12 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
 {
     const CliSchemaNode *const one = &args->read->node[args->node];
     const CfgJsonType type = args->json->node[args->value].type;
-    const unsigned char own = EMBED_CALL(values_type, SchemaValuesCtx, .node = one);
+    const unsigned char own = EMBED_CALL(values_type, SchemaValuesCtx, .work = args->work, .node = one);
     if (own == CLI_SCHEMA_NUMBER)
     {
         double other = 0.0;
-        return EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .json = args->json,
-                          .node = args->value, .value_f64s = &other) &&
+        return EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work,
+                          .json = args->json, .node = args->value, .value_f64s = &other) &&
                (one->number == other);
     }
     if (own == CLI_SCHEMA_TEXT)
@@ -185,7 +186,7 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
         return (text != NULL) && (size == one->text_size) &&
                (memor.cmp(&(MemoriaCfg){.src = text,
                                         .other = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
-                                                            .read = args->read, .at = one->text_at),
+                                                            .work = args->work, .read = args->read, .at = one->text_at),
                                         .bytes = (embed_word)size}) == 0);
     }
     if (own == CLI_SCHEMA_BOOL)
@@ -206,8 +207,8 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
         for (unsigned int at = one->first; at != CLI_SCHEMA_NONE; at = args->read->node[at].next)
         {
             if ((theirs == CLI_JSON_NONE) ||
-                !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .read = args->read, .node = at,
-                            .json = args->json, .value = theirs))
+                !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .work = args->work,
+                            .read = args->read, .node = at, .json = args->json, .value = theirs))
             {
                 return 0;
             }
@@ -215,7 +216,7 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
         }
         return 1;
     }
-    if ((type != CFG_JSON_OBJECT) || (EMBED_CALL(values_keys, SchemaValuesCtx, .read = args->read,
+    if ((type != CFG_JSON_OBJECT) || (EMBED_CALL(values_keys, SchemaValuesCtx, .work = args->work, .read = args->read,
                                                  .object = args->node) != args->json->node[args->value].count))
     {
         return 0;
@@ -224,11 +225,11 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
     {
         const char *const name = args->json->text + args->json->node[at].key;
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
-        const unsigned int member = EMBED_CALL(values_member, SchemaValuesCtx, .read = args->read, .object = args->node,
-                                               .key = name, .size = size);
+        const unsigned int member = EMBED_CALL(values_member, SchemaValuesCtx, .work = args->work, .read = args->read,
+                                               .object = args->node, .key = name, .size = size);
         if ((member == CLI_SCHEMA_NONE) ||
-            !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .read = args->read,
-                        .node = args->read->member[member].value, .json = args->json, .value = at))
+            !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .work = args->work,
+                        .read = args->read, .node = args->read->member[member].value, .json = args->json, .value = at))
         {
             return 0;
         }
@@ -241,8 +242,8 @@ int cli_schema_same_values(const CliSchemaReadOneCtx *args)
     unsigned int other = args->other;
     const CliSchemaNode *const left = &args->read->node[args->one];
     const CliSchemaNode *const right = &args->read->node[other];
-    const unsigned char type = EMBED_CALL(values_type, SchemaValuesCtx, .node = left);
-    if (type != EMBED_CALL(values_type, SchemaValuesCtx, .node = right))
+    const unsigned char type = EMBED_CALL(values_type, SchemaValuesCtx, .work = args->work, .node = left);
+    if (type != EMBED_CALL(values_type, SchemaValuesCtx, .work = args->work, .node = right))
     {
         return 0;
     }
@@ -253,11 +254,12 @@ int cli_schema_same_values(const CliSchemaReadOneCtx *args)
     if (type == CLI_SCHEMA_TEXT)
     {
         return (left->text_size == right->text_size) &&
-               (memor.cmp(&(MemoriaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
-                                                          .read = args->read, .at = left->text_at),
-                                        .other = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
-                                                            .read = args->read, .at = right->text_at),
-                                        .bytes = left->text_size}) == 0);
+               (memor.cmp(
+                    &(MemoriaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
+                                                    .work = args->work, .read = args->read, .at = left->text_at),
+                                  .other = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
+                                                      .work = args->work, .read = args->read, .at = right->text_at),
+                                  .bytes = left->text_size}) == 0);
     }
     if (type == CLI_SCHEMA_BOOL)
     {
@@ -277,8 +279,8 @@ int cli_schema_same_values(const CliSchemaReadOneCtx *args)
         for (unsigned int at = left->first; at != CLI_SCHEMA_NONE; at = args->read->node[at].next)
         {
             if ((theirs == CLI_SCHEMA_NONE) ||
-                !EMBED_CALL(cli_schema_read_one_internal.same_values, CliSchemaReadOneCtx, .read = args->read,
-                            .one = at, .other = theirs))
+                !EMBED_CALL(cli_schema_read_one_internal.same_values, CliSchemaReadOneCtx, .work = args->work,
+                            .read = args->read, .one = at, .other = theirs))
             {
                 return 0;
             }
@@ -286,27 +288,27 @@ int cli_schema_same_values(const CliSchemaReadOneCtx *args)
         }
         return 1;
     }
-    if (EMBED_CALL(values_keys, SchemaValuesCtx, .read = args->read, .object = args->one) !=
-        EMBED_CALL(values_keys, SchemaValuesCtx, .read = args->read, .object = other))
+    if (EMBED_CALL(values_keys, SchemaValuesCtx, .work = args->work, .read = args->read, .object = args->one) !=
+        EMBED_CALL(values_keys, SchemaValuesCtx, .work = args->work, .read = args->read, .object = other))
     {
         return 0;
     }
     for (unsigned int at = left->first; at != CLI_SCHEMA_NONE; at = args->read->member[at].next)
     {
         const CliSchemaMember *const member = &args->read->member[at];
-        const char *const key =
-            EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = args->read, .at = member->key_at);
+        const char *const key = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                           .read = args->read, .at = member->key_at);
         if ((member->value == CLI_SCHEMA_NONE) ||
-            (EMBED_CALL(values_member, SchemaValuesCtx, .read = args->read, .object = args->one, .key = key,
-                        .size = member->key_size) != at))
+            (EMBED_CALL(values_member, SchemaValuesCtx, .work = args->work, .read = args->read, .object = args->one,
+                        .key = key, .size = member->key_size) != at))
         {
             continue;
         }
-        const unsigned int match = EMBED_CALL(values_member, SchemaValuesCtx, .read = args->read, .object = other,
-                                              .key = key, .size = member->key_size);
+        const unsigned int match = EMBED_CALL(values_member, SchemaValuesCtx, .work = args->work, .read = args->read,
+                                              .object = other, .key = key, .size = member->key_size);
         if ((match == CLI_SCHEMA_NONE) ||
-            !EMBED_CALL(cli_schema_read_one_internal.same_values, CliSchemaReadOneCtx, .read = args->read,
-                        .one = member->value, .other = args->read->member[match].value))
+            !EMBED_CALL(cli_schema_read_one_internal.same_values, CliSchemaReadOneCtx, .work = args->work,
+                        .read = args->read, .one = member->value, .other = args->read->member[match].value))
         {
             return 0;
         }
@@ -340,7 +342,7 @@ void cli_schema_show(const CliSchemaJsonValueCtx *args)
                         PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = args->json, .node = args->value,
                .out = &written.line, .indent = 0u, .sorted = 1);
-    EMBED_CALL(values_cut, SchemaValuesCtx, .text = written.cell,
+    EMBED_CALL(values_cut, SchemaValuesCtx, .work = args->work, .text = written.cell,
                .size = mmgr_line_ok(&written.line) ? platform_text_size(&written) : 0u, .out = args->out);
     platform_text_ended(&written);
 }
@@ -354,11 +356,11 @@ EMBED_INLINE unsigned int values_key_next(const SchemaValuesCtx *args)
     for (unsigned int at = args->node->first; at != CLI_SCHEMA_NONE; at = read->member[at].next)
     {
         const CliSchemaMember *const member = &read->member[at];
-        const char *const key =
-            EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = read, .at = member->key_at);
+        const char *const key = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                           .read = read, .at = member->key_at);
         if ((member->value == CLI_SCHEMA_NONE) ||
-            (EMBED_CALL(values_member, SchemaValuesCtx, .read = read, .object = args->node_u32, .key = key,
-                        .size = member->key_size) != at))
+            (EMBED_CALL(values_member, SchemaValuesCtx, .work = args->work, .read = read, .object = args->node_u32,
+                        .key = key, .size = member->key_size) != at))
         {
             continue;
         }
@@ -367,7 +369,8 @@ EMBED_INLINE unsigned int values_key_next(const SchemaValuesCtx *args)
         const int before = (next == CLI_SCHEMA_NONE) ||
                            (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = key,
                                        .other_pointer = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
-                                                                   .read = read, .at = read->member[next].key_at)) < 0);
+                                                                   .work = args->work, .read = read,
+                                                                   .at = read->member[next].key_at)) < 0);
         next = (after && before) ? at : next;
     }
     return next;
@@ -379,7 +382,7 @@ static void values_write(const SchemaValuesCtx *args)
     const CliSchemaRead *read = args->read;
     VerbaLinea *out = args->out;
     const CliSchemaNode *const one = &read->node[args->node_u32];
-    const unsigned char type = EMBED_CALL(values_type, SchemaValuesCtx, .node = one);
+    const unsigned char type = EMBED_CALL(values_type, SchemaValuesCtx, .work = args->work, .node = one);
     switch (type)
     {
     case CLI_SCHEMA_NUMBER: {
@@ -387,10 +390,10 @@ static void values_write(const SchemaValuesCtx *args)
         break;
     }
     case CLI_SCHEMA_TEXT: {
-        EMBED_CALL(
-            cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
-            .text = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = read, .at = one->text_at),
-            .length = one->text_size);
+        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+                   .text = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                      .read = read, .at = one->text_at),
+                   .length = one->text_size);
         break;
     }
     case CLI_SCHEMA_BOOL: {
@@ -406,7 +409,7 @@ static void values_write(const SchemaValuesCtx *args)
         for (unsigned int at = one->first; at != CLI_SCHEMA_NONE; at = read->node[at].next)
         {
             mmgr_line_put(out, (at != one->first) ? "," : "");
-            EMBED_CALL(values_write, SchemaValuesCtx, .read = read, .node_u32 = at, .out = out);
+            EMBED_CALL(values_write, SchemaValuesCtx, .work = args->work, .read = read, .node_u32 = at, .out = out);
         }
         mmgr_line_ch(out, ']');
         break;
@@ -417,21 +420,22 @@ static void values_write(const SchemaValuesCtx *args)
         unsigned int previous_size = 0u;
         for (int first = 1;; first = 0)
         {
-            const unsigned int next = EMBED_CALL(values_key_next, SchemaValuesCtx, .read = read,
+            const unsigned int next = EMBED_CALL(values_key_next, SchemaValuesCtx, .work = args->work, .read = read,
                                                  .node_u32 = args->node_u32, .node = one, .text = previous);
             if (next == CLI_SCHEMA_NONE)
             {
                 break;
             }
             const CliSchemaMember *const member = &read->member[next];
-            previous =
-                EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .read = read, .at = member->key_at);
+            previous = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
+                                  .read = read, .at = member->key_at);
             previous_size = member->key_size;
             mmgr_line_put(out, first ? "" : ",");
             EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = previous,
                        .length = previous_size);
             mmgr_line_ch(out, ':');
-            EMBED_CALL(values_write, SchemaValuesCtx, .read = read, .node_u32 = member->value, .out = out);
+            EMBED_CALL(values_write, SchemaValuesCtx, .work = args->work, .read = read, .node_u32 = member->value,
+                       .out = out);
         }
         mmgr_line_ch(out, '}');
         break;
@@ -444,8 +448,9 @@ void cli_schema_displayed_value(const CliSchemaReadNodeCtx *args)
     PlatformText written;
     platform_text_begun(&written, CLI_SCHEMA_DISPLAYED_CAPACITY, platform_place_g_cli_schema_owner,
                         PLATFORM_TIER_TEMPORARY);
-    EMBED_CALL(values_write, SchemaValuesCtx, .read = args->read, .node_u32 = args->node, .out = &written.line);
-    EMBED_CALL(values_cut, SchemaValuesCtx, .text = written.cell,
+    EMBED_CALL(values_write, SchemaValuesCtx, .work = args->work, .read = args->read, .node_u32 = args->node,
+               .out = &written.line);
+    EMBED_CALL(values_cut, SchemaValuesCtx, .work = args->work, .text = written.cell,
                .size = mmgr_line_ok(&written.line) ? platform_text_size(&written) : 0u, .out = args->out);
     platform_text_ended(&written);
 }
@@ -480,10 +485,6 @@ void cli_schema_type_write(const CliSchemaSizeOutCtx *args)
 
 int cli_schema_matches(const CliSchemaTextCtx *args)
 {
-    static Regexp s_regexp;
-    static RegexpWorkState s_work_state;
-    static RegexpSpan s_groups[REGEXP_GROUPS + 1u];
-    static char s_err_buf[512];
     if (args->pattern_size >= CLI_SCHEMA_PATTERN)
     {
         return -1;
@@ -498,10 +499,13 @@ int cli_schema_matches(const CliSchemaTextCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = source, .src = args->pattern, .bytes = (embed_word)args->pattern_size});
         source[args->pattern_size] = '\0';
-        EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &s_regexp, .work_state = &s_work_state);
-        VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
-        if (EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &s_regexp, .source = source, .flags = "u",
-                       .err_msg = &err_msg))
+        EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg,
+                   .regexp_out = &args->work->texts.cli_schema_matches_regexp,
+                   .work_state = &args->work->texts.cli_schema_matches_work_state);
+        VerbaLinea err_msg = {args->work->texts.cli_schema_matches_err_buf,
+                              sizeof(args->work->texts.cli_schema_matches_err_buf), 0ULL};
+        if (EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &args->work->texts.cli_schema_matches_regexp,
+                       .source = source, .flags = "u", .err_msg = &err_msg))
         {
             const unsigned long long length =
                 EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->text, .size = args->size,
@@ -510,8 +514,9 @@ int cli_schema_matches(const CliSchemaTextCtx *args)
             unsigned long long at = 0ULL;
             while (!found && (at <= length))
             {
-                found = EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = &s_regexp,
-                                   .text_u32s = characters, .length = length, .at = at, .groups = s_groups);
+                found = EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg,
+                                   .regexp = &args->work->texts.cli_schema_matches_regexp, .text_u32s = characters,
+                                   .length = length, .at = at, .groups = args->work->texts.cli_schema_matches_groups);
                 at += 1u;
             }
         }

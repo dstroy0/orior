@@ -13,9 +13,6 @@
 
 #define CLI_IPP_REQUEST_CAPACITY (1ULL << 20u)
 
-// the read answer, a cell that the call puts its body together in, in place, under the lock while one exchange runs
-static unsigned char *s_answer;
-
 typedef struct
 {
     const char *text;
@@ -44,6 +41,8 @@ typedef struct
     VerbaLinea *err_msg;
     const char *uri;
     CliIppMessage *answer;
+    unsigned char *answer_bytes;
+    unsigned char **answer_kept;
 } IppExchangeCtx;
 // the text `prefix` begins `text` with, where it does: what follows it, else NULL
 EMBED_INLINE const char *cli_after(const IppExchangeCtx *args)
@@ -269,11 +268,11 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
     for (;;)
     {
         unsigned long long stop = 0ULL;
-        const unsigned long long next =
-            EMBED_CALL(cli_line, IppExchangeCtx, .bytes = s_answer, .size = args->read, .at = at, .stop = &stop);
+        const unsigned long long next = EMBED_CALL(cli_line, IppExchangeCtx, .bytes = args->answer_bytes,
+                                                   .size = args->read, .at = at, .stop = &stop);
         unsigned long long chunk = 0ULL;
-        if (!EMBED_CALL(cli_chunk_size, IppExchangeCtx, .from_bytes = s_answer + at, .to_bytes = s_answer + stop,
-                        .size_pointer = &chunk))
+        if (!EMBED_CALL(cli_chunk_size, IppExchangeCtx, .from_bytes = args->answer_bytes + at,
+                        .to_bytes = args->answer_bytes + stop, .size_pointer = &chunk))
         {
             mmgr_line_put(args->err_msg, args->host);
             mmgr_line_put(args->err_msg, " sent a chunk impero cannot read");
@@ -289,9 +288,10 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
             return 0;
         }
         // a chunk's bytes follow its size's line: where they go is at or below where they are
-        memor.move_down(&(MemoriaCfg){.dst = s_answer + body + put, .src = s_answer + next, .bytes = chunk});
+        memor.move_down(
+            &(MemoriaCfg){.dst = args->answer_bytes + body + put, .src = args->answer_bytes + next, .bytes = chunk});
         put += chunk;
-        at = EMBED_CALL(cli_line, IppExchangeCtx, .bytes = s_answer, .size = args->read, .at = next + chunk,
+        at = EMBED_CALL(cli_line, IppExchangeCtx, .bytes = args->answer_bytes, .size = args->read, .at = next + chunk,
                         .stop = &stop);
     }
     *size = put;
@@ -338,32 +338,34 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
         read += read_state ? (unsigned long long)got : 0ULL;
     }
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &socket);
-    s_answer = (unsigned char *)answer_cell;
-    if (s_answer == NULL)
+    // Explicit cast reads the read answer as bytes. The entry holds the cell and gives it back
+    unsigned char *const answer = (unsigned char *)answer_cell;
+    *args->answer_kept = answer;
+    if (answer == NULL)
     {
         mmgr_line_put(err_msg, "a printer's answer could not be given a cell");
         return 0;
     }
     unsigned long long stop = 0ULL;
     unsigned long long at =
-        EMBED_CALL(cli_line, IppExchangeCtx, .bytes = s_answer, .size = read, .at = 0ULL, .stop = &stop);
+        EMBED_CALL(cli_line, IppExchangeCtx, .bytes = answer, .size = read, .at = 0ULL, .stop = &stop);
     // the status line's second word, the code
     unsigned long long word_text = 0ULL;
-    word_text = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)s_answer,
+    word_text = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)answer,
                            .at = word_text, .size = stop, .set = " ");
-    word_text = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = (const char *)s_answer,
+    word_text = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = (const char *)answer,
                            .at = word_text, .size = stop, .set = " ");
     unsigned long long code = 0ULL;
     unsigned long long digits = 0ULL;
     unsigned long long end = word_text;
-    code = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = (const char *)s_answer, .at = word_text,
+    code = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = (const char *)answer, .at = word_text,
                       .size = stop, .end = &end);
     digits = ((end - word_text) <= 5ULL) ? (end - word_text) : 0ULL;
-    if ((digits == 0ULL) || (((word_text + digits) < stop) && (s_answer[word_text + digits] != ' ')))
+    if ((digits == 0ULL) || (((word_text + digits) < stop) && (answer[word_text + digits] != ' ')))
     {
         mmgr_line_put(err_msg, host);
         mmgr_line_put(err_msg, " did not answer as a printer: ");
-        mmgr_line_put_n(err_msg, (const char *)s_answer, stop);
+        mmgr_line_put_n(err_msg, (const char *)answer, stop);
         return 0;
     }
     unsigned long long length = 0ULL;
@@ -372,22 +374,22 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     for (;;)
     {
         const unsigned long long line_start = at;
-        at = EMBED_CALL(cli_line, IppExchangeCtx, .bytes = s_answer, .size = read, .at = at, .stop = &stop);
+        at = EMBED_CALL(cli_line, IppExchangeCtx, .bytes = answer, .size = read, .at = at, .stop = &stop);
         if ((stop == line_start) || (at == line_start))
         {
             break;
         }
         unsigned long long colon = line_start;
-        colon = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)s_answer,
+        colon = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)answer,
                            .at = colon, .size = stop, .set = ":");
         unsigned long long key_end = colon;
         key_end = (line_start + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
-                                           .text = (const char *)(s_answer + line_start), .at = key_end - line_start,
+                                           .text = (const char *)(answer + line_start), .at = key_end - line_start,
                                            .set = " "));
         unsigned long long value = colon + 1ULL;
-        value = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = (const char *)s_answer,
+        value = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = (const char *)answer,
                            .at = value, .size = stop, .set = " ");
-        const char *const key = (const char *)(s_answer + line_start);
+        const char *const key = (const char *)(answer + line_start);
         if ((colon < stop) && EMBED_CALL(cli_same, IppExchangeCtx, .text = key, .length = key_end - line_start,
                                          .word_text = "content-length"))
         {
@@ -397,14 +399,14 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
             {
                 // Explicit cast reads the byte as its code point
                 has_length =
-                    has_length && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)s_answer[digit]});
-                length = (length * 10ULL) + (unsigned long long)(s_answer[digit] - '0');
+                    has_length && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)answer[digit]});
+                length = (length * 10ULL) + (unsigned long long)(answer[digit] - '0');
             }
         }
         else if ((colon < stop) &&
                  EMBED_CALL(cli_same, IppExchangeCtx, .text = key, .length = key_end - line_start,
                             .word_text = "transfer-encoding") &&
-                 EMBED_CALL(cli_same, IppExchangeCtx, .text = (const char *)(s_answer + value), .length = stop - value,
+                 EMBED_CALL(cli_same, IppExchangeCtx, .text = (const char *)(answer + value), .length = stop - value,
                             .word_text = "chunked"))
         {
             chunked = 1;
@@ -424,22 +426,24 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
         return 0;
     }
     unsigned long long body = 0ULL;
-    return EMBED_CALL(cli_body, IppExchangeCtx, .host = host, .at = at, .read = read, .chunked = chunked,
-                      .has_length = has_length, .length = length, .size_pointer = &body, .err_msg = err_msg) &&
-           EMBED_CALL(cli_ipp_message.decode, CliIppMessageCfg, .bytes = s_answer + at, .size = body,
+    return EMBED_CALL(cli_body, IppExchangeCtx, .answer_bytes = answer, .host = host, .at = at, .read = read,
+                      .chunked = chunked, .has_length = has_length, .length = length, .size_pointer = &body,
+                      .err_msg = err_msg) &&
+           EMBED_CALL(cli_ipp_message.decode, CliIppMessageCfg, .bytes = answer + at, .size = body,
                       .message = args->answer, .err_msg = err_msg);
 }
 
 int cli_ipp_exchange(const CliIppSizeCfg *args)
 {
+    // the read answer, a cell that the exchange puts its body together in, in place. NULL until the exchange takes it
+    unsigned char *answer = NULL;
     const int done =
         EMBED_CALL(cli_exchange, IppExchangeCtx, .uri = args->uri, .request = args->request, .document = args->document,
-                   .size = args->size, .answer = args->answer, .err_msg = args->err_msg);
+                   .size = args->size, .answer = args->answer, .err_msg = args->err_msg, .answer_kept = &answer);
     // the answer's own texts are in its bytes, and a document after them goes in the read answer, which the call gives
     // back
     args->answer->data = NULL;
     args->answer->data_length = 0ULL;
-    g_platform_guard->persistent_buf_release(s_answer, g_cli_print_owner);
-    s_answer = NULL;
+    g_platform_guard->persistent_buf_release(answer, g_cli_print_owner);
     return done;
 }

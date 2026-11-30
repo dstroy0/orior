@@ -10,7 +10,7 @@
 #include "embed_types.h"
 #include "servers_internal.h"
 
-void cli_servers_read_state_lock(const CliServersReadStateAnswerCtx *args)
+void cli_servers_read_state_begin(const CliServersReadStateAnswerCtx *args)
 {
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &args->read_state->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -247,7 +247,14 @@ EMBED_INLINE const char *shapes_member(const ServersShapesCtx *args)
                       .length_pointer = args->size);
 }
 
-void cli_servers_item_get(const CliServersJsonOneCtx *args)
+// What one call of cli_servers_item_get works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char detail[CLI_COMPLETIONS_TEXT];
+} CliServersItemGetCell;
+
+// cli_servers_item_get, working in `cell`
+static void cli_servers_item_get_with(const CliServersJsonOneCtx *args, CliServersItemGetCell *cell)
 {
     unsigned long long label_size = 0ULL;
     const char *label = EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = args->one,
@@ -293,8 +300,7 @@ void cli_servers_item_get(const CliServersJsonOneCtx *args)
         insert = name;
         insert_size = name_size;
     }
-    static char s_detail[CLI_COMPLETIONS_TEXT];
-    VerbaLinea detail = {s_detail, sizeof(s_detail), 0ULL};
+    VerbaLinea detail = {cell->detail, sizeof(cell->detail), 0ULL};
     unsigned long long detail_src_size = 0ULL;
     const char *const detail_src = EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = args->one,
                                               .name = "detail", .size = &detail_src_size);
@@ -307,7 +313,7 @@ void cli_servers_item_get(const CliServersJsonOneCtx *args)
     const unsigned long long detail_size = mmgr_line_ok(&detail) ? detail.at : 0ULL;
     unsigned long long detail_from = 0ULL;
     unsigned long long detail_to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = s_detail, .size = detail_size,
+    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = cell->detail, .size = detail_size,
                .from_u64s = &detail_from, .to_u64s = &detail_to);
     const char *const type =
         EMBED_CALL(shapes_type_get, ServersShapesCtx,
@@ -317,9 +323,22 @@ void cli_servers_item_get(const CliServersJsonOneCtx *args)
                                                          .json_read = args->json, .object = args->one, .name = "type"),
                                       .otherwise = 1ULL));
     (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = args->items, .label = name,
-                     .label_size = name_size, .type = type, .detail = s_detail + detail_from,
+                     .label_size = name_size, .type = type, .detail = cell->detail + detail_from,
                      .detail_size = detail_to - detail_from, .insert = insert, .insert_size = insert_size,
                      .snippet = 0);
+}
+
+void cli_servers_item_get(const CliServersJsonOneCtx *args)
+{
+    CliServersItemGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_servers_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_servers_item_get_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
 }
 
 void cli_servers_diagnostic_get(const CliServersJsonCtx *args)

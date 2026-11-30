@@ -84,14 +84,14 @@ EMBED_INLINE void cli_under_folder(const ExecutablesStepsCtx *args)
 
 int cli_executables_job_begin(const CliExecutablesRootCtx *args)
 {
-    static char s_about[CLI_PATH_MAX_LEN * 4u];
+    char about_text[CLI_PATH_MAX_LEN * 4u];
     char script[CLI_PATH_MAX_LEN];
     char folder[CLI_PATH_MAX_LEN];
     char build[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_script_get, ExecutablesStepsCtx, .root = args->root, .exe = args->exe, .out = script);
     EMBED_CALL(cli_executables_out_internal.folder_get, CliExecutablesOutCtx, .root = args->root,
                .script = args->exe->script, .out = folder);
-    VerbaLinea about = {s_about, sizeof(s_about), 0ULL};
+    VerbaLinea about = {about_text, sizeof(about_text), 0ULL};
     if (args->exe->type == CLI_TYPE_CARGO)
     {
         mmgr_line_put(&about, "cargo builds the ");
@@ -167,9 +167,9 @@ int cli_executables_job_begin(const CliExecutablesRootCtx *args)
     mmgr_line_ch(&named, ':');
     mmgr_line_put(&named, args->exe->name);
     mmgr_line_finish(&named);
-    const unsigned int job =
-        EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = args->catalog, .id = id,
-                   .group = "executable", .title = args->title, .file = script, .about = s_about, .opens = "program");
+    const unsigned int job = EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = args->catalog,
+                                        .id = id, .group = "executable", .title = args->title, .file = script,
+                                        .about = about_text, .opens = "program");
     return job != CLI_CATALOG_NONE;
 }
 

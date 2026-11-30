@@ -288,8 +288,8 @@ EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
 }
 
 // whether `folder`, the tree's path of a folder, and `named`, `length` bytes, joined and made whole into `out` are a
-// file of the tree; called under the lock
-EMBED_INLINE int cli_effect_tree_file(const SymbolsEffectCtx *args)
+// file of the tree. The call runs as a job of the tree
+EMBED_INLINE int cli_effect_tree_file_run(const SymbolsEffectCtx *args)
 {
     char joined[CLI_PATH_MAX_LEN];
     VerbaLinea line = {joined, sizeof(joined), 0ULL, NULL, NULL, 0ULL};
@@ -301,11 +301,33 @@ EMBED_INLINE int cli_effect_tree_file(const SymbolsEffectCtx *args)
            (EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->out) != CLI_BRANCHES_MAX);
 }
 
+// One call of cli_effect_tree_file as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const SymbolsEffectCtx *args;
+    int result;
+} CliTreeJobEffectTreeFile;
+
+// the job of cli_effect_tree_file, run by the thread that holds the claim of the tree
+static void cli_effect_tree_file_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobEffectTreeFile *const call = (CliTreeJobEffectTreeFile *)context;
+    call->result = cli_effect_tree_file_run(call->args);
+}
+
+EMBED_INLINE int cli_effect_tree_file(const SymbolsEffectCtx *args)
+{
+    CliTreeJobEffectTreeFile call = {args, 0};
+    cli_tree_run(cli_effect_tree_file_job, &call);
+    return call.result;
+}
+
 // the file of the tree that an include of `named`, `length` bytes, in the branch at `path` reaches, into `out`, sized
 // for CLI_PATH_MAX_LEN. Each is a file that the tree holds, its own or a mount's. The code looks beside the branch
 // where the include names it in quotes, then from the tree's top. Else it takes the first of the tree's files whose
 // path ends with it. Returns 1, or 0 where none does
-EMBED_INLINE int cli_effect_include(const SymbolsEffectCtx *args)
+EMBED_INLINE int cli_effect_include_run(const SymbolsEffectCtx *args)
 {
     const char *path = args->path;
     unsigned long long length = args->length;
@@ -343,6 +365,28 @@ EMBED_INLINE int cli_effect_include(const SymbolsEffectCtx *args)
         file += 1u;
     }
     return found;
+}
+
+// One call of cli_effect_include as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const SymbolsEffectCtx *args;
+    int result;
+} CliTreeJobEffectInclude;
+
+// the job of cli_effect_include, run by the thread that holds the claim of the tree
+static void cli_effect_include_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobEffectInclude *const call = (CliTreeJobEffectInclude *)context;
+    call->result = cli_effect_include_run(call->args);
+}
+
+EMBED_INLINE int cli_effect_include(const SymbolsEffectCtx *args)
+{
+    CliTreeJobEffectInclude call = {args, 0};
+    cli_tree_run(cli_effect_include_job, &call);
+    return call.result;
 }
 
 // A branch that a sifted walk reads: its bytes and how many. Also the byte that each line starts at, with a last entry
@@ -862,7 +906,7 @@ EMBED_INLINE int cli_effect_on_walk(const SymbolsEffectCtx *args)
 
 // the lines of the declarations of the name sought that the tree holds in the branch at `path`, in the order of their
 // lines. A walk that notes the name's leaves reads them off the branch's own leaves when it reads them
-EMBED_INLINE void cli_effect_find(const SymbolsEffectCtx *args)
+EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
 {
     const char *path = args->path;
     CliEffectBranch *branch = args->branch;
@@ -904,6 +948,26 @@ EMBED_INLINE void cli_effect_find(const SymbolsEffectCtx *args)
         }
     }
     g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+}
+
+// One call of cli_effect_find as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const SymbolsEffectCtx *args;
+} CliTreeJobEffectFind;
+
+// the job of cli_effect_find, run by the thread that holds the claim of the tree
+static void cli_effect_find_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobEffectFind *const call = (CliTreeJobEffectFind *)context;
+    cli_effect_find_run(call->args);
+}
+
+EMBED_INLINE void cli_effect_find(const SymbolsEffectCtx *args)
+{
+    CliTreeJobEffectFind call = {args};
+    cli_tree_run(cli_effect_find_job, &call);
 }
 
 // a declaration that the leaves of a branch name, when a slice's walk or a walk that notes reads the leaves. A branch's
@@ -1511,7 +1575,7 @@ int cli_effect_scale_again(const CliEffect *effect)
     return again;
 }
 
-CliEffect *cli_effect_init(const CliSymbolsPathNameCtx *args)
+static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
 {
     const char *name = args->name;
     int slicing = args->slicing;
@@ -1578,6 +1642,28 @@ CliEffect *cli_effect_init(const CliSymbolsPathNameCtx *args)
     effect->sift_names = 0u;
     effect->sift_capacity = 0u;
     return effect;
+}
+
+// One call of cli_effect_init as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathNameCtx *args;
+    CliEffect *result;
+} CliTreeJobEffectInit;
+
+// the job of cli_effect_init, run by the thread that holds the claim of the tree
+static void cli_effect_init_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobEffectInit *const call = (CliTreeJobEffectInit *)context;
+    call->result = cli_effect_init_run(call->args);
+}
+
+CliEffect *cli_effect_init(const CliSymbolsPathNameCtx *args)
+{
+    CliTreeJobEffectInit call = {args, NULL};
+    cli_tree_run(cli_effect_init_job, &call);
+    return call.result;
 }
 
 void cli_effect_alloc(const CliSymbolsPathEffectCtx *args)

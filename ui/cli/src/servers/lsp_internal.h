@@ -38,13 +38,14 @@ typedef struct
 struct CliLsp
 {
     int reserved;
-    unsigned int refs;
+    embed_atomic_u32 refs;
     unsigned int number;
     CliWords words;
     PlatformSetting settings[64];
     PlatformProgram spawned;
     int ended;
     CliLspWriter input;
+    CliJobRing writes;
     CliWake wake;
     unsigned long long next;
     CliLspWaiter waiters[CLI_LSP_WAITERS];

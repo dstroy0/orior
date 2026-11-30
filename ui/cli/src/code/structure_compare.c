@@ -5,9 +5,6 @@
 #include "../command_line/pool.h"
 #include "structure_internal.h"
 
-// the one compare's state
-CliStructureState *g_cli_structure;
-
 typedef struct
 {
     CliCompare *compare;
@@ -18,4 +15,5 @@ typedef struct
     unsigned int count;
     unsigned int run_out;
     unsigned int run_in;
+    struct CliStructureState *state;
 } StructureCompareCtx;

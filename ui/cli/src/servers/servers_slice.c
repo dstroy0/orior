@@ -12,12 +12,14 @@
 // The call cuts the slice again, and gives it as the file's next version, as its text changes and as the panels pass
 // its view. The check slices a file a window at a time, and gives each window the same way.
 //
-// Each slice goes to its server under the send lock. Its map goes into the store before the server gets it, with the
-// version that the server gets it as. The slices' lock is only for the store and the read of the slices, and never
-// while a write to a server goes on. The thread that reads a server takes it. With it, that thread moves the
-// diagnostics published of a version to the file's lines by the map of that version, or leaves them out.
+// Each slice goes to its server in a job of the send ring. Its map goes into the store before the server gets it,
+// with the version that the server gets it as. The jobs of the slices ring are only for the store and the read of
+// the slices. None runs while a write to a server goes on. The thread that reads a server runs them. In one, that
+// thread moves the diagnostics published of a version to the file's lines by the map of that version, or leaves
+// them out.
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../text/text.h"
 #include "servers_internal.h"
 
@@ -68,11 +70,26 @@ typedef struct
 } CliServersSliceLine;
 
 // the sliced files, by their keys with their paths, and the last version of each that its server published diagnostics
-// of. Also how many slices the calls cut, each cut's number, under the slices' lock. Last, the send lock: the call cuts
-// a slice, stores it and gives it to its server under it
+// of. Also how many slices the calls cut, each cut's number. Each write of them runs in a job of the slices ring
+// inside a job of the send ring. Last, the two rings: the call cuts a slice, stores it and gives it to its server in
+// one job of the send ring
 static CliKeyed s_slices = {"slices", {NULL}, 0u, CLI_SERVERS_SLICES};
 static CliKeyed s_published = {"slices published", {NULL}, 0u, CLI_SERVERS_SLICES};
 static unsigned long long s_cuts;
+static CliJobRing s_slices_jobs = CLI_JOB_RING_INIT(s_slices_jobs);
+static CliJobRing s_send_jobs = CLI_JOB_RING_INIT(s_send_jobs);
+
+// `run` with `context` run as one job of the slices ring
+static void slices_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_slices_jobs, run, context);
+}
+
+// `run` with `context` run as one job of the send ring, which may run jobs of the slices ring and is never run by one
+static void send_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_send_jobs, run, context);
+}
 
 typedef struct
 {
@@ -171,10 +188,11 @@ EMBED_INLINE int slice_lines_init(const ServersSliceCtx *args)
 }
 
 // the slice that `slicing` holds, stored by `key` with the view of `head`, its openers `opener`, and its map. The file
-// is at `path` in the tree at `root`, and the call runs under the slices' lock. The slice keeps the number and version
-// of `head` where its text is the text of the cut of `head`, and the call gets no `always`. Else it takes the next
-// number and `version`, the version that its server gets it as, with `*fresh` 1. 1, or 0 where the cells cannot meet it
-static int slice_save(const ServersSliceCtx *args)
+// is at `path` in the tree at `root`, and the call runs in a job of the slices ring. The slice keeps the number and
+// version of `head` where its text is the text of the cut of `head`, and the call gets no `always`. Else it takes the
+// next number and `version`, the version that its server gets it as, with `*fresh` 1. 1, or 0 where the cells cannot
+// meet it
+static int slice_save_run(const ServersSliceCtx *args)
 {
     const char *key = args->key;
     unsigned long long version = args->version;
@@ -220,6 +238,28 @@ static int slice_save(const ServersSliceCtx *args)
                                  .adjacent_value = args->path, .text = stored, .size_value = stored_size);
     g_platform_guard->persistent_buf_release(stored, g_cli_servers_owner);
     return saved;
+}
+
+// One call of slice_save as a job of the slices: its arguments, and its result as the job ends
+typedef struct
+{
+    const ServersSliceCtx *args;
+    int result;
+} CliSlicesJobSliceSave;
+
+// the job of slice_save, run by the thread that holds the claim of the slices
+static void slice_save_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSlicesJobSliceSave *const call = (CliSlicesJobSliceSave *)context;
+    call->result = slice_save_run(call->args);
+}
+
+static int slice_save(const ServersSliceCtx *args)
+{
+    CliSlicesJobSliceSave call = {args, 0};
+    slices_run(slice_save_job, &call);
+    return call.result;
 }
 
 // the slice of the file at `path` in the tree at `root`, cut from `size` bytes of `text` for the view of `head` and its
@@ -272,8 +312,8 @@ static char *slice_cut(const ServersSliceCtx *args)
     return slicing.text.cell;
 }
 
-// the slice stored by `key`, under the slices' lock. The call gives its entry and the cell its bytes are in, and reads
-// its head into `head`. The entry contains none where no slice is in the store
+// the slice stored by `key`, read in a job of the slices ring or of the send ring. The call gives its entry and the
+// cell its bytes are in, and reads its head into `head`. The entry contains none where no slice is in the store
 EMBED_INLINE CliKeyedEntry slice_store(const ServersSliceCtx *args)
 {
     const char *key = args->key;
@@ -364,7 +404,7 @@ EMBED_INLINE int slice_line_in(const ServersSliceCtx *args)
     return 0;
 }
 
-int cli_servers_slice_send(const CliServersPathSizeRootCtx *args)
+static int cli_servers_slice_send_run(const CliServersPathSizeRootCtx *args)
 {
     const char *path = args->path;
     const char *text = args->text;
@@ -423,6 +463,28 @@ int cli_servers_slice_send(const CliServersPathSizeRootCtx *args)
         EMBED_CALL(cli_servers_internal.request_note, CliServersCtx, .server_read = args->server);
     }
     return sent;
+}
+
+// One call of cli_servers_slice_send as a job of the send: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathSizeRootCtx *args;
+    int result;
+} CliSendJobServersSliceSend;
+
+// the job of cli_servers_slice_send, run by the thread that holds the claim of the send
+static void cli_servers_slice_send_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSendJobServersSliceSend *const call = (CliSendJobServersSliceSend *)context;
+    call->result = cli_servers_slice_send_run(call->args);
+}
+
+int cli_servers_slice_send(const CliServersPathSizeRootCtx *args)
+{
+    CliSendJobServersSliceSend call = {args, 0};
+    send_run(cli_servers_slice_send_job, &call);
+    return call.result;
 }
 
 // A window's slice of a file that the check gives its server in slices. It holds the tree's root, the file's path, its
@@ -520,7 +582,7 @@ int cli_servers_slices_cut(const CliServersPathSizeRootErrMsgCtx *args)
     return integer;
 }
 
-int cli_servers_cut_send(const CliServersErrMsgServerCtx *args)
+static int cli_servers_cut_send_run(const CliServersErrMsgServerCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;
     CliServersSliceHead head = args->cut->head;
@@ -553,7 +615,29 @@ int cli_servers_cut_send(const CliServersErrMsgServerCtx *args)
     return sent;
 }
 
-int cli_servers_slice(const CliServersPathLspCtx *args)
+// One call of cli_servers_cut_send as a job of the send: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersErrMsgServerCtx *args;
+    int result;
+} CliSendJobServersCutSend;
+
+// the job of cli_servers_cut_send, run by the thread that holds the claim of the send
+static void cli_servers_cut_send_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSendJobServersCutSend *const call = (CliSendJobServersCutSend *)context;
+    call->result = cli_servers_cut_send_run(call->args);
+}
+
+int cli_servers_cut_send(const CliServersErrMsgServerCtx *args)
+{
+    CliSendJobServersCutSend call = {args, 0};
+    send_run(cli_servers_cut_send_job, &call);
+    return call.result;
+}
+
+static int cli_servers_slice_run(const CliServersPathLspCtx *args)
 {
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
@@ -561,12 +645,74 @@ int cli_servers_slice(const CliServersPathLspCtx *args)
            CLI_KEYED_NONE;
 }
 
-void cli_servers_slice_close(const CliServersPathLspCtx *args)
+// One call of cli_servers_slice as a job of the slices: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathLspCtx *args;
+    int result;
+} CliSlicesJobServersSlice;
+
+// the job of cli_servers_slice, run by the thread that holds the claim of the slices
+static void cli_servers_slice_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSlicesJobServersSlice *const call = (CliSlicesJobServersSlice *)context;
+    call->result = cli_servers_slice_run(call->args);
+}
+
+int cli_servers_slice(const CliServersPathLspCtx *args)
+{
+    CliSlicesJobServersSlice call = {args, 0};
+    slices_run(cli_servers_slice_job, &call);
+    return call.result;
+}
+
+static void cli_servers_slice_close_stored(const CliServersPathLspCtx *args)
 {
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
     EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_slices, .key = key);
     EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_published, .key = key);
+}
+
+// One call of cli_servers_slice_close as a job of the slices: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathLspCtx *args;
+} CliSlicesJobServersSliceClose;
+
+// the job of cli_servers_slice_close, run by the thread that holds the claim of the slices
+static void cli_servers_slice_close_stored_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSlicesJobServersSliceClose *const call = (CliSlicesJobServersSliceClose *)context;
+    cli_servers_slice_close_stored(call->args);
+}
+
+static void cli_servers_slice_close_run(const CliServersPathLspCtx *args)
+{
+    CliSlicesJobServersSliceClose call = {args};
+    slices_run(cli_servers_slice_close_stored_job, &call);
+}
+
+// One call of cli_servers_slice_close as a job of the send: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathLspCtx *args;
+} CliSendJobServersSliceClose;
+
+// the job of cli_servers_slice_close, run by the thread that holds the claim of the send
+static void cli_servers_slice_close_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSendJobServersSliceClose *const call = (CliSendJobServersSliceClose *)context;
+    cli_servers_slice_close_run(call->args);
+}
+
+void cli_servers_slice_close(const CliServersPathLspCtx *args)
+{
+    CliSendJobServersSliceClose call = {args};
+    send_run(cli_servers_slice_close_job, &call);
 }
 
 // One sliced file read for whether it owes its diagnostics, and whether any does
@@ -614,11 +760,32 @@ static void slice_owing(const CliEachKeyedEntryCfg *args)
     owing->pending = head.version > version;
 }
 
-int cli_servers_slices_pending(void)
+static int cli_servers_slices_pending_run(void)
 {
     CliServersOwing owing = {0};
     EMBED_CALL(cli_keyed_each_table.each, CliKeyedEachCfg, .keyed = &s_slices, .each = slice_owing, .context = &owing);
     return owing.pending;
+}
+
+// One call of cli_servers_slices_pending as a job of the slices: its arguments, and its result as the job ends
+typedef struct
+{
+    int result;
+} CliSlicesJobServersSlicesPending;
+
+// the job of cli_servers_slices_pending, run by the thread that holds the claim of the slices
+static void cli_servers_slices_pending_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSlicesJobServersSlicesPending *const call = (CliSlicesJobServersSlicesPending *)context;
+    call->result = cli_servers_slices_pending_run();
+}
+
+int cli_servers_slices_pending(void)
+{
+    CliSlicesJobServersSlicesPending call = {0};
+    slices_run(cli_servers_slices_pending_job, &call);
+    return call.result;
 }
 
 // the slice of the viewer's lines alone, cut from `size` bytes of `text` of the file at `path` in the tree at `root`.
@@ -759,7 +926,7 @@ static void slice_gather_job(const CliServersJobCfg *args)
     }
 }
 
-int cli_servers_view(const CliServersPathOutErrMsgCfg *args)
+static int cli_servers_view_run(const CliServersPathOutErrMsgCfg *args)
 {
     const char *path = args->path;
     VerbaLinea *err_msg = args->err_msg;
@@ -862,7 +1029,29 @@ int cli_servers_view(const CliServersPathOutErrMsgCfg *args)
     return 1;
 }
 
-int cli_servers_slice_in(const CliServersPathLineCtx *args)
+// One call of cli_servers_view as a job of the send: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathOutErrMsgCfg *args;
+    int result;
+} CliSendJobServersView;
+
+// the job of cli_servers_view, run by the thread that holds the claim of the send
+static void cli_servers_view_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSendJobServersView *const call = (CliSendJobServersView *)context;
+    call->result = cli_servers_view_run(call->args);
+}
+
+int cli_servers_view(const CliServersPathOutErrMsgCfg *args)
+{
+    CliSendJobServersView call = {args, 0};
+    send_run(cli_servers_view_job, &call);
+    return call.result;
+}
+
+static int cli_servers_slice_in_run(const CliServersPathLineCtx *args)
 {
     unsigned int *into = args->into;
     char key[CLI_PATH_MAX_LEN];
@@ -875,7 +1064,29 @@ int cli_servers_slice_in(const CliServersPathLineCtx *args)
     return found;
 }
 
-int cli_servers_slice_out(const CliServersPathLineFromCtx *args)
+// One call of cli_servers_slice_in as a job of the slices: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathLineCtx *args;
+    int result;
+} CliSlicesJobServersSliceIn;
+
+// the job of cli_servers_slice_in, run by the thread that holds the claim of the slices
+static void cli_servers_slice_in_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSlicesJobServersSliceIn *const call = (CliSlicesJobServersSliceIn *)context;
+    call->result = cli_servers_slice_in_run(call->args);
+}
+
+int cli_servers_slice_in(const CliServersPathLineCtx *args)
+{
+    CliSlicesJobServersSliceIn call = {args, 0};
+    slices_run(cli_servers_slice_in_job, &call);
+    return call.result;
+}
+
+static int cli_servers_slice_out_run(const CliServersPathLineFromCtx *args)
 {
     unsigned int *line = args->line_pointer;
     VerbaLinea from_line = {args->from_capacity, CLI_PATH_MAX_LEN, 0ULL};
@@ -926,6 +1137,28 @@ int cli_servers_slice_out(const CliServersPathLineFromCtx *args)
     return moved;
 }
 
+// One call of cli_servers_slice_out as a job of the slices: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathLineFromCtx *args;
+    int result;
+} CliSlicesJobServersSliceOut;
+
+// the job of cli_servers_slice_out, run by the thread that holds the claim of the slices
+static void cli_servers_slice_out_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSlicesJobServersSliceOut *const call = (CliSlicesJobServersSliceOut *)context;
+    call->result = cli_servers_slice_out_run(call->args);
+}
+
+int cli_servers_slice_out(const CliServersPathLineFromCtx *args)
+{
+    CliSlicesJobServersSliceOut call = {args, 0};
+    slices_run(cli_servers_slice_out_job, &call);
+    return call.result;
+}
+
 // the object `one` written with the lines `from` and `to` in place of those of its range, its other members as they are
 EMBED_INLINE void slice_ranged_write(const ServersSliceCtx *args)
 {
@@ -967,7 +1200,7 @@ EMBED_INLINE void slice_ranged_write(const ServersSliceCtx *args)
     mmgr_line_ch(out, '}');
 }
 
-int cli_servers_slice_ranged_in(const CliServersPathJsonCtx *args)
+static int cli_servers_slice_ranged_in_run(const CliServersPathJsonCtx *args)
 {
     const unsigned int range = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                           .json_read = args->json, .object = args->one, .name = "range");
@@ -997,6 +1230,28 @@ int cli_servers_slice_ranged_in(const CliServersPathJsonCtx *args)
     return inside;
 }
 
+// One call of cli_servers_slice_ranged_in as a job of the slices: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathJsonCtx *args;
+    int result;
+} CliSlicesJobServersSliceRangedIn;
+
+// the job of cli_servers_slice_ranged_in, run by the thread that holds the claim of the slices
+static void cli_servers_slice_ranged_in_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSlicesJobServersSliceRangedIn *const call = (CliSlicesJobServersSliceRangedIn *)context;
+    call->result = cli_servers_slice_ranged_in_run(call->args);
+}
+
+int cli_servers_slice_ranged_in(const CliServersPathJsonCtx *args)
+{
+    CliSlicesJobServersSliceRangedIn call = {args, 0};
+    slices_run(cli_servers_slice_ranged_in_job, &call);
+    return call.result;
+}
+
 // the number `length` bytes of `text` write, `otherwise` where they write none
 EMBED_INLINE unsigned long long slice_number(const ServersSliceCtx *args)
 {
@@ -1012,7 +1267,7 @@ EMBED_INLINE unsigned long long slice_number(const ServersSliceCtx *args)
     return any ? value : args->otherwise;
 }
 
-char *cli_servers_slice_diagnostics(const CliServersPathSizeCtx *args)
+static char *cli_servers_slice_diagnostics_run(const CliServersPathSizeCtx *args)
 {
     unsigned long long size = args->size;
     unsigned long long *mapped_size = args->mapped_size;
@@ -1116,4 +1371,26 @@ char *cli_servers_slice_diagnostics(const CliServersPathSizeCtx *args)
     }
     *mapped_size = mapped.at;
     return mapped.out;
+}
+
+// One call of cli_servers_slice_diagnostics as a job of the slices: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathSizeCtx *args;
+    char *result;
+} CliSlicesJobServersSliceDiagnostics;
+
+// the job of cli_servers_slice_diagnostics, run by the thread that holds the claim of the slices
+static void cli_servers_slice_diagnostics_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSlicesJobServersSliceDiagnostics *const call = (CliSlicesJobServersSliceDiagnostics *)context;
+    call->result = cli_servers_slice_diagnostics_run(call->args);
+}
+
+char *cli_servers_slice_diagnostics(const CliServersPathSizeCtx *args)
+{
+    CliSlicesJobServersSliceDiagnostics call = {args, NULL};
+    slices_run(cli_servers_slice_diagnostics_job, &call);
+    return call.result;
 }

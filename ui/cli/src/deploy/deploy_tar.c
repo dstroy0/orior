@@ -29,6 +29,8 @@ typedef struct
     const void *bytes;
     const CliDeployPair *preserved;
     unsigned int count;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 } DeployTarCtx;
 // `value` written in octal, `digits` of them at the fewest, and a 0 after, into `field` of `width` bytes, cut to it
 EMBED_INLINE void tar_octal(const DeployTarCtx *args)
@@ -62,11 +64,14 @@ EMBED_INLINE void tar_header(const DeployTarCtx *args)
     memor.set(&(MemoriaCfg){.dst = args->header, .bytes = CLI_DEPLOY_BLOCK, .val = 0u});
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
     memor.cpy(&(MemoriaCfg){.dst = args->header, .src = args->name, .bytes = (length < 100u) ? length : 100u});
-    EMBED_CALL(tar_octal, DeployTarCtx, .field = args->header + 100, .width = 8u, .value = args->mode, .digits = 7u);
+    EMBED_CALL(tar_octal, DeployTarCtx, .work = args->work, .run = args->run, .field = args->header + 100, .width = 8u,
+               .value = args->mode, .digits = 7u);
     memor.cpy(&(MemoriaCfg){.dst = args->header + 108, .src = "0000000", .bytes = 8u});
     memor.cpy(&(MemoriaCfg){.dst = args->header + 116, .src = "0000000", .bytes = 8u});
-    EMBED_CALL(tar_octal, DeployTarCtx, .field = args->header + 124, .width = 12u, .value = args->size, .digits = 11u);
-    EMBED_CALL(tar_octal, DeployTarCtx, .field = args->header + 136, .width = 12u, .value = args->time, .digits = 11u);
+    EMBED_CALL(tar_octal, DeployTarCtx, .work = args->work, .run = args->run, .field = args->header + 124, .width = 12u,
+               .value = args->size, .digits = 11u);
+    EMBED_CALL(tar_octal, DeployTarCtx, .work = args->work, .run = args->run, .field = args->header + 136, .width = 12u,
+               .value = args->time, .digits = 11u);
     memor.set(&(MemoriaCfg){.dst = args->header + 148, .bytes = 8u, .val = (embed_u8)' '});
     args->header[156] = (unsigned char)args->type;
     memor.cpy(&(MemoriaCfg){.dst = args->header + 257, .src = "ustar", .bytes = 6u});
@@ -76,7 +81,8 @@ EMBED_INLINE void tar_header(const DeployTarCtx *args)
     {
         sum += args->header[at];
     }
-    EMBED_CALL(tar_octal, DeployTarCtx, .field = args->header + 148, .width = 8u, .value = sum, .digits = 6u);
+    EMBED_CALL(tar_octal, DeployTarCtx, .work = args->work, .run = args->run, .field = args->header + 148, .width = 8u,
+               .value = sum, .digits = 6u);
     args->header[155] = ' ';
 }
 
@@ -119,11 +125,13 @@ EMBED_INLINE int tar_pax(const DeployTarCtx *args)
     mmgr_line_decimal(&pax_line, length, 1u);
     mmgr_line_put_n(&pax_line, record, record_line.at);
     unsigned char header[CLI_DEPLOY_BLOCK];
-    EMBED_CALL(tar_header, DeployTarCtx, .header = header, .name = "PaxHeader", .size = pax_line.at, .mode = 0644u,
-               .time = args->time, .type = 'x');
+    EMBED_CALL(tar_header, DeployTarCtx, .work = args->work, .run = args->run, .header = header, .name = "PaxHeader",
+               .size = pax_line.at, .mode = 0644u, .time = args->time, .type = 'x');
     return mmgr_line_ok(&pax_line) &&
-           EMBED_CALL(tar_append, DeployTarCtx, .path = args->path, .bytes = header, .size = sizeof(header)) &&
-           EMBED_CALL(tar_append, DeployTarCtx, .path = args->path, .bytes = pax, .size = pax_line.at);
+           EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run, .path = args->path,
+                      .bytes = header, .size = sizeof(header)) &&
+           EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run, .path = args->path, .bytes = pax,
+                      .size = pax_line.at);
 }
 
 // whether `name` is among the paths of `preserved`, sorted by their bytes
@@ -134,8 +142,8 @@ EMBED_INLINE int tar_is_preserve(const DeployTarCtx *args)
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const int order = EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx,
-                                     .left = args->preserved[middle].path, .right = args->name);
+        const int order = EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, .work = args->work,
+                                     .run = args->run, .left = args->preserved[middle].path, .right = args->name);
         if (order == 0)
         {
             return 1;
@@ -148,7 +156,7 @@ EMBED_INLINE int tar_is_preserve(const DeployTarCtx *args)
 
 int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
 {
-    const CliDeployRun *const run = &g_cli_deploy;
+    const CliDeployRun *const run = args->run;
     if (!EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = args->path, .bytes = "", .size = 0ULL,
                     .fresh = 1))
     {
@@ -159,14 +167,15 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
     for (unsigned int index = 0u; index < run->sents; index += 1u)
     {
         const CliDeploySent *const file = &run->sent[index];
-        if (EMBED_CALL(tar_is_preserve, DeployTarCtx, .name = file->path, .preserved = args->preserved,
-                       .count = args->preserved_count))
+        if (EMBED_CALL(tar_is_preserve, DeployTarCtx, .work = args->work, .run = args->run, .name = file->path,
+                       .preserved = args->preserved, .count = args->preserved_count))
         {
             continue;
         }
         char full[(2u * CLI_PATH_MAX_LEN) + 2u];
         VerbaLinea full_line = {full, sizeof(full), 0ULL};
-        EMBED_CALL(cli_deploy_out_index_internal.full, CliDeployOutIndexCtx, .index = index, .out = &full_line);
+        EMBED_CALL(cli_deploy_out_index_internal.full, CliDeployOutIndexCtx, .work = args->work, .run = args->run,
+                   .index = index, .out = &full_line);
         mmgr_line_finish(&full_line);
         unsigned long long size = 0ULL;
         const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
@@ -178,13 +187,15 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
             return 0;
         }
         unsigned char header[CLI_DEPLOY_BLOCK];
-        EMBED_CALL(tar_header, DeployTarCtx, .header = header, .name = file->path, .size = size, .mode = file->mode,
-                   .time = args->time, .type = '0');
-        const int written =
-            ((cellul.len(&(CatenaFinitaCfg){.src = file->path, .cap = CLI_POOL_BYTES}) <= 99u) ||
-             EMBED_CALL(tar_pax, DeployTarCtx, .path = args->path, .name = file->path, .time = args->time)) &&
-            EMBED_CALL(tar_append, DeployTarCtx, .path = args->path, .bytes = header, .size = sizeof(header)) &&
-            EMBED_CALL(tar_append, DeployTarCtx, .path = args->path, .bytes = bytes, .size = size);
+        EMBED_CALL(tar_header, DeployTarCtx, .work = args->work, .run = args->run, .header = header, .name = file->path,
+                   .size = size, .mode = file->mode, .time = args->time, .type = '0');
+        const int written = ((cellul.len(&(CatenaFinitaCfg){.src = file->path, .cap = CLI_POOL_BYTES}) <= 99u) ||
+                             EMBED_CALL(tar_pax, DeployTarCtx, .work = args->work, .run = args->run, .path = args->path,
+                                        .name = file->path, .time = args->time)) &&
+                            EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run,
+                                       .path = args->path, .bytes = header, .size = sizeof(header)) &&
+                            EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run,
+                                       .path = args->path, .bytes = bytes, .size = size);
         g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
         if (!written)
         {

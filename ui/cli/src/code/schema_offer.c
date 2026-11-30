@@ -9,8 +9,6 @@
 #include "schema_internal.h"
 
 // the max keys and values offered, and the bytes they take
-#define CLI_SCHEMA_OFFERED 4096u
-#define CLI_SCHEMA_OFFERED_TEXT (1u << 20u)
 
 // whether a character goes in the word the cursor completes
 static int offer_character(const CliEachLetterCfg *args)
@@ -36,16 +34,17 @@ typedef struct
     const char *type;
     const char *token_text;
     unsigned long long token_size;
+    struct CliSchemaWork *work;
 } SchemaOfferCtx;
 // whether the object the cursor is in contains the key `name` before it, by its raw text
 EMBED_INLINE int offer_has_key(const SchemaOfferCtx *args)
 {
-    const CliSchemaSpot *const spot = &g_cli_schema_spot;
+    const CliSchemaSpot *const spot = &args->work->spot;
     for (unsigned int at = spot->keys_first; at < spot->keys_first + spot->keys; at += 1u)
     {
         CliSchemaOpenKey key = {0ULL, 0ULL};
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = g_cli_schema_key.cell, .offset = (embed_word)at * sizeof(key), .dst = &key, .bytes = sizeof(key)});
+            .cell = args->work->key.cell, .offset = (embed_word)at * sizeof(key), .dst = &key, .bytes = sizeof(key)});
         if ((key.to - key.from == args->size) &&
             (memor.cmp(&(MemoriaCfg){
                  .src = args->text + key.from, .other = args->name, .bytes = (embed_word)args->size}) == 0))
@@ -61,22 +60,22 @@ EMBED_INLINE void offer_keys(const SchemaOfferCtx *args)
 {
     const char *text = args->text;
     CliCompletions *items = args->items;
-    const CliJson *const json = &g_cli_schema_store->json;
+    const CliJson *const json = &args->work->store.json;
     const unsigned long long base =
         EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = text + args->token,
                    .at = args->at - args->token, .of = cli_build_word_character) +
         args->token;
     static const char *s_offered[CLI_SCHEMA_OFFERED];
     unsigned int offered = 0u;
-    for (unsigned int reached = 0u; reached < g_cli_schema_reached.count; reached += 1u)
+    for (unsigned int reached = 0u; reached < args->work->reached.count; reached += 1u)
     {
         unsigned int map = 0u;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_schema_reached.cell,
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->reached.cell,
                                                                      .offset = (embed_word)reached * sizeof(map),
                                                                      .dst = &map,
                                                                      .bytes = sizeof(map)});
-        const unsigned int properties =
-            EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = map, .name = "properties");
+        const unsigned int properties = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                                   .json = json, .map = map, .name = "properties");
         for (unsigned int one = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                            .node = properties, .type = CFG_JSON_OBJECT)
                                     ? json->node[properties].first
@@ -85,7 +84,8 @@ EMBED_INLINE void offer_keys(const SchemaOfferCtx *args)
         {
             const char *const name = json->text + json->node[one].key;
             const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
-            int seen = EMBED_CALL(offer_has_key, SchemaOfferCtx, .text = text, .name = name, .size = size);
+            int seen =
+                EMBED_CALL(offer_has_key, SchemaOfferCtx, .work = args->work, .text = text, .name = name, .size = size);
             unsigned int earlier = 0u;
             while (!seen && (earlier < offered))
             {
@@ -100,22 +100,22 @@ EMBED_INLINE void offer_keys(const SchemaOfferCtx *args)
             }
             s_offered[offered] = name;
             offered += 1u;
-            static char s_detail[1u << 12u];
-            VerbaLinea detail = {s_detail, sizeof(s_detail), 0ULL};
-            EMBED_CALL(cli_schema_json_out_internal.detail, CliSchemaJsonOutCtx, .json = json, .schema = one,
-                       .out = &detail);
-            if (g_cli_schema_spot.in_string)
+            VerbaLinea detail = {args->work->texts.offer_keys_detail, sizeof(args->work->texts.offer_keys_detail),
+                                 0ULL};
+            EMBED_CALL(cli_schema_json_out_internal.detail, CliSchemaJsonOutCtx, .work = args->work, .json = json,
+                       .schema = one, .out = &detail);
+            if (args->work->spot.in_string)
             {
                 const unsigned long long typed = base - args->token;
                 (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = items,
-                                 .label = name + typed, .label_size = size - typed, .type = "field", .detail = s_detail,
-                                 .detail_size = detail.at, .insert = name + typed, .insert_size = size - typed,
-                                 .snippet = 0);
+                                 .label = name + typed, .label_size = size - typed, .type = "field",
+                                 .detail = args->work->texts.offer_keys_detail, .detail_size = detail.at,
+                                 .insert = name + typed, .insert_size = size - typed, .snippet = 0);
                 continue;
             }
             unsigned long long type_size = 0ULL;
-            const char *const type = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .json = json,
-                                                .map = one, .name = "type", .size_pointer = &type_size);
+            const char *const type = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
+                                                .json = json, .map = one, .name = "type", .size_pointer = &type_size);
             const char *shape = "$0";
             if ((type != NULL) && (type_size == 6u) &&
                 (memor.cmp(&(MemoriaCfg){.src = type, .other = "string", .bytes = 6u}) == 0))
@@ -132,48 +132,35 @@ EMBED_INLINE void offer_keys(const SchemaOfferCtx *args)
             {
                 shape = "[$0]";
             }
-            static char s_quoted[1u << 13u];
-            VerbaLinea quoted = {s_quoted, sizeof(s_quoted), 0ULL};
+            VerbaLinea quoted = {args->work->texts.offer_keys_quoted, sizeof(args->work->texts.offer_keys_quoted),
+                                 0ULL};
             EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &quoted, .text = name,
                        .length = size);
-            static char s_insert[1u << 14u];
-            VerbaLinea insert = {s_insert, sizeof(s_insert), 0ULL};
+            VerbaLinea insert = {args->work->texts.offer_keys_insert, sizeof(args->work->texts.offer_keys_insert),
+                                 0ULL};
             for (unsigned long long character = 0ULL; character < quoted.at; character += 1u)
             {
-                const int dollar = s_quoted[character] == '$';
-                mmgr_line_put_n(&insert, dollar ? "\\$" : (s_quoted + character), dollar ? 2u : 1u);
+                const int dollar = args->work->texts.offer_keys_quoted[character] == '$';
+                mmgr_line_put_n(&insert, dollar ? "\\$" : (args->work->texts.offer_keys_quoted + character),
+                                dollar ? 2u : 1u);
             }
             mmgr_line_put(&insert, ": ");
             mmgr_line_put(&insert, shape);
             (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = items, .label = name,
-                             .label_size = size, .type = "field", .detail = s_detail, .detail_size = detail.at,
-                             .insert = s_insert, .insert_size = insert.at, .snippet = 1);
+                             .label_size = size, .type = "field", .detail = args->work->texts.offer_keys_detail,
+                             .detail_size = detail.at, .insert = args->work->texts.offer_keys_insert,
+                             .insert_size = insert.at, .snippet = 1);
         }
     }
 }
-
-// The values offered: each its text and detail, listed once
-typedef struct
-{
-    unsigned int at[CLI_SCHEMA_OFFERED];
-    unsigned int size[CLI_SCHEMA_OFFERED];
-    unsigned int detail_at[CLI_SCHEMA_OFFERED];
-    unsigned int detail_size[CLI_SCHEMA_OFFERED];
-    unsigned int count;
-    char text[CLI_SCHEMA_OFFERED_TEXT];
-    unsigned int used;
-} CliSchemaOffered;
-
-static CliSchemaOffered s_values;
 
 // a value to offer, as a string's characters inside a string and as its JSON outside one, with `detail`. The call skips
 // a value that it offered already
 static void offer_value(const SchemaOfferCtx *args)
 {
     const CliJson *json = args->json;
-    static char s_text[1u << 14u];
-    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
-    if (g_cli_schema_spot.in_string)
+    VerbaLinea line = {args->work->texts.offer_value_text, sizeof(args->work->texts.offer_value_text), 0ULL};
+    if (args->work->spot.in_string)
     {
         unsigned long long size = 0ULL;
         const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
@@ -189,29 +176,34 @@ static void offer_value(const SchemaOfferCtx *args)
         EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = args->value,
                    .out = &line, .indent = 0u, .sorted = 1);
     }
-    if (!mmgr_line_ok(&line) || (s_values.count == CLI_SCHEMA_OFFERED) ||
-        (line.at + args->detail_size > CLI_SCHEMA_OFFERED_TEXT - s_values.used))
+    if (!mmgr_line_ok(&line) || (args->work->texts.values.count == CLI_SCHEMA_OFFERED) ||
+        (line.at + args->detail_size > CLI_SCHEMA_OFFERED_TEXT - args->work->texts.values.used))
     {
         return;
     }
-    for (unsigned int at = 0u; at < s_values.count; at += 1u)
+    for (unsigned int at = 0u; at < args->work->texts.values.count; at += 1u)
     {
-        if ((s_values.size[at] == line.at) &&
-            (memor.cmp(&(MemoriaCfg){.src = s_values.text + s_values.at[at], .other = s_text, .bytes = line.at}) == 0))
+        if ((args->work->texts.values.size[at] == line.at) &&
+            (memor.cmp(&(MemoriaCfg){.src = args->work->texts.values.text + args->work->texts.values.at[at],
+                                     .other = args->work->texts.offer_value_text,
+                                     .bytes = line.at}) == 0))
         {
             return;
         }
     }
-    s_values.at[s_values.count] = s_values.used;
-    s_values.size[s_values.count] = (unsigned int)line.at;
-    memor.cpy(&(MemoriaCfg){.dst = s_values.text + s_values.used, .src = s_text, .bytes = line.at});
-    s_values.used += (unsigned int)line.at;
-    s_values.detail_at[s_values.count] = s_values.used;
-    s_values.detail_size[s_values.count] = (unsigned int)args->detail_size;
-    memor.cpy(&(MemoriaCfg){
-        .dst = s_values.text + s_values.used, .src = args->detail, .bytes = (embed_word)args->detail_size});
-    s_values.used += (unsigned int)args->detail_size;
-    s_values.count += 1u;
+    args->work->texts.values.at[args->work->texts.values.count] = args->work->texts.values.used;
+    args->work->texts.values.size[args->work->texts.values.count] = (unsigned int)line.at;
+    memor.cpy(&(MemoriaCfg){.dst = args->work->texts.values.text + args->work->texts.values.used,
+                            .src = args->work->texts.offer_value_text,
+                            .bytes = line.at});
+    args->work->texts.values.used += (unsigned int)line.at;
+    args->work->texts.values.detail_at[args->work->texts.values.count] = args->work->texts.values.used;
+    args->work->texts.values.detail_size[args->work->texts.values.count] = (unsigned int)args->detail_size;
+    memor.cpy(&(MemoriaCfg){.dst = args->work->texts.values.text + args->work->texts.values.used,
+                            .src = args->detail,
+                            .bytes = (embed_word)args->detail_size});
+    args->work->texts.values.used += (unsigned int)args->detail_size;
+    args->work->texts.values.count += 1u;
 }
 
 // whether a schema's `type` names `type`
@@ -219,8 +211,8 @@ EMBED_INLINE int offer_type(const SchemaOfferCtx *args)
 {
     const CliJson *json = args->json;
     const char *type = args->type;
-    const unsigned int types =
-        EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = args->schema, .name = "type");
+    const unsigned int types = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                          .json = json, .map = args->schema, .name = "type");
     unsigned long long size = 0ULL;
     const char *const single = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
                                           .json_read = json, .node = types, .length_pointer = &size);
@@ -252,59 +244,59 @@ EMBED_INLINE void offer_values(const SchemaOfferCtx *args)
     const char *token = args->token_text;
     unsigned long long token_size = args->token_size;
     CliCompletions *items = args->items;
-    CliJson *const json = &g_cli_schema_store->json;
-    s_values.count = 0u;
-    s_values.used = 0u;
-    for (unsigned int reached = 0u; reached < g_cli_schema_reached.count; reached += 1u)
+    CliJson *const json = &args->work->store.json;
+    args->work->texts.values.count = 0u;
+    args->work->texts.values.used = 0u;
+    for (unsigned int reached = 0u; reached < args->work->reached.count; reached += 1u)
     {
         unsigned int one = 0u;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_schema_reached.cell,
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->work->reached.cell,
                                                                      .offset = (embed_word)reached * sizeof(one),
                                                                      .dst = &one,
                                                                      .bytes = sizeof(one)});
-        static char s_detail[1u << 12u];
-        VerbaLinea detail = {s_detail, sizeof(s_detail), 0ULL};
-        EMBED_CALL(cli_schema_json_out_internal.detail, CliSchemaJsonOutCtx, .json = json, .schema = one,
-                   .out = &detail);
-        const unsigned int choices =
-            EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = one, .name = "enum");
+        VerbaLinea detail = {args->work->texts.offer_values_detail, sizeof(args->work->texts.offer_values_detail),
+                             0ULL};
+        EMBED_CALL(cli_schema_json_out_internal.detail, CliSchemaJsonOutCtx, .work = args->work, .json = json,
+                   .schema = one, .out = &detail);
+        const unsigned int choices = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                                .json = json, .map = one, .name = "enum");
         for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                           .node = choices, .type = CFG_JSON_ARRAY)
                                    ? json->node[choices].first
                                    : CLI_JSON_NONE;
              at != CLI_JSON_NONE; at = json->node[at].next)
         {
-            EMBED_CALL(offer_value, SchemaOfferCtx, .json = json, .value = at, .detail = s_detail,
-                       .detail_size = detail.at);
+            EMBED_CALL(offer_value, SchemaOfferCtx, .work = args->work, .json = json, .value = at,
+                       .detail = args->work->texts.offer_values_detail, .detail_size = detail.at);
         }
         static const char *const s_input[2] = {"const", "default"};
         for (unsigned int word_text = 0u; word_text < 2u; word_text += 1u)
         {
-            const unsigned int supplied = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json,
-                                                     .map = one, .name = s_input[word_text]);
+            const unsigned int supplied = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                                     .json = json, .map = one, .name = s_input[word_text]);
             if (supplied != CLI_JSON_NONE)
             {
-                EMBED_CALL(offer_value, SchemaOfferCtx, .json = json, .value = supplied, .detail = s_detail,
-                           .detail_size = detail.at);
+                EMBED_CALL(offer_value, SchemaOfferCtx, .work = args->work, .json = json, .value = supplied,
+                           .detail = args->work->texts.offer_values_detail, .detail_size = detail.at);
             }
         }
-        const unsigned int examples =
-            EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .json = json, .map = one, .name = "examples");
+        const unsigned int examples = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+                                                 .json = json, .map = one, .name = "examples");
         for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                           .node = examples, .type = CFG_JSON_ARRAY)
                                    ? json->node[examples].first
                                    : CLI_JSON_NONE;
              at != CLI_JSON_NONE; at = json->node[at].next)
         {
-            EMBED_CALL(offer_value, SchemaOfferCtx, .json = json, .value = at, .detail = s_detail,
-                       .detail_size = detail.at);
+            EMBED_CALL(offer_value, SchemaOfferCtx, .work = args->work, .json = json, .value = at,
+                       .detail = args->work->texts.offer_values_detail, .detail_size = detail.at);
         }
         static const CfgJsonType s_types[3] = {CFG_JSON_TRUE, CFG_JSON_FALSE, CFG_JSON_NULL};
         for (unsigned int word_text = 0u; word_text < 3u; word_text += 1u)
         {
-            if (!EMBED_CALL(offer_type, SchemaOfferCtx, .json = json, .schema = one,
+            if (!EMBED_CALL(offer_type, SchemaOfferCtx, .work = args->work, .json = json, .schema = one,
                             .type = (word_text < 2u) ? "boolean" : "null") ||
-                g_cli_schema_spot.in_string)
+                args->work->spot.in_string)
             {
                 continue;
             }
@@ -312,17 +304,18 @@ EMBED_INLINE void offer_values(const SchemaOfferCtx *args)
                 EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = s_types[word_text]);
             if (made != CLI_JSON_NONE)
             {
-                EMBED_CALL(offer_value, SchemaOfferCtx, .json = json, .value = made, .detail = s_detail,
-                           .detail_size = detail.at);
+                EMBED_CALL(offer_value, SchemaOfferCtx, .work = args->work, .json = json, .value = made,
+                           .detail = args->work->texts.offer_values_detail, .detail_size = detail.at);
             }
         }
     }
-    for (unsigned int at = 0u; at < s_values.count; at += 1u)
+    for (unsigned int at = 0u; at < args->work->texts.values.count; at += 1u)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
-                   .token_size = token_size, .value = s_values.text + s_values.at[at], .value_size = s_values.size[at],
-                   .type = "value", .detail = s_values.text + s_values.detail_at[at],
-                   .detail_size = s_values.detail_size[at]);
+                   .token_size = token_size, .value = args->work->texts.values.text + args->work->texts.values.at[at],
+                   .value_size = args->work->texts.values.size[at], .type = "value",
+                   .detail = args->work->texts.values.text + args->work->texts.values.detail_at[at],
+                   .detail_size = args->work->texts.values.detail_size[at]);
     }
 }
 
@@ -334,43 +327,45 @@ void cli_schema_complete(const CliSchemaLineCfg *args)
     unsigned int col = args->col;
     const unsigned long long at = EMBED_CALL(cli_builds_path.build_byte_at, CliBuildsPathCfg, .text = text,
                                              .size = size, .line = line, .col = col);
-    if (!cli_schema_lock())
+    CliSchemaWork *const work = cli_schema_work_taken();
+    if (work == NULL)
     {
         return;
     }
-    if (!EMBED_CALL(cli_schema_read_text_internal.spot, CliSchemaReadTextCtx, .text = text, .size = at))
+    if (!EMBED_CALL(cli_schema_read_text_internal.spot, CliSchemaReadTextCtx, .work = work, .text = text, .size = at))
     {
-        cli_schema_free();
+        cli_schema_free(work);
         return;
     }
-    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .text = text, .size = size,
-               .read_out = g_cli_schema_read);
+    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .work = work, .text = text, .size = size,
+               .read_out = (&work->read));
     char key[CLI_PATH_MAX_LEN];
     int named = 0;
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    if (EMBED_CALL(cli_schema_read_internal.get, CliSchemaReadCtx, .path = args->path, .read = g_cli_schema_read,
-                   .key = key, .named = &named, .from = &from, .to = &to))
+    if (EMBED_CALL(cli_schema_read_internal.get, CliSchemaReadCtx, .work = work, .path = args->path,
+                   .read = (&work->read), .key = key, .named = &named, .from = &from, .to = &to))
     {
-        EMBED_CALL(cli_schema_store_internal.store_begin, CliSchemaStoreCtx, .store = g_cli_schema_store);
-        const unsigned int schema =
-            EMBED_CALL(cli_schema_store_internal.load, CliSchemaStoreCtx, .store = g_cli_schema_store, .key_read = key);
+        EMBED_CALL(cli_schema_store_internal.store_begin, CliSchemaStoreCtx, .work = work, .store = (&work->store));
+        const unsigned int schema = EMBED_CALL(cli_schema_store_internal.load, CliSchemaStoreCtx, .work = work,
+                                               .store = (&work->store), .key_read = key);
         if (schema != CLI_SCHEMA_NONE)
         {
             const unsigned long long token = EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg,
                                                         .text = text, .at = at, .of = offer_character);
-            EMBED_CALL(cli_schema_text_base_internal.reached_get, CliSchemaTextBaseCtx, .text = text, .schema = schema,
-                       .base = key);
-            if (g_cli_schema_spot.at_key)
+            EMBED_CALL(cli_schema_text_base_internal.reached_get, CliSchemaTextBaseCtx, .work = work, .text = text,
+                       .schema = schema, .base = key);
+            if (work->spot.at_key)
             {
-                EMBED_CALL(offer_keys, SchemaOfferCtx, .text = text, .token = token, .at = at, .items = args->items);
+                EMBED_CALL(offer_keys, SchemaOfferCtx, .work = work, .text = text, .token = token, .at = at,
+                           .items = args->items);
             }
             else
             {
-                EMBED_CALL(offer_values, SchemaOfferCtx, .token_text = text + token, .token_size = at - token,
-                           .items = args->items);
+                EMBED_CALL(offer_values, SchemaOfferCtx, .work = work, .token_text = text + token,
+                           .token_size = at - token, .items = args->items);
             }
         }
     }
-    cli_schema_free();
+    cli_schema_free(work);
 }

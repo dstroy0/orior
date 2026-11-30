@@ -10,7 +10,7 @@
 // The PDF and the raster both draw the pages arranged here, the one as text and the other as pixels.
 //
 // Every call that lays out a listing works on the one layout that page.c stores, between cli_print_alloc and
-// cli_print_release
+// cli_print_release. Those calls run in one job of the print ring of print_text.c at a time
 #ifndef PRINT_H
 #define PRINT_H
 #include "../text/json_tree.h"

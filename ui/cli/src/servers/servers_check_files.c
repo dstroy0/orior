@@ -24,22 +24,21 @@ typedef struct
     int reported;
 } CliServersBatchLanguage;
 
-// The batch, a cell taken with its lock and given back with it: its languages. Its files' paths, packed one after
-// another, the place of each, and what each goes to, are cells of their own. They have the size of the batch's files
+// The batch, a cell of the temporary tier of one check: its languages and how many there are. Its files' paths, packed
+// one after another, the place of each, and what each goes to, are cells of their own. They have the size of the
+// batch's files
 typedef struct
 {
     CliServersBatchLanguage language[CLI_SERVERS_BATCH_LANGUAGES];
+    unsigned int languages;
 } CliServersBatch;
-
-// the batch and how many languages it is of, under its lock. Also the cells that the call allocates a batch in
-static CliServersBatch *s_batch;
-static unsigned int s_languages;
 
 typedef struct
 {
     const char *root;
     const char *id;
     const CliServersSink *sink;
+    CliServersBatch *batch;
 } ServersCheckFilesCtx;
 // the language `id` of the batch, its server started at `root` where it is first met: its place, or
 // CLI_SERVERS_BATCH_LANGUAGES where the batch is of too many
@@ -47,18 +46,19 @@ EMBED_INLINE unsigned int check_files_language(const ServersCheckFilesCtx *args)
 {
     const char *root = args->root;
     const CliServersSink *sink = args->sink;
-    for (unsigned int at = 0u; at < s_languages; at += 1u)
+    for (unsigned int at = 0u; at < args->batch->languages; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_batch->language[at].id, .other = args->id, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(
+                &(CatenaFinitaCfg){.src = args->batch->language[at].id, .other = args->id, .cap = CLI_POOL_BYTES}))
         {
             return at;
         }
     }
-    if (s_languages == CLI_SERVERS_BATCH_LANGUAGES)
+    if (args->batch->languages == CLI_SERVERS_BATCH_LANGUAGES)
     {
         return CLI_SERVERS_BATCH_LANGUAGES;
     }
-    CliServersBatchLanguage *const one = &s_batch->language[s_languages];
+    CliServersBatchLanguage *const one = &args->batch->language[args->batch->languages];
     memor.cpy(&(MemoriaCfg){.dst = one->id,
                             .src = args->id,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES}) + 1u});
@@ -71,8 +71,8 @@ EMBED_INLINE unsigned int check_files_language(const ServersCheckFilesCtx *args)
                                    .language = args->id, .sink = sink, .spec = &one->spec, .err_msg = &err_msg)
                       : NULL;
     one->served = (one->server != NULL);
-    s_languages += 1u;
-    return s_languages - 1u;
+    args->batch->languages += 1u;
+    return args->batch->languages - 1u;
 }
 
 unsigned int cli_servers_check_files(const CliServersFilesCtx *args)
@@ -86,40 +86,39 @@ unsigned int cli_servers_check_files(const CliServersFilesCtx *args)
         text_bytes +=
             root_length + cellul.len(&(CatenaFinitaCfg){.src = args->files[file], .cap = CLI_POOL_BYTES}) + 2ULL;
     }
-    s_batch = g_platform_guard->temporary_buf_alloc(sizeof(*s_batch), g_cli_servers_check_owner);
+    CliServersBatch *const batch = g_platform_guard->temporary_buf_alloc(sizeof(*batch), g_cli_servers_check_owner);
     char *const text = g_platform_guard->temporary_buf_alloc(text_bytes, g_cli_servers_check_owner);
     const char **const paths = g_platform_guard->temporary_buf_alloc(((unsigned long long)max + 1ULL) * sizeof(*paths),
                                                                      g_cli_servers_check_owner);
     CliServersWaiting *const waiting_on = g_platform_guard->temporary_buf_alloc(
         ((unsigned long long)max + 1ULL) * sizeof(*waiting_on), g_cli_servers_check_owner);
-    if ((s_batch == NULL) || (text == NULL) || (paths == NULL) || (waiting_on == NULL))
+    if ((batch == NULL) || (text == NULL) || (paths == NULL) || (waiting_on == NULL))
     {
         g_platform_guard->persistent_buf_release(waiting_on, g_cli_servers_check_owner);
         g_platform_guard->persistent_buf_release(paths, g_cli_servers_check_owner);
         g_platform_guard->persistent_buf_release(text, g_cli_servers_check_owner);
-        g_platform_guard->persistent_buf_release(s_batch, g_cli_servers_check_owner);
-        s_batch = NULL;
+        g_platform_guard->persistent_buf_release(batch, g_cli_servers_check_owner);
         return 0u;
     }
-    s_languages = 0u;
+    batch->languages = 0u;
     const int blocked = EMBED_CALL(cli_trust_tree_words.block, CliTrustTreeWordsCfg, .tree = args->root);
     unsigned int waiting = 0u;
     unsigned long long used = 0ULL;
     for (unsigned int file = 0u; (file < args->count) && (waiting < max); file += 1u)
     {
         char id[CLI_NAME_MAX_LEN];
-        if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = args->files[file],
-                        .id_out = id))
+        if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
+                        .path = args->files[file], .id_out = id))
         {
             continue;
         }
-        const unsigned int at =
-            EMBED_CALL(check_files_language, ServersCheckFilesCtx, .root = args->root, .id = id, .sink = args->sink);
-        if ((at == CLI_SERVERS_BATCH_LANGUAGES) || !s_batch->language[at].served)
+        const unsigned int at = EMBED_CALL(check_files_language, ServersCheckFilesCtx, .batch = batch,
+                                           .root = args->root, .id = id, .sink = args->sink);
+        if ((at == CLI_SERVERS_BATCH_LANGUAGES) || !batch->language[at].served)
         {
             continue;
         }
-        CliServersBatchLanguage *const language = &s_batch->language[at];
+        CliServersBatchLanguage *const language = &batch->language[at];
         if (language->spec.checks[0] != '\0')
         {
             // a check of the projects as a whole builds them, and runs the tree's own code
@@ -154,11 +153,11 @@ unsigned int cli_servers_check_files(const CliServersFilesCtx *args)
         EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = language->server);
         waiting += 1u;
     }
-    for (unsigned int at = 0u; at < s_languages; at += 1u)
+    for (unsigned int at = 0u; at < batch->languages; at += 1u)
     {
-        if (s_batch->language[at].served)
+        if (batch->language[at].served)
         {
-            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = s_batch->language[at].server);
+            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = batch->language[at].server);
         }
     }
     const unsigned int queued = EMBED_CALL(cli_servers_count_internal.check_queue, CliServersCountCtx, .paths = paths,
@@ -166,7 +165,6 @@ unsigned int cli_servers_check_files(const CliServersFilesCtx *args)
     g_platform_guard->persistent_buf_release(waiting_on, g_cli_servers_check_owner);
     g_platform_guard->persistent_buf_release(paths, g_cli_servers_check_owner);
     g_platform_guard->persistent_buf_release(text, g_cli_servers_check_owner);
-    g_platform_guard->persistent_buf_release(s_batch, g_cli_servers_check_owner);
-    s_batch = NULL;
+    g_platform_guard->persistent_buf_release(batch, g_cli_servers_check_owner);
     return queued;
 }

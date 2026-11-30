@@ -52,8 +52,8 @@ void cli_git_free(const CliGitResultCtx *args);
 // GIT_INDEX_FILE set to `index` where it is given, and `length` bytes of `input` on its standard input where it is
 // given, else nothing: what it gave into `result`, 1, or 0 with why it did not start given
 int cli_git_result(const CliGitResultCtx *args);
-// git at `root` sent a question that changes nothing, `args`, `count` of them, with no lock taken: what it wrote into
-// `result`, 1, or 0 where it failed or wrote more than is stored
+// git at `root` sent a question that changes nothing, `args`, `count` of them: what it wrote into `result`, 1, or 0
+// where it failed or wrote more than the result stores
 int cli_git_query(const CliGitResultCtx *args);
 // git at `root` run with `args`, with nothing to answer a prompt with, an index of its own where `index` is given and
 // `input` on its standard input where it is given: what it wrote and reported, trimmed, into `out`, 1, or 0 with what

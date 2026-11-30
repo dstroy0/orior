@@ -190,8 +190,20 @@ int cli_fill_docstring(const CliFillTextCtx *args)
         opening += 3u;
     }
     const int closing = (last.index == string.end);
+    // the texts that the call fills, one for each line from the first to the last, a cell of this call
+    const unsigned int lines = last.index - first.index + 1u;
+    char *const slices = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)lines * (sizeof(const char *) + sizeof(unsigned long long)), g_cli_editor_owner);
+    if (slices == NULL)
+    {
+        return 0;
+    }
+    // the texts' starts first, on a pointer's boundary, then their sizes
+    const char **const slice_text = (const char **)(void *)slices;
+    unsigned long long *const slice_size =
+        (unsigned long long *)(void *)(slices + ((unsigned long long)lines * sizeof(const char *)));
     unsigned int count = 0u;
-    for (CliFillLine line = first; count < g_cli_fill_slices;)
+    for (CliFillLine line = first; count < lines;)
     {
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
@@ -217,8 +229,8 @@ int cli_fill_docstring(const CliFillTextCtx *args)
             }
             body_size = EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = body, .size = body_size);
         }
-        g_cli_fill_slice[count] = body;
-        g_cli_fill_slice_size[count] = body_size;
+        slice_text[count] = body;
+        slice_size[count] = body_size;
         count += 1u;
         if ((line.index == last.index) || !EMBED_CALL(cli_fill_text_size_internal.after, CliFillTextSizeCtx,
                                                       .text = args->text, .size = args->size, .line = &line))
@@ -226,9 +238,11 @@ int cli_fill_docstring(const CliFillTextCtx *args)
             break;
         }
     }
-    EMBED_CALL(cli_fill_filled_internal.words, CliFillFilledCtx, .filled = args->filled, .slice = 0u, .count = count,
-               .first = lead, .first_size = comment_prefix_size + opening, .rest = lead,
-               .remainder_size = comment_prefix_size, .width = args->width);
+    EMBED_CALL(cli_fill_filled_internal.words, CliFillFilledCtx, .filled = args->filled, .slice_text = slice_text,
+               .slice_size = slice_size, .slice = 0u, .count = count, .first = lead,
+               .first_size = comment_prefix_size + opening, .rest = lead, .remainder_size = comment_prefix_size,
+               .width = args->width);
+    g_platform_guard->persistent_buf_release(slices, g_cli_editor_owner);
     if (closing)
     {
         const unsigned long long start_of_words =

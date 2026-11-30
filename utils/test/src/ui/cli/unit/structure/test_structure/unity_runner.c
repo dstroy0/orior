@@ -72,9 +72,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("utils/test/src/ui/cli/unit/structure/test_structure/test_structure.c");
-  run_test(test_tokens_are_names_numbers_strings_and_signs, "test_tokens_are_names_numbers_strings_and_signs", 32);
-  run_test(test_the_names_of_many_tokens_and_lines_hold_through_the_merges, "test_the_names_of_many_tokens_and_lines_hold_through_the_merges", 47);
-  run_test(test_each_token_is_positioned_in_utf16_on_its_line, "test_each_token_is_positioned_in_utf16_on_its_line", 92);
+  run_test(test_tokens_are_names_numbers_strings_and_signs, "test_tokens_are_names_numbers_strings_and_signs", 34);
+  run_test(test_the_names_of_many_tokens_and_lines_hold_through_the_merges, "test_the_names_of_many_tokens_and_lines_hold_through_the_merges", 49);
+  run_test(test_each_token_is_positioned_in_utf16_on_its_line, "test_each_token_is_positioned_in_utf16_on_its_line", 91);
 
   return UNITY_END();
 }

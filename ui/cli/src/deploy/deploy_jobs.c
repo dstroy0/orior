@@ -7,10 +7,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 
-// the tree that the call reads deploy.json into for the catalog, apart from a run's, and gives back once it lists the
-// jobs. Also its lock
-static CliDeployTree s_tree;
-
 int cli_deploy_act_get(const CliDeployCfg *args)
 {
     static const char *const acts[3] = {"preview", "send", "roll back"};
@@ -31,6 +27,8 @@ typedef struct
     const char *first;
     const char *second;
     const char *third;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 } DeployJobsCtx;
 // a choice param put on the last job, its first choice its default
 EMBED_INLINE void jobs_choice(const DeployJobsCtx *args)
@@ -54,7 +52,16 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea none = {why, sizeof(why), 0ULL};
     const CliDeployment *deployments = NULL;
-    if (!EMBED_CALL(cli_deploy_root_internal.read, CliDeployRootCtx, .root = root, .tree = &s_tree,
+    // the tree that the call reads deploy.json into, apart from a run's, a cell of this call
+    CliDeployTree *const tree = g_platform_guard->temporary_buf_alloc(sizeof(*tree), g_cli_deploy_owner);
+    if (tree == NULL)
+    {
+        return;
+    }
+    memor.set(&(MemoriaCfg){.dst = &tree->json, .val = 0, .bytes = sizeof(tree->json)});
+    tree->pool.used = 0ULL;
+    tree->pool.refused = 0;
+    if (!EMBED_CALL(cli_deploy_root_internal.read, CliDeployRootCtx, .root = root, .tree = tree,
                     .deployments = &deployments, .count_pointer = &count, .err_msg = &none))
     {
         count = 0u;
@@ -62,8 +69,8 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         const CliDeployment *const deployment = &deployments[index];
-        static char s_id[CLI_PATH_MAX_LEN];
-        VerbaLinea id = {s_id, sizeof(s_id), 0ULL};
+        char id_read[CLI_PATH_MAX_LEN];
+        VerbaLinea id = {id_read, sizeof(id_read), 0ULL};
         // the folder it sends from and each place, and the words around them
         const unsigned long long capacity = ((unsigned long long)deployment->tos + 2ULL) * CLI_PATH_MAX_LEN;
         char *const about_text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_deploy_owner);
@@ -81,7 +88,7 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
         mmgr_line_put(&about, ", a new release at each turned to once every place has it.");
         const int list_entries =
             (mmgr_line_finish(&id) != 0ULL) && mmgr_line_ok(&about) &&
-            (EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = args->catalog, .id = s_id,
+            (EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = args->catalog, .id = id_read,
                         .group = "deploy", .title = deployment->name, .file = "deploy.json", .about = about_text,
                         .opens = "") != CLI_CATALOG_NONE);
         g_platform_guard->persistent_buf_release(about_text, g_cli_deploy_owner);
@@ -108,10 +115,9 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
         EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = args->catalog, .type_u32 = CLI_ARG_VALUE,
                    .a = "gone there", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     }
-    g_platform_guard->persistent_buf_release(s_tree.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), s_tree.json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_tree.json),
+    g_platform_guard->persistent_buf_release(tree->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), tree->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&tree->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    s_tree.pool.used = 0ULL;
-    s_tree.pool.refused = 0;
+    g_platform_guard->persistent_buf_release(tree, g_cli_deploy_owner);
 }

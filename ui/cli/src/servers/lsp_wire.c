@@ -109,7 +109,8 @@ EMBED_INLINE unsigned long long wire_part(const LspWireCtx *args)
     return count;
 }
 
-int cli_lsp_send_parts(const CliLspWriterLockCfg *args)
+// the message of the parts framed and written whole, in a job of the writer's ring
+static int wire_parts_sent(const CliLspWriterLockCfg *args)
 {
     int failed = 0;
     unsigned long long length = 0ULL;
@@ -134,6 +135,28 @@ int cli_lsp_send_parts(const CliLspWriterLockCfg *args)
         return 0;
     }
     return 1;
+}
+
+// One message to write: its parts and its writer, and whether every byte went
+typedef struct
+{
+    const CliLspWriterLockCfg *message;
+    int sent;
+} WireSending;
+
+// the message written, as a job of the writer's ring
+static void wire_sending_job(void *context)
+{
+    // Explicit cast reads the context as the message to write
+    WireSending *const sending = (WireSending *)context;
+    sending->sent = wire_parts_sent(sending->message);
+}
+
+int cli_lsp_send_parts(const CliLspWriterLockCfg *args)
+{
+    WireSending sending = {args, 0};
+    cli_job_ring_run(args->writer->writes, wire_sending_job, &sending);
+    return sending.sent;
 }
 
 // more bytes read from the reader's source where it buffers none: 1 where it buffers some, or 0 at the source's end

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pages_internal.h: what the pages sources share: the paged texts, each with its index, its pieces and the lines
-// written over it, and the lines a reading of them gives, under the pages' lock
+// written over it, and the lines a reading of them gives. Only a job of the pages reads and writes the texts
 #ifndef PAGES_INTERNAL_H
 #define PAGES_INTERNAL_H
 #include "../command_line/pool.h"
@@ -58,11 +58,11 @@ typedef struct
     const CarcerMovableEntry *start;
     const CarcerMovableEntry *line;
     unsigned long long starts_max;
-    unsigned long long starts;
-    unsigned long long lines;
-    int done;
-    int read_state;
-    int cancel;
+    embed_atomic_u64 starts;
+    embed_atomic_u64 lines;
+    embed_atomic_u32 done;
+    embed_atomic_u32 read_state;
+    embed_atomic_u32 cancel;
     char path[CLI_PATH_MAX_LEN];
     CliThread reader;
 } CliPageIndex;
@@ -134,16 +134,17 @@ void cli_page_lines_free(const CliPagesLinesLinesFirstCtx *args);
 // given, a single line a reading cannot contain among the whys (pages_lines.c)
 int cli_page_block_read(const CliPagesLinesCtx *args);
 
-// the first of the paged texts stored and the lock they and their pieces are read and written under; and the lock every
-// index is read and written under, and its wake
+// the first of the paged texts stored, which only a job of the pages reads and writes. Then the wake that each index
+// moves as its reader reads on. Then the run of a job of the pages (pages.c)
 extern CliPaged *g_cli_paged;
 extern CliWake g_cli_index_wake;
+void cli_pages_run(void (*run)(void *context), void *context);
 
 // the paged text stored under `key`, or NULL with why given; how many lines the index has read; how many lines a piece
 // contains, as far as the index has read; the text's lines from `from` to before `to`, as far as it contains them, into
 // `lines`: 1, or 0 with why given; the text's shape written; and the file at `path` opened as the text `key`, its index
-// read behind where `behind` is set and whole before it answers where not: 1, or 0 with why given. The pages' lock is
-// acquired around each (pages.c)
+// read behind where `behind` is set and whole before it answers where not: 1, or 0 with why given. The caller runs in a
+// job of the pages (pages.c)
 CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args);
 unsigned long long cli_page_index(const CliPagesOneCtx *args);
 unsigned long long cli_page_length(const CliPagesCtx *args);

@@ -131,7 +131,7 @@ int cli_devcontainer_find(const CliDevcontainerCfg *args)
             return 1;
         }
     }
-    static CliDescriptionFound s_found;
+    CliDescriptionFound found_read;
     VerbaLinea line = {args->file, CLI_PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "/.devcontainer");
@@ -139,18 +139,18 @@ int cli_devcontainer_find(const CliDevcontainerCfg *args)
     {
         return 0;
     }
-    s_found.folder = args->file;
-    s_found.found = 0;
+    found_read.folder = args->file;
+    found_read.found = 0;
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->file,
-               .each = cli_description_each, .context_bytess = &s_found);
-    if (s_found.found)
+               .each = cli_description_each, .context_bytess = &found_read);
+    if (found_read.found)
     {
         memor.cpy(
             &(MemoriaCfg){.dst = args->file,
-                          .src = s_found.min,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_found.min, .cap = CLI_POOL_BYTES}) + 1u});
+                          .src = found_read.min,
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = found_read.min, .cap = CLI_POOL_BYTES}) + 1u});
     }
-    return s_found.found;
+    return found_read.found;
 }
 
 void cli_devcontainer_name(const CliDevcontainerRootNameCfg *args)

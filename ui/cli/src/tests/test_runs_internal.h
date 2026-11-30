@@ -86,11 +86,11 @@ typedef struct
     char event[CLI_TEST_EVENT];
 } CliTestWorker;
 
-// A run: whether its place is taken, its number, where it reports, its tree and own folder and when it started; under
-// its lock, the threads still going, its counts of passed, failed and skipped, and what it reports at its end; its
-// processes; the tests its cargo processes run by name; the Python tests given, by their place in the order the shares
-// take them, and each share's first place and size; the texts it stores; and the results received, each by its process
-// and name, with its outcome
+// A run: whether a run holds its place, its number, where it reports, its tree and own folder and when it started.
+// Then the threads that still go, an atomic word. Then, in jobs of the tests ring, its counts of passed, failed and
+// skipped, and what it reports at its end. Then its processes, and the tests its cargo processes run by name. Then the
+// Python tests given, by their place in the order the shares take them, and each share's first place and size. Last,
+// the texts it stores, and the results received, each by its process and name, with its outcome
 struct CliTestRun
 {
     unsigned int place;
@@ -100,7 +100,7 @@ struct CliTestRun
     char scratch[CLI_PATH_MAX_LEN];
     unsigned long long started;
     CliWake wake;
-    unsigned int going;
+    embed_atomic_u32 going;
     unsigned long long passed;
     unsigned long long failed;
     unsigned long long skipped;
@@ -123,8 +123,8 @@ struct CliTestRun
     CliThread terminator;
 };
 
-// whether the run going was stopped, under the runs' lock (test_runs.c)
-extern int g_cli_test_stopped;
+// whether a reader stopped the run that goes, an atomic word (test_runs.c)
+extern embed_atomic_u32 g_cli_test_stopped;
 
 // whether the run going was stopped; `length` bytes put in the run's texts, ended by a 0, "" where they do not fit;
 // an outcome counted; what the run reports at its end, where it reports nothing yet; a result received of a process, by

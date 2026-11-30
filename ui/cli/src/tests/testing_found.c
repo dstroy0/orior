@@ -45,7 +45,8 @@ typedef struct
     int test_case;
 } TestsDeclared;
 
-// A search's work state, under the tests' lock. It holds the rules and the Rust tests, and a file's part. The part
+// A search's work state, a cell of the temporary tier of the search. It holds the rules and the Rust tests, and a
+// file's part. The part
 // holds the text and its declarations in a cell that grows as they come, with their count and capacity. `refused` is
 // 1 where the cells refused one. Then the leaves the walk saved, its lines' starts and their count. Last, its tests,
 // each its function and its class, TESTS_NONE where it has none
@@ -65,9 +66,6 @@ typedef struct
     CliCargoTests cargo;
 } CliTestsWorkState;
 
-static CliTestsWorkState s_response_storage;
-static CliTestsWorkState *s_work_state;
-
 typedef struct
 {
     const char *text;
@@ -85,6 +83,7 @@ typedef struct
     CliTestEach each;
     void *context;
     const char *root;
+    CliTestsWorkState *work;
 } TestingFoundCtx;
 // the lines of `size` bytes of `text`: one more than its newlines, the last line's start after a final newline counted
 // as a line's
@@ -105,9 +104,8 @@ EMBED_INLINE unsigned int found_lines(const TestingFoundCtx *args)
 }
 
 // the declarations' cell grown to hold one more: 1, or 0 where the cells refuse it
-EMBED_INLINE int found_declared_alloc(void)
+EMBED_INLINE int found_declared_alloc(CliTestsWorkState *work)
 {
-    CliTestsWorkState *const work = s_work_state;
     const unsigned int capacity = (work->capacity == 0u) ? CLI_TESTS_DECLARED : (work->capacity * 2u);
     TestsDeclared *const grown =
         g_platform_guard->temporary_buf_alloc((unsigned long long)capacity * sizeof(TestsDeclared), g_cli_tests_owner);
@@ -135,7 +133,7 @@ static void found_declared(const CliDeclaredCfg *args)
     {
         return;
     }
-    if ((work->count == work->capacity) && !found_declared_alloc())
+    if ((work->count == work->capacity) && !found_declared_alloc(work))
     {
         work->refused = 1;
         return;
@@ -156,9 +154,9 @@ EMBED_INLINE unsigned int found_indent(const TestingFoundCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     int *blank = args->blank;
-    const unsigned long long start = s_work_state->line_start[args->line];
+    const unsigned long long start = args->work->line_start[args->line];
     const unsigned long long end =
-        (args->line + 1u < s_work_state->lines) ? s_work_state->line_start[args->line + 1u] - 1u : size;
+        (args->line + 1u < args->work->lines) ? args->work->line_start[args->line + 1u] - 1u : size;
     unsigned long long at = start;
     at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at, .size = end,
                     .set = " \t\r\f\v");
@@ -172,30 +170,31 @@ EMBED_INLINE void found_bodies(const TestingFoundCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     unsigned int lines = 0u;
-    for (unsigned long long at = 0ULL; (at < size) && (lines < s_work_state->lines); lines += 1u)
+    for (unsigned long long at = 0ULL; (at < size) && (lines < args->work->lines); lines += 1u)
     {
-        s_work_state->line_start[lines] = (unsigned int)at;
+        args->work->line_start[lines] = (unsigned int)at;
         at = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = size).next;
     }
-    for (unsigned int at = 0u; at < s_work_state->count; at += 1u)
+    for (unsigned int at = 0u; at < args->work->count; at += 1u)
     {
-        const unsigned int start = s_work_state->declared[at].line;
+        const unsigned int start = args->work->declared[at].line;
         int blank = 0;
-        const unsigned int own = (start < lines) ? EMBED_CALL(found_indent, TestingFoundCtx, .text = text, .size = size,
-                                                              .line = start, .blank = &blank)
-                                                 : 0u;
+        const unsigned int own = (start < lines)
+                                     ? EMBED_CALL(found_indent, TestingFoundCtx, .work = args->work, .text = text,
+                                                  .size = size, .line = start, .blank = &blank)
+                                     : 0u;
         unsigned int end = start;
         for (unsigned int line = start + 1u; line < lines; line += 1u)
         {
-            const unsigned int indent =
-                EMBED_CALL(found_indent, TestingFoundCtx, .text = text, .size = size, .line = line, .blank = &blank);
+            const unsigned int indent = EMBED_CALL(found_indent, TestingFoundCtx, .work = args->work, .text = text,
+                                                   .size = size, .line = line, .blank = &blank);
             if (!blank && (indent <= own))
             {
                 break;
             }
             end = line;
         }
-        s_work_state->declared[at].body_end = end;
+        args->work->declared[at].body_end = end;
     }
 }
 
@@ -203,16 +202,16 @@ EMBED_INLINE void found_bodies(const TestingFoundCtx *args)
 EMBED_INLINE void found_bases(const TestingFoundCtx *args)
 {
     const unsigned long long base_size = sizeof(CLI_TESTS_CASE_BASE) - 1u;
-    for (unsigned int at = 0u; at < s_work_state->count; at += 1u)
+    for (unsigned int at = 0u; at < args->work->count; at += 1u)
     {
-        TestsDeclared *const class_of = &s_work_state->declared[at];
+        TestsDeclared *const class_of = &args->work->declared[at];
         if (!class_of->class_of)
         {
             continue;
         }
-        for (unsigned int leaf = 0u; leaf < s_work_state->read.count; leaf += 1u)
+        for (unsigned int leaf = 0u; leaf < args->work->read.count; leaf += 1u)
         {
-            const CliLeaf *const one = &s_work_state->read.leaf[leaf];
+            const CliLeaf *const one = &args->work->read.leaf[leaf];
             const unsigned long long size = one->to - one->from;
             if ((one->line == class_of->line) && (one->from > class_of->at) && ((one->is & CLI_LEAF_NAME) != 0u) &&
                 (size >= base_size) &&
@@ -230,9 +229,9 @@ EMBED_INLINE void found_bases(const TestingFoundCtx *args)
 EMBED_INLINE unsigned int found_class_get(const TestingFoundCtx *args)
 {
     unsigned int found = TESTS_NONE;
-    for (unsigned int at = 0u; at < s_work_state->count; at += 1u)
+    for (unsigned int at = 0u; at < args->work->count; at += 1u)
     {
-        const TestsDeclared *const one = &s_work_state->declared[at];
+        const TestsDeclared *const one = &args->work->declared[at];
         if (one->class_of && (one->line < args->line) && (args->line <= one->body_end))
         {
             found = at;
@@ -244,7 +243,7 @@ EMBED_INLINE unsigned int found_class_get(const TestingFoundCtx *args)
 // whether the declaration at `at` has the name `word`
 EMBED_INLINE int found_named(const TestingFoundCtx *args)
 {
-    const TestsDeclared *const one = &s_work_state->declared[args->at];
+    const TestsDeclared *const one = &args->work->declared[args->at];
     const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES});
     return (one->size == size) &&
            (memor.cmp(&(MemoriaCfg){.src = args->text + one->at, .other = args->file, .bytes = size}) == 0);
@@ -257,17 +256,19 @@ EMBED_INLINE int found_collect(const TestingFoundCtx *args)
 {
     const CliTestRules *rules = args->rules;
     int *test_case = args->test_case;
-    const TestsDeclared *const class_of = &s_work_state->declared[args->class_at];
+    const TestsDeclared *const class_of = &args->work->declared[args->class_at];
     *test_case = class_of->test_case;
     if (*test_case)
     {
         return 1;
     }
-    for (unsigned int at = 0u; at < s_work_state->count; at += 1u)
+    for (unsigned int at = 0u; at < args->work->count; at += 1u)
     {
-        if (!s_work_state->declared[at].class_of &&
-            EMBED_CALL(found_named, TestingFoundCtx, .text = args->text, .at = at, .file = CLI_TESTS_BUILDER) &&
-            (EMBED_CALL(found_class_get, TestingFoundCtx, .line = s_work_state->declared[at].line) == args->class_at))
+        if (!args->work->declared[at].class_of &&
+            EMBED_CALL(found_named, TestingFoundCtx, .work = args->work, .text = args->text, .at = at,
+                       .file = CLI_TESTS_BUILDER) &&
+            (EMBED_CALL(found_class_get, TestingFoundCtx, .work = args->work, .line = args->work->declared[at].line) ==
+             args->class_at))
         {
             return 0;
         }
@@ -279,10 +280,10 @@ EMBED_INLINE int found_collect(const TestingFoundCtx *args)
 // whether a function other than the one at `function` contains it, one on a line after `after` where `bounded`
 EMBED_INLINE int found_nest(const TestingFoundCtx *args)
 {
-    const TestsDeclared *const inner = &s_work_state->declared[args->function];
-    for (unsigned int at = 0u; at < s_work_state->count; at += 1u)
+    const TestsDeclared *const inner = &args->work->declared[args->function];
+    for (unsigned int at = 0u; at < args->work->count; at += 1u)
     {
-        const TestsDeclared *const outer = &s_work_state->declared[at];
+        const TestsDeclared *const outer = &args->work->declared[at];
         if ((at != args->function) && !outer->class_of && (!args->bounded || (outer->line > args->after)) &&
             (outer->line < inner->line) && (inner->body_end <= outer->body_end))
         {
@@ -297,24 +298,25 @@ EMBED_INLINE unsigned int found_tests(const TestingFoundCtx *args)
 {
     const CliTestRules *rules = args->rules;
     unsigned int count = 0u;
-    for (unsigned int at = 0u; at < s_work_state->count; at += 1u)
+    for (unsigned int at = 0u; at < args->work->count; at += 1u)
     {
-        const TestsDeclared *const function = &s_work_state->declared[at];
+        const TestsDeclared *const function = &args->work->declared[at];
         if (function->class_of)
         {
             continue;
         }
-        const unsigned int class_at = EMBED_CALL(found_class_get, TestingFoundCtx, .line = function->line);
+        const unsigned int class_at =
+            EMBED_CALL(found_class_get, TestingFoundCtx, .work = args->work, .line = function->line);
         const char *const name = args->text + function->at;
         const unsigned int size = function->size;
         int is_test = 0;
         if (class_at != TESTS_NONE)
         {
             int test_case = 0;
-            const int collected = EMBED_CALL(found_collect, TestingFoundCtx, .text = args->text, .class_at = class_at,
-                                             .rules = rules, .test_case = &test_case);
-            const int method = !EMBED_CALL(found_nest, TestingFoundCtx, .function = at, .bounded = 1,
-                                           .after = s_work_state->declared[class_at].line);
+            const int collected = EMBED_CALL(found_collect, TestingFoundCtx, .work = args->work, .text = args->text,
+                                             .class_at = class_at, .rules = rules, .test_case = &test_case);
+            const int method = !EMBED_CALL(found_nest, TestingFoundCtx, .work = args->work, .function = at,
+                                           .bounded = 1, .after = args->work->declared[class_at].line);
             const int test_name =
                 test_case ? ((size >= sizeof(CLI_TESTS_CASE_START) - 1u) &&
                              (memor.cmp(&(MemoriaCfg){.src = name,
@@ -326,14 +328,15 @@ EMBED_INLINE unsigned int found_tests(const TestingFoundCtx *args)
         }
         else
         {
-            is_test = !EMBED_CALL(found_nest, TestingFoundCtx, .function = at, .bounded = 0, .after = 0u) &&
+            is_test = !EMBED_CALL(found_nest, TestingFoundCtx, .work = args->work, .function = at, .bounded = 0,
+                                  .after = 0u) &&
                       EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg,
                                  .rules_read = rules, .rule = &rules->functions, .name = name, .size = size);
         }
         if (is_test)
         {
-            s_work_state->test_function[count] = at;
-            s_work_state->test_class[count] = class_at;
+            args->work->test_function[count] = at;
+            args->work->test_class[count] = class_at;
             count += 1u;
         }
     }
@@ -344,7 +347,7 @@ EMBED_INLINE unsigned int found_tests(const TestingFoundCtx *args)
 // where the walk does not read the file or the cells refuse it
 EMBED_INLINE int found_read(const TestingFoundCtx *args)
 {
-    CliTestsWorkState *const work = s_work_state;
+    CliTestsWorkState *const work = args->work;
     work->text = args->text;
     work->declared = NULL;
     work->count = 0u;
@@ -358,7 +361,7 @@ EMBED_INLINE int found_read(const TestingFoundCtx *args)
     {
         return 0;
     }
-    work->lines = EMBED_CALL(found_lines, TestingFoundCtx, .text = args->text, .size = args->size);
+    work->lines = EMBED_CALL(found_lines, TestingFoundCtx, .work = args->work, .text = args->text, .size = args->size);
     const unsigned long long bytes = ((unsigned long long)work->lines + (2ULL * work->count)) * sizeof(unsigned int);
     work->line_start = g_platform_guard->temporary_buf_alloc(bytes, g_cli_tests_owner);
     if (work->line_start == NULL)
@@ -371,9 +374,8 @@ EMBED_INLINE int found_read(const TestingFoundCtx *args)
 }
 
 // the file's cells given back
-EMBED_INLINE void found_release(void)
+EMBED_INLINE void found_release(CliTestsWorkState *work)
 {
-    CliTestsWorkState *const work = s_work_state;
     g_platform_guard->persistent_buf_release(work->read.leaf, g_cli_leaves_owner);
     work->read.leaf = NULL;
     work->read.count = 0u;
@@ -392,17 +394,19 @@ static void found_in(const TestingFoundCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
-    const int read = EMBED_CALL(found_read, TestingFoundCtx, .file = args->file, .text = text, .size = size);
+    const int read =
+        EMBED_CALL(found_read, TestingFoundCtx, .work = args->work, .file = args->file, .text = text, .size = size);
     if (read)
     {
-        EMBED_CALL(found_bodies, TestingFoundCtx, .text = text, .size = size);
-        EMBED_CALL(found_bases, TestingFoundCtx, .text = text);
-        const unsigned int count = EMBED_CALL(found_tests, TestingFoundCtx, .text = text, .rules = args->rules);
+        EMBED_CALL(found_bodies, TestingFoundCtx, .work = args->work, .text = text, .size = size);
+        EMBED_CALL(found_bases, TestingFoundCtx, .work = args->work, .text = text);
+        const unsigned int count =
+            EMBED_CALL(found_tests, TestingFoundCtx, .work = args->work, .text = text, .rules = args->rules);
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            const TestsDeclared *const function = &s_work_state->declared[s_work_state->test_function[at]];
-            const unsigned int class_at = s_work_state->test_class[at];
-            const TestsDeclared *const class_of = (class_at != TESTS_NONE) ? &s_work_state->declared[class_at] : NULL;
+            const TestsDeclared *const function = &args->work->declared[args->work->test_function[at]];
+            const unsigned int class_at = args->work->test_class[at];
+            const TestsDeclared *const class_of = (class_at != TESTS_NONE) ? &args->work->declared[class_at] : NULL;
             char id[CLI_PATH_MAX_LEN * 2u];
             char class_name[CLI_NAME_MAX_LEN];
             char name[CLI_NAME_MAX_LEN];
@@ -428,7 +432,7 @@ static void found_in(const TestingFoundCtx *args)
             EMBED_CALL(args->each, CliTestEachCfg, .context = args->context, .test = &test);
         }
     }
-    found_release();
+    found_release(args->work);
 }
 
 // Whether the path `file` is one the rules search for tests. It is a Python file with the name of a test file,
@@ -495,7 +499,7 @@ static void python_files_found(const CliFilesEachCfg *view)
         char file_read[CLI_PATH_MAX_LEN];
         const char *const file =
             EMBED_CALL(cli_files_view_read.at, CliFilesViewCfg, .view = files, .index = index, .path_out = file_read);
-        if (!EMBED_CALL(found_search, TestingFoundCtx, .file = file, .rules = &s_work_state->rules))
+        if (!EMBED_CALL(found_search, TestingFoundCtx, .work = args->work, .file = file, .rules = &args->work->rules))
         {
             continue;
         }
@@ -516,70 +520,79 @@ static void python_files_found(const CliFilesEachCfg *view)
         if ((read != QRY_MEMBER_UNREAD) &&
             EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = text, .size = read))
         {
-            EMBED_CALL(found_in, TestingFoundCtx, .file = file, .text = text, .size = read,
-                       .rules = &s_work_state->rules, .each = args->each, .context = args->context);
+            EMBED_CALL(found_in, TestingFoundCtx, .work = args->work, .file = file, .text = text, .size = read,
+                       .rules = &args->work->rules, .each = args->each, .context = args->context);
         }
         g_platform_guard->persistent_buf_release(bytes, g_cli_tests_owner);
     }
 }
 
-// the Python tests of the tree at `root`, under the finder's lock
+// the Python tests of the tree at `root`, in the work state of the search
 EMBED_INLINE void found_python(const TestingFoundCtx *args)
 {
     const char *root = args->root;
-    EMBED_CALL(cli_testing_rules.test_rules_get, CliTestingRulesCfg, .root = root, .rules = &s_work_state->rules);
+    EMBED_CALL(cli_testing_rules.test_rules_get, CliTestingRulesCfg, .root = root, .rules = &args->work->rules);
     TestingFoundCtx found = *args;
     (void)EMBED_CALL(cli_files_root_paths.each, CliFilesRootPathsCfg, .root = root, .each = python_files_found,
                      .context = &found);
 }
 
-// the tests' lock taken and the retained work state set under it: 1
-static int found_capacity_reserve(void)
+// the work state of one search taken, a cell of the temporary tier with every part empty. The result is the work
+// state, or NULL where the cells cannot meet it
+static CliTestsWorkState *found_work_taken(void)
 {
-    s_work_state = &s_response_storage;
-    return 1;
+    CliTestsWorkState *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_cli_tests_owner);
+    if (work != NULL)
+    {
+        memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = sizeof(*work)});
+    }
+    return work;
 }
 
 void cli_tests_in(const CliTestingRulesTextCfg *args)
 {
-    if (found_capacity_reserve())
+    CliTestsWorkState *const work = found_work_taken();
+    if (work != NULL)
     {
-        EMBED_CALL(found_in, TestingFoundCtx, .file = args->file, .text = args->text, .size = args->size,
+        EMBED_CALL(found_in, TestingFoundCtx, .work = work, .file = args->file, .text = args->text, .size = args->size,
                    .rules = args->rules_read, .each = args->each, .context = args->context);
-        s_work_state = NULL;
+        g_platform_guard->persistent_buf_release(work, g_cli_tests_owner);
     }
 }
 
 void cli_tests_python_find(const CliTestingRootCfg *args)
 {
-    if (found_capacity_reserve())
+    CliTestsWorkState *const work = found_work_taken();
+    if (work != NULL)
     {
-        EMBED_CALL(found_python, TestingFoundCtx, .root = args->root, .each = args->each, .context = args->context);
-        s_work_state = NULL;
+        EMBED_CALL(found_python, TestingFoundCtx, .work = work, .root = args->root, .each = args->each,
+                   .context = args->context);
+        g_platform_guard->persistent_buf_release(work, g_cli_tests_owner);
     }
 }
 
 void cli_tests_find(const CliTestingRootCfg *args)
 {
     const char *root = args->root;
-    if (!found_capacity_reserve())
+    CliTestsWorkState *const work = found_work_taken();
+    if (work == NULL)
     {
         return;
     }
-    EMBED_CALL(found_python, TestingFoundCtx, .root = root, .each = args->each, .context = args->context);
-    EMBED_CALL(cli_cargo_tests_table.cargo_find, CliCargoTestsCfg, .root = root, .tests = &s_work_state->cargo);
-    for (unsigned int at = 0u; at < s_work_state->cargo.count; at += 1u)
+    EMBED_CALL(found_python, TestingFoundCtx, .work = work, .root = root, .each = args->each, .context = args->context);
+    EMBED_CALL(cli_cargo_tests_table.cargo_find, CliCargoTestsCfg, .root = root, .tests = &work->cargo);
+    for (unsigned int at = 0u; at < work->cargo.count; at += 1u)
     {
-        EMBED_CALL(args->each, CliTestEachCfg, .context = args->context, .test = &s_work_state->cargo.found[at].test);
+        EMBED_CALL(args->each, CliTestEachCfg, .context = args->context, .test = &work->cargo.found[at].test);
     }
-    CliCargoPiece *piece = s_work_state->cargo.pieces;
+    CliCargoPiece *piece = work->cargo.pieces;
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
         g_platform_guard->persistent_buf_release(piece, g_cli_cargo_owner);
         piece = next;
     }
-    g_platform_guard->persistent_buf_release(s_work_state->cargo.found, g_cli_cargo_owner);
-    s_work_state->cargo = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
-    s_work_state = NULL;
+    g_platform_guard->persistent_buf_release(work->cargo.found, g_cli_cargo_owner);
+    work->cargo = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
+    g_platform_guard->persistent_buf_release(work, g_cli_tests_owner);
 }

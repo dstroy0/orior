@@ -4,8 +4,8 @@
 // check starts and given back as the check ends. Its size comes from the tree's files.
 //
 // It also holds the files that wait. Each is one movable cell whose token goes on one of the check's two ticket rings,
-// under a ticket of its own. The ring's proofs hold the checkers' pops in ticket order. Every call holds the queue's
-// lock.
+// under a ticket of its own. The ring's proofs hold the checkers' pops in ticket order. Every call runs in a job of
+// the queue ring.
 #include "../command_line/pool.h"
 #include "../command_line/rings.h"
 #include "servers_internal.h"
@@ -79,8 +79,8 @@ int cli_servers_check_queue_append(const CliServersQueueCtx *args)
     {
         return 0;
     }
-    // with the ring full, the call refuses the file. The threads that fill the queue hold the queue's lock. Thus the
-    // ticket read here matches the one taken below, and a checker only makes room
+    // with the ring full, the call refuses the file. The threads that fill the queue do so in jobs of the queue ring.
+    // Thus the ticket read here matches the one taken below, and a checker only makes room
     const embed_u32 ticket = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &ring->ticket);
     if (!cli_ticket_room(&ring->ring, ticket))
     {

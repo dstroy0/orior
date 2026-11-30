@@ -11,16 +11,14 @@
 // folders a build writes into or a package manager fills, which contain no build scripts of the tree's
 static const char *const s_skipped[8] = {"target", "node_modules", "build", "out", "dist", "vendor", "bin", "obj"};
 
-// The scripts found, and what the call reads of a script, a cell taken with the lock and given back with it. Each
-// script's text is a cell of its own
+// The scripts found, and what the call reads of a script, a cell of the temporary tier that the read takes and gives
+// back. Each script's text is a cell of its own
 typedef struct
 {
     CliWalk walk;
     CliNames names;
     CliNames merged;
 } CliScriptsWorkState;
-
-static CliScriptsWorkState *s_scripts;
 
 unsigned int cli_executables_type_get(const CliExecutablesNameOutFolderCtx *args)
 {
@@ -219,6 +217,7 @@ typedef struct
     const char *file;
     const char *root;
     const char *text;
+    CliScriptsWorkState *scripts;
 } ExecutablesReadCtx;
 // the last part of a path
 EMBED_INLINE const char *cli_base(const ExecutablesReadCtx *args)
@@ -269,9 +268,10 @@ static void cli_projects(const ExecutablesReadCtx *args)
     {
         const char *const script = args->walk->found[top];
         char folder[CLI_PATH_MAX_LEN];
-        if ((!cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_base, ExecutablesReadCtx, .path = script),
-                                           .other = args->file,
-                                           .cap = CLI_POOL_BYTES})) ||
+        if ((!cellul.eq(&(CatenaFinitaCfg){
+                .src = EMBED_CALL(cli_base, ExecutablesReadCtx, .scripts = args->scripts, .path = script),
+                .other = args->file,
+                .cap = CLI_POOL_BYTES})) ||
             !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = script, .out = folder))
         {
             continue;
@@ -280,14 +280,15 @@ static void cli_projects(const ExecutablesReadCtx *args)
         for (unsigned int other = 0u; !above && (other < args->walk->found_count); other += 1u)
         {
             char dir[CLI_PATH_MAX_LEN];
-            above = (cellul.eq(&(CatenaFinitaCfg){
-                        .src = EMBED_CALL(cli_base, ExecutablesReadCtx, .path = args->walk->found[other]),
-                        .other = args->file,
-                        .cap = CLI_POOL_BYTES})) &&
-                    EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx,
-                               .path = args->walk->found[other], .out = dir) &&
-                    EMBED_CALL(cli_under, ExecutablesReadCtx, .path = folder, .folder = dir) &&
-                    (!cellul.eq(&(CatenaFinitaCfg){.src = dir, .other = folder, .cap = CLI_POOL_BYTES}));
+            above =
+                (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_base, ExecutablesReadCtx, .scripts = args->scripts,
+                                                                .path = args->walk->found[other]),
+                                              .other = args->file,
+                                              .cap = CLI_POOL_BYTES})) &&
+                EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->walk->found[other],
+                           .out = dir) &&
+                EMBED_CALL(cli_under, ExecutablesReadCtx, .scripts = args->scripts, .path = folder, .folder = dir) &&
+                (!cellul.eq(&(CatenaFinitaCfg){.src = dir, .other = folder, .cap = CLI_POOL_BYTES}));
         }
         char project[CLI_NAME_MAX_LEN];
         char *const top_text =
@@ -303,14 +304,15 @@ static void cli_projects(const ExecutablesReadCtx *args)
         {
             continue;
         }
-        s_scripts->merged.count = 0u;
+        args->scripts->merged.count = 0u;
         for (unsigned int list = 0u; list < args->walk->found_count; list += 1u)
         {
-            if ((!cellul.eq(
-                    &(CatenaFinitaCfg){.src = EMBED_CALL(cli_base, ExecutablesReadCtx, .path = args->walk->found[list]),
-                                       .other = args->file,
-                                       .cap = CLI_POOL_BYTES})) ||
-                !EMBED_CALL(cli_under, ExecutablesReadCtx, .path = args->walk->found[list], .folder = folder))
+            if ((!cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_base, ExecutablesReadCtx, .scripts = args->scripts,
+                                                                 .path = args->walk->found[list]),
+                                               .other = args->file,
+                                               .cap = CLI_POOL_BYTES})) ||
+                !EMBED_CALL(cli_under, ExecutablesReadCtx, .scripts = args->scripts, .path = args->walk->found[list],
+                            .folder = folder))
             {
                 continue;
             }
@@ -325,27 +327,27 @@ static void cli_projects(const ExecutablesReadCtx *args)
                                                  CliExecutablesTextOutCtx, .text = text, .out = own)
                                           ? own
                                           : project,
-                           .names = &s_scripts->names);
+                           .names = &args->scripts->names);
             }
             else
             {
                 EMBED_CALL(cli_executables_names_internal.meson_targets, CliExecutablesNamesCtx, .text = text,
-                           .names = &s_scripts->names);
+                           .names = &args->scripts->names);
             }
             g_platform_guard->persistent_buf_release(reserved, g_cli_executables_owner);
-            for (unsigned int at = 0u; at < s_scripts->names.count; at += 1u)
+            for (unsigned int at = 0u; at < args->scripts->names.count; at += 1u)
             {
                 EMBED_CALL(cli_executables_name_names_internal.names_append, CliExecutablesNameNamesCtx,
-                           .names = &s_scripts->merged, .name = s_scripts->names.name[at],
-                           .length =
-                               cellul.len(&(CatenaFinitaCfg){.src = s_scripts->names.name[at], .cap = CLI_POOL_BYTES}),
+                           .names = &args->scripts->merged, .name = args->scripts->names.name[at],
+                           .length = cellul.len(
+                               &(CatenaFinitaCfg){.src = args->scripts->names.name[at], .cap = CLI_POOL_BYTES}),
                            .value = NULL);
             }
         }
-        for (unsigned int at = 0u; at < s_scripts->merged.count; at += 1u)
+        for (unsigned int at = 0u; at < args->scripts->merged.count; at += 1u)
         {
-            EMBED_CALL(cli_found_append, ExecutablesReadCtx, .found = args->found, .type = args->type, .script = script,
-                       .name = s_scripts->merged.name[at]);
+            EMBED_CALL(cli_found_append, ExecutablesReadCtx, .scripts = args->scripts, .found = args->found,
+                       .type = args->type, .script = script, .name = args->scripts->merged.name[at]);
         }
     }
 }
@@ -368,26 +370,26 @@ EMBED_INLINE void cli_script_text_read(const ExecutablesReadCtx *args)
     {
     case CLI_TYPE_CARGO: {
         EMBED_CALL(cli_executables_names_internal.cargo_bins, CliExecutablesNamesCtx, .manifest = script, .text = text,
-                   .names = &s_scripts->names);
+                   .names = &args->scripts->names);
         break;
     }
     case CLI_TYPE_GO: {
         EMBED_CALL(cli_executables_text_module_internal.go_mains, CliExecutablesTextModuleCtx, .module_text = script,
-                   .text = text, .mains = &s_scripts->names);
+                   .text = text, .mains = &args->scripts->names);
         break;
     }
     case CLI_TYPE_ZIG: {
         EMBED_CALL(cli_executables_names_internal.zig_exes, CliExecutablesNamesCtx, .text = text,
-                   .names = &s_scripts->names);
+                   .names = &args->scripts->names);
         break;
     }
     case CLI_TYPE_NPM: {
         EMBED_CALL(cli_executables_names_text_module_internal.npm_bins, CliExecutablesNamesTextModuleCtx, .text = text,
-                   .names = &s_scripts->names, .module = &module);
+                   .names = &args->scripts->names, .module = &module);
         break;
     }
     default: {
-        s_scripts->names.count = 0u;
+        args->scripts->names.count = 0u;
         char name[CLI_NAME_MAX_LEN];
         char path[CLI_PATH_MAX_LEN];
         const int one = (args->type == CLI_TYPE_DOTNET)
@@ -398,7 +400,7 @@ EMBED_INLINE void cli_script_text_read(const ExecutablesReadCtx *args)
         if (one)
         {
             EMBED_CALL(cli_executables_name_names_internal.names_append, CliExecutablesNameNamesCtx,
-                       .names = &s_scripts->names, .name = name,
+                       .names = &args->scripts->names, .name = name,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}),
                        .value = (args->type == CLI_TYPE_DOTNET) ? NULL : path);
         }
@@ -409,11 +411,11 @@ EMBED_INLINE void cli_script_text_read(const ExecutablesReadCtx *args)
         cellul.find(&(CatenaFinitaCfg){
             .src = text, .cap = CLI_POOL_BYTES, .other = "standardOptimizeOption", .other_cap = CLI_POOL_BYTES}) !=
         NULL;
-    for (unsigned int at = 0u; at < s_scripts->names.count; at += 1u)
+    for (unsigned int at = 0u; at < args->scripts->names.count; at += 1u)
     {
         const unsigned int before = args->found->count;
-        EMBED_CALL(cli_found_append, ExecutablesReadCtx, .found = args->found, .type = args->type, .script = script,
-                   .name = s_scripts->names.name[at]);
+        EMBED_CALL(cli_found_append, ExecutablesReadCtx, .scripts = args->scripts, .found = args->found,
+                   .type = args->type, .script = script, .name = args->scripts->names.name[at]);
         if (args->found->count == before)
         {
             return;
@@ -424,13 +426,13 @@ EMBED_INLINE void cli_script_text_read(const ExecutablesReadCtx *args)
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = one->detail,
-                .src = s_scripts->names.value[at],
+                .src = args->scripts->names.value[at],
                 .bytes =
-                    cellul.len(&(CatenaFinitaCfg){.src = s_scripts->names.value[at], .cap = CLI_POOL_BYTES}) + 1u});
+                    cellul.len(&(CatenaFinitaCfg){.src = args->scripts->names.value[at], .cap = CLI_POOL_BYTES}) + 1u});
         }
         if (args->type == CLI_TYPE_NPM)
         {
-            const char *const entry = s_scripts->names.value[at];
+            const char *const entry = args->scripts->names.value[at];
             const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = entry, .cap = CLI_POOL_BYTES});
             one->commonjs =
                 ((length >= 4ULL) && (cellul.eq(&(CatenaFinitaCfg){
@@ -464,8 +466,8 @@ EMBED_INLINE void cli_script_read(const ExecutablesReadCtx *args)
         EMBED_CALL(cli_executables_walk_internal.text_alloc, CliExecutablesWalkCtx, .path = args->script);
     if (text != NULL)
     {
-        EMBED_CALL(cli_script_text_read, ExecutablesReadCtx, .root = args->root, .script = args->script, .text = text,
-                   .type = args->type, .found = args->found);
+        EMBED_CALL(cli_script_text_read, ExecutablesReadCtx, .scripts = args->scripts, .root = args->root,
+                   .script = args->script, .text = text, .type = args->type, .found = args->found);
     }
     g_platform_guard->persistent_buf_release(text, g_cli_executables_owner);
 }
@@ -478,34 +480,34 @@ void cli_executables_read(const CliExecutablesFoundCtx *args)
     args->found->item = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)CLI_EXECUTABLES_MAX * sizeof(*args->found->item), g_cli_executables_owner);
     args->found->capacity = (args->found->item != NULL) ? CLI_EXECUTABLES_MAX : 0u;
-    s_scripts = g_platform_guard->temporary_buf_alloc(sizeof(*s_scripts), g_cli_executables_owner);
-    if (s_scripts == NULL)
+    CliScriptsWorkState *const scripts =
+        g_platform_guard->temporary_buf_alloc(sizeof(*scripts), g_cli_executables_owner);
+    if (scripts == NULL)
     {
         return;
     }
-    CliWalk *const walk = &s_scripts->walk;
+    CliWalk *const walk = &scripts->walk;
     EMBED_CALL(cli_executables_walk_internal.walk_alloc, CliExecutablesWalkCtx, .walk = walk);
     EMBED_CALL(cli_executables_walk_top_internal.walk, CliExecutablesWalkTopCtx, .walk = walk, .top = args->root,
                .each = cli_script_each);
     EMBED_CALL(cli_text_paths.paths_sort, CliTextPathsCfg, .paths = walk->found, .count = walk->found_count);
-    EMBED_CALL(cli_projects, ExecutablesReadCtx, .walk = walk, .file = "CMakeLists.txt", .type = CLI_TYPE_CMAKE,
-               .found = args->found);
-    EMBED_CALL(cli_projects, ExecutablesReadCtx, .walk = walk, .file = "meson.build", .type = CLI_TYPE_MESON,
-               .found = args->found);
+    EMBED_CALL(cli_projects, ExecutablesReadCtx, .scripts = scripts, .walk = walk, .file = "CMakeLists.txt",
+               .type = CLI_TYPE_CMAKE, .found = args->found);
+    EMBED_CALL(cli_projects, ExecutablesReadCtx, .scripts = scripts, .walk = walk, .file = "meson.build",
+               .type = CLI_TYPE_MESON, .found = args->found);
     for (unsigned int at = 0u; at < walk->found_count; at += 1u)
     {
         const unsigned int type =
             EMBED_CALL(cli_executables_name_out_folder_internal.type_get, CliExecutablesNameOutFolderCtx,
-                       .name = EMBED_CALL(cli_base, ExecutablesReadCtx, .path = walk->found[at]));
+                       .name = EMBED_CALL(cli_base, ExecutablesReadCtx, .scripts = scripts, .path = walk->found[at]));
         if ((type != CLI_TYPE_CMAKE) && (type != CLI_TYPE_MESON) && (type != CLI_TYPE_NONE))
         {
-            EMBED_CALL(cli_script_read, ExecutablesReadCtx, .root = args->root, .script = walk->found[at], .type = type,
-                       .found = args->found);
+            EMBED_CALL(cli_script_read, ExecutablesReadCtx, .scripts = scripts, .root = args->root,
+                       .script = walk->found[at], .type = type, .found = args->found);
         }
     }
     g_platform_guard->persistent_buf_release(walk->pending, g_cli_executables_owner);
     *walk = (CliWalk){NULL, NULL, 0u, 0u, NULL, 0u, NULL, 0u, 0u, 0};
-    g_platform_guard->persistent_buf_release(s_scripts, g_cli_executables_owner);
-    s_scripts = NULL;
+    g_platform_guard->persistent_buf_release(scripts, g_cli_executables_owner);
     cli_executables_found_internal.order(args);
 }

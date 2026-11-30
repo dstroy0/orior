@@ -195,37 +195,57 @@ void cli_big_rem(const CliMysqlBigCtx *args)
     }
 }
 
-// `base` to the power `exponent` modulo `modulus` into `out`: 1, or 0 where a product does not fit the capacity
-int cli_big_pow_mod(const CliMysqlOutBigCtx *args)
+// What one call of cli_big_pow_mod works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static CliBig s_base;
-    static CliBig s_product;
+    CliBig base;
+    CliBig product;
+} CliBigPowModCell;
+
+// cli_big_pow_mod, working in `cell`
+static int cli_big_pow_mod_with(const CliMysqlOutBigCtx *args, CliBigPowModCell *cell)
+{
     EMBED_CALL(cli_mysql_big_internal.big_rem, CliMysqlBigCtx, .big = args->base, .modulus = args->modulus,
-               .out_big_pointer = &s_base);
+               .out_big_pointer = &cell->base);
     memor.set(&(MemoriaCfg){.dst = args->out_big_pointer, .val = 0, .bytes = sizeof(*args->out_big_pointer)});
     args->out_big_pointer->word_text[0] = 1u;
     args->out_big_pointer->count = 1u;
     for (unsigned int at = EMBED_CALL(big_bits, MysqlRsaCtx, .big_read = args->exponent); at > 0u; at -= 1u)
     {
         if (!EMBED_CALL(cli_mysql_a_internal.big_mul, CliMysqlACtx, .a = args->out_big_pointer,
-                        .b = args->out_big_pointer, .out_big_pointer = &s_product))
+                        .b = args->out_big_pointer, .out_big_pointer = &cell->product))
         {
             return 0;
         }
-        EMBED_CALL(cli_mysql_big_internal.big_rem, CliMysqlBigCtx, .big = &s_product, .modulus = args->modulus,
+        EMBED_CALL(cli_mysql_big_internal.big_rem, CliMysqlBigCtx, .big = &cell->product, .modulus = args->modulus,
                    .out_big_pointer = args->out_big_pointer);
         if (EMBED_CALL(big_bit, MysqlRsaCtx, .big_read = args->exponent, .at = at - 1u))
         {
-            if (!EMBED_CALL(cli_mysql_a_internal.big_mul, CliMysqlACtx, .a = args->out_big_pointer, .b = &s_base,
-                            .out_big_pointer = &s_product))
+            if (!EMBED_CALL(cli_mysql_a_internal.big_mul, CliMysqlACtx, .a = args->out_big_pointer, .b = &cell->base,
+                            .out_big_pointer = &cell->product))
             {
                 return 0;
             }
-            EMBED_CALL(cli_mysql_big_internal.big_rem, CliMysqlBigCtx, .big = &s_product, .modulus = args->modulus,
+            EMBED_CALL(cli_mysql_big_internal.big_rem, CliMysqlBigCtx, .big = &cell->product, .modulus = args->modulus,
                        .out_big_pointer = args->out_big_pointer);
         }
     }
     return 1;
+}
+
+// `base` to the power `exponent` modulo `modulus` into `out`: 1, or 0 where a product does not fit the capacity
+int cli_big_pow_mod(const CliMysqlOutBigCtx *args)
+{
+    CliBigPowModCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_big_pow_mod_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    return done;
 }
 
 // the max bytes of a key's modulus, a PEM's DER, and a block OAEP pads
@@ -271,15 +291,19 @@ EMBED_INLINE int rsa_element(const MysqlRsaCtx *args)
     return 1;
 }
 
-// the key that a PEM contains, as a SubjectPublicKeyInfo or as PKCS #1's RSAPublicKey. Its modulus and exponent, and
-// the modulus's length in bytes into `length`. 1, or 0 where it contains none
-EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
+// What one call of rsa_public_key works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char body[CLI_RSA_DER * 2u];
+    unsigned char der[CLI_RSA_DER];
+} CliRsaPublicKeyCell;
+
+// rsa_public_key, working in `cell`
+EMBED_INLINE int rsa_public_key_with(const MysqlRsaCtx *args, CliRsaPublicKeyCell *cell)
 {
     unsigned long long size = args->size;
     unsigned long long *length = args->length;
-    static char s_body[CLI_RSA_DER * 2u];
-    static unsigned char s_der[CLI_RSA_DER];
-    VerbaLinea body = {s_body, sizeof(s_body), 0ULL};
+    VerbaLinea body = {cell->body, sizeof(cell->body), 0ULL};
     for (unsigned long long at = 0ULL; at < size;)
     {
         const unsigned long long end =
@@ -292,8 +316,8 @@ EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
     }
     unsigned long long der_size = 0ULL;
     if (!mmgr_line_ok(&body) ||
-        !EMBED_CALL(cli_base64_text.unbase64, CliBase64TextCfg, .text = body.out, .length = body.at, .out_bytes = s_der,
-                    .capacity = sizeof(s_der), .size_pointer = &der_size))
+        !EMBED_CALL(cli_base64_text.unbase64, CliBase64TextCfg, .text = body.out, .length = body.at,
+                    .out_bytes = cell->der, .capacity = sizeof(cell->der), .size_pointer = &der_size))
     {
         return 0;
     }
@@ -301,12 +325,12 @@ EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
     unsigned long long outer = 0ULL;
     unsigned long long outer_size = 0ULL;
     unsigned long long at = 0ULL;
-    if (!EMBED_CALL(rsa_element, MysqlRsaCtx, .der = s_der, .size = der_size, .at_u64s = &at, .tag = &tag,
+    if (!EMBED_CALL(rsa_element, MysqlRsaCtx, .der = cell->der, .size = der_size, .at_u64s = &at, .tag = &tag,
                     .start = &outer, .length = &outer_size))
     {
         return 0;
     }
-    const unsigned char *const inner = s_der + outer;
+    const unsigned char *const inner = cell->der + outer;
     unsigned long long inner_at = 0ULL;
     unsigned long long first = 0ULL;
     unsigned long long first_size = 0ULL;
@@ -360,6 +384,22 @@ EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
                       .bytes = pair + exponent_at, .size = exponent_size);
 }
 
+// the key that a PEM contains, as a SubjectPublicKeyInfo or as PKCS #1's RSAPublicKey. Its modulus and exponent, and
+// the modulus's length in bytes into `length`. 1, or 0 where it contains none
+EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
+{
+    CliRsaPublicKeyCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = rsa_public_key_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    return done;
+}
+
 // `length` bytes of the mask MGF1 makes of `size` bytes of `seed` with SHA-1, into `out`
 void cli_mysql_mgf1(const CliMysqlSizeOutCtx *args)
 {
@@ -406,18 +446,24 @@ void cli_mysql_oaep(const CliMysqlSizeLengthCtx *args)
     }
 }
 
-int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
+// What one call of cli_mysql_rsa_seal works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliBig modulus;
+    CliBig exponent;
+    CliBig padded;
+    CliBig sealed;
+} CliMysqlRsaSealCell;
+
+// cli_mysql_rsa_seal, working in `cell`
+static int cli_mysql_rsa_seal_with(const CliMysqlSizeCtx *args, CliMysqlRsaSealCell *cell)
 {
     unsigned long long *out_size = args->out_size;
-    static CliBig s_modulus;
-    static CliBig s_exponent;
-    static CliBig s_padded;
-    static CliBig s_sealed;
     unsigned char padded[CLI_RSA_BYTES];
     unsigned char seed[20];
     unsigned long long length = 0ULL;
-    if (!EMBED_CALL(rsa_public_key, MysqlRsaCtx, .pem = args->pem, .size = args->pem_size, .modulus = &s_modulus,
-                    .exponent = &s_exponent, .length = &length))
+    if (!EMBED_CALL(rsa_public_key, MysqlRsaCtx, .pem = args->pem, .size = args->pem_size, .modulus = &cell->modulus,
+                    .exponent = &cell->exponent, .length = &length))
     {
         mmgr_line_put(args->err_msg, "the server's RSA key could not be read");
         return 0;
@@ -430,13 +476,14 @@ int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
     }
     EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = args->message, .size = args->size,
                .seed = seed, .length = length, .padded = padded);
-    const int sealed = EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_padded, .bytes = padded,
-                                  .size = length) &&
-                       EMBED_CALL(cli_mysql_out_big_internal.big_pow_mod, CliMysqlOutBigCtx, .base = &s_padded,
-                                  .exponent = &s_exponent, .modulus = &s_modulus, .out_big_pointer = &s_sealed);
+    const int sealed =
+        EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &cell->padded, .bytes = padded,
+                   .size = length) &&
+        EMBED_CALL(cli_mysql_out_big_internal.big_pow_mod, CliMysqlOutBigCtx, .base = &cell->padded,
+                   .exponent = &cell->exponent, .modulus = &cell->modulus, .out_big_pointer = &cell->sealed);
     if (sealed)
     {
-        EMBED_CALL(cli_mysql_big_out_internal.big_to_be, CliMysqlBigOutCtx, .big = &s_sealed, .out = args->out,
+        EMBED_CALL(cli_mysql_big_out_internal.big_to_be, CliMysqlBigOutCtx, .big = &cell->sealed, .out = args->out,
                    .length = length);
         *out_size = length;
     }
@@ -445,4 +492,18 @@ int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
         mmgr_line_put(args->err_msg, "the server's RSA key is longer than impero takes");
     }
     return sealed;
+}
+
+int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
+{
+    CliMysqlRsaSealCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_mysql_rsa_seal_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    return done;
 }

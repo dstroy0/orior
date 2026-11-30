@@ -568,8 +568,14 @@ static void overseer_log_appended(const OverseerLogLine *log)
         }
         EMBED_ATOMIC_STORE(&s_log_moving, 0u);
     }
-    (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = log->path, .bytes = log->text,
-                     .size = log->size, .fresh = 0);
+    // the open in `ab` makes a log that is not there, and writes after the end of one that is, in one call. Thus two
+    // threads that append at once both keep their lines
+    PlatformFile *const file = platform_file_open(log->path, "ab");
+    if (file != NULL)
+    {
+        (void)platform_file_write_items(log->text, 1u, log->size, file);
+        (void)platform_file_close(file);
+    }
 }
 
 void cli_overseer_logged(const CliOverseerCfg *args)

@@ -4,8 +4,8 @@
 // and moves the bytes between them and the link. The far host runs each program and moves its bytes between it and the
 // link (remote_programs.h)
 #include "remote_programs.h"
-#include "remote_mode.h"
 #include "remote_internal.h"
+#include "remote_mode.h"
 
 // The kinds of message of the channel: a start, input, the end of input, output, and the end of a program. Then come
 // a signal, a size, a close, more credit for output, and more credit for input
@@ -162,19 +162,19 @@ static int message_sent(CliRemoteLink *link, unsigned int kind, unsigned int key
 static int message_bytes_sent(CliRemoteLink *link, unsigned int kind, unsigned int key, unsigned int stream,
                               const unsigned char *bytes, unsigned long long size)
 {
-    static unsigned char s_room[PROGRAMS_HEAD + 1u + PROGRAMS_PIECE];
+    unsigned char room_read[PROGRAMS_HEAD + 1u + PROGRAMS_PIECE];
     if (size > PROGRAMS_PIECE)
     {
         return 0;
     }
     // a kind of message and a stream, each below 256
-    s_room[0] = (unsigned char)kind;
-    remote_number_put(&s_room[1], key, 4u);
-    s_room[PROGRAMS_HEAD] = (unsigned char)stream;
-    memor.cpy(&(MemoriaCfg){.dst = &s_room[PROGRAMS_HEAD + 1u], .src = bytes, .bytes = size});
+    room_read[0] = (unsigned char)kind;
+    remote_number_put(&room_read[1], key, 4u);
+    room_read[PROGRAMS_HEAD] = (unsigned char)stream;
+    memor.cpy(&(MemoriaCfg){.dst = &room_read[PROGRAMS_HEAD + 1u], .src = bytes, .bytes = size});
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = link, .channel = CLI_REMOTE_PROGRAMS, .bytes = s_room,
+    return EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = link, .channel = CLI_REMOTE_PROGRAMS, .bytes = room_read,
                       .size = PROGRAMS_HEAD + 1ULL + size, .err_msg = &err_msg) == CLI_REMOTE_QUEUED;
 }
 
@@ -190,8 +190,8 @@ static void start_text_put(VerbaLinea *line, const char *text)
 static void near_freed(RemoteNearProgram *program)
 {
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_near.turnstiles);
-    const unsigned long long ends[6] = {program->out_read, program->out_write, program->err_read,
-                                        program->err_write, program->in_read,  program->in_write};
+    const unsigned long long ends[6] = {program->out_read,  program->out_write, program->err_read,
+                                        program->err_write, program->in_read,   program->in_write};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         if (ends[at] != 0ULL)
@@ -225,8 +225,8 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
     for (unsigned int at = 0u; (program == NULL) && (at < CLI_REMOTE_PROGRAMS_MAX); at += 1u)
     {
         embed_u32 free_state = NEAR_FREE;
-        program = EMBED_ATOMIC_CAS_32(&s_near.programs[at].state, &free_state, NEAR_STARTING) ? &s_near.programs[at]
-                                                                                           : NULL;
+        program =
+            EMBED_ATOMIC_CAS_32(&s_near.programs[at].state, &free_state, NEAR_STARTING) ? &s_near.programs[at] : NULL;
     }
     if ((program == NULL) || (near_link() == NULL))
     {
@@ -410,7 +410,8 @@ void cli_remote_programs_taken(const unsigned char *bytes, unsigned long long si
         const unsigned long long room = CLI_REMOTE_HELD_OUTPUT - program->held_size[stream];
         const unsigned long long kept = (count < room) ? count : room;
         memor.cpy(&(MemoriaCfg){.dst = &program->held[(stream * CLI_REMOTE_HELD_OUTPUT) + program->held_size[stream]],
-                                .src = &bytes[PROGRAMS_HEAD + 1u], .bytes = kept});
+                                .src = &bytes[PROGRAMS_HEAD + 1u],
+                                .bytes = kept});
         program->held_size[stream] += kept;
         program->taken_since_credit += near_held_given(program, stream);
     }
@@ -456,7 +457,14 @@ void cli_remote_programs_fresh(void)
     }
 }
 
-int cli_remote_programs_step(void)
+// What one call of cli_remote_programs_step works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned char piece[CLI_REMOTE_INPUT_HELD];
+} CliRemoteProgramsStepCell;
+
+// cli_remote_programs_step, working in `cell`
+static int cli_remote_programs_step_with(CliRemoteProgramsStepCell *cell)
 {
     CliRemoteLink *const link = near_link();
     if (link == NULL)
@@ -464,7 +472,6 @@ int cli_remote_programs_step(void)
         return 0;
     }
     int worked = 0;
-    static unsigned char s_piece[CLI_REMOTE_INPUT_HELD];
     for (unsigned int at = 0u; at < CLI_REMOTE_PROGRAMS_MAX; at += 1u)
     {
         RemoteNearProgram *const program = &s_near.programs[at];
@@ -495,9 +502,10 @@ int cli_remote_programs_step(void)
         {
             const unsigned long long capacity = reach - PROGRAMS_HEAD - 1ULL;
             int ended = 0;
-            const unsigned long long got = platform_program_read_ready(
-                program->in_read, s_piece, (capacity < sizeof(s_piece)) ? capacity : sizeof(s_piece), &ended);
-            if ((got > 0ULL) && message_bytes_sent(link, PROGRAMS_INPUT, key, 0u, s_piece, got))
+            const unsigned long long got =
+                platform_program_read_ready(program->in_read, cell->piece,
+                                            (capacity < sizeof(cell->piece)) ? capacity : sizeof(cell->piece), &ended);
+            if ((got > 0ULL) && message_bytes_sent(link, PROGRAMS_INPUT, key, 0u, cell->piece, got))
             {
                 program->input_credit -= got;
                 worked = 1;
@@ -511,6 +519,20 @@ int cli_remote_programs_step(void)
         near_left(place);
     }
     return worked;
+}
+
+int cli_remote_programs_step(void)
+{
+    CliRemoteProgramsStepCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_remote_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_remote_programs_step_with(cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    return done;
 }
 
 // the running near program of the caller's `program`, or NULL where none is
@@ -553,8 +575,8 @@ int cli_remote_program_polled(const CliRemoteProgramsCfg *args)
 long long cli_remote_program_waited(const CliRemoteProgramsCfg *args)
 {
     long long code = 0LL;
-    while (!EMBED_CALL(cli_remote_program_polled, CliRemoteProgramsCfg, .program_read = args->program_read,
-                       .code = &code))
+    while (
+        !EMBED_CALL(cli_remote_program_polled, CliRemoteProgramsCfg, .program_read = args->program_read, .code = &code))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 2u);
     }
@@ -770,8 +792,8 @@ void cli_remote_far_taken(CliRemoteFarPrograms *far, CliRemoteLink *link, const 
         const unsigned long long count = size - PROGRAMS_HEAD - 1ULL;
         const unsigned long long room = CLI_REMOTE_INPUT_HELD - program->input_size;
         const unsigned long long kept = (count < room) ? count : room;
-        memor.cpy(&(MemoriaCfg){.dst = &program->input[program->input_size], .src = &bytes[PROGRAMS_HEAD + 1u],
-                                .bytes = kept});
+        memor.cpy(&(MemoriaCfg){
+            .dst = &program->input[program->input_size], .src = &bytes[PROGRAMS_HEAD + 1u], .bytes = kept});
         program->input_size += kept;
     }
     else if (kind == PROGRAMS_INPUT_END)
@@ -824,9 +846,15 @@ void cli_remote_far_taken(CliRemoteFarPrograms *far, CliRemoteLink *link, const 
     }
 }
 
-// The output of `stream` of a far program read and sent, as far as its credit and the link's room reach: 1 where it
-// sent any. A stream that reaches its end sends no more
-static int far_output_sent(CliRemoteFarProgram *program, CliRemoteLink *link, unsigned int stream)
+// What one call of far_output_sent works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned char piece[PROGRAMS_PIECE];
+} CliFarOutputSentCell;
+
+// far_output_sent, working in `cell`
+static int far_output_sent_with(CliRemoteFarProgram *program, CliRemoteLink *link, unsigned int stream,
+                                CliFarOutputSentCell *cell)
 {
     int *const done = (stream == 1u) ? &program->out_done : &program->err_done;
     const unsigned long long handle = (stream == 1u) ? program->program.out : program->program.err;
@@ -841,18 +869,33 @@ static int far_output_sent(CliRemoteFarProgram *program, CliRemoteLink *link, un
     {
         return 0;
     }
-    static unsigned char s_piece[PROGRAMS_PIECE];
     const unsigned long long capacity = reach - PROGRAMS_HEAD - 1ULL;
     int ended = 0;
-    const unsigned long long got =
-        platform_program_read_ready(handle, s_piece, (capacity < PROGRAMS_PIECE) ? capacity : PROGRAMS_PIECE, &ended);
+    const unsigned long long got = platform_program_read_ready(
+        handle, cell->piece, (capacity < PROGRAMS_PIECE) ? capacity : PROGRAMS_PIECE, &ended);
     *done = ended && (got == 0ULL);
-    if ((got > 0ULL) && message_bytes_sent(link, PROGRAMS_OUTPUT, program->key, stream, s_piece, got))
+    if ((got > 0ULL) && message_bytes_sent(link, PROGRAMS_OUTPUT, program->key, stream, cell->piece, got))
     {
         program->credit -= got;
         return 1;
     }
     return 0;
+}
+
+// The output of `stream` of a far program read and sent, as far as its credit and the link's room reach: 1 where it
+// sent any. A stream that reaches its end sends no more
+static int far_output_sent(CliRemoteFarProgram *program, CliRemoteLink *link, unsigned int stream)
+{
+    CliFarOutputSentCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_remote_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = far_output_sent_with(program, link, stream, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    return done;
 }
 
 int cli_remote_far_step(CliRemoteFarPrograms *far, CliRemoteLink *link)
@@ -869,8 +912,7 @@ int cli_remote_far_step(CliRemoteFarPrograms *far, CliRemoteLink *link)
         worked = far_output_sent(program, link, 2u) || worked;
         if (program->input_size > 0ULL)
         {
-            const long long put =
-                platform_pipe_offered(program->program.in, program->input, program->input_size);
+            const long long put = platform_pipe_offered(program->program.in, program->input, program->input_size);
             // a count of at most the input kept, or all of it where the program closed its input
             const unsigned long long taken = (put < 0LL) ? program->input_size : (unsigned long long)put;
             memor.move_down(&(MemoriaCfg){
@@ -878,7 +920,8 @@ int cli_remote_far_step(CliRemoteFarPrograms *far, CliRemoteLink *link)
             program->input_size -= taken;
             unsigned char credit[4];
             remote_number_put(credit, taken, 4u);
-            worked = ((taken > 0ULL) && message_sent(link, PROGRAMS_INPUT_CREDIT, program->key, credit, 4ULL)) || worked;
+            worked =
+                ((taken > 0ULL) && message_sent(link, PROGRAMS_INPUT_CREDIT, program->key, credit, 4ULL)) || worked;
         }
         if (program->input_closed && (program->input_size == 0ULL) && !program->input_shut)
         {

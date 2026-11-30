@@ -115,7 +115,7 @@ EMBED_INLINE void complete_line(const SymbolsCompleteCtx *args)
     }
 }
 
-int cli_symbols_complete(const CliSymbolsPathTextSizeCfg *args)
+static int cli_symbols_complete_run(const CliSymbolsPathTextSizeCfg *args)
 {
     // the line under edit: its first byte, then the byte after its last
     unsigned long long start = 0ULL;
@@ -170,4 +170,26 @@ int cli_symbols_complete(const CliSymbolsPathTextSizeCfg *args)
     }
     platform_text_ended(&complete.transferred);
     return done;
+}
+
+// One call of cli_symbols_complete as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathTextSizeCfg *args;
+    int result;
+} CliTreeJobSymbolsComplete;
+
+// the job of cli_symbols_complete, run by the thread that holds the claim of the tree
+static void cli_symbols_complete_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobSymbolsComplete *const call = (CliTreeJobSymbolsComplete *)context;
+    call->result = cli_symbols_complete_run(call->args);
+}
+
+int cli_symbols_complete(const CliSymbolsPathTextSizeCfg *args)
+{
+    CliTreeJobSymbolsComplete call = {args, 0};
+    cli_tree_run(cli_symbols_complete_job, &call);
+    return call.result;
 }

@@ -3,6 +3,7 @@
 // print_text.c: a file's text printed as a listing, a run a line in the text's color, as a PDF. The PDF goes to a file,
 // or to a printer at an ipp:// address
 #include "../command_line/cli_internal.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "ipp.h"
 #include "print.h"
@@ -48,8 +49,8 @@ EMBED_INLINE void print_text_json(const PrintTextCtx *args)
     mmgr_line_put(out, "]},\"layout\":{\"paper\":");
     EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
                .text = (print->paper != NULL) ? print->paper : "a4",
-               .length = cellul.len(&(CatenaFinitaCfg){.src = (print->paper != NULL) ? print->paper : "a4",
-                                                        .cap = CLI_NAME_MAX_LEN}));
+               .length = cellul.len(
+                   &(CatenaFinitaCfg){.src = (print->paper != NULL) ? print->paper : "a4", .cap = CLI_NAME_MAX_LEN}));
     mmgr_line_put(out, print->landscape ? ",\"landscape\":true" : ",\"landscape\":false");
     mmgr_line_put(out, print->gray ? ",\"gray\":true" : ",\"gray\":false");
     if ((print->pages != NULL) && (print->pages[0] != '\0'))
@@ -61,6 +62,51 @@ EMBED_INLINE void print_text_json(const PrintTextCtx *args)
     mmgr_line_put(out, ",\"copies\":");
     mmgr_line_decimal(out, (print->copies != 0u) ? print->copies : 1u, 1u);
     mmgr_line_put(out, "}}");
+}
+
+// The jobs that lay a listing out on the one layout that page.c stores. They run one at a time, on a claim and job
+// ring of their own
+static CliJobRing s_print_jobs = CLI_JOB_RING_INIT(s_print_jobs);
+
+// One listing laid out: its tree and the root of it, the PDF and its pages, and the layout read. Then why it failed,
+// and whether the job made the PDF
+typedef struct
+{
+    const CliJson *json;
+    unsigned int root;
+    VerbaLinea *pdf_line;
+    unsigned long long *pages;
+    CliPrintLayout *layout;
+    VerbaLinea *err_msg;
+    int printed;
+} CliPrintLaying;
+
+// the listing and its layout read from the tree, and the PDF made from them, as a job of the print ring
+static void print_laid_job(void *context)
+{
+    // Explicit cast reads the context as the listing laid out
+    CliPrintLaying *const laying = (CliPrintLaying *)context;
+    cli_print_alloc();
+    CliPrintListing *listing = NULL;
+    if ((laying->root != CLI_JSON_NONE) &&
+        EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = laying->json,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = laying->json,
+                                      .object = laying->root, .name = "listing"),
+                   .listing_pointer = &listing, .err_msg = laying->err_msg))
+    {
+        EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = laying->json,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = laying->json,
+                                      .object = laying->root, .name = "layout"),
+                   .layout_out = laying->layout);
+        cli_print_pdf(&(CliPrintLayoutListingOutCfg){
+            .layout = laying->layout, .listing = listing, .out = laying->pdf_line, .pages = laying->pages});
+        laying->printed = mmgr_line_ok(laying->pdf_line) && (laying->pdf_line->at != 0ULL);
+        if (!laying->printed)
+        {
+            mmgr_line_put(laying->err_msg, "the PDF is larger than its cell");
+        }
+    }
+    cli_print_release();
 }
 
 int cli_print_document(const CliPrintTextOutCfg *args)
@@ -83,45 +129,30 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     CliJson json;
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int root =
-        (json_length != 0ULL)
-            ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
-                         .text = json_text, .size = json_length, .nodes_more = 0u, .text_more = 0ULL,
-                         .err_msg = args->err_msg, .owner = g_cli_print_owner)
-            : CLI_JSON_NONE;
+    const unsigned int root = (json_length != 0ULL)
+                                  ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                                               .json = &json, .text = json_text, .size = json_length, .nodes_more = 0u,
+                                               .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_cli_print_owner)
+                                  : CLI_JSON_NONE;
     VerbaLinea pdf_line = {pdf, pdf_bytes, 0ULL};
     unsigned long long pages = 0ULL;
     int printed = 0;
-    cli_print_alloc();
-    CliPrintListing *listing = NULL;
     CliPrintLayout layout;
-    if ((root != CLI_JSON_NONE) &&
-        EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = &json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
-                                      .object = root, .name = "listing"),
-                   .listing_pointer = &listing, .err_msg = args->err_msg))
-    {
-        EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = &json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
-                                      .object = root, .name = "layout"),
-                   .layout_out = &layout);
-        cli_print_pdf(&(CliPrintLayoutListingOutCfg){
-            .layout = &layout, .listing = listing, .out = &pdf_line, .pages = &pages});
-        printed = mmgr_line_ok(&pdf_line) && (pdf_line.at != 0ULL);
-        if (!printed)
-        {
-            mmgr_line_put(args->err_msg, "the PDF is larger than its cell");
-        }
-    }
-    cli_print_release();
+    CliPrintLaying laying = {&json, root, &pdf_line, &pages, &layout, args->err_msg, 0};
+    cli_job_ring_run(&s_print_jobs, print_laid_job, &laying);
+    printed = laying.printed;
     g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     if (printed && (args->uri != NULL) && (args->uri[0] != '\0'))
     {
         int id = 0;
-        const CliIppJob job = {args->title, "application/pdf", (args->copies != 0u) ? args->copies : 1u,
-                               args->landscape, args->gray, cli_print_media(&(CliPrintLayoutCfg){.layout = &layout})};
-        printed = cli_ipp_print(&(CliIppSizeErrMsgCfg){.uri = args->uri, .document = (const unsigned char *)pdf,
-                                                       .size = pdf_line.at, .job = &job, .id_pointer = &id,
+        const CliIppJob job = {
+            args->title,     "application/pdf", (args->copies != 0u) ? args->copies : 1u,
+            args->landscape, args->gray,        cli_print_media(&(CliPrintLayoutCfg){.layout = &layout})};
+        printed = cli_ipp_print(&(CliIppSizeErrMsgCfg){.uri = args->uri,
+                                                       .document = (const unsigned char *)pdf,
+                                                       .size = pdf_line.at,
+                                                       .job = &job,
+                                                       .id_pointer = &id,
                                                        .err_msg = args->err_msg});
     }
     else if (printed)

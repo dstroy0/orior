@@ -91,10 +91,11 @@ typedef void (*CliTestEach)(const CliTestEachCfg *args);
 // the tests of one Python file, `size` bytes of its text, at `file` in the tree, each passed to `each` in the order of
 // their lines (testing_found.c)
 void cli_tests_in(const CliTestingRulesTextCfg *args);
-// the Python tests of the tree at `root`, file by file in the order of their paths, each passed to `each` under the
-// finder's lock
+// the Python tests of the tree at `root`, file by file in the order of their paths. Each goes to `each` as the search
+// of the call finds it
 void cli_tests_python_find(const CliTestingRootCfg *args);
-// its Python tests, then its Rust tests as cargo_tests.h finds them, each passed to `each` under the finder's lock
+// its Python tests, then its Rust tests as cargo_tests.h finds them, each passed to `each` as the search of the call
+// finds it
 void cli_tests_find(const CliTestingRootCfg *args);
 
 struct CliTestingRulesTextCfg

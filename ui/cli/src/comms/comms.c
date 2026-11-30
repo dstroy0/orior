@@ -5,15 +5,27 @@
 // passes it to every listener that has a grant of the channel's name. The tables, each part's grants and each stored
 // message live in movable cells, read by value and written back
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "comms_internal.h"
 
 #include "../command_line/rings.h"
 
 #include "../text/text.h"
 
+// The parts, the listeners and the traffic. Only a job of the comms reads and writes them, but `stamp`, an atomic
+// word that a reader reads at any time
 CliCommsWorkState g_cli_comms = {0};
 
-// the tables taken in their one movable cell, all empty, as the code first needs one of them, under the lock
+// The jobs of the comms, on a claim and job ring of their own
+static CliJobRing s_comms_jobs = CLI_JOB_RING_INIT(s_comms_jobs);
+
+void cli_comms_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_comms_jobs, run, context);
+}
+
+// the tables taken in their one movable cell, all empty, as the code first needs one of them. The caller runs in a
+// job of the comms
 static void comms_tables_init(void)
 {
     if (g_cli_comms.tables != NULL)
@@ -53,7 +65,7 @@ static void comms_tables_init(void)
     g_cli_comms.channels_capacity = CLI_COMMS_CHANNELS;
 }
 
-void cli_comms_end(void)
+static void cli_comms_end_run(void)
 {
     if (g_cli_comms.tables == NULL)
     {
@@ -90,6 +102,27 @@ void cli_comms_end(void)
     g_cli_comms = (CliCommsWorkState){0};
 }
 
+// One call of cli_comms_end as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    int ran;
+} CliCommsJobCommsEnd;
+
+// the job of cli_comms_end, run by the thread that holds the claim of the comms
+static void cli_comms_end_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsEnd *const call = (CliCommsJobCommsEnd *)context;
+    call->ran = 1;
+    cli_comms_end_run();
+}
+
+void cli_comms_end(void)
+{
+    CliCommsJobCommsEnd call = {0};
+    cli_comms_run(cli_comms_end_job, &call);
+}
+
 typedef struct
 {
     const char *key;
@@ -106,7 +139,7 @@ typedef struct
     unsigned int part_at;
     int refused;
 } CommsCtx;
-// the place of the part of `key`, CLI_COMMS_PARTS where it is no part's, under the lock
+// the place of the part of `key`, CLI_COMMS_PARTS where it is no part's. The caller runs in a job of the comms
 EMBED_INLINE unsigned int comms_part_get(const CommsCtx *args)
 {
     for (unsigned int at = 0u; at < g_cli_comms.parts_capacity; at += 1u)
@@ -147,7 +180,7 @@ EMBED_INLINE int comms_granted(const CommsCtx *args)
     return granted;
 }
 
-int cli_comms_register(const CliCommsNameCfg *args)
+static int cli_comms_register_run(const CliCommsNameCfg *args)
 {
     int has_process = args->has_process;
     unsigned int process = args->process;
@@ -230,7 +263,29 @@ int cli_comms_register(const CliCommsNameCfg *args)
     return 1;
 }
 
-int cli_comms_register_persistent(const CliCommsNameCfg *args)
+// One call of cli_comms_register as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsNameCfg *args;
+    int result;
+} CliCommsJobCommsRegister;
+
+// the job of cli_comms_register, run by the thread that holds the claim of the comms
+static void cli_comms_register_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsRegister *const call = (CliCommsJobCommsRegister *)context;
+    call->result = cli_comms_register_run(call->args);
+}
+
+int cli_comms_register(const CliCommsNameCfg *args)
+{
+    CliCommsJobCommsRegister call = {args, 0};
+    cli_comms_run(cli_comms_register_job, &call);
+    return call.result;
+}
+
+static int cli_comms_register_persistent_run(const CliCommsNameCfg *args)
 {
     if (!EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = args->name, .has_process = 0, .process = 0u,
                     .listen = args->listen, .listens = args->listens, .send_grant = args->send_grant,
@@ -257,6 +312,28 @@ int cli_comms_register_persistent(const CliCommsNameCfg *args)
     return 1;
 }
 
+// One call of cli_comms_register_persistent as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsNameCfg *args;
+    int result;
+} CliCommsJobCommsRegisterPersistent;
+
+// the job of cli_comms_register_persistent, run by the thread that holds the claim of the comms
+static void cli_comms_register_persistent_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsRegisterPersistent *const call = (CliCommsJobCommsRegisterPersistent *)context;
+    call->result = cli_comms_register_persistent_run(call->args);
+}
+
+int cli_comms_register_persistent(const CliCommsNameCfg *args)
+{
+    CliCommsJobCommsRegisterPersistent call = {args, 0};
+    cli_comms_run(cli_comms_register_persistent_job, &call);
+    return call.result;
+}
+
 // the first of `required`, `count` of them, that no grant of `part` from `from`, `granted_count` of them, contains
 // within it. NULL where a grant holds each
 EMBED_INLINE const char *comms_beyond(const CommsCtx *args)
@@ -272,7 +349,7 @@ EMBED_INLINE const char *comms_beyond(const CommsCtx *args)
     return NULL;
 }
 
-int cli_comms_register_under(const CliCommsNameCfg *args)
+static int cli_comms_register_under_run(const CliCommsNameCfg *args)
 {
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->parent);
     if (at == CLI_COMMS_PARTS)
@@ -303,7 +380,29 @@ int cli_comms_register_under(const CliCommsNameCfg *args)
     return cli_comms_name.comms_register(args);
 }
 
-int cli_comms_is_persistent(const CliCommsProcessCfg *args)
+// One call of cli_comms_register_under as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsNameCfg *args;
+    int result;
+} CliCommsJobCommsRegisterUnder;
+
+// the job of cli_comms_register_under, run by the thread that holds the claim of the comms
+static void cli_comms_register_under_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsRegisterUnder *const call = (CliCommsJobCommsRegisterUnder *)context;
+    call->result = cli_comms_register_under_run(call->args);
+}
+
+int cli_comms_register_under(const CliCommsNameCfg *args)
+{
+    CliCommsJobCommsRegisterUnder call = {args, 0};
+    cli_comms_run(cli_comms_register_under_job, &call);
+    return call.result;
+}
+
+static int cli_comms_is_persistent_run(const CliCommsProcessCfg *args)
 {
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
     CliCommsPart part_2 = {0};
@@ -317,7 +416,29 @@ int cli_comms_is_persistent(const CliCommsProcessCfg *args)
     return persistent;
 }
 
-void cli_comms_bind(const CliCommsProcessCfg *args)
+// One call of cli_comms_is_persistent as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsProcessCfg *args;
+    int result;
+} CliCommsJobCommsIsPersistent;
+
+// the job of cli_comms_is_persistent, run by the thread that holds the claim of the comms
+static void cli_comms_is_persistent_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsIsPersistent *const call = (CliCommsJobCommsIsPersistent *)context;
+    call->result = cli_comms_is_persistent_run(call->args);
+}
+
+int cli_comms_is_persistent(const CliCommsProcessCfg *args)
+{
+    CliCommsJobCommsIsPersistent call = {args, 0};
+    cli_comms_run(cli_comms_is_persistent_job, &call);
+    return call.result;
+}
+
+static void cli_comms_bind_run(const CliCommsProcessCfg *args)
 {
     unsigned int process = args->process;
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
@@ -340,7 +461,27 @@ void cli_comms_bind(const CliCommsProcessCfg *args)
     }
 }
 
-void cli_comms_leave(const CliCommsProcessCfg *args)
+// One call of cli_comms_bind as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsProcessCfg *args;
+} CliCommsJobCommsBind;
+
+// the job of cli_comms_bind, run by the thread that holds the claim of the comms
+static void cli_comms_bind_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsBind *const call = (CliCommsJobCommsBind *)context;
+    cli_comms_bind_run(call->args);
+}
+
+void cli_comms_bind(const CliCommsProcessCfg *args)
+{
+    CliCommsJobCommsBind call = {args};
+    cli_comms_run(cli_comms_bind_job, &call);
+}
+
+static void cli_comms_leave_run(const CliCommsProcessCfg *args)
 {
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
     if (at < CLI_COMMS_PARTS)
@@ -383,7 +524,27 @@ void cli_comms_leave(const CliCommsProcessCfg *args)
     }
 }
 
-int cli_comms_process_get(const CliCommsKeyProcessCfg *args)
+// One call of cli_comms_leave as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsProcessCfg *args;
+} CliCommsJobCommsLeave;
+
+// the job of cli_comms_leave, run by the thread that holds the claim of the comms
+static void cli_comms_leave_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsLeave *const call = (CliCommsJobCommsLeave *)context;
+    cli_comms_leave_run(call->args);
+}
+
+void cli_comms_leave(const CliCommsProcessCfg *args)
+{
+    CliCommsJobCommsLeave call = {args};
+    cli_comms_run(cli_comms_leave_job, &call);
+}
+
+static int cli_comms_process_get_run(const CliCommsKeyProcessCfg *args)
 {
     unsigned int *process = args->process_pointer;
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
@@ -401,7 +562,29 @@ int cli_comms_process_get(const CliCommsKeyProcessCfg *args)
     return has;
 }
 
-int cli_comms_name_get(const CliCommsKeyCfg *args)
+// One call of cli_comms_process_get as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsKeyProcessCfg *args;
+    int result;
+} CliCommsJobCommsProcessGet;
+
+// the job of cli_comms_process_get, run by the thread that holds the claim of the comms
+static void cli_comms_process_get_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsProcessGet *const call = (CliCommsJobCommsProcessGet *)context;
+    call->result = cli_comms_process_get_run(call->args);
+}
+
+int cli_comms_process_get(const CliCommsKeyProcessCfg *args)
+{
+    CliCommsJobCommsProcessGet call = {args, 0};
+    cli_comms_run(cli_comms_process_get_job, &call);
+    return call.result;
+}
+
+static int cli_comms_name_get_run(const CliCommsKeyCfg *args)
 {
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
     if (at < CLI_COMMS_PARTS)
@@ -419,7 +602,29 @@ int cli_comms_name_get(const CliCommsKeyCfg *args)
     return at < CLI_COMMS_PARTS;
 }
 
-int cli_comms_listen(const CliCommsChannelCfg *args)
+// One call of cli_comms_name_get as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsKeyCfg *args;
+    int result;
+} CliCommsJobCommsNameGet;
+
+// the job of cli_comms_name_get, run by the thread that holds the claim of the comms
+static void cli_comms_name_get_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsNameGet *const call = (CliCommsJobCommsNameGet *)context;
+    call->result = cli_comms_name_get_run(call->args);
+}
+
+int cli_comms_name_get(const CliCommsKeyCfg *args)
+{
+    CliCommsJobCommsNameGet call = {args, 0};
+    cli_comms_run(cli_comms_name_get_job, &call);
+    return call.result;
+}
+
+static int cli_comms_listen_run(const CliCommsChannelCfg *args)
 {
     unsigned int *listener = args->listener;
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
@@ -476,7 +681,29 @@ int cli_comms_listen(const CliCommsChannelCfg *args)
     return 0;
 }
 
-void cli_comms_unlisten(const CliCommsListenerCfg *args)
+// One call of cli_comms_listen as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsChannelCfg *args;
+    int result;
+} CliCommsJobCommsListen;
+
+// the job of cli_comms_listen, run by the thread that holds the claim of the comms
+static void cli_comms_listen_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsListen *const call = (CliCommsJobCommsListen *)context;
+    call->result = cli_comms_listen_run(call->args);
+}
+
+int cli_comms_listen(const CliCommsChannelCfg *args)
+{
+    CliCommsJobCommsListen call = {args, 0};
+    cli_comms_run(cli_comms_listen_job, &call);
+    return call.result;
+}
+
+static void cli_comms_unlisten_run(const CliCommsListenerCfg *args)
 {
     if (args->listener_value < g_cli_comms.listeners_capacity)
     {
@@ -496,8 +723,28 @@ void cli_comms_unlisten(const CliCommsListenerCfg *args)
     }
 }
 
+// One call of cli_comms_unlisten as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsListenerCfg *args;
+} CliCommsJobCommsUnlisten;
+
+// the job of cli_comms_unlisten, run by the thread that holds the claim of the comms
+static void cli_comms_unlisten_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsUnlisten *const call = (CliCommsJobCommsUnlisten *)context;
+    cli_comms_unlisten_run(call->args);
+}
+
+void cli_comms_unlisten(const CliCommsListenerCfg *args)
+{
+    CliCommsJobCommsUnlisten call = {args};
+    cli_comms_run(cli_comms_unlisten_job, &call);
+}
+
 // the place of the traffic of `channel`, made where it has none, CLI_COMMS_CHANNELS where the channels stored are
-// full; under the lock
+// full. The caller runs in a job of the comms
 EMBED_INLINE unsigned int comms_traffic_get(const CommsCtx *args)
 {
     for (unsigned int at = 0u; at < g_cli_comms.channels; at += 1u)
@@ -614,18 +861,31 @@ EMBED_INLINE void comms_store(const CommsCtx *args)
     anularis.seg_publish(&(AnularisCfg){.ring = &ring->ring});
 }
 
-int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
+// One send as the comms run it: the call, and the listeners to call after the job with their contexts and how many.
+// Then how many took the message, the name of the part that sends, and whether the send went
+typedef struct
 {
-    unsigned long long *delivered = args->delivered;
-    // the code calls the listeners once it lets the lock go, each its function and context, in this speaker's own work
-    // state. A called listener can send in turn
+    const CliCommsChannelErrMsgCfg *args;
     CliCommsRecvFn recv_fns[CLI_COMMS_LISTENERS];
     void *calls_context[CLI_COMMS_LISTENERS];
+    unsigned int calls;
+    unsigned long long count;
+    char name[CLI_NAME_MAX_LEN];
+    int sent;
+} CliCommsSending;
+
+// The send of `context` counted and stored, and its listeners gathered, run as a job of the comms. The job calls each
+// queued listener, which must neither wait nor send, and puts each other listener in the list for its caller
+static void comms_send_job(void *context)
+{
+    // Explicit cast reads the context as the send
+    CliCommsSending *const sending = (CliCommsSending *)context;
+    const CliCommsChannelErrMsgCfg *const args = sending->args;
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
     if (at == CLI_COMMS_PARTS)
     {
         mmgr_line_put(args->err_msg, "that key is no part's");
-        return 0;
+        return;
     }
     CliCommsPart part = {0};
     (void)g_platform_guard->movable_buf_read(
@@ -633,8 +893,7 @@ int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
                             .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
                             .dst = &part,
                             .bytes = sizeof(part)});
-    char name[CLI_NAME_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = name,
+    memor.cpy(&(MemoriaCfg){.dst = sending->name,
                             .src = part.name,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = part.name, .cap = CLI_POOL_BYTES}) + 1u});
     const int granted = EMBED_CALL(comms_granted, CommsCtx, .part = &part, .from = part.listens,
@@ -649,11 +908,11 @@ int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
                                 .src = &part,
                                 .bytes = sizeof(CliCommsPart)});
         EMBED_CALL(comms_traffic_counted, CommsCtx, .traffic_at = traffic_at, .refused = 1);
-        mmgr_line_put(args->err_msg, name);
+        mmgr_line_put(args->err_msg, sending->name);
         mmgr_line_put(args->err_msg, " may not send on ");
         mmgr_line_put(args->err_msg, args->channel);
         (void)EMBED_ATOMIC_ADD_32(&g_cli_comms.stamp, 1u);
-        return 0;
+        return;
     }
     part.sent_count += 1ULL;
     (void)g_platform_guard->movable_buf_write(
@@ -664,12 +923,10 @@ int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
     if (traffic_at != CLI_COMMS_CHANNELS)
     {
         EMBED_CALL(comms_traffic_counted, CommsCtx, .traffic_at = traffic_at, .size = args->size);
-        EMBED_CALL(comms_store, CommsCtx, .traffic_at = traffic_at, .from_name = name, .body = args->body,
+        EMBED_CALL(comms_store, CommsCtx, .traffic_at = traffic_at, .from_name = sending->name, .body = args->body,
                    .size = args->size);
     }
     (void)EMBED_ATOMIC_ADD_32(&g_cli_comms.stamp, 1u);
-    unsigned long long count = 0ULL;
-    unsigned int calls = 0u;
     for (unsigned int one = 0u; one < g_cli_comms.listeners_capacity; one += 1u)
     {
         CliCommsListener listener = {0};
@@ -685,16 +942,17 @@ int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
         }
         if (!listener.queued)
         {
-            recv_fns[calls] = listener.recv;
-            calls_context[calls] = listener.context;
-            calls += 1u;
-            count += 1ULL;
+            sending->recv_fns[sending->calls] = listener.recv;
+            sending->calls_context[sending->calls] = listener.context;
+            sending->calls += 1u;
+            sending->count += 1ULL;
         }
         else
         {
-            const int got = EMBED_CALL(listener.recv, CliCommsRecvCfg, .context = listener.context,
-                                       .channel = args->channel, .from = name, .body = args->body, .size = args->size);
-            count += (got > 0) ? 1ULL : 0ULL;
+            const int got =
+                EMBED_CALL(listener.recv, CliCommsRecvCfg, .context = listener.context, .channel = args->channel,
+                           .from = sending->name, .body = args->body, .size = args->size);
+            sending->count += (got > 0) ? 1ULL : 0ULL;
             // the code lets go of a listener whose reader no longer exists
             if (got == 0)
             {
@@ -707,16 +965,30 @@ int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
             }
         }
     }
-    for (unsigned int one = 0u; one < calls; one += 1u)
+    sending->sent = 1;
+}
+
+int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
+{
+    unsigned long long *delivered = args->delivered;
+    // the code calls the listeners once the job of the send ends, each its function and context, in this send's own
+    // record. A called listener can send in turn
+    CliCommsSending sending = {.args = args, .calls = 0u, .count = 0ULL, .sent = 0};
+    cli_comms_run(comms_send_job, &sending);
+    if (!sending.sent)
     {
-        (void)EMBED_CALL(recv_fns[one], CliCommsRecvCfg, .context = calls_context[one], .channel = args->channel,
-                         .from = name, .body = args->body, .size = args->size);
+        return 0;
     }
-    *delivered = count;
+    for (unsigned int one = 0u; one < sending.calls; one += 1u)
+    {
+        (void)EMBED_CALL(sending.recv_fns[one], CliCommsRecvCfg, .context = sending.calls_context[one],
+                         .channel = args->channel, .from = sending.name, .body = args->body, .size = args->size);
+    }
+    *delivered = sending.count;
     return 1;
 }
 
-void cli_comms_transfer(const CliCommsChannelBytesCfg *args)
+static void cli_comms_transfer_run(const CliCommsChannelBytesCfg *args)
 {
     const unsigned int traffic_at = EMBED_CALL(comms_traffic_get, CommsCtx, .channel = args->channel);
     if (traffic_at != CLI_COMMS_CHANNELS)
@@ -735,4 +1007,24 @@ void cli_comms_transfer(const CliCommsChannelBytesCfg *args)
                                 .bytes = sizeof(CliCommsTraffic)});
         (void)EMBED_ATOMIC_ADD_32(&g_cli_comms.stamp, 1u);
     }
+}
+
+// One call of cli_comms_transfer as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsChannelBytesCfg *args;
+} CliCommsJobCommsTransfer;
+
+// the job of cli_comms_transfer, run by the thread that holds the claim of the comms
+static void cli_comms_transfer_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsTransfer *const call = (CliCommsJobCommsTransfer *)context;
+    cli_comms_transfer_run(call->args);
+}
+
+void cli_comms_transfer(const CliCommsChannelBytesCfg *args)
+{
+    CliCommsJobCommsTransfer call = {args};
+    cli_comms_run(cli_comms_transfer_job, &call);
 }

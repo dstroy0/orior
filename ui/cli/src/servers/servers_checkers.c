@@ -11,8 +11,11 @@
 //
 // Last, the call runs over the tree each checker that reads a tree whole.
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
+#include "../machine/settings.h"
 #include "../plugins/plugins.h"
+#include "../text/text.h"
 #include "../toolchains/checkers.h"
 #include "servers_internal.h"
 
@@ -33,9 +36,15 @@ typedef struct
     unsigned long long size;
 } CliServersCheckerJob;
 
+// the runs of each checker on each file, counted by the key of the two, read and written in jobs of the runs ring
 static CliKeyed s_runs = {"checker runs", {NULL}, 0u, CLI_SERVERS_RUNS_MAX};
+static CliJobRing s_runs_jobs = CLI_JOB_RING_INIT(s_runs_jobs);
 
-// the named checkers and the known languages, as the call makes a job, under its lock
+// `run` with `context` run as one job of the runs ring
+static void checkers_runs_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_runs_jobs, run, context);
+}
 
 typedef struct
 {
@@ -56,7 +65,7 @@ EMBED_INLINE void checkers_run_key(const ServersCheckersCtx *args)
     (void)mmgr_line_finish(&line);
 }
 
-unsigned long long cli_servers_run_count(const CliServersKeyCtx *args)
+static unsigned long long cli_servers_run_count_run(const CliServersKeyCtx *args)
 {
     char joined[CLI_PATH_MAX_LEN + CLI_NAME_MAX_LEN + 2u];
     EMBED_CALL(checkers_run_key, ServersCheckersCtx, .key = args->key, .id = args->id, .joined = joined,
@@ -84,7 +93,29 @@ unsigned long long cli_servers_run_count(const CliServersKeyCtx *args)
     return run;
 }
 
-int cli_servers_run_last(const CliServersKeyCtx *args)
+// One call of cli_servers_run_count as a job of the checker_runs: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCtx *args;
+    unsigned long long result;
+} CliCheckerRunsJobServersRunCount;
+
+// the job of cli_servers_run_count, run by the thread that holds the claim of the checker_runs
+static void cli_servers_run_count_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCheckerRunsJobServersRunCount *const call = (CliCheckerRunsJobServersRunCount *)context;
+    call->result = cli_servers_run_count_run(call->args);
+}
+
+unsigned long long cli_servers_run_count(const CliServersKeyCtx *args)
+{
+    CliCheckerRunsJobServersRunCount call = {args, 0};
+    checkers_runs_run(cli_servers_run_count_job, &call);
+    return call.result;
+}
+
+static int cli_servers_run_last_run(const CliServersKeyCtx *args)
 {
     char joined[CLI_PATH_MAX_LEN + CLI_NAME_MAX_LEN + 2u];
     EMBED_CALL(checkers_run_key, ServersCheckersCtx, .key = args->key, .id = args->id, .joined = joined,
@@ -107,6 +138,28 @@ int cli_servers_run_last(const CliServersKeyCtx *args)
         }
     }
     return last == args->run_u64;
+}
+
+// One call of cli_servers_run_last as a job of the checker_runs: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersKeyCtx *args;
+    int result;
+} CliCheckerRunsJobServersRunLast;
+
+// the job of cli_servers_run_last, run by the thread that holds the claim of the checker_runs
+static void cli_servers_run_last_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCheckerRunsJobServersRunLast *const call = (CliCheckerRunsJobServersRunLast *)context;
+    call->result = cli_servers_run_last_run(call->args);
+}
+
+int cli_servers_run_last(const CliServersKeyCtx *args)
+{
+    CliCheckerRunsJobServersRunLast call = {args, 0};
+    checkers_runs_run(cli_servers_run_last_job, &call);
+    return call.result;
 }
 
 // one file checked by one checker, its findings written on a line grown to them and stored where
@@ -168,14 +221,164 @@ EMBED_INLINE void checkers_path_copy(const ServersCheckersCtx *args)
     (void)mmgr_line_finish(&line);
 }
 
+// the reader's setting that names the checkers: a list of names, or one text of names that commas or white space
+// part. Each is a checker's toolchain id or its name in any case. Then the bytes that part two names
+#define CLI_SERVERS_CHECKERS_KEY "checkers"
+#define CLI_SERVERS_CHECKERS_PARTS ", \t\n\v\f\r"
+
+// What a read of the checkers' setting reads, a cell of the temporary tier of the read. That is the reader's chain, an
+// empty chain for a tree, and their layers. Then the checkers named, each by its toolchain's id, and how many
+typedef struct
+{
+    CliChain reader;
+    CliChain none;
+    CliLayers layers;
+    char id[CLI_SERVERS_CHECKERS][CLI_NAME_MAX_LEN];
+    unsigned int count;
+} CliServersCheckersRead;
+
+// the checker that `length` bytes of `name` name put once among those read, where one is
+static void checkers_named_put(CliServersCheckersRead *read, const char *name, unsigned long long length)
+{
+    char named[CLI_NAME_MAX_LEN];
+    char id[CLI_NAME_MAX_LEN];
+    if ((length == 0ULL) || (length >= sizeof(named)) || (read->count == CLI_SERVERS_CHECKERS))
+    {
+        return;
+    }
+    // a name below CLI_NAME_MAX_LEN bytes, as checked above
+    memor.cpy(&(MemoriaCfg){.dst = named, .src = name, .bytes = (embed_word)length});
+    named[length] = '\0';
+    if (!EMBED_CALL(cli_checkers_name.by_name, CliCheckersNameCfg, .name = named, .id_out = id))
+    {
+        return;
+    }
+    for (unsigned int at = 0u; at < read->count; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = read->id[at], .other = id, .cap = CLI_NAME_MAX_LEN}))
+        {
+            return;
+        }
+    }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = read->id[read->count], .src = id, .cap = CLI_NAME_MAX_LEN});
+    read->count += 1u;
+}
+
+// each name of `size` bytes of `names`, which commas or white space part, put among those read
+static void checkers_names_put(CliServersCheckersRead *read, const char *names, unsigned long long size)
+{
+    unsigned long long at = 0ULL;
+    while (at < size)
+    {
+        const unsigned long long start =
+            EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = names, .at = at, .size = size,
+                       .set = CLI_SERVERS_CHECKERS_PARTS);
+        const unsigned long long stop =
+            EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = names, .at = start,
+                       .size = size, .set = CLI_SERVERS_CHECKERS_PARTS);
+        checkers_named_put(read, names + start, stop - start);
+        at = (stop > at) ? stop : size;
+    }
+}
+
+// the names of the reader's own settings.json put among those read: each string of a list, or a string's names
+static void checkers_own_put(CliServersCheckersRead *read)
+{
+    const CliJson *const json = &read->reader.json;
+    const unsigned int value =
+        (read->reader.files != 0u)
+            ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                         .object = read->reader.values[read->reader.files - 1u], .name = CLI_SERVERS_CHECKERS_KEY)
+            : CLI_JSON_NONE;
+    const int list = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+                                .node = value, .type = CFG_JSON_ARRAY);
+    unsigned int item = list ? json->node[value].first : value;
+    while (item != CLI_JSON_NONE)
+    {
+        unsigned long long length = 0ULL;
+        const char *const named = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+                                             .json_read = json, .node = item, .length_pointer = &length);
+        if (named != NULL)
+        {
+            checkers_names_put(read, named, length);
+        }
+        item = list ? json->node[item].next : CLI_JSON_NONE;
+    }
+}
+
+// the checkers named stored in the servers' table, as a job of the table
+static void checkers_named_job(void *context)
+{
+    // Explicit cast reads the context as the read
+    const CliServersCheckersRead *const read = (const CliServersCheckersRead *)context;
+    memor.cpy(&(MemoriaCfg){.dst = g_cli_servers.checker, .src = read->id, .bytes = sizeof(read->id)});
+    g_cli_servers.checkers = read->count;
+}
+
+void cli_servers_checkers_named(void)
+{
+    CliServersCheckersRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_cli_servers_owner);
+    if (read == NULL)
+    {
+        return;
+    }
+    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = sizeof(*read)});
+    EMBED_CALL(cli_settings_path_table.reader, CliSettingsPathCfg, .chain = &read->reader);
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &read->none.json,
+               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(cli_settings_root.layers, CliSettingsRootCfg, .reader = &read->reader, .tree = &read->none, .root = "",
+               .layers = &read->layers);
+    // the setting over the reader's own, else their own settings.json's, else under it
+    const char *const over = EMBED_CALL(cli_settings_key.layer, CliSettingsKeyCfg, .layers_read = &read->layers,
+                                        .key = CLI_SERVERS_CHECKERS_KEY, .over = 1);
+    if (over != NULL)
+    {
+        checkers_names_put(read, over, cellul.len(&(CatenaFinitaCfg){.src = over, .cap = CLI_POOL_BYTES}));
+    }
+    else
+    {
+        checkers_own_put(read);
+    }
+    const char *const under = ((over == NULL) && (read->count == 0u))
+                                  ? EMBED_CALL(cli_settings_key.layer, CliSettingsKeyCfg, .layers_read = &read->layers,
+                                               .key = CLI_SERVERS_CHECKERS_KEY, .over = 0)
+                                  : NULL;
+    if (under != NULL)
+    {
+        checkers_names_put(read, under, cellul.len(&(CatenaFinitaCfg){.src = under, .cap = CLI_POOL_BYTES}));
+    }
+    cli_servers_table_run(checkers_named_job, read);
+    platform_text_ended(&read->layers.grown);
+    g_platform_guard->persistent_buf_release(read->reader.json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), read->reader.json.node));
+    g_platform_guard->persistent_buf_release(read, g_cli_servers_owner);
+}
+
+// The checkers named, copied out of the servers' table: each id, and how many
+typedef struct
+{
+    char id[CLI_SERVERS_CHECKERS][CLI_NAME_MAX_LEN];
+    unsigned int count;
+} CliServersCheckersCopy;
+
+// the checkers named copied out, as a job of the servers' table
+static void checkers_copied_job(void *context)
+{
+    // Explicit cast reads the context as the copy
+    CliServersCheckersCopy *const copy = (CliServersCheckersCopy *)context;
+    memor.cpy(&(MemoriaCfg){.dst = copy->id, .src = g_cli_servers.checker, .bytes = sizeof(copy->id)});
+    copy->count = g_cli_servers.checkers;
+}
+
 void cli_servers_run_checkers(const CliServersPathSizeRootSinkCtx *args)
 {
     const char *path = args->path;
     unsigned long long size = args->size;
     const CliServersSink *sink = args->sink;
-    static char s_id[CLI_SERVERS_CHECKERS][CLI_NAME_MAX_LEN];
-    const unsigned int ids = g_cli_servers.checkers;
-    memor.cpy(&(MemoriaCfg){.dst = s_id, .src = g_cli_servers.checker, .bytes = sizeof(s_id)});
+    CliServersCheckersCopy named;
+    cli_servers_table_run(checkers_copied_job, &named);
+    const char (*const id_read)[CLI_NAME_MAX_LEN] = named.id;
+    const unsigned int ids = named.count;
     char language[CLI_NAME_MAX_LEN];
     const int known = (ids != 0u) && EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
                                                 .path = path, .id_out = language);
@@ -187,11 +390,11 @@ void cli_servers_run_checkers(const CliServersPathSizeRootSinkCtx *args)
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = path, .key_out = key);
     for (unsigned int at = 0u; at < ids; at += 1u)
     {
-        if (!EMBED_CALL(cli_checkers.checks, CliCheckersCfg, .id = s_id[at], .language = language))
+        if (!EMBED_CALL(cli_checkers.checks, CliCheckersCfg, .id = id_read[at], .language = language))
         {
             continue;
         }
-        const int input = EMBED_CALL(cli_checkers.reads_input, CliCheckersCfg, .id = s_id[at]);
+        const int input = EMBED_CALL(cli_checkers.reads_input, CliCheckersCfg, .id = id_read[at]);
         if (!args->disk && !input)
         {
             continue;
@@ -208,11 +411,11 @@ void cli_servers_run_checkers(const CliServersPathSizeRootSinkCtx *args)
         }
         CliServersCheckerJob *const one = (CliServersCheckerJob *)(void *)job;
         memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(*one)});
-        memor.cpy(&(MemoriaCfg){.dst = one->id, .src = s_id[at], .bytes = sizeof(one->id)});
+        memor.cpy(&(MemoriaCfg){.dst = one->id, .src = id_read[at], .bytes = sizeof(one->id)});
         EMBED_CALL(checkers_path_copy, ServersCheckersCtx, .path = args->root, .into = one->root);
         EMBED_CALL(checkers_path_copy, ServersCheckersCtx, .path = path, .into = one->path);
         memor.cpy(&(MemoriaCfg){.dst = one->key, .src = key, .bytes = sizeof(key)});
-        one->run = EMBED_CALL(cli_servers_key_internal.run_count, CliServersKeyCtx, .key = key, .id = s_id[at]);
+        one->run = EMBED_CALL(cli_servers_key_internal.run_count, CliServersKeyCtx, .key = key, .id = id_read[at]);
         one->sink = *sink;
         one->has_text = has_text;
         one->size = text_size;
@@ -230,18 +433,19 @@ void cli_servers_run_checkers(const CliServersPathSizeRootSinkCtx *args)
 void cli_servers_check_tree_with_checkers(const CliServersFilesCtx *args)
 {
     const CliServersSink *sink = args->sink;
-    static char s_id[CLI_SERVERS_CHECKERS][CLI_NAME_MAX_LEN];
-    const unsigned int ids = g_cli_servers.checkers;
-    memor.cpy(&(MemoriaCfg){.dst = s_id, .src = g_cli_servers.checker, .bytes = sizeof(s_id)});
+    CliServersCheckersCopy named;
+    cli_servers_table_run(checkers_copied_job, &named);
+    const char (*const id_read)[CLI_NAME_MAX_LEN] = named.id;
+    const unsigned int ids = named.count;
     for (unsigned int at = 0u; at < ids; at += 1u)
     {
-        if (!EMBED_CALL(cli_checkers.reads_tree, CliCheckersCfg, .id = s_id[at]))
+        if (!EMBED_CALL(cli_checkers.reads_tree, CliCheckersCfg, .id = id_read[at]))
         {
             continue;
         }
         CliServersCheckerJob one;
         memor.set(&(MemoriaCfg){.dst = &one, .val = 0, .bytes = sizeof(one)});
-        memor.cpy(&(MemoriaCfg){.dst = one.id, .src = s_id[at], .bytes = sizeof(one.id)});
+        memor.cpy(&(MemoriaCfg){.dst = one.id, .src = id_read[at], .bytes = sizeof(one.id)});
         EMBED_CALL(checkers_path_copy, ServersCheckersCtx, .path = args->root, .into = one.root);
         one.sink = *sink;
         (void)EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = checkers_tree_job, .job = &one,

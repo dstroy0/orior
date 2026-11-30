@@ -38,11 +38,11 @@ int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
             return 1;
         }
     }
-    for (unsigned int at = 0u; at < g_cli_gradle.declares; at += 1u)
+    for (unsigned int at = 0u; at < args->script->declares; at += 1u)
     {
-        if ((g_cli_gradle.declared_size[at] == args->size) &&
+        if ((args->script->declared_size[at] == args->size) &&
             (memor.cmp(&(MemoriaCfg){
-                 .src = g_cli_gradle.declared[at], .other = args->word_text, .bytes = (embed_word)args->size}) == 0))
+                 .src = args->script->declared[at], .other = args->word_text, .bytes = (embed_word)args->size}) == 0))
         {
             return 1;
         }
@@ -186,10 +186,16 @@ static int gradle_catalog_order(const void *one, const void *other)
                : EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = left[1], .other_pointer = right[1]);
 }
 
-void cli_gradle_catalogs(const CliGradleFolderCtx *args)
+// What one call of cli_gradle_catalogs works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliGradleCatalogs sorted;
+} CliGradleCatalogsCell;
+
+// cli_gradle_catalogs, working in `cell`
+static void cli_gradle_catalogs_with(const CliGradleFolderCtx *args, CliGradleCatalogsCell *cell)
 {
     static const char *s_pairs[CLI_GRADLE_CATALOGS][2];
-    static CliGradleCatalogs s_sorted;
     args->catalogs->count = 0u;
     char gradle[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->folder, .relative = "gradle", .joined = gradle);
@@ -205,12 +211,25 @@ void cli_gradle_catalogs(const CliGradleFolderCtx *args)
                .order = gradle_catalog_order);
     for (unsigned int at = 0u; at < args->catalogs->count; at += 1u)
     {
-        EMBED_CALL(gradle_copy, GradleBuildCtx, .from = s_pairs[at][0], .out = s_sorted.name[at]);
-        EMBED_CALL(gradle_copy, GradleBuildCtx, .from = s_pairs[at][1], .out = s_sorted.path[at]);
+        EMBED_CALL(gradle_copy, GradleBuildCtx, .from = s_pairs[at][0], .out = cell->sorted.name[at]);
+        EMBED_CALL(gradle_copy, GradleBuildCtx, .from = s_pairs[at][1], .out = cell->sorted.path[at]);
     }
     for (unsigned int at = 0u; at < args->catalogs->count; at += 1u)
     {
-        EMBED_CALL(gradle_copy, GradleBuildCtx, .from = s_sorted.name[at], .out = args->catalogs->name[at]);
-        EMBED_CALL(gradle_copy, GradleBuildCtx, .from = s_sorted.path[at], .out = args->catalogs->path[at]);
+        EMBED_CALL(gradle_copy, GradleBuildCtx, .from = cell->sorted.name[at], .out = args->catalogs->name[at]);
+        EMBED_CALL(gradle_copy, GradleBuildCtx, .from = cell->sorted.path[at], .out = args->catalogs->path[at]);
     }
+}
+
+void cli_gradle_catalogs(const CliGradleFolderCtx *args)
+{
+    CliGradleCatalogsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_gradle_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_gradle_catalogs_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_gradle_owner);
 }

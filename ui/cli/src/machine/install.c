@@ -22,12 +22,17 @@ const char *const g_cli_install_names[CLI_INSTALL_PROGRAMS] = {"imp", "tab"};
 
 static char s_license[INSTALL_LICENSE_BYTES];
 static char s_record[INSTALL_RECORD_BYTES];
-static char s_said[INSTALL_LINE_BYTES];
 
-// a line of the account passed to the caller, made of up to three texts
-EMBED_INLINE void install_said(const InstallCtx *args)
+// What one call of install_said works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    VerbaLinea line = {s_said, sizeof(s_said), 0ULL};
+    char said[INSTALL_LINE_BYTES];
+} CliInstallSaidCell;
+
+// install_said, working in `cell`
+EMBED_INLINE void install_said_with(const InstallCtx *args, CliInstallSaidCell *cell)
+{
+    VerbaLinea line = {cell->said, sizeof(cell->said), 0ULL};
     mmgr_line_put(&line, args->text);
     if (args->other != NULL)
     {
@@ -38,7 +43,21 @@ EMBED_INLINE void install_said(const InstallCtx *args)
         mmgr_line_put(&line, args->path);
     }
     (void)mmgr_line_finish(&line);
-    args->cfg->say(args->cfg->context, s_said);
+    args->cfg->say(args->cfg->context, cell->said);
+}
+
+// a line of the account passed to the caller, made of up to three texts
+EMBED_INLINE void install_said(const InstallCtx *args)
+{
+    CliInstallSaidCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_machine_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    install_said_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
 }
 
 // `folder`/`name` into `line`

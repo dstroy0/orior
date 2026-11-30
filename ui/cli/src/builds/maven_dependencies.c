@@ -100,15 +100,15 @@ EMBED_INLINE int dependencies_get(const MavenDependenciesCtx *args)
     unsigned int of = args->of;
     const char *name = args->name;
     VerbaLinea *out = args->out;
-    static char s_raw[1u << 14u];
-    VerbaLinea raw = {s_raw, sizeof(s_raw), 0ULL};
+    char raw_text[1u << 14u];
+    VerbaLinea raw = {raw_text, sizeof(raw_text), 0ULL};
     if (!EMBED_CALL(cli_maven_xml_out_internal.xml_text_get, CliMavenXmlOutCtx, .xml = args->check->xml, .of = of,
                     .name = name, .out = &raw) ||
         !mmgr_line_ok(&raw))
     {
         return 0;
     }
-    EMBED_CALL(cli_maven_size_out_internal.resolve, CliMavenSizeOutCtx, .value = s_raw, .size = raw.at,
+    EMBED_CALL(cli_maven_size_out_internal.resolve, CliMavenSizeOutCtx, .value = raw_text, .size = raw.at,
                .model_read = args->check->model, .out = out);
     return 1;
 }
@@ -161,21 +161,21 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     const CliXml *const xml = args->check->xml;
     const unsigned int scope = EMBED_CALL(cli_maven_xml_out_internal.xml_child, CliMavenXmlOutCtx, .xml = xml,
                                           .of = args->dependency, .name = "scope");
-    static char s_value[1u << 12u];
-    VerbaLinea value = {s_value, sizeof(s_value), 0ULL};
+    char value_text[1u << 12u];
+    VerbaLinea value = {value_text, sizeof(value_text), 0ULL};
     unsigned long long found = 0ULL;
     if ((scope == CLI_XML_NONE) ||
         !EMBED_CALL(cli_maven_xml_out_internal.xml_text, CliMavenXmlOutCtx, .xml = xml, .of = scope, .out = &value) ||
         !mmgr_line_ok(&value) ||
-        EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = s_value, .length_value = value.at, .required = "${",
-                   .size = 2u, .at_pointer = &found))
+        EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = value_text, .length_value = value.at,
+                   .required = "${", .size = 2u, .at_pointer = &found))
     {
         return;
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_scopes[at], .cap = CLI_POOL_BYTES}) == value.at) &&
-            (memor.cmp(&(MemoriaCfg){.src = g_cli_maven_scopes[at], .other = s_value, .bytes = value.at}) == 0))
+            (memor.cmp(&(MemoriaCfg){.src = g_cli_maven_scopes[at], .other = value_text, .bytes = value.at}) == 0))
         {
             return;
         }
@@ -183,7 +183,7 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     const CliXmlElement *const element = &xml->element[scope];
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     mmgr_line_ch(&msg, '`');
-    mmgr_line_put_n(&msg, s_value, value.at);
+    mmgr_line_put_n(&msg, value_text, value.at);
     mmgr_line_put(&msg, "` is no scope: a scope is ");
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
@@ -196,7 +196,7 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
                    .lines = args->check->lines, .from = element->inner_from, .to = element->inner_to,
                    .severity = CLI_BUILD_ERROR, .code = "pom-scope");
     CliBuildAdjacent adjacent;
-    EMBED_CALL(cli_builds_size.build_adjacent_begin, CliBuildsSizeCfg, .adjacent = &adjacent, .name = s_value,
+    EMBED_CALL(cli_builds_size.build_adjacent_begin, CliBuildsSizeCfg, .adjacent = &adjacent, .name = value_text,
                .size = value.at);
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
@@ -237,10 +237,10 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
     const CliMavenCheck *check = args->check;
     const CliXml *const xml = check->xml;
     const CliXmlElement *const element = &xml->element[args->dependency];
-    static char s_key[1u << 14u];
-    static char s_coordinates[1u << 14u];
-    static char s_version[1u << 14u];
-    VerbaLinea key = {s_key, sizeof(s_key), 0ULL};
+    char key_text[1u << 14u];
+    char coordinates_text[1u << 14u];
+    char version_text[1u << 14u];
+    VerbaLinea key = {key_text, sizeof(key_text), 0ULL};
     if (!EMBED_CALL(dependencies_get, MavenDependenciesCtx, .check = check, .of = args->dependency, .name = "groupId",
                     .out = &key))
     {
@@ -262,8 +262,8 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
                          .code = "pom-dependency");
         return;
     }
-    VerbaLinea whole = {s_coordinates, sizeof(s_coordinates), 0ULL};
-    mmgr_line_put_n(&whole, s_key, key.at);
+    VerbaLinea whole = {coordinates_text, sizeof(coordinates_text), 0ULL};
+    mmgr_line_put_n(&whole, key_text, key.at);
     mmgr_line_ch(&whole, ':');
     if (!EMBED_CALL(dependencies_get, MavenDependenciesCtx, .check = check, .of = args->dependency, .name = "type",
                     .out = &whole))
@@ -273,29 +273,29 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
     mmgr_line_ch(&whole, ':');
     (void)EMBED_CALL(dependencies_get, MavenDependenciesCtx, .check = check, .of = args->dependency,
                      .name = "classifier", .out = &whole);
-    if (EMBED_CALL(dependencies_visit, MavenDependenciesCtx, .seen = args->seen, .whole = s_coordinates,
+    if (EMBED_CALL(dependencies_visit, MavenDependenciesCtx, .seen = args->seen, .whole = coordinates_text,
                    .size = whole.at))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
         mmgr_line_ch(&msg, '`');
-        mmgr_line_put_n(&msg, s_key, key.at);
+        mmgr_line_put_n(&msg, key_text, key.at);
         mmgr_line_put(&msg, "` is listed above it in these dependencies");
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = element->from, .to = element->to, .severity = CLI_BUILD_WARNING,
                          .code = "pom-duplicate");
     }
     EMBED_CALL(dependencies_scope, MavenDependenciesCtx, .check = check, .dependency = args->dependency);
-    VerbaLinea version = {s_version, sizeof(s_version), 0ULL};
+    VerbaLinea version = {version_text, sizeof(version_text), 0ULL};
     if (!EMBED_CALL(dependencies_get, MavenDependenciesCtx, .check = check, .of = args->dependency, .name = "version",
                     .out = &version))
     {
         const CliMavenModel *const model = check->model;
         if (!args->managing && model->whole && !model->imports &&
-            !EMBED_CALL(dependencies_managed, MavenDependenciesCtx, .model = model, .key = s_key, .size = key.at))
+            !EMBED_CALL(dependencies_managed, MavenDependenciesCtx, .model = model, .key = key_text, .size = key.at))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
             mmgr_line_ch(&msg, '`');
-            mmgr_line_put_n(&msg, s_key, key.at);
+            mmgr_line_put_n(&msg, key_text, key.at);
             mmgr_line_put(&msg, "` has no version, and no `<dependencyManagement>` gives it one");
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = element->from, .to = element->to,
@@ -303,7 +303,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
         }
         return;
     }
-    if (!EMBED_CALL(cli_builds_size_version.build_snapshot, CliBuildsSizeVersionCfg, .version = s_version,
+    if (!EMBED_CALL(cli_builds_size_version.build_snapshot, CliBuildsSizeVersionCfg, .version = version_text,
                     .size = version.at))
     {
         return;
@@ -311,19 +311,19 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
     const unsigned int child = EMBED_CALL(cli_maven_xml_out_internal.xml_child, CliMavenXmlOutCtx, .xml = xml,
                                           .of = args->dependency, .name = "version");
     const CliXmlElement *const at = &xml->element[(child != CLI_XML_NONE) ? child : args->dependency];
-    VerbaLinea coordinates = {s_coordinates, sizeof(s_coordinates), 0ULL};
-    mmgr_line_put_n(&coordinates, s_key, key.at);
+    VerbaLinea coordinates = {coordinates_text, sizeof(coordinates_text), 0ULL};
+    mmgr_line_put_n(&coordinates, key_text, key.at);
     mmgr_line_ch(&coordinates, ':');
-    mmgr_line_put_n(&coordinates, s_version, version.at);
+    mmgr_line_put_n(&coordinates, version_text, version.at);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
     mmgr_line_ch(&msg, '`');
-    mmgr_line_put_n(&msg, s_coordinates, coordinates.at);
+    mmgr_line_put_n(&msg, coordinates_text, coordinates.at);
     mmgr_line_put(&msg, "` is a snapshot, whose newest build Maven fetches with `-U`");
     const unsigned int finding = EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found,
                                             .message = &msg, .lines = check->lines, .from = at->inner_from,
                                             .to = at->inner_to, .severity = CLI_BUILD_NOTE, .code = "snapshot");
     EMBED_CALL(cli_maven_size_check_internal.update, CliMavenSizeCheckCtx, .check = check, .finding = finding,
-               .coordinates = s_coordinates, .size = coordinates.at);
+               .coordinates = coordinates_text, .size = coordinates.at);
 }
 
 void cli_maven_dependencies(const CliMavenCheckCtx *args)

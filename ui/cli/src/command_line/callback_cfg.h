@@ -374,6 +374,7 @@ typedef struct
     long long when;
     const char *made;
     unsigned long long created_length;
+    void *context;
 } CliIdWhenCreatedCfg;
 
 typedef struct
@@ -455,6 +456,7 @@ typedef struct
     void *context;
     unsigned long long from;
     unsigned long long to;
+    const struct CliSconsFile *file;
 } CliSconsSpanCfg;
 
 typedef struct

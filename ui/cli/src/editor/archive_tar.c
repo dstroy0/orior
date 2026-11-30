@@ -147,7 +147,7 @@ EMBED_INLINE void cli_tar_member_put(const ArchiveTarCtx *args)
 int cli_tar_members(const CliArchiveBytesSizeErrMsgCtx *args)
 {
     const unsigned char *bytes = args->bytes;
-    static char s_long[CLI_PATH_MAX_LEN * 4u];
+    char long_text[CLI_PATH_MAX_LEN * 4u];
     unsigned long long at = 0ULL;
     int has_long = 0;
     while ((at + 512ULL) <= args->size)
@@ -169,7 +169,7 @@ int cli_tar_members(const CliArchiveBytesSizeErrMsgCtx *args)
         }
         if (naming)
         {
-            VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+            VerbaLinea line = {long_text, sizeof(long_text), 0ULL};
             has_long = EMBED_CALL(cli_tar_long_read, ArchiveTarCtx, .type = type, .field = bytes + data, .size = length,
                                   .out = &line) ||
                        has_long;
@@ -177,7 +177,7 @@ int cli_tar_members(const CliArchiveBytesSizeErrMsgCtx *args)
         else if ((type == '0') || (type == 0u) || (type == '5') || (type == '7'))
         {
             EMBED_CALL(cli_tar_member_put, ArchiveTarCtx, .field = header, .type = type, .size = length, .at = at,
-                       .members = args->members, .long_name = has_long ? s_long : NULL);
+                       .members = args->members, .long_name = has_long ? long_text : NULL);
             has_long = 0;
         }
         else

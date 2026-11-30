@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pages.c: a file opened paged. The code reads its index behind the page, and its lines from the disk and from the
 // lines written over it. That is for the page and for the walk of its colors
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "pages_internal.h"
@@ -13,6 +14,14 @@
 
 CliPaged *g_cli_paged = NULL;
 CliWake g_cli_index_wake = CLI_WAKE_INIT;
+
+// The jobs of the pages, on a claim and job ring of their own
+static CliJobRing s_pages_jobs = CLI_JOB_RING_INIT(s_pages_jobs);
+
+void cli_pages_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_pages_jobs, run, context);
+}
 
 typedef struct
 {
@@ -91,9 +100,9 @@ EMBED_INLINE void pages_let_go(const PagesCtx *args)
     {
         *link = args->one->next;
     }
-    args->one->index.cancel = 1;
+    EMBED_ATOMIC_STORE(&args->one->index.cancel, 1u);
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &g_cli_index_wake);
-    while (args->one->index.read_state)
+    while (EMBED_ATOMIC_LOAD(&args->one->index.read_state))
     {
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &g_cli_index_wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &g_cli_index_wake);
@@ -127,7 +136,7 @@ CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args)
 
 unsigned long long cli_page_index(const CliPagesOneCtx *args)
 {
-    const unsigned long long lines = args->one->index.lines;
+    const unsigned long long lines = EMBED_ATOMIC_LOAD(&args->one->index.lines);
     return lines;
 }
 
@@ -172,7 +181,7 @@ static void cli_index_read(void *context)
             // a newline found lies in the chunk, at or past `at`
             at = offset + (unsigned long long)(newline - chunk) + 1ULL;
             // the line that starts here, recorded CLI_PAGE_STEP lines or CLI_PAGE_SPAN bytes after the last recorded
-            const unsigned long long last = index->starts - 1ULL;
+            const unsigned long long last = EMBED_ATOMIC_LOAD(&index->starts) - 1ULL;
             unsigned long long last_line = 0ULL;
             unsigned long long last_start = 0ULL;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = index->line,
@@ -185,34 +194,34 @@ static void cli_index_read(void *context)
                                     .dst = &last_start,
                                     .bytes = sizeof(last_start)});
             const int far = ((lines - last_line) >= CLI_PAGE_STEP) || ((at - last_start) >= CLI_PAGE_SPAN);
-            if (far && (index->starts < index->starts_max))
+            if (far && (EMBED_ATOMIC_LOAD(&index->starts) < index->starts_max))
             {
                 {
                     const unsigned long long start = at;
                     const unsigned long long line = lines;
                     (void)g_platform_guard->movable_buf_write(
                         &(CarcerMovableCfg){.cell = index->start,
-                                            .offset = (embed_word)index->starts * sizeof(start),
+                                            .offset = (embed_word)EMBED_ATOMIC_LOAD(&index->starts) * sizeof(start),
                                             .src = &start,
                                             .bytes = sizeof(start)});
                     (void)g_platform_guard->movable_buf_write(
                         &(CarcerMovableCfg){.cell = index->line,
-                                            .offset = (embed_word)index->starts * sizeof(line),
+                                            .offset = (embed_word)EMBED_ATOMIC_LOAD(&index->starts) * sizeof(line),
                                             .src = &line,
                                             .bytes = sizeof(line)});
                 }
-                index->starts += 1ULL;
+                (void)EMBED_ATOMIC_ADD_64(&index->starts, 1ULL);
             }
             lines += 1ULL;
         }
-        index->lines = lines;
-        stop = index->cancel || (chunk == NULL) || (len == 0ULL);
+        EMBED_ATOMIC_STORE(&index->lines, lines);
+        stop = EMBED_ATOMIC_LOAD(&index->cancel) || (chunk == NULL) || (len == 0ULL);
         g_platform_guard->persistent_buf_release((void *)(embed_word)chunk, g_cli_editor_owner);
         offset += CLI_PAGE_CHUNK;
     }
-    index->lines = lines;
-    index->done = 1;
-    index->read_state = 0;
+    EMBED_ATOMIC_STORE(&index->lines, lines);
+    EMBED_ATOMIC_STORE(&index->done, 1u);
+    EMBED_ATOMIC_STORE(&index->read_state, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_index_wake);
 }
 
@@ -235,8 +244,8 @@ EMBED_INLINE const char *cli_eol_get(const PagesCtx *args)
 EMBED_INLINE unsigned long long pages_total(const PagesCtx *args)
 {
     int *done = args->done;
-    const unsigned long long indexed = args->one->index.lines;
-    *done = args->one->index.done;
+    const unsigned long long indexed = EMBED_ATOMIC_LOAD(&args->one->index.lines);
+    *done = EMBED_ATOMIC_LOAD(&args->one->index.done);
     unsigned long long lines = 0ULL;
     for (unsigned int at = 0u; at < args->one->pieces; at += 1u)
     {
@@ -316,9 +325,9 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
                                                                       .src = &line,
                                                                       .bytes = sizeof(line)});
     }
-    one->index.starts = 1ULL;
-    one->index.lines = 1ULL;
-    one->index.read_state = 1;
+    EMBED_ATOMIC_STORE(&one->index.starts, 1ULL);
+    EMBED_ATOMIC_STORE(&one->index.lines, 1ULL);
+    EMBED_ATOMIC_STORE(&one->index.read_state, 1u);
     memor.cpy(&(MemoriaCfg){.dst = one->index.path,
                             .src = args->path,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
@@ -347,14 +356,36 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     return 1;
 }
 
-int cli_pages_open(const CliPagesPathCfg *args)
+static int cli_pages_open_run(const CliPagesPathCfg *args)
 {
     const int opened = EMBED_CALL(cli_pages_err_msg_internal.page_open_read_state, CliPagesErrMsgCtx, .key = args->key,
                                   .path = args->path, .behind = 1, .out = args->out, .err_msg = args->err_msg);
     return opened;
 }
 
-int cli_pages_shape(const CliPagesPathCfg *args)
+// One call of cli_pages_open as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesPathCfg *args;
+    int result;
+} CliPagesJobPagesOpen;
+
+// the job of cli_pages_open, run by the thread that holds the claim of the pages
+static void cli_pages_open_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesOpen *const call = (CliPagesJobPagesOpen *)context;
+    call->result = cli_pages_open_run(call->args);
+}
+
+int cli_pages_open(const CliPagesPathCfg *args)
+{
+    CliPagesJobPagesOpen call = {args, 0};
+    cli_pages_run(cli_pages_open_job, &call);
+    return call.result;
+}
+
+static int cli_pages_shape_run(const CliPagesPathCfg *args)
 {
     CliPaged *const one =
         EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = args->err_msg);
@@ -365,6 +396,28 @@ int cli_pages_shape(const CliPagesPathCfg *args)
     return one != NULL;
 }
 
+// One call of cli_pages_shape as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesPathCfg *args;
+    int result;
+} CliPagesJobPagesShape;
+
+// the job of cli_pages_shape, run by the thread that holds the claim of the pages
+static void cli_pages_shape_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesShape *const call = (CliPagesJobPagesShape *)context;
+    call->result = cli_pages_shape_run(call->args);
+}
+
+int cli_pages_shape(const CliPagesPathCfg *args)
+{
+    CliPagesJobPagesShape call = {args, 0};
+    cli_pages_run(cli_pages_shape_job, &call);
+    return call.result;
+}
+
 // the last start the index records at or before `from` and the line it starts: 1, or 0 where it records none
 EMBED_INLINE int cli_index_adjacent(const PagesCtx *args)
 {
@@ -372,7 +425,7 @@ EMBED_INLINE int cli_index_adjacent(const PagesCtx *args)
     unsigned long long *first_line = args->first_line;
     const CliPageIndex *const index = &args->one->index;
     unsigned long long low = 0ULL;
-    unsigned long long high = index->starts;
+    unsigned long long high = EMBED_ATOMIC_LOAD(&index->starts);
     while ((high - low) > 1ULL)
     {
         const unsigned long long middle = low + ((high - low) / 2ULL);
@@ -391,7 +444,7 @@ EMBED_INLINE int cli_index_adjacent(const PagesCtx *args)
             high = middle;
         }
     }
-    const int indexed = index->starts != 0ULL;
+    const int indexed = EMBED_ATOMIC_LOAD(&index->starts) != 0ULL;
     unsigned long long start_1 = 0ULL;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = index->start, .offset = (embed_word)low * sizeof(start_1), .dst = &start_1, .bytes = sizeof(start_1)});
@@ -412,7 +465,7 @@ EMBED_INLINE unsigned long long cli_index_end(const PagesCtx *args)
 {
     const CliPageIndex *const index = &args->one->index;
     unsigned long long low = 0ULL;
-    unsigned long long high = index->starts;
+    unsigned long long high = EMBED_ATOMIC_LOAD(&index->starts);
     while (low < high)
     {
         const unsigned long long middle = low + ((high - low) / 2ULL);
@@ -432,17 +485,18 @@ EMBED_INLINE unsigned long long cli_index_end(const PagesCtx *args)
         }
     }
     unsigned long long end = args->whole;
-    if (low < index->starts)
+    if (low < EMBED_ATOMIC_LOAD(&index->starts))
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = index->start, .offset = (embed_word)low * sizeof(end), .dst = &end, .bytes = sizeof(end)});
     }
-    else if (!index->done && (index->starts != 0ULL) && (index->starts < index->starts_max))
+    else if (!EMBED_ATOMIC_LOAD(&index->done) && (EMBED_ATOMIC_LOAD(&index->starts) != 0ULL) &&
+             (EMBED_ATOMIC_LOAD(&index->starts) < index->starts_max))
     {
         unsigned long long start_2 = 0ULL;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = index->start,
-                                .offset = (embed_word)(index->starts - 1ULL) * sizeof(start_2),
+                                .offset = (embed_word)(EMBED_ATOMIC_LOAD(&index->starts) - 1ULL) * sizeof(start_2),
                                 .dst = &start_2,
                                 .bytes = sizeof(start_2)});
 
@@ -706,7 +760,7 @@ EMBED_INLINE unsigned long long pages_cut_bytes(const PagesCtx *args)
     return bytes;
 }
 
-int cli_pages_count(const CliPagesCfg *args)
+static int cli_pages_count_run(const CliPagesCfg *args)
 {
     unsigned long long *lines = args->lines;
     char why[CLI_NAME_MAX_LEN];
@@ -720,7 +774,29 @@ int cli_pages_count(const CliPagesCfg *args)
     return one != NULL;
 }
 
-char *cli_pages_lines_alloc(const CliPagesFromCfg *args)
+// One call of cli_pages_count as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesCfg *args;
+    int result;
+} CliPagesJobPagesCount;
+
+// the job of cli_pages_count, run by the thread that holds the claim of the pages
+static void cli_pages_count_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesCount *const call = (CliPagesJobPagesCount *)context;
+    call->result = cli_pages_count_run(call->args);
+}
+
+int cli_pages_count(const CliPagesCfg *args)
+{
+    CliPagesJobPagesCount call = {args, 0};
+    cli_pages_run(cli_pages_count_job, &call);
+    return call.result;
+}
+
+static char *cli_pages_lines_alloc_run(const CliPagesFromCfg *args)
 {
     unsigned long long *count = args->count;
     *count = 0ULL;
@@ -750,6 +826,28 @@ char *cli_pages_lines_alloc(const CliPagesFromCfg *args)
     *count = (text != NULL) ? reserved : 0ULL;
     EMBED_CALL(cli_pages_lines_lines_first_internal.page_lines_free, CliPagesLinesLinesFirstCtx, .lines = &lines);
     return text;
+}
+
+// One call of cli_pages_lines_alloc as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesFromCfg *args;
+    char *result;
+} CliPagesJobPagesLinesAlloc;
+
+// the job of cli_pages_lines_alloc, run by the thread that holds the claim of the pages
+static void cli_pages_lines_alloc_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesLinesAlloc *const call = (CliPagesJobPagesLinesAlloc *)context;
+    call->result = cli_pages_lines_alloc_run(call->args);
+}
+
+char *cli_pages_lines_alloc(const CliPagesFromCfg *args)
+{
+    CliPagesJobPagesLinesAlloc call = {args, NULL};
+    cli_pages_run(cli_pages_lines_alloc_job, &call);
+    return call.result;
 }
 
 // the lesser of two lines
@@ -1019,7 +1117,7 @@ EMBED_INLINE CliPagesPositioned pages_remainder_position(const PagesCtx *args)
     return positioned;
 }
 
-int cli_pages_on_view(const CliPagesViewCfg *args)
+static int cli_pages_on_view_run(const CliPagesViewCfg *args)
 {
     CliPagesPositioned *positioned = args->positioned;
     char why[CLI_NAME_MAX_LEN];
@@ -1044,7 +1142,29 @@ int cli_pages_on_view(const CliPagesViewCfg *args)
     return one != NULL;
 }
 
-void cli_pages_release(const CliPagesCfg *args)
+// One call of cli_pages_on_view as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesViewCfg *args;
+    int result;
+} CliPagesJobPagesOnView;
+
+// the job of cli_pages_on_view, run by the thread that holds the claim of the pages
+static void cli_pages_on_view_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesOnView *const call = (CliPagesJobPagesOnView *)context;
+    call->result = cli_pages_on_view_run(call->args);
+}
+
+int cli_pages_on_view(const CliPagesViewCfg *args)
+{
+    CliPagesJobPagesOnView call = {args, 0};
+    cli_pages_run(cli_pages_on_view_job, &call);
+    return call.result;
+}
+
+static void cli_pages_release_run(const CliPagesCfg *args)
 {
     CliPaged *one = g_cli_paged;
     while ((one != NULL) &&
@@ -1056,4 +1176,24 @@ void cli_pages_release(const CliPagesCfg *args)
     {
         EMBED_CALL(pages_let_go, PagesCtx, .one = one);
     }
+}
+
+// One call of cli_pages_release as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesCfg *args;
+} CliPagesJobPagesRelease;
+
+// the job of cli_pages_release, run by the thread that holds the claim of the pages
+static void cli_pages_release_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesRelease *const call = (CliPagesJobPagesRelease *)context;
+    cli_pages_release_run(call->args);
+}
+
+void cli_pages_release(const CliPagesCfg *args)
+{
+    CliPagesJobPagesRelease call = {args};
+    cli_pages_run(cli_pages_release_job, &call);
 }

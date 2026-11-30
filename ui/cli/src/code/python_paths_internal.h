@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // python_paths_internal.h: what the Python paths sources share: the expressions read from one script, their texts and
-// the values they may be, stored while the script is read under the module's lock
+// the values they may be, stored in the record of one reading
 #ifndef PYTHON_PATHS_INTERNAL_H
 #define PYTHON_PATHS_INTERNAL_H
 #include "../command_line/pool.h"
@@ -72,12 +72,25 @@ typedef struct
     CliValues values;
 } CliPyName;
 
+// The logical lines of one script: their text, the bytes of it in use and its capacity. Then the start and the length
+// of each line, `count` of them, `lines_max` at most
+typedef struct
+{
+    char *text;
+    unsigned int used;
+    unsigned int text_max;
+    unsigned int *start;
+    unsigned int *length;
+    unsigned int count;
+    unsigned int lines_max;
+} CliPyLines;
+
 // One script's reading: its expressions, the items of their lists and the items of lists being read, the characters of
 // the expression being read and where the reading is, the texts, the values, the lists being joined into one, the
 // names set, the script's path, and what it puts on `sys.path`, as places in the texts. Its lists are one cell taken
-// for the script, each sized to it: `exprs_max` expressions, `items_max` items, stacked items and ranges,
-// `characters_max` characters and `text_max` bytes of texts, and CLI_PY_VALUES values and found
-typedef struct
+// for the script, each sized to it, and `read_state` names it: `exprs_max` expressions, `items_max` items, stacked
+// items and ranges, `characters_max` characters and `text_max` bytes of texts, and CLI_PY_VALUES values and found
+typedef struct CliPy
 {
     CliExpr *expr;
     unsigned int exprs;
@@ -103,15 +116,15 @@ typedef struct
     char file[CLI_PATH_MAX_LEN];
     unsigned int *found;
     unsigned int founds;
+    unsigned char *read_state;
+    CliPyLines lines;
 } CliPy;
-
-extern CliPy g_cli_py;
 
 // the reading of a script of `size` bytes begun empty in a cell sized to it, the reading before given back: 1, or 0
 // where the cell is refused and the reading contains nothing; and the reading's cell given back once what it found is
 // read (python_paths.c)
 int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args);
-void cli_py_read_state_free(void);
+void cli_py_read_state_free(CliPy *py);
 // the logical lines of a script read into the reading's cell: `text_max` bytes of their text at `text`, and the start
 // and length of `lines_max` lines at `start` and `length`, none read yet (python_paths.c)
 void cli_py_lines_position(const CliPythonPathsTextTextMaxCtx *args);
@@ -148,6 +161,7 @@ struct CliPythonPathsTextTextMaxCtx
     unsigned int *start;
     unsigned int *length_u32s;
     unsigned int lines_max;
+    CliPy *py;
 };
 
 struct CliPythonPathsSizeCtx
@@ -155,44 +169,52 @@ struct CliPythonPathsSizeCtx
     unsigned long long size;
     const char *text;
     const char *file;
+    CliPy *py;
 };
 
 struct CliPythonPathsExprCtx
 {
     unsigned int expr;
     VerbaLinea *out;
+    CliPy *py;
 };
 
 struct CliPythonPathsOutCtx
 {
     VerbaLinea *out;
     const char *path;
+    CliPy *py;
 };
 
 struct CliPythonPathsTextCtx
 {
     const char *text;
     unsigned long long length;
+    CliPy *py;
 };
 
 struct CliPythonPathsCtx
 {
     const char *folder;
+    CliPy *py;
 };
 
 struct CliPythonPathsAtCtx
 {
     unsigned int at;
+    CliPy *py;
 };
 
 struct CliPythonPathsTextTypeCtx
 {
     unsigned int text_u32;
+    CliPy *py;
 };
 
 struct CliPythonPathsFirstCtx
 {
     unsigned int first;
+    CliPy *py;
 };
 
 typedef struct

@@ -35,12 +35,6 @@ typedef struct
     unsigned int lines;
 } CliFilled;
 
-// the texts whose words the call fills, each where it starts and its size, in a cell taken under the fill's lock. It
-// has capacity for `g_cli_fill_slices` of them, each a line of the text or a place after the lines (fill.c)
-extern const char **g_cli_fill_slice;
-extern unsigned long long *g_cli_fill_slice_size;
-extern unsigned int g_cli_fill_slices;
-
 // the line at `index` of `size` bytes of `text`. 1, or 0 where it has none (fill.c)
 int cli_fill_line_at(const CliFillTextSizeCtx *args);
 // the line before `line`, into it. 1, or 0 where it has none
@@ -63,11 +57,6 @@ void cli_fill_words(const CliFillFilledCtx *args);
 // the edit that writes the lines `first` to `last` as the lines written (fill.c)
 void cli_fill_edit_get(const CliFillTextFilledCtx *args);
 
-// the comment fill's capacity, a cell taken under the fill's lock: 1, or 0 with why given; and the capacity given back
-// before the lock is (fill_comment.c)
-int cli_fill_comment_lock(const CliFillCtx *args);
-void cli_fill_comment_release(void);
-
 // the paragraph of the Python docstring around `at`, up to a blank line or a line of the closing quotes alone. The
 // opening quotes go at the head of its first line, and the closing quotes at the end of its last. 1 with its edit, or 0
 // where `at` is in none (fill_docstring.c)
@@ -76,6 +65,8 @@ int cli_fill_docstring(const CliFillTextCtx *args);
 struct CliFillFilledCtx
 {
     CliFilled *filled;
+    const char *const *slice_text;
+    const unsigned long long *slice_size;
     unsigned int slice;
     unsigned int count;
     const char *first;
@@ -190,15 +181,6 @@ typedef struct
 EMBED_TABLE_LAYOUT(CliFillTextFilledNs, edit_get);
 EMBED_TABLE_STORAGE CliFillTextFilledNs cli_fill_text_filled_internal EMBED_UNUSED = {
     .edit_get = cli_fill_edit_get,
-};
-
-typedef struct
-{
-    int (*comment_lock)(const CliFillCtx *args);
-} CliFillNsTable;
-EMBED_TABLE_LAYOUT(CliFillNsTable, comment_lock);
-EMBED_TABLE_STORAGE CliFillNsTable cli_fill_internal EMBED_UNUSED = {
-    .comment_lock = cli_fill_comment_lock,
 };
 
 #endif

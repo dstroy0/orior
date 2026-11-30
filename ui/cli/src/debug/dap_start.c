@@ -96,7 +96,9 @@ CliDap *cli_dap_start(const CliDapProgramCfg *args)
         dap->reserved = 0;
         return NULL;
     }
-    dap->input = (CliLspWriter){start_pipe, dap};
+    // the ring that each message to the adapter goes out whole on, begun empty
+    dap->writes = (CliJobRing)CLI_JOB_RING_INIT(dap->writes);
+    dap->input = (CliLspWriter){start_pipe, dap, &dap->writes};
     EMBED_CALL(start_reader, DapStartCtx, .dap = dap, .read = start_piped_read);
     EMBED_CALL(cli_dap_internal.readers_start, CliDapCtx, .dap = dap, .complaints = 1);
     return dap;
@@ -135,7 +137,9 @@ CliDap *cli_dap_connect(const CliDapEndsProgramCfg *args)
     dap->ends_program = ends_program;
     dap->emit = emit;
     dap->context = context;
-    dap->input = (CliLspWriter){start_send, dap};
+    // the ring that each message to the adapter goes out whole on, begun empty
+    dap->writes = (CliJobRing)CLI_JOB_RING_INIT(dap->writes);
+    dap->input = (CliLspWriter){start_send, dap, &dap->writes};
     EMBED_CALL(start_reader, DapStartCtx, .dap = dap, .read = start_receive);
     EMBED_CALL(cli_dap_internal.readers_start, CliDapCtx, .dap = dap, .complaints = 0);
     return dap;

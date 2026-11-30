@@ -23,23 +23,7 @@ typedef struct
     unsigned int include_first;
     unsigned int includes;
 } CliDefineNode;
-// What a read works with and gives back as it ends: the folders read and the ids of the files' and folders' defines;
-// the folder of the entry being read; what the last word awaits, and of an include, its type; and whether the cells
-// refused it
-typedef struct
-{
-    const char *root;
-    CliDefineNode *folder;
-    unsigned int folders;
-    unsigned int folder_capacity;
-    unsigned int *id;
-    unsigned int ids;
-    unsigned int id_capacity;
-    const char *directory;
-    unsigned int awaiting;
-    unsigned int awaited_type;
-    int refused;
-} CliFlagsReadState;
+typedef struct CliFlagsReadState CliFlagsReadState;
 // the max files, distinct defines, folders, defines of the files and folders together, defines given, and include
 // folders and files read; and the bytes the texts, and the nodes and bytes the database's tree, are taken with
 #define CLI_FLAGS_FILES 65536u
@@ -52,9 +36,6 @@ typedef struct
 // the bytes of a compilation database a flag takes at the least, and the entries over those a list takes
 #define CLI_FLAGS_ENTRY_BYTES 32ULL
 #define CLI_FLAGS_ENTRIES_MORE 256ULL
-
-// the entries a list of the database read takes at max, by the database's bytes
-static unsigned long long s_flags_entries;
 
 typedef struct
 {
@@ -86,11 +67,17 @@ typedef struct
     void *context;
     const char *one;
     const char *other;
+    unsigned long long entries_max;
+    const CarcerMovableEntry *cell;
+    struct CliFlagsSaved *saved_out;
+    const struct CliFlagsSaved *saved_read;
+    const char *lists;
+    unsigned int *place_out;
 } CompileDbFlagsCtx;
 EMBED_INLINE unsigned int flags_max(const CompileDbFlagsCtx *args)
 {
     // below `max`, which an unsigned int stores
-    return (s_flags_entries < args->max) ? (unsigned int)s_flags_entries : args->max;
+    return (args->entries_max < args->max) ? (unsigned int)args->entries_max : args->max;
 }
 
 // what a word awaits the word after it to be: nothing, a define, or an include folder or file of a type
@@ -119,14 +106,24 @@ typedef struct
     unsigned int type;
 } CliIncludeWord;
 
-// What a read saves, under the lock: the tree and the database file it read with that file's time, the texts, the
-// distinct defines, those given, the files read with their include runs, and the include folders and files. While a
-// read positions them, each list is a part of a cell of that call, which the pointers name; once positioned they are in
-// the movable cell `cell` at the places `*_at`, the pointers NULL, and a reader reads them out of it
-typedef struct
+// What a read works with and gives back as it ends. That is the folders read, and the ids of the defines of the files
+// and the folders. Also the folder of the entry that the read is at. Then what the last word awaits, the type of an
+// include, and whether the cells refused the read. Then the lists that the read positions in a cell of its own. They
+// are the texts, the distinct defines and those given. Also the files read with their include runs, and the include
+// folders and files
+struct CliFlagsReadState
 {
-    char root[CLI_PATH_MAX_LEN];
-    CliStamped database;
+    const char *root;
+    CliDefineNode *folder;
+    unsigned int folders;
+    unsigned int folder_capacity;
+    unsigned int *id;
+    unsigned int ids;
+    unsigned int id_capacity;
+    const char *directory;
+    unsigned int awaiting;
+    unsigned int awaited_type;
+    int refused;
     VerbaLinea text;
     CliDefineWord *word_text;
     unsigned int words;
@@ -140,7 +137,19 @@ typedef struct
     CliIncludeWord *include;
     unsigned int includes;
     unsigned int include_capacity;
-    const CarcerMovableEntry *cell;
+};
+
+// The head of the cell of the saved flags. That is the tree, and the database file that the read read with its time.
+// Then the count of the distinct defines, those given, the files read, and the include folders and files. Then the
+// place of each list in the cell, and the bytes of the texts. The lists and the texts come after the head
+typedef struct CliFlagsSaved
+{
+    char root[CLI_PATH_MAX_LEN];
+    CliStamped database;
+    unsigned int words;
+    unsigned int givens;
+    unsigned int files;
+    unsigned int includes;
     unsigned long long word_at;
     unsigned long long input_at;
     unsigned long long file_at;
@@ -149,15 +158,34 @@ typedef struct
     unsigned long long text_used;
 } CliFlagsSaved;
 
-static CliFlagsSaved s_saved;
+// The token of the cell of the saved flags, and 0 where there is none. The atomic word holds the integer of the
+// token's address. A reader reads the cell inside a pass of these turnstiles, and no call writes a cell after its
+// exchange
+static embed_atomic_word s_saved;
+static EmbedTurnstiles s_saved_turnstiles;
+
+// the cell of the saved flags as the word holds it now, NULL where there is none. The caller is in a pass
+static const CarcerMovableEntry *cli_flags_cell(void)
+{
+    // the atomic word holds the integer of the token's address
+    return (const CarcerMovableEntry *)(embed_word)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
+                                                              .word = &s_saved);
+}
+
+// the head of the cell `cell` read into `saved_out`. The caller is in a pass
+EMBED_INLINE void cli_flags_head_read(const CompileDbFlagsCtx *args)
+{
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = args->cell, .offset = 0ULL, .dst = args->saved_out, .bytes = sizeof(*args->saved_out)});
+}
 
 // the max bytes of one saved text a reader reads onto the stack
 #define CLI_FLAGS_TEXT_BYTES 4096u
 
-// the text at `at` among the saved texts, an empty one where no texts are saved
+// the text at `at` among the texts of the read `read_state_read`, an empty one where it has no texts
 EMBED_INLINE const char *cli_flags_text(const CompileDbFlagsCtx *args)
 {
-    return (s_saved.text.out != NULL) ? (s_saved.text.out + args->at) : "";
+    return (args->read_state_read->text.out != NULL) ? (args->read_state_read->text.out + args->at) : "";
 }
 
 // `length` bytes of `text` put after the saved texts with a zero after them: their place, or CLI_JSON_NONE where the
@@ -165,21 +193,24 @@ EMBED_INLINE const char *cli_flags_text(const CompileDbFlagsCtx *args)
 EMBED_INLINE unsigned int cli_flags_text_append(const CompileDbFlagsCtx *args)
 {
     // the texts read from one database are far under 4 GiB
-    const unsigned int at = (unsigned int)s_saved.text.at;
-    mmgr_line_put_n(&s_saved.text, args->text, args->length);
-    mmgr_line_ch(&s_saved.text, '\0');
-    return mmgr_line_ok(&s_saved.text) ? at : CLI_JSON_NONE;
+    const unsigned int at = (unsigned int)args->read_state->text.at;
+    mmgr_line_put_n(&args->read_state->text, args->text, args->length);
+    mmgr_line_ch(&args->read_state->text, '\0');
+    return mmgr_line_ok(&args->read_state->text) ? at : CLI_JSON_NONE;
 }
 
 // the place among the distinct of the define of `name`, `name_length` bytes, and `value`, `value_length`, put where it
 // is new; CLI_JSON_NONE where the cells cannot meet it
 EMBED_INLINE unsigned int cli_flags_word(const CompileDbFlagsCtx *args)
 {
-    for (unsigned int at = 0u; at < s_saved.words; at += 1u)
+    for (unsigned int at = 0u; at < args->read_state->words; at += 1u)
     {
-        const char *const saved_name = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = s_saved.word_text[at].name);
+        const char *const saved_name =
+            EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state,
+                       .at = args->read_state->word_text[at].name);
         const char *const saved_value =
-            EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = s_saved.word_text[at].value);
+            EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state,
+                       .at = args->read_state->word_text[at].value);
         if ((cellul.len(&(CatenaFinitaCfg){.src = saved_name, .cap = CLI_POOL_BYTES}) == args->name_length) &&
             EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = saved_name, .other_pointer = args->name,
                        .size = args->name_length) &&
@@ -191,32 +222,36 @@ EMBED_INLINE unsigned int cli_flags_word(const CompileDbFlagsCtx *args)
         }
     }
     const unsigned int named =
-        (s_saved.words < s_saved.word_capacity)
-            ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .text = args->name, .length = args->name_length)
+        (args->read_state->words < args->read_state->word_capacity)
+            ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .read_state = args->read_state, .text = args->name,
+                         .length = args->name_length)
             : CLI_JSON_NONE;
-    const unsigned int valued = (named != CLI_JSON_NONE) ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx,
-                                                                      .text = args->value, .length = args->value_length)
-                                                         : CLI_JSON_NONE;
+    const unsigned int valued =
+        (named != CLI_JSON_NONE) ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .read_state = args->read_state,
+                                              .text = args->value, .length = args->value_length)
+                                 : CLI_JSON_NONE;
     if (valued == CLI_JSON_NONE)
     {
         return CLI_JSON_NONE;
     }
-    s_saved.word_text[s_saved.words] = (CliDefineWord){named, valued};
-    s_saved.words += 1u;
-    return s_saved.words - 1u;
+    args->read_state->word_text[args->read_state->words] = (CliDefineWord){named, valued};
+    args->read_state->words += 1u;
+    return args->read_state->words - 1u;
 }
 
 // the define `id` put after the ids of the run that begins at `first`, located in for a define of the same name the
 // run holds
 EMBED_INLINE void cli_flags_id_append(const CompileDbFlagsCtx *args)
 {
-    const char *const name = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = s_saved.word_text[args->id].name);
+    const char *const name = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state,
+                                        .at = args->read_state->word_text[args->id].name);
     for (unsigned int at = args->first; at < args->read_state->ids; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx,
-                                                           .at = s_saved.word_text[args->read_state->id[at]].name),
-                                         .other = name,
-                                         .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){
+                .src = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state,
+                                  .at = args->read_state->word_text[args->read_state->id[at]].name),
+                .other = name,
+                .cap = CLI_POOL_BYTES}))
         {
             args->read_state->id[at] = args->id;
             return;
@@ -242,8 +277,8 @@ EMBED_INLINE void cli_flags_define(const CompileDbFlagsCtx *args)
     unsigned int id;
     if (name_length != 0ULL)
     {
-        id = EMBED_CALL(cli_flags_word, CompileDbFlagsCtx, .name = args->define, .name_length = name_length,
-                        .value = valued ? (args->define + name_length + 1u) : "1",
+        id = EMBED_CALL(cli_flags_word, CompileDbFlagsCtx, .read_state = args->read_state, .name = args->define,
+                        .name_length = name_length, .value = valued ? (args->define + name_length + 1u) : "1",
                         .value_length = valued ? (args->length - name_length - 1ULL) : 1ULL);
     }
     else
@@ -253,7 +288,7 @@ EMBED_INLINE void cli_flags_define(const CompileDbFlagsCtx *args)
     if (id != CLI_JSON_NONE)
     {
         EMBED_CALL(cli_flags_id_append, CompileDbFlagsCtx, .read_state = args->read_state,
-                   .first = s_saved.file[s_saved.files].first, .id = id);
+                   .first = args->read_state->file[args->read_state->files].first, .id = id);
     }
 }
 
@@ -282,8 +317,8 @@ EMBED_INLINE void cli_flags_include(const CompileDbFlagsCtx *args)
     EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = whole,
                .size = cellul.len(&(CatenaFinitaCfg){.src = whole, .cap = CLI_POOL_BYTES}), .from = '\\', .to = '/');
     const unsigned int put =
-        (s_saved.includes < s_saved.include_capacity)
-            ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .text = whole,
+        (args->read_state->includes < args->read_state->include_capacity)
+            ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .read_state = args->read_state, .text = whole,
                          .length = cellul.len(&(CatenaFinitaCfg){.src = whole, .cap = CLI_POOL_BYTES}))
             : CLI_JSON_NONE;
     if (put == CLI_JSON_NONE)
@@ -291,8 +326,8 @@ EMBED_INLINE void cli_flags_include(const CompileDbFlagsCtx *args)
         args->read_state->refused = 1;
         return;
     }
-    s_saved.include[s_saved.includes] = (CliIncludeWord){put, args->type};
-    s_saved.includes += 1u;
+    args->read_state->include[args->read_state->includes] = (CliIncludeWord){put, args->type};
+    args->read_state->includes += 1u;
 }
 
 // One flag of a command line: the flag's text, its length, and the type of include it gives, CLI_JSON_NONE for a
@@ -440,8 +475,8 @@ EMBED_INLINE unsigned int cli_flags_folder_intersect(const CompileDbFlagsCtx *ar
 {
     for (unsigned int at = 0u; at < args->read_state->folders; at += 1u)
     {
-        const char *const saved =
-            EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = args->read_state->folder[at].path);
+        const char *const saved = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state,
+                                             .at = args->read_state->folder[at].path);
         if ((cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = CLI_POOL_BYTES}) != args->length) ||
             !EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = saved, .other_pointer = args->path,
                         .size = args->length))
@@ -465,7 +500,8 @@ EMBED_INLINE unsigned int cli_flags_folder_intersect(const CompileDbFlagsCtx *ar
     }
     const unsigned int named =
         (args->read_state->folders < args->read_state->folder_capacity)
-            ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .text = args->path, .length = args->length)
+            ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .read_state = args->read_state, .text = args->path,
+                         .length = args->length)
             : CLI_JSON_NONE;
     if (named == CLI_JSON_NONE)
     {
@@ -498,7 +534,8 @@ EMBED_INLINE unsigned int cli_flags_parent(const CompileDbFlagsCtx *args)
     for (unsigned int at = 0u; at < args->read_state_read->folders; at += 1u)
     {
         const char *const saved =
-            EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = args->read_state_read->folder[at].path);
+            EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state_read,
+                       .at = args->read_state_read->folder[at].path);
         if ((cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = CLI_POOL_BYTES}) == parent) &&
             EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = saved, .other_pointer = args->path,
                        .size = parent))
@@ -514,7 +551,8 @@ EMBED_INLINE void cli_flags_input_append(const CompileDbFlagsCtx *args)
 {
     const unsigned int parent =
         EMBED_CALL(cli_flags_parent, CompileDbFlagsCtx, .read_state_read = args->read_state,
-                   .path = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = args->node->path));
+                   .path = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state,
+                                      .at = args->node->path));
     for (unsigned int each = 0u; each < args->node->count; each += 1u)
     {
         const unsigned int id = args->read_state->id[args->node->first + each];
@@ -524,13 +562,13 @@ EMBED_INLINE void cli_flags_input_append(const CompileDbFlagsCtx *args)
         {
             continue;
         }
-        if (s_saved.givens >= s_saved.input_capacity)
+        if (args->read_state->givens >= args->read_state->input_capacity)
         {
             args->read_state->refused = 1;
             return;
         }
-        s_saved.supplied[s_saved.givens] = (CliDefineNodeInput){args->node->path, id};
-        s_saved.givens += 1u;
+        args->read_state->supplied[args->read_state->givens] = (CliDefineNodeInput){args->node->path, id};
+        args->read_state->givens += 1u;
     }
 }
 
@@ -557,8 +595,8 @@ EMBED_INLINE void cli_flags_arguments_read(const CompileDbFlagsCtx *args)
     }
 }
 
-// the entries of the database read into the saved files, each with its defines and include folders and files, under
-// the lock; an entry of a file read before passed over
+// the entries of the database read into the files of the read, each with its defines and include folders and
+// files. The read passes over an entry of a file that it read before
 EMBED_INLINE void cli_flags_entries(const CompileDbFlagsCtx *args)
 {
     const CliJson *json = args->json;
@@ -578,22 +616,24 @@ EMBED_INLINE void cli_flags_entries(const CompileDbFlagsCtx *args)
         }
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES});
         int seen = 0;
-        for (unsigned int at = 0u; !seen && (at < s_saved.files); at += 1u)
+        for (unsigned int at = 0u; !seen && (at < args->read_state->files); at += 1u)
         {
-            seen = cellul.eq(
-                &(CatenaFinitaCfg){.src = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = s_saved.file[at].path),
-                                   .other = path,
-                                   .cap = CLI_POOL_BYTES});
+            seen = cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx,
+                                                                  .read_state_read = args->read_state,
+                                                                  .at = args->read_state->file[at].path),
+                                                .other = path,
+                                                .cap = CLI_POOL_BYTES});
         }
-        const unsigned int named =
-            (!seen && (s_saved.files < s_saved.file_capacity))
-                ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .text = path, .length = length)
-                : CLI_JSON_NONE;
+        const unsigned int named = (!seen && (args->read_state->files < args->read_state->file_capacity))
+                                       ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx,
+                                                    .read_state = args->read_state, .text = path, .length = length)
+                                       : CLI_JSON_NONE;
         if (named == CLI_JSON_NONE)
         {
             continue;
         }
-        s_saved.file[s_saved.files] = (CliDefineNode){named, args->read_state->ids, 0u, s_saved.includes, 0u};
+        args->read_state->file[args->read_state->files] =
+            (CliDefineNode){named, args->read_state->ids, 0u, args->read_state->includes, 0u};
         args->read_state->awaiting = CLI_FLAGS_AWAITS_NONE;
         args->read_state->directory =
             EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
@@ -622,9 +662,11 @@ EMBED_INLINE void cli_flags_entries(const CompileDbFlagsCtx *args)
                            .length = size, .each = cli_flags_word_read, .context = args->read_state);
             }
         }
-        s_saved.file[s_saved.files].count = args->read_state->ids - s_saved.file[s_saved.files].first;
-        s_saved.file[s_saved.files].includes = s_saved.includes - s_saved.file[s_saved.files].include_first;
-        s_saved.files += 1u;
+        args->read_state->file[args->read_state->files].count =
+            args->read_state->ids - args->read_state->file[args->read_state->files].first;
+        args->read_state->file[args->read_state->files].includes =
+            args->read_state->includes - args->read_state->file[args->read_state->files].include_first;
+        args->read_state->files += 1u;
     }
 }
 
@@ -632,12 +674,13 @@ EMBED_INLINE void cli_flags_entries(const CompileDbFlagsCtx *args)
 // each holds, and then the defines given: each folder's its folder does not give it, and each file's the same
 EMBED_INLINE void cli_flags_lift(const CompileDbFlagsCtx *args)
 {
-    for (unsigned int at = 0u; !args->read_state->refused && (at < s_saved.files); at += 1u)
+    for (unsigned int at = 0u; !args->read_state->refused && (at < args->read_state->files); at += 1u)
     {
-        const CliDefineNode file = s_saved.file[at];
+        const CliDefineNode file = args->read_state->file[at];
         // the file's path copied out of the saved texts, which move as the folders' paths are put after them
         char path[CLI_PATH_MAX_LEN];
-        const char *const saved = EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .at = file.path);
+        const char *const saved =
+            EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state, .at = file.path);
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = CLI_POOL_BYTES});
         memor.cpy(&(MemoriaCfg){.dst = path, .src = saved, .bytes = (embed_word)size + 1u});
         unsigned long long cut = size;
@@ -659,39 +702,48 @@ EMBED_INLINE void cli_flags_lift(const CompileDbFlagsCtx *args)
         EMBED_CALL(cli_flags_input_append, CompileDbFlagsCtx, .read_state = args->read_state,
                    .node = &args->read_state->folder[at]);
     }
-    for (unsigned int at = 0u; !args->read_state->refused && (at < s_saved.files); at += 1u)
+    for (unsigned int at = 0u; !args->read_state->refused && (at < args->read_state->files); at += 1u)
     {
         EMBED_CALL(cli_flags_input_append, CompileDbFlagsCtx, .read_state = args->read_state,
-                   .node = &s_saved.file[at]);
+                   .node = &args->read_state->file[at]);
     }
 }
 
-// the saved flags let go, their cell given back, under the lock
-static void cli_flags_let_go(void)
+// The head `saved_read` and the lists `lists` after it put in a new cell, and the new cell exchanged for the one in
+// place. The passes before the exchange drain, and then the old cell goes back. NULL lists put the head alone. 1, or
+// 0 where the cells cannot meet the new cell
+EMBED_INLINE int cli_flags_put(const CompileDbFlagsCtx *args)
 {
-    if (s_saved.cell != NULL)
+    const CliFlagsSaved *const saved = args->saved_read;
+    const unsigned long long end = saved->text_at + saved->text_used;
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(end + 1ULL, g_cli_compile_owner);
+    const char zero = '\0';
+    if ((cell == NULL) ||
+        !g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = saved, .bytes = sizeof(*saved)}) ||
+        ((args->lists != NULL) &&
+         !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+             .cell = cell, .offset = sizeof(*saved), .src = args->lists, .bytes = end - sizeof(*saved)})) ||
+        !g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = end, .src = &zero, .bytes = 1ULL}))
     {
-        (void)g_platform_guard->movable_buf_release(s_saved.cell, g_cli_compile_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_compile_owner);
+        return 0;
     }
-    s_saved.cell = NULL;
-    s_saved.text = (VerbaLinea){NULL, 0ULL, 0ULL, NULL, NULL, 0ULL};
-    s_saved.word_text = NULL;
-    s_saved.words = 0u;
-    s_saved.word_capacity = 0u;
-    s_saved.supplied = NULL;
-    s_saved.givens = 0u;
-    s_saved.input_capacity = 0u;
-    s_saved.file = NULL;
-    s_saved.files = 0u;
-    s_saved.file_capacity = 0u;
-    s_saved.include = NULL;
-    s_saved.includes = 0u;
-    s_saved.include_capacity = 0u;
+    // the token goes through the atomic word as the integer of its address
+    const CarcerMovableEntry *const before = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+        embed_atomic_word_exchange, EmbedAtomicWordExchangeCfg, .word = &s_saved,
+        .value = (embed_atomic_word_value)(embed_word)cell);
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_saved_turnstiles);
+    (void)g_platform_guard->movable_buf_release(before, g_cli_compile_owner);
+    return 1;
 }
 
-// the database of the tree at `root` read into the saved flags where it or the tree is not the one read last, under
-// the lock: the tree's own database, or the one gathered from its builds
-static void cli_flags_read(const CompileDbFlagsCtx *args)
+// The database of the tree at `root` read into a new cell of saved flags. The read runs where the cell in place is not
+// of this tree and this database at the same time. The read takes the tree's own database, or the one that the code gathers from
+// its builds. 1 where a cell of the tree is in place, or 0 where the cells cannot meet the read. The caller is in no
+// pass
+static int cli_flags_read(const CompileDbFlagsCtx *args)
 {
     const char *root = args->root;
     CliDatabase database;
@@ -713,65 +765,86 @@ static void cli_flags_read(const CompileDbFlagsCtx *args)
     CliStamped stamped = {"", 0ULL};
     const int there = EMBED_CALL(cli_compile_db_path_stamped_internal.compile_stamp, CliCompileDbPathStampedCtx,
                                  .path = path, .stamped = &stamped);
+    CliFlagsSaved saved = {.words = 0u};
+    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_saved_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)&saved);
+    const CarcerMovableEntry *const now = cli_flags_cell();
+    if (now != NULL)
+    {
+        EMBED_CALL(cli_flags_head_read, CompileDbFlagsCtx, .cell = now, .saved_out = &saved);
+    }
     const int same =
-        cellul.eq(&(CatenaFinitaCfg){.src = s_saved.root, .other = root, .cap = CLI_POOL_BYTES}) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = s_saved.database.path, .other = stamped.path, .cap = CLI_POOL_BYTES}) &&
-        (s_saved.database.time == stamped.time) && (s_saved.cell != NULL);
+        (now != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = saved.root, .other = root, .cap = CLI_POOL_BYTES}) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = saved.database.path, .other = stamped.path, .cap = CLI_POOL_BYTES}) &&
+        (saved.database.time == stamped.time);
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_saved_turnstiles, place);
     if (same)
     {
-        return;
+        return 1;
     }
-    cli_flags_let_go();
-    memor.cpy(&(MemoriaCfg){.dst = s_saved.root,
+    saved = (CliFlagsSaved){.database = stamped,
+                            .word_at = sizeof(saved),
+                            .input_at = sizeof(saved),
+                            .file_at = sizeof(saved),
+                            .include_at = sizeof(saved),
+                            .text_at = sizeof(saved)};
+    memor.cpy(&(MemoriaCfg){.dst = saved.root,
                             .src = root,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_POOL_BYTES}) + 1u});
-    s_saved.database = stamped;
     unsigned long long database_size = 0ULL;
     if (!there || !EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = stamped.path,
                               .size_pointer = &database_size))
     {
-        return;
+        // a tree with no database has a head with no lists
+        return EMBED_CALL(cli_flags_put, CompileDbFlagsCtx, .saved_read = &saved, .lists = NULL);
     }
-    // the flags' texts are among the database's own bytes
-    s_flags_entries = (database_size / CLI_FLAGS_ENTRY_BYTES) + CLI_FLAGS_ENTRIES_MORE;
+    // the flags' texts are among the database's own bytes, and a list takes at max an entry for each bytes of a flag
+    const unsigned long long entries_max = (database_size / CLI_FLAGS_ENTRY_BYTES) + CLI_FLAGS_ENTRIES_MORE;
     const unsigned long long text_capacity = database_size + CLI_FLAGS_TEXT_MORE;
-    const unsigned int word_capacity = EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_DISTINCT);
-    const unsigned int input_capacity = EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_INPUT);
-    const unsigned int file_capacity = EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_FILES);
-    const unsigned int include_capacity = EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_INCLUDES);
+    const unsigned int word_capacity =
+        EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_DISTINCT, .entries_max = entries_max);
+    const unsigned int input_capacity =
+        EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_INPUT, .entries_max = entries_max);
+    const unsigned int file_capacity =
+        EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_FILES, .entries_max = entries_max);
+    const unsigned int include_capacity =
+        EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_INCLUDES, .entries_max = entries_max);
     const unsigned long long word_bytes = (unsigned long long)word_capacity * sizeof(CliDefineWord);
     const unsigned long long input_bytes = (unsigned long long)input_capacity * sizeof(CliDefineNodeInput);
     const unsigned long long file_bytes = (unsigned long long)file_capacity * sizeof(CliDefineNode);
     const unsigned long long include_bytes = (unsigned long long)include_capacity * sizeof(CliIncludeWord);
     // the lists and the texts are positioned in a cell of this call, then written into a movable cell that stays until
     // the tree or its database changes
-    char *const saved = g_platform_guard->temporary_buf_alloc(
+    char *const lists = g_platform_guard->temporary_buf_alloc(
         word_bytes + input_bytes + file_bytes + include_bytes + text_capacity, g_cli_compile_owner);
-    if (saved == NULL)
+    if (lists == NULL)
     {
-        return;
+        return 0;
     }
-    s_saved.word_text = (CliDefineWord *)(void *)saved;
-    s_saved.word_capacity = word_capacity;
-    s_saved.supplied = (CliDefineNodeInput *)(void *)(saved + word_bytes);
-    s_saved.input_capacity = input_capacity;
-    s_saved.file = (CliDefineNode *)(void *)(saved + word_bytes + input_bytes);
-    s_saved.file_capacity = file_capacity;
-    s_saved.include = (CliIncludeWord *)(void *)(saved + word_bytes + input_bytes + file_bytes);
-    s_saved.include_capacity = include_capacity;
-    s_saved.text = (VerbaLinea){saved + word_bytes + input_bytes + file_bytes + include_bytes, text_capacity, 0ULL};
+    CliFlagsReadState read_state = {.root = root, .awaiting = CLI_FLAGS_AWAITS_NONE};
+    read_state.word_text = (CliDefineWord *)(void *)lists;
+    read_state.word_capacity = word_capacity;
+    read_state.supplied = (CliDefineNodeInput *)(void *)(lists + word_bytes);
+    read_state.input_capacity = input_capacity;
+    read_state.file = (CliDefineNode *)(void *)(lists + word_bytes + input_bytes);
+    read_state.file_capacity = file_capacity;
+    read_state.include = (CliIncludeWord *)(void *)(lists + word_bytes + input_bytes + file_bytes);
+    read_state.include_capacity = include_capacity;
+    read_state.text = (VerbaLinea){lists + word_bytes + input_bytes + file_bytes + include_bytes, text_capacity, 0ULL};
     CliJson json;
     char unread_text[CLI_NAME_MAX_LEN];
     VerbaLinea unread = {unread_text, sizeof(unread_text), 0ULL};
     const unsigned int entries =
         EMBED_CALL(cli_json_tree_err_msg.json_file_alloc, CliJsonTreeErrMsgCfg, .json = &json, .path = stamped.path,
                    .nodes_more = 0u, .text_more = 0ULL, .err_msg = &unread, .owner = g_cli_compile_owner);
-    const unsigned int folder_capacity = EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_FOLDERS);
-    const unsigned int id_capacity = EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_IDS);
+    const unsigned int folder_capacity =
+        EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_FOLDERS, .entries_max = entries_max);
+    const unsigned int id_capacity =
+        EMBED_CALL(flags_max, CompileDbFlagsCtx, .max = CLI_FLAGS_IDS, .entries_max = entries_max);
     const unsigned long long folder_bytes = (unsigned long long)folder_capacity * sizeof(CliDefineNode);
     char *const work = g_platform_guard->temporary_buf_alloc(
         folder_bytes + ((unsigned long long)id_capacity * sizeof(unsigned int)), g_cli_compile_owner);
-    CliFlagsReadState read_state = {root, NULL, 0u, 0u, NULL, 0u, 0u, NULL, CLI_FLAGS_AWAITS_NONE, 0u, 0};
     if (work != NULL)
     {
         read_state.folder = (CliDefineNode *)(void *)work;
@@ -789,35 +862,47 @@ static void cli_flags_read(const CompileDbFlagsCtx *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->persistent_buf_release(work, g_cli_compile_owner);
-    // the lists as positioned written into the saved cell, each list's place retained, the pointers into the call's
-    // cell dropped
-    s_saved.word_at = 0ULL;
-    s_saved.input_at = word_bytes;
-    s_saved.file_at = word_bytes + input_bytes;
-    s_saved.include_at = word_bytes + input_bytes + file_bytes;
-    s_saved.text_at = word_bytes + input_bytes + file_bytes + include_bytes;
-    s_saved.text_used = s_saved.text.at;
-    s_saved.cell = g_platform_guard->movable_buf_alloc(s_saved.text_at + s_saved.text_used + 1ULL, g_cli_compile_owner);
-    if (s_saved.cell != NULL)
+    // the head counts the lists as the read positioned them, and gives the place of each list in the new cell
+    saved.words = read_state.words;
+    saved.givens = read_state.givens;
+    saved.files = read_state.files;
+    saved.includes = read_state.includes;
+    saved.word_at = sizeof(saved);
+    saved.input_at = saved.word_at + word_bytes;
+    saved.file_at = saved.input_at + input_bytes;
+    saved.include_at = saved.file_at + file_bytes;
+    saved.text_at = saved.include_at + include_bytes;
+    saved.text_used = read_state.text.at;
+    const int put = EMBED_CALL(cli_flags_put, CompileDbFlagsCtx, .saved_read = &saved, .lists = lists);
+    g_platform_guard->persistent_buf_release(lists, g_cli_compile_owner);
+    return put;
+}
+
+// The saved flags of the tree at `root` read where they are not in place, and a pass entered. The result is the cell,
+// with its head in `saved_out` and the place of the pass in `place_out`. The caller leaves the pass after its last read
+// of the cell. NULL where the cells cannot meet the read, and then the caller is in no pass. A cell of another tree starts the read
+// again
+static const CarcerMovableEntry *cli_flags_entered(const CompileDbFlagsCtx *args)
+{
+    for (;;)
     {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_saved.cell, .offset = 0ULL, .src = saved, .bytes = s_saved.text_at + s_saved.text_used});
-        const char zero = '\0';
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_saved.cell, .offset = s_saved.text_at + s_saved.text_used, .src = &zero, .bytes = 1ULL});
-    }
-    g_platform_guard->persistent_buf_release(saved, g_cli_compile_owner);
-    s_saved.text = (VerbaLinea){NULL, 0ULL, 0ULL, NULL, NULL, 0ULL};
-    s_saved.word_text = NULL;
-    s_saved.supplied = NULL;
-    s_saved.file = NULL;
-    s_saved.include = NULL;
-    if (s_saved.cell == NULL)
-    {
-        s_saved.words = 0u;
-        s_saved.givens = 0u;
-        s_saved.files = 0u;
-        s_saved.includes = 0u;
+        if (!EMBED_CALL(cli_flags_read, CompileDbFlagsCtx, .root = args->root))
+        {
+            return NULL;
+        }
+        // Explicit cast carries the address of a local of the caller as the place that the pass enters at
+        *args->place_out = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_saved_turnstiles,
+                                      (embed_atomic_uptr_value)(embed_word)args->place_out);
+        const CarcerMovableEntry *const cell = cli_flags_cell();
+        if (cell != NULL)
+        {
+            EMBED_CALL(cli_flags_head_read, CompileDbFlagsCtx, .cell = cell, .saved_out = args->saved_out);
+            if (cellul.eq(&(CatenaFinitaCfg){.src = args->saved_out->root, .other = args->root, .cap = CLI_POOL_BYTES}))
+            {
+                return cell;
+            }
+        }
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_saved_turnstiles, *args->place_out);
     }
 }
 
@@ -867,55 +952,49 @@ EMBED_INLINE void cli_flags_define_dispatch(const CompileDbFlagsCtx *args)
 
 void cli_compile_db_defines_get(const CliCompileDbRootCfg *args)
 {
-    EMBED_CALL(cli_flags_read, CompileDbFlagsCtx, .root = args->root);
+    CliFlagsSaved saved = {.words = 0u};
+    unsigned int place = 0u;
+    const CarcerMovableEntry *const cell =
+        EMBED_CALL(cli_flags_entered, CompileDbFlagsCtx, .root = args->root, .saved_out = &saved, .place_out = &place);
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
     // the top's own, then each folder's down to the branch's own, each node a cut of the path at a slash or its end
     unsigned long long cut = 0ULL;
-    for (int done = 0; !done && (s_saved.cell != NULL);)
+    for (int done = 0; !done && (cell != NULL);)
     {
-        for (unsigned int at = 0u; at < s_saved.givens; at += 1u)
+        for (unsigned int at = 0u; at < saved.givens; at += 1u)
         {
             CliDefineNodeInput given = {0u, 0u};
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = s_saved.cell,
-                                    .offset = s_saved.input_at + ((unsigned long long)at * sizeof(given)),
+                &(CarcerMovableCfg){.cell = cell,
+                                    .offset = saved.input_at + ((unsigned long long)at * sizeof(given)),
                                     .dst = &given,
                                     .bytes = sizeof(given)});
             char node[CLI_FLAGS_TEXT_BYTES];
             const unsigned long long node_length = g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){
-                .cell = s_saved.cell, .offset = s_saved.text_at + given.node, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
+                .cell = cell, .offset = saved.text_at + given.node, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = s_saved.cell, .offset = s_saved.text_at + given.node, .dst = node, .bytes = node_length});
+                .cell = cell, .offset = saved.text_at + given.node, .dst = node, .bytes = node_length});
             node[node_length] = '\0';
             if ((node_length == cut) && EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = node,
                                                    .other_pointer = args->path, .size = cut))
             {
                 CliDefineWord word_text = {0u, 0u};
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                    .cell = s_saved.cell,
-                    .offset = s_saved.word_at + ((unsigned long long)given.define * sizeof(word_text)),
+                    .cell = cell,
+                    .offset = saved.word_at + ((unsigned long long)given.define * sizeof(word_text)),
                     .dst = &word_text,
                     .bytes = sizeof(word_text)});
                 char name[CLI_FLAGS_TEXT_BYTES];
                 char value[CLI_FLAGS_TEXT_BYTES];
-                const unsigned long long name_length = g_platform_guard->movable_buf_measure(
-                    &(CarcerMovableCfg){.cell = s_saved.cell,
-                                        .offset = s_saved.text_at + word_text.name,
-                                        .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
-                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_saved.cell,
-                                                                             .offset = s_saved.text_at + word_text.name,
-                                                                             .dst = name,
-                                                                             .bytes = name_length});
+                const unsigned long long name_length = g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){
+                    .cell = cell, .offset = saved.text_at + word_text.name, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
+                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                    .cell = cell, .offset = saved.text_at + word_text.name, .dst = name, .bytes = name_length});
                 name[name_length] = '\0';
-                const unsigned long long value_length = g_platform_guard->movable_buf_measure(
-                    &(CarcerMovableCfg){.cell = s_saved.cell,
-                                        .offset = s_saved.text_at + word_text.value,
-                                        .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
-                (void)g_platform_guard->movable_buf_read(
-                    &(CarcerMovableCfg){.cell = s_saved.cell,
-                                        .offset = s_saved.text_at + word_text.value,
-                                        .dst = value,
-                                        .bytes = value_length});
+                const unsigned long long value_length = g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){
+                    .cell = cell, .offset = saved.text_at + word_text.value, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
+                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                    .cell = cell, .offset = saved.text_at + word_text.value, .dst = value, .bytes = value_length});
                 value[value_length] = '\0';
                 EMBED_CALL(cli_flags_define_dispatch, CompileDbFlagsCtx, .name = name, .value = value,
                            .node_text = node, .each = args->each_define_each, .context = args->context);
@@ -926,24 +1005,31 @@ void cli_compile_db_defines_get(const CliCompileDbRootCfg *args)
         cut = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->path, .at = cut,
                          .size = length, .set = "/");
     }
+    if (cell != NULL)
+    {
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_saved_turnstiles, place);
+    }
 }
 
 void cli_compile_db_includes_all(const CliCompileDbRootPathCfg *args)
 {
-    EMBED_CALL(cli_flags_read, CompileDbFlagsCtx, .root = args->root);
-    for (unsigned int at = 0u; (s_saved.cell != NULL) && (at < s_saved.includes); at += 1u)
+    CliFlagsSaved saved = {.words = 0u};
+    unsigned int place = 0u;
+    const CarcerMovableEntry *const cell =
+        EMBED_CALL(cli_flags_entered, CompileDbFlagsCtx, .root = args->root, .saved_out = &saved, .place_out = &place);
+    for (unsigned int at = 0u; (cell != NULL) && (at < saved.includes); at += 1u)
     {
         CliIncludeWord include = {0u, 0u};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_saved.cell,
-                                .offset = s_saved.include_at + ((unsigned long long)at * sizeof(include)),
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = saved.include_at + ((unsigned long long)at * sizeof(include)),
                                 .dst = &include,
                                 .bytes = sizeof(include)});
         char path[CLI_FLAGS_TEXT_BYTES];
         const unsigned long long length = g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){
-            .cell = s_saved.cell, .offset = s_saved.text_at + include.path, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_saved.cell, .offset = s_saved.text_at + include.path, .dst = path, .bytes = length});
+            .cell = cell, .offset = saved.text_at + include.path, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = cell, .offset = saved.text_at + include.path, .dst = path, .bytes = length});
         path[length] = '\0';
         int before = 0;
         unsigned int earlier = 0u;
@@ -951,20 +1037,23 @@ void cli_compile_db_includes_all(const CliCompileDbRootPathCfg *args)
         {
             CliIncludeWord other = {0u, 0u};
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = s_saved.cell,
-                                    .offset = s_saved.include_at + ((unsigned long long)earlier * sizeof(other)),
+                &(CarcerMovableCfg){.cell = cell,
+                                    .offset = saved.include_at + ((unsigned long long)earlier * sizeof(other)),
                                     .dst = &other,
                                     .bytes = sizeof(other)});
-            before = (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = s_saved.cell,
-                                                                                .offset = s_saved.text_at + other.path,
-                                                                                .src = path,
-                                                                                .bytes = length + 1ULL}) == 0);
+            before =
+                (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
+                     .cell = cell, .offset = saved.text_at + other.path, .src = path, .bytes = length + 1ULL}) == 0);
             earlier += 1u;
         }
         if (!before)
         {
             EMBED_CALL(args->each, CliEachPathTypeCfg, .context = args->context, .path = path, .type = include.type);
         }
+    }
+    if (cell != NULL)
+    {
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_saved_turnstiles, place);
     }
 }
 
@@ -983,23 +1072,26 @@ void cli_compile_db_includes_get(const CliCompileDbRootPathCfg *args)
 {
     static const unsigned int s_order[5] = {CLI_INCLUDE_QUOTE, CLI_INCLUDE_FOLDER, CLI_INCLUDE_SYSTEM,
                                             CLI_INCLUDE_AFTER, CLI_INCLUDE_FORCED};
-    EMBED_CALL(cli_flags_read, CompileDbFlagsCtx, .root = args->root);
+    CliFlagsSaved saved = {.words = 0u};
+    unsigned int place = 0u;
+    const CarcerMovableEntry *const cell =
+        EMBED_CALL(cli_flags_entered, CompileDbFlagsCtx, .root = args->root, .saved_out = &saved, .place_out = &place);
     // the file's own entry, else the entry sharing the max of its folders, the first of those that share as many
     unsigned int nearest = CLI_JSON_NONE;
     unsigned long long max = 0ULL;
-    for (unsigned int at = 0u; (s_saved.cell != NULL) && (at < s_saved.files); at += 1u)
+    for (unsigned int at = 0u; (cell != NULL) && (at < saved.files); at += 1u)
     {
         CliDefineNode one = {0u, 0u, 0u, 0u, 0u};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_saved.cell,
-                                .offset = s_saved.file_at + ((unsigned long long)at * sizeof(one)),
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = saved.file_at + ((unsigned long long)at * sizeof(one)),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         char file[CLI_FLAGS_TEXT_BYTES];
         const unsigned long long file_length = g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){
-            .cell = s_saved.cell, .offset = s_saved.text_at + one.path, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_saved.cell, .offset = s_saved.text_at + one.path, .dst = file, .bytes = file_length});
+            .cell = cell, .offset = saved.text_at + one.path, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = cell, .offset = saved.text_at + one.path, .dst = file, .bytes = file_length});
         file[file_length] = '\0';
         if (cellul.eq(&(CatenaFinitaCfg){.src = file, .other = args->path, .cap = CLI_POOL_BYTES}))
         {
@@ -1018,31 +1110,33 @@ void cli_compile_db_includes_get(const CliCompileDbRootPathCfg *args)
     {
         CliDefineNode file = {0u, 0u, 0u, 0u, 0u};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_saved.cell,
-                                .offset = s_saved.file_at + ((unsigned long long)nearest * sizeof(file)),
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = saved.file_at + ((unsigned long long)nearest * sizeof(file)),
                                 .dst = &file,
                                 .bytes = sizeof(file)});
         for (unsigned int at = file.include_first; at < (file.include_first + file.includes); at += 1u)
         {
             CliIncludeWord include = {0u, 0u};
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = s_saved.cell,
-                                    .offset = s_saved.include_at + ((unsigned long long)at * sizeof(include)),
+                &(CarcerMovableCfg){.cell = cell,
+                                    .offset = saved.include_at + ((unsigned long long)at * sizeof(include)),
                                     .dst = &include,
                                     .bytes = sizeof(include)});
             if (include.type == s_order[type])
             {
                 char path[CLI_FLAGS_TEXT_BYTES];
-                const unsigned long long path_length =
-                    g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = s_saved.cell,
-                                                                              .offset = s_saved.text_at + include.path,
-                                                                              .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
+                const unsigned long long path_length = g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){
+                    .cell = cell, .offset = saved.text_at + include.path, .bytes = CLI_FLAGS_TEXT_BYTES - 1ULL});
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                    .cell = s_saved.cell, .offset = s_saved.text_at + include.path, .dst = path, .bytes = path_length});
+                    .cell = cell, .offset = saved.text_at + include.path, .dst = path, .bytes = path_length});
                 path[path_length] = '\0';
                 EMBED_CALL(args->each, CliEachPathTypeCfg, .context = args->context, .path = path,
                            .type = s_order[type]);
             }
         }
+    }
+    if (cell != NULL)
+    {
+        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_saved_turnstiles, place);
     }
 }

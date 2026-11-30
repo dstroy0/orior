@@ -13,7 +13,7 @@
 #define CLI_COMMENT_LINES 65536u
 #define CLI_COMMENT_CAPACITY (1u << 18u)
 
-// The work state for the read of a comment, which the lock guards. It holds the text's lines and the lines of a block
+// The work state for the read of a comment, a local of that call. It holds the text's lines and the lines of a block
 // comment, `line_capacity` of each, and the comment marks of the language. It holds the texts that the call makes,
 // `capacity` bytes each. The lists and the texts share one cell, sized to the text
 typedef struct
@@ -34,8 +34,6 @@ typedef struct
     unsigned long long capacity;
 } CliCommentWorkState;
 
-static CliCommentWorkState s_work_state;
-
 typedef struct
 {
     const char *text;
@@ -43,6 +41,7 @@ typedef struct
     const char *path;
     VerbaLinea *out;
     unsigned int *at;
+    CliCommentWorkState *work_state;
 } PurposeCommentCtx;
 // a text's lines, as Rust's lines() splits them, CLI_COMMENT_LINES at max. The call reads them into the work state
 // where it has room for a list of them: their count
@@ -57,9 +56,9 @@ EMBED_INLINE unsigned int cli_lines_read(const PurposeCommentCtx *args)
         const unsigned long long end = bounds.stop;
         unsigned long long length = end - at;
         length -= bounds.stop - bounds.cut;
-        if (s_work_state.line != NULL)
+        if (args->work_state->line != NULL)
         {
-            s_work_state.line[lines] = (CliSpan){text + at, length};
+            args->work_state->line[lines] = (CliSpan){text + at, length};
         }
         lines += 1u;
         at = end + 1ULL;
@@ -71,7 +70,7 @@ EMBED_INLINE unsigned int cli_lines_read(const PurposeCommentCtx *args)
 // text has its bytes and one more, at max CLI_COMMENT_CAPACITY. 1, or 0 where the cellblock refuses the cell
 EMBED_INLINE int cli_byte_buffer_alloc(const PurposeCommentCtx *args)
 {
-    s_work_state.line = NULL;
+    args->work_state->line = NULL;
     const unsigned int lines = cli_lines_read(args);
     const unsigned int line_capacity = (lines != 0u) ? lines : 1u;
     const unsigned long long capacity =
@@ -83,20 +82,22 @@ EMBED_INLINE int cli_byte_buffer_alloc(const PurposeCommentCtx *args)
         return 0;
     }
     // the spans on the cell's boundary, the texts after them
-    s_work_state.line = (CliSpan *)(void *)cell;
-    s_work_state.body = s_work_state.line + line_capacity;
-    s_work_state.line_capacity = line_capacity;
-    s_work_state.made = cell + spans;
-    s_work_state.joined = s_work_state.made + capacity;
-    s_work_state.paragraph = s_work_state.joined + capacity;
-    s_work_state.capacity = capacity;
-    s_work_state.lines = cli_lines_read(args);
+    args->work_state->line = (CliSpan *)(void *)cell;
+    args->work_state->body = args->work_state->line + line_capacity;
+    args->work_state->line_capacity = line_capacity;
+    args->work_state->made = cell + spans;
+    args->work_state->joined = args->work_state->made + capacity;
+    args->work_state->paragraph = args->work_state->joined + capacity;
+    args->work_state->capacity = capacity;
+    args->work_state->lines = cli_lines_read(args);
     return 1;
 }
 
 static void cli_plugin_each(const CliEachPluginCfg *args)
 {
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->plugin->id, .other = s_work_state.id, .cap = CLI_POOL_BYTES}))
+    // Explicit cast reads the context as the record of the call
+    CliCommentWorkState *const work_state = (CliCommentWorkState *)args->context;
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->plugin->id, .other = work_state->id, .cap = CLI_POOL_BYTES}))
     {
         return;
     }
@@ -123,26 +124,27 @@ static void cli_plugin_each(const CliEachPluginCfg *args)
                    .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &json,
                                       .array = block, .index = 1u),
                    .length_pointer = NULL);
-    s_work_state.has_line = line != NULL;
+    work_state->has_line = line != NULL;
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_work_state.line_mark, .src = (line != NULL) ? line : "", .cap = sizeof(s_work_state.line_mark)});
-    s_work_state.has_block = (open != NULL) && (close != NULL);
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = s_work_state.open, .text = open, .otherwise = "");
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = s_work_state.close, .text = close,
+        .dst = work_state->line_mark, .src = (line != NULL) ? line : "", .cap = sizeof(work_state->line_mark)});
+    work_state->has_block = (open != NULL) && (close != NULL);
+    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = work_state->open, .text = open, .otherwise = "");
+    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = work_state->close, .text = close,
                .otherwise = "");
     // the first plugin of the id names the marks
-    s_work_state.id[0] = '\0';
+    work_state->id[0] = '\0';
 }
 
 // the comment marks of the language of the file at `path`, as its plugin names them, read into the work state
 EMBED_INLINE void cli_marks_get(const PurposeCommentCtx *args)
 {
     const char *path = args->path;
-    s_work_state.has_line = 0;
-    s_work_state.has_block = 0;
-    if (EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = path, .id = s_work_state.id))
+    args->work_state->has_line = 0;
+    args->work_state->has_block = 0;
+    if (EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = path, .id = args->work_state->id))
     {
-        EMBED_CALL(cli_plugins_each_table.each, CliPluginsEachCfg, .each = cli_plugin_each, .context = NULL);
+        EMBED_CALL(cli_plugins_each_table.each, CliPluginsEachCfg, .each = cli_plugin_each,
+                   .context = args->work_state);
     }
 }
 
@@ -151,7 +153,7 @@ EMBED_INLINE void cli_marks_get(const PurposeCommentCtx *args)
 static void cli_sentences(const PurposeCommentCtx *args)
 {
     const char *text = args->text;
-    VerbaLinea joined = {s_work_state.joined, s_work_state.capacity, 0ULL};
+    VerbaLinea joined = {args->work_state->joined, args->work_state->capacity, 0ULL};
     unsigned long long characters = 0ULL;
     unsigned long long cut = 0ULL;
     int in_word = 0;
@@ -181,24 +183,24 @@ static void cli_sentences(const PurposeCommentCtx *args)
     }
     if (characters <= CLI_PURPOSE_TEXT_MAX_LEN)
     {
-        mmgr_line_put_n(args->out, s_work_state.joined, joined.at);
+        mmgr_line_put_n(args->out, args->work_state->joined, joined.at);
         return;
     }
     // the cut's last sentence end after its first third, else the cut without white space at its end, and an ellipsis
     for (unsigned long long end = cut; end >= 2ULL; end -= 1ULL)
     {
-        if ((s_work_state.joined[end - 2ULL] == '.') && (s_work_state.joined[end - 1ULL] == ' '))
+        if ((args->work_state->joined[end - 2ULL] == '.') && (args->work_state->joined[end - 1ULL] == ' '))
         {
             if ((end - 2ULL) > (CLI_PURPOSE_TEXT_MAX_LEN / 3u))
             {
-                mmgr_line_put_n(args->out, s_work_state.joined, end - 1ULL);
+                mmgr_line_put_n(args->out, args->work_state->joined, end - 1ULL);
                 return;
             }
             break;
         }
     }
     const CliSpan trimmed = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
-                                       .span = (CliSpan){s_work_state.joined, cut});
+                                       .span = (CliSpan){args->work_state->joined, cut});
     mmgr_line_put_n(args->out, trimmed.at, trimmed.length);
     mmgr_line_put(args->out, "\xe2\x80\xa6");
 }
@@ -207,12 +209,12 @@ static void cli_sentences(const PurposeCommentCtx *args)
 EMBED_INLINE void cli_first_paragraph(const PurposeCommentCtx *args)
 {
     const unsigned long long begun = args->out->at;
-    VerbaLinea joined = {s_work_state.joined, s_work_state.capacity, 0ULL};
+    VerbaLinea joined = {args->work_state->joined, args->work_state->capacity, 0ULL};
     unsigned int reserved = 0u;
-    for (unsigned int at = 0u; at < s_work_state.lines; at += 1u)
+    for (unsigned int at = 0u; at < args->work_state->lines; at += 1u)
     {
         const CliSpan trimmed =
-            EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg, .span = s_work_state.line[at]);
+            EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg, .span = args->work_state->line[at]);
         if (trimmed.length == 0ULL)
         {
             if (reserved != 0u)
@@ -240,8 +242,8 @@ EMBED_INLINE void cli_first_paragraph(const PurposeCommentCtx *args)
         reserved += 1u;
     }
     // each link's address left out, then the marks
-    const char *rest = s_work_state.joined;
-    const char *const end = s_work_state.joined + joined.at;
+    const char *rest = args->work_state->joined;
+    const char *const end = args->work_state->joined + joined.at;
     for (;;)
     {
         const char *open = NULL;
@@ -300,24 +302,25 @@ EMBED_INLINE void cli_block_read(const PurposeCommentCtx *args)
     unsigned int *at = args->at;
     VerbaLinea *out = args->out;
     // the work state's lines from `at` on, joined by newlines
-    VerbaLinea rest = {s_work_state.joined, s_work_state.capacity, 0ULL};
-    for (unsigned int line = *at; line < s_work_state.lines; line += 1u)
+    VerbaLinea rest = {args->work_state->joined, args->work_state->capacity, 0ULL};
+    for (unsigned int line = *at; line < args->work_state->lines; line += 1u)
     {
         if (line != *at)
         {
             mmgr_line_ch(&rest, '\n');
         }
-        mmgr_line_put_n(&rest, s_work_state.line[line].at, s_work_state.line[line].length);
+        mmgr_line_put_n(&rest, args->work_state->line[line].at, args->work_state->line[line].length);
     }
     mmgr_line_finish(&rest);
-    const char *const joined = s_work_state.joined;
+    const char *const joined = args->work_state->joined;
     const char *const opened = cellul.find(&(CatenaFinitaCfg){
-        .src = joined, .cap = CLI_POOL_BYTES, .other = s_work_state.open, .other_cap = CLI_POOL_BYTES});
-    const unsigned long long from = ((opened != NULL) ? (unsigned long long)(opened - joined) : 0ULL) +
-                                    cellul.len(&(CatenaFinitaCfg){.src = s_work_state.open, .cap = CLI_POOL_BYTES});
+        .src = joined, .cap = CLI_POOL_BYTES, .other = args->work_state->open, .other_cap = CLI_POOL_BYTES});
+    const unsigned long long from =
+        ((opened != NULL) ? (unsigned long long)(opened - joined) : 0ULL) +
+        cellul.len(&(CatenaFinitaCfg){.src = args->work_state->open, .cap = CLI_POOL_BYTES});
     const char *const closed = (from <= rest.at) ? cellul.find(&(CatenaFinitaCfg){.src = joined + from,
                                                                                   .cap = CLI_POOL_BYTES,
-                                                                                  .other = s_work_state.close,
+                                                                                  .other = args->work_state->close,
                                                                                   .other_cap = CLI_POOL_BYTES})
                                                  : NULL;
     unsigned long long end = rest.at;
@@ -327,7 +330,7 @@ EMBED_INLINE void cli_block_read(const PurposeCommentCtx *args)
         end = (unsigned long long)(closed - joined);
         unsigned int newlines = 0u;
         for (unsigned long long place = 0ULL;
-             place < (end + cellul.len(&(CatenaFinitaCfg){.src = s_work_state.close, .cap = CLI_POOL_BYTES}));
+             place < (end + cellul.len(&(CatenaFinitaCfg){.src = args->work_state->close, .cap = CLI_POOL_BYTES}));
              place += 1ULL)
         {
             newlines += (joined[place] == '\n') ? 1u : 0u;
@@ -336,20 +339,20 @@ EMBED_INLINE void cli_block_read(const PurposeCommentCtx *args)
     }
     else
     {
-        *at = s_work_state.lines;
+        *at = args->work_state->lines;
     }
     // the body's lines, each without its marks, no more than the lines of the work state that they come from
     unsigned int count = 0u;
     const unsigned long long length = (end > from) ? (end - from) : 0ULL;
-    for (unsigned long long place = 0ULL; (place < length) && (count < s_work_state.line_capacity);)
+    for (unsigned long long place = 0ULL; (place < length) && (count < args->work_state->line_capacity);)
     {
         const CliTextLine bounds =
             EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = joined + from, .at = place, .size = length);
-        s_work_state.body[count] = (CliSpan){joined + from + place, bounds.cut - place};
+        args->work_state->body[count] = (CliSpan){joined + from + place, bounds.cut - place};
         count += 1u;
         place = bounds.next;
     }
-    EMBED_CALL(cli_purpose_lines_count.purpose_uncommented, CliPurposeLinesCountCfg, .lines = s_work_state.body,
+    EMBED_CALL(cli_purpose_lines_count.purpose_uncommented, CliPurposeLinesCountCfg, .lines = args->work_state->body,
                .count = count, .mark = "*", .out = out);
 }
 
@@ -379,48 +382,51 @@ EMBED_INLINE void cli_comment_read(const PurposeCommentCtx *args)
         (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "rst", .cap = CLI_POOL_BYTES})) ||
         (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "txt", .cap = CLI_POOL_BYTES})))
     {
-        VerbaLinea paragraph = {s_work_state.made, s_work_state.capacity, 0ULL};
-        EMBED_CALL(cli_first_paragraph, PurposeCommentCtx, .out = &paragraph);
-        memor.cpy(&(MemoriaCfg){.dst = s_work_state.paragraph, .src = s_work_state.made, .bytes = paragraph.at});
-        EMBED_CALL(cli_sentences, PurposeCommentCtx, .text = s_work_state.paragraph, .size = paragraph.at, .out = out);
+        VerbaLinea paragraph = {args->work_state->made, args->work_state->capacity, 0ULL};
+        EMBED_CALL(cli_first_paragraph, PurposeCommentCtx, .work_state = args->work_state, .out = &paragraph);
+        memor.cpy(
+            &(MemoriaCfg){.dst = args->work_state->paragraph, .src = args->work_state->made, .bytes = paragraph.at});
+        EMBED_CALL(cli_sentences, PurposeCommentCtx, .work_state = args->work_state,
+                   .text = args->work_state->paragraph, .size = paragraph.at, .out = out);
         return;
     }
     cli_marks_get(args);
     unsigned int at =
-        ((s_work_state.lines > 0u) && EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg,
-                                                 .span = s_work_state.line[0], .text = "#!"))
+        ((args->work_state->lines > 0u) && EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg,
+                                                      .span = args->work_state->line[0], .text = "#!"))
             ? 1u
             : 0u;
-    while (at < s_work_state.lines)
+    while (at < args->work_state->lines)
     {
         const CliSpan trimmed =
-            EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg, .span = s_work_state.line[at]);
+            EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg, .span = args->work_state->line[at]);
         if (trimmed.length == 0ULL)
         {
             at += 1u;
             continue;
         }
-        VerbaLinea text_line = {s_work_state.made, s_work_state.capacity, 0ULL};
-        if (s_work_state.has_line && EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg,
-                                                .span = trimmed, .text = s_work_state.line_mark))
+        VerbaLinea text_line = {args->work_state->made, args->work_state->capacity, 0ULL};
+        if (args->work_state->has_line && EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg,
+                                                     .span = trimmed, .text = args->work_state->line_mark))
         {
             const unsigned int start = at;
-            while ((at < s_work_state.lines) &&
+            while ((at < args->work_state->lines) &&
                    EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg,
                               .span = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
-                                                 .span = s_work_state.line[at]),
-                              .text = s_work_state.line_mark))
+                                                 .span = args->work_state->line[at]),
+                              .text = args->work_state->line_mark))
             {
                 at += 1u;
             }
             EMBED_CALL(cli_purpose_lines_count.purpose_uncommented, CliPurposeLinesCountCfg,
-                       .lines = s_work_state.line + start, .count = at - start, .mark = s_work_state.line_mark,
-                       .out = &text_line);
+                       .lines = args->work_state->line + start, .count = at - start,
+                       .mark = args->work_state->line_mark, .out = &text_line);
         }
-        else if (s_work_state.has_block && EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg,
-                                                      .span = trimmed, .text = s_work_state.open))
+        else if (args->work_state->has_block &&
+                 EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg, .span = trimmed,
+                            .text = args->work_state->open))
         {
-            EMBED_CALL(cli_block_read, PurposeCommentCtx, .at = &at, .out = &text_line);
+            EMBED_CALL(cli_block_read, PurposeCommentCtx, .work_state = args->work_state, .at = &at, .out = &text_line);
         }
         else if ((cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "py", .cap = CLI_POOL_BYTES})) &&
                  (EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg, .span = trimmed,
@@ -456,13 +462,14 @@ EMBED_INLINE void cli_comment_read(const PurposeCommentCtx *args)
             return;
         }
         const CliSpan comment = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
-                                           .span = (CliSpan){s_work_state.made, text_line.at});
+                                           .span = (CliSpan){args->work_state->made, text_line.at});
         if ((comment.length != 0ULL) && !EMBED_CALL(cli_purpose_lines.purpose_license, CliPurposeLinesCfg,
-                                                    .text = s_work_state.made, .length = text_line.at))
+                                                    .text = args->work_state->made, .length = text_line.at))
         {
-            memor.cpy(&(MemoriaCfg){.dst = s_work_state.paragraph, .src = s_work_state.made, .bytes = text_line.at});
-            EMBED_CALL(cli_sentences, PurposeCommentCtx, .text = s_work_state.paragraph, .size = text_line.at,
-                       .out = out);
+            memor.cpy(&(MemoriaCfg){
+                .dst = args->work_state->paragraph, .src = args->work_state->made, .bytes = text_line.at});
+            EMBED_CALL(cli_sentences, PurposeCommentCtx, .work_state = args->work_state,
+                       .text = args->work_state->paragraph, .size = text_line.at, .out = out);
             return;
         }
     }
@@ -470,12 +477,12 @@ EMBED_INLINE void cli_comment_read(const PurposeCommentCtx *args)
 
 void cli_purpose_first_comment(const CliPurposePathTextCfg *args)
 {
-    if (EMBED_CALL(cli_byte_buffer_alloc, PurposeCommentCtx, .text = args->text, .size = args->size))
+    CliCommentWorkState work_state = {.lines = 0u};
+    if (EMBED_CALL(cli_byte_buffer_alloc, PurposeCommentCtx, .work_state = &work_state, .text = args->text,
+                   .size = args->size))
     {
-        EMBED_CALL(cli_comment_read, PurposeCommentCtx, .path = args->path, .text = args->text, .out = args->out);
+        EMBED_CALL(cli_comment_read, PurposeCommentCtx, .work_state = &work_state, .path = args->path,
+                   .text = args->text, .out = args->out);
     }
-    g_platform_guard->persistent_buf_release(s_work_state.line, g_cli_purpose_owner);
-    s_work_state.line = NULL;
-    s_work_state.body = NULL;
-    s_work_state.lines = 0u;
+    g_platform_guard->persistent_buf_release(work_state.line, g_cli_purpose_owner);
 }

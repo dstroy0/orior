@@ -13,10 +13,11 @@
 // the bytes the line of what git reports of a commit is taken with
 #define CLI_GIT_OUTPUT_CAPACITY (1ULL << 20u)
 
-// What a commit is made of, guarded by the lock in one cell sized to the files chosen and the message: the files of one
-// repository in part and whole, the words git is run with, the chosen paths, each chosen path's
-// repository and whether it is committed yet, the paths as git is given them from the repository's folder, and the
-// message trimmed, in a capacity of `message_capacity` bytes
+// What one commit holds, a record of its call. The lists are in one cell sized to the files chosen and the message.
+// They are the files of one repository in part and whole, the words git runs with, and the chosen paths. Then each
+// chosen path's repository and whether the commit has it yet, and the paths as git takes them from the folder of
+// the repository. Then the message trimmed, in a capacity of `message_capacity` bytes. Last, the repositories read
+// for the commit and the path of each
 typedef struct
 {
     CliGitPart *own_parts;
@@ -28,11 +29,9 @@ typedef struct
     char (*displayed)[CLI_PATH_MAX_LEN];
     char *message;
     unsigned long long message_capacity;
+    CliRepositories repositories;
+    const char *repos[CLI_GIT_REPOSITORIES];
 } CliCommitting;
-
-static CliCommitting s_committing;
-static CliRepositories s_repositories;
-static const char *s_repos[CLI_GIT_REPOSITORIES];
 
 typedef struct GitCommitCtx GitCommitCtx;
 struct GitCommitCtx
@@ -56,6 +55,7 @@ struct GitCommitCtx
     unsigned long long from;
     int push;
     int (*commit)(const GitCommitCtx *args);
+    CliCommitting *committing;
 };
 // the commit's capacity taken for `count` chosen paths and `message` trimmed, the message's capacity CLI_GIT_MESSAGE at
 // the max: 1, or 0 with why given where more files are chosen than a commit takes or the cellblock could not meet it
@@ -86,15 +86,15 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
     }
     // each list starts on a boundary its type requires: the cell's on MMGR_CARCER_ALIGN, the parts' and the pointers'
     // lengths multiples of a pointer's, and the marks' of an int's
-    s_committing.own_parts = (CliGitPart *)(void *)cell;
-    s_committing.words = (const char **)(void *)(cell + parts);
-    s_committing.own_full_files = s_committing.words + (many + 8ULL);
-    s_committing.paths = s_committing.own_full_files + many;
-    s_committing.owner = (unsigned int *)(void *)(cell + parts + pointers);
-    s_committing.done = (int *)(void *)(s_committing.owner + many);
-    s_committing.displayed = (char (*)[CLI_PATH_MAX_LEN])(void *)(cell + parts + pointers + marks);
-    s_committing.message = cell + parts + pointers + marks + (many * CLI_PATH_MAX_LEN);
-    s_committing.message_capacity = capacity;
+    args->committing->own_parts = (CliGitPart *)(void *)cell;
+    args->committing->words = (const char **)(void *)(cell + parts);
+    args->committing->own_full_files = args->committing->words + (many + 8ULL);
+    args->committing->paths = args->committing->own_full_files + many;
+    args->committing->owner = (unsigned int *)(void *)(cell + parts + pointers);
+    args->committing->done = (int *)(void *)(args->committing->owner + many);
+    args->committing->displayed = (char (*)[CLI_PATH_MAX_LEN])(void *)(cell + parts + pointers + marks);
+    args->committing->message = cell + parts + pointers + marks + (many * CLI_PATH_MAX_LEN);
+    args->committing->message_capacity = capacity;
     return 1;
 }
 
@@ -104,7 +104,7 @@ EMBED_INLINE int cli_message(const GitCommitCtx *args)
     const char *from = args->message;
     const char *to = args->message + cellul.len(&(CatenaFinitaCfg){.src = args->message, .cap = CLI_POOL_BYTES});
     EMBED_CALL(cli_git_from_internal.trim, CliGitFromCtx, .from = &from, .to = &to);
-    VerbaLinea line = {s_committing.message, s_committing.message_capacity, 0ULL};
+    VerbaLinea line = {args->committing->message, args->committing->message_capacity, 0ULL};
     mmgr_line_put_n(&line, from, (unsigned long long)(to - from));
     if ((from == to) || (mmgr_line_finish(&line) == 0ULL))
     {
@@ -120,12 +120,12 @@ EMBED_INLINE unsigned int cli_displayed_words(const GitCommitCtx *args)
     unsigned int at = args->at;
     for (unsigned int index = 0u; index < args->count; index += 1u)
     {
-        char *const displayed = s_committing.displayed[args->first + index];
+        char *const displayed = args->committing->displayed[args->first + index];
         VerbaLinea line = {displayed, CLI_PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, "./");
         mmgr_line_put(&line, args->paths[index]);
         mmgr_line_finish(&line);
-        s_committing.words[at] = displayed;
+        args->committing->words[at] = displayed;
         at += 1u;
     }
     return at;
@@ -159,24 +159,26 @@ EMBED_INLINE int cli_commit_in(const GitCommitCtx *args)
         mmgr_line_put(err_msg, "a commit's work state could not be allocated");
         return 0;
     }
-    s_committing.words[0] = "add";
-    s_committing.words[1] = "-A";
-    s_committing.words[2] = "--";
-    unsigned int words =
-        EMBED_CALL(cli_displayed_words, GitCommitCtx, .paths = args->paths, .count = count, .first = 0u, .at = 3u);
-    int made = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
-                          .request = s_committing.words, .count = words, .out = &run_result.line, .err_msg = err_msg);
+    args->committing->words[0] = "add";
+    args->committing->words[1] = "-A";
+    args->committing->words[2] = "--";
+    unsigned int words = EMBED_CALL(cli_displayed_words, GitCommitCtx, .committing = args->committing,
+                                    .paths = args->paths, .count = count, .first = 0u, .at = 3u);
+    int made =
+        EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
+                   .request = args->committing->words, .count = words, .out = &run_result.line, .err_msg = err_msg);
     if (made)
     {
         platform_text_reset(&run_result);
-        s_committing.words[0] = "commit";
-        s_committing.words[1] = "-m";
-        s_committing.words[2] = s_committing.message;
-        s_committing.words[3] = "--";
-        words =
-            EMBED_CALL(cli_displayed_words, GitCommitCtx, .paths = args->paths, .count = count, .first = 0u, .at = 4u);
-        made = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
-                          .request = s_committing.words, .count = words, .out = &run_result.line, .err_msg = err_msg);
+        args->committing->words[0] = "commit";
+        args->committing->words[1] = "-m";
+        args->committing->words[2] = args->committing->message;
+        args->committing->words[3] = "--";
+        words = EMBED_CALL(cli_displayed_words, GitCommitCtx, .committing = args->committing, .paths = args->paths,
+                           .count = count, .first = 0u, .at = 4u);
+        made =
+            EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
+                       .request = args->committing->words, .count = words, .out = &run_result.line, .err_msg = err_msg);
     }
     if (made)
     {
@@ -247,14 +249,15 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     if (made && (args->full_files_count != 0u))
     {
         platform_text_reset(&run_result);
-        s_committing.words[0] = "add";
-        s_committing.words[1] = "-A";
-        s_committing.words[2] = "--";
-        const unsigned int words = EMBED_CALL(cli_displayed_words, GitCommitCtx, .paths = args->whole,
-                                              .count = args->full_files_count, .first = 0u, .at = 3u);
-        made = EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = s_committing.words,
-                          .count = words, .index = index, .input = NULL, .length = 0ULL, .out = &run_result.line,
-                          .err_msg = err_msg);
+        args->committing->words[0] = "add";
+        args->committing->words[1] = "-A";
+        args->committing->words[2] = "--";
+        const unsigned int words =
+            EMBED_CALL(cli_displayed_words, GitCommitCtx, .committing = args->committing, .paths = args->whole,
+                       .count = args->full_files_count, .first = 0u, .at = 3u);
+        made = EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder,
+                          .request = args->committing->words, .count = words, .index = index, .input = NULL,
+                          .length = 0ULL, .out = &run_result.line, .err_msg = err_msg);
     }
     for (unsigned int at = 0u; made && (at < args->part_count); at += 1u)
     {
@@ -302,7 +305,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     if (made)
     {
         platform_text_reset(&run_result);
-        const char *const commit[3] = {"commit", "-m", s_committing.message};
+        const char *const commit[3] = {"commit", "-m", args->committing->message};
         made =
             EMBED_CALL(cli_git_root_internal.run, CliGitRootCtx, .root = args->folder, .request = commit, .count = 3u,
                        .index = index, .input = NULL, .length = 0ULL, .out = &run_result.line, .err_msg = err_msg);
@@ -310,21 +313,21 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = index);
     if (made)
     {
-        s_committing.words[0] = "reset";
-        s_committing.words[1] = "-q";
-        s_committing.words[2] = "--";
-        unsigned int words = EMBED_CALL(cli_displayed_words, GitCommitCtx, .paths = args->whole,
-                                        .count = args->full_files_count, .first = 0u, .at = 3u);
+        args->committing->words[0] = "reset";
+        args->committing->words[1] = "-q";
+        args->committing->words[2] = "--";
+        unsigned int words = EMBED_CALL(cli_displayed_words, GitCommitCtx, .committing = args->committing,
+                                        .paths = args->whole, .count = args->full_files_count, .first = 0u, .at = 3u);
         for (unsigned int at = 0u; at < args->part_count; at += 1u)
         {
             const char *const path = args->parts[at].path;
-            words = EMBED_CALL(cli_displayed_words, GitCommitCtx, .paths = &path, .count = 1u,
-                               .first = args->full_files_count + at, .at = words);
+            words = EMBED_CALL(cli_displayed_words, GitCommitCtx, .committing = args->committing, .paths = &path,
+                               .count = 1u, .first = args->full_files_count + at, .at = words);
         }
         char reset_buf[CLI_PATH_MAX_LEN];
         VerbaLinea reset = {reset_buf, sizeof(reset_buf), 0ULL};
         made = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
-                          .request = s_committing.words, .count = words, .out = &reset, .err_msg = err_msg);
+                          .request = args->committing->words, .count = words, .out = &reset, .err_msg = err_msg);
     }
     if (made)
     {
@@ -343,17 +346,18 @@ EMBED_INLINE int cli_own(const GitCommitCtx *args)
     unsigned int count = args->count;
     // the repositories read for this commit, given back as it ends
     EMBED_CALL(cli_git_root_found_repositories.repositories, CliGitRootFoundRepositoriesCfg, .root = root,
-               .found_repositories_pointer = &s_repositories);
-    for (unsigned int at = 0u; at < s_repositories.count; at += 1u)
+               .found_repositories_pointer = &args->committing->repositories);
+    for (unsigned int at = 0u; at < args->committing->repositories.count; at += 1u)
     {
-        s_repos[at] = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &s_repositories.text,
-                                 .at = s_repositories.item[at].path);
+        args->committing->repos[at] = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
+                                                 .text_read = &args->committing->repositories.text,
+                                                 .at = args->committing->repositories.item[at].path);
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const char *const owner =
-            EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = s_repositories.count,
-                       .path = args->paths[at],
+            EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = args->committing->repos,
+                       .count = args->committing->repositories.count, .path = args->paths[at],
                        .length = cellul.len(&(CatenaFinitaCfg){.src = args->paths[at], .cap = CLI_POOL_BYTES}));
         if (owner == NULL)
         {
@@ -361,11 +365,11 @@ EMBED_INLINE int cli_own(const GitCommitCtx *args)
             mmgr_line_put(args->err_msg, args->paths[at]);
             return 0;
         }
-        for (unsigned int repo = 0u; repo < s_repositories.count; repo += 1u)
+        for (unsigned int repo = 0u; repo < args->committing->repositories.count; repo += 1u)
         {
-            s_committing.owner[at] = (s_repos[repo] == owner) ? repo : s_committing.owner[at];
+            args->committing->owner[at] = (args->committing->repos[repo] == owner) ? repo : args->committing->owner[at];
         }
-        s_committing.done[at] = 0;
+        args->committing->done[at] = 0;
     }
     return 1;
 }
@@ -375,10 +379,10 @@ EMBED_INLINE void cli_repo_folder(const GitCommitCtx *args)
 {
     VerbaLinea line = {args->folder_out, CLI_PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
-    if (s_repos[args->repo][0] != '\0')
+    if (args->committing->repos[args->repo][0] != '\0')
     {
         mmgr_line_ch(&line, '/');
-        mmgr_line_put(&line, s_repos[args->repo]);
+        mmgr_line_put(&line, args->committing->repos[args->repo]);
     }
     mmgr_line_finish(&line);
 }
@@ -386,7 +390,8 @@ EMBED_INLINE void cli_repo_folder(const GitCommitCtx *args)
 // a path of the tree as its repository's folder gives it
 EMBED_INLINE const char *cli_short(const GitCommitCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_repos[args->repo], .cap = CLI_POOL_BYTES});
+    const unsigned long long length =
+        cellul.len(&(CatenaFinitaCfg){.src = args->committing->repos[args->repo], .cap = CLI_POOL_BYTES});
     return (length == 0ULL) ? args->path : (args->path + length + 1ULL);
 }
 
@@ -396,7 +401,8 @@ EMBED_INLINE const char *cli_short(const GitCommitCtx *args)
 EMBED_INLINE int cli_repo_committed(const GitCommitCtx *args)
 {
     char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_repo_folder, GitCommitCtx, .root = args->root, .repo = args->repo, .folder_out = folder);
+    EMBED_CALL(cli_repo_folder, GitCommitCtx, .committing = args->committing, .root = args->root, .repo = args->repo,
+               .folder_out = folder);
     char error[CLI_PATH_MAX_LEN];
     VerbaLinea why = {error, sizeof(error), 0ULL};
     mmgr_line_put(args->out, (args->out->at != args->from) ? "\n" : "");
@@ -404,8 +410,9 @@ EMBED_INLINE int cli_repo_committed(const GitCommitCtx *args)
     GitCommitCtx committing = *args;
     committing.folder = folder;
     committing.err_msg = &why;
-    int done =
-        EMBED_CALL(cli_message, GitCommitCtx, .message = args->message, .err_msg = &why) && args->commit(&committing);
+    int done = EMBED_CALL(cli_message, GitCommitCtx, .committing = args->committing, .message = args->message,
+                          .err_msg = &why) &&
+               args->commit(&committing);
     // the repository committed to is pushed where asked, git's words after the commit's line
     if (done && args->push)
     {
@@ -424,112 +431,114 @@ EMBED_INLINE int cli_repo_committed(const GitCommitCtx *args)
 
 int cli_git_commit(const CliGitRootOutCountCfg *args)
 {
+    CliCommitting committing = {0};
     if (args->count == 0u)
     {
         mmgr_line_put(args->err_msg, "no file is chosen to commit");
         return 0;
     }
-    int ok = EMBED_CALL(cli_committing_alloc, GitCommitCtx, .message = args->message, .count = args->count,
-                        .err_msg = args->err_msg) &&
-             EMBED_CALL(cli_own, GitCommitCtx, .root = args->root, .paths = args->paths, .count = args->count,
-                        .err_msg = args->err_msg);
+    int ok = EMBED_CALL(cli_committing_alloc, GitCommitCtx, .committing = &committing, .message = args->message,
+                        .count = args->count, .err_msg = args->err_msg) &&
+             EMBED_CALL(cli_own, GitCommitCtx, .committing = &committing, .root = args->root, .paths = args->paths,
+                        .count = args->count, .err_msg = args->err_msg);
     const unsigned long long from = args->out->at;
     for (unsigned int first = 0u; ok && (first < args->count); first += 1u)
     {
-        if (s_committing.done[first])
+        if (committing.done[first])
         {
             continue;
         }
-        const unsigned int repo = s_committing.owner[first];
+        const unsigned int repo = committing.owner[first];
         unsigned int group = 0u;
         for (unsigned int at = first; at < args->count; at += 1u)
         {
-            if (!s_committing.done[at] && (s_committing.owner[at] == repo))
+            if (!committing.done[at] && (committing.owner[at] == repo))
             {
-                s_committing.own_full_files[group] =
-                    EMBED_CALL(cli_short, GitCommitCtx, .path = args->paths[at], .repo = repo);
-                s_committing.done[at] = 1;
+                committing.own_full_files[group] = EMBED_CALL(cli_short, GitCommitCtx, .committing = &committing,
+                                                              .path = args->paths[at], .repo = repo);
+                committing.done[at] = 1;
                 group += 1u;
             }
         }
-        ok = EMBED_CALL(cli_repo_committed, GitCommitCtx, .root = args->root, .repo = repo, .message = args->message,
-                        .out = args->out, .err_msg = args->err_msg, .from = from, .push = args->push,
-                        .commit = cli_commit_in, .paths = s_committing.own_full_files, .count = group);
+        ok =
+            EMBED_CALL(cli_repo_committed, GitCommitCtx, .committing = &committing, .root = args->root, .repo = repo,
+                       .message = args->message, .out = args->out, .err_msg = args->err_msg, .from = from,
+                       .push = args->push, .commit = cli_commit_in, .paths = committing.own_full_files, .count = group);
     }
-    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_repositories.text);
-    g_platform_guard->persistent_buf_release(s_committing.own_parts, g_cli_git_owner);
-    s_committing = (CliCommitting){0};
+    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &committing.repositories.text);
+    g_platform_guard->persistent_buf_release(committing.own_parts, g_cli_git_owner);
     return ok;
 }
 
 int cli_git_commit_parts(const CliGitRootCfg *args)
 {
+    CliCommitting committing = {0};
     if ((args->full_files_count == 0u) && (args->part_count == 0u))
     {
         mmgr_line_put(args->err_msg, "no file is chosen to commit");
         return 0;
     }
     const unsigned int count = args->full_files_count + args->part_count;
-    int ok = EMBED_CALL(cli_committing_alloc, GitCommitCtx, .message = args->message, .count = count,
-                        .err_msg = args->err_msg);
+    int ok = EMBED_CALL(cli_committing_alloc, GitCommitCtx, .committing = &committing, .message = args->message,
+                        .count = count, .err_msg = args->err_msg);
     for (unsigned int at = 0u; ok && (at < count); at += 1u)
     {
-        s_committing.paths[at] =
+        committing.paths[at] =
             (at < args->full_files_count) ? args->whole[at] : args->parts[at - args->full_files_count].path;
     }
-    ok = ok && EMBED_CALL(cli_own, GitCommitCtx, .root = args->root, .paths = s_committing.paths, .count = count,
-                          .err_msg = args->err_msg);
+    ok = ok && EMBED_CALL(cli_own, GitCommitCtx, .committing = &committing, .root = args->root,
+                          .paths = committing.paths, .count = count, .err_msg = args->err_msg);
     const unsigned long long from = args->out->at;
     unsigned int first = 0u;
     while (ok && (first < count))
     {
-        if (s_committing.done[first])
+        if (committing.done[first])
         {
             first += 1u;
             continue;
         }
-        const unsigned int repo = s_committing.owner[first];
+        const unsigned int repo = committing.owner[first];
         unsigned int own_full_files = 0u;
         unsigned int own_parts = 0u;
         for (unsigned int at = first; at < count; at += 1u)
         {
-            if (s_committing.done[at] || (s_committing.owner[at] != repo))
+            if (committing.done[at] || (committing.owner[at] != repo))
             {
                 continue;
             }
-            s_committing.done[at] = 1;
+            committing.done[at] = 1;
             // a path of `whole` that is a part's as well is committed as the part
             unsigned int part = args->part_count;
             for (unsigned int each = 0u; (part == args->part_count) && (each < args->part_count); each += 1u)
             {
                 part = (cellul.eq(&(CatenaFinitaCfg){
-                           .src = args->parts[each].path, .other = s_committing.paths[at], .cap = CLI_POOL_BYTES}))
+                           .src = args->parts[each].path, .other = committing.paths[at], .cap = CLI_POOL_BYTES}))
                            ? each
                            : part;
             }
             if (part < args->part_count)
             {
-                s_committing.own_parts[own_parts] =
-                    (CliGitPart){EMBED_CALL(cli_short, GitCommitCtx, .path = s_committing.paths[at], .repo = repo),
+                committing.own_parts[own_parts] =
+                    (CliGitPart){EMBED_CALL(cli_short, GitCommitCtx, .committing = &committing,
+                                            .path = committing.paths[at], .repo = repo),
                                  args->parts[part].text, args->parts[part].length};
                 own_parts += 1u;
             }
             else
             {
-                s_committing.own_full_files[own_full_files] =
-                    EMBED_CALL(cli_short, GitCommitCtx, .path = s_committing.paths[at], .repo = repo);
+                committing.own_full_files[own_full_files] = EMBED_CALL(
+                    cli_short, GitCommitCtx, .committing = &committing, .path = committing.paths[at], .repo = repo);
                 own_full_files += 1u;
             }
         }
-        ok = EMBED_CALL(cli_repo_committed, GitCommitCtx, .root = args->root, .repo = repo, .message = args->message,
-                        .out = args->out, .err_msg = args->err_msg, .from = from, .push = args->push,
-                        .commit = cli_commit_parts_in, .whole = s_committing.own_full_files,
-                        .full_files_count = own_full_files, .parts = s_committing.own_parts, .part_count = own_parts);
+        ok = EMBED_CALL(cli_repo_committed, GitCommitCtx, .committing = &committing, .root = args->root, .repo = repo,
+                        .message = args->message, .out = args->out, .err_msg = args->err_msg, .from = from,
+                        .push = args->push, .commit = cli_commit_parts_in, .whole = committing.own_full_files,
+                        .full_files_count = own_full_files, .parts = committing.own_parts, .part_count = own_parts);
         first += 1u;
     }
-    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_repositories.text);
-    g_platform_guard->persistent_buf_release(s_committing.own_parts, g_cli_git_owner);
-    s_committing = (CliCommitting){0};
+    EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &committing.repositories.text);
+    g_platform_guard->persistent_buf_release(committing.own_parts, g_cli_git_owner);
     return ok;
 }
 

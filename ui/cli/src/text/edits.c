@@ -8,12 +8,15 @@
 #include "json_tree.h"
 #include "sort.h"
 
-// the places of the edits that the call writes, each edit's from and then its to, and their bytes. Also the order that
-// the call takes them in, one cell of twice the edits' count. Last, the lock that guards them, which the sorts read
-// them through
-static CliTextPosition *s_position;
-static unsigned long long *s_byte;
-static unsigned int *s_order;
+// One place of an edit in the order that the call takes them in. It holds its place among the places, and the keys
+// that the sorts compare. Those are its line, and the bytes of its edit's from and to
+typedef struct
+{
+    unsigned int at;
+    unsigned int line;
+    unsigned long long from;
+    unsigned long long to;
+} EditsOrdered;
 
 void cli_text_position_write(const CliEditsPositionCfg *args)
 {
@@ -73,8 +76,9 @@ unsigned long long cli_text_byte_get(const CliEditsLineCfg *args)
 // two places in the order of their lines
 static int edits_by_line(const void *one, const void *other)
 {
-    const unsigned int left = s_position[*(const unsigned int *)one].line;
-    const unsigned int right = s_position[*(const unsigned int *)other].line;
+    // Explicit casts read each record as a place in the order
+    const unsigned int left = ((const EditsOrdered *)one)->line;
+    const unsigned int right = ((const EditsOrdered *)other)->line;
     if (left < right)
     {
         return -1;
@@ -89,27 +93,20 @@ static int edits_by_line(const void *one, const void *other)
 // two edits in the order of their spans' bytes, then of their places among the edits
 static int edits_by_span(const void *one, const void *other)
 {
-    const unsigned int left = *(const unsigned int *)one;
-    const unsigned int right = *(const unsigned int *)other;
-    const unsigned long long left_from = s_byte[2u * left];
-    const unsigned long long right_from = s_byte[2u * right];
-    if (left_from != right_from)
+    // Explicit casts read each record as an edit in the order
+    const EditsOrdered *const left = (const EditsOrdered *)one;
+    const EditsOrdered *const right = (const EditsOrdered *)other;
+    if (left->from != right->from)
     {
-        return (left_from < right_from) ? -1 : 1;
+        return (left->from < right->from) ? -1 : 1;
     }
-    const unsigned long long left_to = s_byte[(2u * left) + 1u];
-    const unsigned long long right_to = s_byte[(2u * right) + 1u];
-    if (left_to != right_to)
+    if (left->to != right->to)
     {
-        return (left_to < right_to) ? -1 : 1;
+        return (left->to < right->to) ? -1 : 1;
     }
-    if (left < right)
+    if (left->at != right->at)
     {
-        return -1;
-    }
-    if (left > right)
-    {
-        return 1;
+        return (left->at < right->at) ? -1 : 1;
     }
     return 0;
 }
@@ -119,6 +116,9 @@ typedef struct
     const char *text;
     unsigned long long size;
     unsigned int count;
+    const CliTextPosition *position;
+    unsigned long long *byte;
+    EditsOrdered *order;
 } EditsCtx;
 // each place's byte in `size` bytes of `text`, `count` places
 EMBED_INLINE void edits_bytes(const EditsCtx *args)
@@ -126,16 +126,16 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
     unsigned long long size = args->size;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        s_order[at] = at;
+        args->order[at] = (EditsOrdered){at, args->position[at].line, 0ULL, 0ULL};
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_order, .count = args->count, .size = sizeof(s_order[0]),
+    EMBED_CALL(cli_sort, CliSortCfg, .base = args->order, .count = args->count, .size = sizeof(args->order[0]),
                .order = edits_by_line);
     unsigned int line = 0u;
     unsigned long long start = 0ULL;
     int beyond = 0;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        const CliTextPosition place = s_position[s_order[at]];
+        const CliTextPosition place = args->position[args->order[at].at];
         while (!beyond && (line < place.line))
         {
             const char *const newline =
@@ -148,7 +148,7 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
         }
         if (beyond)
         {
-            s_byte[s_order[at]] = size;
+            args->byte[args->order[at].at] = size;
             continue;
         }
         const char *const newline =
@@ -160,8 +160,9 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
         {
             end -= 1u;
         }
-        s_byte[s_order[at]] = start + EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg,
-                                                 .line = args->text + start, .size = end - start, .col = place.col);
+        args->byte[args->order[at].at] =
+            start + EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = args->text + start,
+                               .size = end - start, .col = place.col);
     }
 }
 
@@ -171,43 +172,43 @@ int cli_text_apply(const CliEditsOutCfg *args)
     {
         return 0;
     }
-    // the bytes first on the cell's boundary, then the places, then the order
+    // the bytes first on the cell's boundary, then the order, then the places
     const unsigned long long positions = 2ULL * args->count;
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        (positions + 1ULL) * (sizeof(*s_byte) + sizeof(*s_position) + sizeof(*s_order)), g_cli_text_owner);
+        (positions + 1ULL) * (sizeof(unsigned long long) + sizeof(EditsOrdered) + sizeof(CliTextPosition)),
+        g_cli_text_owner);
     if (cell == NULL)
     {
         return 0;
     }
-    s_byte = (unsigned long long *)(void *)cell;
-    s_position = (CliTextPosition *)(void *)(s_byte + positions + 1ULL);
-    s_order = (unsigned int *)(void *)(s_position + positions + 1ULL);
+    // Explicit casts read the cell's parts as the bytes, the order and the places
+    unsigned long long *const byte = (unsigned long long *)(void *)cell;
+    EditsOrdered *const order = (EditsOrdered *)(void *)(byte + positions + 1ULL);
+    CliTextPosition *const position = (CliTextPosition *)(void *)(order + positions + 1ULL);
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        s_position[2u * at] = args->edits[at].from;
-        s_position[(2u * at) + 1u] = args->edits[at].to;
+        position[2u * at] = args->edits[at].from;
+        position[(2u * at) + 1u] = args->edits[at].to;
     }
-    EMBED_CALL(edits_bytes, EditsCtx, .text = args->text, .size = args->size, .count = 2u * args->count);
+    EMBED_CALL(edits_bytes, EditsCtx, .text = args->text, .size = args->size, .count = 2u * args->count,
+               .position = position, .byte = byte, .order = order);
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        s_order[at] = at;
+        order[at] = (EditsOrdered){at, 0u, byte[2u * at], byte[(2u * at) + 1u]};
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_order, .count = args->count, .size = sizeof(s_order[0]),
+    EMBED_CALL(cli_sort, CliSortCfg, .base = order, .count = args->count, .size = sizeof(order[0]),
                .order = edits_by_span);
     unsigned long long cursor = 0ULL;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        const unsigned int edit = s_order[at];
-        const unsigned long long from = (s_byte[2u * edit] > cursor) ? s_byte[2u * edit] : cursor;
-        const unsigned long long to = s_byte[(2u * edit) + 1u];
+        const unsigned int edit = order[at].at;
+        const unsigned long long from = (order[at].from > cursor) ? order[at].from : cursor;
+        const unsigned long long to = order[at].to;
         mmgr_line_put_n(args->out, args->text + cursor, from - cursor);
         mmgr_line_put_n(args->out, args->edits[edit].text, args->edits[edit].size);
         cursor = (to > from) ? to : from;
     }
     mmgr_line_put_n(args->out, args->text + cursor, args->size - cursor);
-    s_byte = NULL;
-    s_position = NULL;
-    s_order = NULL;
     g_platform_guard->persistent_buf_release(cell, g_cli_text_owner);
     return 1;
 }

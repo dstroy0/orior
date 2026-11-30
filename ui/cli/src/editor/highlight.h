@@ -71,12 +71,12 @@ typedef void (*CliLeavesEach)(const CliLeavesEachCfg *args);
 
 // `count` lines colored with the grammar stored under `key`, the first starting in `state` and each after in the state
 // the one before it ends in, the last ending the text where `ends` is 1, each line's leaves passed to `each`, and the
-// state the last ends in written into `ended`: 1, or 0 with why given. The lines are colored and `each` runs with no
-// lock taken, on the calling thread, as many colorings at once as threads call for them
+// state the last ends in written into `ended`: 1, or 0 with why given. The lines are colored and `each` runs on the
+// calling thread, as many colorings at once as threads call for them
 int cli_highlight_leaves(const CliHighlightKeyCfg *args);
 // every name a token of the grammar stored under `key` can take, the empty name first, written into `out` as a JSON
 // array: 1, or 0 where no grammar is stored under `key`; each of those names passed to `each` with its place, in turn,
-// under the lock the grammars are stored under: how many, 0 where no grammar is stored under `key`; and one line's
+// inside a pass of the table of the grammars: how many, 0 where no grammar is stored under `key`; and one line's
 // runs written into `out` as `[column, name, column, name, ...]`, as the page reads a line's colors
 typedef void (*CliNameEach)(const CliNameEachCfg *args);
 unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args);

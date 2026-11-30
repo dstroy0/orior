@@ -26,33 +26,6 @@ typedef struct
 // the bytes that a tag line's head, the lead of its later lines, and the comment's lead each occupy
 #define CLI_FILL_LINE_CAPACITY (1u << 16u)
 
-// A fill's work state: parts of one cell taken for the filled comment, sized to its lines and bytes. The call gives it
-// back as the fill ends. That is each part's first line among the comment's lines and its count, 0 for a blank line
-// between parts. Also each part's tag, and the tags' texts joined. Last, a tag line's head, the lead of its later
-// lines, and the comment's lead
-typedef struct
-{
-    unsigned int *part_first;
-    unsigned int *part_lines;
-    unsigned int parts_max;
-    CliFillTag *tag;
-    char *joined;
-    unsigned long long joined_max;
-    char *head;
-    char *hang;
-    char *lead;
-} CliFillWorkState;
-
-static CliFillWorkState s_work_state;
-static CliFillWorkState *s_fill;
-
-int cli_fill_comment_lock(const CliFillCtx *args)
-{
-    (void)args;
-    s_fill = &s_work_state;
-    return 1;
-}
-
 typedef struct
 {
     unsigned char **at;

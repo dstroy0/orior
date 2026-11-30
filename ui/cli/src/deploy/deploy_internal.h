@@ -97,6 +97,12 @@ typedef struct
 // given back as the next run begins and as this one ends
 typedef struct
 {
+    CliJson json;
+    CliDeployPool pool;
+} CliDeployTree;
+
+typedef struct
+{
     CliDeployment deployment;
     CliDeployPosition *place;
     unsigned int positions;
@@ -114,17 +120,55 @@ typedef struct
     const char *root;
     CliDeployPrintFn print;
     void *context;
+    CliDeployTree tree;
+    struct CliDeploySending *sending;
+    embed_atomic_u32 going;
+    CliWake send_wake;
+    const char *release;
+    unsigned long long time;
+    int replace;
+    int remove;
+    char walk_top[CLI_PATH_MAX_LEN];
+    char walk_from[CLI_PATH_MAX_LEN];
+    CliDeployPool walk_pool;
+    struct CliDeployFolderStruct *walk_folders;
+    struct CliDeploySentNodeStruct *walk_sents;
+    CliDeployPairNode *walk_outs;
+    const char **walk_folder_patterns;
+    unsigned int walk_folder_pattern_count;
+    int walk_overflowed;
+    CliDeployPair *gather_modes;
+    unsigned int gather_mode_count;
 } CliDeployRun;
 
-// A tree deploy.json is read into, taken to the file's size, and the pool its deployments are stored in
-typedef struct
+// The work of one place's send, a cell of the temporary tier that the send takes and gives back. That is the files
+// the place has and their hashes, and those last sent there and theirs, each by path and sorted, with their counts.
+// Then the pool that holds them, and the pairs as the walk finds them. Then the listing and the record read, the
+// folder walked, and whether a path did not fit. Last, the place's releases, oldest first, and their listing
+typedef struct CliDeployWork
 {
-    CliJson json;
+    CliDeployPair *there;
+    unsigned int there_count;
+    CliDeployPair *last;
+    unsigned int last_count;
     CliDeployPool pool;
-} CliDeployTree;
+    CliDeployPairNode *pairs;
+    PlatformText listing;
+    CliJson record;
+    const char *walk_top;
+    int walk_full;
+    const char **releases;
+    unsigned int release_count;
+    PlatformText releases_listing;
+} CliDeployWork;
 
-// the one run, the lock it is guarded by, and a line printed through its teller (deploy_run.c)
-extern CliDeployRun g_cli_deploy;
+// the work of a place taken, empty, or NULL where the cells cannot meet it; and the work given back (deploy_there.c)
+CliDeployWork *cli_deploy_work_taken(void);
+void cli_deploy_work_released(CliDeployWork *work);
+
+// A tree that the read of deploy.json fills, taken to the file's size, and the pool that holds its deployments
+
+// a line printed through the teller of the run (deploy_run.c)
 void cli_deploy_print(const CliDeployCtx *args);
 // the lines of `new_text` that differ from `old`, each printed through the run's teller marked `-` for a line taken
 // out and `+` for a line put in, around the run of lines the two do not share at their heads and tails
@@ -170,19 +214,14 @@ void cli_deploy_full(const CliDeployOutIndexCtx *args);
 // 1, or 0 with why given (deploy_tar.c)
 int cli_deploy_tar(const CliDeployErrMsgPathCtx *args);
 
-// the files a place has and their hashes, and those last sent there and theirs, each by path and sorted, their
-// counts beside them; and each given back (deploy_there.c)
-extern CliDeployPair *g_cli_deploy_there;
-extern unsigned int g_cli_deploy_there_count;
-extern CliDeployPair *g_cli_deploy_last;
-extern unsigned int g_cli_deploy_last_count;
-void cli_deploy_there_free(void);
+// what a place has and what was last sent there, in the work `work`, given back (deploy_there.c)
+void cli_deploy_there_free(CliDeployWork *work);
 
 // the text beside `path` among `count` pairs sorted by path, NULL where it is not among them; the hash the run sends
 // `path` with, NULL where it does not send it; the file of the record of the hashes last sent by the run's deployment
 // to the place at `index` into `path`, sized for CLI_PATH_MAX_LEN: 1, or 0 where orior's own folder is not known;
-// that record read into g_cli_deploy_last, none where it is not there or reads as no object of texts; and the hashes of
-// the files under `folder` of the place at `index` read into g_cli_deploy_there: 1, or 0 with why given
+// that record read into the work's `last`, none where it is not there or reads as no object of texts; and the hashes of
+// the files under `folder` of the place at `index` read into the work's `there`: 1, or 0 with why given
 // (deploy_there.c)
 const char *cli_deploy_find(const CliDeployCountCtx *args);
 const char *cli_deploy_ours(const CliDeployCountCtx *args);
@@ -218,6 +257,8 @@ struct CliDeployErrMsgCtx
     int remove;
     int releases;
     const char *release;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeploySizeCtx
@@ -228,6 +269,8 @@ struct CliDeploySizeCtx
     VerbaLinea *out;
     const char *line_text;
     const char *input;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployErrMsgIndexCtx
@@ -237,6 +280,8 @@ struct CliDeployErrMsgIndexCtx
     const char *folder;
     int replace;
     int remove;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployRootCtx
@@ -246,6 +291,8 @@ struct CliDeployRootCtx
     const CliDeployment **deployments;
     unsigned int *count_pointer;
     VerbaLinea *err_msg;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployErrMsgPathCtx
@@ -255,6 +302,8 @@ struct CliDeployErrMsgPathCtx
     const CliDeployPair *preserved;
     unsigned int preserved_count;
     unsigned long long time;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployOldCtx
@@ -263,6 +312,8 @@ struct CliDeployOldCtx
     unsigned long long old_size;
     const char *new_text;
     unsigned long long new_size;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployTextCtx
@@ -271,6 +322,8 @@ struct CliDeployTextCtx
     const char *root;
     VerbaLinea *err_msg;
     CliDeployPosition *position_out;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployCountCtx
@@ -278,6 +331,8 @@ struct CliDeployCountCtx
     unsigned int count;
     const char *path;
     const CliDeployPair *pairs;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeploySizePatternCtx
@@ -285,6 +340,8 @@ struct CliDeploySizePatternCtx
     unsigned long long size;
     const char *pattern;
     const char *name;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployPatternsCtx
@@ -292,6 +349,8 @@ struct CliDeployPatternsCtx
     const char *const *patterns;
     unsigned int count;
     const char *path;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployOutCtx
@@ -299,6 +358,8 @@ struct CliDeployOutCtx
     VerbaLinea *out;
     const char *folder;
     const char *release;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployPoolCtx
@@ -306,47 +367,63 @@ struct CliDeployPoolCtx
     CliDeployPool *pool;
     unsigned long long size;
     const char *text;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployOutIndexCtx
 {
     VerbaLinea *out;
     unsigned int index;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployInTreeCtx
 {
     const char *in_tree;
     const char *full;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployLeftCtx
 {
     const char *left;
     const char *right;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployIndexCtx
 {
     unsigned int index;
     unsigned long long retain;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployIndexPathCtx
 {
     unsigned int index;
     char *path_out;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployOutSecondsCtx
 {
     VerbaLinea *out;
     unsigned long long seconds;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 struct CliDeployCtx
 {
     const VerbaLinea *line;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 };
 
 typedef struct

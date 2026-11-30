@@ -28,6 +28,7 @@ typedef struct
     CliSide *side;
     unsigned int *names;
     unsigned int *line_names;
+    struct CliStructureState *state;
 } StructureCtx;
 
 // the character of UTF-8 at `at` before `end`, its bytes into `bytes`: a byte that starts no character is U+FFFD, one
@@ -133,7 +134,8 @@ int cli_structure_lex(const CliStructureTextCtx *args)
     while (at < end)
     {
         unsigned int bytes = 0u;
-        const unsigned int character = EMBED_CALL(cli_character, StructureCtx, .at = at, .end = end, .bytes = &bytes);
+        const unsigned int character =
+            EMBED_CALL(cli_character, StructureCtx, .state = args->state, .at = at, .end = end, .bytes = &bytes);
         if (character == '\n')
         {
             line += 1u;
@@ -147,9 +149,9 @@ int cli_structure_lex(const CliStructureTextCtx *args)
             at += bytes;
             continue;
         }
-        if (EMBED_CALL(cli_is_whitespace, StructureCtx, .character = character))
+        if (EMBED_CALL(cli_is_whitespace, StructureCtx, .state = args->state, .character = character))
         {
-            column += EMBED_CALL(cli_units, StructureCtx, .character = character);
+            column += EMBED_CALL(cli_units, StructureCtx, .state = args->state, .character = character);
             at += bytes;
             continue;
         }
@@ -160,10 +162,10 @@ int cli_structure_lex(const CliStructureTextCtx *args)
         const unsigned int from = column;
         // a place in the text below what a side contains, which an unsigned int counts
         const unsigned int start = (unsigned int)(at - text);
-        column += EMBED_CALL(cli_units, StructureCtx, .character = character);
+        column += EMBED_CALL(cli_units, StructureCtx, .state = args->state, .character = character);
         at += bytes;
         unsigned int take;
-        if (EMBED_CALL(cli_starts_name_character, StructureCtx, .character = character))
+        if (EMBED_CALL(cli_starts_name_character, StructureCtx, .state = args->state, .character = character))
         {
             take = CLI_ALLOC_NAME;
         }
@@ -185,18 +187,18 @@ int cli_structure_lex(const CliStructureTextCtx *args)
         while ((take != CLI_ALLOC_SIGN) && (at < end))
         {
             unsigned int next_bytes = 0u;
-            const unsigned int next =
-                EMBED_CALL(cli_character, StructureCtx, .at = at, .end = end, .bytes = &next_bytes);
+            const unsigned int next = EMBED_CALL(cli_character, StructureCtx, .state = args->state, .at = at,
+                                                 .end = end, .bytes = &next_bytes);
             int continues = next != '\n';
             if (continues && (take == CLI_ALLOC_NAME))
             {
-                continues =
-                    EMBED_CALL(cli_alphanumeric, StructureCtx, .character = next) || (next == '_') || (next == '$');
+                continues = EMBED_CALL(cli_alphanumeric, StructureCtx, .state = args->state, .character = next) ||
+                            (next == '_') || (next == '$');
             }
             else if (continues && (take == CLI_ALLOC_NUMBER))
             {
-                continues =
-                    EMBED_CALL(cli_alphanumeric, StructureCtx, .character = next) || (next == '.') || (next == '_');
+                continues = EMBED_CALL(cli_alphanumeric, StructureCtx, .state = args->state, .character = next) ||
+                            (next == '.') || (next == '_');
             }
             else if (continues)
             {
@@ -208,7 +210,7 @@ int cli_structure_lex(const CliStructureTextCtx *args)
             {
                 break;
             }
-            column += EMBED_CALL(cli_units, StructureCtx, .character = next);
+            column += EMBED_CALL(cli_units, StructureCtx, .state = args->state, .character = next);
             at += next_bytes;
         }
         // as above, a place in the text a side contains
@@ -227,33 +229,32 @@ EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
 {
     const int max = ((args->n + args->m) < (int)CLI_MAX_EDITS) ? (args->n + args->m) : (int)CLI_MAX_EDITS;
     const int middle = max + 1;
-    memor.set(&(MemoriaCfg){.dst = g_cli_structure->frontier,
+    memor.set(&(MemoriaCfg){.dst = args->state->frontier,
                             .val = 0,
-                            .bytes = sizeof(g_cli_structure->frontier[0]) * (embed_word)((2 * max) + 3)});
+                            .bytes = sizeof(args->state->frontier[0]) * (embed_word)((2 * max) + 3)});
     int found = -1;
     {
         int d = 0;
         while ((found < 0) && (d <= max))
         {
             // the frontier before this edit stored, d squared on, the band from middle - d to middle + d
-            memor.cpy(&(MemoriaCfg){.dst = g_cli_structure->trace + (d * d),
-                                    .src = g_cli_structure->frontier + (middle - d),
+            memor.cpy(&(MemoriaCfg){.dst = args->state->trace + (d * d),
+                                    .src = args->state->frontier + (middle - d),
                                     .bytes = sizeof(int) * (embed_word)((2 * d) + 1)});
             int k = -d;
             while ((found < 0) && (k <= d))
             {
                 const int at = middle + k;
-                int x =
-                    ((k == -d) || ((k != d) && (g_cli_structure->frontier[at - 1] < g_cli_structure->frontier[at + 1])))
-                        ? g_cli_structure->frontier[at + 1]
-                        : (g_cli_structure->frontier[at - 1] + 1);
+                int x = ((k == -d) || ((k != d) && (args->state->frontier[at - 1] < args->state->frontier[at + 1])))
+                            ? args->state->frontier[at + 1]
+                            : (args->state->frontier[at - 1] + 1);
                 int y = x - k;
                 while ((x < args->n) && (y < args->m) && (args->a[x] == args->b[y]))
                 {
                     x += 1;
                     y += 1;
                 }
-                g_cli_structure->frontier[at] = x;
+                args->state->frontier[at] = x;
                 if ((x >= args->n) && (y >= args->m))
                 {
                     found = d;
@@ -273,7 +274,7 @@ EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
     int y = args->m;
     for (int d = found; d >= 1; d -= 1)
     {
-        const int *const before = g_cli_structure->trace + (d * d);
+        const int *const before = args->state->trace + (d * d);
         const int k = x - y;
         const int down = (k == -d) || ((k != d) && (before[k - 1 + d] < before[k + 1 + d]));
         const int back_k = down ? (k + 1) : (k - 1);
@@ -349,8 +350,9 @@ unsigned int cli_structure_shortest(const CliStructureACtx *args)
     }
     // the sequences are below what a side contains, which an int counts
     const unsigned int core =
-        EMBED_CALL(cli_myers, StructureCtx, .a = args->a + head, .n = (int)(args->n - head - tail), .b = args->b + head,
-                   .m = (int)(args->m - head - tail), .steps = args->steps + count, .capacity = args->capacity - count);
+        EMBED_CALL(cli_myers, StructureCtx, .state = args->state, .a = args->a + head,
+                   .n = (int)(args->n - head - tail), .b = args->b + head, .m = (int)(args->m - head - tail),
+                   .steps = args->steps + count, .capacity = args->capacity - count);
     if (core == CLI_STRUCTURE_NONE)
     {
         return core;
@@ -504,7 +506,7 @@ static int cli_side_by_name(const StructureCtx *args)
         {
             hash = (hash ^ (unsigned char)args->side->text[byte]) * 0x100000001b3ULL;
         }
-        unsigned int name = cli_name_found(&g_cli_structure->token_names, hash, args->side, at, 0);
+        unsigned int name = cli_name_found(&args->state->token_names, hash, args->side, at, 0);
         if (name == 0u)
         {
             if (*names >= (CLI_STRUCTURE_NAMES / 2u))
@@ -513,7 +515,7 @@ static int cli_side_by_name(const StructureCtx *args)
             }
             *names += 1u;
             name = *names;
-            cli_name_made(&g_cli_structure->token_names, (CliNameRecord){hash, args->side, at, name});
+            cli_name_made(&args->state->token_names, (CliNameRecord){hash, args->side, at, name});
         }
         args->side->token_name[at] = name;
     }
@@ -524,7 +526,7 @@ static int cli_side_by_name(const StructureCtx *args)
         {
             hash = (hash ^ args->side->token_name[at]) * 0x100000001b3ULL;
         }
-        unsigned int name = cli_name_found(&g_cli_structure->line_names, hash, args->side, line, 1);
+        unsigned int name = cli_name_found(&args->state->line_names, hash, args->side, line, 1);
         if (name == 0u)
         {
             if (*line_names >= (CLI_STRUCTURE_NAMES / 2u))
@@ -533,7 +535,7 @@ static int cli_side_by_name(const StructureCtx *args)
             }
             *line_names += 1u;
             name = *line_names;
-            cli_name_made(&g_cli_structure->line_names, (CliNameRecord){hash, args->side, line, name});
+            cli_name_made(&args->state->line_names, (CliNameRecord){hash, args->side, line, name});
         }
         args->side->line_name[line] = name;
     }
@@ -542,22 +544,24 @@ static int cli_side_by_name(const StructureCtx *args)
 
 int cli_structure_by_name(const CliStructureOldCtx *args)
 {
-    g_cli_structure->token_names.ordered = 0u;
-    g_cli_structure->token_names.run_count = 0u;
-    g_cli_structure->line_names.ordered = 0u;
-    g_cli_structure->line_names.run_count = 0u;
+    args->state->token_names.ordered = 0u;
+    args->state->token_names.run_count = 0u;
+    args->state->line_names.ordered = 0u;
+    args->state->line_names.run_count = 0u;
     unsigned int names = 0u;
     unsigned int line_names = 0u;
-    return EMBED_CALL(cli_side_by_name, StructureCtx, .side = args->old, .names = &names, .line_names = &line_names) &&
-           EMBED_CALL(cli_side_by_name, StructureCtx, .side = args->now, .names = &names, .line_names = &line_names);
+    return EMBED_CALL(cli_side_by_name, StructureCtx, .state = args->state, .side = args->old, .names = &names,
+                      .line_names = &line_names) &&
+           EMBED_CALL(cli_side_by_name, StructureCtx, .state = args->state, .side = args->now, .names = &names,
+                      .line_names = &line_names);
 }
 
 int cli_structure_starts_name(const CliStructureSideCtx *args)
 {
     const char *const at = args->side_read->text + args->side_read->token[args->token].start;
     unsigned int bytes = 0u;
-    return EMBED_CALL(cli_starts_name_character, StructureCtx,
-                      .character = EMBED_CALL(cli_character, StructureCtx, .at = at,
+    return EMBED_CALL(cli_starts_name_character, StructureCtx, .state = args->state,
+                      .character = EMBED_CALL(cli_character, StructureCtx, .state = args->state, .at = at,
                                               .end = args->side_read->text + args->side_read->token[args->token].end,
                                               .bytes = &bytes));
 }

@@ -45,20 +45,39 @@ typedef struct
     unsigned int nth;
     unsigned int parent;
 } GitGraphCtx;
-// `length` bytes of `text` put in lower case after `line`
-EMBED_INLINE void cli_on_lower(const GitGraphCtx *args)
+// What one call of cli_on_lower works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned int characters[CLI_GIT_GRAPH_TEXT_MAX];
+} CliOnLowerCell;
+
+// cli_on_lower, working in `cell`
+EMBED_INLINE void cli_on_lower_with(const GitGraphCtx *args, CliOnLowerCell *cell)
 {
     VerbaLinea *line = args->line;
     const char *text = args->text;
-    static unsigned int s_characters[CLI_GIT_GRAPH_TEXT_MAX];
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text, .size = args->length,
-                   .characters = s_characters, .capacity_u64 = CLI_GIT_GRAPH_TEXT_MAX);
+                   .characters = cell->characters, .capacity_u64 = CLI_GIT_GRAPH_TEXT_MAX);
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = line,
-                   .character = EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = s_characters[at]));
+                   .character = EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = cell->characters[at]));
     }
+}
+
+// `length` bytes of `text` put in lower case after `line`
+EMBED_INLINE void cli_on_lower(const GitGraphCtx *args)
+{
+    CliOnLowerCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_on_lower_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
 }
 
 // a stroke of the row of `drawn` recorded: from column `from` to column `to`, in the row's top half or its bottom
@@ -191,15 +210,16 @@ EMBED_INLINE void cli_lanes_carried(const GitGraphCtx *args)
     }
 }
 
-// Each commit given its column and the strokes of its row. Each column tracks the commit that it waits for, the next on
-// its line, and the line's color. A commit takes the first column that waits for it, or the first free one where none
-// waits, as a branch's newest commit does. Every other column that waits for it ends at it. Its first parent goes on in
-// its column, or joins another column that already waits for that parent. Each further parent, a merge's, joins the
-// column that waits for it or opens one of its own
-void cli_git_layout_out(const CliGitFoundCtx *args)
+// What one call of cli_git_layout_out works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static CliLane s_lanes[CLI_GIT_LANES];
-    static int s_opened[CLI_GIT_LANES];
+    CliLane lanes[CLI_GIT_LANES];
+    int opened[CLI_GIT_LANES];
+} CliGitLayoutOutCell;
+
+// cli_git_layout_out, working in `cell`
+static void cli_git_layout_out_with(const CliGitFoundCtx *args, CliGitLayoutOutCell *cell)
+{
     unsigned int lanes = 0u;
     unsigned int colors = 0u;
     for (unsigned int index = 0u; index < args->found->count; index += 1u)
@@ -210,30 +230,30 @@ void cli_git_layout_out(const CliGitFoundCtx *args)
         commit->first_stroke = args->found->strokes;
         commit->stroke_count = 0u;
         commit->across = 0u;
-        unsigned int lane_at = EMBED_CALL(cli_lane_waiting, GitGraphCtx, .lanes = s_lanes, .count_value = lanes,
+        unsigned int lane_at = EMBED_CALL(cli_lane_waiting, GitGraphCtx, .lanes = cell->lanes, .count_value = lanes,
                                           .found_read = args->found, .text = id);
         unsigned int color = 0u;
         if (lane_at < CLI_GIT_LANES)
         {
-            color = s_lanes[lane_at].color;
+            color = cell->lanes[lane_at].color;
         }
         else
         {
-            lane_at = EMBED_CALL(cli_free, GitGraphCtx, .lanes = s_lanes, .count = &lanes);
+            lane_at = EMBED_CALL(cli_free, GitGraphCtx, .lanes = cell->lanes, .count = &lanes);
             color = colors;
             colors += 1u;
         }
-        EMBED_CALL(cli_lanes_met, GitGraphCtx, .lanes = s_lanes, .count = &lanes, .opened = s_opened,
+        EMBED_CALL(cli_lanes_met, GitGraphCtx, .lanes = cell->lanes, .count = &lanes, .opened = cell->opened,
                    .found = args->found, .drawn = commit, .text = id, .lane_at = lane_at);
         for (unsigned int nth = 0u; nth < commit->parents; nth += 1u)
         {
-            EMBED_CALL(cli_parent_joined, GitGraphCtx, .lanes = s_lanes, .count = &lanes, .opened = s_opened,
+            EMBED_CALL(cli_parent_joined, GitGraphCtx, .lanes = cell->lanes, .count = &lanes, .opened = cell->opened,
                        .colors = &colors, .found = args->found, .drawn = commit, .lane_at = lane_at, .color = color,
                        .nth = nth, .parent = commit->parent[nth]);
         }
-        EMBED_CALL(cli_lanes_carried, GitGraphCtx, .lanes = s_lanes, .count = &lanes, .opened = s_opened,
+        EMBED_CALL(cli_lanes_carried, GitGraphCtx, .lanes = cell->lanes, .count = &lanes, .opened = cell->opened,
                    .found = args->found, .drawn = commit);
-        while ((lanes > 0u) && !s_lanes[lanes - 1u].has)
+        while ((lanes > 0u) && !cell->lanes[lanes - 1u].has)
         {
             lanes -= 1u;
         }
@@ -243,11 +263,34 @@ void cli_git_layout_out(const CliGitFoundCtx *args)
     }
 }
 
-// whether a commit's subject, author where `authors`, id and names, in lower case, contain each word of the query
-EMBED_INLINE int cli_commit_matches(const GitGraphCtx *args)
+// Each commit given its column and the strokes of its row. Each column tracks the commit that it waits for, the next on
+// its line, and the line's color. A commit takes the first column that waits for it, or the first free one where none
+// waits, as a branch's newest commit does. Every other column that waits for it ends at it. Its first parent goes on in
+// its column, or joins another column that already waits for that parent. Each further parent, a merge's, joins the
+// column that waits for it or opens one of its own
+void cli_git_layout_out(const CliGitFoundCtx *args)
 {
-    static char s_lower_text[CLI_GIT_GRAPH_TEXT_MAX];
-    VerbaLinea line = {s_lower_text, sizeof(s_lower_text), 0ULL};
+    CliGitLayoutOutCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_git_layout_out_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+}
+
+// What one call of cli_commit_matches works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char lower_text[CLI_GIT_GRAPH_TEXT_MAX];
+} CliCommitMatchesCell;
+
+// cli_commit_matches, working in `cell`
+EMBED_INLINE int cli_commit_matches_with(const GitGraphCtx *args, CliCommitMatchesCell *cell)
+{
+    VerbaLinea line = {cell->lower_text, sizeof(cell->lower_text), 0ULL};
     const char *const subject = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
                                            .text_read = &args->found_read->text, .at = args->drawn_read->subject);
     const char *const author = args->authors
@@ -276,14 +319,30 @@ EMBED_INLINE int cli_commit_matches(const GitGraphCtx *args)
     mmgr_line_finish(&line);
     for (unsigned int at = 0u; at < args->count_value; at += 1u)
     {
-        if (cellul.find(&(CatenaFinitaCfg){
-                .src = s_lower_text, .cap = CLI_POOL_BYTES, .other = args->words[at], .other_cap = CLI_POOL_BYTES}) ==
-            NULL)
+        if (cellul.find(&(CatenaFinitaCfg){.src = cell->lower_text,
+                                           .cap = CLI_POOL_BYTES,
+                                           .other = args->words[at],
+                                           .other_cap = CLI_POOL_BYTES}) == NULL)
         {
             return 0;
         }
     }
     return 1;
+}
+
+// whether a commit's subject, author where `authors`, id and names, in lower case, contain each word of the query
+EMBED_INLINE int cli_commit_matches(const GitGraphCtx *args)
+{
+    CliCommitMatchesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_commit_matches_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+    return done;
 }
 
 // the commit of a line `id\x1fparents\x1fauthor\x1fwhen\x1fnames\x1fsubject` put after those found: 1, or 0 where the
@@ -358,9 +417,15 @@ EMBED_INLINE int cli_draw_append(const GitGraphCtx *args)
     return 1;
 }
 
-void cli_git_graph(const CliGitRootQueryCfg *args)
+// What one call of cli_git_graph works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_words[CLI_GIT_QUERY_WORDS][CLI_NAME_MAX_LEN];
+    char words[CLI_GIT_QUERY_WORDS][CLI_NAME_MAX_LEN];
+} CliGitGraphCell;
+
+// cli_git_graph, working in `cell`
+static void cli_git_graph_with(const CliGitRootQueryCfg *args, CliGitGraphCell *cell)
+{
     args->found_graph_pointer->count = 0u;
     args->found_graph_pointer->strokes = 0u;
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &args->found_graph_pointer->text);
@@ -377,7 +442,7 @@ void cli_git_graph(const CliGitRootQueryCfg *args)
                           .set = CLI_TEXT_WHITE);
         if (end > word_text)
         {
-            VerbaLinea line = {s_words[words], CLI_NAME_MAX_LEN, 0ULL};
+            VerbaLinea line = {cell->words[words], CLI_NAME_MAX_LEN, 0ULL};
             EMBED_CALL(cli_on_lower, GitGraphCtx, .line = &line, .text = word_text,
                        .length = (unsigned long long)(end - word_text));
             mmgr_line_finish(&line);
@@ -410,7 +475,7 @@ void cli_git_graph(const CliGitRootQueryCfg *args)
             if ((words == 0u) ||
                 EMBED_CALL(cli_commit_matches, GitGraphCtx, .found_read = args->found_graph_pointer,
                            .drawn_read = &args->found_graph_pointer->item[args->found_graph_pointer->count],
-                           .authors = args->authors, .words = s_words, .count_value = words))
+                           .authors = args->authors, .words = cell->words, .count_value = words))
             {
                 args->found_graph_pointer->count += 1u;
             }
@@ -427,4 +492,17 @@ void cli_git_graph(const CliGitRootQueryCfg *args)
         EMBED_CALL(cli_git_found_internal.layout_out, CliGitFoundCtx, .found = args->found_graph_pointer);
     }
     EMBED_CALL(cli_git_text.text_end, CliGitTextCfg, .text = &args->found_graph_pointer->text);
+}
+
+void cli_git_graph(const CliGitRootQueryCfg *args)
+{
+    CliGitGraphCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_git_graph_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
 }

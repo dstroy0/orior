@@ -10,9 +10,6 @@
 #include "../command_line/callback_cfg.h"
 #include "servers_internal.h"
 
-// the servers taken out of the running ones, under the servers' lock and then their own
-static CliLsp *s_allocated[CLI_SERVERS_MAX];
-
 // A server to stop
 typedef struct
 {
@@ -40,9 +37,7 @@ void cli_servers_stop_later(const CliServersPathLspCtx *args)
     }
 }
 
-// every server taken out of the running ones into the taken, and the toolchains that failed and ended, forgotten. Their
-// count. The call holds the taken's lock
-static unsigned int running_alloc_all(void)
+unsigned int cli_servers_running_taken(CliLsp **taken)
 {
     unsigned int count = 0u;
     g_cli_servers.failed = 0u;
@@ -52,14 +47,29 @@ static unsigned int running_alloc_all(void)
         if (g_cli_servers.running[at].used)
         {
             g_cli_servers.running[at].used = 0;
-            s_allocated[count] = g_cli_servers.running[at].lsp;
+            taken[count] = g_cli_servers.running[at].lsp;
             count += 1u;
         }
     }
     return count;
 }
 
-unsigned int cli_servers_list(const CliServersCfg *args)
+// The servers taken out of their places: each server, and their count
+typedef struct
+{
+    CliLsp *taken[CLI_SERVERS_MAX];
+    unsigned int count;
+} CliServersTaken;
+
+// every running server taken out of its place, as a job of the servers' table
+static void running_taken_job(void *context)
+{
+    // Explicit cast reads the context as the servers taken
+    CliServersTaken *const servers = (CliServersTaken *)context;
+    servers->count = cli_servers_running_taken(servers->taken);
+}
+
+static unsigned int cli_servers_list_run(const CliServersCfg *args)
 {
     unsigned int count = 0u;
     for (unsigned int at = 0u; (at < CLI_SERVERS_MAX) && (count < args->capacity); at += 1u)
@@ -84,17 +94,39 @@ unsigned int cli_servers_list(const CliServersCfg *args)
     return count;
 }
 
+// One call of cli_servers_list as a job of the servers_table: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersCfg *args;
+    unsigned int result;
+} CliServersTableJobServersList;
+
+// the job of cli_servers_list, run by the thread that holds the claim of the servers_table
+static void cli_servers_list_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliServersTableJobServersList *const call = (CliServersTableJobServersList *)context;
+    call->result = cli_servers_list_run(call->args);
+}
+
+unsigned int cli_servers_list(const CliServersCfg *args)
+{
+    CliServersTableJobServersList call = {args, 0};
+    cli_servers_table_run(cli_servers_list_job, &call);
+    return call.result;
+}
+
 unsigned int cli_servers_tools_for(const CliServersCapacityCfg *args)
 {
-    static CliServerSpec s_spec;
+    CliServerSpec spec_read;
     unsigned int found = 0u;
     for (unsigned int at = 0u; (at < args->count) && (found < args->capacity); at += 1u)
     {
         if (EMBED_CALL(cli_servers_language_internal.spec_for, CliServersLanguageCtx, .language = args->languages[at],
-                       .spec = &s_spec))
+                       .spec = &spec_read))
         {
             VerbaLinea tool = {args->tools[found], CLI_NAME_MAX_LEN, 0ULL};
-            mmgr_line_put(&tool, s_spec.tool);
+            mmgr_line_put(&tool, spec_read.tool);
             (void)mmgr_line_finish(&tool);
             found += 1u;
         }
@@ -104,23 +136,29 @@ unsigned int cli_servers_tools_for(const CliServersCapacityCfg *args)
 
 void cli_servers_stop_all(void)
 {
-    const unsigned int reserved = running_alloc_all();
+    // the servers taken out in a job, and each stopped after it
+    CliServersTaken servers = {{NULL}, 0u};
+    cli_servers_table_run(running_taken_job, &servers);
+    const unsigned int reserved = servers.count;
     for (unsigned int at = 0u; at < reserved; at += 1u)
     {
-        EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = s_allocated[at]);
-        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = s_allocated[at]);
+        EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = servers.taken[at]);
+        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = servers.taken[at]);
     }
 }
 
 void cli_servers_let_go(void)
 {
     cli_servers_check_let_go();
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &g_cli_servers_published);
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &g_cli_servers_texts);
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &g_cli_servers_parses);
-    const unsigned int reserved = running_alloc_all();
+    EMBED_CALL(cli_servers_store_cleared, CliKeyedNameCfg, .keyed_out = &g_cli_servers_published);
+    EMBED_CALL(cli_servers_store_cleared, CliKeyedNameCfg, .keyed_out = &g_cli_servers_texts);
+    EMBED_CALL(cli_servers_store_cleared, CliKeyedNameCfg, .keyed_out = &g_cli_servers_parses);
+    // the servers taken out in a job, and each stopped after it
+    CliServersTaken servers = {{NULL}, 0u};
+    cli_servers_table_run(running_taken_job, &servers);
+    const unsigned int reserved = servers.count;
     for (unsigned int at = 0u; at < reserved; at += 1u)
     {
-        EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = s_allocated[at]);
+        EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = servers.taken[at]);
     }
 }

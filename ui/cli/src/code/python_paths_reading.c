@@ -12,14 +12,10 @@
 #define CLI_PY_TEXT_EACH 8ULL
 #define CLI_PY_TEXT_ANY (256ULL << 10u)
 
-CliPy g_cli_py;
-
-// the reading's cell, taken by cli_py_read_state_alloc
-static unsigned char *s_read_state;
-
 typedef struct
 {
     unsigned long long at;
+    CliPy *py;
 } PythonPathsReadingCtx;
 // the first place at or past `at` bytes that is a multiple of eight, where a list of any element starts aligned
 EMBED_INLINE unsigned long long cli_py_align(const PythonPathsReadingCtx *args)
@@ -29,7 +25,7 @@ EMBED_INLINE unsigned long long cli_py_align(const PythonPathsReadingCtx *args)
 
 int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
 {
-    cli_py_read_state_free();
+    cli_py_read_state_free(args->py);
     // a script is no more than CLI_PY_CHARACTERS bytes of characters, and a reading of one no more than the max of each
     const unsigned long long bytes = (args->size < CLI_PY_CHARACTERS) ? args->size : CLI_PY_CHARACTERS;
     const unsigned int exprs =
@@ -46,60 +42,66 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
     // the lists positioned one after another in the cell, each at a place its elements align to
     unsigned long long at = 0ULL;
     const unsigned long long expr_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .at = at + ((unsigned long long)exprs * sizeof(CliExpr)));
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
+                    .at = at + ((unsigned long long)exprs * sizeof(CliExpr)));
     const unsigned long long item_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .at = at + ((unsigned long long)items * sizeof(unsigned int)));
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
+                    .at = at + ((unsigned long long)items * sizeof(unsigned int)));
     const unsigned long long stack_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .at = at + ((unsigned long long)items * sizeof(unsigned int)));
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
+                    .at = at + ((unsigned long long)items * sizeof(unsigned int)));
     const unsigned long long range_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .at = at + ((unsigned long long)items * sizeof(CliValues)));
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
+                    .at = at + ((unsigned long long)items * sizeof(CliValues)));
     const unsigned long long character_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx,
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
                     .at = at + ((unsigned long long)characters * sizeof(unsigned int)));
     const unsigned long long value_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx,
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
                     .at = at + ((unsigned long long)CLI_PY_VALUES * sizeof(unsigned int)));
     const unsigned long long found_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx,
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
                     .at = at + ((unsigned long long)CLI_PY_VALUES * sizeof(unsigned int)));
     const unsigned long long start_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .at = at + ((unsigned long long)lines * sizeof(unsigned int)));
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
+                    .at = at + ((unsigned long long)lines * sizeof(unsigned int)));
     const unsigned long long length_at = at;
-    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .at = at + ((unsigned long long)lines * sizeof(unsigned int)));
+    at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
+                    .at = at + ((unsigned long long)lines * sizeof(unsigned int)));
     const unsigned long long text_at = at;
     at += text_max;
     const unsigned long long line_text_at = at;
     at += line_text;
     // the reading lives for the one script: a cell of the temporary tier
-    s_read_state = g_platform_guard->temporary_buf_alloc(at, g_cli_python_owner);
-    if (s_read_state == NULL)
+    args->py->read_state = g_platform_guard->temporary_buf_alloc(at, g_cli_python_owner);
+    if (args->py->read_state == NULL)
     {
         return 0;
     }
-    g_cli_py.expr = (CliExpr *)(void *)(s_read_state + expr_at);
-    g_cli_py.exprs_max = exprs;
-    g_cli_py.item = (unsigned int *)(void *)(s_read_state + item_at);
-    g_cli_py.stack = (unsigned int *)(void *)(s_read_state + stack_at);
-    g_cli_py.range = (CliValues *)(void *)(s_read_state + range_at);
-    g_cli_py.items_max = items;
-    g_cli_py.character = (unsigned int *)(void *)(s_read_state + character_at);
-    g_cli_py.characters_max = characters;
-    g_cli_py.value = (unsigned int *)(void *)(s_read_state + value_at);
-    g_cli_py.found = (unsigned int *)(void *)(s_read_state + found_at);
-    g_cli_py.text = (char *)(s_read_state + text_at);
-    g_cli_py.text_max = text_max;
-    EMBED_CALL(cli_python_paths_text_text_max_internal.py_lines_position, CliPythonPathsTextTextMaxCtx,
-               .text_out = (char *)(s_read_state + line_text_at), .text_max = line_text,
-               .start = (unsigned int *)(void *)(s_read_state + start_at),
-               .length_u32s = (unsigned int *)(void *)(s_read_state + length_at), .lines_max = lines);
+    args->py->expr = (CliExpr *)(void *)(args->py->read_state + expr_at);
+    args->py->exprs_max = exprs;
+    args->py->item = (unsigned int *)(void *)(args->py->read_state + item_at);
+    args->py->stack = (unsigned int *)(void *)(args->py->read_state + stack_at);
+    args->py->range = (CliValues *)(void *)(args->py->read_state + range_at);
+    args->py->items_max = items;
+    args->py->character = (unsigned int *)(void *)(args->py->read_state + character_at);
+    args->py->characters_max = characters;
+    args->py->value = (unsigned int *)(void *)(args->py->read_state + value_at);
+    args->py->found = (unsigned int *)(void *)(args->py->read_state + found_at);
+    args->py->text = (char *)(args->py->read_state + text_at);
+    args->py->text_max = text_max;
+    EMBED_CALL(cli_python_paths_text_text_max_internal.py_lines_position, CliPythonPathsTextTextMaxCtx, .py = args->py,
+               .text_out = (char *)(args->py->read_state + line_text_at), .text_max = line_text,
+               .start = (unsigned int *)(void *)(args->py->read_state + start_at),
+               .length_u32s = (unsigned int *)(void *)(args->py->read_state + length_at), .lines_max = lines);
     return 1;
 }
 
-void cli_py_read_state_free(void)
+void cli_py_read_state_free(CliPy *py)
 {
-    g_platform_guard->persistent_buf_release(s_read_state, g_cli_python_owner);
-    s_read_state = NULL;
-    memor.set(&(MemoriaCfg){.dst = &g_cli_py, .val = 0, .bytes = sizeof(g_cli_py)});
-    EMBED_CALL(cli_python_paths_text_text_max_internal.py_lines_position, CliPythonPathsTextTextMaxCtx,
+    g_platform_guard->persistent_buf_release(py->read_state, g_cli_python_owner);
+    py->read_state = NULL;
+    memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = sizeof(*py)});
+    EMBED_CALL(cli_python_paths_text_text_max_internal.py_lines_position, CliPythonPathsTextTextMaxCtx, .py = py,
                .text_out = NULL, .text_max = 0u, .start = NULL, .length_u32s = NULL, .lines_max = 0u);
 }

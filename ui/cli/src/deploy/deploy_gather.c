@@ -9,11 +9,6 @@
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the modes that git's index gives the tree's files, by their paths in the tree, sorted by path. They stay in the pool
-// that the call read them into
-static CliDeployPair *s_modes;
-static unsigned int s_mode_count;
-
 typedef struct
 {
     const char *text;
@@ -22,6 +17,8 @@ typedef struct
     const char *folder;
     unsigned long long folder_size;
     const char *path;
+    CliDeployRun *run;
+    struct CliDeployWork *work;
 } DeployGatherCtx;
 // the bytes of the character at `at` of `size` bytes, one at the fewest
 EMBED_INLINE unsigned long long gather_character(const DeployGatherCtx *args)
@@ -45,9 +42,11 @@ int cli_deploy_fits(const CliDeploySizePatternCtx *args)
     while (n < args->size)
     {
         const unsigned long long name_character =
-            EMBED_CALL(gather_character, DeployGatherCtx, .text = args->name, .size = args->size, .at = n);
+            EMBED_CALL(gather_character, DeployGatherCtx, .work = args->work, .run = args->run, .text = args->name,
+                       .size = args->size, .at = n);
         const unsigned long long pattern_character =
-            (p < length) ? EMBED_CALL(gather_character, DeployGatherCtx, .text = args->pattern, .size = length, .at = p)
+            (p < length) ? EMBED_CALL(gather_character, DeployGatherCtx, .work = args->work, .run = args->run,
+                                      .text = args->pattern, .size = length, .at = p)
                          : 0ULL;
         const int same =
             (p < length) && (pattern_character == name_character) &&
@@ -68,7 +67,8 @@ int cli_deploy_fits(const CliDeploySizePatternCtx *args)
         else if (starred)
         {
             p = star + 1u;
-            mark += EMBED_CALL(gather_character, DeployGatherCtx, .text = args->name, .size = args->size, .at = mark);
+            mark += EMBED_CALL(gather_character, DeployGatherCtx, .work = args->work, .run = args->run,
+                               .text = args->name, .size = args->size, .at = mark);
             n = mark;
         }
         else
@@ -111,8 +111,9 @@ EMBED_INLINE int gather_folder_out(const DeployGatherCtx *args)
     {
         for (unsigned int part = 0u; part + 1u < parts; part += 1u)
         {
-            if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .pattern = named,
-                           .name = args->path + starts[part], .size = starts[part + 1u] - starts[part] - 1u))
+            if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .work = args->work,
+                           .run = args->run, .pattern = named, .name = args->path + starts[part],
+                           .size = starts[part + 1u] - starts[part] - 1u))
             {
                 return 1;
             }
@@ -133,8 +134,9 @@ EMBED_INLINE int gather_folder_out(const DeployGatherCtx *args)
     for (unsigned int part = 0u; part + run <= parts; part += 1u)
     {
         const unsigned long long end = (part + run < parts) ? (starts[part + run] - 1u) : length;
-        if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .pattern = named,
-                       .name = args->path + starts[part], .size = end - starts[part]))
+        if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .work = args->work,
+                       .run = args->run, .pattern = named, .name = args->path + starts[part],
+                       .size = end - starts[part]))
         {
             return 1;
         }
@@ -151,8 +153,8 @@ const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args)
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = CLI_POOL_BYTES});
         if ((size > 0u) && (pattern[size - 1u] == '/'))
         {
-            if (EMBED_CALL(gather_folder_out, DeployGatherCtx, .folder = pattern, .folder_size = size - 1u,
-                           .path = args->path))
+            if (EMBED_CALL(gather_folder_out, DeployGatherCtx, .work = args->work, .run = args->run, .folder = pattern,
+                           .folder_size = size - 1u, .path = args->path))
             {
                 return pattern;
             }
@@ -164,8 +166,8 @@ const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args)
             trimmed +=
                 EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = trimmed, .at = 0ULL,
                            .size = cellul.len(&(CatenaFinitaCfg){.src = trimmed, .cap = CLI_POOL_BYTES}), .set = "/");
-            if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .pattern = trimmed,
-                           .name = args->path, .size = length))
+            if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .work = args->work,
+                           .run = args->run, .pattern = trimmed, .name = args->path, .size = length))
             {
                 return pattern;
             }
@@ -176,8 +178,8 @@ const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args)
             const char *const slash = memor.chr(
                 &(MemoriaCfg){.src = args->path + start, .bytes = (embed_word)(length - start), .val = (embed_u8)'/'});
             const unsigned long long end = (slash != NULL) ? (unsigned long long)(slash - args->path) : length;
-            if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .pattern = pattern,
-                           .name = args->path + start, .size = end - start))
+            if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .work = args->work,
+                           .run = args->run, .pattern = pattern, .name = args->path + start, .size = end - start))
             {
                 return pattern;
             }
@@ -224,14 +226,14 @@ static int gather_order(const void *one, const void *other)
 // Each is `0755` where the file runs and `0644` where not
 void cli_deploy_modes_read(const CliDeployPoolCtx *args)
 {
-    s_modes = NULL;
-    s_mode_count = 0u;
+    args->run->gather_modes = NULL;
+    args->run->gather_mode_count = 0u;
     const char *const words[4] = {"git", "ls-files", "-s", NULL};
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea none = {why, sizeof(why), 0ULL};
     CliRunResult *const run_result = cli_run_result_alloc();
     unsigned int lines = 0u;
-    if (EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = g_cli_deploy.root, .settings = NULL,
+    if (EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = args->run->root, .settings = NULL,
                    .count = 0u, .run_result = run_result, .err_msg = &none) &&
         (run_result->out_size > 0u))
     {
@@ -240,12 +242,13 @@ void cli_deploy_modes_read(const CliDeployPoolCtx *args)
         {
             lines += (run_result->out[at] == '\n') ? 1u : 0u;
         }
-        s_modes = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .pool = args->pool,
-                             .size = (unsigned long long)lines * sizeof(s_modes[0]));
+        args->run->gather_modes =
+            EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
+                       .pool = args->pool, .size = (unsigned long long)lines * sizeof(args->run->gather_modes[0]));
     }
-    if (s_modes != NULL)
+    if (args->run->gather_modes != NULL)
     {
-        for (unsigned long long at = 0ULL; (at < run_result->out_size) && (s_mode_count < lines);)
+        for (unsigned long long at = 0ULL; (at < run_result->out_size) && (args->run->gather_mode_count < lines);)
         {
             const char *const line = run_result->out + at;
             const char *const newline = memor.chr(
@@ -269,16 +272,17 @@ void cli_deploy_modes_read(const CliDeployPoolCtx *args)
             if (read)
             {
                 const unsigned long long path = (unsigned long long)(tab + 1 - line);
-                s_modes[s_mode_count].path = EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx,
-                                                        .pool = args->pool, .text = tab + 1, .size = size - path);
-                s_modes[s_mode_count].text = ((mode & 0111u) != 0u) ? "0755" : "0644";
-                s_mode_count += 1u;
+                args->run->gather_modes[args->run->gather_mode_count].path =
+                    EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .work = args->work,
+                               .run = args->run, .pool = args->pool, .text = tab + 1, .size = size - path);
+                args->run->gather_modes[args->run->gather_mode_count].text = ((mode & 0111u) != 0u) ? "0755" : "0644";
+                args->run->gather_mode_count += 1u;
             }
         }
     }
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_modes, .count = s_mode_count, .size = sizeof(s_modes[0]),
-               .order = gather_order);
+    EMBED_CALL(cli_sort, CliSortCfg, .base = args->run->gather_modes, .count = args->run->gather_mode_count,
+               .size = sizeof(args->run->gather_modes[0]), .order = gather_order);
 }
 
 // the mode of the file at `in_tree` in the tree, at `full` here
@@ -286,15 +290,15 @@ unsigned int cli_deploy_mode(const CliDeployInTreeCtx *args)
 {
     const CliDeployPair key = {args->in_tree, ""};
     unsigned int low = 0u;
-    unsigned int high = s_mode_count;
+    unsigned int high = args->run->gather_mode_count;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const int order = EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, .left = s_modes[middle].path,
-                                     .right = key.path);
+        const int order = EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, .work = args->work,
+                                     .run = args->run, .left = args->run->gather_modes[middle].path, .right = key.path);
         if (order == 0)
         {
-            return (s_modes[middle].text[2] == '7') ? 0755u : 0644u;
+            return (args->run->gather_modes[middle].text[2] == '7') ? 0755u : 0644u;
         }
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;

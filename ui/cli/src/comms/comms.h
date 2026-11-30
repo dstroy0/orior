@@ -66,9 +66,9 @@ int cli_comms_process_get(const CliCommsKeyProcessCfg *args);
 int cli_comms_name_get(const CliCommsKeyCfg *args);
 
 // `key`'s part listening on `channel`, a channel or a grant its key must name, each message sent there from now on
-// passed to `recv`: where `queued`, in the sender's call while the container owns its lock, so that it must neither
-// wait nor send, as a queue a reader drains is filled; else once the container has let go of its lock, in the
-// sender's thread, which preserves the order of what one thread sends. The listener's number into `listener`: 1, or 0
+// passed to `recv`: where `queued`, inside the job of the send, so that it must neither wait nor send, as a queue a
+// reader drains is filled; else after the job of the send ends, in the sender's thread, which preserves the order
+// of what one thread sends. The listener's number into `listener`: 1, or 0
 // with why given; and the listener let go
 int cli_comms_listen(const CliCommsChannelCfg *args);
 void cli_comms_unlisten(const CliCommsListenerCfg *args);

@@ -159,8 +159,8 @@ EMBED_INLINE void bridge_pairs(const CommandLineBridgeCtx *args)
         if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_work_state->json,
                        .node = verdict, .type = CFG_JSON_OBJECT))
         {
-            static char s_verdict[1u << 12u];
-            VerbaLinea verdict_line = {s_verdict, sizeof(s_verdict), 0ULL};
+            char verdict_text[1u << 12u];
+            VerbaLinea verdict_line = {verdict_text, sizeof(verdict_text), 0ULL};
             mmgr_line_put(&verdict_line,
                           EMBED_CALL(bridge_text, CommandLineBridgeCtx, .node = verdict, .name = "word"));
             mmgr_line_ch(&verdict_line, ' ');
@@ -168,10 +168,10 @@ EMBED_INLINE void bridge_pairs(const CommandLineBridgeCtx *args)
                           EMBED_CALL(bridge_text, CommandLineBridgeCtx, .node = verdict, .name = "rest"));
             unsigned long long from = 0ULL;
             unsigned long long to = 0ULL;
-            EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = s_verdict,
+            EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = verdict_text,
                        .size = mmgr_line_ok(&verdict_line) ? verdict_line.at : 0ULL, .from_u64s = &from,
                        .to_u64s = &to);
-            mmgr_line_put_n(&line, s_verdict + from, to - from);
+            mmgr_line_put_n(&line, verdict_text + from, to - from);
         }
         mmgr_line_put(&line, "  ");
         EMBED_CALL(bridge_at, CommandLineBridgeCtx, .out = &line, .path = args->path, .node = pair);

@@ -43,11 +43,11 @@ typedef struct
     unsigned long long close;
 } CliGradleBlock;
 
-// A script as the call read it, under the reader's lock: its text, each byte's class, and its blocks in the order that
-// they open. Also the braces that close none, and the configurations that it declares, each a text of the script. The
-// classes, the blocks and the braces are cells counted to the reader. The call takes them at the sizes that the script
-// gives as it reads it, and cli_gradle_release gives them back
-typedef struct
+// A script as one call read it: its text, each byte's class, and its blocks in the order that they open. Also the
+// braces that close none, and the configurations that it declares, each a text of the script. The script is a cell of
+// the temporary tier, and its classes, its blocks and its braces are cells of their own. The call takes them at the
+// sizes that the script gives as it reads it, and cli_gradle_release gives them back
+typedef struct CliGradleScript
 {
     const char *text;
     unsigned long long size;
@@ -61,8 +61,6 @@ typedef struct
     unsigned int declares;
 } CliGradleScript;
 
-extern CliGradleScript g_cli_gradle;
-
 // the configurations that Gradle's own plugins and the common ones of others declare (gradle.c)
 extern const char *const g_cli_gradle_configurations[30];
 // what a `dependencies` block calls beside them
@@ -72,11 +70,11 @@ extern const char *const g_cli_gradle_suffixes[8];
 
 // each byte of the first `size` bytes of `text`, classed (gradle.c)
 void cli_gradle_classes(const CliGradleTextSizeClassOfCtx *args);
-// the script read: its classes, its blocks and its stray braces, each a cell at the size that the script gives. 1, or
-// 0, with nothing allocated, where it is larger than CLI_GRADLE_TEXT or the cellblock cannot meet its cells
-int cli_gradle_read(const CliGradleTextSizeCtx *args);
-// the read script given back, with its cells
-void cli_gradle_release(void);
+// The script read: its classes, its blocks and its stray braces, each a cell at the size that the script gives. The
+// script, or NULL with no cell taken where it is larger than CLI_GRADLE_TEXT or the cellblock cannot meet its cells
+CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args);
+// the script `script` given back, with its cells
+void cli_gradle_release(CliGradleScript *script);
 
 // the words a block of `size` bytes of `name` takes, into `count`
 const char *const *cli_gradle_block_words(const CliGradleSizeCtx *args);
@@ -133,6 +131,7 @@ struct CliGradleTextCtx
     const char *root;
     const char *path;
     CliCompletions *items;
+    const CliGradleScript *script;
 };
 
 struct CliGradleTextSizeCtx
@@ -152,6 +151,7 @@ struct CliGradleLinesCtx
     unsigned long long end;
     CliGradleStatement each;
     void *context;
+    CliGradleScript *script;
 };
 
 struct CliGradleSizeCtx
@@ -179,6 +179,7 @@ struct CliGradleCtx
 {
     const char *name;
     const CliGradleBlock *block;
+    const CliGradleScript *script;
 };
 
 struct CliGradleFolderCtx
@@ -191,6 +192,7 @@ struct CliGradleSizeWordCtx
 {
     unsigned long long size;
     const char *word_text;
+    const CliGradleScript *script;
 };
 
 typedef struct
@@ -204,7 +206,7 @@ EMBED_TABLE_STORAGE CliGradleTextSizeClassOfNs cli_gradle_text_size_class_of_int
 
 typedef struct
 {
-    int (*read)(const CliGradleTextSizeCtx *args);
+    CliGradleScript *(*read)(const CliGradleTextSizeCtx *args);
     void (*check)(const CliGradleTextSizeCtx *args);
 } CliGradleTextSizeNs;
 EMBED_TABLE_LAYOUT(CliGradleTextSizeNs, read, check);

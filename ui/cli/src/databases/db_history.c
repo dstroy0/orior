@@ -48,9 +48,15 @@ EMBED_INLINE int history_file(const DbHistoryCtx *args)
     return 1;
 }
 
-void cli_db_remembered(const CliDbStatementCtx *args)
+// What one call of cli_db_remembered works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_entry[1u << 20u];
+    char entry[1u << 20u];
+} CliDbRememberedCell;
+
+// cli_db_remembered, working in `cell`
+static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRememberedCell *cell)
+{
     char path[CLI_PATH_MAX_LEN];
     char next[CLI_PATH_MAX_LEN + 8u];
     if (!EMBED_CALL(history_file, DbHistoryCtx, .open = args->open, .path = path))
@@ -61,7 +67,7 @@ void cli_db_remembered(const CliDbStatementCtx *args)
     mmgr_line_put(&next_line, path);
     mmgr_line_put(&next_line, ".next");
     mmgr_line_finish(&next_line);
-    VerbaLinea entry = {s_entry, sizeof(s_entry), 0ULL};
+    VerbaLinea entry = {cell->entry, sizeof(cell->entry), 0ULL};
     mmgr_line_put(&entry, "{\"at\":");
     mmgr_line_decimal(&entry, cli_wall_milliseconds(), 1u);
     mmgr_line_put(&entry, ",\"sql\":");
@@ -112,6 +118,19 @@ void cli_db_remembered(const CliDbStatementCtx *args)
     {
         (void)EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .from_text = next, .to = path);
     }
+}
+
+void cli_db_remembered(const CliDbStatementCtx *args)
+{
+    CliDbRememberedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_db_remembered_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
 }
 
 void cli_db_history(const CliDbOutCountCfg *args)

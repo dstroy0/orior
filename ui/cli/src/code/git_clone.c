@@ -164,13 +164,19 @@ EMBED_INLINE void cli_progress_emit(const GitCloneCtx *args)
     }
 }
 
-int cli_git_clone(const CliGitErrMsgCfg *args)
+// What one call of cli_git_clone works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char run_path[CLI_GIT_RUN_PATH];
+    CliProgress progress;
+} CliGitCloneCell;
+
+// cli_git_clone, working in `cell`
+static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell)
 {
     void (*progress_line)(const CliEachLineEndedCfg *) = args->progress_line;
     void *context = args->context;
     VerbaLinea *err_msg = args->err_msg;
-    static char s_run_path[CLI_GIT_RUN_PATH];
-    static CliProgress s_progress;
     if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = args->url, .purpose = "git clone",
                     .err_msg = err_msg))
     {
@@ -185,11 +191,11 @@ int cli_git_clone(const CliGitErrMsgCfg *args)
         mmgr_line_put(err_msg, " is there already and contains files");
         return 0;
     }
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_run_path,
-               .size = sizeof(s_run_path));
+    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->run_path,
+               .size = sizeof(cell->run_path));
     char program[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_toolchains_id_path.chosen_program, CliToolchainsIdPathCfg, .id = "git", .path = program) &&
-        !EMBED_CALL(cli_git_on, GitCloneCtx, .path = s_run_path, .program = program))
+        !EMBED_CALL(cli_git_on, GitCloneCtx, .path = cell->run_path, .program = program))
     {
         mmgr_line_put(err_msg, "git is not installed, or not on the PATH: File, Toolchains, or imp file toolchains "
                                "install git, opens its install page");
@@ -197,7 +203,7 @@ int cli_git_clone(const CliGitErrMsgCfg *args)
     }
     const char *const words[7] = {program, "clone", "--progress", "--", args->url, args->target, NULL};
     // git prompts for no password at a terminal no one can type into; a credential helper still may
-    const PlatformSetting settings[2] = {{"PATH", s_run_path}, {"GIT_TERMINAL_PROMPT", "0"}};
+    const PlatformSetting settings[2] = {{"PATH", cell->run_path}, {"GIT_TERMINAL_PROMPT", "0"}};
     PlatformProgram spawned;
     char why[CLI_PATH_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
@@ -209,7 +215,7 @@ int cli_git_clone(const CliGitErrMsgCfg *args)
         mmgr_line_put_n(err_msg, why, unstarted.at);
         return 0;
     }
-    CliProgress *const progress = &s_progress;
+    CliProgress *const progress = &cell->progress;
     progress->length = 0ULL;
     progress->has_fatal = 0;
     progress->progress_line = progress_line;
@@ -264,4 +270,18 @@ int cli_git_clone(const CliGitErrMsgCfg *args)
         }
     }
     return code == 0LL;
+}
+
+int cli_git_clone(const CliGitErrMsgCfg *args)
+{
+    CliGitCloneCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_git_clone_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+    return done;
 }

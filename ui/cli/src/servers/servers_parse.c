@@ -64,7 +64,7 @@ unsigned long long cli_servers_hash_get(const CliServersReadStateCtx *args)
     return hash;
 }
 
-void cli_servers_forget_tokens(void)
+static void cli_servers_forget_tokens_run(void)
 {
     for (unsigned int at = 0u; at < g_cli_servers_parses.entries; at += 1u)
     {
@@ -85,4 +85,25 @@ void cli_servers_forget_tokens(void)
             EMBED_CALL(cli_keyed_table.remove_at, CliKeyedCfg, .keyed_out = &g_cli_servers_parses, .at = at);
         }
     }
+}
+
+// One call of cli_servers_forget_tokens as a job of the stores: its arguments, and its result as the job ends
+typedef struct
+{
+    int ran;
+} CliStoresJobServersForgetTokens;
+
+// the job of cli_servers_forget_tokens, run by the thread that holds the claim of the stores
+static void cli_servers_forget_tokens_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliStoresJobServersForgetTokens *const call = (CliStoresJobServersForgetTokens *)context;
+    call->ran = 1;
+    cli_servers_forget_tokens_run();
+}
+
+void cli_servers_forget_tokens(void)
+{
+    CliStoresJobServersForgetTokens call = {0};
+    cli_servers_stores_run(cli_servers_forget_tokens_job, &call);
 }

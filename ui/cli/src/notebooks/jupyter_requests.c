@@ -36,8 +36,7 @@ typedef struct
     CliKernel *kernel;
     const char *channel;
 } JupyterRequestsCtx;
-// the socket of the named channel: the control socket for "control", and the shell socket for any other. Also the lock
-// that a write to it goes under
+// the socket of the named channel: the control socket for "control", and the shell socket for any other
 EMBED_INLINE const CliSocket *jupyter_socket_get(const JupyterRequestsCtx *args)
 {
     const int control =
@@ -61,26 +60,51 @@ int cli_jupyter_send(const CliJupyterErrMsgKernelCfg *args)
     return 1;
 }
 
+// A request's wait for its reply: the kernel, the request's id, where its reply goes, and the waiter it takes
+typedef struct
+{
+    CliKernel *kernel;
+    const char *id;
+    VerbaLinea *reply;
+    CliKernelWaiter *waiter;
+} CliKernelWaiting;
+
+// a free waiter of the kernel taken for the request, as a job of the kernels: none where every one waits
+static void jupyter_waiter_job(void *context)
+{
+    // Explicit cast reads the context as the request's wait
+    CliKernelWaiting *const waiting = (CliKernelWaiting *)context;
+    for (unsigned int at = 0u; (waiting->waiter == NULL) && (at < CLI_KERNEL_WAITERS); at += 1u)
+    {
+        CliKernelWaiter *const waiter = &waiting->kernel->waiters[at];
+        if (!waiter->waiting)
+        {
+            waiter->waiting = 1;
+            EMBED_ATOMIC_STORE(&waiter->answered, 0u);
+            waiter->reply = waiting->reply;
+            memor.cpy(&(MemoriaCfg){.dst = waiter->id, .src = waiting->id, .bytes = CLI_KERNEL_ID});
+            waiting->waiter = waiter;
+        }
+    }
+}
+
+// the waiter `context` given back, as a job of the kernels
+static void jupyter_waited_job(void *context)
+{
+    // Explicit cast reads the context as the waiter that the request gives back
+    CliKernelWaiter *const waiter = (CliKernelWaiter *)context;
+    waiter->waiting = 0;
+}
+
 int cli_jupyter_request(const CliJupyterErrMsgCfg *args)
 {
     VerbaLinea *reply = args->reply;
     char id[CLI_KERNEL_ID];
     EMBED_CALL(cli_jupyter_session_internal.kernel_id_init, CliJupyterSessionCtx, .session = args->kernel->session,
                .id = id);
-    CliKernelWaiter *waiter = NULL;
-    unsigned int at = 0u;
-    while ((at < CLI_KERNEL_WAITERS) && (waiter == NULL))
-    {
-        if (!args->kernel->waiters[at].waiting)
-        {
-            waiter = &args->kernel->waiters[at];
-            waiter->waiting = 1;
-            waiter->answered = 0;
-            waiter->reply = reply;
-            memor.cpy(&(MemoriaCfg){.dst = waiter->id, .src = id, .bytes = sizeof(id)});
-        }
-        at += 1u;
-    }
+    CliKernelWaiting waiting = {args->kernel, id, reply, NULL};
+    cli_kernel_run(jupyter_waiter_job, &waiting);
+    CliKernelWaiter *const waiter = waiting.waiter;
     if (waiter == NULL)
     {
         mmgr_line_put(args->err_msg, "no more requests wait on the kernel at once");
@@ -92,13 +116,14 @@ int cli_jupyter_request(const CliJupyterErrMsgCfg *args)
                                 .kernel = args->kernel, .socket = socket, .id_read = id, .msg_type = args->msg_type,
                                 .content = args->content, .length = args->length);
     const unsigned long long until = cli_clock_milliseconds() + args->wait;
-    while (sent && !waiter->answered && (cli_clock_milliseconds() < until))
+    while (sent && !EMBED_ATOMIC_LOAD(&waiter->answered) && (cli_clock_milliseconds() < until))
     {
         (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &args->kernel->wake,
                          .milliseconds_u64 = until - cli_clock_milliseconds());
     }
-    const int answered = waiter->answered;
-    waiter->waiting = 0;
+    // the waiter given back in a job, after which no reply writes into it
+    cli_kernel_run(jupyter_waited_job, waiter);
+    const int answered = (int)EMBED_ATOMIC_LOAD(&waiter->answered);
     if (!sent)
     {
         mmgr_line_put(args->err_msg, "the kernel's socket could not be written");

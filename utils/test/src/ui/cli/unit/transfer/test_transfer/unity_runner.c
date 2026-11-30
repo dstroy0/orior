@@ -2,7 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "embed_types.h"
 #include "ui/cli/src/comms/transfer.h"
+#include "../../../../../../../../includes/platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -77,15 +79,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 int main(void)
 {
   UnityBegin("utils/test/src/ui/cli/unit/transfer/test_transfer/test_transfer.c");
-  run_test(test_a_region_contains_what_was_written, "test_a_region_contains_what_was_written", 62);
-  run_test(test_a_region_opens_as_another_process_opens_it, "test_a_region_opens_as_another_process_opens_it", 68);
-  run_test(test_a_region_outlives_the_handle_it_was_created_by, "test_a_region_outlives_the_handle_it_was_created_by", 74);
-  run_test(test_a_region_declared_larger_than_it_is_is_refused, "test_a_region_declared_larger_than_it_is_is_refused", 82);
-  run_test(test_windows_a_shared_region_cannot_be_mapped_for_writing, "test_windows_a_shared_region_cannot_be_mapped_for_writing", 88);
-  run_test(test_windows_a_shared_region_reads_what_it_contains, "test_windows_a_shared_region_reads_what_it_contains", 105);
-  run_test(test_linux_a_sealed_region_cannot_shrink, "test_linux_a_sealed_region_cannot_shrink", 117);
-  run_test(test_linux_a_sealed_region_cannot_grow, "test_linux_a_sealed_region_cannot_grow", 127);
-  run_test(test_linux_a_sealed_region_cannot_be_written, "test_linux_a_sealed_region_cannot_be_written", 137);
+  run_test(test_a_region_contains_what_was_written, "test_a_region_contains_what_was_written", 67);
+  run_test(test_a_region_opens_as_another_process_opens_it, "test_a_region_opens_as_another_process_opens_it", 73);
+  run_test(test_a_region_outlives_the_handle_it_was_created_by, "test_a_region_outlives_the_handle_it_was_created_by", 79);
+  run_test(test_a_region_declared_larger_than_it_is_is_refused, "test_a_region_declared_larger_than_it_is_is_refused", 87);
+  run_test(test_windows_a_shared_region_cannot_be_mapped_for_writing, "test_windows_a_shared_region_cannot_be_mapped_for_writing", 93);
+  run_test(test_windows_a_shared_region_reads_what_it_contains, "test_windows_a_shared_region_reads_what_it_contains", 111);
+  run_test(test_linux_a_sealed_region_cannot_shrink, "test_linux_a_sealed_region_cannot_shrink", 125);
+  run_test(test_linux_a_sealed_region_cannot_grow, "test_linux_a_sealed_region_cannot_grow", 135);
+  run_test(test_linux_a_sealed_region_cannot_be_written, "test_linux_a_sealed_region_cannot_be_written", 145);
 
   return UNITY_END();
 }

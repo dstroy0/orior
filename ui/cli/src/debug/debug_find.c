@@ -14,10 +14,6 @@
 #define CLI_DEBUG_NAMED 64u
 #define CLI_DEBUG_TAIL 12u
 
-// The PATH's folders, a cell of a search's, and a tool found. Also the lock that guards them and a search's toolchains
-static char (*s_folders)[CLI_PATH_MAX_LEN];
-static CliFound s_found;
-
 typedef struct
 {
     CliJson *manifest;
@@ -40,16 +36,16 @@ typedef struct
     const char *program;
     CliWords *words_words_pointer;
     VerbaLinea *err_msg;
+    char (*folders)[CLI_PATH_MAX_LEN];
 } DebugFindCtx;
-// a search's toolchains and the PATH's folders given back, and the lock
+// a search's toolchains and the PATH's folders `folders` given back
 EMBED_INLINE void find_release(const DebugFindCtx *args)
 {
     g_platform_guard->persistent_buf_release(args->manifest->node,
                                              mmgr_owner_of_buf(platform_pool_series(), args->manifest->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->manifest,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(s_folders, g_cli_debug_owner);
-    s_folders = NULL;
+    g_platform_guard->persistent_buf_release(args->folders, g_cli_debug_owner);
 }
 
 // whether the array `array` of `json` contains the string `text`
@@ -121,6 +117,9 @@ EMBED_INLINE void find_ahead_first(const DebugFindCtx *args)
 
 int cli_debug_adapter(const CliDebugErrMsgCtx *args)
 {
+    // the PATH's folders, a cell of this search, and the tool found
+    char (*folders_found)[CLI_PATH_MAX_LEN] = NULL;
+    CliFound found_tool = {0};
     CliJson *json = args->json_out;
     unsigned int *spec = args->spec;
     unsigned int named[CLI_DEBUG_NAMED];
@@ -161,7 +160,7 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
     }
     if (count == 0u)
     {
-        EMBED_CALL(find_release, DebugFindCtx, .manifest = &manifest_json);
+        EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
         mmgr_line_put(args->err_msg, "impero has no debugger for ");
         mmgr_line_put(args->err_msg, args->language);
         return 0;
@@ -169,18 +168,19 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
     EMBED_CALL(find_ahead_first, DebugFindCtx, .json = &manifest_json, .named_out = named, .words = specs,
                .count = count, .ahead = args->ahead);
     unsigned int folders = 0u;
-    s_folders = cli_toolchains_path_allocated(&folders, g_cli_debug_owner);
+    folders_found = cli_toolchains_path_allocated(&folders, g_cli_debug_owner);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &manifest_json, .tool = named[at],
-                   .path_callback = (const char (*)[CLI_PATH_MAX_LEN])s_folders, .count = folders, .found = &s_found);
+                   .path_callback = (const char (*)[CLI_PATH_MAX_LEN])folders_found, .count = folders,
+                   .found = &found_tool);
         const char *const names[1] = {
             EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = &manifest_json,
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                           .json_read = &manifest_json, .object = specs[at], .name = "program"),
                        .fallback = "")};
-        if ((s_found.folder[0] != '\0') &&
-            EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = s_found.folder, .names = names,
+        if ((found_tool.folder[0] != '\0') &&
+            EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = found_tool.folder, .names = names,
                        .count = 1u, .path = args->program))
         {
             *spec = EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .to = json,
@@ -217,13 +217,13 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
                                                .fallback = ""),
                              .cap = CLI_POOL_BYTES}) +
                          1u});
-            EMBED_CALL(find_release, DebugFindCtx, .manifest = &manifest_json);
+            EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
             return 1;
         }
     }
     EMBED_CALL(find_names_join, DebugFindCtx, .json = &manifest_json, .named = named, .count = count,
                .out = args->err_msg);
-    EMBED_CALL(find_release, DebugFindCtx, .manifest = &manifest_json);
+    EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
     mmgr_line_put(args->err_msg,
                   " debugs it, and is not found: File, Toolchains opens its install page or takes its folder");
     return 0;
@@ -434,6 +434,9 @@ EMBED_INLINE int find_build_words(const DebugFindCtx *args)
 
 int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
 {
+    // the PATH's folders, a cell of this search, and the tool found
+    char (*folders_found)[CLI_PATH_MAX_LEN] = NULL;
+    CliFound found_tool = {0};
     const char *path = args->path;
     int *built = args->built;
     char extension[CLI_NAME_MAX_LEN];
@@ -480,13 +483,13 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     }
     if (count == 0u)
     {
-        EMBED_CALL(find_release, DebugFindCtx, .manifest = &json);
+        EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
         return 1;
     }
     EMBED_CALL(find_ahead_first, DebugFindCtx, .json = &json, .named_out = named, .words = words_of, .count = count,
                .ahead = args->ahead);
     unsigned int folders = 0u;
-    s_folders = cli_toolchains_path_allocated(&folders, g_cli_debug_owner);
+    folders_found = cli_toolchains_path_allocated(&folders, g_cli_debug_owner);
     unsigned int chosen = count;
     char compiler[CLI_PATH_MAX_LEN];
     {
@@ -494,15 +497,15 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
         while ((at < count) && (chosen == count))
         {
             EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &json, .tool = named[at],
-                       .path_callback = (const char (*)[CLI_PATH_MAX_LEN])s_folders, .count = folders,
-                       .found = &s_found);
-            if (s_found.has_program)
+                       .path_callback = (const char (*)[CLI_PATH_MAX_LEN])folders_found, .count = folders,
+                       .found = &found_tool);
+            if (found_tool.has_program)
             {
                 chosen = at;
                 memor.cpy(&(MemoriaCfg){
                     .dst = compiler,
-                    .src = s_found.program,
-                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_found.program, .cap = CLI_POOL_BYTES}) + 1u});
+                    .src = found_tool.program,
+                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = found_tool.program, .cap = CLI_POOL_BYTES}) + 1u});
             }
             at += 1u;
         }
@@ -510,7 +513,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     if (chosen == count)
     {
         EMBED_CALL(find_names_join, DebugFindCtx, .json = &json, .named = named, .count = count, .out = args->err_msg);
-        EMBED_CALL(find_release, DebugFindCtx, .manifest = &json);
+        EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
         mmgr_line_put(args->err_msg,
                       " builds it, and is not found: File, Toolchains opens its install page or takes its folder");
         return 0;
@@ -521,7 +524,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = build_folder, .relative = "debug", .joined = out_folder);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out_folder))
     {
-        EMBED_CALL(find_release, DebugFindCtx, .manifest = &json);
+        EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
         mmgr_line_put(args->err_msg, "build/debug: the folder could not be made");
         return 0;
     }
@@ -542,20 +545,28 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
         mmgr_line_finish(&exe);
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out_folder, .relative = stem, .joined = out);
-    static CliWords s_words;
-    s_words.count = 0u;
-    s_words.used = 0u;
-    s_words.full = 0;
+    // the build's words, a cell of this call
+    CliWords *const build_words = g_platform_guard->temporary_buf_alloc(sizeof(*build_words), g_cli_debug_owner);
+    if (build_words == NULL)
+    {
+        EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
+        mmgr_line_put(args->err_msg, "the cell the words of the build are read into could not be taken");
+        return 0;
+    }
+    build_words->count = 0u;
+    build_words->used = 0u;
+    build_words->full = 0;
     const int filled = EMBED_CALL(find_build_words, DebugFindCtx, .json = &json, .named_value = named[chosen],
                                   .words_node = words_of[chosen], .path = path, .out_text = out, .program = compiler,
-                                  .words_words_pointer = &s_words, .err_msg = args->err_msg);
-    EMBED_CALL(find_release, DebugFindCtx, .manifest = &json);
-    if (filled && (s_words.count == 0u))
+                                  .words_words_pointer = build_words, .err_msg = args->err_msg);
+    EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
+    if (filled && (build_words->count == 0u))
     {
         mmgr_line_put(args->err_msg, "the build names no program");
     }
-    if (!filled || (s_words.count == 0u))
+    if (!filled || (build_words->count == 0u))
     {
+        g_platform_guard->persistent_buf_release(build_words, g_cli_debug_owner);
         return 0;
     }
     char run_path[CLI_PATH_TEXT];
@@ -566,12 +577,12 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     VerbaLinea err_buf = {why, sizeof(why), 0ULL};
     CliRunResult *const run_result = cli_run_result_alloc();
     const int run_result_well =
-        EMBED_CALL(cli_words_internal.run_result_within, CliWordsCtx, .words = s_words.word_text, .folder = args->root,
-                   .settings = settings, .count = 1u, .input = NULL, .length = 0ULL,
+        EMBED_CALL(cli_words_internal.run_result_within, CliWordsCtx, .words = build_words->word_text,
+                   .folder = args->root, .settings = settings, .count = 1u, .input = NULL, .length = 0ULL,
                    .milliseconds_u64 = CLI_DEBUG_BUILDING, .run_result = run_result, .err_msg = &err_buf);
     if (!run_result_well)
     {
-        mmgr_line_put(args->err_msg, s_words.word_text[0]);
+        mmgr_line_put(args->err_msg, build_words->word_text[0]);
         mmgr_line_put(args->err_msg, ": ");
         mmgr_line_put_n(args->err_msg, err_buf.out, err_buf.at);
     }
@@ -609,6 +620,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     }
     const int done = run_result_well && !run_result->stopped && (run_result->code == 0LL);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    g_platform_guard->persistent_buf_release(build_words, g_cli_debug_owner);
     if (done)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->program,

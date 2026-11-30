@@ -4,8 +4,19 @@
 // devcontainer_read.c, which reads it into a plan
 #ifndef DEVCONTAINER_INTERNAL_H
 #define DEVCONTAINER_INTERNAL_H
+#include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "devcontainer.h"
 #include "embed_dispatch_layout.h"
+
+// The description that one plan reads: the description made plain, a cell of the bytes that the call read it in and
+// one more. Then its tokens, a cell of their count, and 1 where a text of it did not fit what a plan stores. The
+// plan holds the record from the read to the plan made
+typedef struct
+{
+    char *plain;
+    CfgJsonToken *tokens;
+    int full;
+} CliDevcontainerDescription;
 
 typedef struct CliDevcontainerPlanCtx CliDevcontainerPlanCtx;
 typedef struct CliDevcontainerObjectCtx CliDevcontainerObjectCtx;
@@ -31,9 +42,9 @@ typedef struct
 // text and its tokens are in cells with their size. 1, or 0 with why
 int cli_plan_description_read(const CliDevcontainerCtx *args);
 // those cells given back once the call makes the plan
-void cli_plan_description_free(void);
+void cli_plan_description_free(CliDevcontainerDescription *description);
 // 1 where a text of it did not fit what a plan stores
-int cli_plan_overflow(void);
+int cli_plan_overflow(const CliDevcontainerDescription *description);
 // the string at token `value`, decoded into `out`, sized for CLI_STRING_MAX_LEN. 1, or 0 where it is no string
 int cli_plan_string(const CliDevcontainerValueOutCtx *args);
 // the member `name` of the description, 0 where none is
@@ -64,6 +75,7 @@ struct CliDevcontainerPlanCtx
     const char *key;
     CliPlanCommand *commands;
     unsigned int *count;
+    CliDevcontainerDescription *description;
 };
 
 struct CliDevcontainerObjectCtx
@@ -72,6 +84,7 @@ struct CliDevcontainerObjectCtx
     CliPlan *plan;
     CliPlanList *list;
     const CliPlanPositions *positions;
+    CliDevcontainerDescription *description;
 };
 
 struct CliDevcontainerOutCtx
@@ -79,6 +92,7 @@ struct CliDevcontainerOutCtx
     char *out;
     const char *text;
     const CliPlanPositions *positions;
+    CliDevcontainerDescription *description;
 };
 
 struct CliDevcontainerOutBaseCtx
@@ -86,6 +100,7 @@ struct CliDevcontainerOutBaseCtx
     char *out;
     const char *base;
     const char *path;
+    CliDevcontainerDescription *description;
 };
 
 struct CliDevcontainerPlanTextCtx
@@ -93,6 +108,7 @@ struct CliDevcontainerPlanTextCtx
     CliPlan *plan;
     const char *text;
     CliPlanList *list;
+    CliDevcontainerDescription *description;
 };
 
 struct CliDevcontainerValueCtx
@@ -100,24 +116,28 @@ struct CliDevcontainerValueCtx
     unsigned int value;
     unsigned int *tokens;
     unsigned int capacity;
+    CliDevcontainerDescription *description;
 };
 
 struct CliDevcontainerCtx
 {
     const char *file;
     VerbaLinea *err_msg;
+    CliDevcontainerDescription *description;
 };
 
 struct CliDevcontainerNameCtx
 {
     const char *name;
     unsigned int object;
+    CliDevcontainerDescription *description;
 };
 
 struct CliDevcontainerValueOutCtx
 {
     unsigned int value;
     char *out;
+    CliDevcontainerDescription *description;
 };
 
 typedef struct

@@ -8,9 +8,6 @@
 #include "../toolchains/toolchains.h"
 #include "protocol.h"
 
-// the PATH every program the query starts runs with
-static char s_run_path[1u << 16u];
-
 typedef struct
 {
     const char *tool;
@@ -102,9 +99,12 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     return 0;
 }
 
-// the PATH the toolchains give every program they start
+// the PATH the toolchains give every program they start, which outlives the call that returns it
+static char s_run_path[1u << 16u];
+
 static const char *jobs_run_path(void *context)
 {
+    // the PATH every program the query starts runs with
     (void)context;
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_run_path,
                .size = sizeof(s_run_path));

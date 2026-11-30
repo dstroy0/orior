@@ -73,8 +73,14 @@ EMBED_INLINE void macro_write(const DoorMacroOpCtx *args)
                                                                   .bytes = sizeof(DoorMacro)});
 }
 
-// the cell of records taken where none is, each record free: 1, or 0 where no cell is free
-EMBED_INLINE int macros_cell_ready(void)
+// What one call of macros_cell_ready works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    DoorMacro empty;
+} CliMacrosCellReadyCell;
+
+// macros_cell_ready, working in `cell`
+EMBED_INLINE int macros_cell_ready_with(CliMacrosCellReadyCell *cell)
 {
     if (s_macros.cell != NULL)
     {
@@ -86,13 +92,27 @@ EMBED_INLINE int macros_cell_ready(void)
     {
         return 0;
     }
-    static DoorMacro s_empty;
-    s_empty.used = 0;
+    cell->empty.used = 0;
     for (unsigned int at = 0u; at < CLI_DOOR_MACROS; at += 1u)
     {
-        EMBED_CALL(macro_write, DoorMacroOpCtx, .at = at, .macro_read = &s_empty);
+        EMBED_CALL(macro_write, DoorMacroOpCtx, .at = at, .macro_read = &cell->empty);
     }
     return 1;
+}
+
+// the cell of records taken where none is, each record free: 1, or 0 where no cell is free
+EMBED_INLINE int macros_cell_ready(void)
+{
+    CliMacrosCellReadyCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = macros_cell_ready_with(cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    return done;
 }
 
 // the record named `name`, into `macro` with its place in `at`: 1, or 0 where none is; with `make`, the first free

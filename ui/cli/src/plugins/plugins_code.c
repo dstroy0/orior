@@ -128,31 +128,52 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
     return 1;
 }
 
-int cli_plugins_code_in(const CliPluginsIdCfg *args)
+// What one call of cli_plugins_code_in works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static CliCodeMains s_mains;
-    int done = EMBED_CALL(code_mains_read, PluginsCodeCtx, .text = args->text, .size = args->size, .mains = &s_mains);
+    CliCodeMains mains;
+} CliPluginsCodeInCell;
+
+// cli_plugins_code_in, working in `cell`
+static int cli_plugins_code_in_with(const CliPluginsIdCfg *args, CliPluginsCodeInCell *cell)
+{
+    int done =
+        EMBED_CALL(code_mains_read, PluginsCodeCtx, .text = args->text, .size = args->size, .mains = &cell->mains);
     if (!done)
     {
         mmgr_line_put(args->err_msg, args->id);
         mmgr_line_put(args->err_msg, ": its plugin.json does not read");
     }
-    for (unsigned int at = 0u; done && (at < s_mains.mains); at += 1u)
+    for (unsigned int at = 0u; done && (at < cell->mains.mains); at += 1u)
     {
-        done = EMBED_CALL(code_own, PluginsCodeCtx, .name = s_mains.main[at]);
+        done = EMBED_CALL(code_own, PluginsCodeCtx, .name = cell->mains.main[at]);
         if (!done)
         {
             mmgr_line_put(args->err_msg, args->id);
             mmgr_line_put(args->err_msg, " names ");
-            mmgr_line_put(args->err_msg, s_mains.main[at]);
+            mmgr_line_put(args->err_msg, cell->mains.main[at]);
             mmgr_line_put(args->err_msg, ", which is not a file of its own folder");
         }
     }
-    for (unsigned int at = 0u; done && (at < s_mains.mains); at += 1u)
+    for (unsigned int at = 0u; done && (at < cell->mains.mains); at += 1u)
     {
         mmgr_line_put(args->out, (at > 0u) ? "\n" : "");
-        done = EMBED_CALL(code_file_read, PluginsCodeCtx, .folder = args->folder_read, .name = s_mains.main[at],
+        done = EMBED_CALL(code_file_read, PluginsCodeCtx, .folder = args->folder_read, .name = cell->mains.main[at],
                           .out = args->out, .err_msg = args->err_msg);
     }
+    return done;
+}
+
+int cli_plugins_code_in(const CliPluginsIdCfg *args)
+{
+    CliPluginsCodeInCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_plugins_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_plugins_code_in_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_plugins_owner);
     return done;
 }

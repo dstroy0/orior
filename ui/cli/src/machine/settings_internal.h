@@ -70,9 +70,6 @@ typedef struct
 unsigned int cli_settings_text_store(const CliSettingsTextLengthCtx *args);
 // a problem put after the layers', reported once
 void cli_settings_problem(const CliSettingsLayersProblemCtx *args);
-// where the call stores the parts, their values and the types' settings, each with the max records that it holds
-// (settings_parts.c)
-void cli_settings_parts_store(const CliSettingsPartsCtx *args);
 // the members that the file `file` of `chain` sets, its own, its system's and its machine's. They bound its values and
 // its types' settings
 unsigned int cli_settings_file_members(const CliSettingsLayersCtx *args);
@@ -90,6 +87,7 @@ struct CliSettingsLayersCtx
     unsigned int parts_u32;
     unsigned int *values_u32s;
     unsigned int *types_u32s;
+    const struct CliSettingsPartsCtx *lists;
 };
 
 struct CliSettingsTextCtx
@@ -181,15 +179,6 @@ typedef struct
 EMBED_TABLE_LAYOUT(CliSettingsLayersProblemNs, problem);
 EMBED_TABLE_STORAGE CliSettingsLayersProblemNs cli_settings_layers_problem_internal EMBED_UNUSED = {
     .problem = cli_settings_problem,
-};
-
-typedef struct
-{
-    void (*parts_store)(const CliSettingsPartsCtx *args);
-} CliSettingsPartsNs;
-EMBED_TABLE_LAYOUT(CliSettingsPartsNs, parts_store);
-EMBED_TABLE_STORAGE CliSettingsPartsNs cli_settings_parts_internal EMBED_UNUSED = {
-    .parts_store = cli_settings_parts_store,
 };
 
 typedef struct

@@ -77,7 +77,15 @@ void cli_gz_inner(const CliArchiveNameOutCtx *args);
 
 #define CLI_ARCHIVE_PARTS 64u
 
-// The archives that a path runs through, a cell taken with the lock and given back with it. That is each level's
+// A path's parts within an archive
+typedef struct
+{
+    char part[CLI_ARCHIVE_PARTS][CLI_NAME_MAX_LEN];
+    unsigned int count;
+} CliParts;
+
+// The archives that a path runs through, a cell of the temporary tier that one call takes and gives back. That is
+// each level's
 // members, what it contains unpacked, the bytes of the archive within it, and the level written anew. Also a tar
 // written before the code gzips it. Each capacity is a cell of its own, taken sized to what it contains as the code
 // first writes it. It goes back with the levels
@@ -88,22 +96,14 @@ typedef struct
     CliByteBuffer inner[CLI_ARCHIVE_DEPTH - 1u];
     CliByteBuffer written[CLI_ARCHIVE_DEPTH];
     CliByteBuffer tar;
+    CliParts parts;
 } CliLevels;
 
-extern CliLevels *g_cli_archive_levels;
-
-// the lock taken, and the levels with it. 1, or 0 with why given and the lock given back where the cells cannot meet
-// them (archive_path.c)
-int cli_archive_lock(const CliArchiveErrMsgPartsCtx *args);
-// the levels given back with the lock
-void cli_archive_release(void);
-
-// A path's parts within an archive
-typedef struct
-{
-    char part[CLI_ARCHIVE_PARTS][CLI_NAME_MAX_LEN];
-    unsigned int count;
-} CliParts;
+// the levels of one call taken, each capacity empty: the cell, or NULL with why given where the cells cannot meet it
+// (archive_path.c)
+CliLevels *cli_archive_levels_taken(VerbaLinea *err_msg);
+// the levels `levels` given back, each capacity with them
+void cli_archive_release(CliLevels *levels);
 
 // Where in an archive a path leads: the bytes of the innermost archive that it runs into, and that archive's type and
 // name. Also the parts of the path left within it, from `left`
@@ -122,8 +122,8 @@ void cli_archive_parts_get(const CliArchiveErrMsgCtx *args);
 void cli_archive_join(const CliArchiveOutCtx *args);
 // the file member named `name` of the members, or NULL where none is
 const CliMember *cli_archive_file_by_name(const CliArchiveCtx *args);
-// the path's parts followed from the archive at `descent` on, into each archive inside it that they name, with the lock
-// taken. The code reads each archive's members into the first level's. 1, or 0 with why given
+// the path's parts followed from the archive at `descent` on, into each archive inside it that they name, in the call's
+// `levels`. The code reads each archive's members into the first level's. 1, or 0 with why given
 int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args);
 // the archive that a path runs into, opened, with its file mapped, its type and name, and the path's parts within it.
 // The flag `missing` tells how the code reports a path that runs into no archive. 1, or 0 with why given
@@ -233,6 +233,7 @@ struct CliArchiveErrMsgPartsCtx
     VerbaLinea *err_msg;
     const CliParts *parts_read;
     CliDescent *descent;
+    CliLevels *levels;
 };
 
 struct CliArchiveMembersCtx
@@ -345,12 +346,10 @@ EMBED_TABLE_STORAGE CliArchiveNameOutNs cli_archive_name_out_internal EMBED_UNUS
 
 typedef struct
 {
-    int (*lock)(const CliArchiveErrMsgPartsCtx *args);
     int (*descend)(const CliArchiveErrMsgPartsCtx *args);
 } CliArchiveErrMsgPartsNs;
-EMBED_TABLE_LAYOUT(CliArchiveErrMsgPartsNs, lock, descend);
+EMBED_TABLE_LAYOUT(CliArchiveErrMsgPartsNs, descend);
 EMBED_TABLE_STORAGE CliArchiveErrMsgPartsNs cli_archive_err_msg_parts_internal EMBED_UNUSED = {
-    .lock = cli_archive_lock,
 
     .descend = cli_archive_descend,
 };

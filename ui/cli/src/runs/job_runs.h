@@ -7,8 +7,8 @@
 // run that ended follows.
 //
 // The pane starts a job with the form's values, refuses it with the runner's sentence where the runner refuses them,
-// and stops it. Its runs' threads store what they report under a lock, and wake the view's thread, whose step takes it
-// into the rows.
+// and stops it. Its runs' threads push what they report on a ticket ring, and wake the view's thread, whose step takes
+// it into the rows.
 //
 // The rows are in sections, each with its first row, and a binary search over those starts finds a row. The counts
 // change as the data changes. The file job_runs.c holds the store, the sink and the runs, job_runs_rows.c the sections
@@ -100,9 +100,9 @@ void cli_job_runs_begin(const CliJobRunsWokenCfg *args);
 int cli_job_runs_step(const CliJobRunsWokenCfg *args);
 // every cell that the store takes released, with the store empty
 void cli_job_runs_end(const CliJobRunsWokenCfg *args);
-// what a run reports, stored from its thread under the lock, with the view's thread woken. The sink of a run that the
-// pane starts stores it this way. It holds its type and its run's number. For its start, its job's id. For a line, its
-// stream and its text. For its end, its exit code where it has one, and whether it got the stop
+// what a run reports, pushed from its thread on the ticket ring, with the view's thread woken. The sink of a run that
+// the pane starts stores it this way. It holds its type and its run's number. For its start, its job's id. For a line,
+// its stream and its text. For its end, its exit code where it has one, and whether it got the stop
 void cli_job_runs_reported(const CliJobRunsReportCfg *args);
 // the jobs listed anew from `catalog` where the caller passes it, which then outlives the store's use of it. Else they
 // come from the catalog read of the tree at `root`, in the store's own cell. The groups' open flags follow their names.

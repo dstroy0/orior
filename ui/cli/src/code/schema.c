@@ -14,62 +14,33 @@
 // the largest file checked
 #define CLI_SCHEMA_LARGEST (2ULL << 20u)
 
-CliSchemaRead *g_cli_schema_read;
-CliSchemaStore *g_cli_schema_store;
-
-int cli_schema_lock(void)
+CliSchemaWork *cli_schema_work_taken(void)
 {
-    // the two live from the lock to its unlock within one call: cells of the temporary tier
-    g_cli_schema_read = g_platform_guard->temporary_buf_alloc(sizeof(*g_cli_schema_read), g_cli_code_owner);
-    g_cli_schema_store = g_platform_guard->temporary_buf_alloc(sizeof(*g_cli_schema_store), g_cli_code_owner);
-    if (g_cli_schema_read != NULL)
+    // the work lives within one call: a cell of the temporary tier. Its head goes to zero, and its texts are scratch
+    CliSchemaWork *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_cli_code_owner);
+    if (work == NULL)
     {
-        g_cli_schema_read->node = NULL;
-        g_cli_schema_read->member = NULL;
-        g_cli_schema_read->pool = NULL;
-        g_cli_schema_read->nodes_max = 0u;
-        g_cli_schema_read->members_max = 0u;
-        g_cli_schema_read->pool_max = 0u;
+        return NULL;
     }
-    const int grown =
-        (g_cli_schema_store != NULL) &&
-        EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &g_cli_schema_store->json,
-                   .nodes_max = CLI_SCHEMA_STORE_NODES_CAPACITY, .text_max = CLI_SCHEMA_STORE_TEXT_CAPACITY,
-                   .what = "the schemas reached", .owner = g_cli_code_owner);
-    if ((g_cli_schema_read == NULL) || !grown)
+    // the head runs from the start of the record to its first text
+    memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = (embed_word)((char *)&work->texts - (char *)work)});
+    if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &work->store.json,
+                    .nodes_max = CLI_SCHEMA_STORE_NODES_CAPACITY, .text_max = CLI_SCHEMA_STORE_TEXT_CAPACITY,
+                    .what = "the schemas reached", .owner = g_cli_code_owner))
     {
-        cli_schema_free();
-        return 0;
+        g_platform_guard->persistent_buf_release(work, g_cli_code_owner);
+        return NULL;
     }
-    return 1;
+    return work;
 }
 
-static CliBuildFindings s_found;
-
-void cli_schema_free(void)
+void cli_schema_free(CliSchemaWork *work)
 {
-    cli_schema_complete_free();
-    if (g_cli_schema_read != NULL)
-    {
-        g_platform_guard->persistent_buf_release(g_cli_schema_read->node, g_cli_schema_owner);
-        g_cli_schema_read->node = NULL;
-        g_cli_schema_read->member = NULL;
-        g_cli_schema_read->pool = NULL;
-        g_cli_schema_read->nodes_max = 0u;
-        g_cli_schema_read->members_max = 0u;
-        g_cli_schema_read->pool_max = 0u;
-    }
-    if (g_cli_schema_store != NULL)
-    {
-        g_platform_guard->persistent_buf_release(
-            g_cli_schema_store->json.node, mmgr_owner_of_buf(platform_pool_series(), g_cli_schema_store->json.node));
-        EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&g_cli_schema_store->json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    }
-    g_platform_guard->persistent_buf_release(g_cli_schema_store, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(g_cli_schema_read, g_cli_code_owner);
-    g_cli_schema_store = NULL;
-    g_cli_schema_read = NULL;
+    cli_schema_complete_free(work);
+    g_platform_guard->persistent_buf_release(work->read.node, g_cli_schema_owner);
+    g_platform_guard->persistent_buf_release(work->store.json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), work->store.json.node));
+    g_platform_guard->persistent_buf_release(work, g_cli_code_owner);
 }
 
 int cli_schema_reads(const CliSchemaCfg *args)
@@ -111,6 +82,7 @@ typedef struct
     unsigned long long from;
     unsigned long long to;
     const CliBuildLines *lines;
+    struct CliSchemaWork *work;
 } SchemaCtx;
 // a schema named by `key` and stored nowhere noted over `from` to `to`, with the line that fetches a URL's
 EMBED_INLINE void schema_missing(const SchemaCtx *args)
@@ -120,21 +92,22 @@ EMBED_INLINE void schema_missing(const SchemaCtx *args)
     unsigned long long from = args->from;
     unsigned long long to = args->to;
     const CliBuildLines *lines = args->lines;
-    VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &s_found);
+    VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &args->work->found);
     mmgr_line_put(&msg, "impero stores no schema at ");
     mmgr_line_put_n(&msg, text + from, to - from);
     const unsigned int finding =
-        EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = &s_found, .message = &msg,
+        EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = &args->work->found, .message = &msg,
                    .lines = lines, .from = from, .to = to, .severity = CLI_BUILD_NOTE, .code = "schema-missing");
     char place[CLI_PATH_MAX_LEN];
     if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = "http", .cap = CLI_POOL_BYTES})) ||
-        !EMBED_CALL(cli_schema_url_internal.cache_path, CliSchemaUrlCtx, .url = args->key, .out_capacity = place))
+        !EMBED_CALL(cli_schema_url_internal.cache_path, CliSchemaUrlCtx, .work = args->work, .url = args->key,
+                    .out_capacity = place))
     {
         return;
     }
     EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = place,
                .size = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = CLI_POOL_BYTES}), .from = '\\', .to = '/');
-    VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &s_found);
+    VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &args->work->found);
     mmgr_line_put(&title, "Fetch the schema to ");
     mmgr_line_put(&title, place);
     char line[CLI_PATH_MAX_LEN * 3u];
@@ -146,7 +119,7 @@ EMBED_INLINE void schema_missing(const SchemaCtx *args)
     mmgr_line_ch(&command, '\'');
     char folder[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = root, .folder = root, .out_capacity = folder);
-    EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = &s_found, .finding = finding,
+    EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = &args->work->found, .finding = finding,
                .title = &title, .folder = folder,
                .folder_size = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}), .line_text = line,
                .line_size = command.at);
@@ -162,22 +135,24 @@ void cli_schema_check(const CliSchemaCfg *args)
         mmgr_line_put(out, "[]");
         return;
     }
-    if (!cli_schema_lock())
+    CliSchemaWork *const work = cli_schema_work_taken();
+    if (work == NULL)
     {
         mmgr_line_put(out, "[]");
         return;
     }
-    EMBED_CALL(cli_builds_lines.build_findings_begin, CliBuildsLinesCfg, .found = &s_found);
+    EMBED_CALL(cli_builds_lines.build_findings_begin, CliBuildsLinesCfg, .found = &work->found);
     CliBuildLines lines;
     unsigned int *const starts = EMBED_CALL(cli_builds_text_size.build_lines_alloc, CliBuildsTextSizeCfg, .text = text,
                                             .size = size, .lines_out = &lines);
-    CliSchemaRead *const read = g_cli_schema_read;
-    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .text = text, .size = size, .read_out = read);
+    CliSchemaRead *const read = (&work->read);
+    EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .work = work, .text = text, .size = size,
+               .read_out = read);
     for (unsigned int at = 0u; at < read->errors; at += 1u)
     {
         const CliSchemaError *const error = &read->error[at];
         const VerbaLinea msg = {read->pool + error->message_at, error->message_size + 1u, error->message_size};
-        (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = &s_found, .message = &msg,
+        (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = &work->found, .message = &msg,
                          .lines = &lines, .from = error->from, .to = error->to, .severity = CLI_BUILD_ERROR,
                          .code = "json");
     }
@@ -186,29 +161,28 @@ void cli_schema_check(const CliSchemaCfg *args)
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
     if ((read->root != CLI_SCHEMA_NONE) &&
-        EMBED_CALL(cli_schema_read_internal.get, CliSchemaReadCtx, .path = args->path, .read = read, .key = key,
-                   .named = &named, .from = &from, .to = &to))
+        EMBED_CALL(cli_schema_read_internal.get, CliSchemaReadCtx, .work = work, .path = args->path, .read = read,
+                   .key = key, .named = &named, .from = &from, .to = &to))
     {
-        EMBED_CALL(cli_schema_store_internal.store_begin, CliSchemaStoreCtx, .store = g_cli_schema_store);
-        const unsigned int schema =
-            EMBED_CALL(cli_schema_store_internal.load, CliSchemaStoreCtx, .store = g_cli_schema_store, .key_read = key);
+        EMBED_CALL(cli_schema_store_internal.store_begin, CliSchemaStoreCtx, .work = work, .store = (&work->store));
+        const unsigned int schema = EMBED_CALL(cli_schema_store_internal.load, CliSchemaStoreCtx, .work = work,
+                                               .store = (&work->store), .key_read = key);
         if (schema != CLI_SCHEMA_NONE)
         {
-            CliSchemaCheck check = {g_cli_schema_store, read, &lines, text, &s_found};
+            CliSchemaCheck check = {(&work->store), read, &lines, text, &work->found};
             const CliSchemaKey none = {0, 0ULL, 0ULL};
-            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .check = &check, .node = read->root,
-                       .schema = schema, .base = key, .key_schema_key = none, .depth = 0u);
-            cli_schema_bases_free();
+            EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = work, .check = &check,
+                       .node = read->root, .schema = schema, .base = key, .key_schema_key = none, .depth = 0u);
+            cli_schema_bases_free(work);
         }
         else if (named)
         {
-            EMBED_CALL(schema_missing, SchemaCtx, .root = args->root, .key = key, .text = text, .from = from, .to = to,
-                       .lines = &lines);
+            EMBED_CALL(schema_missing, SchemaCtx, .work = work, .root = args->root, .key = key, .text = text,
+                       .from = from, .to = to, .lines = &lines);
         }
     }
-    EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &s_found, .out = out);
-    g_platform_guard->persistent_buf_release(s_found.finding, g_cli_build_owner);
-    s_found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
+    EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &work->found, .out = out);
+    g_platform_guard->persistent_buf_release(work->found.finding, g_cli_build_owner);
     g_platform_guard->persistent_buf_release(starts, g_cli_build_owner);
-    cli_schema_free();
+    cli_schema_free(work);
 }

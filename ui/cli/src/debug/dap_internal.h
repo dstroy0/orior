@@ -56,6 +56,7 @@ struct CliDap
     int ended;
     CliSocket socket;
     CliLspWriter input;
+    CliJobRing writes;
     CliWake wake;
     unsigned long long next;
     CliDapWaiter waiters[CLI_DAP_WAITERS];

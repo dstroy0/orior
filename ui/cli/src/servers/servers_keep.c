@@ -11,6 +11,7 @@
 //
 // The next slice of a file that it got starts it again. The file opens with its stored slice and the editor's text. The
 // store keeps the language that each sliced file opened as by its key.
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "servers_internal.h"
 
@@ -18,8 +19,17 @@
 #define CLI_SERVERS_SAVE_LOOK 500ULL
 #define CLI_SERVERS_SAVE_FILES 256u
 
-// the languages that the sliced files opened as, by their keys. Also the watcher, and whether it started
+// the languages that the sliced files opened as, by their keys
 static CliKeyed s_languages = {"sliced languages", {NULL}, 0u, CLI_SERVERS_SAVE_FILES};
+// the jobs that read and write the languages of the sliced files, one at a time, on a claim and job ring of their own
+static CliJobRing s_languages_jobs = CLI_JOB_RING_INIT(s_languages_jobs);
+
+// `run` with `context` run as one job of the languages ring
+static void languages_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_languages_jobs, run, context);
+}
+// the watcher, and whether it started, which jobs of the servers' table alone read and write
 static CliThread s_watcher;
 static int s_watching;
 
@@ -32,7 +42,8 @@ typedef struct
     const char *path;
     char *language;
 } ServersSaveCtx;
-// the running place of `server` given the tree's slices, CLI_SERVERS_MAX where none is; with the servers' lock taken
+// the running place of `server` given the tree's slices, CLI_SERVERS_MAX where none is. The call runs in a job of the
+// servers' table
 EMBED_INLINE unsigned int save_position(const ServersSaveCtx *args)
 {
     for (unsigned int at = 0u; at < CLI_SERVERS_MAX; at += 1u)
@@ -68,6 +79,33 @@ EMBED_INLINE unsigned long long save_quiet(const ServersSaveCtx *args)
     return (earned < CLI_SERVERS_QUIET_MAX) ? earned : CLI_SERVERS_QUIET_MAX;
 }
 
+// The servers that the watcher lets go: each server, and their count
+typedef struct
+{
+    CliLsp *going[CLI_SERVERS_MAX];
+    unsigned int goes;
+} SaveGoing;
+
+// each server of the slices that nothing waits on and that was quiet long enough taken out of its place. The call
+// runs as a job of the servers' table
+static void save_going_job(void *context)
+{
+    // Explicit cast reads the context as the servers that go
+    SaveGoing *const going = (SaveGoing *)context;
+    const unsigned long long now = cli_clock_milliseconds();
+    for (unsigned int at = 0u; at < CLI_SERVERS_MAX; at += 1u)
+    {
+        CliServerRunning *const one = &g_cli_servers.running[at];
+        if (one->used && one->spec.slices && (one->waits == 0u) &&
+            ((now - one->quiet_from) >= EMBED_CALL(save_quiet, ServersSaveCtx, .one = one, .now = now)))
+        {
+            one->used = 0;
+            going->going[going->goes] = one->lsp;
+            going->goes += 1u;
+        }
+    }
+}
+
 // the watcher: every CLI_SERVERS_SAVE_LOOK, it looks at the servers that get the tree's slices. It lets each go once
 // nothing waits on it and it was quiet for long enough
 static void save_watch(void *context)
@@ -82,28 +120,17 @@ static void save_watch(void *context)
         {
             continue;
         }
-        CliLsp *going[CLI_SERVERS_MAX];
-        unsigned int goes = 0u;
-        const unsigned long long now = cli_clock_milliseconds();
-        for (unsigned int at = 0u; at < CLI_SERVERS_MAX; at += 1u)
+        // the quiet servers taken out of their places in a job, and each stopped after it
+        SaveGoing going = {{NULL}, 0u};
+        cli_servers_table_run(save_going_job, &going);
+        for (unsigned int at = 0u; at < going.goes; at += 1u)
         {
-            CliServerRunning *const one = &g_cli_servers.running[at];
-            if (one->used && one->spec.slices && (one->waits == 0u) &&
-                ((now - one->quiet_from) >= EMBED_CALL(save_quiet, ServersSaveCtx, .one = one, .now = now)))
-            {
-                one->used = 0;
-                going[goes] = one->lsp;
-                goes += 1u;
-            }
-        }
-        for (unsigned int at = 0u; at < goes; at += 1u)
-        {
-            EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = going[at]);
+            EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = going.going[at]);
         }
     }
 }
 
-// the watcher started, once
+// the watcher started, once. The call runs in a job of the servers' table, which no two threads hold at once
 static void save_watcher_start(void)
 {
     if (!s_watching)
@@ -114,7 +141,7 @@ static void save_watcher_start(void)
 }
 
 // an ask of `server` counted: its time put in its ring and its quiet begun again, and the waits on it moved by `waits`
-EMBED_INLINE void save_request(const ServersSaveCtx *args)
+EMBED_INLINE void save_request_run(const ServersSaveCtx *args)
 {
     int waits = args->waits;
     const unsigned int at = save_position(args);
@@ -147,6 +174,26 @@ EMBED_INLINE void save_request(const ServersSaveCtx *args)
     }
 }
 
+// One call of save_request as a job of the servers_table: its arguments, and its result as the job ends
+typedef struct
+{
+    const ServersSaveCtx *args;
+} CliServersTableJobSaveRequest;
+
+// the job of save_request, run by the thread that holds the claim of the servers_table
+static void save_request_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliServersTableJobSaveRequest *const call = (CliServersTableJobSaveRequest *)context;
+    save_request_run(call->args);
+}
+
+EMBED_INLINE void save_request(const ServersSaveCtx *args)
+{
+    CliServersTableJobSaveRequest call = {args};
+    cli_servers_table_run(save_request_job, &call);
+}
+
 void cli_servers_request_begin(const CliServersCtx *args)
 {
     EMBED_CALL(save_request, ServersSaveCtx, .server = args->server_read, .waits = 1);
@@ -162,7 +209,7 @@ void cli_servers_request_note(const CliServersCtx *args)
     EMBED_CALL(save_request, ServersSaveCtx, .server = args->server_read, .waits = 0);
 }
 
-void cli_servers_language_note(const CliServersPathLanguageCtx *args)
+static void cli_servers_language_note_run(const CliServersPathLanguageCtx *args)
 {
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
@@ -170,16 +217,56 @@ void cli_servers_language_note(const CliServersPathLanguageCtx *args)
                      .adjacent_value = args->language, .text = "", .size_value = 0ULL);
 }
 
-void cli_servers_language_forgotten(const CliServersPathLspCtx *args)
+// One call of cli_servers_language_note as a job of the languages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathLanguageCtx *args;
+} CliLanguagesJobServersLanguageNote;
+
+// the job of cli_servers_language_note, run by the thread that holds the claim of the languages
+static void cli_servers_language_note_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliLanguagesJobServersLanguageNote *const call = (CliLanguagesJobServersLanguageNote *)context;
+    cli_servers_language_note_run(call->args);
+}
+
+void cli_servers_language_note(const CliServersPathLanguageCtx *args)
+{
+    CliLanguagesJobServersLanguageNote call = {args};
+    languages_run(cli_servers_language_note_job, &call);
+}
+
+static void cli_servers_language_forgotten_run(const CliServersPathLspCtx *args)
 {
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
     EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_languages, .key = key);
 }
 
+// One call of cli_servers_language_forgotten as a job of the languages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliServersPathLspCtx *args;
+} CliLanguagesJobServersLanguageForgotten;
+
+// the job of cli_servers_language_forgotten, run by the thread that holds the claim of the languages
+static void cli_servers_language_forgotten_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliLanguagesJobServersLanguageForgotten *const call = (CliLanguagesJobServersLanguageForgotten *)context;
+    cli_servers_language_forgotten_run(call->args);
+}
+
+void cli_servers_language_forgotten(const CliServersPathLspCtx *args)
+{
+    CliLanguagesJobServersLanguageForgotten call = {args};
+    languages_run(cli_servers_language_forgotten_job, &call);
+}
+
 // the language that the sliced file at `path` opened as, into `language`, sized for CLI_NAME_MAX_LEN. 1, or 0 where the
 // store has none
-EMBED_INLINE int save_language_get(const ServersSaveCtx *args)
+EMBED_INLINE int save_language_get_run(const ServersSaveCtx *args)
 {
     const char *path = args->path;
     char key[CLI_PATH_MAX_LEN];
@@ -209,6 +296,28 @@ EMBED_INLINE int save_language_get(const ServersSaveCtx *args)
     return found && integer;
 }
 
+// One call of save_language_get as a job of the languages: its arguments, and its result as the job ends
+typedef struct
+{
+    const ServersSaveCtx *args;
+    int result;
+} CliLanguagesJobSaveLanguageGet;
+
+// the job of save_language_get, run by the thread that holds the claim of the languages
+static void save_language_get_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliLanguagesJobSaveLanguageGet *const call = (CliLanguagesJobSaveLanguageGet *)context;
+    call->result = save_language_get_run(call->args);
+}
+
+EMBED_INLINE int save_language_get(const ServersSaveCtx *args)
+{
+    CliLanguagesJobSaveLanguageGet call = {args, 0};
+    languages_run(save_language_get_job, &call);
+    return call.result;
+}
+
 CliLsp *cli_servers_owner_start(const CliServersPathLspCtx *args)
 {
     const char *path = args->path;
@@ -226,11 +335,11 @@ CliLsp *cli_servers_owner_start(const CliServersPathLspCtx *args)
     CliLsp *server = EMBED_CALL(cli_servers_path_lsp_internal.owner_get, CliServersPathLspCtx, .path = path);
     if (server == NULL)
     {
-        char root[CLI_PATH_MAX_LEN];
-        CliServersSink sink;
-        memor.cpy(&(MemoriaCfg){.dst = root, .src = g_cli_servers.root, .bytes = sizeof(root)});
-        const int has_sink = g_cli_servers.has_sink;
-        sink = g_cli_servers.sink;
+        CliServersTree tree;
+        cli_servers_tree_read(&tree);
+        const char *const root = tree.root;
+        const int has_sink = tree.has_sink;
+        const CliServersSink sink = tree.sink;
         CliServerSpec *const spec =
             has_sink ? g_platform_guard->temporary_buf_alloc(sizeof(CliServerSpec), g_cli_servers_owner) : NULL;
         char why[1024];

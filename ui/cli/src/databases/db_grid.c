@@ -93,7 +93,6 @@ typedef struct
 } Grid;
 
 static Grid s_grid;
-static CliDbFailure s_failure;
 
 // the place of the column `at_`'s numbers in the head cell, and of the line `at_`'s place in it
 #define GRID_COLUMN_AT(at_) ((unsigned long long)(at_) * sizeof(GridColumn))
@@ -843,7 +842,14 @@ CliDbOpen *cli_db_grid_open(const CliDbGridCfg *args)
     return s_grid.open;
 }
 
-int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
+// What one call of cli_db_grid_read_ahead works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    CliDbFailure failure;
+} CliDbGridReadAheadCell;
+
+// cli_db_grid_read_ahead, working in `cell`
+static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridReadAheadCell *cell)
 {
     if ((s_grid.open == NULL) || (s_grid.columns == 0u))
     {
@@ -892,7 +898,7 @@ int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
     VerbaLinea out = {answer, GRID_ANSWER, 0ULL};
     const unsigned long long started = cli_clock_milliseconds();
     const int read = EMBED_CALL(cli_db_out_failure_open.rows, CliDbOutFailureOpenCfg, .open = s_grid.open, .from = from,
-                                .count_u64 = to - from, .out = &out, .failure = &s_failure);
+                                .count_u64 = to - from, .out = &out, .failure = &cell->failure);
     const unsigned long long took = cli_clock_milliseconds() - started;
     s_grid.read_ms = ((s_grid.read_ms * (100ULL - CLI_DB_GRID_SHARE)) + (took * CLI_DB_GRID_SHARE)) / 100ULL;
     int changed = 0;
@@ -941,6 +947,20 @@ int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
     // the code does not try again a read that leaves the view uncovered, refused or short of it, until the view moves
     s_grid.refused = !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
     return changed;
+}
+
+int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
+{
+    CliDbGridReadAheadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_db_grid_read_ahead_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    return done;
 }
 
 int cli_db_grid_pan(const CliDbGridStepCfg *args)

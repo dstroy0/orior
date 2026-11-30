@@ -38,8 +38,8 @@ typedef struct
 void cli_help_wrap(const CliCommandLineTextEachCtx *args)
 {
     const char *text = args->text;
-    static char s_line[CLI_HELP_ROW * 2u];
-    VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+    char line_text[CLI_HELP_ROW * 2u];
+    VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
     unsigned long long characters = 0ULL;
     int any = 0;
     const char *word_text = text;
@@ -60,7 +60,7 @@ void cli_help_wrap(const CliCommandLineTextEachCtx *args)
             {
                 mmgr_line_ch(&led, ' ');
             }
-            mmgr_line_put_n(&led, s_line, line.at);
+            mmgr_line_put_n(&led, line_text, line.at);
             EMBED_CALL(args->each, CliEachLineSizeCfg, .context = args->context, .line = out,
                        .size = mmgr_line_ok(&led) ? led.at : 0ULL);
             any = 1;
@@ -86,7 +86,7 @@ void cli_help_wrap(const CliCommandLineTextEachCtx *args)
     {
         mmgr_line_ch(&led, ' ');
     }
-    mmgr_line_put_n(&led, s_line, mmgr_line_ok(&line) ? line.at : 0ULL);
+    mmgr_line_put_n(&led, line_text, mmgr_line_ok(&line) ? line.at : 0ULL);
     EMBED_CALL(args->each, CliEachLineSizeCfg, .context = args->context, .line = out,
                .size = mmgr_line_ok(&led) ? led.at : 0ULL);
 }
@@ -154,12 +154,17 @@ EMBED_INLINE void help_row(const CommandLineHelpCtx *args)
                .context = &lines);
 }
 
-// every row of the help, each passed to help_row
-static void help_rows(const CommandLineHelpCtx *args)
+// What one call of help_rows works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_usage[CLI_HELP_ROW];
-    static char s_desc_buf[CLI_HELP_ROW];
-    static char s_groups[CLI_HELP_GROUPS][CLI_LABEL_MAX_LEN];
+    char groups[CLI_HELP_GROUPS][CLI_LABEL_MAX_LEN];
+} CliHelpRowsCell;
+
+// help_rows, working in `cell`
+static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell)
+{
+    char usage_text[CLI_HELP_ROW];
+    char desc_buf[CLI_HELP_ROW];
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp", .desc = "open the window");
     for (unsigned int menu = 0u; menu < cli_menus(); menu += 1u)
     {
@@ -173,30 +178,30 @@ static void help_rows(const CommandLineHelpCtx *args)
                                        : 0u;
         for (unsigned int at = 0u; at < items; at += 1u)
         {
-            VerbaLinea usage = {s_usage, sizeof(s_usage), 0ULL};
+            VerbaLinea usage = {usage_text, sizeof(usage_text), 0ULL};
             mmgr_line_put(&usage, "imp ");
             mmgr_line_put(&usage, word_text);
             mmgr_line_ch(&usage, ' ');
             mmgr_line_put(&usage, rows[at].command);
             mmgr_line_ch(&usage, ' ');
             mmgr_line_put(&usage, rows[at].args);
-            usage.at = EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = s_usage,
+            usage.at = EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = usage_text,
                                   .size = mmgr_line_ok(&usage) ? usage.at : 0ULL);
             (void)mmgr_line_finish(&usage);
-            VerbaLinea desc = {s_desc_buf, sizeof(s_desc_buf), 0ULL};
+            VerbaLinea desc = {desc_buf, sizeof(desc_buf), 0ULL};
             mmgr_line_put(&desc, rows[at].console ? "" : "* ");
             mmgr_line_put(&desc, rows[at].label);
             (void)mmgr_line_finish(&desc);
-            EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = s_usage, .desc = s_desc_buf);
+            EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = usage_text, .desc = desc_buf);
         }
         cli_items_release(&(CliMenusCfg){.items = rows});
         const unsigned int groups = EMBED_CALL(cli_commands_menu_groups.menu_groups, CliCommandsMenuGroupsCfg,
-                                               .menu = menu, .groups = s_groups, .capacity = CLI_HELP_GROUPS);
+                                               .menu = menu, .groups = cell->groups, .capacity = CLI_HELP_GROUPS);
         if (groups > 0u)
         {
             char split[CLI_LABEL_MAX_LEN];
             EMBED_CALL(cli_commands_menu_split.menu_split, CliCommandsMenuSplitCfg, .menu = menu, .split = split);
-            VerbaLinea usage = {s_usage, sizeof(s_usage), 0ULL};
+            VerbaLinea usage = {usage_text, sizeof(usage_text), 0ULL};
             mmgr_line_put(&usage, "imp ");
             mmgr_line_put(&usage, word_text);
             if (split[0] != '\0')
@@ -207,16 +212,16 @@ static void help_rows(const CommandLineHelpCtx *args)
             }
             mmgr_line_put(&usage, " [job]");
             (void)mmgr_line_finish(&usage);
-            VerbaLinea desc = {s_desc_buf, sizeof(s_desc_buf), 0ULL};
+            VerbaLinea desc = {desc_buf, sizeof(desc_buf), 0ULL};
             mmgr_line_put(&desc, "the ");
             for (unsigned int group = 0u; group < groups; group += 1u)
             {
                 mmgr_line_put(&desc, (group > 0u) ? " and " : "");
-                mmgr_line_put(&desc, s_groups[group]);
+                mmgr_line_put(&desc, cell->groups[group]);
             }
             mmgr_line_put(&desc, " jobs, or one of them");
             (void)mmgr_line_finish(&desc);
-            EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = s_usage, .desc = s_desc_buf);
+            EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = usage_text, .desc = desc_buf);
         }
     }
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp run <job> [key=value] [-- words]",
@@ -228,6 +233,20 @@ static void help_rows(const CommandLineHelpCtx *args)
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp --completions <shell>",
                .desc = "the completions for bash, zsh, fish or powershell");
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp help", .desc = "this");
+}
+
+// every row of the help, each passed to help_row
+static void help_rows(const CommandLineHelpCtx *args)
+{
+    CliHelpRowsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    help_rows_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
 }
 
 void cli_help(const CliCommandLineOutErrMsgShellCtx *args)
@@ -342,7 +361,14 @@ void cli_keys(void)
     }
 }
 
-void cli_next_words(const CliCommandLineNamedCtx *args)
+// What one call of cli_next_words works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    unsigned int list_result[CLI_LINE_JOBS];
+} CliNextWordsCell;
+
+// cli_next_words, working in `cell`
+static void cli_next_words_with(const CliCommandLineNamedCtx *args, CliNextWordsCell *cell)
 {
     const char *named = args->named;
     unsigned int menu = 0u;
@@ -363,22 +389,21 @@ void cli_next_words(const CliCommandLineNamedCtx *args)
     }
     cli_items_release(&(CliMenusCfg){.items = rows});
     char group[1][CLI_LABEL_MAX_LEN];
-    static char s_root[CLI_PATH_MAX_LEN];
+    char root_text[CLI_PATH_MAX_LEN];
     char why[1024];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if ((EMBED_CALL(cli_commands_menu_groups.menu_groups, CliCommandsMenuGroupsCfg, .menu = menu, .groups = group,
                     .capacity = 1u) == 0u) ||
-        !EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = named, .root = s_root,
+        !EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = named, .root = root_text,
                     .err_msg = &err_msg))
     {
         return;
     }
     const CliCatalog *const catalog =
-        EMBED_CALL(cli_command_line_word_internal.catalog, CliCommandLineWordCtx, .root = s_root);
-    static unsigned int s_list_result[CLI_LINE_JOBS];
+        EMBED_CALL(cli_command_line_word_internal.catalog, CliCommandLineWordCtx, .root = root_text);
     const unsigned int count =
         EMBED_CALL(cli_command_line_catalog_menu_internal.menu_jobs, CliCommandLineCatalogMenuCtx, .catalog = catalog,
-                   .menu = menu, .list_entries = s_list_result);
+                   .menu = menu, .list_entries = cell->list_result);
     char split[CLI_LABEL_MAX_LEN];
     EMBED_CALL(cli_commands_menu_split.menu_split, CliCommandsMenuSplitCfg, .menu = menu, .split = split);
     char subject[CLI_NAME_MAX_LEN];
@@ -389,17 +414,30 @@ void cli_next_words(const CliCommandLineNamedCtx *args)
         {
             EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx,
                        .text = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
-                                          .text_u32 = catalog->job[s_list_result[at]].id));
+                                          .text_u32 = catalog->job[cell->list_result[at]].id));
             continue;
         }
         EMBED_CALL(cli_command_line_catalog_job_internal.job_subject, CliCommandLineCatalogJobCtx, .catalog = catalog,
-                   .job = s_list_result[at], .subject = subject);
+                   .job = cell->list_result[at], .subject = subject);
         if ((at == 0u) || (!cellul.eq(&(CatenaFinitaCfg){.src = subject, .other = last, .cap = CLI_POOL_BYTES})))
         {
             EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx, .text = subject);
         }
         memor.cpy(&(MemoriaCfg){.dst = last, .src = subject, .bytes = sizeof(last)});
     }
+}
+
+void cli_next_words(const CliCommandLineNamedCtx *args)
+{
+    CliNextWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_next_words_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
 }
 
 // the first words, every menu's then the command line's own, joined by spaces. Where `quoted` is 1, the call quotes

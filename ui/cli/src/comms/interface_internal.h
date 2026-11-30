@@ -74,8 +74,7 @@ typedef struct
 } CliIpcEnd;
 
 // A listener of its own: on Windows the pipe instance waiting for the next process to join and the pipe's name,
-// elsewhere the socket it listens on; and the lock over them, never acquired while a join is waited for, so a second
-// listener is made while the first waits
+// elsewhere the socket it listens on. A second listener is made while the first waits for a join
 typedef struct
 {
     unsigned long long waiting;

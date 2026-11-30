@@ -177,8 +177,8 @@ int cli_search_by_git(const CliFilesRootCtx *args)
 {
     static const char *const s_args[7] = {"grep", "-n", "--column", "-I", "--no-color", "--untracked", "--full-name"};
     static const char *s_words[CLI_WORDS_MAX + 24u];
-    static char s_prefix[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_prefix, FilesFindCtx, .root = args->root, .prefix = s_prefix);
+    char prefix_text[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_prefix, FilesFindCtx, .root = args->root, .prefix = prefix_text);
     unsigned int count = 0u;
     s_words[count] = "git";
     count += 1u;
@@ -222,7 +222,7 @@ int cli_search_by_git(const CliFilesRootCtx *args)
     }
     else if (run_result->code == 0LL)
     {
-        EMBED_CALL(cli_git_hits, FilesFindCtx, .run_result = run_result, .prefix_read = s_prefix,
+        EMBED_CALL(cli_git_hits, FilesFindCtx, .run_result = run_result, .prefix_read = prefix_text,
                    .patterns = args->patterns, .set = args->set, .out = args->out, .each = args->each,
                    .context = args->context);
         received = CLI_GIT_SEARCH_FOUND;

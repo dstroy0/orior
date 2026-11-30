@@ -7,6 +7,7 @@
 // schema_offer.c)
 #ifndef SCHEMA_INTERNAL_H
 #define SCHEMA_INTERNAL_H
+#include "../../../../includes/regexp/regexp.h"
 #include "../builds/builds.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -35,6 +36,7 @@ typedef struct CliSchemaStoreCtx CliSchemaStoreCtx;
 typedef struct CliSchemaOutCtx CliSchemaOutCtx;
 typedef struct CliSchemaReadAtCtx CliSchemaReadAtCtx;
 typedef struct CliSchemaCtx CliSchemaCtx;
+typedef struct CliSchemaWork CliSchemaWork;
 
 // what a value of a JSON file is
 #define CLI_SCHEMA_OBJECT 1u
@@ -129,6 +131,8 @@ extern const char *const g_cli_schema_bundled[5][2];
 // deepest a value is checked
 #define CLI_SCHEMA_DOCUMENTS 32u
 #define CLI_SCHEMA_MISSING 64u
+#define CLI_SCHEMA_OFFERED 4096u
+#define CLI_SCHEMA_OFFERED_TEXT (1u << 20u)
 #define CLI_SCHEMA_STORE_NODES_CAPACITY (1u << 18u)
 #define CLI_SCHEMA_STORE_TEXT_CAPACITY (16ULL << 20u)
 #define CLI_SCHEMA_DEEPEST 64u
@@ -179,15 +183,11 @@ void cli_schema_number_show(const CliSchemaOutCtx *args);
 void cli_schema_type_write(const CliSchemaSizeOutCtx *args);
 int cli_schema_matches(const CliSchemaTextCtx *args);
 
-// the file read and the schemas reached, cells taken with the reader's lock and given back with it, one check or
-// completion at a time; and the lock taken with them: 1, or 0 with the lock given back where the cells cannot meet
-// them; and them given back with the lock (schema.c)
-extern CliSchemaRead *g_cli_schema_read;
-extern CliSchemaStore *g_cli_schema_store;
-// the read's and the store's cells given back and both let go
-void cli_schema_free(void);
-int cli_schema_lock(void);
-void cli_schema_release(void);
+// The work of one check or completion taken, a cell of the temporary tier with its head zero. The result is the work,
+// or NULL where the cells cannot meet it. Then the work `work` given back, with the cells of the read and of the store
+// (schema.c)
+CliSchemaWork *cli_schema_work_taken(void);
+void cli_schema_free(CliSchemaWork *work);
 
 // What a check works with: the schemas, the file read, its lines and its text, and the findings
 typedef struct
@@ -212,7 +212,7 @@ typedef struct
 // where `record`, their count returned; and the stack of bases a check read from given back, as the check ends
 // (schema_check.c)
 void cli_schema_node(const CliSchemaBaseCtx *args);
-void cli_schema_bases_free(void);
+void cli_schema_bases_free(CliSchemaWork *work);
 int cli_schema_fits(const CliSchemaBaseCtx *args);
 unsigned int cli_schema_trial(const CliSchemaBaseNodeCtx *args);
 
@@ -273,20 +273,75 @@ typedef struct
     unsigned int keys;
 } CliSchemaSpot;
 
+// The values offered: each its text and detail, listed once
+typedef struct CliSchemaOffered
+{
+    unsigned int at[CLI_SCHEMA_OFFERED];
+    unsigned int size[CLI_SCHEMA_OFFERED];
+    unsigned int detail_at[CLI_SCHEMA_OFFERED];
+    unsigned int detail_size[CLI_SCHEMA_OFFERED];
+    unsigned int count;
+    char text[CLI_SCHEMA_OFFERED_TEXT];
+    unsigned int used;
+} CliSchemaOffered;
+
+// A piece of the stack of bases that a check reads from, with its bytes after it. It holds the piece before it, its
+// capacity, and how many of its bytes are in use
+typedef struct SchemaBasesPiece
+{
+    struct SchemaBasesPiece *before;
+    unsigned int capacity;
+    unsigned int used;
+} SchemaBasesPiece;
+
+// The work of one check or completion, a cell of the temporary tier that its entry takes and gives back. Its head is
+// the file read, the schemas reached, where the cursor is, and the open frames and keys and how many keys. Then the
+// schemas reached as a table, the findings, and the newest piece of the stack of bases. Then the values offered and each
+// function's scratch, in `texts`, which a function writes before it reads
+struct CliSchemaWork
+{
+    CliSchemaRead read;
+    CliSchemaStore store;
+    CliSchemaSpot spot;
+    CliSchemaTable frame;
+    CliSchemaTable key;
+    unsigned int keys;
+    CliSchemaTable reached;
+    CliBuildFindings found;
+    SchemaBasesPiece *bases;
+    struct
+    {
+        unsigned int check_notes_drop_moved[CLI_BUILD_FINDINGS];
+        char check_values_adjacent_quoted[1u << 13u];
+        char object_additional_quoted[1u << 13u];
+        char offer_keys_detail[1u << 12u];
+        char offer_keys_quoted[1u << 13u];
+        char offer_keys_insert[1u << 14u];
+        char offer_value_text[1u << 14u];
+        char offer_values_detail[1u << 12u];
+        char read_error_err_buf[1u << 14u];
+        char read_members_key[1u << 16u];
+        char read_value_string[1u << 20u];
+        char cli_schema_resolve_decoded[1u << 14u];
+        Regexp cli_schema_matches_regexp;
+        RegexpWorkState cli_schema_matches_work_state;
+        RegexpSpan cli_schema_matches_groups[REGEXP_GROUPS + 1u];
+        char cli_schema_matches_err_buf[512];
+        CliSchemaOffered values;
+    } texts;
+};
+
 // where the cursor is, the keys its object contains before it, where each starts and ends, and the schemas
-// reached, each its node and the base it is read in, under the reader's lock, each table in a cell grown to the
+// reached, each its node and the base it is read in, in the work of the call, each table in a cell grown to the
 // most it has held; where the cursor is at the end of `size` bytes of `text`: 1, or 0 where nothing is open; the
 // schemas that apply at the end of its steps from `schema`, read in `base`, `$ref`s followed and `allOf`, `anyOf`,
 // `oneOf` and `if`'s branches taken together; and a schema's description or title, its first line, or its type,
 // for a completion's detail, into `out` (schema_complete.c)
-extern CliSchemaSpot g_cli_schema_spot;
-extern CliSchemaTable g_cli_schema_key;
-extern CliSchemaTable g_cli_schema_reached;
 int cli_schema_spot(const CliSchemaReadTextCtx *args);
 void cli_schema_reached_get(const CliSchemaTextBaseCtx *args);
 void cli_schema_detail(const CliSchemaJsonOutCtx *args);
 // the completion's cells given back: the frames, the steps, the keys open and the schemas reached
-void cli_schema_complete_free(void);
+void cli_schema_complete_free(CliSchemaWork *work);
 
 struct CliSchemaBaseCtx
 {
@@ -296,6 +351,7 @@ struct CliSchemaBaseCtx
     unsigned int schema;
     CliSchemaKey key_schema_key;
     unsigned int depth;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaBaseMapCtx
@@ -306,6 +362,7 @@ struct CliSchemaBaseMapCtx
     CliSchemaCheck *check;
     CliSchemaKey key_schema_key;
     unsigned int depth;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaReadCtx
@@ -316,6 +373,7 @@ struct CliSchemaReadCtx
     int *named;
     unsigned long long *from;
     unsigned long long *to;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaBaseNodeCtx
@@ -326,6 +384,7 @@ struct CliSchemaBaseNodeCtx
     unsigned int schema;
     unsigned int depth;
     int record;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaSizeCtx
@@ -335,6 +394,7 @@ struct CliSchemaSizeCtx
     const char *base;
     const char *reference;
     char *key;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaJsonCtx
@@ -343,6 +403,7 @@ struct CliSchemaJsonCtx
     unsigned int map;
     const char *name;
     unsigned long long *size_pointer;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaTextCtx
@@ -351,6 +412,7 @@ struct CliSchemaTextCtx
     unsigned long long size;
     const char *pattern;
     unsigned long long pattern_size;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaReadJsonCtx
@@ -359,6 +421,7 @@ struct CliSchemaReadJsonCtx
     const CliJson *json;
     unsigned int node;
     unsigned int value;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaJsonOutCtx
@@ -366,6 +429,7 @@ struct CliSchemaJsonOutCtx
     const CliJson *json;
     VerbaLinea *out;
     unsigned int schema;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaSizeOutCtx
@@ -373,6 +437,7 @@ struct CliSchemaSizeOutCtx
     unsigned long long size;
     VerbaLinea *out;
     const char *type;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaJsonNodeCtx
@@ -380,6 +445,7 @@ struct CliSchemaJsonNodeCtx
     const CliJson *json;
     unsigned int node;
     double *value_f64s;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaTextBaseCtx
@@ -387,6 +453,7 @@ struct CliSchemaTextBaseCtx
     const char *text;
     const char *base;
     unsigned int schema;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaReadTextCtx
@@ -394,6 +461,7 @@ struct CliSchemaReadTextCtx
     CliSchemaRead *read_out;
     const char *text;
     unsigned long long size;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaReadOneCtx
@@ -401,6 +469,7 @@ struct CliSchemaReadOneCtx
     const CliSchemaRead *read;
     unsigned int one;
     unsigned int other;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaJsonValueCtx
@@ -408,6 +477,7 @@ struct CliSchemaJsonValueCtx
     const CliJson *json;
     unsigned int value;
     VerbaLinea *out;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaReadNodeCtx
@@ -415,6 +485,7 @@ struct CliSchemaReadNodeCtx
     const CliSchemaRead *read;
     unsigned int node;
     VerbaLinea *out;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaJsonNodeValueU64sCtx
@@ -422,35 +493,41 @@ struct CliSchemaJsonNodeValueU64sCtx
     const CliJson *json;
     unsigned int node;
     unsigned long long *value_u64s;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaUrlCtx
 {
     const char *url;
     char *out_capacity;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaStoreCtx
 {
     CliSchemaStore *store;
     const char *key_read;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaOutCtx
 {
     VerbaLinea *out;
     double value_f64;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaReadAtCtx
 {
     const CliSchemaRead *read;
     unsigned int at;
+    CliSchemaWork *work;
 };
 
 struct CliSchemaCtx
 {
     const CliSchemaNode *node_schema_node_pointer;
+    CliSchemaWork *work;
 };
 
 typedef struct

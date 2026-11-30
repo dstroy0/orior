@@ -6,6 +6,7 @@
 //
 // The shell is half duplex, as a kernel serves it: one request is in flight on it at a time. A request made while
 // another is in flight waits in the queue, signed and whole. The call sends it as the reply to the one before it comes.
+#include "../command_line/job_ring.h"
 #include "../text/digest.h"
 #include "jupyter_internal.h"
 
@@ -14,7 +15,18 @@
 #define CLI_KERNEL_MARK "<IDS|MSG>"
 #define CLI_KERNEL_PARTS 5u
 
-static unsigned long long s_next = 1ULL;
+// the number of the next message id, an atomic word that any thread steps
+static embed_atomic_u64 s_next = {1ULL};
+
+// The jobs that write the kernels' sockets and their shells' queues, one at a time, on a claim and job ring of
+// their own. No job of the ring waits on the ring of the kernels' places and waiters
+static CliJobRing s_wire_jobs = CLI_JOB_RING_INIT(s_wire_jobs);
+
+// `run` with `context` run as one job of the wire
+static void cli_wire_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_wire_jobs, run, context);
+}
 
 void cli_kernel_key_init(const CliJupyterKeyCtx *args)
 {
@@ -39,9 +51,7 @@ void cli_kernel_key_init(const CliJupyterKeyCtx *args)
 
 unsigned long long cli_kernel_next(void)
 {
-    const unsigned long long next = s_next;
-    s_next += 1ULL;
-    return next;
+    return EMBED_ATOMIC_ADD_64(&s_next, 1ULL);
 }
 
 void cli_kernel_id_init(const CliJupyterSessionCtx *args)
@@ -153,8 +163,8 @@ static void jupyter_sign(const JupyterWireCtx *args)
     args->hex[64] = '\0';
 }
 
-// the request `id`, `size` bytes of `message` whole, put after those queued on the shell, under the shell's lock: 1, or
-// 0 where the cells cannot meet it
+// the request `id`, `size` bytes of `message` whole, put after those queued on the shell, in a job of the wire: 1,
+// or 0 where the cells cannot meet it
 EMBED_INLINE int jupyter_shell_queue(const JupyterWireCtx *args)
 {
     char named[CLI_KERNEL_ID];
@@ -168,7 +178,7 @@ EMBED_INLINE int jupyter_shell_queue(const JupyterWireCtx *args)
     return mmgr_line_ok(&args->kernel->shell_queue);
 }
 
-void cli_kernel_shell_answer(const CliJupyterKernelParentCtx *args)
+static void cli_kernel_shell_answer_run(const CliJupyterKernelParentCtx *args)
 {
     if ((args->kernel->shell_flight[0] != '\0') &&
         (cellul.eq(
@@ -198,7 +208,27 @@ void cli_kernel_shell_answer(const CliJupyterKernelParentCtx *args)
     }
 }
 
-int cli_kernel_frames_send(const CliJupyterKernelCtx *args)
+// One call of cli_kernel_shell_answer as a job of the kernels: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliJupyterKernelParentCtx *args;
+} CliKernelsJobKernelShellAnswer;
+
+// the job of cli_kernel_shell_answer, run by the thread that holds the claim of the kernels
+static void cli_kernel_shell_answer_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliKernelsJobKernelShellAnswer *const call = (CliKernelsJobKernelShellAnswer *)context;
+    cli_kernel_shell_answer_run(call->args);
+}
+
+void cli_kernel_shell_answer(const CliJupyterKernelParentCtx *args)
+{
+    CliKernelsJobKernelShellAnswer call = {args};
+    cli_wire_run(cli_kernel_shell_answer_job, &call);
+}
+
+static int cli_kernel_frames_send_run(const CliJupyterKernelCtx *args)
 {
     char header[2048];
     VerbaLinea line = {header, sizeof(header), 0ULL};
@@ -252,6 +282,28 @@ int cli_kernel_frames_send(const CliJupyterKernelCtx *args)
     }
     g_platform_guard->persistent_buf_release(message, g_cli_notebook_owner);
     return sent;
+}
+
+// One call of cli_kernel_frames_send as a job of the kernels: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliJupyterKernelCtx *args;
+    int result;
+} CliKernelsJobKernelFramesSend;
+
+// the job of cli_kernel_frames_send, run by the thread that holds the claim of the kernels
+static void cli_kernel_frames_send_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliKernelsJobKernelFramesSend *const call = (CliKernelsJobKernelFramesSend *)context;
+    call->result = cli_kernel_frames_send_run(call->args);
+}
+
+int cli_kernel_frames_send(const CliJupyterKernelCtx *args)
+{
+    CliKernelsJobKernelFramesSend call = {args, 0};
+    cli_wire_run(cli_kernel_frames_send_job, &call);
+    return call.result;
 }
 
 // the string member `name` of a header `size` bytes long, read into the reader's capacity, and written as JSON into

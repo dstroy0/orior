@@ -129,8 +129,9 @@ int cli_archive_split(const CliArchiveRootCfg *args);
 int cli_archive_list(const CliArchiveErrMsgRootCfg *args);
 // the bytes of the file of the tree `path` within an archive, in a movable cell of the archive module with a 0 after
 // them. The cell and the bytes' count go to `each` with `context`. The call `each` reads the bytes it needs through
-// movable_buf_read into a buffer of its own call. The archive gives the cell back after `each` returns, and its lock is
-// free while `each` runs. The call gives 1, or 0 with why given, where the cell does not go to `each` (archive_path.c)
+// movable_buf_read into a buffer of its own call. The archive gives the cell back after `each` returns, and the call
+// gives its levels back before `each` runs. The call gives 1, or 0 with why given, where the cell does not go to `each`
+// (archive_path.c)
 int cli_archive_each(const CliArchiveErrMsgCfg *args);
 // the `size` bytes of `data` saved as that file: 1, or 0 with why given (archive_write.c). The code writes the archive
 // anew beside the old one and then puts it in the old one's place

@@ -4,9 +4,18 @@
 // once its session is off the list, its adapter ended, and no request uses it. Then the requests sent to an adapter in
 // work states of their own, and the sessions listed. Last, a file's breakpoints set in each session that debugs it, and
 // sessions ended
+#include "../command_line/job_ring.h"
 #include "debug_internal.h"
 
 CliDebugWorkState g_cli_debug = {.wake = CLI_WAKE_INIT};
+
+// The jobs of the sessions, on a claim and job ring of their own
+static CliJobRing s_debug_jobs = CLI_JOB_RING_INIT(s_debug_jobs);
+
+void cli_debug_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_debug_jobs, run, context);
+}
 
 static CliDebugAnswer s_answers[CLI_DEBUG_ANSWERS];
 static CliWake s_answers_wake = CLI_WAKE_INIT;
@@ -15,8 +24,8 @@ typedef struct
 {
     CliDebugSession *session;
 } DebugSessionCtx;
-// a place freed where its session is off the list, its adapter's last event came, and nothing uses it, under the
-// sessions' lock
+// a place freed where its session is off the list, its adapter's last event came, and nothing uses it. The caller
+// runs in a job of the sessions
 EMBED_INLINE void session_freed_where_finish(const DebugSessionCtx *args)
 {
     if (args->session->reserved && !args->session->list_entries && args->session->adapter_ended &&
@@ -29,7 +38,7 @@ EMBED_INLINE void session_freed_where_finish(const DebugSessionCtx *args)
     }
 }
 
-CliDebugSession *cli_debug_alloc(const CliDebugErrMsgIdCtx *args)
+static CliDebugSession *cli_debug_alloc_run(const CliDebugErrMsgIdCtx *args)
 {
     for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
     {
@@ -45,11 +54,43 @@ CliDebugSession *cli_debug_alloc(const CliDebugErrMsgIdCtx *args)
     return NULL;
 }
 
+// One call of cli_debug_alloc as a job of the sessions: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliDebugErrMsgIdCtx *args;
+    CliDebugSession *result;
+} CliSessionsJobDebugAlloc;
+
+// the job of cli_debug_alloc, run by the thread that holds the claim of the sessions
+static void cli_debug_alloc_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSessionsJobDebugAlloc *const call = (CliSessionsJobDebugAlloc *)context;
+    call->result = cli_debug_alloc_run(call->args);
+}
+
+CliDebugSession *cli_debug_alloc(const CliDebugErrMsgIdCtx *args)
+{
+    CliSessionsJobDebugAlloc call = {args, NULL};
+    cli_debug_run(cli_debug_alloc_job, &call);
+    return call.result;
+}
+
+// the use of the session `context` given back, and its place freed where nothing else holds it, as a job of the
+// sessions
+static void debug_let_go_job(void *context)
+{
+    // Explicit cast reads the context as the session that the use is of
+    CliDebugSession *const session = (CliDebugSession *)context;
+    session->users -= 1u;
+    EMBED_CALL(session_freed_where_finish, DebugSessionCtx, .session = session);
+}
+
 void cli_debug_let_go(const CliDebugSessionErrMsgCtx *args)
 {
+    // the adapter's reference goes before the job, since its last reference waits on the adapter's reader
     EMBED_CALL(cli_dap.unref, CliDapCfg, .dap = args->session->dap);
-    args->session->users -= 1u;
-    EMBED_CALL(session_freed_where_finish, DebugSessionCtx, .session = args->session);
+    cli_debug_run(debug_let_go_job, args->session);
 }
 
 void cli_debug_lists_released(const CliDebugSessionErrMsgCtx *args)
@@ -71,7 +112,7 @@ void cli_debug_lists_released(const CliDebugSessionErrMsgCtx *args)
     session->data_capacity = 0u;
 }
 
-CliDebugSession *cli_debug_position(void)
+static CliDebugSession *cli_debug_position_run(void)
 {
     for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
     {
@@ -104,11 +145,11 @@ CliDebugSession *cli_debug_position(void)
                 EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx,
                            .session = session);
             }
-            session->watching = 0;
-            session->scripted = 0;
+            EMBED_ATOMIC_STORE(&session->watching, 0u);
+            EMBED_ATOMIC_STORE(&session->scripted, 0u);
             session->has_across = 0;
-            session->pid = 0ULL;
-            session->initialized = 0;
+            EMBED_ATOMIC_STORE(&session->pid, 0ULL);
+            EMBED_ATOMIC_STORE(&session->initialized, 0u);
             memor.set(&(MemoriaCfg){.dst = &session->info, .val = 0, .bytes = sizeof(session->info)});
             return session;
         }
@@ -116,7 +157,28 @@ CliDebugSession *cli_debug_position(void)
     return NULL;
 }
 
-CliDebugSession *cli_debug_native_get(const CliDebugErrMsgIdCtx *args)
+// One call of cli_debug_position as a job of the sessions: its arguments, and its result as the job ends
+typedef struct
+{
+    CliDebugSession *result;
+} CliSessionsJobDebugPosition;
+
+// the job of cli_debug_position, run by the thread that holds the claim of the sessions
+static void cli_debug_position_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSessionsJobDebugPosition *const call = (CliSessionsJobDebugPosition *)context;
+    call->result = cli_debug_position_run();
+}
+
+CliDebugSession *cli_debug_position(void)
+{
+    CliSessionsJobDebugPosition call = {NULL};
+    cli_debug_run(cli_debug_position_job, &call);
+    return call.result;
+}
+
+static CliDebugSession *cli_debug_native_get_run(const CliDebugErrMsgIdCtx *args)
 {
     for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
     {
@@ -134,6 +196,28 @@ CliDebugSession *cli_debug_native_get(const CliDebugErrMsgIdCtx *args)
     return NULL;
 }
 
+// One call of cli_debug_native_get as a job of the sessions: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliDebugErrMsgIdCtx *args;
+    CliDebugSession *result;
+} CliSessionsJobDebugNativeGet;
+
+// the job of cli_debug_native_get, run by the thread that holds the claim of the sessions
+static void cli_debug_native_get_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSessionsJobDebugNativeGet *const call = (CliSessionsJobDebugNativeGet *)context;
+    call->result = cli_debug_native_get_run(call->args);
+}
+
+CliDebugSession *cli_debug_native_get(const CliDebugErrMsgIdCtx *args)
+{
+    CliSessionsJobDebugNativeGet call = {args, NULL};
+    cli_debug_run(cli_debug_native_get_job, &call);
+    return call.result;
+}
+
 CliDebugAnswer *cli_debug_answer_alloc(void)
 {
     CliDebugAnswer *answer = NULL;
@@ -141,9 +225,11 @@ CliDebugAnswer *cli_debug_answer_alloc(void)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_answers_wake);
         unsigned int at = 0u;
+        // a free place taken with one compare-and-swap from 0
         while ((at < CLI_DEBUG_ANSWERS) && (answer == NULL))
         {
-            answer = s_answers[at].reserved ? NULL : &s_answers[at];
+            embed_u32 free_place = 0u;
+            answer = EMBED_ATOMIC_CAS_32(&s_answers[at].reserved, &free_place, 1u) ? &s_answers[at] : NULL;
             at += 1u;
         }
         if (answer == NULL)
@@ -151,7 +237,6 @@ CliDebugAnswer *cli_debug_answer_alloc(void)
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_answers_wake, .seen = wake_seen);
         }
     }
-    answer->reserved = 1;
     platform_text_begun(&answer->args, CLI_DEBUG_ARGS, platform_place_g_cli_debug_owner, PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &answer->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -166,7 +251,7 @@ void cli_debug_answer_free(const CliDebugSessionCommandCtx *args)
                                              mmgr_owner_of_buf(platform_pool_series(), args->answer->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    args->answer->reserved = 0;
+    EMBED_ATOMIC_STORE(&args->answer->reserved, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_answers_wake);
 }
 
@@ -266,7 +351,7 @@ void cli_debug_info_write(const CliDebugInfoCtx *args)
     mmgr_line_put(args->out, args->info->recorded ? ",\"recorded\":true}" : ",\"recorded\":false}");
 }
 
-void cli_debug_sessions(const CliDebugOutErrMsgIdStepCfg *args)
+static void cli_debug_sessions_run(const CliDebugOutErrMsgIdStepCfg *args)
 {
     unsigned long long last = 0ULL;
     int written = 0;
@@ -296,7 +381,27 @@ void cli_debug_sessions(const CliDebugOutErrMsgIdStepCfg *args)
     mmgr_line_ch(args->out, ']');
 }
 
-int cli_debug_running(void)
+// One call of cli_debug_sessions as a job of the sessions: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliDebugOutErrMsgIdStepCfg *args;
+} CliSessionsJobDebugSessions;
+
+// the job of cli_debug_sessions, run by the thread that holds the claim of the sessions
+static void cli_debug_sessions_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSessionsJobDebugSessions *const call = (CliSessionsJobDebugSessions *)context;
+    cli_debug_sessions_run(call->args);
+}
+
+void cli_debug_sessions(const CliDebugOutErrMsgIdStepCfg *args)
+{
+    CliSessionsJobDebugSessions call = {args};
+    cli_debug_run(cli_debug_sessions_job, &call);
+}
+
+static int cli_debug_running_run(void)
 {
     int running = 0;
     for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
@@ -304,6 +409,53 @@ int cli_debug_running(void)
         running = running || (g_cli_debug.sessions[at].reserved && g_cli_debug.sessions[at].list_entries);
     }
     return running;
+}
+
+// One call of cli_debug_running as a job of the sessions: its arguments, and its result as the job ends
+typedef struct
+{
+    int result;
+} CliSessionsJobDebugRunning;
+
+// the job of cli_debug_running, run by the thread that holds the claim of the sessions
+static void cli_debug_running_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSessionsJobDebugRunning *const call = (CliSessionsJobDebugRunning *)context;
+    call->result = cli_debug_running_run();
+}
+
+int cli_debug_running(void)
+{
+    CliSessionsJobDebugRunning call = {0};
+    cli_debug_run(cli_debug_running_job, &call);
+    return call.result;
+}
+
+// The breakpoints that an answer placed: the session, their numbers and how many
+typedef struct
+{
+    CliDebugSession *session;
+    long long number[CLI_DEBUG_POSITIONED];
+    unsigned int count;
+} CliDebugPlaced;
+
+// each breakpoint placed put after the session's, as many as its list holds, as a job of the sessions
+static void debug_placed_job(void *context)
+{
+    // Explicit cast reads the context as the breakpoints placed
+    const CliDebugPlaced *const placed = (const CliDebugPlaced *)context;
+    CliDebugSession *const session = placed->session;
+    for (unsigned int at = 0u; (at < placed->count) && (session->positioned_count < session->positioned_capacity);
+         at += 1u)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = session->positioned_cell,
+                                .offset = (unsigned long long)session->positioned_count * sizeof(placed->number[at]),
+                                .src = &placed->number[at],
+                                .bytes = sizeof(placed->number[at])});
+        session->positioned_count += 1u;
+    }
 }
 
 int cli_debug_set(const CliDebugSessionCtx *args)
@@ -327,6 +479,8 @@ int cli_debug_set(const CliDebugSessionCtx *args)
     const CliJson *const reply = &answer->json;
     const unsigned int positioned = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                .json_read = reply, .object = answer->root, .name = "breakpoints");
+    // the numbers of the breakpoints placed, read out of the answer, then put in the session's list as one job
+    CliDebugPlaced placed = {args->session, {0}, 0u};
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                           .json_read = reply, .array = positioned, .index = at) != CLI_JSON_NONE;
          at += 1u)
@@ -341,16 +495,13 @@ int cli_debug_set(const CliDebugSessionCtx *args)
         {
             continue;
         }
-        if (args->session->positioned_count < args->session->positioned_capacity)
+        if (placed.count < CLI_DEBUG_POSITIONED)
         {
-            (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = args->session->positioned_cell,
-                                    .offset = (unsigned long long)args->session->positioned_count * sizeof(number),
-                                    .src = &number,
-                                    .bytes = sizeof(number)});
-            args->session->positioned_count += 1u;
+            placed.number[placed.count] = number;
+            placed.count += 1u;
         }
     }
+    cli_debug_run(debug_placed_job, &placed);
     // each answer paired with the breakpoint requested in its turn, as many as both have
     mmgr_line_ch(args->out, '[');
     for (unsigned int at = 0u;
@@ -396,6 +547,32 @@ int cli_debug_set(const CliDebugSessionCtx *args)
     return 1;
 }
 
+// The sessions that debug a file: the file, the number of each, and how many
+typedef struct
+{
+    const char *path;
+    unsigned long long id[CLI_DEBUG_SESSIONS];
+    unsigned int count;
+} CliDebugDebugging;
+
+// the number of each listed session whose language debugs the file, as a job of the sessions
+static void debug_debugging_job(void *context)
+{
+    // Explicit cast reads the context as the sessions that debug the file
+    CliDebugDebugging *const debugging = (CliDebugDebugging *)context;
+    for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
+    {
+        const CliDebugSession *const session = &g_cli_debug.sessions[at];
+        if (session->reserved && session->list_entries &&
+            EMBED_CALL(cli_debug_file_internal.allocs, CliDebugFileCtx, .language = session->info.language,
+                       .file = debugging->path))
+        {
+            debugging->id[debugging->count] = session->info.id;
+            debugging->count += 1u;
+        }
+    }
+}
+
 void cli_debug_breakpoints(const CliDebugRootJsonCfg *args)
 {
     char full[CLI_PATH_MAX_LEN];
@@ -403,13 +580,12 @@ void cli_debug_breakpoints(const CliDebugRootJsonCfg *args)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->path, .joined = full);
     const unsigned long long start = args->out->at;
     int positioned = 0;
-    for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
+    CliDebugDebugging debugging = {args->path, {0ULL}, 0u};
+    cli_debug_run(debug_debugging_job, &debugging);
+    for (unsigned int at = 0u; at < debugging.count; at += 1u)
     {
-        const CliDebugSession *const session = &g_cli_debug.sessions[at];
-        const int allocs = session->reserved && session->list_entries &&
-                           EMBED_CALL(cli_debug_file_internal.allocs, CliDebugFileCtx,
-                                      .language = session->info.language, .file = args->path);
-        const unsigned long long id = session->info.id;
+        const int allocs = 1;
+        const unsigned long long id = debugging.id[at];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         CliDebugSession *const reserved =
             allocs ? EMBED_CALL(cli_debug_err_msg_id_internal.take, CliDebugErrMsgIdCtx, .id = id, .err_msg = &err_msg)
@@ -439,7 +615,7 @@ void cli_debug_breakpoints(const CliDebugRootJsonCfg *args)
     }
 }
 
-void cli_debug_process(const CliDebugCfg *args)
+static void cli_debug_process_run(const CliDebugCfg *args)
 {
     for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
     {
@@ -452,6 +628,26 @@ void cli_debug_process(const CliDebugCfg *args)
     }
 }
 
+// One call of cli_debug_process as a job of the sessions: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliDebugCfg *args;
+} CliSessionsJobDebugProcess;
+
+// the job of cli_debug_process, run by the thread that holds the claim of the sessions
+static void cli_debug_process_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliSessionsJobDebugProcess *const call = (CliSessionsJobDebugProcess *)context;
+    cli_debug_process_run(call->args);
+}
+
+void cli_debug_process(const CliDebugCfg *args)
+{
+    CliSessionsJobDebugProcess call = {args};
+    cli_debug_run(cli_debug_process_job, &call);
+}
+
 // the session's own use given back on a thread of its own ends it, as an adapter's event, received on the adapter's
 // reader. The adapter waits on that reader as the call lets it go
 static void session_free(void *context)
@@ -460,22 +656,60 @@ static void session_free(void *context)
                .session = (CliDebugSession *)context);
 }
 
-void cli_debug_end(const CliDebugCfg *args)
+// The sessions that an end or a stop takes off the list: the session asked for, and whether its sessions go with
+// it. Then whether every session goes, each session taken off, and how many
+typedef struct
 {
-    CliDebugSession *ended = NULL;
-    for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
+    unsigned long long id;
+    int children;
+    int every;
+    CliDebugSession *ended[CLI_DEBUG_SESSIONS];
+    unsigned int count;
+} CliDebugEnding;
+
+// Each session that the end or the stop names taken off the list, as a job of the sessions. That is the session, or
+// every session, and where `children`, each session that it started, and each that they started in turn
+static void debug_ending_job(void *context)
+{
+    // Explicit cast reads the context as the sessions to take off the list
+    CliDebugEnding *const ending = (CliDebugEnding *)context;
+    unsigned long long deleted[CLI_DEBUG_SESSIONS + 1u];
+    unsigned int going = 1u;
+    deleted[0] = ending->id;
+    while (going > 0u)
     {
-        CliDebugSession *const session = &g_cli_debug.sessions[at];
-        if (session->reserved && session->list_entries && (session->info.id == args->id))
+        going -= 1u;
+        const unsigned long long one = deleted[going];
+        for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
         {
+            CliDebugSession *const session = &g_cli_debug.sessions[at];
+            const int named = ending->every || (session->info.id == one) ||
+                              (ending->children && session->info.has_parent && (session->info.parent == one));
+            if (!session->reserved || !session->list_entries || !named)
+            {
+                continue;
+            }
             session->list_entries = 0;
-            ended = session;
+            ending->ended[ending->count] = session;
+            ending->count += 1u;
+            if (ending->children && (session->info.id != one) && (going < CLI_DEBUG_SESSIONS))
+            {
+                deleted[going] = session->info.id;
+                going += 1u;
+            }
         }
     }
-    if (ended == NULL)
+}
+
+void cli_debug_end(const CliDebugCfg *args)
+{
+    CliDebugEnding ending = {.id = args->id, .children = 0, .every = 0, .count = 0u};
+    cli_debug_run(debug_ending_job, &ending);
+    if (ending.count == 0u)
     {
         return;
     }
+    CliDebugSession *const ended = ending.ended[0];
     ended->provider = (CliThread){session_free, ended};
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &ended->provider))
     {
@@ -485,60 +719,22 @@ void cli_debug_end(const CliDebugCfg *args)
 
 void cli_debug_stop(const CliDebugCfg *args)
 {
-    CliDebugSession *ended[CLI_DEBUG_SESSIONS];
-    unsigned int count = 0u;
-    unsigned long long deleted[CLI_DEBUG_SESSIONS + 1u];
-    unsigned int going = 1u;
-    deleted[0] = args->id;
-    // the session, then each it started, and each they started in turn
-    while (going > 0u)
+    CliDebugEnding ending = {.id = args->id, .children = 1, .every = 0, .count = 0u};
+    cli_debug_run(debug_ending_job, &ending);
+    for (unsigned int at = 0u; at < ending.count; at += 1u)
     {
-        going -= 1u;
-        const unsigned long long one = deleted[going];
-        for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
-        {
-            CliDebugSession *const session = &g_cli_debug.sessions[at];
-            const int reserved =
-                session->reserved && session->list_entries &&
-                ((session->info.id == one) || (session->info.has_parent && (session->info.parent == one)));
-            if (!reserved)
-            {
-                continue;
-            }
-            session->list_entries = 0;
-            ended[count] = session;
-            count += 1u;
-            if ((session->info.id != one) && (going < CLI_DEBUG_SESSIONS))
-            {
-                deleted[going] = session->info.id;
-                going += 1u;
-            }
-        }
-    }
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        EMBED_CALL(cli_dap.stop, CliDapCfg, .dap = ended[at]->dap);
-        EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = ended[at]);
+        EMBED_CALL(cli_dap.stop, CliDapCfg, .dap = ending.ended[at]->dap);
+        EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = ending.ended[at]);
     }
 }
 
 void cli_debug_stop_all(void)
 {
-    CliDebugSession *ended[CLI_DEBUG_SESSIONS];
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
+    CliDebugEnding ending = {.id = 0ULL, .children = 0, .every = 1, .count = 0u};
+    cli_debug_run(debug_ending_job, &ending);
+    for (unsigned int at = 0u; at < ending.count; at += 1u)
     {
-        CliDebugSession *const session = &g_cli_debug.sessions[at];
-        if (session->reserved && session->list_entries)
-        {
-            session->list_entries = 0;
-            ended[count] = session;
-            count += 1u;
-        }
-    }
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        EMBED_CALL(cli_dap.stop, CliDapCfg, .dap = ended[at]->dap);
-        EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = ended[at]);
+        EMBED_CALL(cli_dap.stop, CliDapCfg, .dap = ending.ended[at]->dap);
+        EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = ending.ended[at]);
     }
 }

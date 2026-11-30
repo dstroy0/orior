@@ -21,9 +21,6 @@
 // the max folders that the analysis gets
 #define CLI_SERVERS_EXTRA_PATHS 256u
 
-// what the call receives, read, under the reading's lock
-static CliServersReadState s_read_state = {0};
-
 typedef struct
 {
     const char *text;
@@ -105,8 +102,8 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
         return;
     }
     EMBED_CALL(cli_servers_key_checker_internal.wake, CliServersKeyCheckerCtx, .key = key);
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_published,
-                     .key = key, .adjacent_value = uri, .text = all, .size_value = all_length);
+    (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_published, .key = key,
+                     .adjacent_value = uri, .text = all, .size_value = all_length);
     g_platform_guard->persistent_buf_release(mapped, g_cli_servers_owner);
     EMBED_CALL(cli_servers_sink_key_internal.emit_file, CliServersSinkKeyCtx, .key = key, .uri = uri, .sink = sink);
 }
@@ -114,17 +111,21 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
 // an edit the server requests passed on as each file's edits
 EMBED_INLINE void recv_edit(const ServersRecvCtx *args)
 {
+    // what the call receives, read into a tree of this call
+    CliServersReadState read_state_kept_record;
+    memor.set(&(MemoriaCfg){.dst = &read_state_kept_record, .val = 0, .bytes = sizeof(read_state_kept_record)});
+    CliServersReadState *const read_state_kept = &read_state_kept_record;
     unsigned long long size = args->size;
-    EMBED_CALL(cli_servers_read_state_answer_internal.read_state_lock, CliServersReadStateAnswerCtx,
-               .read_state = &s_read_state);
+    EMBED_CALL(cli_servers_read_state_answer_internal.read_state_begin, CliServersReadStateAnswerCtx,
+               .read_state = read_state_kept);
     const unsigned int root = EMBED_CALL(cli_servers_read_state_internal.read, CliServersReadStateCtx,
-                                         .read_state = &s_read_state, .text = args->params, .size = size);
+                                         .read_state = read_state_kept, .text = args->params, .size = size);
     PlatformText edits;
     platform_text_begun(&edits, CLI_SERVERS_ANSWER, platform_place_g_cli_servers_owner, PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(cli_servers_json_tree_out_internal.workspace_edit_get, CliServersJsonTreeOutCtx,
-               .json = &s_read_state.json,
+               .json = &read_state_kept->json,
                .edit = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                  .json_read = &s_read_state.json, .object = root, .name = "edit"),
+                                  .json_read = &read_state_kept->json, .object = root, .name = "edit"),
                .tree = args->sink->tree, .out = &edits.line);
     if (mmgr_line_ok(&edits.line) && (args->sink->emit != NULL))
     {
@@ -132,9 +133,9 @@ EMBED_INLINE void recv_edit(const ServersRecvCtx *args)
                    .json = edits.cell, .size = platform_text_size(&edits));
     }
     platform_text_ended(&edits);
-    g_platform_guard->persistent_buf_release(s_read_state.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), s_read_state.json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_read_state.json),
+    g_platform_guard->persistent_buf_release(read_state_kept->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), read_state_kept->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_kept->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
@@ -181,19 +182,23 @@ EMBED_INLINE void recv_analysis(const ServersRecvCtx *args)
 // each setting the server requests: Python's and its analysis given, every other left to its own default
 EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
 {
+    // what the call receives, read into a tree of this call
+    CliServersReadState read_state_kept_record;
+    memor.set(&(MemoriaCfg){.dst = &read_state_kept_record, .val = 0, .bytes = sizeof(read_state_kept_record)});
+    CliServersReadState *const read_state_kept = &read_state_kept_record;
     unsigned long long size = args->size;
-    EMBED_CALL(cli_servers_read_state_answer_internal.read_state_lock, CliServersReadStateAnswerCtx,
-               .read_state = &s_read_state);
-    const CliJson *const json = &s_read_state.json;
+    EMBED_CALL(cli_servers_read_state_answer_internal.read_state_begin, CliServersReadStateAnswerCtx,
+               .read_state = read_state_kept);
+    const CliJson *const json = &read_state_kept->json;
     const unsigned int items =
         EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                    .object = EMBED_CALL(cli_servers_read_state_internal.read, CliServersReadStateCtx,
-                                        .read_state = &s_read_state, .text = args->params, .size = size),
+                                        .read_state = read_state_kept, .text = args->params, .size = size),
                    .name = "items");
-    static CliTreeEnvironment s_environment;
+    CliTreeEnvironment environment_read;
     const int python =
-        EMBED_CALL(cli_toolchains_table.environment, CliToolchainsCfg, .environment_out = &s_environment) &&
-        s_environment.has_python;
+        EMBED_CALL(cli_toolchains_table.environment, CliToolchainsCfg, .environment_out = &environment_read) &&
+        environment_read.has_python;
     mmgr_line_ch(args->answer, '[');
     int first = 1;
     for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
@@ -219,14 +224,14 @@ EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
             {
                 mmgr_line_put(args->answer, ",\"defaultInterpreterPath\":");
                 EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->answer,
-                           .text_bytes = (const unsigned char *)s_environment.python,
+                           .text_bytes = (const unsigned char *)environment_read.python,
                            .length =
-                               cellul.len(&(CatenaFinitaCfg){.src = s_environment.python, .cap = CLI_POOL_BYTES}));
+                               cellul.len(&(CatenaFinitaCfg){.src = environment_read.python, .cap = CLI_POOL_BYTES}));
                 mmgr_line_put(args->answer, ",\"pythonPath\":");
                 EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->answer,
-                           .text_bytes = (const unsigned char *)s_environment.python,
+                           .text_bytes = (const unsigned char *)environment_read.python,
                            .length =
-                               cellul.len(&(CatenaFinitaCfg){.src = s_environment.python, .cap = CLI_POOL_BYTES}));
+                               cellul.len(&(CatenaFinitaCfg){.src = environment_read.python, .cap = CLI_POOL_BYTES}));
             }
             mmgr_line_ch(args->answer, '}');
         }
@@ -241,9 +246,9 @@ EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
         }
     }
     mmgr_line_ch(args->answer, ']');
-    g_platform_guard->persistent_buf_release(s_read_state.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), s_read_state.json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_read_state.json),
+    g_platform_guard->persistent_buf_release(read_state_kept->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), read_state_kept->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_kept->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 

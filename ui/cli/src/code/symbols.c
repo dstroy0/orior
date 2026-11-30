@@ -6,6 +6,7 @@
 // symbols_find.c. Each change after that joins, leaves or walks the one branch it names. The files of each mount beside
 // the tree are walked as the tree's own, by their mounts' names
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../editor/files.h"
 #include "symbols_internal.h"
@@ -35,29 +36,37 @@ typedef struct
 // a file larger than this is not walked for its declarations
 #define CLI_SYMBOLS_LARGEST (1u << 20u)
 
-static CliTreeWalk *s_walk;
-
-// The tree's state: its folder, whether it is listed, the generation a listing goes for, 0 for none, whether git listed
-// it and when it was last listed; whether a walk goes, whether one ended and the mounts it went over; how far it has
-// gone, whether it is requested to stop, which opening of the tree it is, and whether its thread runs
+// The tree's state. The top, whether the store holds that tree, and the table are the store's, and only a job of the
+// tree reads and writes them. The rest are atomic words that a caller reads between its jobs. That is the generation
+// that a listing goes for, 0 for none, whether a listing ended, whether git listed it, and when it was last listed.
+// Then whether a walk goes, whether one ended, and the mounts it went over. Then how far it went, and whether a
+// caller asks for a stop. Then which opening of the tree it is, and whether the thread of the walk runs
 char g_cli_tree_root[CLI_PATH_MAX_LEN];
 static int s_rooted;
-static int s_list_result;
-static unsigned long long s_listing;
-static int s_git;
-static unsigned long long s_listing_at;
-int g_cli_tree_walking;
-static int s_read;
-static unsigned long long s_walked_mounts;
-static unsigned long long s_done;
-static unsigned long long s_total;
-static int s_stop;
-static unsigned long long s_generation;
-static int s_running;
+static embed_atomic_u32 s_list_result;
+static embed_atomic_u64 s_listing;
+static embed_atomic_u32 s_git;
+static embed_atomic_u64 s_listing_at;
+embed_atomic_u32 g_cli_tree_walking;
+static embed_atomic_u32 s_read;
+static embed_atomic_u64 s_walked_mounts;
+static embed_atomic_u64 s_done;
+static embed_atomic_u64 s_total;
+static embed_atomic_u32 s_stop;
+static embed_atomic_u64 s_generation;
+static embed_atomic_u32 s_running;
 static CliWake s_wake = CLI_WAKE_INIT;
 
-// the thread walking the tree
+// the thread of the walk
 static CliThread s_thread;
+
+// The jobs of the tree, on a claim and job ring of their own
+static CliJobRing s_tree_jobs = CLI_JOB_RING_INIT(s_tree_jobs);
+
+void cli_tree_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_tree_jobs, run, context);
+}
 
 // none: a type not read before in the file
 #define CLI_SYMBOLS_TYPE_NEW 0xffffffffu
@@ -143,8 +152,9 @@ static void cli_leaf_declare(const CliDeclaredCfg *args)
 }
 
 // the declarations read put as the branch at `path`, stamped `written`, in a cell of its own, which takes the place of
-// the one it was in: 1, or 0 where the table fits no more branches or the cells cannot meet it. Called under the lock
-EMBED_INLINE int cli_branch_join(const SymbolsCtx *args)
+// the one it was in: 1, or 0 where the table fits no more branches or the cells cannot meet it. The call runs as
+// a job of the tree
+EMBED_INLINE int cli_branch_join_run(const SymbolsCtx *args)
 {
     const char *path = args->path;
     unsigned long long written = args->written;
@@ -191,15 +201,76 @@ EMBED_INLINE int cli_branch_join(const SymbolsCtx *args)
     return 1;
 }
 
+// One call of cli_branch_join as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const SymbolsCtx *args;
+    int result;
+} CliTreeJobBranchJoin;
+
+// the job of cli_branch_join, run by the thread that holds the claim of the tree
+static void cli_branch_join_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobBranchJoin *const call = (CliTreeJobBranchJoin *)context;
+    call->result = cli_branch_join_run(call->args);
+}
+
+EMBED_INLINE int cli_branch_join(const SymbolsCtx *args)
+{
+    CliTreeJobBranchJoin call = {args, 0};
+    cli_tree_run(cli_branch_join_job, &call);
+    return call.result;
+}
+
+// The branch of `path` joined where none is, and marked seen. 1 where a walk read it before at the stamp `written`, and
+// no walk of it is due. The call runs as a job of the tree
+EMBED_INLINE int cli_branch_seen_run(const SymbolsCtx *args)
+{
+    const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
+    if (file == CLI_BRANCHES_MAX)
+    {
+        return 0;
+    }
+    CliTreeBranch branch;
+    EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
+    branch.seen = 1;
+    EMBED_CALL(cli_symbols_tree_at.branch_write, CliSymbolsTreeAtCfg, .file = file, .branch = &branch);
+    return branch.walked && (branch.written == args->written);
+}
+
+// One call of cli_branch_seen as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const SymbolsCtx *args;
+    int result;
+} CliTreeJobBranchSeen;
+
+// the job of cli_branch_seen, run by the thread that holds the claim of the tree
+static void cli_branch_seen_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobBranchSeen *const call = (CliTreeJobBranchSeen *)context;
+    call->result = cli_branch_seen_run(call->args);
+}
+
+EMBED_INLINE int cli_branch_seen(const SymbolsCtx *args)
+{
+    CliTreeJobBranchSeen call = {args, 0};
+    cli_tree_run(cli_branch_seen_job, &call);
+    return call.result;
+}
+
 // the branch at `path` of the tree, a path from its top or under a mount's name, walked where its stamp moved since it
-// was last walked or where `changed` says it did, its declarations stored; called under the lock, given up while the
-// file is stamped and read: 1, or 0 where the walk was asked to stop or the tree it walks was let go
+// was last walked or where `changed` says it did, its declarations stored. Each read and write of the table is a job of
+// the tree, and the stamp and the read of the file run between them: 1, or 0 where the walk was asked to stop or the
+// tree it walks was let go
 static int cli_branch_walk(const SymbolsCtx *args)
 {
     const char *root = args->root;
     const char *path = args->path;
     int changed = args->changed;
-    if (s_stop || (s_generation != args->generation))
+    if (EMBED_ATOMIC_LOAD(&s_stop) || (EMBED_ATOMIC_LOAD(&s_generation) != args->generation))
     {
         return 0;
     }
@@ -211,24 +282,12 @@ static int cli_branch_walk(const SymbolsCtx *args)
                                    .size_pointer = &size, .changed = &written) &&
                         (size <= CLI_SYMBOLS_LARGEST);
     const unsigned long long stamp = EMBED_CALL(cli_branch_stamp, SymbolsCtx, .size = size, .written = written);
-    if (s_generation != args->generation)
+    if (EMBED_ATOMIC_LOAD(&s_generation) != args->generation)
     {
         return 0;
     }
-    const unsigned int file =
-        stamped ? EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = path) : CLI_BRANCHES_MAX;
-    if (file != CLI_BRANCHES_MAX)
-    {
-        CliTreeBranch branch;
-        EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
-        branch.seen = 1;
-        EMBED_CALL(cli_symbols_tree_at.branch_write, CliSymbolsTreeAtCfg, .file = file, .branch = &branch);
-        if (!changed && branch.walked && (branch.written == stamp))
-        {
-            return 1;
-        }
-    }
-    if (!stamped)
+    const int current = stamped && EMBED_CALL(cli_branch_seen, SymbolsCtx, .path = path, .written = stamp);
+    if ((!changed && current) || !stamped)
     {
         return 1;
     }
@@ -249,7 +308,7 @@ static int cli_branch_walk(const SymbolsCtx *args)
                    .text = (const char *)args->walk->file_bytes, .size = read, .each = cli_leaf_declare,
                    .context = args->walk);
     }
-    if (s_generation != args->generation)
+    if (EMBED_ATOMIC_LOAD(&s_generation) != args->generation)
     {
         return 0;
     }
@@ -288,29 +347,28 @@ static void cli_mount_branch_walk(const CliEachPathLengthCfg *args)
     {
         return;
     }
-    s_total += 1ULL;
-    s_done += 1ULL;
+    (void)EMBED_ATOMIC_ADD_64(&s_total, 1ULL);
+    (void)EMBED_ATOMIC_ADD_64(&s_done, 1ULL);
     mount->stopped = !EMBED_CALL(cli_branch_walk, SymbolsCtx, .walk = mount->walk, .root = mount->root, .path = named,
                                  .generation = mount->generation, .changed = 0);
 }
 
-// The walk: each file branch of the tree, then each file of each folder mounted beside it and each file mounted; past
-// the last, the mounted branches it did not see let go where it was not stopped
-static void cli_tree_walk(void *context)
+// The start of a walk, run as a job of the tree. It copies the tree's top into `context`, counts the files, and marks
+// each mounted branch unseen
+static void cli_walk_begun_job(void *context)
 {
-    CliTreeWalk *const walk = (CliTreeWalk *)context;
-    const unsigned long long generation = s_generation;
-    char root[CLI_PATH_MAX_LEN];
+    // Explicit cast reads the context as the top of the walk, sized for CLI_PATH_MAX_LEN
+    char *const root = (char *)context;
     memor.cpy(
         &(MemoriaCfg){.dst = root,
                       .src = g_cli_tree_root,
                       .bytes = cellul.len(&(CatenaFinitaCfg){.src = g_cli_tree_root, .cap = CLI_POOL_BYTES}) + 1u});
-    s_done = 0ULL;
     unsigned int files = 0u;
     unsigned long long file_bytes = 0ULL;
     EMBED_CALL(cli_symbols_tree_count.branch_files_count, CliSymbolsTreeCountCfg, .count = &files,
                .bytes_u64s = &file_bytes);
-    s_total = files;
+    EMBED_ATOMIC_STORE(&s_done, 0ULL);
+    EMBED_ATOMIC_STORE(&s_total, (unsigned long long)files);
     for (unsigned int at = 0u; at < g_cli_branch_count; at += 1u)
     {
         CliTreeBranch branch;
@@ -321,33 +379,61 @@ static void cli_tree_walk(void *context)
             EMBED_CALL(cli_symbols_tree_at.branch_write, CliSymbolsTreeAtCfg, .file = at, .branch = &branch);
         }
     }
-    int stopped = 0;
+}
+
+// The end of a walk: the generation it walked, and whether it stopped
+typedef struct
+{
+    unsigned long long generation;
+    int stopped;
+} CliWalkEnd;
+
+// The end of a walk, run as a job of the tree. Where the tree is still the one it walked, each mounted branch that it
+// did not see goes, unless it stopped. A walk that stopped keeps every branch, those it walked and those it did not
+static void cli_walk_ended_job(void *context)
+{
+    // Explicit cast reads the context as the end of the walk
+    const CliWalkEnd *const end = (const CliWalkEnd *)context;
+    if (EMBED_ATOMIC_LOAD(&s_generation) != end->generation)
     {
-        unsigned int at = 0u;
-        while (!stopped && (at < g_cli_branch_count))
+        return;
+    }
+    for (unsigned int at = 0u; !end->stopped && (at < g_cli_branch_count); at += 1u)
+    {
+        CliTreeBranch read;
+        EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &read);
+        if (read.used && !read.seen && (read.parent == CLI_BRANCH_MOUNTED))
         {
-            CliTreeBranch read;
-            EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &read);
-            const CliTreeBranch *const branch = &read;
-            if (branch->used && !branch->folder && (branch->parent != CLI_BRANCH_MOUNTED))
-            {
-                char path[CLI_PATH_MAX_LEN];
-                EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
-                           .path_out = path);
-                s_done += 1ULL;
-                stopped = EMBED_CALL(cli_symbols_read_languages_internal.reads_in, CliSymbolsReadLanguagesCtx,
-                                     .path = path) &&
-                          !EMBED_CALL(cli_branch_walk, SymbolsCtx, .walk = walk, .root = root, .path = path,
-                                      .generation = generation, .changed = 0);
-                stopped = stopped || s_stop || (s_generation != generation);
-            }
-            at += 1u;
+            EMBED_CALL(cli_symbols_tree_file.branch_leave, CliSymbolsTreeFileCfg, .file = at);
         }
     }
-    for (unsigned int at = 0u; !stopped && (at < walk->mounts); at += 1u)
+    EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
+    EMBED_ATOMIC_STORE(&s_read, 1u);
+}
+
+// The walk: each file branch of the tree, then each file of each folder mounted beside it and each file mounted. Past
+// the last, the mounted branches it did not see go where it did not stop
+static void cli_tree_walk(void *context)
+{
+    CliTreeWalk *const walk = (CliTreeWalk *)context;
+    const unsigned long long generation = EMBED_ATOMIC_LOAD(&s_generation);
+    char root[CLI_PATH_MAX_LEN];
+    cli_tree_run(cli_walk_begun_job, root);
+    int stopped = 0;
+    unsigned int at = 0u;
+    char path[CLI_PATH_MAX_LEN];
+    while (!stopped && EMBED_CALL(cli_tree_next_file, CliSymbolsAtCfg, .at = &at, .path_out = path))
     {
-        CliMountWalk mount = {walk, root, walk->mount_name[at], generation, 0};
-        if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = walk->mount_path[at]))
+        (void)EMBED_ATOMIC_ADD_64(&s_done, 1ULL);
+        stopped = EMBED_CALL(cli_symbols_read_languages_internal.reads_in, CliSymbolsReadLanguagesCtx, .path = path) &&
+                  !EMBED_CALL(cli_branch_walk, SymbolsCtx, .walk = walk, .root = root, .path = path,
+                              .generation = generation, .changed = 0);
+        stopped = stopped || EMBED_ATOMIC_LOAD(&s_stop) || (EMBED_ATOMIC_LOAD(&s_generation) != generation);
+    }
+    for (unsigned int mounted = 0u; !stopped && (mounted < walk->mounts); mounted += 1u)
+    {
+        CliMountWalk mount = {walk, root, walk->mount_name[mounted], generation, 0};
+        if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = walk->mount_path[mounted]))
         {
             char named[CLI_PATH_MAX_LEN];
             VerbaLinea line = {named, sizeof(named), 0ULL};
@@ -361,53 +447,132 @@ static void cli_tree_walk(void *context)
         }
         else
         {
-            EMBED_CALL(cli_files_root_each_context.walk, CliFilesRootEachContextCfg, .root = walk->mount_path[at],
+            EMBED_CALL(cli_files_root_each_context.walk, CliFilesRootEachContextCfg, .root = walk->mount_path[mounted],
                        .each = cli_mount_branch_walk, .context = &mount);
         }
-        stopped = mount.stopped || s_stop || (s_generation != generation);
+        stopped = mount.stopped || EMBED_ATOMIC_LOAD(&s_stop) || (EMBED_ATOMIC_LOAD(&s_generation) != generation);
     }
-    if (s_generation == generation)
-    {
-        // A walk stopped retains every branch it has walked, and those it had not come to
-        for (unsigned int at = 0u; !stopped && (at < g_cli_branch_count); at += 1u)
-        {
-            CliTreeBranch read;
-            EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &read);
-            const CliTreeBranch *const branch = &read;
-            if (branch->used && !branch->seen && (branch->parent == CLI_BRANCH_MOUNTED))
-            {
-                EMBED_CALL(cli_symbols_tree_file.branch_leave, CliSymbolsTreeFileCfg, .file = at);
-            }
-        }
-        g_cli_tree_walking = 0;
-        s_read = 1;
-    }
+    CliWalkEnd end = {generation, stopped};
+    cli_tree_run(cli_walk_ended_job, &end);
     EMBED_CALL(symbols_walk_released, SymbolsCtx, .walk = walk);
-    s_walk = NULL;
-    s_running = 0;
+    EMBED_ATOMIC_STORE(&s_running, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
-void cli_tree_forgotten(void)
+static void cli_tree_forgotten_run(void)
 {
-    s_generation += 1ULL;
+    (void)EMBED_ATOMIC_ADD_64(&s_generation, 1ULL);
     s_rooted = 0;
-    s_list_result = 0;
-    s_listing = 0ULL;
-    s_git = 0;
-    g_cli_tree_walking = 0;
-    s_read = 0;
-    s_walked_mounts = 0ULL;
-    s_stop = 0;
+    EMBED_ATOMIC_STORE(&s_list_result, 0u);
+    EMBED_ATOMIC_STORE(&s_listing, 0ULL);
+    EMBED_ATOMIC_STORE(&s_git, 0u);
+    EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
+    EMBED_ATOMIC_STORE(&s_read, 0u);
+    EMBED_ATOMIC_STORE(&s_walked_mounts, 0ULL);
+    EMBED_ATOMIC_STORE(&s_stop, 0u);
     cli_tree_clear();
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
-// whether the tree stored is the one at `root`. Called under the lock
+// One call of cli_tree_forgotten as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    int ran;
+} CliTreeJobTreeForgotten;
+
+// the job of cli_tree_forgotten, run by the thread that holds the claim of the tree
+static void cli_tree_forgotten_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobTreeForgotten *const call = (CliTreeJobTreeForgotten *)context;
+    call->ran = 1;
+    cli_tree_forgotten_run();
+}
+
+void cli_tree_forgotten(void)
+{
+    CliTreeJobTreeForgotten call = {0};
+    cli_tree_run(cli_tree_forgotten_job, &call);
+}
+
+// whether the tree stored is the tree at `root`. The caller runs in a job of the tree
 EMBED_INLINE int cli_tree_rooted_at(const SymbolsCtx *args)
 {
     return s_rooted &&
            (cellul.eq(&(CatenaFinitaCfg){.src = g_cli_tree_root, .other = args->root, .cap = CLI_POOL_BYTES}));
+}
+
+// The tree at `root` as one job reads it. That is whether the tree stored is the tree at `root`, and whether its
+// listing ended. Then whether git listed it, its generation, and the generation that a listing goes for
+typedef struct
+{
+    const char *root;
+    int rooted;
+    int listed;
+    int git;
+    unsigned long long generation;
+    unsigned long long listing;
+} CliTreeSeen;
+
+// the tree read into `context` as one job of the tree
+static void cli_tree_seen_job(void *context)
+{
+    // Explicit cast reads the context as what the job reads of the tree
+    CliTreeSeen *const seen = (CliTreeSeen *)context;
+    seen->rooted = EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = seen->root);
+    seen->listed = (int)EMBED_ATOMIC_LOAD(&s_list_result);
+    seen->git = (int)EMBED_ATOMIC_LOAD(&s_git);
+    seen->generation = EMBED_ATOMIC_LOAD(&s_generation);
+    seen->listing = EMBED_ATOMIC_LOAD(&s_listing);
+}
+
+// The tree at `context` taken as the one stored, as a job of the tree. Where it is another, the one before goes, with
+// each of its branches
+static void cli_tree_rooted_job(void *context)
+{
+    // Explicit cast reads the context as the top of the tree
+    const char *const root = (const char *)context;
+    if (EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = root))
+    {
+        return;
+    }
+    (void)EMBED_ATOMIC_ADD_64(&s_generation, 1ULL);
+    memor.cpy(&(MemoriaCfg){.dst = g_cli_tree_root,
+                            .src = root,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_POOL_BYTES}) + 1u});
+    s_rooted = 1;
+    EMBED_ATOMIC_STORE(&s_list_result, 0u);
+    EMBED_ATOMIC_STORE(&s_listing, 0ULL);
+    EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
+    EMBED_ATOMIC_STORE(&s_read, 0u);
+    EMBED_ATOMIC_STORE(&s_walked_mounts, 0ULL);
+    EMBED_ATOMIC_STORE(&s_stop, 0u);
+    cli_tree_clear();
+}
+
+// The end of a listing: the generation it listed, whether git listed it, and whether it read the tree whole
+typedef struct
+{
+    unsigned long long generation;
+    int git;
+    int whole;
+    CliTreeChange emit;
+    void *context;
+} CliTreeListed;
+
+// The end of a listing, run as a job of the tree. Where the tree is still the one it listed, the listing ended, git's
+// part and the time go in, and no listing goes
+static void cli_tree_listed_job(void *context)
+{
+    // Explicit cast reads the context as the end of the listing
+    const CliTreeListed *const listed = (const CliTreeListed *)context;
+    if (EMBED_ATOMIC_LOAD(&s_generation) == listed->generation)
+    {
+        EMBED_ATOMIC_STORE(&s_list_result, 1u);
+        EMBED_ATOMIC_STORE(&s_git, (embed_u32)listed->git);
+        EMBED_ATOMIC_STORE(&s_listing_at, cli_clock_milliseconds());
+        EMBED_ATOMIC_STORE(&s_listing, 0ULL);
+    }
 }
 
 // A listing going: which opening of the tree it is for, and who is told of each path it joins
@@ -418,12 +583,13 @@ typedef struct
     void *context;
 } CliTreeListing;
 
-// one path listed: seen where its branch is, joined and told where none does
-static void cli_tree_path_list(const CliEachPathLengthCfg *args)
+// one path listed. The call marks its branch seen where it is there, and else joins the branch and tells of it. The
+// call runs as a job of the tree
+static void cli_tree_path_list_run(const CliEachPathLengthCfg *args)
 {
     const char *path = args->path;
     const CliTreeListing *const listing = (const CliTreeListing *)args->context;
-    if (s_generation == listing->generation)
+    if (EMBED_ATOMIC_LOAD(&s_generation) == listing->generation)
     {
         unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = path);
         if (file == CLI_BRANCHES_MAX)
@@ -445,78 +611,105 @@ static void cli_tree_path_list(const CliEachPathLengthCfg *args)
     }
 }
 
+// One call of cli_tree_path_list as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliEachPathLengthCfg *args;
+} CliTreeJobTreePathList;
+
+// the job of cli_tree_path_list, run by the thread that holds the claim of the tree
+static void cli_tree_path_list_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobTreePathList *const call = (CliTreeJobTreePathList *)context;
+    cli_tree_path_list_run(call->args);
+}
+
+static void cli_tree_path_list(const CliEachPathLengthCfg *args)
+{
+    CliTreeJobTreePathList call = {args};
+    cli_tree_run(cli_tree_path_list_job, &call);
+}
+
 void cli_tree_list(const CliSymbolsContextCfg *args)
 {
+    unsigned long long generation = 0ULL;
     for (;;)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-        if (!EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = args->root))
+        // Explicit cast carries the top of the tree as the context of the job, which reads it and writes nothing to it
+        cli_tree_run(cli_tree_rooted_job, (void *)(embed_word)args->root);
+        const unsigned long long now = EMBED_ATOMIC_LOAD(&s_generation);
+        unsigned long long listing = EMBED_ATOMIC_LOAD(&s_listing);
+        if (listing != now)
         {
-            s_generation += 1ULL;
-            memor.cpy(
-                &(MemoriaCfg){.dst = g_cli_tree_root,
-                              .src = args->root,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES}) + 1u});
-            s_rooted = 1;
-            s_list_result = 0;
-            s_listing = 0ULL;
-            g_cli_tree_walking = 0;
-            s_read = 0;
-            s_walked_mounts = 0ULL;
-            s_stop = 0;
-            cli_tree_clear();
-        }
-        if (s_listing != s_generation)
-        {
-            break;
+            if (EMBED_ATOMIC_LOAD(&s_list_result))
+            {
+                return;
+            }
+            // one compare-and-swap makes the caller the one that lists this generation
+            if (EMBED_ATOMIC_CAS_64(&s_listing, &listing, now))
+            {
+                generation = now;
+                break;
+            }
+            continue;
         }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
     }
-    if (s_list_result)
-    {
-        return;
-    }
-    const unsigned long long generation = s_generation;
-    s_listing = generation;
     CliTreeListing listing = {generation, NULL, NULL};
     int git = 0;
     (void)EMBED_CALL(cli_files_root_each_context.list, CliFilesRootEachContextCfg, .root = args->root,
                      .each = cli_tree_path_list, .context = &listing, .git_pointer = &git);
-    if (s_generation == generation)
-    {
-        s_list_result = 1;
-        s_git = git;
-        s_listing_at = cli_clock_milliseconds();
-        s_listing = 0ULL;
-    }
+    CliTreeListed listed = {generation, git, 1, NULL, NULL};
+    cli_tree_run(cli_tree_listed_job, &listed);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
 int cli_tree_is_list(const CliSymbolsRootCfg *args)
 {
-    const int list_entries = EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = args->root) && s_list_result;
-    return list_entries;
+    CliTreeSeen seen = {.root = args->root};
+    cli_tree_run(cli_tree_seen_job, &seen);
+    return seen.rooted && seen.listed;
 }
 
 int cli_tree_git(void)
 {
-    const int git = s_git;
-    return git;
+    return (int)EMBED_ATOMIC_LOAD(&s_git);
 }
 
 unsigned long long cli_tree_listing_at(void)
 {
-    const unsigned long long at = s_listing_at;
-    return at;
+    return EMBED_ATOMIC_LOAD(&s_listing_at);
 }
 
-void cli_tree_files_count(const CliSymbolsCountCfg *args)
+static void cli_tree_files_count_run(const CliSymbolsCountCfg *args)
 {
     EMBED_CALL(cli_symbols_tree_count.branch_files_count, CliSymbolsTreeCountCfg, .count = args->count_pointer,
                .bytes_u64s = args->bytes);
 }
 
-int cli_tree_next_file(const CliSymbolsAtCfg *args)
+// One call of cli_tree_files_count as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsCountCfg *args;
+} CliTreeJobTreeFilesCount;
+
+// the job of cli_tree_files_count, run by the thread that holds the claim of the tree
+static void cli_tree_files_count_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobTreeFilesCount *const call = (CliTreeJobTreeFilesCount *)context;
+    cli_tree_files_count_run(call->args);
+}
+
+void cli_tree_files_count(const CliSymbolsCountCfg *args)
+{
+    CliTreeJobTreeFilesCount call = {args};
+    cli_tree_run(cli_tree_files_count_job, &call);
+}
+
+static int cli_tree_next_file_run(const CliSymbolsAtCfg *args)
 {
     unsigned int *at = args->at;
     for (unsigned int place = *at; place < g_cli_branch_count; place += 1u)
@@ -535,7 +728,29 @@ int cli_tree_next_file(const CliSymbolsAtCfg *args)
     return 0;
 }
 
-int cli_tree_has_file(const CliSymbolsPathNameCfg *args)
+// One call of cli_tree_next_file as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsAtCfg *args;
+    int result;
+} CliTreeJobTreeNextFile;
+
+// the job of cli_tree_next_file, run by the thread that holds the claim of the tree
+static void cli_tree_next_file_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobTreeNextFile *const call = (CliTreeJobTreeNextFile *)context;
+    call->result = cli_tree_next_file_run(call->args);
+}
+
+int cli_tree_next_file(const CliSymbolsAtCfg *args)
+{
+    CliTreeJobTreeNextFile call = {args, 0};
+    cli_tree_run(cli_tree_next_file_job, &call);
+    return call.result;
+}
+
+static int cli_tree_has_file_run(const CliSymbolsPathNameCfg *args)
 {
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
     CliTreeBranch branch = {0};
@@ -547,7 +762,29 @@ int cli_tree_has_file(const CliSymbolsPathNameCfg *args)
     return has;
 }
 
-int cli_tree_has_folder(const CliSymbolsPathNameCfg *args)
+// One call of cli_tree_has_file as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathNameCfg *args;
+    int result;
+} CliTreeJobTreeHasFile;
+
+// the job of cli_tree_has_file, run by the thread that holds the claim of the tree
+static void cli_tree_has_file_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobTreeHasFile *const call = (CliTreeJobTreeHasFile *)context;
+    call->result = cli_tree_has_file_run(call->args);
+}
+
+int cli_tree_has_file(const CliSymbolsPathNameCfg *args)
+{
+    CliTreeJobTreeHasFile call = {args, 0};
+    cli_tree_run(cli_tree_has_file_job, &call);
+    return call.result;
+}
+
+static int cli_tree_has_folder_run(const CliSymbolsPathNameCfg *args)
 {
     const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
     CliTreeBranch branch = {0};
@@ -559,7 +796,29 @@ int cli_tree_has_folder(const CliSymbolsPathNameCfg *args)
     return has;
 }
 
-// a branch gone from the trunk let go, a folder with every branch under it. Called under the lock
+// One call of cli_tree_has_folder as a job of the tree: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliSymbolsPathNameCfg *args;
+    int result;
+} CliTreeJobTreeHasFolder;
+
+// the job of cli_tree_has_folder, run by the thread that holds the claim of the tree
+static void cli_tree_has_folder_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTreeJobTreeHasFolder *const call = (CliTreeJobTreeHasFolder *)context;
+    call->result = cli_tree_has_folder_run(call->args);
+}
+
+int cli_tree_has_folder(const CliSymbolsPathNameCfg *args)
+{
+    CliTreeJobTreeHasFolder call = {args, 0};
+    cli_tree_run(cli_tree_has_folder_job, &call);
+    return call.result;
+}
+
+// a branch gone from the trunk let go, a folder with every branch under it. The caller runs in a job of the tree
 static void cli_branch_remove(const SymbolsCtx *args)
 {
     unsigned int file = args->file;
@@ -583,11 +842,65 @@ static void cli_branch_remove(const SymbolsCtx *args)
     }
 }
 
+// One path of a mirror: the path, whether a file is there, and the generation the mirror is for. Then whether the tree
+// holds no branch of a file that is there
+typedef struct
+{
+    const char *path;
+    int there;
+    unsigned long long generation;
+    int joined;
+} CliMirrorPath;
+
+// One path of a mirror, run as a job of the tree. The call finds or joins its branch while the tree is the tree it
+// mirrors. The branch goes where no file is there
+static void cli_mirror_path_job(void *context)
+{
+    // Explicit cast reads the context as the path of the mirror
+    CliMirrorPath *const one = (CliMirrorPath *)context;
+    const unsigned int file =
+        (EMBED_ATOMIC_LOAD(&s_generation) == one->generation)
+            ? EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = one->path)
+            : CLI_BRANCHES_MAX;
+    if (!one->there && (file != CLI_BRANCHES_MAX))
+    {
+        EMBED_CALL(cli_branch_remove, SymbolsCtx, .file = file);
+    }
+    one->joined = one->there && (file == CLI_BRANCHES_MAX);
+}
+
+// The files of a mirror to join: their paths, which git ignores, how many, and the generation the mirror is for
+typedef struct
+{
+    const char *const *joining;
+    const unsigned char *ignored;
+    unsigned int joins;
+    unsigned long long generation;
+} CliMirrorJoins;
+
+// each file of a mirror that git does not ignore joined, run as a job of the tree. The job runs while the tree is the
+// tree it mirrors
+static void cli_mirror_joins_job(void *context)
+{
+    // Explicit cast reads the context as the files of the mirror to join
+    const CliMirrorJoins *const joins = (const CliMirrorJoins *)context;
+    for (unsigned int at = 0u; (EMBED_ATOMIC_LOAD(&s_generation) == joins->generation) && (at < joins->joins); at += 1u)
+    {
+        if (!joins->ignored[at])
+        {
+            (void)EMBED_CALL(cli_symbols_tree_path.branch_exists, CliSymbolsTreePathCfg, .path = joins->joining[at],
+                             .folder = 0);
+        }
+    }
+}
+
 void cli_tree_mirror(const CliSymbolsRootCfg *args)
 {
-    const int exists = EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = args->root) && s_list_result;
-    const int git = s_git;
-    const unsigned long long generation = s_generation;
+    CliTreeSeen seen = {.root = args->root};
+    cli_tree_run(cli_tree_seen_job, &seen);
+    const int exists = seen.rooted && seen.listed;
+    const int git = seen.git;
+    const unsigned long long generation = seen.generation;
     if (!exists || (args->count == 0u))
     {
         return;
@@ -618,15 +931,10 @@ void cli_tree_mirror(const CliSymbolsRootCfg *args)
                              .git = git, .each = cli_tree_path_list, .context = &listing);
             continue;
         }
-        const int there = EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = full);
-        const unsigned int file = (s_generation == generation) ? EMBED_CALL(cli_symbols_tree_path.branch_get,
-                                                                            CliSymbolsTreePathCfg, .path = path)
-                                                               : CLI_BRANCHES_MAX;
-        if (!there && (file != CLI_BRANCHES_MAX))
-        {
-            EMBED_CALL(cli_branch_remove, SymbolsCtx, .file = file);
-        }
-        if (there && (file == CLI_BRANCHES_MAX))
+        CliMirrorPath one = {path, EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = full),
+                             generation, 0};
+        cli_tree_run(cli_mirror_path_job, &one);
+        if (one.joined)
         {
             joining[joins] = path;
             joins += 1u;
@@ -638,33 +946,16 @@ void cli_tree_mirror(const CliSymbolsRootCfg *args)
         EMBED_CALL(cli_files_root_paths.ignored_read, CliFilesRootPathsCfg, .root = args->root, .paths = joining,
                    .count = joins, .ignored = ignored);
     }
-    for (unsigned int at = 0u; (s_generation == generation) && (at < joins); at += 1u)
-    {
-        if (!ignored[at])
-        {
-            (void)EMBED_CALL(cli_symbols_tree_path.branch_exists, CliSymbolsTreePathCfg, .path = joining[at],
-                             .folder = 0);
-        }
-    }
+    CliMirrorJoins joined = {joining, ignored, joins, generation};
+    cli_tree_run(cli_mirror_joins_job, &joined);
     g_platform_guard->persistent_buf_release((void *)joining, g_cli_code_owner);
     g_platform_guard->persistent_buf_release(ignored, g_cli_code_owner);
 }
 
-void cli_tree_relist(const CliSymbolsContextCfg *args)
+// each branch that no mount holds marked unseen, run as a job of the tree
+static void cli_tree_unseen_job(void *context)
 {
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    while (EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = args->root) && (s_listing == s_generation))
-    {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    }
-    if (!EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = args->root) || !s_list_result)
-    {
-        cli_symbols_context.tree_list(args);
-        return;
-    }
-    const unsigned long long generation = s_generation;
-    s_listing = generation;
+    (void)context;
     for (unsigned int at = 0u; at < g_cli_branch_count; at += 1u)
     {
         CliTreeBranch branch;
@@ -675,80 +966,156 @@ void cli_tree_relist(const CliSymbolsContextCfg *args)
             EMBED_CALL(cli_symbols_tree_at.branch_write, CliSymbolsTreeAtCfg, .file = at, .branch = &branch);
         }
     }
-    CliTreeListing listing = {generation, args->emit, args->context};
-    int git = 0;
-    const int whole = EMBED_CALL(cli_files_root_each_context.list, CliFilesRootEachContextCfg, .root = args->root,
-                                 .each = cli_tree_path_list, .context = &listing, .git_pointer = &git);
-    if (s_generation == generation)
-    {
-        for (unsigned int at = 0u; whole && (at < g_cli_branch_count); at += 1u)
-        {
-            CliTreeBranch read;
-            EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &read);
-            const CliTreeBranch *const branch = &read;
-            if (!branch->used || branch->folder || branch->seen || (branch->parent == CLI_BRANCH_MOUNTED))
-            {
-                continue;
-            }
-            if (args->emit != NULL)
-            {
-                char path[CLI_PATH_MAX_LEN];
-                EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
-                           .path_out = path);
-                EMBED_CALL(args->emit, CliEachPathTypeCfg, .context = args->context, .path = path,
-                           .type = CLI_CHANGE_REMOVED);
-            }
-            EMBED_CALL(cli_symbols_tree_file.branch_leave, CliSymbolsTreeFileCfg, .file = at);
-        }
-        s_git = git;
-        s_listing_at = cli_clock_milliseconds();
-        s_listing = 0ULL;
-    }
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
-void cli_tree_stamp(const CliSymbolsContextCfg *args)
+// The end of a listing again, run as a job of the tree. Where the tree is still the tree it listed and the listing
+// read it whole, each file branch that it did not see goes. Each goes to `emit` as taken out. Then the listing ends
+static void cli_tree_relisted_job(void *context)
 {
-    const unsigned long long generation = s_generation;
-    for (unsigned int at = 0u; EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = args->root) &&
-                               (s_generation == generation) && (at < g_cli_branch_count);
-         at += 1u)
+    // Explicit cast reads the context as the end of the listing
+    const CliTreeListed *const listed = (const CliTreeListed *)context;
+    if (EMBED_ATOMIC_LOAD(&s_generation) != listed->generation)
+    {
+        return;
+    }
+    for (unsigned int at = 0u; listed->whole && (at < g_cli_branch_count); at += 1u)
     {
         CliTreeBranch read;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &read);
         const CliTreeBranch *const branch = &read;
-        if (!branch->used || branch->folder || (branch->parent == CLI_BRANCH_MOUNTED))
+        if (!branch->used || branch->folder || branch->seen || (branch->parent == CLI_BRANCH_MOUNTED))
         {
             continue;
         }
-        char path[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
-                   .path_out = path);
+        if (listed->emit != NULL)
+        {
+            char path[CLI_PATH_MAX_LEN];
+            EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
+                       .path_out = path);
+            EMBED_CALL(listed->emit, CliEachPathTypeCfg, .context = listed->context, .path = path,
+                       .type = CLI_CHANGE_REMOVED);
+        }
+        EMBED_CALL(cli_symbols_tree_file.branch_leave, CliSymbolsTreeFileCfg, .file = at);
+    }
+    EMBED_ATOMIC_STORE(&s_git, (embed_u32)listed->git);
+    EMBED_ATOMIC_STORE(&s_listing_at, cli_clock_milliseconds());
+    EMBED_ATOMIC_STORE(&s_listing, 0ULL);
+}
+
+void cli_tree_relist(const CliSymbolsContextCfg *args)
+{
+    CliTreeSeen seen = {.root = args->root};
+    unsigned long long generation = 0ULL;
+    for (;;)
+    {
+        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        cli_tree_run(cli_tree_seen_job, &seen);
+        if (!seen.rooted || !seen.listed)
+        {
+            cli_symbols_context.tree_list(args);
+            return;
+        }
+        unsigned long long listing = seen.listing;
+        // one compare-and-swap makes the caller the one that lists this generation again
+        if ((listing != seen.generation) && EMBED_ATOMIC_CAS_64(&s_listing, &listing, seen.generation))
+        {
+            generation = seen.generation;
+            break;
+        }
+        if (EMBED_ATOMIC_LOAD(&s_listing) == EMBED_ATOMIC_LOAD(&s_generation))
+        {
+            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
+        }
+    }
+    cli_tree_run(cli_tree_unseen_job, NULL);
+    CliTreeListing listing = {generation, args->emit, args->context};
+    int git = 0;
+    const int whole = EMBED_CALL(cli_files_root_each_context.list, CliFilesRootEachContextCfg, .root = args->root,
+                                 .each = cli_tree_path_list, .context = &listing, .git_pointer = &git);
+    CliTreeListed listed = {generation, git, whole, args->emit, args->context};
+    cli_tree_run(cli_tree_relisted_job, &listed);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+}
+
+// The next file of a stamp: the tree, the generation, the place to look from and the file's path found there. Then
+// whether there is one, and its place
+typedef struct
+{
+    const char *root;
+    unsigned long long generation;
+    unsigned int at;
+    char path[CLI_PATH_MAX_LEN];
+    int found;
+    unsigned int place;
+} CliStampNext;
+
+// The next file branch at or past `at` that no mount holds, run as a job of the tree. It counts only while the tree is
+// the tree at `root` at the generation of the stamp
+static void cli_stamp_next_job(void *context)
+{
+    // Explicit cast reads the context as the next file of the stamp
+    CliStampNext *const next = (CliStampNext *)context;
+    next->found = EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = next->root) &&
+                  (EMBED_ATOMIC_LOAD(&s_generation) == next->generation) &&
+                  EMBED_CALL(cli_tree_next_file, CliSymbolsAtCfg, .at = &next->at, .path_out = next->path);
+    next->place = next->at - 1u;
+}
+
+// One stamp of a branch: its place, whether the file is there, the generation, the stamp, and whether it moved
+typedef struct
+{
+    unsigned int place;
+    int there;
+    unsigned long long generation;
+    unsigned long long stamp;
+    int moved;
+} CliStampOne;
+
+// The branch at `place` read again after the stamp, and its stamp put in, run as a job of the tree
+static void cli_stamp_one_job(void *context)
+{
+    // Explicit cast reads the context as the stamp of the branch
+    CliStampOne *const one = (CliStampOne *)context;
+    CliTreeBranch now;
+    EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = one->place, .branch_out = &now);
+    one->moved = 0;
+    if (one->there && (EMBED_ATOMIC_LOAD(&s_generation) == one->generation) && now.used)
+    {
+        one->moved = (now.written != 0ULL) && (now.written != one->stamp);
+        now.written = one->stamp;
+        EMBED_CALL(cli_symbols_tree_at.branch_write, CliSymbolsTreeAtCfg, .file = one->place, .branch = &now);
+    }
+}
+
+void cli_tree_stamp(const CliSymbolsContextCfg *args)
+{
+    CliStampNext next = {.root = args->root, .generation = EMBED_ATOMIC_LOAD(&s_generation), .at = 0u};
+    for (;;)
+    {
+        cli_tree_run(cli_stamp_next_job, &next);
+        if (!next.found)
+        {
+            return;
+        }
         char full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = path, .joined = full);
+        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = next.path, .joined = full);
         unsigned long long size = 0ULL;
         unsigned long long written = 0ULL;
-        const int there = EMBED_CALL(cli_path_size_internal.file_stamp, CliPathSizeCtx, .path = full,
-                                     .size_pointer = &size, .changed = &written);
-        // the branch read again after the stamp, which the lock was given up for
-        CliTreeBranch now;
-        EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &now);
-        if (there && (s_generation == generation) && now.used)
+        CliStampOne one = {next.place,
+                           EMBED_CALL(cli_path_size_internal.file_stamp, CliPathSizeCtx, .path = full,
+                                      .size_pointer = &size, .changed = &written),
+                           next.generation, 0ULL, 0};
+        one.stamp = EMBED_CALL(cli_branch_stamp, SymbolsCtx, .size = size, .written = written);
+        cli_tree_run(cli_stamp_one_job, &one);
+        if (one.moved && (args->emit != NULL))
         {
-            const unsigned long long stamp = EMBED_CALL(cli_branch_stamp, SymbolsCtx, .size = size, .written = written);
-            const int moved = (now.written != 0ULL) && (now.written != stamp);
-            now.written = stamp;
-            EMBED_CALL(cli_symbols_tree_at.branch_write, CliSymbolsTreeAtCfg, .file = at, .branch = &now);
-            if (moved && (args->emit != NULL))
-            {
-                EMBED_CALL(args->emit, CliEachPathTypeCfg, .context = args->context, .path = path,
-                           .type = CLI_CHANGE_MODIFIED);
-            }
+            EMBED_CALL(args->emit, CliEachPathTypeCfg, .context = args->context, .path = next.path,
+                       .type = CLI_CHANGE_MODIFIED);
         }
     }
 }
 
-// the mounts' paths folded into one word, which any mount taken or added changes. Called under the lock
+// the mounts' paths folded into one word, which any mount taken or added changes
 static unsigned long long cli_tree_mounts_word(void)
 {
     const CliMounts mounts = cli_capacity_names_internal.mounts();
@@ -771,31 +1138,33 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
 {
     const char *root = args->root;
     EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = root);
-    if (g_cli_tree_walking || (s_read && (s_walked_mounts == cli_tree_mounts_word())))
+    // one compare-and-swap from 0 makes the caller the one that starts the walk
+    embed_u32 idle = 0u;
+    if ((EMBED_ATOMIC_LOAD(&s_read) && (EMBED_ATOMIC_LOAD(&s_walked_mounts) == cli_tree_mounts_word())) ||
+        !EMBED_ATOMIC_CAS_32(&g_cli_tree_walking, &idle, 1u))
     {
         return;
     }
-    g_cli_tree_walking = 1;
-    s_stop = 0;
+    EMBED_ATOMIC_STORE(&s_stop, 0u);
     // the storage of the walk before is let go only once it has ended
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    while (s_running)
+    while (EMBED_ATOMIC_LOAD(&s_running))
     {
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
     }
     // the walk's own cells live for the one walk on its thread: takes of the temporary tier, given back as it ends
-    s_walk = g_platform_guard->temporary_buf_alloc(sizeof(*s_walk), g_cli_code_owner);
-    if (s_walk == NULL)
+    CliTreeWalk *const walk = g_platform_guard->temporary_buf_alloc(sizeof(*walk), g_cli_code_owner);
+    if (walk == NULL)
     {
-        g_cli_tree_walking = 0;
+        EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
         return;
     }
     const CliMounts mounts = cli_capacity_names_internal.mounts();
     // the mounts' names and paths in one cell sized to them, each mount read out of the process's cell twice: for
     // its size, then for its text
     CliMount mount;
-    unsigned long long mount_bytes = 2ULL * mounts.count * sizeof(*s_walk->mount_name);
+    unsigned long long mount_bytes = 2ULL * mounts.count * sizeof(*walk->mount_name);
     for (unsigned int at = 0u; at < mounts.count; at += 1u)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -803,55 +1172,57 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
         mount_bytes += cellul.len(&(CatenaFinitaCfg){.src = mount.name, .cap = CLI_NAME_MAX_LEN}) +
                        cellul.len(&(CatenaFinitaCfg){.src = mount.path, .cap = CLI_PATH_MAX_LEN}) + 2ULL;
     }
-    s_walk->mount_name =
+    walk->mount_name =
         (mounts.count != 0u) ? g_platform_guard->temporary_buf_alloc(mount_bytes, g_cli_code_owner) : NULL;
-    s_walk->mounts = (s_walk->mount_name != NULL) ? mounts.count : 0u;
-    s_walk->mount_path = (s_walk->mount_name != NULL) ? (s_walk->mount_name + mounts.count) : NULL;
-    char *mount_text = (s_walk->mount_name != NULL) ? (char *)(void *)(s_walk->mount_path + mounts.count) : NULL;
-    for (unsigned int at = 0u; at < s_walk->mounts; at += 1u)
+    walk->mounts = (walk->mount_name != NULL) ? mounts.count : 0u;
+    walk->mount_path = (walk->mount_name != NULL) ? (walk->mount_name + mounts.count) : NULL;
+    char *mount_text = (walk->mount_name != NULL) ? (char *)(void *)(walk->mount_path + mounts.count) : NULL;
+    for (unsigned int at = 0u; at < walk->mounts; at += 1u)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = mounts.cell, .offset = (embed_word)at * sizeof(CliMount), .dst = &mount, .bytes = sizeof(mount)});
         const unsigned long long name_size =
             cellul.len(&(CatenaFinitaCfg){.src = mount.name, .cap = CLI_NAME_MAX_LEN}) + 1ULL;
         memor.cpy(&(MemoriaCfg){.dst = mount_text, .src = mount.name, .bytes = name_size});
-        s_walk->mount_name[at] = mount_text;
+        walk->mount_name[at] = mount_text;
         mount_text += name_size;
         const unsigned long long path_size =
             cellul.len(&(CatenaFinitaCfg){.src = mount.path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
         memor.cpy(&(MemoriaCfg){.dst = mount_text, .src = mount.path, .bytes = path_size});
-        s_walk->mount_path[at] = mount_text;
+        walk->mount_path[at] = mount_text;
         mount_text += path_size;
     }
-    s_walked_mounts = cli_tree_mounts_word();
-    s_walk->read_text = NULL;
-    s_walk->text_capacity = 0u;
-    s_walk->read_symbols = NULL;
-    s_walk->symbol_capacity = 0u;
-    s_walk->read_count = 0u;
-    s_walk->read_used = 0u;
-    s_walk->types = 0u;
-    s_walk->file_bytes = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST + CLI_FILE_SLACK, g_cli_code_owner);
+    EMBED_ATOMIC_STORE(&s_walked_mounts, cli_tree_mounts_word());
+    walk->read_text = NULL;
+    walk->text_capacity = 0u;
+    walk->read_symbols = NULL;
+    walk->symbol_capacity = 0u;
+    walk->read_count = 0u;
+    walk->read_used = 0u;
+    walk->types = 0u;
+    walk->file_bytes = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST + CLI_FILE_SLACK, g_cli_code_owner);
     s_thread.run = cli_tree_walk;
-    s_thread.context = s_walk;
-    s_running = EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread);
-    if (!s_running)
+    s_thread.context = walk;
+    // the thread runs from before its start, so that its end, which stores 0, comes after this store
+    EMBED_ATOMIC_STORE(&s_running, 1u);
+    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread))
     {
-        g_platform_guard->persistent_buf_release(s_walk->read_text, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(s_walk->read_symbols, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(s_walk->file_bytes, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(s_walk->mount_name, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(s_walk, g_cli_code_owner);
-        s_walk = NULL;
+        EMBED_ATOMIC_STORE(&s_running, 0u);
+        EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
+        g_platform_guard->persistent_buf_release(walk->read_text, g_cli_code_owner);
+        g_platform_guard->persistent_buf_release(walk->read_symbols, g_cli_code_owner);
+        g_platform_guard->persistent_buf_release(walk->file_bytes, g_cli_code_owner);
+        g_platform_guard->persistent_buf_release(walk->mount_name, g_cli_code_owner);
+        g_platform_guard->persistent_buf_release(walk, g_cli_code_owner);
     }
-    g_cli_tree_walking = s_running;
 }
 
 void cli_tree_branches_walk(const CliSymbolsRootCfg *args)
 {
-    const int exists = EMBED_CALL(cli_tree_rooted_at, SymbolsCtx, .root = args->root);
-    const unsigned long long generation = s_generation;
-    const int walked = exists && (args->count != 0u);
+    CliTreeSeen seen = {.root = args->root};
+    cli_tree_run(cli_tree_seen_job, &seen);
+    const unsigned long long generation = seen.generation;
+    const int walked = seen.rooted && (args->count != 0u);
     CliTreeWalk *const walk = walked ? g_platform_guard->temporary_buf_alloc(sizeof(*walk), g_cli_code_owner) : NULL;
     if (walk == NULL)
     {
@@ -861,7 +1232,7 @@ void cli_tree_branches_walk(const CliSymbolsRootCfg *args)
     // no mounts, and nothing of theirs for the walk's free to release
     *walk = (CliTreeWalk){0};
     walk->file_bytes = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST + CLI_FILE_SLACK, g_cli_code_owner);
-    for (unsigned int at = 0u; (s_generation == generation) && (at < args->count); at += 1u)
+    for (unsigned int at = 0u; (EMBED_ATOMIC_LOAD(&s_generation) == generation) && (at < args->count); at += 1u)
     {
         if (EMBED_CALL(cli_symbols_read_languages_internal.reads_in, CliSymbolsReadLanguagesCtx,
                        .path = args->paths[at]))
@@ -875,21 +1246,17 @@ void cli_tree_branches_walk(const CliSymbolsRootCfg *args)
 
 int cli_tree_walk_progress(const CliSymbolsDoneCfg *args)
 {
-    unsigned long long *done = args->done;
-    unsigned long long *total = args->total;
-    const int going = g_cli_tree_walking && !s_read;
-    *done = s_done;
-    *total = s_total;
-    return going;
+    *args->done = EMBED_ATOMIC_LOAD(&s_done);
+    *args->total = EMBED_ATOMIC_LOAD(&s_total);
+    return EMBED_ATOMIC_LOAD(&g_cli_tree_walking) && !EMBED_ATOMIC_LOAD(&s_read);
 }
 
 void cli_tree_walk_stop(void)
 {
-    s_stop = 1;
+    EMBED_ATOMIC_STORE(&s_stop, 1u);
 }
 
 int cli_tree_unwalked(void)
 {
-    const int unread = g_cli_tree_walking && !s_read;
-    return unread;
+    return EMBED_ATOMIC_LOAD(&g_cli_tree_walking) && !EMBED_ATOMIC_LOAD(&s_read);
 }

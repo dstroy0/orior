@@ -128,7 +128,7 @@ typedef struct
 } CliServersReadState;
 
 // the tree of a reading made empty, with no nodes and no text, before the read starts (servers_shapes.c)
-void cli_servers_read_state_lock(const CliServersReadStateAnswerCtx *args);
+void cli_servers_read_state_begin(const CliServersReadStateAnswerCtx *args);
 
 // The server of a toolchain:
 //
@@ -186,6 +186,7 @@ typedef struct
 // A server that runs:
 //
 // - `used`: whether its place is in use
+// - `starting`: whether a launch holds the place, with no server in it yet
 // - `lsp` and `spec`: the server, and its spec
 //
 // For a server that gets the slices of the tree:
@@ -196,6 +197,7 @@ typedef struct
 typedef struct
 {
     int used;
+    int starting;
     CliLsp *lsp;
     CliServerSpec spec;
     unsigned int waits;
@@ -231,6 +233,38 @@ typedef struct
 } CliServersState;
 
 extern CliServersState g_cli_servers;
+// `run` with `context` run as one job of the servers' table. Every read and write of `running`, `failed`,
+// `restarted`, `restarts` and `root` of g_cli_servers runs in such a job, and no job of it waits on a launch
+// (servers_start.c)
+void cli_servers_table_run(void (*run)(void *context), void *context);
+// every running server taken out of its place into `taken`, sized for CLI_SERVERS_MAX, with the failures and the
+// restarts forgotten: their count. The call runs in a job of the servers' table (servers_running.c)
+unsigned int cli_servers_running_taken(CliLsp **taken);
+
+// The tree that the servers serve, the tree that they check, and where their reports go, as a call copies them
+typedef struct
+{
+    char root[CLI_PATH_MAX_LEN];
+    char checked_root[CLI_PATH_MAX_LEN];
+    CliServersSink sink;
+    int has_sink;
+} CliServersTree;
+
+// the tree that the servers serve and check, and where their reports go, copied into `tree` in a job of the
+// servers' table. Then the tree checked and the sink written in such a job, as a file opens (servers_start.c)
+void cli_servers_tree_read(CliServersTree *tree);
+void cli_servers_tree_checked(const char *checked_root, const CliServersSink *sink);
+// the checkers that the reader's setting `checkers` names read into the servers' table, each by its toolchain's id
+// (servers_checkers.c)
+void cli_servers_checkers_named(void);
+// `run` with `context` run as one job of the stores ring, which every read and write of the servers' shared stores
+// runs in. The stores are the diagnostics published, the checkers' findings and the names that builds give. Also the
+// names supplied, the editor's texts and the parses. No sink call and no send runs in one. Then a put, a remove and a clear of one of
+// them, each one job (servers_emit.c)
+void cli_servers_stores_run(void (*run)(void *context), void *context);
+int cli_servers_store_put(const CliKeyedKeyAdjacentCfg *args);
+void cli_servers_store_removed(const CliKeyedKeyAdjacentCfg *args);
+void cli_servers_store_cleared(const CliKeyedNameCfg *args);
 
 // One file that waits for the check of the tree, apart from its path. `server` is the server that it goes to,
 // referenced for it. `id` is the name of its language in the protocol
@@ -1130,12 +1164,12 @@ struct CliServersRootTypeCtx
 
 typedef struct
 {
-    void (*read_state_lock)(const CliServersReadStateAnswerCtx *args);
+    void (*read_state_begin)(const CliServersReadStateAnswerCtx *args);
     unsigned int (*answer_read)(const CliServersReadStateAnswerCtx *args);
 } CliServersReadStateAnswerNs;
-EMBED_TABLE_LAYOUT(CliServersReadStateAnswerNs, read_state_lock, answer_read);
+EMBED_TABLE_LAYOUT(CliServersReadStateAnswerNs, read_state_begin, answer_read);
 EMBED_TABLE_STORAGE CliServersReadStateAnswerNs cli_servers_read_state_answer_internal EMBED_UNUSED = {
-    .read_state_lock = cli_servers_read_state_lock,
+    .read_state_begin = cli_servers_read_state_begin,
     .answer_read = cli_servers_answer_read,
 };
 

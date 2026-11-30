@@ -79,31 +79,51 @@ EMBED_INLINE void cli_arg_each(const RunnerCommandCtx *args)
     }
 }
 
-// the first given value of `key`, split into words as a shell splits them, each put into `words`. Where `separated`, a
-// `--` goes before them. 1, or 0 with why given where the value does not split
-EMBED_INLINE int cli_arg_words(const RunnerCommandCtx *args)
+// What one call of cli_arg_words works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static CliWords s_split;
-    s_split.count = 0u;
-    s_split.used = 0u;
-    s_split.full = 0;
+    CliWords split;
+} CliArgWordsCell;
+
+// cli_arg_words, working in `cell`
+EMBED_INLINE int cli_arg_words_with(const RunnerCommandCtx *args, CliArgWordsCell *cell)
+{
+    cell->split.count = 0u;
+    cell->split.used = 0u;
+    cell->split.full = 0;
     const char *const text = EMBED_CALL(cli_first, RunnerCommandCtx, .values = args->values, .key = args->key);
     if (!EMBED_CALL(cli_runner_text.shell_words, CliRunnerTextCfg, .text = (text != NULL) ? text : "",
-                    .words = &s_split, .err_msg = args->err_msg))
+                    .words = &cell->split, .err_msg = args->err_msg))
     {
         return 0;
     }
-    if (args->separated && (s_split.count != 0u))
+    if (args->separated && (cell->split.count != 0u))
     {
         EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = "--");
     }
-    for (unsigned int each = 0u; each < s_split.count; each += 1u)
+    for (unsigned int each = 0u; each < cell->split.count; each += 1u)
     {
         EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = s_split.word_text[each]);
+                   .word_text = cell->split.word_text[each]);
     }
     return 1;
+}
+
+// the first given value of `key`, split into words as a shell splits them, each put into `words`. Where `separated`, a
+// `--` goes before them. 1, or 0 with why given where the value does not split
+EMBED_INLINE int cli_arg_words(const RunnerCommandCtx *args)
+{
+    CliArgWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_arg_words_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    return done;
 }
 
 // the words `arg` lists put into `words` where the first value given of `key` is `value`
@@ -122,14 +142,18 @@ EMBED_INLINE void cli_arg_when(const RunnerCommandCtx *args)
     }
 }
 
-// the word `value` put into `words`, each {key} in it filled with the first value given of that key, the keys taken
-// in turn
-EMBED_INLINE void cli_arg_format(const RunnerCommandCtx *args)
+// What one call of cli_arg_format works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
+{
+    char filled[2][CLI_PATH_MAX_LEN * 4u];
+} CliArgFormatCell;
+
+// cli_arg_format, working in `cell`
+EMBED_INLINE void cli_arg_format_with(const RunnerCommandCtx *args, CliArgFormatCell *cell)
 {
     const CliValues *const values = args->values;
-    static char s_filled[2][CLI_PATH_MAX_LEN * 4u];
     unsigned int now = 0u;
-    memor.cpy(&(MemoriaCfg){.dst = s_filled[now],
+    memor.cpy(&(MemoriaCfg){.dst = cell->filled[now],
                             .src = args->value,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_POOL_BYTES}) + 1u});
     for (unsigned int key = 0u; key < values->keys; key += 1u)
@@ -144,8 +168,8 @@ EMBED_INLINE void cli_arg_format(const RunnerCommandCtx *args)
                                          ? EMBED_CALL(cli_catalog_text_values.values_at, CliCatalogTextValuesCfg,
                                                       .values = values, .text_u32 = values->item[values->first[key]])
                                          : "";
-        VerbaLinea next = {s_filled[1u - now], CLI_PATH_MAX_LEN * 4u, 0ULL};
-        const char *rest = s_filled[now];
+        VerbaLinea next = {cell->filled[1u - now], CLI_PATH_MAX_LEN * 4u, 0ULL};
+        const char *rest = cell->filled[now];
         for (const char *found = cellul.find(
                  &(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .other = marker, .other_cap = CLI_POOL_BYTES});
              found != NULL; found = cellul.find(&(CatenaFinitaCfg){
@@ -160,7 +184,22 @@ EMBED_INLINE void cli_arg_format(const RunnerCommandCtx *args)
         now = 1u - now;
     }
     EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
-               .word_text = s_filled[now]);
+               .word_text = cell->filled[now]);
+}
+
+// the word `value` put into `words`, each {key} in it filled with the first value given of that key, the keys taken
+// in turn
+EMBED_INLINE void cli_arg_format(const RunnerCommandCtx *args)
+{
+    CliArgFormatCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_arg_format_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
 }
 
 // The words of a step's arguments put into `words`: 1, or 0 with why given
@@ -517,12 +556,17 @@ EMBED_INLINE int cli_path_given(const RunnerCommandCtx *args)
     return 0;
 }
 
-// the tree's own tools, which come first on the PATH every step runs with, displayed leading the line where it has any
-EMBED_INLINE void cli_tools_displayed(const RunnerCommandCtx *args)
+// What one call of cli_tools_displayed works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static char s_tools[16][CLI_PATH_MAX_LEN];
+    char tools[16][CLI_PATH_MAX_LEN];
+} CliToolsDisplayedCell;
+
+// cli_tools_displayed, working in `cell`
+EMBED_INLINE void cli_tools_displayed_with(const RunnerCommandCtx *args, CliToolsDisplayedCell *cell)
+{
     const unsigned int tools =
-        EMBED_CALL(cli_toolchains_count.tree_tools, CliToolchainsCountCfg, .folders = s_tools, .capacity = 16u);
+        EMBED_CALL(cli_toolchains_count.tree_tools, CliToolchainsCountCfg, .folders = cell->tools, .capacity = 16u);
     if (tools == 0u)
     {
         return;
@@ -533,7 +577,7 @@ EMBED_INLINE void cli_tools_displayed(const RunnerCommandCtx *args)
     for (unsigned int at = 0u; at < tools; at += 1u)
     {
         char relative[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = s_tools[at],
+        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = cell->tools[at],
                    .relative_out = relative);
         mmgr_line_put(&tools_line, (at != 0u) ? ":" : "");
         mmgr_line_put(&tools_line, relative);
@@ -542,6 +586,20 @@ EMBED_INLINE void cli_tools_displayed(const RunnerCommandCtx *args)
     const unsigned long long length = mmgr_line_ok(&tools_line) ? tools_line.at : 0ULL;
     EMBED_CALL(cli_displayed_word, RunnerCommandCtx, .displayed = args->displayed, .word_text = line, .length = length,
                .first = args->first);
+}
+
+// the tree's own tools, which come first on the PATH every step runs with, displayed leading the line where it has any
+EMBED_INLINE void cli_tools_displayed(const RunnerCommandCtx *args)
+{
+    CliToolsDisplayedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    cli_tools_displayed_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
 }
 
 // each setting of the set `word_text`, `length` bytes, one to a line, displayed as a word of the line
@@ -561,15 +619,21 @@ EMBED_INLINE void cli_set_displayed(const RunnerCommandCtx *args)
     }
 }
 
-int cli_runner_command(const CliRunnerCommandCfg *args)
+// What one call of cli_runner_command works in, a cell of the temporary tier that the call takes and gives back
+typedef struct
 {
-    static CliWords s_args;
-    s_args.count = 0u;
-    s_args.used = 0u;
-    s_args.full = 0;
-    s_args.word_text[0] = NULL;
+    CliWords args;
+} CliRunnerCommandCell;
+
+// cli_runner_command, working in `cell`
+static int cli_runner_command_with(const CliRunnerCommandCfg *args, CliRunnerCommandCell *cell)
+{
+    cell->args.count = 0u;
+    cell->args.used = 0u;
+    cell->args.full = 0;
+    cell->args.word_text[0] = NULL;
     if (!EMBED_CALL(cli_step_arguments, RunnerCommandCtx, .catalog = args->catalog, .step = args->step,
-                    .values = args->values, .words = &s_args, .err_msg = args->err_msg))
+                    .values = args->values, .words = &cell->args, .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -595,13 +659,13 @@ int cli_runner_command(const CliRunnerCommandCfg *args)
         EMBED_CALL(cli_runner_command_word.command_word, CliRunnerCommandWordCfg, .command = args->command,
                    .word_text = text);
     }
-    for (unsigned int at = 0u; at < s_args.count; at += 1u)
+    for (unsigned int at = 0u; at < cell->args.count; at += 1u)
     {
         EMBED_CALL(cli_runner_command_word.command_word, CliRunnerCommandWordCfg, .command = args->command,
-                   .word_text =
-                       (args->step->program == CLI_PROGRAM_BASH)
-                           ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .value = s_args.word_text[at], .out = bashed)
-                           : s_args.word_text[at]);
+                   .word_text = (args->step->program == CLI_PROGRAM_BASH)
+                                    ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .value = cell->args.word_text[at],
+                                                 .out = bashed)
+                                    : cell->args.word_text[at]);
     }
     EMBED_CALL(cli_runner_command_folder.command_folder, CliRunnerCommandFolderCfg, .command = args->command,
                .folder = args->root);
@@ -635,21 +699,35 @@ int cli_runner_command(const CliRunnerCommandCfg *args)
         EMBED_CALL(cli_displayed_word, RunnerCommandCtx, .displayed = args->displayed, .word_text = text,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}), .first = &first);
     }
-    for (unsigned int at = 0u; at < s_args.count; at += 1u)
+    for (unsigned int at = 0u; at < cell->args.count; at += 1u)
     {
         const char *const word_text =
             (args->step->program == CLI_PROGRAM_BASH)
-                ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .value = s_args.word_text[at], .out = bashed)
-                : s_args.word_text[at];
+                ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .value = cell->args.word_text[at], .out = bashed)
+                : cell->args.word_text[at];
         EMBED_CALL(cli_displayed_word, RunnerCommandCtx, .displayed = args->displayed, .word_text = word_text,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = CLI_POOL_BYTES}), .first = &first);
     }
-    if (args->command->words.full || s_args.full)
+    if (args->command->words.full || cell->args.full)
     {
         mmgr_line_put(args->err_msg, "the step's command is longer than impero supports");
         return 0;
     }
     return 1;
+}
+
+int cli_runner_command(const CliRunnerCommandCfg *args)
+{
+    CliRunnerCommandCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    // the record starts zero, as the statics that it holds did
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    const int done = cli_runner_command_with(args, cell);
+    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    return done;
 }
 
 int cli_runner_show(const CliRunnerErrMsgRootCfg *args)

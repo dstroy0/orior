@@ -582,7 +582,7 @@ void cli_comms_pane_begin(const CliCommsPaneCfg *args)
     EMBED_CALL(cli_requests_pane.begin, CliRequestsPaneCfg, .woken = args->woken);
 }
 
-int cli_comms_pane_step(const CliCommsPaneCfg *args)
+static int cli_comms_pane_step_run(const CliCommsPaneCfg *args)
 {
     int listed = 0;
     if (args->displayed && (s_pane.view == CLI_COMMS_VIEW_CHANNELS))
@@ -599,6 +599,28 @@ int cli_comms_pane_step(const CliCommsPaneCfg *args)
         EMBED_CALL(cli_requests_pane.step, CliRequestsPaneCfg, .root = args->root, .now_ms = args->now_ms,
                    .displayed = args->displayed && (s_pane.view == CLI_COMMS_VIEW_REQUESTS));
     return listed || stepped;
+}
+
+// One call of cli_comms_pane_step as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+    int result;
+} CliCommsJobCommsPaneStep;
+
+// the job of cli_comms_pane_step, run by the thread that holds the claim of the comms
+static void cli_comms_pane_step_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsPaneStep *const call = (CliCommsJobCommsPaneStep *)context;
+    call->result = cli_comms_pane_step_run(call->args);
+}
+
+int cli_comms_pane_step(const CliCommsPaneCfg *args)
+{
+    CliCommsJobCommsPaneStep call = {args, 0};
+    cli_comms_run(cli_comms_pane_step_job, &call);
+    return call.result;
 }
 
 unsigned long long cli_comms_pane_deadline_ms(const CliCommsPaneCfg *args)
@@ -678,7 +700,7 @@ int cli_comms_pane_row(const CliCommsPaneCfg *args)
     return 1;
 }
 
-void cli_comms_pane_toggle(const CliCommsPaneCfg *args)
+static void cli_comms_pane_toggle_run(const CliCommsPaneCfg *args)
 {
     unsigned int first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -710,6 +732,26 @@ void cli_comms_pane_toggle(const CliCommsPaneCfg *args)
     s_pane.open[item.index] ^= 1u;
     s_pane.current = item.index;
     EMBED_CALL(comms_listed, CommsViewCtx, .at = 0u);
+}
+
+// One call of cli_comms_pane_toggle as a job of the comms: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+} CliCommsJobCommsPaneToggle;
+
+// the job of cli_comms_pane_toggle, run by the thread that holds the claim of the comms
+static void cli_comms_pane_toggle_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliCommsJobCommsPaneToggle *const call = (CliCommsJobCommsPaneToggle *)context;
+    cli_comms_pane_toggle_run(call->args);
+}
+
+void cli_comms_pane_toggle(const CliCommsPaneCfg *args)
+{
+    CliCommsJobCommsPaneToggle call = {args};
+    cli_comms_run(cli_comms_pane_toggle_job, &call);
 }
 
 int cli_comms_pane_current(const CliCommsPaneCfg *args)

@@ -18,6 +18,7 @@ typedef struct
     unsigned long long data_size;
     unsigned long long *size;
     VerbaLinea *err_msg;
+    CliLevels *levels;
 } ArchiveWriteCtx;
 
 // The bytes of an archive of `type` named `name`, at `depth` among those that the path runs through. The member that
@@ -34,7 +35,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
     unsigned long long data_size = args->data_size;
     unsigned long long *size = args->size;
     VerbaLinea *err_msg = args->err_msg;
-    CliLevels *const levels = g_cli_archive_levels;
+    CliLevels *const levels = args->levels;
     if (type == CLI_ARCHIVE_QRY)
     {
         mmgr_line_put(err_msg, name);
@@ -93,7 +94,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
                 !EMBED_CALL(cli_replace, ArchiveWriteCtx, .depth = args->depth + 1u,
                             .bytes = levels->inner[args->depth].bytes, .bytes_size = nested_size, .type = nested,
                             .name = path, .parts = parts, .from = cut, .data = data, .data_size = data_size,
-                            .size = &changed_size, .err_msg = err_msg))
+                            .size = &changed_size, .err_msg = err_msg, .levels = levels))
             {
                 return 0;
             }
@@ -162,24 +163,25 @@ static int cli_replace(const ArchiveWriteCtx *args)
 
 int cli_archive_write(const CliArchiveSizeDataCfg *args)
 {
-    static CliParts s_parts;
     CliDescent descent;
     char file[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_archive_err_msg_parts_internal.lock, CliArchiveErrMsgPartsCtx, .err_msg = args->err_msg))
+    CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
+    if (levels == NULL)
     {
         return 0;
     }
+    CliParts *const parts = &levels->parts;
     if (!EMBED_CALL(cli_archive_err_msg_internal.open, CliArchiveErrMsgCtx, .root = args->root, .path = args->path,
-                    .missing = " is in no archive", .descent = &descent, .parts = &s_parts, .file = file,
+                    .missing = " is in no archive", .descent = &descent, .parts = parts, .file = file,
                     .err_msg = args->err_msg))
     {
-        cli_archive_release();
+        cli_archive_release(levels);
         return 0;
     }
     unsigned long long written = 0ULL;
     int done = EMBED_CALL(cli_replace, ArchiveWriteCtx, .depth = 0u, .bytes = descent.bytes, .bytes_size = descent.size,
-                          .type = descent.type, .name = descent.name, .parts = &s_parts, .from = 0u, .data = args->data,
-                          .data_size = args->size, .size = &written, .err_msg = args->err_msg);
+                          .type = descent.type, .name = descent.name, .parts = parts, .from = 0u, .data = args->data,
+                          .data_size = args->size, .size = &written, .err_msg = args->err_msg, .levels = levels);
     g_platform_guard->persistent_buf_release((void *)(embed_word)descent.bytes, g_cli_editor_owner);
     // the archive written beside the old one as `.<name>.saving`, then put in its place
     char adjacent[CLI_PATH_MAX_LEN];
@@ -195,7 +197,7 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
     mmgr_line_put(&line, ".saving");
     if (done && ((mmgr_line_finish(&line) == 0ULL) ||
                  !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = adjacent,
-                             .bytes = g_cli_archive_levels->written[0].bytes, .size = written)))
+                             .bytes = levels->written[0].bytes, .size = written)))
     {
         mmgr_line_put(args->err_msg, adjacent);
         mmgr_line_put(args->err_msg, ": it could not be written");
@@ -208,6 +210,6 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
         mmgr_line_put(args->err_msg, ": it could not be replaced");
         done = 0;
     }
-    cli_archive_release();
+    cli_archive_release(levels);
     return done;
 }

@@ -16,16 +16,16 @@ typedef struct
 
 unsigned int cli_validate_mathematics(const CliValidateAnswersCtx *args)
 {
-    const CliProverMessages *const last = &g_cli_validate->last;
+    const CliProverMessages *const last = &args->work->last;
     unsigned int answers = 0u;
     for (unsigned int at = 0u; at < last->count; at += 1u)
     {
         const CliProverMessage *const message = &last->message[at];
-        if (message->line >= g_cli_validate->lines)
+        if (message->line >= args->work->lines)
         {
             // an answer a message: the caller's cell holds one for each message
             CliAxioms *const axioms = &args->axioms[answers];
-            if (EMBED_CALL(cli_validate_text_internal.axioms_get, CliValidateTextCtx,
+            if (EMBED_CALL(cli_validate_text_internal.axioms_get, CliValidateTextCtx, .work = args->work,
                            .text = last->text + message->text, .size = message->text_size, .name = &axioms->name,
                            .name_size = &axioms->name_size, .list = &axioms->list, .list_size = &axioms->list_size))
             {
@@ -35,16 +35,18 @@ unsigned int cli_validate_mathematics(const CliValidateAnswersCtx *args)
             }
             continue;
         }
-        if ((message->severity == 1u) && (EMBED_CALL(cli_validate_messages_internal.barrier_get, CliValidateMessagesCtx,
-                                                     .messages_read = last, .message = message) >= 0))
+        if ((message->severity == 1u) &&
+            (EMBED_CALL(cli_validate_messages_internal.barrier_get, CliValidateMessagesCtx, .work = args->work,
+                        .messages_read = last, .message = message) >= 0))
         {
             continue;
         }
         const CliFinding finding = {
             message->line, message->col, message->end_line, message->end_col, message->severity, "math", -1,
             0ULL,          0ULL};
-        EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .finding = &finding,
-                   .message_text = last->text + message->text, .length = message->text_size, .lifted = NULL);
+        EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .work = args->work,
+                   .finding = &finding, .message_text = last->text + message->text, .length = message->text_size,
+                   .lifted = NULL);
     }
     return answers;
 }
@@ -66,6 +68,7 @@ typedef struct
     unsigned int ends;
     const CliAxioms *axioms;
     CliDeclared *list;
+    CliValidateWorkState *work;
 } ValidateAxiomsCtx;
 // whether `size` bytes of `text` and `length` bytes of `other` are the same
 EMBED_INLINE int report_same(const ValidateAxiomsCtx *args)
@@ -88,26 +91,27 @@ EMBED_INLINE unsigned long long report_short(const ValidateAxiomsCtx *args)
 // to, up to the next theorem's. Their count, one at max for each of the `answers` in `axioms`
 EMBED_INLINE unsigned int report_declare(const ValidateAxiomsCtx *args)
 {
-    const CliJson *const json = &g_cli_validate->json;
-    const char *const text = g_cli_validate->last.text;
-    const char *const code = g_cli_validate->code;
+    const CliJson *const json = &args->work->json;
+    const char *const text = args->work->last.text;
+    const char *const code = args->work->code;
     unsigned int count = 0u;
     for (unsigned int answer = 0u; answer < args->answers; answer += 1u)
     {
         const char *const name = text + args->axioms[answer].name;
         const unsigned long long size = args->axioms[answer].name_size;
-        const unsigned long long cut = EMBED_CALL(report_short, ValidateAxiomsCtx, .name = name, .size = size);
-        for (unsigned int at = 0u; at + 1u < g_cli_validate->word_count; at += 1u)
+        const unsigned long long cut =
+            EMBED_CALL(report_short, ValidateAxiomsCtx, .work = args->work, .name = name, .size = size);
+        for (unsigned int at = 0u; at + 1u < args->work->word_count; at += 1u)
         {
-            const CliCodeWord *const word_text = &g_cli_validate->words[at];
-            const CliCodeWord *const next = &g_cli_validate->words[at + 1u];
-            if (!EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .json = json,
-                            .array = g_cli_validate->tool.declarations, .text = code + word_text->start,
+            const CliCodeWord *const word_text = &args->work->words[at];
+            const CliCodeWord *const next = &args->work->words[at + 1u];
+            if (!EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .work = args->work, .json = json,
+                            .array = args->work->tool.declarations, .text = code + word_text->start,
                             .length = word_text->size) ||
-                !(EMBED_CALL(report_same, ValidateAxiomsCtx, .text = code + next->start, .size = next->size,
-                             .other = name + cut, .length = size - cut) ||
-                  EMBED_CALL(report_same, ValidateAxiomsCtx, .text = code + next->start, .size = next->size,
-                             .other = name, .length = size)))
+                !(EMBED_CALL(report_same, ValidateAxiomsCtx, .work = args->work, .text = code + next->start,
+                             .size = next->size, .other = name + cut, .length = size - cut) ||
+                  EMBED_CALL(report_same, ValidateAxiomsCtx, .work = args->work, .text = code + next->start,
+                             .size = next->size, .other = name, .length = size)))
             {
                 continue;
             }
@@ -130,12 +134,12 @@ EMBED_INLINE unsigned int report_declare(const ValidateAxiomsCtx *args)
 // answer's text: `declared` where none names it
 EMBED_INLINE unsigned int report_declared_at(const ValidateAxiomsCtx *args)
 {
-    const char *const text = g_cli_validate->last.text;
+    const char *const text = args->work->last.text;
     unsigned int at = 0u;
-    while ((at < args->declared) &&
-           !EMBED_CALL(report_same, ValidateAxiomsCtx, .text = text + args->axioms[args->list[at].axioms].name,
-                       .size = args->axioms[args->list[at].axioms].name_size, .other = args->name,
-                       .length = args->size))
+    while ((at < args->declared) && !EMBED_CALL(report_same, ValidateAxiomsCtx, .work = args->work,
+                                                .text = text + args->axioms[args->list[at].axioms].name,
+                                                .size = args->axioms[args->list[at].axioms].name_size,
+                                                .other = args->name, .length = args->size))
     {
         at += 1u;
     }
@@ -146,13 +150,13 @@ EMBED_INLINE unsigned int report_declared_at(const ValidateAxiomsCtx *args)
 // `, ` in `out`; nothing where none does
 EMBED_INLINE void report_explained(const ValidateAxiomsCtx *args)
 {
-    const CliJson *const json = &g_cli_validate->json;
-    const GuiTool *const tool = &g_cli_validate->tool;
+    const CliJson *const json = &args->work->json;
+    const GuiTool *const tool = &args->work->tool;
     for (unsigned int member = (tool->explains != CLI_JSON_NONE) ? json->node[tool->explains].first : CLI_JSON_NONE;
          member != CLI_JSON_NONE; member = json->node[member].next)
     {
-        if (EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx, .text = args->text,
-                       .length = args->length, .part = json->text + json->node[member].key))
+        if (EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx, .work = args->work,
+                       .text = args->text, .length = args->length, .part = json->text + json->node[member].key))
         {
             mmgr_line_put(args->out, ", ");
             mmgr_line_put(args->out, EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
@@ -167,9 +171,9 @@ EMBED_INLINE void report_explained(const ValidateAxiomsCtx *args)
 // `any_gap`. Whether the call wrote any
 EMBED_INLINE int report_axioms_listed(const ValidateAxiomsCtx *args)
 {
-    const CliJson *const json = &g_cli_validate->json;
-    const GuiTool *const tool = &g_cli_validate->tool;
-    const char *const list = g_cli_validate->last.text + args->axioms[args->answer].list;
+    const CliJson *const json = &args->work->json;
+    const GuiTool *const tool = &args->work->tool;
+    const char *const list = args->work->last.text + args->axioms[args->answer].list;
     const unsigned long long list_size = args->axioms[args->answer].list_size;
     int others = 0;
     for (unsigned long long from = 0ULL; from <= list_size;)
@@ -191,18 +195,20 @@ EMBED_INLINE int report_axioms_listed(const ValidateAxiomsCtx *args)
             length -= 1ULL;
         }
         from = end + 1ULL;
-        if ((length == 0ULL) || EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .json = json,
-                                           .array = tool->trusted, .text = list + start, .length = length))
+        if ((length == 0ULL) ||
+            EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .work = args->work, .json = json,
+                       .array = tool->trusted, .text = list + start, .length = length))
         {
             continue;
         }
-        const int gap = EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .json = json,
-                                   .array = tool->gaps, .text = list + start, .length = length);
+        const int gap = EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .work = args->work,
+                                   .json = json, .array = tool->gaps, .text = list + start, .length = length);
         *args->all_gaps = *args->all_gaps && gap;
         *args->any_gap = *args->any_gap || gap;
         mmgr_line_put(args->out, others ? "; " : "");
         mmgr_line_put_n(args->out, list + start, length);
-        EMBED_CALL(report_explained, ValidateAxiomsCtx, .text = list + start, .length = length, .out = args->out);
+        EMBED_CALL(report_explained, ValidateAxiomsCtx, .work = args->work, .text = list + start, .length = length,
+                   .out = args->out);
         others = 1;
     }
     return others;
@@ -212,9 +218,9 @@ EMBED_INLINE int report_axioms_listed(const ValidateAxiomsCtx *args)
 // prover put there, which the error reports
 EMBED_INLINE int report_failed(const ValidateAxiomsCtx *args)
 {
-    for (unsigned int finding = 0u; finding < g_cli_validate->finding_count; finding += 1u)
+    for (unsigned int finding = 0u; finding < args->work->finding_count; finding += 1u)
     {
-        const CliFinding *const found = &g_cli_validate->findings[finding];
+        const CliFinding *const found = &args->work->findings[finding];
         if ((found->severity == 1u) &&
             ((cellul.eq(&(CatenaFinitaCfg){.src = found->type, .other = "math", .cap = CLI_POOL_BYTES})) ||
              (cellul.eq(&(CatenaFinitaCfg){.src = found->type, .other = "barrier", .cap = CLI_POOL_BYTES}))) &&
@@ -228,7 +234,7 @@ EMBED_INLINE int report_failed(const ValidateAxiomsCtx *args)
 
 void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
 {
-    const char *const text = g_cli_validate->last.text;
+    const char *const text = args->work->last.text;
     if (args->answers == 0u)
     {
         return;
@@ -240,20 +246,21 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
     {
         return;
     }
-    const unsigned int declared =
-        EMBED_CALL(report_declare, ValidateAxiomsCtx, .answers = args->answers, .axioms = args->axioms, .list = list);
+    const unsigned int declared = EMBED_CALL(report_declare, ValidateAxiomsCtx, .work = args->work,
+                                             .answers = args->answers, .axioms = args->axioms, .list = list);
     for (unsigned int answer = 0u; answer < args->answers; answer += 1u)
     {
         const char *const name = text + args->axioms[answer].name;
         const unsigned long long size = args->axioms[answer].name_size;
-        const unsigned int at = EMBED_CALL(report_declared_at, ValidateAxiomsCtx, .declared = declared, .name = name,
-                                           .size = size, .axioms = args->axioms, .list = list);
+        const unsigned int at =
+            EMBED_CALL(report_declared_at, ValidateAxiomsCtx, .work = args->work, .declared = declared, .name = name,
+                       .size = size, .axioms = args->axioms, .list = list);
         char msg_buf[16384];
         VerbaLinea msg = {msg_buf, sizeof(msg_buf), 0ULL};
         int all_gaps = 1;
         int any_gap = 0;
-        const int others = EMBED_CALL(report_axioms_listed, ValidateAxiomsCtx, .answer = answer, .out = &msg,
-                                      .all_gaps = &all_gaps, .any_gap = &any_gap, .axioms = args->axioms);
+        const int others = EMBED_CALL(report_axioms_listed, ValidateAxiomsCtx, .work = args->work, .answer = answer,
+                                      .out = &msg, .all_gaps = &all_gaps, .any_gap = &any_gap, .axioms = args->axioms);
         if (!others || (at == declared))
         {
             continue;
@@ -261,13 +268,14 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
         const unsigned int line = list[at].line;
         const unsigned int col = list[at].col;
         const unsigned int ends = (at + 1u < declared) ? list[at + 1u].line : 0xffffffffu;
-        if (all_gaps && EMBED_CALL(report_failed, ValidateAxiomsCtx, .line = line, .ends = ends))
+        if (all_gaps && EMBED_CALL(report_failed, ValidateAxiomsCtx, .work = args->work, .line = line, .ends = ends))
         {
             continue;
         }
         mmgr_line_put(args->untrusted, (args->untrusted->at > 0ULL) ? ", " : "");
         mmgr_line_put_n(args->untrusted, name, size);
-        const unsigned long long cut = EMBED_CALL(report_short, ValidateAxiomsCtx, .name = name, .size = size);
+        const unsigned long long cut =
+            EMBED_CALL(report_short, ValidateAxiomsCtx, .work = args->work, .name = name, .size = size);
         unsigned int characters = 0u;
         for (unsigned long long byte = cut; byte < size; byte += 1ULL)
         {
@@ -279,8 +287,8 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
         mmgr_line_put(&message_line, " rests on ");
         mmgr_line_put_n(&message_line, msg_buf, msg.at);
         const CliFinding finding = {line, col, line, col + characters, any_gap ? 1u : 2u, "axiom", -1, 0ULL, 0ULL};
-        EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .finding = &finding,
-                   .message_text = message, .length = message_line.at, .lifted = NULL);
+        EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .work = args->work,
+                   .finding = &finding, .message_text = message, .length = message_line.at, .lifted = NULL);
     }
     g_platform_guard->persistent_buf_release(list, g_cli_plugins_owner);
 }

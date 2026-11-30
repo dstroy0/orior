@@ -456,7 +456,9 @@ CliDap *cli_dap_within(const CliDapEmitCfg *args)
     dap->ends_program = 1;
     dap->emit = emit;
     dap->context = context;
-    dap->input = (CliLspWriter){within_frame, NULL};
+    // the ring that each message to the adapter goes out whole on, begun empty
+    dap->writes = (CliJobRing)CLI_JOB_RING_INIT(dap->writes);
+    dap->input = (CliLspWriter){within_frame, NULL, &dap->writes};
     dap->reader.read = within_unframed;
     dap->reader.source = dap;
     dap->reader.start = 0ULL;

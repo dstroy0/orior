@@ -4,6 +4,7 @@
 // goes to whoever takes it, less the changes that the watching's patterns hide
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../text/patterns.h"
 #include "../text/text.h"
@@ -54,10 +55,10 @@ typedef struct
 {
     CliChanges waiting;
     int overflowed;
-    int stop;
-    int running;
-    int polling;
-    unsigned int ended;
+    embed_atomic_u32 stop;
+    embed_atomic_u32 running;
+    embed_atomic_u32 polling;
+    embed_atomic_u32 ended;
     char root[CLI_PATH_MAX_LEN];
     CliWatchTake take;
     void *context;
@@ -67,6 +68,15 @@ typedef struct
 } CliWatching;
 
 static CliWatching s_watching = {.wake = CLI_WAKE_INIT};
+
+// The jobs of the watch, on a claim and job ring of their own. Only a job reads and writes the queue
+static CliJobRing s_watch_jobs = CLI_JOB_RING_INIT(s_watch_jobs);
+
+// `run` with `context` run as one job of the watch
+static void cli_watch_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_watch_jobs, run, context);
+}
 
 typedef struct
 {
@@ -123,27 +133,57 @@ EMBED_INLINE void cli_changes_clear(const WatchCtx *args)
 
 int cli_watch_stopping(void)
 {
-    const int stop = s_watching.stop;
-    return stop;
+    return (int)EMBED_ATOMIC_LOAD(&s_watching.stop);
+}
+
+// the change `context` put in the queue where the watch does not stop, as a job of the watch
+static void watch_change_job(void *context)
+{
+    // Explicit cast reads the context as the change that the queue takes
+    const CliEachPathTypeCfg *const args = (const CliEachPathTypeCfg *)context;
+    if (!EMBED_CALL(cli_change_append, WatchCtx, .changes = &s_watching.waiting, .path = args->path, .type = args->type,
+                    .max = CLI_WATCH_QUEUE))
+    {
+        s_watching.overflowed = 1;
+    }
 }
 
 void cli_watch_change(const CliEachPathTypeCfg *args)
 {
-    const char *path = args->path;
-    unsigned int type = args->type;
-    if (!s_watching.stop)
+    if (!EMBED_ATOMIC_LOAD(&s_watching.stop))
     {
-        if (!EMBED_CALL(cli_change_append, WatchCtx, .changes = &s_watching.waiting, .path = path, .type = type,
-                        .max = CLI_WATCH_QUEUE))
-        {
-            s_watching.overflowed = 1;
-        }
+        // Explicit cast carries the change as the context of the job, which reads it and writes nothing to it
+        cli_watch_run(watch_change_job, (void *)(embed_word)args);
         EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_watching.wake);
     }
 }
 
-// the changes in the queue taken into the bundle and their cells given back, with the lock acquired
-EMBED_INLINE void cli_waiting_alloc(const WatchCtx *args)
+// whether the queue holds a change or overflowed, read as a job of the watch into `context`
+static void watch_queued_job(void *context)
+{
+    // Explicit cast reads the context as the answer
+    int *const queued = (int *)context;
+    *queued = (s_watching.waiting.count != 0u) || s_watching.overflowed;
+}
+
+// whether the queue holds a change or overflowed
+static int watch_queued(void)
+{
+    int queued = 0;
+    cli_watch_run(watch_queued_job, &queued);
+    return queued;
+}
+
+// the queue emptied, as a job of the watch
+static void watch_emptied_job(void *context)
+{
+    (void)context;
+    EMBED_CALL(cli_changes_clear, WatchCtx, .changes = &s_watching.waiting);
+    s_watching.overflowed = 0;
+}
+
+// the changes in the queue taken into the bundle and their cells given back, as a job of the watch
+EMBED_INLINE void cli_waiting_alloc_run(const WatchCtx *args)
 {
     for (unsigned int at = 0u; at < s_watching.waiting.count; at += 1u)
     {
@@ -157,6 +197,26 @@ EMBED_INLINE void cli_waiting_alloc(const WatchCtx *args)
     EMBED_CALL(cli_changes_clear, WatchCtx, .changes = &s_watching.waiting);
     args->batch->lost = args->batch->lost || s_watching.overflowed;
     s_watching.overflowed = 0;
+}
+
+// One call of cli_waiting_alloc as a job of the watch: its arguments, and its result as the job ends
+typedef struct
+{
+    const WatchCtx *args;
+} CliWatchJobWaitingAlloc;
+
+// the job of cli_waiting_alloc, run by the thread that holds the claim of the watch
+static void cli_waiting_alloc_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliWatchJobWaitingAlloc *const call = (CliWatchJobWaitingAlloc *)context;
+    cli_waiting_alloc_run(call->args);
+}
+
+EMBED_INLINE void cli_waiting_alloc(const WatchCtx *args)
+{
+    CliWatchJobWaitingAlloc call = {args};
+    cli_watch_run(cli_waiting_alloc_job, &call);
 }
 
 // The batch's folders and files put into movable cells of the files module, and its work lists cleared. Then the
@@ -312,12 +372,12 @@ static void cli_batch(void *context)
     while (going)
     {
         unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watching.wake);
-        while ((s_watching.waiting.count == 0u) && !s_watching.overflowed && !s_watching.stop)
+        while (!watch_queued() && !EMBED_ATOMIC_LOAD(&s_watching.stop))
         {
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_watching.wake, .seen = wake_seen);
             wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watching.wake);
         }
-        if (s_watching.stop)
+        if (EMBED_ATOMIC_LOAD(&s_watching.stop))
         {
             going = 0;
             continue;
@@ -330,7 +390,7 @@ static void cli_batch(void *context)
         while (gathering)
         {
             const unsigned long long spent = cli_clock_milliseconds() - began;
-            if ((spent >= CLI_WATCH_BATCH_MAX) || s_watching.stop)
+            if ((spent >= CLI_WATCH_BATCH_MAX) || EMBED_ATOMIC_LOAD(&s_watching.stop))
             {
                 gathering = 0;
                 continue;
@@ -338,13 +398,12 @@ static void cli_batch(void *context)
             const unsigned long long left = CLI_WATCH_BATCH_MAX - spent;
             const unsigned long long quiet = (left < CLI_WATCH_QUIET) ? left : CLI_WATCH_QUIET;
             const unsigned long long until = cli_clock_milliseconds() + quiet;
-            while ((s_watching.waiting.count == 0u) && !s_watching.overflowed && !s_watching.stop &&
-                   (cli_clock_milliseconds() < until))
+            while (!watch_queued() && !EMBED_ATOMIC_LOAD(&s_watching.stop) && (cli_clock_milliseconds() < until))
             {
                 EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_watching.wake,
                            .milliseconds_u64 = until - cli_clock_milliseconds());
             }
-            if ((s_watching.waiting.count == 0u) && !s_watching.overflowed)
+            if (!watch_queued())
             {
                 gathering = 0;
                 continue;
@@ -367,29 +426,29 @@ static void cli_batch(void *context)
             continue;
         }
     }
-    EMBED_CALL(cli_changes_clear, WatchCtx, .changes = &s_watching.waiting);
-    s_watching.ended += 1u;
+    cli_watch_run(watch_emptied_job, NULL);
+    (void)EMBED_ATOMIC_ADD_32(&s_watching.ended, 1u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_watching.wake);
     EMBED_CALL(cli_changes_clear, WatchCtx, .changes = &batch->changes);
 }
 
 void cli_watch_stop(void)
 {
-    if (!s_watching.running)
+    if (!EMBED_ATOMIC_LOAD(&s_watching.running))
     {
         return;
     }
-    s_watching.stop = 1;
+    EMBED_ATOMIC_STORE(&s_watching.stop, 1u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_watching.wake);
     cli_watch_system_stop();
-    const unsigned int threads = s_watching.polling ? 2u : 1u;
+    const unsigned int threads = EMBED_ATOMIC_LOAD(&s_watching.polling) ? 2u : 1u;
     unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watching.wake);
-    while (s_watching.ended < threads)
+    while (EMBED_ATOMIC_LOAD(&s_watching.ended) < threads)
     {
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_watching.wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watching.wake);
     }
-    s_watching.running = 0;
+    EMBED_ATOMIC_STORE(&s_watching.running, 0u);
 }
 
 void cli_watch_start(const CliWatchCfg *args)
@@ -404,29 +463,29 @@ void cli_watch_start(const CliWatchCfg *args)
     s_watching.context = context;
     s_watching.waiting =
         (CliChanges){s_waiting_change, 0u, sizeof(s_waiting_change), s_waiting_text, 0ULL, sizeof(s_waiting_text)};
-    s_watching.overflowed = 0;
-    s_watching.stop = 0;
-    s_watching.ended = 0u;
-    s_watching.polling = 0;
-    s_watching.running = 1;
+    cli_watch_run(watch_emptied_job, NULL);
+    EMBED_ATOMIC_STORE(&s_watching.stop, 0u);
+    EMBED_ATOMIC_STORE(&s_watching.ended, 0u);
+    EMBED_ATOMIC_STORE(&s_watching.polling, 0u);
+    EMBED_ATOMIC_STORE(&s_watching.running, 1u);
     if (!EMBED_CALL(cli_root_context_internal.watch_system_start, CliRootContextCtx, .root = args->root,
                     .emit = cli_watch_change, .context = NULL))
     {
         s_watching.poller = (CliThread){cli_watch_poll, s_watching.root};
         const int polling = EMBED_CALL(cli_watch_internal.first_read_state, CliWatchCtx, .root = args->root) &&
                             EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_watching.poller);
-        s_watching.polling = polling;
+        EMBED_ATOMIC_STORE(&s_watching.polling, (embed_u32)polling);
     }
     s_watching.batcher = (CliThread){cli_batch, NULL};
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_watching.batcher))
     {
-        s_watching.ended += 1u;
+        (void)EMBED_ATOMIC_ADD_32(&s_watching.ended, 1u);
     }
 }
 
 void cli_watch_poll_end(void)
 {
-    s_watching.ended += 1u;
+    (void)EMBED_ATOMIC_ADD_32(&s_watching.ended, 1u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_watching.wake);
 }
 

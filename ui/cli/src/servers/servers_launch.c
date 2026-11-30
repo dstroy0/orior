@@ -21,7 +21,7 @@
 
 // where what each server sends unprompted goes, a place for each server started, taken in turn
 static CliServersSink s_server_sinks[64];
-static unsigned int s_server_sink_next;
+static embed_atomic_u32 s_server_sink_next;
 
 // The search for projects: the file name to look for, the folder read and its depth, and the projects found. Their
 // paths go one after another, each with its zero after it, in a line, with their count
@@ -317,8 +317,8 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
         setting[settings] = (PlatformSetting){spec->build_setting, launching->built};
         settings += 1u;
     }
-    CliServersSink *const server_sink = &s_server_sinks[s_server_sink_next % 64u];
-    s_server_sink_next += 1u;
+    // the next sink's place taken by one atomic add, so that two launches at once take two places
+    CliServersSink *const server_sink = &s_server_sinks[EMBED_ATOMIC_ADD_32(&s_server_sink_next, 1u) % 64u];
     *server_sink = *args->sink;
     char why[1024];
     VerbaLinea reason = {why, sizeof(why), 0ULL};
