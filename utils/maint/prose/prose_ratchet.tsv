@@ -735,7 +735,6 @@ ui/cli/src/editor/document_store.c	1
 ui/cli/src/editor/editorconfig_names.c	1
 ui/cli/src/editor/files_fuzzy.c	1
 ui/cli/src/editor/files_search_pane.c	1
-ui/cli/src/editor/highlight.h	31
 ui/cli/src/editor/highlight_line.c	2
 ui/cli/src/editor/highlight_store.c	1
 ui/cli/src/editor/vim_commands.c	2
