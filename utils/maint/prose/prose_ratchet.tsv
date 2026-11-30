@@ -714,7 +714,7 @@ ui/cli/src/comms/interface_internal.h	27
 ui/cli/src/comms/interface_serve.c	7
 ui/cli/src/comms/interface_serve.h	3
 ui/cli/src/comms/sessions.h	25
-ui/cli/src/databases/db.h	28
+ui/cli/src/databases/db.h	1
 ui/cli/src/databases/db_children.c	4
 ui/cli/src/databases/db_grid.c	3
 ui/cli/src/databases/db_grid.h	21
