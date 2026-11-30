@@ -237,12 +237,14 @@ static void main_present(const MainCtx *args)
     const GuiSystem *const system = EMBED_CALL(main_system_of, MainCtx, .surface = args->order->surface);
     if ((system != NULL) && (args->order->type == CLI_VIEW_ORDER_PRESENT))
     {
-        EMBED_CALL(gui_system_raster.present, GuiSystemRasterCfg, .system = system, .raster = &args->order->raster);
+        EMBED_CALL(gui_system_raster.present, GuiSystemRasterCfg, .system = system, .raster = &args->order->raster,
+                   .border_active = args->order->border_active, .border_inactive = args->order->border_inactive);
     }
     else if (system != NULL)
     {
         EMBED_CALL(gui_system_raster.present_part, GuiSystemRasterCfg, .system = system, .raster = &args->order->raster,
-                   .part = args->order->part);
+                   .part = args->order->part, .border_active = args->order->border_active,
+                   .border_inactive = args->order->border_inactive);
     }
     const CliViewEvent displayed = {.type = CLI_VIEW_EVENT_PRESENTED, .surface = args->order->surface};
     cli_view_event(&(CliViewThreadCfg){.event = &displayed});

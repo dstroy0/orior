@@ -109,10 +109,17 @@ typedef embed_u32 X11Id;
 #define X11_GRAB_SUCCESS 0u
 #define X11_NOTIFY_NORMAL 0u
 
-// the operation, the kind and the ordering of SHAPE's Rectangles that set an input region from no rectangle
+// The operation, the kinds and the orderings of SHAPE's requests (shapeconst.h, and the ordering of SetClipRectangles
+// in the core protocol). The kind `X11_SHAPE_BOUNDING` is the window's outline, and `X11_SHAPE_INPUT` is where it
+// takes input
 #define X11_SHAPE_SET 0u
+#define X11_SHAPE_BOUNDING 0u
 #define X11_SHAPE_INPUT 2u
 #define X11_SHAPE_UNSORTED 0u
+#define X11_SHAPE_YX_BANDED 3u
+
+// the value-mask bit of a GC's foreground, in CreateGC and ChangeGC
+#define X11_GC_FOREGROUND 0x00000004u
 
 // the device that XISelectEvents names for every master device, and the type of a raw motion of XI 2
 #define X11_XI_ALL_MASTER_DEVICES 1u
@@ -123,6 +130,15 @@ typedef embed_u32 X11Id;
 
 // One connection to a server
 typedef struct X11Wire X11Wire;
+
+// A RECTANGLE of the core protocol: its top left, an INT16 each, and its sides, a CARD16 each
+typedef struct
+{
+    int x;
+    int y;
+    unsigned int width;
+    unsigned int height;
+} X11Rectangle;
 
 // What the setup of the server gave of the screen that DISPLAY names: its number, its root window and its default
 // colormap. Also its root visual and depth, and its sides in pixels and in millimeters. Last, the first visual of depth
@@ -274,8 +290,8 @@ void x11_configure_window(X11Wire *wire, X11Id window, unsigned int mask, int x,
 // `width` and `height` of the drawable: 1, or 0
 int x11_get_geometry(X11Wire *wire, X11Id drawable, unsigned int *width, unsigned int *height);
 // `count` units of `format` bits at `data` written as the property
-void x11_change_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, unsigned int format,
-                         const void *data, unsigned long long count);
+void x11_change_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, unsigned int format, const void *data,
+                         unsigned long long count);
 // the property read from its start, of any type where `type` is X11_NONE: 1, or 0
 int x11_get_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, X11Property *property_out);
 X11Id x11_get_selection_owner(X11Wire *wire, X11Id selection);
@@ -322,6 +338,17 @@ void x11_xi_select_events(X11Wire *wire, unsigned int opcode, X11Id window, unsi
 int x11_xi_raw_axis(const X11Event *event, unsigned int axis, double *value);
 // SHAPE's Rectangles of no rectangle on `window` for `kind`, an empty region
 void x11_shape_cleared(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int kind);
+// SHAPE's Rectangles of the `count` rectangles of `rectangles` on `window` for `kind`, set as the region of that kind.
+// `ordering` says how the rectangles lie, X11_SHAPE_UNSORTED where the caller does not know
+void x11_shape_rectangles(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int kind, unsigned int ordering,
+                          const X11Rectangle *rectangles, unsigned int count);
+// SHAPE's Mask of None on `window` for `kind`: the region of that kind taken away, and the kind's default again
+void x11_shape_removed(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int kind);
+// ChangeGC of the foreground of `gc` to `pixel`, a pixel of the drawable's visual
+void x11_change_gc_foreground(X11Wire *wire, X11Id gc, embed_u32 pixel);
+// PolyFillRectangle of the `count` rectangles of `rectangles` on `drawable` in the foreground of `gc`
+void x11_poly_fill_rectangle(X11Wire *wire, X11Id drawable, X11Id gc, const X11Rectangle *rectangles,
+                             unsigned int count);
 
 // The keysym and the text of the key `keycode` with the modifiers `state`, as XLookupString of Xlib's core protocol
 // gives them. The text is Latin-1 at max `capacity` bytes: its bytes, or 0 where the key gives none

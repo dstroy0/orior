@@ -52,6 +52,17 @@ struct GuiSystem
     unsigned int input_opcode;
     int focused;
     int locked;
+    // The window's outline and its border, as Windows 11 gives a window its own. The opcode of SHAPE on the
+    // connection, 0 where the server has none. Whether the window manager keeps the window maximized. The corners'
+    // radius in pixels that the outline has now, and the sides that it has it for. Last, the theme's colors of the
+    // border with the focus and without it, 0 for no border
+    unsigned int shape_opcode;
+    int maximized;
+    unsigned int corner_radius;
+    unsigned int shaped_width;
+    unsigned int shaped_height;
+    GuiColor border_active;
+    GuiColor border_inactive;
 };
 // the rows that one notch of the wheel scrolls, and the Motif hints that take the decorations off, with their flags
 // word and decorations word. Last, the move and resize directions of the window manager, as the specification
@@ -73,6 +84,11 @@ struct GuiSystem
 #define SYSTEM_ICONIC_STATE 3u
 #define SYSTEM_HINT_MIN_SIZE 16u
 #define SYSTEM_SIZE_HINTS_WORDS 18u
+// The corners' radius of a top-level window of Windows 11, in pixels at 96 dots an inch, which the screen's scale
+// grows. Windows rounds no corner of a snapped or maximized window ("Geometry in Windows 11", Microsoft
+// Learn). The radius at most, 8 times a scale of 800 percent, bounds the outline's rows
+#define SYSTEM_CORNER_RADIUS 8u
+#define SYSTEM_CORNER_MAX 64u
 // the bytes of the settings of the desktop that the window reads at most. A list longer than these reads as none
 #define SYSTEM_SETTINGS_BYTES (1u << 20u)
 
@@ -114,6 +130,9 @@ typedef struct
 {
     X11Wire *display;
     GuiSystem *system;
+    const GuiSystem *system_read;
+    unsigned int width;
+    unsigned int height;
     unsigned int from;
     unsigned int rows;
     unsigned int left;
@@ -158,6 +177,172 @@ EMBED_INLINE int system_scale_get(const SystemX11Ctx *args)
     return ((scale > 90) && (scale < 110)) ? 100 : scale;
 }
 
+// whether the window manager keeps the window maximized: _NET_WM_STATE holds MAXIMIZED_VERT among its atoms
+EMBED_INLINE int system_maximized_read(const SystemX11Ctx *args)
+{
+    // the states of the window, at max 32 of them
+    embed_u32 states[32];
+    X11Property property = {.out = states, .capacity = sizeof(states)};
+    int maximized = 0;
+    if (x11_get_property(args->system_read->display, args->system_read->window, args->system_read->state, X11_ATOM_ATOM,
+                         &property) &&
+        (property.format == 32u))
+    {
+        for (unsigned long long at = 0ULL; at < (property.bytes / 4ULL); at += 1ULL)
+        {
+            maximized = maximized || (states[at] == args->system_read->state_maximized_vertical);
+        }
+    }
+    return maximized;
+}
+
+// The left inset of each row of a corner of `radius` pixels, into `insets`. That is the first column whose pixel's
+// middle lies inside the corner's circle. The row 0 is the outermost. The outline and the border take the same rows,
+// and thus the border lies on the outline's edge
+static void system_corner_insets(unsigned int radius, unsigned int *insets)
+{
+    // in halves of a pixel, the circle's middle at radius, radius, and a pixel's middle at 2 column + 1, 2 row + 1
+    const long long reach = 2LL * radius;
+    for (unsigned int row = 0u; row < radius; row += 1u)
+    {
+        const long long down = (2LL * row) + 1LL - reach;
+        unsigned int column = 0u;
+        while ((column < radius) &&
+               ((((2LL * column) + 1LL - reach) * ((2LL * column) + 1LL - reach)) + (down * down) > reach * reach))
+        {
+            column += 1u;
+        }
+        insets[row] = column;
+    }
+}
+
+// the corners' radius of the window now: 0 for a maximized window, else Windows 11's at the screen's scale, at most
+// half of each side
+EMBED_INLINE unsigned int system_radius_get(const SystemX11Ctx *args)
+{
+    if (args->system_read->maximized)
+    {
+        return 0u;
+    }
+    // Explicit cast takes a scale in percent, which is positive
+    const unsigned int scale =
+        (unsigned int)EMBED_CALL(system_scale_get, SystemX11Ctx, .display = args->system_read->display);
+    unsigned int radius = ((SYSTEM_CORNER_RADIUS * scale) + 50u) / 100u;
+    radius = (radius < SYSTEM_CORNER_MAX) ? radius : SYSTEM_CORNER_MAX;
+    radius = (radius <= (args->system_read->width / 2u)) ? radius : (args->system_read->width / 2u);
+    return (radius <= (args->system_read->height / 2u)) ? radius : (args->system_read->height / 2u);
+}
+
+// The window's outline set by SHAPE to its rounded rectangle, or taken away from a maximized window. The call
+// sends nothing where the outline holds already, or where the server has no SHAPE
+EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
+{
+    GuiSystem *const system = args->system;
+    const unsigned int radius = EMBED_CALL(system_radius_get, SystemX11Ctx, .system_read = system);
+    if ((system->shape_opcode == 0u) || ((radius == system->corner_radius) && (system->width == system->shaped_width) &&
+                                         (system->height == system->shaped_height)))
+    {
+        return;
+    }
+    if (radius == 0u)
+    {
+        x11_shape_removed(system->display, system->shape_opcode, system->window, X11_SHAPE_BOUNDING);
+    }
+    else
+    {
+        // One rectangle for each row of the top corners, and one for the rows between them. Then one for each row of
+        // the bottom corners. They go from the top down, in YX bands
+        unsigned int insets[SYSTEM_CORNER_MAX];
+        system_corner_insets(radius, insets);
+        X11Rectangle rows[(2u * SYSTEM_CORNER_MAX) + 1u];
+        unsigned int count = 0u;
+        for (unsigned int row = 0u; row < radius; row += 1u)
+        {
+            rows[count] = (X11Rectangle){(int)insets[row], (int)row, system->width - (2u * insets[row]), 1u};
+            count += 1u;
+        }
+        if (system->height > (2u * radius))
+        {
+            rows[count] = (X11Rectangle){0, (int)radius, system->width, system->height - (2u * radius)};
+            count += 1u;
+        }
+        for (unsigned int row = radius; row > 0u; row -= 1u)
+        {
+            rows[count] = (X11Rectangle){(int)insets[row - 1u], (int)(system->height - row),
+                                         system->width - (2u * insets[row - 1u]), 1u};
+            count += 1u;
+        }
+        x11_shape_rectangles(system->display, system->shape_opcode, system->window, X11_SHAPE_BOUNDING,
+                             X11_SHAPE_YX_BANDED, rows, count);
+    }
+    system->corner_radius = radius;
+    system->shaped_width = system->width;
+    system->shaped_height = system->height;
+}
+
+// The window's border of one pixel along its outline, in the theme's color for whether the window has the focus. A
+// maximized window has none, as on Windows 11. A row of a corner covers the columns from its inset to the row above's,
+// and thus the border runs unbroken round each corner
+EMBED_INLINE void system_border_draw(const SystemX11Ctx *args)
+{
+    GuiSystem *const system = args->system;
+    const GuiColor color = system->focused ? system->border_active : system->border_inactive;
+    if ((color == 0u) || system->maximized || (system->width < 2u) || (system->height < 2u))
+    {
+        return;
+    }
+    const unsigned int radius = EMBED_CALL(system_radius_get, SystemX11Ctx, .system_read = system);
+    unsigned int insets[SYSTEM_CORNER_MAX + 1u];
+    system_corner_insets(radius, insets);
+    X11Rectangle edges[(4u * SYSTEM_CORNER_MAX) + 4u];
+    unsigned int count = 0u;
+    const unsigned int width = system->width;
+    const unsigned int height = system->height;
+    // the top and bottom rows between the corners, and the left and right columns between them
+    const unsigned int top_inset = (radius > 0u) ? insets[0] : 0u;
+    edges[count] = (X11Rectangle){(int)top_inset, 0, width - (2u * top_inset), 1u};
+    edges[count + 1u] = (X11Rectangle){(int)top_inset, (int)(height - 1u), width - (2u * top_inset), 1u};
+    count += 2u;
+    if (height > (2u * ((radius > 0u) ? radius : 1u)))
+    {
+        const unsigned int from = (radius > 0u) ? radius : 1u;
+        edges[count] = (X11Rectangle){0, (int)from, 1u, height - (2u * from)};
+        edges[count + 1u] = (X11Rectangle){(int)(width - 1u), (int)from, 1u, height - (2u * from)};
+        count += 2u;
+    }
+    // each row of each corner below the outermost: from its inset to the column before the row above's inset
+    for (unsigned int row = 1u; row < radius; row += 1u)
+    {
+        const unsigned int across = (insets[row - 1u] > insets[row]) ? (insets[row - 1u] - insets[row]) : 1u;
+        edges[count] = (X11Rectangle){(int)insets[row], (int)row, across, 1u};
+        edges[count + 1u] = (X11Rectangle){(int)(width - insets[row] - across), (int)row, across, 1u};
+        edges[count + 2u] = (X11Rectangle){(int)insets[row], (int)(height - 1u - row), across, 1u};
+        edges[count + 3u] = (X11Rectangle){(int)(width - insets[row] - across), (int)(height - 1u - row), across, 1u};
+        count += 4u;
+    }
+    // the theme's color as a pixel of the window's visual, its red, green and blue, as the raster's pixels go
+    x11_change_gc_foreground(system->display, system->gc, color & 0x00ffffffu);
+    x11_poly_fill_rectangle(system->display, system->window, system->gc, edges, count);
+}
+
+// The window's sides taken as `width` by `height`, where they changed. The outline follows them, the view hears of
+// them, and the next raster brings the border
+EMBED_INLINE void system_sized(const SystemX11Ctx *args)
+{
+    GuiSystem *const system = args->system;
+    if ((args->width == system->width) && (args->height == system->height))
+    {
+        return;
+    }
+    system->width = args->width;
+    system->height = args->height;
+    EMBED_CALL(system_outline_set, SystemX11Ctx, .system = system);
+    EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context, .width = system->width,
+               .height = system->height,
+               .scale = EMBED_CALL(system_scale_get, SystemX11Ctx, .display = system->display),
+               .frame_ms = GUI_FRAME_MS);
+}
+
 // The raster displayed put into the window: its `rows` rows from the row `from`, and in them its `columns` columns
 // from the column `left`. A `columns` of 0 puts the whole width
 EMBED_INLINE void system_append(const SystemX11Ctx *args)
@@ -183,7 +368,28 @@ EMBED_INLINE void system_append(const SystemX11Ctx *args)
                                .x = (int)args->left,
                                .y = (int)args->from};
     (void)x11_put_image(args->system->display, &image);
+    // the raster covers the border's pixels, and the border goes over it again
+    EMBED_CALL(system_border_draw, SystemX11Ctx, .system = args->system);
     (void)x11_wire_flush(args->system->display);
+}
+
+// the window's state of maximized read again from the window manager, and its outline and its border set to it
+EMBED_INLINE void system_edge_read(const SystemX11Ctx *args)
+{
+    GuiSystem *const system = args->system;
+    const int maximized = EMBED_CALL(system_maximized_read, SystemX11Ctx, .system_read = system);
+    const int changed = maximized != system->maximized;
+    system->maximized = maximized;
+    EMBED_CALL(system_outline_set, SystemX11Ctx, .system = system);
+    if (changed && (system->displayed.pixels != NULL))
+    {
+        // a maximized window has no border: the raster goes over the border's pixels, and the put draws a border
+        // again where the window has one
+        EMBED_CALL(system_append, SystemX11Ctx, .system = system, .from = 0, .rows = system->displayed.height);
+        return;
+    }
+    EMBED_CALL(system_border_draw, SystemX11Ctx, .system = system);
+    (void)x11_wire_flush(system->display);
 }
 
 // the call asks the window manager to move or resize the window from the pointer at x, y of the root. `direction` is
@@ -216,28 +422,16 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
     {
         embed_u32 key;
         const char *name;
-    } s_named[] = {{SYSTEM_XK_LEFT, "Left"},
-                   {SYSTEM_XK_RIGHT, "Right"},
-                   {SYSTEM_XK_UP, "Up"},
-                   {SYSTEM_XK_DOWN, "Down"},
-                   {SYSTEM_XK_HOME, "Home"},
-                   {SYSTEM_XK_END, "End"},
-                   {SYSTEM_XK_PAGE_UP, "PageUp"},
-                   {SYSTEM_XK_PAGE_DOWN, "PageDown"},
-                   {SYSTEM_XK_BACKSPACE, "Backspace"},
-                   {SYSTEM_XK_DELETE, "Delete"},
-                   {SYSTEM_XK_RETURN, "Enter"},
-                   {SYSTEM_XK_KP_ENTER, "Enter"},
-                   {SYSTEM_XK_TAB, "Tab"},
-                   {SYSTEM_XK_ISO_LEFT_TAB, "Tab"},
-                   {SYSTEM_XK_ESCAPE, "Escape"},
-                   {SYSTEM_XK_SPACE, "Space"},
-                   {SYSTEM_XK_INSERT, "Insert"},
-                   {SYSTEM_XK_MENU, "ContextMenu"}};
+    } s_named[] = {{SYSTEM_XK_LEFT, "Left"},      {SYSTEM_XK_RIGHT, "Right"},        {SYSTEM_XK_UP, "Up"},
+                   {SYSTEM_XK_DOWN, "Down"},      {SYSTEM_XK_HOME, "Home"},          {SYSTEM_XK_END, "End"},
+                   {SYSTEM_XK_PAGE_UP, "PageUp"}, {SYSTEM_XK_PAGE_DOWN, "PageDown"}, {SYSTEM_XK_BACKSPACE, "Backspace"},
+                   {SYSTEM_XK_DELETE, "Delete"},  {SYSTEM_XK_RETURN, "Enter"},       {SYSTEM_XK_KP_ENTER, "Enter"},
+                   {SYSTEM_XK_TAB, "Tab"},        {SYSTEM_XK_ISO_LEFT_TAB, "Tab"},   {SYSTEM_XK_ESCAPE, "Escape"},
+                   {SYSTEM_XK_SPACE, "Space"},    {SYSTEM_XK_INSERT, "Insert"},      {SYSTEM_XK_MENU, "ContextMenu"}};
     char text[32];
     embed_u32 key = X11_NO_SYMBOL;
-    const unsigned int wrote = x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key,
-                                              text, sizeof(text) - 1u);
+    const unsigned int wrote =
+        x11_key_lookup(args->system->display, args->event->detail, args->event->state, &key, text, sizeof(text) - 1u);
     const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
     char own[32];
     VerbaLinea named = {own, sizeof(own), 0ULL};
@@ -256,8 +450,8 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
         mmgr_line_decimal(&named, (unsigned long long)(key - SYSTEM_XK_F1) + 1ULL, 1u);
         has_name = 1;
     }
-    if (!has_name && (((key >= SYSTEM_XK_A) && (key <= SYSTEM_XK_Z)) ||
-                      ((key >= SYSTEM_XK_UPPER_A) && (key <= SYSTEM_XK_UPPER_Z))))
+    if (!has_name &&
+        (((key >= SYSTEM_XK_A) && (key <= SYSTEM_XK_Z)) || ((key >= SYSTEM_XK_UPPER_A) && (key <= SYSTEM_XK_UPPER_Z))))
     {
         // a character's key goes by its capital
         mmgr_line_ch(&named, (char)(((key >= SYSTEM_XK_A) ? (key - SYSTEM_XK_A) : (key - SYSTEM_XK_UPPER_A)) + 'A'));
@@ -320,10 +514,9 @@ int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
     const int requested = x11_get_property(args->system_read->display, args->system_read->settings_owner,
                                            args->system_read->settings, X11_NONE, &property);
     int enabled = 1;
-    const int read =
-        requested && (property.format == 8u) && (property.after == 0ULL) &&
-        EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_settings, .size = property.bytes,
-                   .enabled = &enabled);
+    const int read = requested && (property.format == 8u) && (property.after == 0ULL) &&
+                     EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_settings, .size = property.bytes,
+                                .enabled = &enabled);
     return read && !enabled;
 }
 
@@ -350,8 +543,8 @@ EMBED_INLINE void system_settings_watch(const SystemX11Ctx *args)
 // or moves the window
 EMBED_INLINE void system_root_read(const SystemX11Ctx *args)
 {
-    (void)x11_translate(args->system->display, args->system->window, x11_wire_screen(args->system->display)->root, 0,
-                        0, &args->system->root_x, &args->system->root_y);
+    (void)x11_translate(args->system->display, args->system->window, x11_wire_screen(args->system->display)->root, 0, 0,
+                        &args->system->root_x, &args->system->root_y);
 }
 
 // One raw motion of the mouse, read from the X input extension while the window reads raw input and has the focus.
@@ -403,19 +596,20 @@ EMBED_INLINE void system_button_press(const SystemX11Ctx *args)
     }
     else if (event->detail == SYSTEM_BUTTON_2)
     {
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_DOWN, .x = event->x, .y = event->y,
-                                        .button = GUI_BUTTON_MIDDLE, .mods = mods});
+        EMBED_CALL(
+            args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+            .input = &(GuiInput){
+                .type = GUI_INPUT_DOWN, .x = event->x, .y = event->y, .button = GUI_BUTTON_MIDDLE, .mods = mods});
     }
     else if (event->detail == SYSTEM_BUTTON_3)
     {
         // the press of the right button, and a browser on X11 opens a menu when the user presses it
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_DOWN, .x = event->x, .y = event->y,
-                                        .button = GUI_BUTTON_RIGHT, .mods = mods});
+                   .input = &(GuiInput){
+                       .type = GUI_INPUT_DOWN, .x = event->x, .y = event->y, .button = GUI_BUTTON_RIGHT, .mods = mods});
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_MENU, .x = event->x, .y = event->y,
-                                        .button = GUI_BUTTON_RIGHT, .mods = mods});
+                   .input = &(GuiInput){
+                       .type = GUI_INPUT_MENU, .x = event->x, .y = event->y, .button = GUI_BUTTON_RIGHT, .mods = mods});
     }
     else if ((event->detail == SYSTEM_BUTTON_4) || (event->detail == SYSTEM_BUTTON_5))
     {
@@ -498,20 +692,31 @@ static void system_event(const SystemX11Ctx *args)
         break;
     case X11_CONFIGURE_NOTIFY:
         EMBED_CALL(system_root_read, SystemX11Ctx, .system = args->system);
-        if ((event->width != args->system->width) || (event->height != args->system->height))
-        {
-            args->system->width = event->width;
-            args->system->height = event->height;
-            EMBED_CALL(args->system->events->sized, GuiEachWidthHeightScaleCfg, .context = args->system->context,
-                       .width = args->system->width, .height = args->system->height,
-                       .scale = EMBED_CALL(system_scale_get, SystemX11Ctx, .display = args->system->display),
-                       .frame_ms = GUI_FRAME_MS);
-        }
+        EMBED_CALL(system_sized, SystemX11Ctx, .system = args->system, .width = event->width, .height = event->height);
         break;
     case X11_MAP_NOTIFY:
         EMBED_CALL(system_root_read, SystemX11Ctx, .system = args->system);
+        // A window manager sends a ConfigureNotify of the window's sides as it maps it. With no window manager, none
+        // comes, and the window reads its sides from the server, once, as it maps
+        if (args->system->width == 0u)
+        {
+            unsigned int width = 0u;
+            unsigned int height = 0u;
+            if (x11_get_geometry(args->system->display, args->system->window, &width, &height))
+            {
+                EMBED_CALL(system_sized, SystemX11Ctx, .system = args->system, .width = width, .height = height);
+            }
+        }
+        EMBED_CALL(system_edge_read, SystemX11Ctx, .system = args->system);
         EMBED_CALL(args->system->events->displayed, GuiEachDisplayedCfg, .context = args->system->context,
                    .displayed = 1);
+        break;
+    case X11_PROPERTY_NOTIFY:
+        // the window manager maximized the window or restored it: its corners and its border follow, as on Windows
+        if (event->atom == args->system->state)
+        {
+            EMBED_CALL(system_edge_read, SystemX11Ctx, .system = args->system);
+        }
         break;
     case X11_UNMAP_NOTIFY:
         EMBED_CALL(args->system->events->displayed, GuiEachDisplayedCfg, .context = args->system->context,
@@ -533,11 +738,16 @@ static void system_event(const SystemX11Ctx *args)
         break;
     case X11_FOCUS_OUT:
         args->system->focused = 0;
+        // the border takes the color of a window without the focus
+        EMBED_CALL(system_border_draw, SystemX11Ctx, .system = args->system);
+        (void)x11_wire_flush(args->system->display);
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
                    .input = &(GuiInput){.type = GUI_INPUT_BLUR});
         break;
     case X11_FOCUS_IN:
         args->system->focused = 1;
+        EMBED_CALL(system_border_draw, SystemX11Ctx, .system = args->system);
+        (void)x11_wire_flush(args->system->display);
         EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
                    .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
         break;
@@ -548,13 +758,13 @@ static void system_event(const SystemX11Ctx *args)
         // the server's grab on a press brings the release in from outside the window
         if ((event->detail == SYSTEM_BUTTON_1) || (event->detail == SYSTEM_BUTTON_2))
         {
-            EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                       .input = &(GuiInput){.type = GUI_INPUT_UP,
-                                            .x = event->x,
-                                            .y = event->y,
-                                            .button = (event->detail == SYSTEM_BUTTON_2) ? GUI_BUTTON_MIDDLE
-                                                                                         : GUI_BUTTON_LEFT,
-                                            .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
+            EMBED_CALL(
+                args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+                .input = &(GuiInput){.type = GUI_INPUT_UP,
+                                     .x = event->x,
+                                     .y = event->y,
+                                     .button = (event->detail == SYSTEM_BUTTON_2) ? GUI_BUTTON_MIDDLE : GUI_BUTTON_LEFT,
+                                     .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
         }
         break;
     case X11_CLIENT_MESSAGE:
@@ -617,10 +827,19 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
                         .visual = X11_COPY_FROM_PARENT};
     cfg.attributes.mask = X11_CW_BACK_PIXEL | X11_CW_EVENT_MASK;
     cfg.attributes.background_pixel = 0x131331u;
+    // the changes of the window's properties come too, for the window manager's state of it: maximized or not
     cfg.attributes.event_mask = X11_EXPOSURE_MASK | X11_STRUCTURE_NOTIFY_MASK | X11_BUTTON_PRESS_MASK |
                                 X11_BUTTON_RELEASE_MASK | X11_POINTER_MOTION_MASK | X11_LEAVE_WINDOW_MASK |
-                                X11_KEY_PRESS_MASK | X11_KEY_RELEASE_MASK | X11_FOCUS_CHANGE_MASK;
+                                X11_KEY_PRESS_MASK | X11_KEY_RELEASE_MASK | X11_FOCUS_CHANGE_MASK |
+                                X11_PROPERTY_CHANGE_MASK;
     x11_create_window(display, &cfg);
+    // SHAPE gives the window its rounded outline. A server with no SHAPE shows the window square, with its border
+    unsigned int shape_event = 0u;
+    unsigned int shape_error = 0u;
+    if (!x11_query_extension(display, "SHAPE", &args->system->shape_opcode, &shape_event, &shape_error))
+    {
+        args->system->shape_opcode = 0u;
+    }
     args->system->gc = x11_wire_id(display);
     x11_create_gc(display, args->system->gc, args->system->window);
     // the decorations taken off: the hints' flags word says the decorations word counts, and it is zero
@@ -818,12 +1037,16 @@ void gui_system_free(const GuiSystemCfg *args)
 void gui_system_present(const GuiSystemRasterCfg *args)
 {
     args->system->displayed = *args->raster;
+    args->system->border_active = args->border_active;
+    args->system->border_inactive = args->border_inactive;
     EMBED_CALL(system_append, SystemX11Ctx, .system = args->system, .from = 0, .rows = args->raster->height);
 }
 
 void gui_system_present_part(const GuiSystemRasterCfg *args)
 {
     args->system->displayed = *args->raster;
+    args->system->border_active = args->border_active;
+    args->system->border_inactive = args->border_inactive;
     if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part) && (args->part.y >= 0) &&
         (args->part.y < (int)args->raster->height))
     {
@@ -878,8 +1101,7 @@ void gui_system_icon(const GuiSystemTitleIconCfg *args)
         EMBED_CALL(system_icon_append, SystemX11Ctx, .data = s_icon_words, .raster = args->title_icon);
     (void)EMBED_CALL(system_icon_append, SystemX11Ctx, .data = s_icon_words + put, .raster = args->taskbar_icon);
     const X11Id icon = x11_intern_atom(args->system->display, "_NET_WM_ICON", 0);
-    x11_change_property(args->system->display, args->system->window, icon, X11_ATOM_CARDINAL, 32u, s_icon_words,
-                        words);
+    x11_change_property(args->system->display, args->system->window, icon, X11_ATOM_CARDINAL, 32u, s_icon_words, words);
     (void)x11_wire_flush(args->system->display);
 }
 
@@ -963,19 +1185,7 @@ void gui_system_on_position(const GuiSystemPositionCfg *args)
     args->position_out->y = y;
     args->position_out->width = width;
     args->position_out->height = height;
-    args->position_out->maximized = 0;
-    // the states of the window, at max the 32 that the call read before
-    embed_u32 states[32];
-    X11Property property = {.out = states, .capacity = sizeof(states)};
-    if (x11_get_property(display, args->system_read->window, args->system_read->state, X11_ATOM_ATOM, &property) &&
-        (property.format == 32u))
-    {
-        for (unsigned long long at = 0ULL; at < (property.bytes / 4ULL); at += 1ULL)
-        {
-            args->position_out->maximized =
-                args->position_out->maximized || (states[at] == args->system_read->state_maximized_vertical);
-        }
-    }
+    args->position_out->maximized = EMBED_CALL(system_maximized_read, SystemX11Ctx, .system_read = args->system_read);
 }
 
 int gui_system_scale(const GuiSystemPositionCfg *args)

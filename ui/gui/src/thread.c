@@ -720,8 +720,11 @@ static void view_preferences_follow(void)
                 EMBED_CALL(gui_window_table.preferences_hits, GuiWindowHitsCfg, .window = window, .hits = map);
                 EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = CLI_VIEW_PREFERENCES);
             }
-            const CliViewOrder order = {
-                .type = CLI_VIEW_ORDER_PRESENT, .surface = CLI_VIEW_PREFERENCES, .raster = window->preferences_raster};
+            const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
+                                        .surface = CLI_VIEW_PREFERENCES,
+                                        .raster = window->preferences_raster,
+                                        .border_active = window->palette->signal,
+                                        .border_inactive = window->palette->line};
             if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
             {
                 s_view.presenting_preferences = 1;
@@ -771,8 +774,11 @@ static void view_dialog_follow(void)
                 EMBED_CALL(gui_window_dialog_hits_table.hits, GuiWindowHitsCfg, .window = window, .hits = map);
                 EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = CLI_VIEW_DIALOG);
             }
-            const CliViewOrder order = {
-                .type = CLI_VIEW_ORDER_PRESENT, .surface = CLI_VIEW_DIALOG, .raster = window->dialog_raster};
+            const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
+                                        .surface = CLI_VIEW_DIALOG,
+                                        .raster = window->dialog_raster,
+                                        .border_active = window->palette->signal,
+                                        .border_inactive = window->palette->line};
             if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
             {
                 s_view.presenting_dialog = 1;
@@ -796,7 +802,9 @@ static void view_part_order(const ViewThreadCtx *args)
     const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT_PART,
                                 .surface = CLI_VIEW_MAIN,
                                 .part = args->part,
-                                .raster = *((window->displayed != NULL) ? window->displayed : window->raster)};
+                                .raster = *((window->displayed != NULL) ? window->displayed : window->raster),
+                                .border_active = window->palette->signal,
+                                .border_inactive = window->palette->line};
     s_view.presenting_main = EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order);
 }
 
@@ -831,8 +839,11 @@ static void view_frame(void)
             EMBED_CALL(gui_window_table.hits, GuiWindowHitsCfg, .window = window, .hits = map);
             EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = CLI_VIEW_MAIN);
         }
-        const CliViewOrder order = {
-            .type = CLI_VIEW_ORDER_PRESENT, .surface = CLI_VIEW_MAIN, .raster = *window->raster};
+        const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
+                                    .surface = CLI_VIEW_MAIN,
+                                    .raster = *window->raster,
+                                    .border_active = window->palette->signal,
+                                    .border_inactive = window->palette->line};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.presenting_main = 1;

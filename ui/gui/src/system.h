@@ -125,11 +125,15 @@ struct GuiSystemTitleIconCfg
     const GuiRaster *taskbar_icon;
 };
 
+// A raster to show on the window, or the part `part` of it. The theme's colors of the window's border while it has the
+// focus and while it has not come with it, 0 for no border. A system whose compositor draws the border reads neither
 struct GuiSystemRasterCfg
 {
     GuiSystem *system;
     const GuiRaster *raster;
     GuiRect part;
+    GuiColor border_active;
+    GuiColor border_inactive;
 };
 
 struct GuiSystemCfg

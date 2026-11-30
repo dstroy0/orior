@@ -343,8 +343,7 @@ static int x11_fill(X11Wire *wire, int wait)
     }
     for (;;)
     {
-        const kernel_ssize got =
-            kernel_recv(wire->descriptor, wire->in + wire->in_end, X11_IN_BYTES - wire->in_end, 0);
+        const kernel_ssize got = kernel_recv(wire->descriptor, wire->in + wire->in_end, X11_IN_BYTES - wire->in_end, 0);
         if (got > 0)
         {
             // Explicit cast takes a count that the buffer bounds
@@ -1198,8 +1197,8 @@ static unsigned int x11_auth_cookie(const X11Peer *peer, unsigned int number, un
         const int number_matches =
             (lengths[1] == 0u) ||
             x11_auth_same(entry_number, lengths[1], (const unsigned char *)number_text, number_length);
-        const int cookie_named = x11_auth_same(entry_name, lengths[2], (const unsigned char *)X11_COOKIE_NAME,
-                                               X11_COOKIE_NAME_BYTES);
+        const int cookie_named =
+            x11_auth_same(entry_name, lengths[2], (const unsigned char *)X11_COOKIE_NAME, X11_COOKIE_NAME_BYTES);
         if (address_matches && number_matches && cookie_named && (lengths[3] <= X11_AUTH_FIELD_BYTES))
         {
             found = lengths[3];
@@ -1214,8 +1213,7 @@ static unsigned int x11_auth_cookie(const X11Peer *peer, unsigned int number, un
 
 // The setup sent and the server's answer read, as the encoding of Connection Setup lays them. The call keeps the screen
 // of `screen_number`. Returns 1, or 0 where the server refused or the screen is not there
-static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int cookie_length,
-                     unsigned int screen_number)
+static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int cookie_length, unsigned int screen_number)
 {
     const unsigned int name_length = (cookie_length > 0u) ? X11_COOKIE_NAME_BYTES : 0u;
     x11_put8(wire, 0x6cu);
@@ -1449,9 +1447,9 @@ X11Id x11_intern_atom(X11Wire *wire, const char *name, int only_if_exists)
 // the values of `attributes` in the order of their bits, and their count
 static unsigned int x11_values_count(const X11Attributes *attributes)
 {
-    static const embed_u32 s_bits[7] = {X11_CW_BACK_PIXMAP,       X11_CW_BACK_PIXEL, X11_CW_BORDER_PIXEL,
-                                        X11_CW_OVERRIDE_REDIRECT, X11_CW_EVENT_MASK, X11_CW_COLORMAP,
-                                        X11_CW_CURSOR};
+    static const embed_u32 s_bits[7] = {
+        X11_CW_BACK_PIXMAP, X11_CW_BACK_PIXEL, X11_CW_BORDER_PIXEL, X11_CW_OVERRIDE_REDIRECT,
+        X11_CW_EVENT_MASK,  X11_CW_COLORMAP,   X11_CW_CURSOR};
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
@@ -1556,8 +1554,8 @@ void x11_unmap_window(X11Wire *wire, X11Id window)
 void x11_configure_window(X11Wire *wire, X11Id window, unsigned int mask, int x, int y, unsigned int width,
                           unsigned int height)
 {
-    const unsigned int known = mask & (X11_CONFIG_X | X11_CONFIG_Y | X11_CONFIG_WIDTH | X11_CONFIG_HEIGHT |
-                                       X11_CONFIG_STACK_MODE);
+    const unsigned int known =
+        mask & (X11_CONFIG_X | X11_CONFIG_Y | X11_CONFIG_WIDTH | X11_CONFIG_HEIGHT | X11_CONFIG_STACK_MODE);
     unsigned int values = 0u;
     for (unsigned int bit = 1u; bit <= X11_CONFIG_STACK_MODE; bit <<= 1u)
     {
@@ -1610,8 +1608,8 @@ int x11_get_geometry(X11Wire *wire, X11Id drawable, unsigned int *width, unsigne
     return 1;
 }
 
-void x11_change_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, unsigned int format,
-                         const void *data, unsigned long long count)
+void x11_change_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, unsigned int format, const void *data,
+                         unsigned long long count)
 {
     const unsigned long long bytes = count * (format / 8u);
     if (((format != 8u) && (format != 16u) && (format != 32u)) ||
@@ -1667,7 +1665,7 @@ int x11_get_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, X1
     x11_put32(wire, 0u);
     // Explicit cast writes the units of 4 bytes that the buffer holds, at max what a CARD32 counts
     x11_put32(wire, (embed_u32)(((property_out->capacity / 4ULL) < 0xffffffffULL) ? (property_out->capacity / 4ULL)
-                                                                                    : 0xffffffffULL));
+                                                                                  : 0xffffffffULL));
     if (!x11_reply(wire, wire->sent, head))
     {
         return 0;
@@ -1903,21 +1901,21 @@ int x11_put_image(X11Wire *wire, const X11ImageCfg *cfg)
     unsigned int pad = 0u;
     for (unsigned int at = 0u; at < wire->format_count; at += 1u)
     {
-        pad = ((wire->formats[at].depth == cfg->depth) && (wire->formats[at].bits == 32u)) ? wire->formats[at].pad
-                                                                                             : pad;
+        pad =
+            ((wire->formats[at].depth == cfg->depth) && (wire->formats[at].bits == 32u)) ? wire->formats[at].pad : pad;
     }
     if ((pad == 0u) || (cfg->width == 0u) || (cfg->height == 0u))
     {
         return pad != 0u;
     }
     // the bytes that one request carries past its header, as PutSubImage of PutImage.c counts them
-    const unsigned long long units = (wire->max_request < X11_PUT_IMAGE_UNITS_MAX) ? wire->max_request
-                                                                                    : X11_PUT_IMAGE_UNITS_MAX;
+    const unsigned long long units =
+        (wire->max_request < X11_PUT_IMAGE_UNITS_MAX) ? wire->max_request : X11_PUT_IMAGE_UNITS_MAX;
     const unsigned long long available = (units * 4ULL) - X11_PUT_IMAGE_HEADER;
     // the bytes of a row of `columns` pixels, padded to the pad of the format
     const unsigned long long pad_bytes = pad / 8u;
-    const unsigned long long whole_row = ((((unsigned long long)cfg->width * 4ULL) + pad_bytes - 1ULL) / pad_bytes) *
-                                         pad_bytes;
+    const unsigned long long whole_row =
+        ((((unsigned long long)cfg->width * 4ULL) + pad_bytes - 1ULL) / pad_bytes) * pad_bytes;
     if (whole_row <= available)
     {
         // Explicit cast takes the rows that fit one request, at least one
@@ -2114,6 +2112,77 @@ void x11_shape_cleared(X11Wire *wire, unsigned int opcode, X11Id window, unsigne
     x11_put32(wire, window);
     x11_put_i16(wire, 0);
     x11_put_i16(wire, 0);
+}
+
+// The rectangles of a request, a RECTANGLE each: x and y an INT16, the width and the height a CARD16
+static void x11_put_rectangles(X11Wire *wire, const X11Rectangle *rectangles, unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        x11_put_i16(wire, rectangles[at].x);
+        x11_put_i16(wire, rectangles[at].y);
+        x11_put16(wire, rectangles[at].width);
+        x11_put16(wire, rectangles[at].height);
+    }
+}
+
+void x11_shape_rectangles(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int kind, unsigned int ordering,
+                          const X11Rectangle *rectangles, unsigned int count)
+{
+    // the request is 16 bytes and 8 for each rectangle: its length 4+2n words (shape.xml)
+    if (!x11_request(wire, opcode, 1u, 4ULL + (2ULL * count)))
+    {
+        return;
+    }
+    x11_put8(wire, X11_SHAPE_SET);
+    x11_put8(wire, kind);
+    x11_put8(wire, ordering);
+    x11_put8(wire, 0u);
+    x11_put32(wire, window);
+    x11_put_i16(wire, 0);
+    x11_put_i16(wire, 0);
+    x11_put_rectangles(wire, rectangles, count);
+}
+
+void x11_shape_removed(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int kind)
+{
+    // ShapeMask: 20 bytes, its length 5 words, and a source of None, which is 0 (shape.xml)
+    if (!x11_request(wire, opcode, 2u, 5ULL))
+    {
+        return;
+    }
+    x11_put8(wire, X11_SHAPE_SET);
+    x11_put8(wire, kind);
+    x11_put16(wire, 0u);
+    x11_put32(wire, window);
+    x11_put_i16(wire, 0);
+    x11_put_i16(wire, 0);
+    x11_put32(wire, X11_NONE);
+}
+
+void x11_change_gc_foreground(X11Wire *wire, X11Id gc, embed_u32 pixel)
+{
+    // ChangeGC: opcode 56, its length 3+n words with one value (x11protocol.xml)
+    if (!x11_request(wire, 56u, 0u, 4ULL))
+    {
+        return;
+    }
+    x11_put32(wire, gc);
+    x11_put32(wire, X11_GC_FOREGROUND);
+    x11_put32(wire, pixel);
+}
+
+void x11_poly_fill_rectangle(X11Wire *wire, X11Id drawable, X11Id gc, const X11Rectangle *rectangles,
+                             unsigned int count)
+{
+    // PolyFillRectangle: opcode 70, its length 3+2n words (x11protocol.xml)
+    if ((count == 0u) || !x11_request(wire, 70u, 0u, 3ULL + (2ULL * count)))
+    {
+        return;
+    }
+    x11_put32(wire, drawable);
+    x11_put32(wire, gc);
+    x11_put_rectangles(wire, rectangles, count);
 }
 
 // ---- the keyboard, as KeyBind.c translates it ----
@@ -2467,18 +2536,17 @@ unsigned int x11_key_lookup(X11Wire *wire, unsigned int keycode, unsigned int st
     const embed_u32 high = sym >> 8u;
     if ((sym == X11_NO_SYMBOL) || (capacity == 0u) ||
         !((high == 0u) ||
-          ((high == 0xffu) &&
-           (((sym >= X11_XK_BACKSPACE) && (sym <= X11_XK_CLEAR)) || (sym == X11_XK_RETURN) ||
-            (sym == X11_XK_ESCAPE) || (sym == X11_XK_KP_SPACE) || (sym == X11_XK_KP_TAB) ||
-            (sym == X11_XK_KP_ENTER) || ((sym >= X11_XK_KP_MULTIPLY) && (sym <= X11_XK_KP_9)) ||
-            (sym == X11_XK_KP_EQUAL) || (sym == X11_XK_DELETE)))))
+          ((high == 0xffu) && (((sym >= X11_XK_BACKSPACE) && (sym <= X11_XK_CLEAR)) || (sym == X11_XK_RETURN) ||
+                               (sym == X11_XK_ESCAPE) || (sym == X11_XK_KP_SPACE) || (sym == X11_XK_KP_TAB) ||
+                               (sym == X11_XK_KP_ENTER) || ((sym >= X11_XK_KP_MULTIPLY) && (sym <= X11_XK_KP_9)) ||
+                               (sym == X11_XK_KP_EQUAL) || (sym == X11_XK_DELETE)))))
     {
         return 0u;
     }
     // Explicit cast keeps the low 7 bits of a keysym of the 0xff page, or the byte of one of Latin-1
     unsigned char one = (sym == X11_XK_KP_SPACE) ? (X11_XK_SPACE & 0x7fu)
-                        : (high == 0xffu)       ? (unsigned char)(sym & 0x7fu)
-                                                : (unsigned char)(sym & 0xffu);
+                        : (high == 0xffu)        ? (unsigned char)(sym & 0x7fu)
+                                                 : (unsigned char)(sym & 0xffu);
     if (state & X11_CONTROL_MASK)
     {
         // the control key only where it means something, as _XTranslateKeySym applies it

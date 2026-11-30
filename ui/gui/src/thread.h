@@ -169,7 +169,8 @@ typedef struct
 //   the picture is `part`'s width by its height.
 //
 // A raster's pixels that are not NULL are a new picture. The system copies it, and tells the view that it took it. A
-// `shown` of 0 takes the surface off the screen
+// `shown` of 0 takes the surface off the screen. A raster shown carries the theme's colors of the window's border, its
+// accent with the focus and its divider without it
 #define CLI_VIEW_ORDER_PRESENT 0u
 #define CLI_VIEW_ORDER_PRESENT_PART 1u
 #define CLI_VIEW_ORDER_ACT 2u
@@ -193,6 +194,8 @@ typedef struct
     GuiRaster raster_large;
     unsigned int pointer;
     int shown;
+    GuiColor border_active;
+    GuiColor border_inactive;
 } CliViewOrder;
 
 // What a pixel of a surface is on, as the view last set it out: the client's size and the resize border's width. Also
