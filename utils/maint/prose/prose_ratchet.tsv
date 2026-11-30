@@ -694,7 +694,7 @@ ui/cli/src/code/references.c	1
 ui/cli/src/code/schema.c	1
 ui/cli/src/code/schema.h	1
 ui/cli/src/code/schema_complete.c	1
-ui/cli/src/code/schema_internal.h	31
+ui/cli/src/code/schema_internal.h	1
 ui/cli/src/code/shape.c	1
 ui/cli/src/code/structure.h	1
 ui/cli/src/code/symbols.c	1
