@@ -102,7 +102,7 @@ int platform_folder_made_as(const char *path, unsigned int mode);
 
 // The process ended at once with `code` as its exit code. Nothing of the platform closes first.
 // platform_process_ended closes the platform, then calls this
-void platform_process_exited(int code);
+PLATFORM_NORETURN void platform_process_exited(int code);
 
 // The words of the command line of the process outside the pool, each terminated, and their count in `*count`.
 // The array ends with NULL. A system whose entry gives the words answers NULL

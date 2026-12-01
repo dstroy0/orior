@@ -5059,6 +5059,12 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             doubles_push(&other_z, lock.z);
         }
     }
+    // The code compares each side by its highest and its middle. Below N = 6 every n is a prime power, and no other n
+    // has a lock
+    if ((power_z.count == 0u) || (other_z.count == 0u))
+    {
+        zeta_stop("the cells reach too few n to lock both the prime powers and the other n");
+    }
     double cut = other_z.values[0];
     for (size_t at = 1u; at < other_z.count; at += 1u)
     {
@@ -5116,6 +5122,11 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         mmgr_line_fixed(output_line, (double)(ratio.values[(9u * ratio.count) / 10u]), 4u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
+    }
+    // the zeros located give the zeros' range, and cells with none give no range
+    if (gammas.count == 0u)
+    {
+        zeta_stop("the cells hold no zero to range");
     }
     double t_low = gammas.values[0];
     double t_high = gammas.values[0];
@@ -6360,9 +6371,10 @@ static embed_i64 twist_cell(const char *binary, const TuringConstants *constants
         const size_t high = idx.values[((pair->finish + 1u) < last) ? (pair->finish + 1u) : last];
         figure_of(fine, squares, low, high, &tally->figures);
     }
-    // The span is a small positive count of fine steps.
+    // The span is a small positive count of fine steps. A window starts below count - span - 1, and a lot too short for
+    // one window takes none.
     const size_t span = (size_t)(3 * step);
-    for (int window = 0; window < 60; window += 1)
+    for (int window = 0; (count > (span + 1u)) && (window < 60); window += 1)
     {
         // The width of the lot is far below 2^32.
         const size_t low = (size_t)twister_below(lot, (embed_u32)(count - span - 1u));

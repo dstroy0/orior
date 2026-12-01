@@ -390,6 +390,12 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
     {
         zeta_stop("the device output has no width");
     }
+    // A value's words go into 64 words and then into the limbs of an exact integer, ORIOR_EXACT_LIMBS of them, which
+    // this program's build sets to 32. One word at least holds its sign
+    if ((limbs < 1) || (limbs > 64) || ((unsigned long long)limbs > (unsigned long long)ORIOR_EXACT_LIMBS))
+    {
+        zeta_stop("the device output's width is not 1 word to the exact integer's limbs");
+    }
     while (platform_file_text_read(line, sizeof(line), output) != NULL)
     {
         line[EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,

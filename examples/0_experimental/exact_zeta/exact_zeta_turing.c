@@ -464,6 +464,11 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, emb
             cursor += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = cursor, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                  .other = " \r\n");
         }
+        // a listed point is its sign, its S and its flag last: three words at least
+        if (count < 3u)
+        {
+            zeta_stop("a listed point has fewer than its sign, its S and its flag");
+        }
         if (row_count >= capacity)
         {
             capacity *= 2u;
@@ -841,6 +846,11 @@ static embed_i64 control_choose(Control *control, embed_i64 nu, embed_i64 above)
             best = p;
             best_cost = cost;
         }
+    }
+    // a cell whose rises need a lattice finer than TURING_FINEST has no lattice here, and 2^p of no p is no count
+    if (best < 0)
+    {
+        zeta_stop("a cell needs a lattice finer than TURING_FINEST");
     }
     if ((above < 0) && (control->last_p >= 0))
     {

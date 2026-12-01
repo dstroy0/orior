@@ -300,7 +300,8 @@ def _time():
 
         if bits <= (1 << 26):
             start = time.perf_counter()
-            left * right
+            # the host's own multiply, timed; its product is not kept
+            _ = left * right
             native = time.perf_counter() - start
         else:
             native = None

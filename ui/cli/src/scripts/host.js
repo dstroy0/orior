@@ -306,7 +306,12 @@ process.stdin.on("data", (piece) => {
     } catch {
       continue;
     }
-    received(message);
+    // A body that is valid JSON but no object, as null is, is no message. A failure inside a message goes to the window
+    // as an error line. A rejection with no handler would end the host, as Node ends a process on one
+    if (message === null || typeof message !== "object") {
+      continue;
+    }
+    received(message).catch((error) => logged(1, [`the host failed on a message: ${String(error?.message ?? error)}`]));
   }
 });
 process.stdin.on("end", () => process.exit(0));

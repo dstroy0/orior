@@ -220,44 +220,44 @@
 <div class="box" id="panel" style="left: 14px; top: 14px; width: 236px">
   <h4>Reading</h4>
   <div class="row">
-    <label>edge level</label>
+    <label for="level">edge level</label>
     <input type="range" id="level" min="1" max="999" value="120" />
     <span class="val" id="levelOut">–</span>
   </div>
   <div class="row">
-    <label>edge</label>
+    <label for="sharp">edge</label>
     <input type="range" id="sharp" min="0" max="100" value="26" />
     <span class="val" id="sharpOut">soft</span>
   </div>
   <div class="row">
-    <label>surface</label>
+    <label for="beacon">surface</label>
     <select id="beacon">
       <option value="1">torsion, gated</option>
       <option value="0">magnitude ramp</option>
     </select>
   </div>
   <div class="row">
-    <label>noise floor</label>
+    <label for="floor">noise floor</label>
     <input type="range" id="floor" min="1" max="90" value="34" />
     <span class="val" id="floorOut">0.34</span>
   </div>
   <div class="row">
-    <label>beacon</label>
+    <label for="boost">beacon</label>
     <input type="range" id="boost" min="5" max="80" value="26" />
     <span class="val" id="boostOut">2.6</span>
   </div>
   <div class="row">
-    <label>conduction</label>
+    <label for="tau">conduction</label>
     <input type="range" id="tau" min="0" max="100" value="0" />
     <span class="val" id="tauOut">as built</span>
   </div>
   <div class="row">
-    <label>observer</label>
+    <label for="dist">observer</label>
     <input type="range" id="dist" min="105" max="600" value="340" />
     <span class="val" id="distOut">3.4 R</span>
   </div>
   <div class="row">
-    <label>circles</label>
+    <label for="rings">circles</label>
     <select id="rings">
       <option value="over">on the surface</option>
       <option value="only">circles alone</option>
@@ -265,7 +265,7 @@
     </select>
   </div>
   <div class="row">
-    <label>opacity</label>
+    <label for="fade">opacity</label>
     <input type="range" id="fade" min="15" max="100" value="94" />
     <span class="val" id="fadeOut">94</span>
   </div>

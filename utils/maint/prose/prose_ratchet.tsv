@@ -127,14 +127,14 @@ examples/00_blob_viz_tools/toolbox/shapes/surface.js	14
 examples/00_blob_viz_tools/toolbox/ui/bar.js	7
 examples/00_blob_viz_tools/topology_match.py	30
 examples/00_blob_viz_tools/torus_count.py	25
-examples/00_blob_viz_tools/track_room_template.html	14
+examples/00_blob_viz_tools/track_room_template.html	13
 examples/00_blob_viz_tools/unmodeled.py	48
 examples/00_blob_viz_tools/view/blind_view.html	2
 examples/00_blob_viz_tools/view/earth_view.html	1
 examples/00_blob_viz_tools/view/scope_view.html	5
 examples/00_blob_viz_tools/view/shapes_view.html	24
 examples/00_blob_viz_tools/view/survey_view.html	1
-examples/00_blob_viz_tools/view/track_room.html	14
+examples/00_blob_viz_tools/view/track_room.html	13
 examples/00_blob_viz_tools/wire_compute.py	46
 examples/0_experimental/bloom_is_the_sift_theorem.py	8
 examples/0_experimental/collaborative_filter.py	13
@@ -368,7 +368,7 @@ examples/proofing/digit_engine.py	36
 examples/proofing/digit_reach.py	26
 examples/proofing/exact_harmonics.py	14
 examples/proofing/four_step.py	17
-examples/proofing/gpu_multiply.py	41
+examples/proofing/gpu_multiply.py	38
 examples/proofing/host_bench.py	15
 examples/proofing/precision_floor.py	36
 examples/proofing/precision_plot.py	25

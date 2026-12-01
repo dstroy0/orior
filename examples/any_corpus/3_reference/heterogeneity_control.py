@@ -56,8 +56,10 @@ def score(path):
     done = subprocess.run([sys.executable, SCORER, path], capture_output=True, text=True)
     for line in done.stdout.splitlines():
         fields = line.split()
+        # The columns are the corpus, the constant and the all-words average. The constant is - where the scorer picks
+        # no word, and the average is a number either way
         if len(fields) >= 3 and fields[0] == os.path.basename(path)[:-4]:
-            return float(fields[2]) if fields[1] == "-" else float(fields[2])
+            return float(fields[2])
     return None
 
 

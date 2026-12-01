@@ -6,6 +6,7 @@
  */
 #include "zeta_shuffle.h"
 #include "embed_types.h"
+#include "zeta_exact.h"
 
 /**
  * @brief Fills the state from one word, by the linear recurrence of MT19937.
@@ -104,6 +105,11 @@ double twister_random(ZetaTwister *twister)
 
 embed_u32 twister_below(ZetaTwister *twister, embed_u32 bound)
 {
+    // no draw lies below 0, and the shift below would be by the word's 32 bits
+    if (bound == 0u)
+    {
+        zeta_stop("a draw below 0 asked of the twister");
+    }
     embed_u32 bits = 0u;
     for (embed_u32 rest = bound; rest != 0u; rest >>= 1u)
     {

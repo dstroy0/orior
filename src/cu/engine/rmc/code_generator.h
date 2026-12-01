@@ -70,6 +70,9 @@ class CodeGenerator : public Target
     // a code generator that code_generator() makes lives in a cell of the pool, which `cell` is
     static void *operator new(size_t bytes, void *cell);
 
+    // a code generator lives only in a cell of the pool, and so has no new of its own storage
+    static void *operator new(size_t bytes) = delete;
+
     // the cell given back where the construction in it failed
     static void operator delete(void *cell, void *place);
 

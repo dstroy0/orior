@@ -322,13 +322,19 @@ EV.frameLoop = (app, now) => {
     if (key !== app.compacted) {
       app.compacting = true;
       EV.writeLayout(gpu, values);
-      EV.compact(gpu, range.leafPast - range.leafFirst, range.runPast - range.runFirst).then((result) => {
-        app.drawn = result.drawn;
-        app.compactMs = result.ms;
-        app.compacted = key;
-        app.compacting = false;
-        app.dirty = true;
-      });
+      // a compaction that fails ends too, and says why. Else its flag would stay set and no frame would compact again
+      EV.compact(gpu, range.leafPast - range.leafFirst, range.runPast - range.runFirst)
+        .then((result) => {
+          app.drawn = result.drawn;
+          app.compactMs = result.ms;
+          app.compacted = key;
+          app.compacting = false;
+          app.dirty = true;
+        })
+        .catch((error) => {
+          app.compacting = false;
+          EV.$("where").textContent = `error: ${error.message}`;
+        });
     } else if (app.dirty) {
       EV.writeLayout(gpu, values);
       const table = app.object.frames;

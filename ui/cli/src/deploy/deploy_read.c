@@ -201,15 +201,11 @@ EMBED_INLINE int read_deployment(const DeployReadCtx *args)
     args->deployment->retain = 5ULL;
     if (retain_node != CLI_JSON_NONE)
     {
-        unsigned long long length = 0ULL;
-        const char *const digits = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
-                                              .json_read = json, .node = retain_node, .type = CFG_JSON_NUMBER)
-                                       ? (json->text + json->node[retain_node].text)
-                                       : "";
-        length = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
-                            .node = retain_node, .type = CFG_JSON_NUMBER)
-                     ? json->node[retain_node].length
-                     : 0ULL;
+        // one answer of whether the node is a number gives both the digits and their count
+        const int numeric = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+                                       .node = retain_node, .type = CFG_JSON_NUMBER);
+        const char *const digits = numeric ? (json->text + json->node[retain_node].text) : "";
+        const unsigned long long length = numeric ? json->node[retain_node].length : 0ULL;
         unsigned long long value = 0ULL;
         int whole = (length > 0u);
         unsigned long long at = 0ULL;

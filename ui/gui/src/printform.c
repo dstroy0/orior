@@ -43,8 +43,8 @@ static char s_title[CLI_PATH_MAX_LEN];
 // the papers in the order a press steps them, as the listing's layout names them
 static const char *const s_papers[2] = {"a4", "letter"};
 // each row's label, its name in the listing's layout, and the print button's text, the command's name
-static const char *const s_labels[PRINTFORM_ROWS] = {"path",  "uri",   "paper",  "landscape",
-                                                     "gray",  "pages", "copies", "print"};
+static const char *const s_labels[PRINTFORM_ROWS] = {"path", "uri",   "paper",  "landscape",
+                                                     "gray", "pages", "copies", "print"};
 
 typedef struct
 {
@@ -118,9 +118,9 @@ EMBED_INLINE void printform_fill(const PrintformCtx *args)
                .color = args->color);
 }
 
-// A row drawn: its label in the label column, then its value. A field is a box with its text, its border in signal while
-// it has the keys. The paper is its name in a box, a box turned on shows signal inside, and the button is its label in
-// a box
+// A row drawn: its label in the label column, then its value. A field is a box with its text, its border in signal
+// while it has the keys. The paper is its name in a box, a box turned on shows signal inside, and the button is its
+// label in a box
 EMBED_INLINE void printform_row_draw(const PrintformCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -153,13 +153,14 @@ EMBED_INLINE void printform_row_draw(const PrintformCtx *args)
     const char *const text = button                           ? s_labels[args->row]
                              : (args->row == PRINTFORM_PAPER) ? s_papers[s_paper]
                                                               : s_fields[field].text;
-    const unsigned long long length = button                           ? label_length
-                                      : (args->row == PRINTFORM_PAPER) ? cellul.len(&(CatenaFinitaCfg){
-                                                                             .src = s_papers[s_paper], .cap = 8ULL})
-                                                                       : s_fields[field].length;
+    const unsigned long long length = button ? label_length
+                                      : (args->row == PRINTFORM_PAPER)
+                                          ? cellul.len(&(CatenaFinitaCfg){.src = s_papers[s_paper], .cap = 8ULL})
+                                          : s_fields[field].length;
     const int keys = (field < 4u) && (s_focused == args->row);
     const GuiRect frame = button ? (GuiRect){value.x, value.y, label, value.height} : value;
-    EMBED_CALL(printform_fill, PrintformCtx, .work = work, .rect = frame, .color = keys ? palette->signal : palette->line);
+    EMBED_CALL(printform_fill, PrintformCtx, .work = work, .rect = frame,
+               .color = keys ? palette->signal : palette->line);
     EMBED_CALL(printform_fill, PrintformCtx, .work = work,
                .rect = (GuiRect){frame.x + one, frame.y + one, frame.width - (2 * one), frame.height - (2 * one)},
                .color = button ? palette->button : palette->editor_background);
@@ -175,7 +176,8 @@ EMBED_INLINE void printform_row_draw(const PrintformCtx *args)
 
 static void printform_draw(const GuiWorkCfg *args)
 {
-    EMBED_CALL(printform_fill, PrintformCtx, .work = args, .rect = args->rect, .color = args->palette->editor_background);
+    EMBED_CALL(printform_fill, PrintformCtx, .work = args, .rect = args->rect,
+               .color = args->palette->editor_background);
     for (unsigned int row = 0u; row < PRINTFORM_ROWS; row += 1u)
     {
         EMBED_CALL(printform_row_draw, PrintformCtx, .work = args, .row = row);
@@ -271,10 +273,10 @@ EMBED_INLINE void printform_printed(const PrintformCtx *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int printed = gui_printform_print(&(GuiPrintformCfg){.err_msg = &err_msg});
-    cli_notice_post(&(CliNoticesCfg){
-        .text = printed ? ((s_fields[1].length != 0ULL) ? s_fields[1].text : s_fields[0].text)
-                        : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : s_labels[PRINTFORM_BUTTON]),
-        .failed = !printed});
+    cli_notice_post(
+        &(CliNoticesCfg){.text = printed ? ((s_fields[1].length != 0ULL) ? s_fields[1].text : s_fields[0].text)
+                                         : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : s_labels[PRINTFORM_BUTTON]),
+                         .failed = !printed});
 }
 
 // A press on a row: a field takes the keys, the paper steps to the next, a box turns, and the button prints
@@ -311,7 +313,13 @@ static unsigned int printform_wheel(const GuiWorkCfg *args)
 EMBED_INLINE void printform_erased(const PrintformCtx *args)
 {
     (void)args;
-    PrintformField *const field = &s_fields[EMBED_CALL(printform_field_of, PrintformCtx, .row = s_focused)];
+    // a row with no field, 4, has no text to erase, as for the text typed
+    const unsigned int at = EMBED_CALL(printform_field_of, PrintformCtx, .row = s_focused);
+    if (at >= 4u)
+    {
+        return;
+    }
+    PrintformField *const field = &s_fields[at];
     while (field->length > 0ULL)
     {
         field->length -= 1ULL;
@@ -350,7 +358,7 @@ static unsigned int printform_key(const GuiWorkCfg *args)
         return GUI_WORK_CLOSES;
     }
     return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}) ? GUI_WORK_PASSED
-                                                                                              : GUI_WORK_TAKEN;
+                                                                                             : GUI_WORK_TAKEN;
 }
 
 // text typed goes after the text of the field with the keys, what passes its bound left off

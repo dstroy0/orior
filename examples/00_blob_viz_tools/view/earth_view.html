@@ -115,11 +115,11 @@
 
   <div class="bar">
     <div class="levers">
-      <div class="lever"><span>Local hour the dip belongs to <var id="vPeak">16</var>:00</span>
-        <input type="range" id="peak" min="0" max="23" value="16" step="1">
+      <div class="lever"><span id="lever-peak">Local hour the dip belongs to <var id="vPeak">16</var>:00</span>
+        <input aria-labelledby="lever-peak" type="range" id="peak" min="0" max="23" value="16" step="1">
       </div>
-      <div class="lever"><span>Radius exaggeration <var id="vGain">6</var>×</span>
-        <input type="range" id="gain" min="1" max="14" value="6" step="1">
+      <div class="lever"><span id="lever-gain">Radius exaggeration <var id="vGain">6</var>×</span>
+        <input aria-labelledby="lever-gain" type="range" id="gain" min="1" max="14" value="6" step="1">
       </div>
       <div class="lever"><span>Reference longitudes</span>
         <div class="seg" role="group" id="segRegions">

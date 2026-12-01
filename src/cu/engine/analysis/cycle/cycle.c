@@ -343,9 +343,10 @@ long cycle_record_run_host(const CycleRecordHostRequest *request)
     }
     for (unsigned int at = 0u; at < layout->steps; at += 1u)
     {
-        // the exact integer of the host cannot hold a step wider than it
-        if (!CYCLE_CHECK(layout->step_table[at].limbs <= ORIOR_EXACT_LIMBS, &layout->step_table[at], error,
-                         ENGINE_ERROR_REQUEST))
+        // the exact integer of the host cannot hold a step wider than it. A step of no limbs has no top limb to mask.
+        // The run refuses it, as it refuses no steps or no out limbs
+        if (!CYCLE_CHECK((layout->step_table[at].limbs != 0u) && (layout->step_table[at].limbs <= ORIOR_EXACT_LIMBS),
+                         &layout->step_table[at], error, ENGINE_ERROR_REQUEST))
         {
             return CYCLE_ERROR;
         }

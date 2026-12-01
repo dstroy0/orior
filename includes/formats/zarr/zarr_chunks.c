@@ -235,7 +235,8 @@ void zarr_place(const ZarrWalk *walk, const unsigned long long *position, const 
         if (inside != 0u)
         {
             unsigned long long run = step;
-            if (identity != 0u)
+            // a rank of 0 has no last axis, as `last` above takes it
+            if ((identity != 0u) && (rank != 0u))
             {
                 const unsigned long long remaining =
                     layout->extent.sizes[rank - 1u] - (origin[rank - 1u] + counter[rank - 1u]);

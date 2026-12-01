@@ -65,21 +65,21 @@ td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 <div id="controls" class="panel">
   <div class="section">
     <h2>The Tissue</h2>
-    <div class="row"><label>sample</label><select id="sample" style="grid-column: span 2"></select></div>
+    <div class="row"><label for="sample">sample</label><select id="sample" style="grid-column: span 2"></select></div>
   </div>
   <div class="section">
     <h2>The Frame Clock</h2>
-    <div class="row"><label>clock</label><input id="clock" type="range" min="0" max="0" step="0.001" value="0"><span class="value" id="clockValue">0</span></div>
-    <div class="row"><label>rate</label><input id="rate" type="range" min="0" max="4" step="1" value="0"><span class="value" id="rateValue">held</span></div>
+    <div class="row"><label for="clock">clock</label><input id="clock" type="range" min="0" max="0" step="0.001" value="0"><span class="value" id="clockValue">0</span></div>
+    <div class="row"><label for="rate">rate</label><input id="rate" type="range" min="0" max="4" step="1" value="0"><span class="value" id="rateValue">held</span></div>
   </div>
   <div class="section">
     <h2>The Cells</h2>
-    <div class="row"><label>cells</label><input id="cellAlpha" type="range" min="0" max="1" step="0.01" value="0.25"><span class="value" id="cellAlphaValue">0.25</span></div>
-    <div class="row"><label>membrane</label><input id="rim" type="range" min="0.5" max="5" step="0.05" value="2.6"><span class="value" id="rimValue">2.60</span></div>
-    <div class="row"><label>coat</label><input id="coat" type="range" min="0" max="0.6" step="0.01" value="0.22"><span class="value" id="coatValue">0.22</span></div>
-    <div class="row"><label>hairs</label><input id="strands" type="range" min="0" max="900" step="10" value="420"><span class="value" id="strandsValue">420</span></div>
-    <div class="row"><label>crowding</label><input id="crowding" type="range" min="0" max="1" step="0.01" value="0.8"><span class="value" id="crowdingValue">0.80</span></div>
-    <div class="row"><label>reach</label><input id="reach" type="range" min="0" max="256" step="1" value="0"><span class="value" id="reachValue">all</span></div>
+    <div class="row"><label for="cellAlpha">cells</label><input id="cellAlpha" type="range" min="0" max="1" step="0.01" value="0.25"><span class="value" id="cellAlphaValue">0.25</span></div>
+    <div class="row"><label for="rim">membrane</label><input id="rim" type="range" min="0.5" max="5" step="0.05" value="2.6"><span class="value" id="rimValue">2.60</span></div>
+    <div class="row"><label for="coat">coat</label><input id="coat" type="range" min="0" max="0.6" step="0.01" value="0.22"><span class="value" id="coatValue">0.22</span></div>
+    <div class="row"><label for="strands">hairs</label><input id="strands" type="range" min="0" max="900" step="10" value="420"><span class="value" id="strandsValue">420</span></div>
+    <div class="row"><label for="crowding">crowding</label><input id="crowding" type="range" min="0" max="1" step="0.01" value="0.8"><span class="value" id="crowdingValue">0.80</span></div>
+    <div class="row"><label for="reach">reach</label><input id="reach" type="range" min="0" max="256" step="1" value="0"><span class="value" id="reachValue">all</span></div>
     <label class="check"><input id="keyOnly" type="checkbox"> only cells the answer key names</label>
     <label class="check"><input id="showLinks" type="checkbox" checked> the tree's links</label>
     <label class="check"><input id="showEdges" type="checkbox" checked> the answer key's steps</label>
@@ -96,8 +96,8 @@ td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 <div id="imageWindow" class="panel">
   <h2 class="grip" id="imageGrip">The Live Image <span id="imageMode">floating · drag onto the volume</span></h2>
   <canvas id="liveImage" width="256" height="256"></canvas>
-  <div class="row"><label>slice z</label><input id="sliceZ" type="range" min="0" max="63" step="1" value="32"><span class="value" id="sliceZValue">32</span></div>
-  <div class="row"><label>opacity</label><input id="imageOpacity" type="range" min="0" max="1" step="0.01" value="0.75"><span class="value" id="imageOpacityValue">0.75</span></div>
+  <div class="row"><label for="sliceZ">slice z</label><input id="sliceZ" type="range" min="0" max="63" step="1" value="32"><span class="value" id="sliceZValue">32</span></div>
+  <div class="row"><label for="imageOpacity">opacity</label><input id="imageOpacity" type="range" min="0" max="1" step="0.01" value="0.75"><span class="value" id="imageOpacityValue">0.75</span></div>
   <div class="buttons"><button id="superimpose">superimpose</button><button id="liftOut">lift out</button></div>
   <div class="note">The stack's own voxels at the clock's frame. Drag the window by its title or picture; drop it on the volume and it lies in the box at its z.</div>
 </div>

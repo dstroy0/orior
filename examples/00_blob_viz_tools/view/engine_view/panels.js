@@ -484,7 +484,7 @@ EV.afterRender = (app, regions) => {
   const now = performance.now();
   if (now - (app.panelsAt || 0) > 250) {
     app.panelsAt = now;
-    EV.fetchRaw(app);
+    void EV.fetchRaw(app);
     EV.paintLines(app);
     EV.paintPanels(app);
   }

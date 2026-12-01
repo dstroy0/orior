@@ -340,6 +340,22 @@ static const SassForm *sass_encoding_form(const SassMachine *machine, unsigned l
     return (found != NULL) ? found->form : NULL;
 }
 
+// register `value` of the bank `bank` put on `line`: the bank's zero register `zero` by its name `zero_name`, as RZ,
+// URZ and PT, else the bank with the register's number
+static void sass_register_put(VerbaLinea *line, const char *bank, const char *zero_name, unsigned long long zero,
+                              unsigned long long value)
+{
+    if (value == zero)
+    {
+        mmgr_line_put(line, zero_name);
+    }
+    else
+    {
+        mmgr_line_put(line, bank);
+        mmgr_line_decimal(line, value, 1u);
+    }
+}
+
 // the text of operand `at`, read from where the assembler writes it
 static void sass_operand_read(const SassForm *form, const SassInstructionParts *base, const SassPlace *place,
                               unsigned int at, unsigned long long low, unsigned long long high,
@@ -364,36 +380,24 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
     switch (form->type[at])
     {
     case SASS_OPERAND_REGISTER: {
-        VerbaLinea formed_line_17;
-        VerbaLinea formed_line_18;
-        (value == 255ULL)
-            ? (formed_line_17 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_17, mark),
-               mmgr_line_put(&formed_line_17, "RZ"), (void)mmgr_line_finish(&formed_line_17), (int)formed_line_17.at)
-            : (formed_line_18 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_18, mark),
-               mmgr_line_put(&formed_line_18, "R"), mmgr_line_decimal(&formed_line_18, value, 1u),
-               (void)mmgr_line_finish(&formed_line_18), (int)formed_line_18.at);
+        VerbaLinea line = mmgr_line_over(operand, room);
+        mmgr_line_put(&line, mark);
+        sass_register_put(&line, "R", "RZ", 255ULL, value);
+        (void)mmgr_line_finish(&line);
     }
         return;
     case SASS_OPERAND_UNIFORM: {
-        VerbaLinea formed_line_19;
-        VerbaLinea formed_line_20;
-        (value == 63ULL)
-            ? (formed_line_19 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_19, mark),
-               mmgr_line_put(&formed_line_19, "URZ"), (void)mmgr_line_finish(&formed_line_19), (int)formed_line_19.at)
-            : (formed_line_20 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_20, mark),
-               mmgr_line_put(&formed_line_20, "UR"), mmgr_line_decimal(&formed_line_20, value, 1u),
-               (void)mmgr_line_finish(&formed_line_20), (int)formed_line_20.at);
+        VerbaLinea line = mmgr_line_over(operand, room);
+        mmgr_line_put(&line, mark);
+        sass_register_put(&line, "UR", "URZ", 63ULL, value);
+        (void)mmgr_line_finish(&line);
     }
         return;
     case SASS_OPERAND_PREDICATE: {
-        VerbaLinea formed_line_21;
-        VerbaLinea formed_line_22;
-        (value == 7ULL)
-            ? (formed_line_21 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_21, mark),
-               mmgr_line_put(&formed_line_21, "PT"), (void)mmgr_line_finish(&formed_line_21), (int)formed_line_21.at)
-            : (formed_line_22 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_22, mark),
-               mmgr_line_put(&formed_line_22, "P"), mmgr_line_decimal(&formed_line_22, value, 1u),
-               (void)mmgr_line_finish(&formed_line_22), (int)formed_line_22.at);
+        VerbaLinea line = mmgr_line_over(operand, room);
+        mmgr_line_put(&line, mark);
+        sass_register_put(&line, "P", "PT", 7ULL, value);
+        (void)mmgr_line_finish(&line);
     }
         return;
     case SASS_OPERAND_IMMEDIATE:
@@ -458,14 +462,10 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
                 ? ".64"
                 : "";
         char named[16];
-        VerbaLinea formed_line_23;
-        VerbaLinea formed_line_24;
-        (value == 255ULL)
-            ? (formed_line_23 = mmgr_line_over(named, sizeof(named)), mmgr_line_put(&formed_line_23, "RZ"),
-               mmgr_line_put(&formed_line_23, wide), (void)mmgr_line_finish(&formed_line_23), (int)formed_line_23.at)
-            : (formed_line_24 = mmgr_line_over(named, sizeof(named)), mmgr_line_put(&formed_line_24, "R"),
-               mmgr_line_decimal(&formed_line_24, value, 1u), mmgr_line_put(&formed_line_24, wide),
-               (void)mmgr_line_finish(&formed_line_24), (int)formed_line_24.at);
+        VerbaLinea named_line = mmgr_line_over(named, sizeof(named));
+        sass_register_put(&named_line, "R", "RZ", 255ULL, value);
+        mmgr_line_put(&named_line, wide);
+        (void)mmgr_line_finish(&named_line);
         // a memory operand that reads a descriptor names its uniform register, desc[] where bit 101 shows it and term[]
         // where it does not
         char operand_value[24] = "";
@@ -474,27 +474,23 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
             const unsigned long long descriptor =
                 sass_bits_read(low, high, place->descriptor.first, place->descriptor.bits);
             const int displayed = (int)sass_bits_read(low, high, SASS_DESCRIPTOR_DISPLAYED, 1u);
-            VerbaLinea formed_line_25;
-            VerbaLinea formed_line_26;
-            (descriptor == SASS_DESCRIPTOR_ZERO)
-                ? (formed_line_25 = mmgr_line_over(operand_value, sizeof(operand_value)),
-                   mmgr_line_put(&formed_line_25, displayed ? "desc" : "term"), mmgr_line_put(&formed_line_25, "[URZ]"),
-                   (void)mmgr_line_finish(&formed_line_25), (int)formed_line_25.at)
-                : (formed_line_26 = mmgr_line_over(operand_value, sizeof(operand_value)),
-                   mmgr_line_put(&formed_line_26, displayed ? "desc" : "term"), mmgr_line_put(&formed_line_26, "[UR"),
-                   mmgr_line_decimal(&formed_line_26, descriptor, 1u), mmgr_line_put(&formed_line_26, "]"),
-                   (void)mmgr_line_finish(&formed_line_26), (int)formed_line_26.at);
+            VerbaLinea descriptor_line = mmgr_line_over(operand_value, sizeof(operand_value));
+            mmgr_line_put(&descriptor_line, displayed ? "desc[" : "term[");
+            sass_register_put(&descriptor_line, "UR", "URZ", SASS_DESCRIPTOR_ZERO, descriptor);
+            mmgr_line_put(&descriptor_line, "]");
+            (void)mmgr_line_finish(&descriptor_line);
         }
-        VerbaLinea formed_line_27;
-        VerbaLinea formed_line_28;
-        (offset == 0ULL)
-            ? (formed_line_27 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_27, operand_value),
-               mmgr_line_put(&formed_line_27, "["), mmgr_line_put(&formed_line_27, named),
-               mmgr_line_put(&formed_line_27, "]"), (void)mmgr_line_finish(&formed_line_27), (int)formed_line_27.at)
-            : (formed_line_28 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_28, operand_value),
-               mmgr_line_put(&formed_line_28, "["), mmgr_line_put(&formed_line_28, named),
-               mmgr_line_put(&formed_line_28, "+0x"), mmgr_line_hex(&formed_line_28, offset, 1u),
-               mmgr_line_put(&formed_line_28, "]"), (void)mmgr_line_finish(&formed_line_28), (int)formed_line_28.at);
+        VerbaLinea line = mmgr_line_over(operand, room);
+        mmgr_line_put(&line, operand_value);
+        mmgr_line_put(&line, "[");
+        mmgr_line_put(&line, named);
+        if (offset != 0ULL)
+        {
+            mmgr_line_put(&line, "+0x");
+            mmgr_line_hex(&line, offset, 1u);
+        }
+        mmgr_line_put(&line, "]");
+        (void)mmgr_line_finish(&line);
         return;
     }
     default: {
@@ -502,7 +498,6 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
         mmgr_line_put(&formed_line_29, mark);
         mmgr_line_put(&formed_line_29, base->operand[at]);
         (void)mmgr_line_finish(&formed_line_29);
-        (void)formed_line_29.at;
     }
         return;
     }
@@ -530,14 +525,9 @@ int sass_encoding_read(const SassMachine *machine, unsigned long long low, unsig
     if ((guard != 7ULL) || (negated != 0ULL))
     {
         char predicate[16];
-        VerbaLinea formed_line_30;
-        VerbaLinea formed_line_31;
-        (guard == 7ULL)
-            ? (formed_line_30 = mmgr_line_over(predicate, sizeof(predicate)), mmgr_line_put(&formed_line_30, "PT"),
-               (void)mmgr_line_finish(&formed_line_30), (int)formed_line_30.at)
-            : (formed_line_31 = mmgr_line_over(predicate, sizeof(predicate)), mmgr_line_put(&formed_line_31, "P"),
-               mmgr_line_decimal(&formed_line_31, guard, 1u), (void)mmgr_line_finish(&formed_line_31),
-               (int)formed_line_31.at);
+        VerbaLinea predicate_line = mmgr_line_over(predicate, sizeof(predicate));
+        sass_register_put(&predicate_line, "P", "PT", 7ULL, guard);
+        (void)mmgr_line_finish(&predicate_line);
         VerbaLinea formed_line_1 = mmgr_line_over(text + at, room - at);
         mmgr_line_put(&formed_line_1, "@");
         mmgr_line_put(&formed_line_1, (negated != 0ULL) ? "!" : "");

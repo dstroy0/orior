@@ -14,6 +14,41 @@ PLATFORM_SYSTEM=("$PLATFORM_TOP/windows/platform_windows.c" "$PLATFORM_TOP/posix
     "$PLATFORM_TOP/posix/linux/platform_linux.c" "$PLATFORM_TOP/posix/macos/platform_macos.c"
     "$PLATFORM_TOP/platform_shared.c")
 
+# The calls of Linux into its kernel, each a system call with no C library: files, processes, sockets and the terminal
+# (posix_kernel.h). A library links them too. A program also links the entry and the copies of memory below
+PLATFORM_LINUX_CALLS=("$PLATFORM_TOP/posix/linux/linux_calls.c" "$PLATFORM_TOP/posix/linux/linux_process_calls.c"
+    "$PLATFORM_TOP/posix/linux/linux_socket_calls.c" "$PLATFORM_TOP/posix/linux/linux_terminal_calls.c")
+PLATFORM_SYSTEM+=("${PLATFORM_LINUX_CALLS[@]}")
+
+# Both POSIX systems build these calls of posix_kernel.h on those of the kernel. They are the environment, the search
+# along PATH, the walk of the frames, the local time and the address of a host
+PLATFORM_SYSTEM+=("$PLATFORM_TOP/posix/posix_kernel_shared.c" "$PLATFORM_TOP/posix/posix_zone.c"
+    "$PLATFORM_TOP/posix/posix_resolver.c")
+
+# The entry of a program of Linux, static and with no C library: linux_runtime.c gives the start, the thread storage
+# and the image's arrays. MMgr's string shim gives the four calls of memory that a compiler emits. A program of
+# another system takes those from its C library, and so the list is empty there: the shim would define them twice
+case "$(uname -s)" in
+Linux) PLATFORM_LINUX_PROGRAM=("$PLATFORM_TOP/posix/linux/linux_runtime.c"
+    "$PLATFORM_TOP/../mmgr/src/config/mmgr_string_shim.c") ;;
+*) PLATFORM_LINUX_PROGRAM=() ;;
+esac
+# The words that compile a program of Linux with no C library, as ui/cli/build.sh compiles one. No math call sets
+# errno. An atomic on aarch64 is the processor's own instruction, with no call into libgcc
+PLATFORM_LINUX_WORDS=()
+PLATFORM_LINUX_LINK=()
+case "$(uname -s)" in
+Linux)
+    PLATFORM_LINUX_WORDS=(-fno-math-errno)
+    case "$(uname -m)" in
+    aarch64) PLATFORM_LINUX_WORDS+=(-mno-outline-atomics) ;;
+    *) ;;
+    esac
+    PLATFORM_LINUX_LINK=(-nostdlib -static)
+    ;;
+*) ;;
+esac
+
 # the run of the qry writer: its shared memory, its file and its clock
 PLATFORM_QRY_RUN=("$PLATFORM_TOP/windows/windows_qry_run.c" "$PLATFORM_TOP/posix/posix_qry_run.c")
 

@@ -356,8 +356,9 @@ static int construction_measure(const Ruleset *rules, const char *package, const
     platform_text_begun(&script, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, 0);
     int measured = 0;
     int failed = 0;
-    // a form's registers are few: the words and wide words they can be bound as are few
-    const unsigned int bindings = 1u << form->parameter_count;
+    // A form's registers are few: the words and wide words they can be bound as are few. A form of 32 parameters, the
+    // most that a form holds, has more bindings than an unsigned int counts, and the call measures none of them
+    const unsigned int bindings = (form->parameter_count < 32u) ? (1u << form->parameter_count) : 0u;
     for (unsigned int binding = 0u; (measured == 0) && (failed == 0) && (binding < bindings); binding += 1u)
     {
         unsigned int bound[CONSTRUCTION_PARAMETERS];

@@ -119,7 +119,7 @@ EV.readControl = (app, id, name, type) => {
     app.view[name] = value;
   }
   if (name === "slice_z" || name === "window_low" || name === "window_high" || name === "slice") {
-    EV.fetchRaw(app);
+    void EV.fetchRaw(app);
   }
   EV.showView(app);
 };
@@ -263,6 +263,7 @@ EV.choose = (app, cells, mode) => {
 };
 
 // The raw voxels of the slice, when the server gives the page beside the stacks. A file opened from disk has none.
+// Its callers start it and go on, `void` marking it: it catches its own failures and marks the view dirty at its end.
 EV.fetchRaw = async (app) => {
   const header = app.object && app.object.header;
   const note = EV.$("rawNote");
@@ -392,7 +393,7 @@ EV.openSource = async (app, sources, sample, fromFile) => {
   EV.showView(app);
   EV.paintReview(app);
   EV.paintLegend(app);
-  EV.fetchRaw(app);
+  void EV.fetchRaw(app);
   if (!fromFile) {
     const url = new URL(location.href);
     url.searchParams.set("sample", sample);
@@ -727,11 +728,11 @@ EV.bindKeys = (app) => {
       },
       "[": () => {
         view.slice_z = Math.max(0, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) - 1);
-        EV.fetchRaw(app);
+        void EV.fetchRaw(app);
       },
       "]": () => {
         view.slice_z = Math.min(header.depth - 1, (view.slice_z < 0 ? header.depth >> 1 : view.slice_z) + 1);
-        EV.fetchRaw(app);
+        void EV.fetchRaw(app);
       },
       r: () => {
         view.turn = (view.turn + 90) % 360;
@@ -816,7 +817,7 @@ EV.apply = (app, input) => {
   if (report.applied.includes("frame") && app.object) {
     EV.goTo(app, app.view.frame);
   }
-  EV.fetchRaw(app);
+  void EV.fetchRaw(app);
   EV.showView(app);
   return report;
 };
@@ -922,4 +923,4 @@ EV.start = async () => {
   }
 };
 
-EV.start();
+void EV.start();

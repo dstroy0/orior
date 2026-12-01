@@ -214,17 +214,23 @@ int kfile_lines_who_at(const KfileLines *file, unsigned int at, Who *who)
     return 0;
 }
 
-// the who line of `who` into `line`, which has room for WHO_CODE_CHARACTERS + 5, `who -` where `has_who` is 0
-static void kfile_lines_who_written(Who who, int has_who, char *line, size_t room)
+// The who line of `who` into `line`, which has room for WHO_CODE_CHARACTERS + 5, `who -` where `has_who` is 0. No read
+// of a who line or of `who -` writes the record of no who, and the call then does not read it
+static void kfile_lines_who_written(const Who *who, int has_who, char *line, size_t room)
 {
-    char code[WHO_CODE_CHARACTERS + 1u];
-    who_code(who, code, sizeof(code));
+    VerbaLinea buffer_line = mmgr_line_over(line, room);
+    mmgr_line_put(&buffer_line, "who ");
+    if (has_who)
     {
-        VerbaLinea buffer_line = mmgr_line_over(line, room);
-        mmgr_line_put(&buffer_line, "who ");
-        mmgr_line_put(&buffer_line, has_who ? code : "-");
-        (void)mmgr_line_finish(&buffer_line);
+        char code[WHO_CODE_CHARACTERS + 1u];
+        who_code(*who, code, sizeof(code));
+        mmgr_line_put(&buffer_line, code);
     }
+    else
+    {
+        mmgr_line_put(&buffer_line, "-");
+    }
+    (void)mmgr_line_finish(&buffer_line);
 }
 
 unsigned int kfile_lines_put_by(KfileLines *file, unsigned int at, const char *const *lines, unsigned int count,
@@ -253,7 +259,7 @@ unsigned int kfile_lines_put_by(KfileLines *file, unsigned int at, const char *c
     int ok = 1;
     if (!own)
     {
-        kfile_lines_who_written(who, 1, whose, sizeof(whose));
+        kfile_lines_who_written(&who, 1, whose, sizeof(whose));
         made[next] = kfile_lines_copy(
             whose, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = whose, .cap = PLATFORM_TEXT_TO_TERMINATOR));
         ok = ok && (made[next] != NULL);
@@ -268,7 +274,7 @@ unsigned int kfile_lines_put_by(KfileLines *file, unsigned int at, const char *c
     }
     if (!own && follows)
     {
-        kfile_lines_who_written(there, there_has_who, whose, sizeof(whose));
+        kfile_lines_who_written(&there, there_has_who, whose, sizeof(whose));
         made[next] = kfile_lines_copy(
             whose, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = whose, .cap = PLATFORM_TEXT_TO_TERMINATOR));
         ok = ok && (made[next] != NULL);
@@ -470,7 +476,7 @@ int kfile_lines_written_by(KfileLines *file, unsigned int first, const char *con
         if ((line >= first) && !same)
         {
             char whose_line[WHO_CODE_CHARACTERS + 8u];
-            kfile_lines_who_written(wanted, wanted_has_who, whose_line, sizeof(whose_line));
+            kfile_lines_who_written(&wanted, wanted_has_who, whose_line, sizeof(whose_line));
             written = kfile_lines_line_add(&made, whose_line);
             in_force = wanted;
             in_force_has_who = wanted_has_who;

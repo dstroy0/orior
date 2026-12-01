@@ -256,11 +256,13 @@ static int ksg_checked(const char *path, const KsaApproval *required, unsigned i
     const int sealed = ksg_seal_begun(&s_seal, ksg_leaf_check, &checking) && ksg_file_sealed(path) &&
                        ksg_seal_ended(&s_seal, root, trailer);
     (void)platform_file_close(seal);
-    const int size_matches = ksg_word_read(trailer) == ksg_word_read(stored_trailer);
-    const int count_matches = (ksg_word_read(trailer + 16u) == ksg_word_read(stored_trailer + 16u)) &&
+    // A file that the call cannot read gives no trailer, and the call compares none. A compare against a trailer that
+    // no read wrote would print bytes that no file gave
+    const int size_matches = sealed && (ksg_word_read(trailer) == ksg_word_read(stored_trailer));
+    const int count_matches = sealed && (ksg_word_read(trailer + 16u) == ksg_word_read(stored_trailer + 16u)) &&
                               (ksg_word_read(stored_trailer + 8u) == KSG_LINE_MAX);
-    const int root_matches = EMBED_CALL(memor.cmp, MemoriaCfg, .src = trailer + 24u, .other = stored_trailer + 24u,
-                                        .bytes = KSG_SIGNUM_BYTES) == 0;
+    const int root_matches = sealed && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = trailer + 24u,
+                                                   .other = stored_trailer + 24u, .bytes = KSG_SIGNUM_BYTES) == 0);
     const int seal_matches = sealed && (checking.differ == 0ULL) && size_matches && count_matches && root_matches;
     if (checking.differ > KSG_NAMED_MAX)
     {
@@ -268,17 +270,23 @@ static int ksg_checked(const char *path, const KsaApproval *required, unsigned i
         ksg_print_number(checking.differ - KSG_NAMED_MAX);
         ksg_print(" lines more differ\n");
     }
-    ksg_print(sealed ? "" : "  it could not be read\n");
-    ksg_print(size_matches ? "" : "  its size differs from the seal's\n");
-    ksg_print(count_matches ? "" : "  its count of leaves differs from the seal's\n");
-    ksg_print(root_matches ? "  the root matches: " : "  the root does not match: sealed ");
-    ksg_print_hex(stored_trailer + 24u, KSG_SIGNUM_BYTES);
-    if (!root_matches)
+    if (!sealed)
     {
-        ksg_print(", now ");
-        ksg_print_hex(trailer + 24u, KSG_SIGNUM_BYTES);
+        ksg_print("  it could not be read\n");
     }
-    ksg_print("\n");
+    else
+    {
+        ksg_print(size_matches ? "" : "  its size differs from the seal's\n");
+        ksg_print(count_matches ? "" : "  its count of leaves differs from the seal's\n");
+        ksg_print(root_matches ? "  the root matches: " : "  the root does not match: sealed ");
+        ksg_print_hex(stored_trailer + 24u, KSG_SIGNUM_BYTES);
+        if (!root_matches)
+        {
+            ksg_print(", now ");
+            ksg_print_hex(trailer + 24u, KSG_SIGNUM_BYTES);
+        }
+        ksg_print("\n");
+    }
     ksg_print_flush();
     // the call verifies the approvals against the seal as the file stores it. A seal written again over a changed file
     // validates none

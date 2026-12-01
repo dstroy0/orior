@@ -88,7 +88,7 @@ beside it; edit those, never the built page.
   <button id="openFile" title="open a sample's .vbo and .ibo">open</button>
   <button id="snapshot" title="save the view as a PNG">snapshot</button>
   <button id="exportCsv" title="save the chosen cells, or every cell, as CSV">CSV</button>
-  <input type="file" id="fileInput" accept=".vbo,.ibo" multiple hidden>
+  <input type="file" id="fileInput" aria-label="open a sample's .vbo and .ibo" accept=".vbo,.ibo" multiple hidden>
 </div>
 
 <div id="right">
@@ -108,7 +108,7 @@ beside it; edit those, never the built page.
   <label>step <input type="number" id="stepBox" min="1" step="1" value="1"></label>
   <label>frames/s <input type="number" id="rateBox" min="0" max="60" step="1" value="2"></label>
   <label class="check"><input type="checkbox" id="loop" checked>loop</label>
-  <input type="range" id="clock" min="0" max="0" value="0">
+  <input type="range" id="clock" aria-label="the frame clock" min="0" max="0" value="0">
   <span id="transportOf"></span>
 </div>
 
@@ -125,7 +125,7 @@ beside it; edit those, never the built page.
 <div class="box" id="configBox" hidden>
   <h4>.cfg</h4>
   <p class="note">The whole view as a .cfg. The track, input and output sections are what made this object and take effect when the tracker runs this file; the view section applies here at once. Numbers are integers.</p>
-  <textarea id="configText" spellcheck="false"></textarea>
+  <textarea id="configText" aria-label="the whole view as a .cfg" spellcheck="false"></textarea>
   <div class="row" style="flex-wrap:wrap">
     <button id="configRead">read the page</button>
     <button id="configApply">apply</button>

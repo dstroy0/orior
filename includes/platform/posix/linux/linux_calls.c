@@ -229,9 +229,27 @@ int kernel_fsync(int descriptor)
 }
 
 // The path of the file of /dev/shm that holds the shared memory `name`, into `path` of KERNEL_PATH_BYTES. 1, or 0 with
-// the error of a long name where the path does not fit
+// the error. A name is a slash, then 1 to 255 characters with no slash, and not . or .. (shm_open(3)). Any other name
+// is EINVAL: a slash after the first, or a dot name, would make a path outside /dev/shm
+#define LINUX_SHARED_NAME_MAX 255u
 static int linux_shared_path(const char *name, char *path)
 {
+    const char *const rest = &name[1];
+    const size_t length =
+        (name[0] == '/') ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = LINUX_SHARED_NAME_MAX + 1u) : 0u;
+    if (length > LINUX_SHARED_NAME_MAX)
+    {
+        kernel_error_set(KERNEL_ENAMETOOLONG);
+        return 0;
+    }
+    // the length comes first: with no slash first, or an empty name, the call reads no byte of `rest`
+    if ((length == 0u) || EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rest, .other = ".", .cap = 2u) ||
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = rest, .other = "..", .cap = 3u) ||
+        (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = rest, .other = "/", .cap = length) != length))
+    {
+        kernel_error_set(KERNEL_EINVAL);
+        return 0;
+    }
     VerbaLinea path_line = mmgr_line_over(path, KERNEL_PATH_BYTES);
     mmgr_line_put(&path_line, "/dev/shm");
     mmgr_line_put(&path_line, name);

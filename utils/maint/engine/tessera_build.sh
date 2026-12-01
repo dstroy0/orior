@@ -31,7 +31,7 @@ tessera_words()
             tessera_words_set=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}"
                                "${TESSERA_INCLUDES[@]}") ;;
         *)
-            tessera_words_set=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${INCLUDES[@]}" "${TESSERA_INCLUDES[@]}") ;;
+            tessera_words_set=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${INCLUDES[@]}" "${TESSERA_INCLUDES[@]}") ;;
     esac
 }
 
@@ -52,7 +52,8 @@ tessera_build()
             ;;
         *)
             daemon="$OUT/tessera_daemon"
-            daemon_libraries=(-ldl -lpthread)
+            # a program of Linux links no C library, EXACT_TYPES_LIBRARIES its static link; macOS keeps its libraries
+            [ "$(uname -s)" = Linux ] || daemon_libraries=(-ldl -lpthread)
             ;;
     esac
     # the two clients, then the three that the clients and the daemon both link, then the daemon's own
@@ -98,7 +99,7 @@ tessera_run_build()
             ;;
         *)
             run="$OUT/tessera_run"
-            run_libraries=(-ldl -lpthread)
+            [ "$(uname -s)" = Linux ] || run_libraries=(-ldl -lpthread)
             ;;
     esac
     rm -f "$run"

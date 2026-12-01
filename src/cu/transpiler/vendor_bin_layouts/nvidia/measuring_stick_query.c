@@ -250,8 +250,10 @@ int program_main(int count, char **words)
         (MsqFrame *)platform_cell_cleared(frame_count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, 0);
     unsigned char **const piece_bytes = (unsigned char **)platform_cell_cleared(
         pieces.count + 1u, sizeof(unsigned char *), platform_place_g_program_owner, 0);
-    int whole = (readings != NULL) && (whole_frames != NULL) && (piece_frames != NULL) && (addressed != NULL) &&
-                (framed != NULL) && (frame_read != NULL) && (piece_bytes != NULL);
+    // every take of the call met: the copies of the frames at the end need it, whatever else stops the run
+    const int met = (readings != NULL) && (whole_frames != NULL) && (piece_frames != NULL) && (addressed != NULL) &&
+                    (framed != NULL) && (frame_read != NULL) && (piece_bytes != NULL);
+    int whole = met;
     for (size_t code = 0u; whole && (code < whole_codes.count); code += 1u)
     {
         framed[code] = whole_codes.items[code];
@@ -359,13 +361,18 @@ int program_main(int count, char **words)
     platform_cell_released(reader.raw, platform_place_g_program_owner);
     platform_cell_released(run_pieces, platform_place_g_program_owner);
     platform_cell_released(aside, platform_place_g_program_owner);
-    for (size_t code = 0u; code < whole_codes.count; code += 1u)
+    for (size_t code = 0u; met && (code < whole_codes.count); code += 1u)
     {
         whole_frames[code] = frame_read[code];
     }
-    for (size_t piece = 0u; piece < pieces.count; piece += 1u)
+    // the bytes of each piece go back wherever the call took their list, and the call copies their frames where every
+    // take met
+    for (size_t piece = 0u; (piece_bytes != NULL) && (piece < pieces.count); piece += 1u)
     {
-        piece_frames[piece] = frame_read[whole_codes.count + piece];
+        if (met)
+        {
+            piece_frames[piece] = frame_read[whole_codes.count + piece];
+        }
         platform_cell_released(piece_bytes[piece], platform_place_g_program_owner);
     }
     platform_cell_released(piece_bytes, platform_place_g_program_owner);

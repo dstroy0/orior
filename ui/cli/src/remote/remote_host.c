@@ -301,15 +301,16 @@ int cli_remote_host_step(const CliRemoteCfg *args)
     (void)platform_streams_waited(waits, host_waits(waits), running ? 2ULL : args->wait_ms);
     int worked = 0;
     unsigned long long stream = 0ULL;
-    for (unsigned int at = 0u; (at < CLI_REMOTE_SESSIONS) && !s_host.waiting[at].used; at += 1u)
+    // the first free place takes the next connection. With no free place, the connection waits in the listener
+    unsigned int free_at = 0u;
+    while ((free_at < CLI_REMOTE_SESSIONS) && s_host.waiting[free_at].used)
     {
-        // the first free place takes the next connection
-        if (platform_local_accepted(s_host.listener, &stream))
-        {
-            s_host.waiting[at] = (RemoteHostWaiting){1, stream, {0}, 0ULL, now_ms};
-            worked = 1;
-        }
-        break;
+        free_at += 1u;
+    }
+    if ((free_at < CLI_REMOTE_SESSIONS) && platform_local_accepted(s_host.listener, &stream))
+    {
+        s_host.waiting[free_at] = (RemoteHostWaiting){1, stream, {0}, 0ULL, now_ms};
+        worked = 1;
     }
     for (unsigned int at = 0u; at < CLI_REMOTE_SESSIONS; at += 1u)
     {

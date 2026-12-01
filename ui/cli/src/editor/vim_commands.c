@@ -89,14 +89,17 @@ void cli_vim_store(const CliVimCtx *args)
     const unsigned int at = EMBED_CALL(commands_register_at, CliVimCtx, .register_name = name);
     // a byte that is 0 or 1 is what whether a register takes lines carries
     const unsigned char lines = args->lines ? 1u : 0u;
+    // Only a letter's register lies in the range of the letters, and the range is the bound of each access. A capital
+    // letter adds to its register, and a small letter replaces it. A letter is below 0x80
+    const int lettered = (at >= CLI_VIM_REGISTER_CHARACTERS) && (at < CLI_VIM_REGISTERS);
     // Explicit cast reads the byte as its code point
-    if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)(name)}))
+    const int added = lettered && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(name)});
+    if (lettered && !added)
     {
         (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = at, .text = args->text, .length = args->length);
         state->register_lines[at] = lines;
     }
-    // Explicit cast reads the byte as its code point
-    else if (((name) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(name)}))
+    else if (added)
     {
         unsigned long long before = 0ULL;
         // the register's text copied out of the cell, the new text joined after it in a cell of the call's own

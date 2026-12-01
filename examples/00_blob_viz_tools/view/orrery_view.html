@@ -192,7 +192,7 @@
 <div class="box" id="panel" style="left: 14px; top: 14px; width: 224px">
   <h4>Reading</h4>
   <div class="row">
-    <label>medium</label>
+    <label for="mode">medium</label>
     <select id="mode">
       <option value="glow">scattering, glow</option>
       <option value="shadow">clear, shadow</option>
@@ -200,22 +200,22 @@
     </select>
   </div>
   <div class="row">
-    <label>clock</label>
+    <label for="rate">clock</label>
     <input type="range" id="rate" min="0" max="100" value="42" />
     <span class="val" id="rateOut">running</span>
   </div>
   <div class="row">
-    <label>contrast</label>
+    <label for="gamma">contrast</label>
     <input type="range" id="gamma" min="50" max="600" value="260" />
     <span class="val" id="gammaOut">2.6</span>
   </div>
   <div class="row">
-    <label>observer</label>
+    <label for="dist">observer</label>
     <input type="range" id="dist" min="115" max="600" value="330" />
     <span class="val" id="distOut">3.3 R</span>
   </div>
   <div class="row">
-    <label>interior</label>
+    <label for="truth">interior</label>
     <select id="truth">
       <option value="hide">hidden</option>
       <option value="show">displayed</option>

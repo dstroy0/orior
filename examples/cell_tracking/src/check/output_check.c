@@ -720,8 +720,8 @@ static int output_check_hessian(const char *set, const char *sample, OutputCheck
         output_check_fault(graph, sample, "the .shape's frames, view or limbs are not the .points'", 0u);
         ok = 0;
     }
-    // a point's differences, in words: six of the shape's limbs, below 6 x 2^32
-    const unsigned long long differences = (unsigned long long)OUTPUT_CHECK_HESSIAN_ENTRIES * head[5];
+    // a point's differences, in words: six of the shape's limbs, below 6 x 2^32. A head that no read gave has none
+    const unsigned long long differences = ok ? ((unsigned long long)OUTPUT_CHECK_HESSIAN_ENTRIES * head[5]) : 0ULL;
     for (unsigned int frame = 0u; ok && (frame < graph->head[0]); frame += 1u)
     {
         const unsigned long long now = graph->first[frame];

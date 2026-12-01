@@ -8,7 +8,6 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-
 // The pool. Its bytes come from the system at the process stage, outside the image of the program, and the record of
 // the cellblock lies over them. Minimum security: a release leaves the bytes of a cell as they are
 ParsMemoriaeHospes(platform_pool);
@@ -696,11 +695,11 @@ static int platform_text_moved(PlatformText *text, unsigned long long needed)
     {
         return 0;
     }
-    const CellOwner *const owner = &mmgr_owner_table[text->place];
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc((size_t)capacity, owner);
+    // The take checks the text's place and reports a refusal, as for any movable cell.
+    // Explicit cast reads the new handle as the entry of the pool that it is
+    const CarcerMovableEntry *const cell = (const CarcerMovableEntry *)platform_movable_taken(capacity, text->place);
     if (cell == NULL)
     {
-        platform_cell_refused(capacity, PLATFORM_TIER_MOVABLE, owner);
         return 0;
     }
     const unsigned long long held = (unsigned long long)text->line.flushed;
@@ -717,13 +716,10 @@ static int platform_text_moved(PlatformText *text, unsigned long long needed)
     }
     if (moved == 0)
     {
-        (void)g_platform_guard->movable_buf_release(cell, owner);
+        platform_movable_released(cell, text->place);
         return 0;
     }
-    if (text->movable != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(platform_text_movable(text), owner);
-    }
+    platform_movable_released(text->movable, text->place);
     text->movable = cell;
     text->capacity = capacity;
     return 1;
@@ -878,10 +874,7 @@ void platform_text_cut(PlatformText *text, unsigned long long size)
 void platform_text_ended(PlatformText *text)
 {
     platform_text_unviewed(text);
-    if ((text->movable != NULL) && (s_pool_bytes != 0ULL))
-    {
-        (void)g_platform_guard->movable_buf_release(platform_text_movable(text), &mmgr_owner_table[text->place]);
-    }
+    platform_movable_released(text->movable, text->place);
     platform_cell_released(text->cell, text->place);
     text->cell = NULL;
     text->movable = NULL;

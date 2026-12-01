@@ -59,7 +59,7 @@ void zeta_require(OriorExactStatus status, const char *what);
  *
  * @param[in] message The message [BORROWS].
  */
-void zeta_stop(const char *message);
+PLATFORM_NORETURN void zeta_stop(const char *message);
 
 /**
  * @brief Sets an integer to the value of a machine integer.

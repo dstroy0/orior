@@ -243,7 +243,6 @@
   .count button {
     width: 20px;
     height: 18px;
-    line-height: 1;
     padding: 0;
     cursor: pointer;
     background: var(--ground);
@@ -252,6 +251,7 @@
     border-radius: 3px;
     font: inherit;
     font-size: 12px;
+    line-height: 1;
   }
   .count button:hover {
     border-color: var(--hot);
@@ -690,7 +690,7 @@
     Every control on this page, by its own name. Edit, paste, or load a file,
     then apply. Unknown names are reported and never guessed at.
   </p>
-  <textarea id="configText" spellcheck="false" rows="16"></textarea>
+  <textarea id="configText" aria-label="the config: every control of this page by its name" spellcheck="false" rows="16"></textarea>
   <div class="row" id="configRow">
     <button type="button" id="configRead">read the page</button>
     <button type="button" id="configApply">apply</button>
@@ -737,7 +737,7 @@
   </div>
   <h4>The room</h4>
   <div class="row">
-    <label>wall</label>
+    <label for="shell">wall</label>
     <select id="shell">
       <option value="sphere">sphere</option>
       <option value="cube">cube</option>
@@ -747,7 +747,7 @@
     </select>
   </div>
   <div class="row">
-    <label>shell shape</label>
+    <label for="core">shell shape</label>
     <select id="core">
       <option value="sphere">sphere</option>
       <option value="cube">cube</option>
@@ -756,7 +756,7 @@
     </select>
   </div>
   <div class="row">
-    <label>you are</label>
+    <label for="dist">you are</label>
     <input type="range" id="dist" min="0" max="100" value="61" />
     <span class="val" id="distOut">&ndash;</span>
   </div>
@@ -768,17 +768,17 @@
        is no way to watch a short-tailed particle write a long record. Separated, the two times are
        independent. -->
   <div class="row">
-    <label>dwell</label>
+    <label for="dwell">dwell</label>
     <input type="range" id="dwell" min="0" max="100" value="0" />
     <span class="val" id="dwellOut">early</span>
   </div>
   <div class="row">
-    <label>surface memory</label>
+    <label for="linger">surface memory</label>
     <input type="range" id="linger" min="0" max="100" value="0" />
     <span class="val" id="lingerOut">none</span>
   </div>
   <div class="row">
-    <label>panel opacity</label>
+    <label for="sheer">panel opacity</label>
     <input type="range" id="sheer" min="20" max="100" value="90" />
     <span class="val" id="sheerOut">0.90</span>
   </div>
@@ -824,34 +824,34 @@
     </span>
   </div>
   <div class="row">
-    <label>beam energy</label>
+    <label for="energy">beam energy</label>
     <input type="range" id="energy" min="0" max="100" value="34" />
     <span class="val" id="energyOut">0.34</span>
   </div>
   <div class="row">
-    <label>disc</label>
+    <label for="flat">disc</label>
     <input type="range" id="flat" min="6" max="100" value="100" />
     <span class="val" id="flatOut">1.00</span>
   </div>
   <div class="row" id="motionRow">
-    <label>motion</label>
+    <label for="motion">motion</label>
     <input type="range" id="motion" min="0" max="100" value="40" />
     <span class="val" id="motionOut">running</span>
   </div>
   <div id="clockBlock" style="display: none">
     <h5>The operation clock</h5>
     <div class="row">
-      <label>message</label>
+      <label for="message">message</label>
       <input type="text" id="message" spellcheck="false" autocomplete="off" />
       <span class="val" id="messageOut">0/55</span>
     </div>
     <div class="row">
-      <label>rounds</label>
+      <label for="rounds">rounds</label>
       <input type="range" id="rounds" min="1" max="64" value="64" />
       <span class="val" id="roundsOut">64</span>
     </div>
     <div class="row" id="seedRow">
-      <label>seed</label>
+      <label for="seed">seed</label>
       <input type="number" id="seed" step="1" value="4" />
       <span class="val" id="seedOut"></span>
     </div>
@@ -860,12 +860,12 @@
       <span class="val" id="digestOut">&ndash;</span>
     </div>
     <div class="row">
-      <label>clock</label>
+      <label for="clock">clock</label>
       <input type="range" id="clock" min="0" max="511" value="511" />
       <span class="val" id="clockOut">&ndash;</span>
     </div>
     <div class="row">
-      <label>rate</label>
+      <label for="tickRate">rate</label>
       <input type="range" id="tickRate" min="0" max="100" value="0" />
       <span class="val" id="tickRateOut">held</span>
     </div>
@@ -876,12 +876,12 @@
       >
     </div>
     <div class="row">
-      <label>depth</label>
+      <label for="hold">depth</label>
       <input type="range" id="hold" min="4" max="29" value="22" />
       <span class="val" id="holdOut">0.22</span>
     </div>
     <div class="row">
-      <label>degree L</label>
+      <label for="degrees">degree L</label>
       <input type="range" id="degrees" min="0" max="10" value="10" />
       <span class="val" id="degreesOut">10</span>
     </div>
@@ -889,7 +889,7 @@
          the boundary and conduction is the other. Both are diagonal in the degree, so this is a
          low-pass at degree about one over the root of tau and nothing else. -->
     <div class="row">
-      <label>conduction</label>
+      <label for="conduct">conduction</label>
       <input type="range" id="conduct" min="0" max="100" value="25" />
       <span class="val" id="conductOut">8.0e-4</span>
     </div>
@@ -897,22 +897,22 @@
          only what reaches the color buffer, a faint tail is visible without the reading being
          changed to make it so. -->
     <div class="row">
-      <label>band saturation</label>
+      <label for="saturate">band saturation</label>
       <input type="range" id="saturate" min="0" max="100" value="45" />
       <span class="val" id="saturateOut">3.6</span>
     </div>
     <div class="row">
-      <label>lit boundary</label>
+      <label for="litUp">lit boundary</label>
       <input type="range" id="litUp" min="0" max="100" value="70" />
       <span class="val" id="litUpOut">0.70</span>
     </div>
     <div class="row">
-      <label>envelope</label>
+      <label for="skin">envelope</label>
       <input type="range" id="skin" min="0" max="100" value="30" />
       <span class="val" id="skinOut">0.30</span>
     </div>
     <div class="row">
-      <label>beam in field</label>
+      <label for="beamField">beam in field</label>
       <input type="range" id="beamField" min="0" max="100" value="0" />
       <span class="val" id="beamFieldOut">0.00</span>
     </div>
@@ -931,21 +931,21 @@
     </span>
   </div>
   <div class="row">
-    <label>carrying</label>
+    <label for="pick">carrying</label>
     <select id="pick"></select>
   </div>
   <div class="row">
-    <label>beam around</label>
+    <label for="beamA">beam around</label>
     <input type="range" id="beamA" min="0" max="360" value="40" />
     <span class="val" id="beamAOut">40&deg;</span>
   </div>
   <div class="row">
-    <label>beam up</label>
+    <label for="beamB">beam up</label>
     <input type="range" id="beamB" min="-88" max="88" value="26" />
     <span class="val" id="beamBOut">26&deg;</span>
   </div>
   <div class="row">
-    <label>beam out</label>
+    <label for="beamR">beam out</label>
     <input type="range" id="beamR" min="4" max="95" value="16" />
     <span class="val" id="beamROut">0.16</span>
   </div>

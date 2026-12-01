@@ -1448,9 +1448,10 @@ embed_i64 zeta_agreed_value(const ZetaPoint *point, embed_i32 places, OriorExact
     *count = 0u;
     for (;;)
     {
-        if (*count >= 64u)
+        // N doubles each pass, and 2^62 is the last N that an embed_i64 doubles to: the 63rd pass ends the walk
+        if (*count >= 63u)
         {
-            zeta_stop("the two routes do not meet by N = 2^63");
+            zeta_stop("the two routes do not meet by N = 2^62");
         }
         zeta_gap(point, places, n_sum, 1, &gaps[*count], value);
         *count += 1u;

@@ -198,8 +198,10 @@ int program_main(int argument_count, char **arguments)
     pair_small(20, 0, &point.t);
     size_t true_count = 0u;
     const embed_i64 n_true = zeta_agreed_value(&point, 4, value, gaps, &true_count);
+    // Four doublings past the agreement, and N = 2^j stays at or below 2^62, the most an embed_i64 shifts to. The
+    // agreement ends by 63 gaps, and so the null run has 4 at least
     OriorExactInteger null_gaps[68];
-    const size_t null_count = true_count + 4u;
+    const size_t null_count = ((true_count + 4u) < 63u) ? (true_count + 4u) : 63u;
     for (size_t j = 0u; j < null_count; j += 1u)
     {
         OriorExactInteger ignored[2];

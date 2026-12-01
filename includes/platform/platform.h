@@ -28,6 +28,14 @@ enum
     PLATFORM_OWNERS(PLATFORM_OWNER_PLACE) platform_place_count
 };
 
+// The mark of a call that ends the process and never returns. The compiler and each analyzer then know that no code
+// after the call runs: a check that ends the run guards the code after it. A compiler with no attribute gets no mark
+#if EMBED_HAS_ATTRIBUTE(noreturn)
+#define PLATFORM_NORETURN __attribute__((noreturn))
+#else
+#define PLATFORM_NORETURN
+#endif
+
 // the fewest bytes that the pool holds. A request for fewer gets this many
 #define PLATFORM_POOL_BYTES_LEAST (64ULL << 20u)
 
@@ -533,10 +541,10 @@ int platform_at_close(void (*hook)(void));
 
 // The process ended with `code` as its exit code, as exit ends it. platform_close runs first, with its hooks. The
 // line goes out and the pool goes back
-void platform_process_ended(int code);
+PLATFORM_NORETURN void platform_process_ended(int code);
 
 // the process ended at once, as abort ends it: no call of platform_at_close runs, and no stream flushes
-void platform_process_aborted(void);
+PLATFORM_NORETURN void platform_process_aborted(void);
 
 // The library at `name` loaded, by the search of the system where the name holds no folder. The handle, or NULL where
 // the system cannot load it

@@ -76,12 +76,14 @@ size_t orior_volume_cell_for(const OriorVolumeConfig *config, size_t alignment)
     const size_t width = config->width;
     const size_t height = config->height;
     const size_t depth = config->depth;
-    const size_t cells = width * height * depth;
-
-    if ((width == 0u) || (height == 0u) || (depth == 0u))
+    // A volume with no cells, or with more cells than a size_t counts, has no block to map into. Its product would
+    // wrap, and a wrap to 0 would divide by zero below
+    if ((width == 0u) || (height == 0u) || (depth == 0u) || (height > (~(size_t)0u / width)) ||
+        (depth > (~(size_t)0u / (width * height))))
     {
         return 0u;
     }
+    const size_t cells = width * height * depth;
 
     // Out of range folds back into the block. Every layout below is a bijection on `[0, cells)`,
     // and an alignment count above the block size must land at some place. A wrap keeps the map

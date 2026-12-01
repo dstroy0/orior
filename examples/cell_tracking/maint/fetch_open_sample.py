@@ -36,7 +36,8 @@ CUTS = {
 
 
 def digest(path):
-    hashed = hashlib.md5()
+    # the publisher lists an MD5 for each archive; the hash checks the download against it, and guards nothing
+    hashed = hashlib.md5(usedforsecurity=False)
     with open(path, "rb") as handle:
         for block in iter(lambda: handle.read(1 << 22), b""):
             hashed.update(block)

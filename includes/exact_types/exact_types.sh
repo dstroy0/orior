@@ -22,7 +22,8 @@ EXACT_TYPES_PLATFORM_LIBRARY=("$PLATFORM_TOP/platform_pool.c" "$PLATFORM_TOP/pla
 
 # the platform of a program: main and the process stage, and the platform of a library. A program that links them
 # defines program_main (platform.h) and no main
-EXACT_TYPES_PLATFORM=("$PLATFORM_TOP/platform_process.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}")
+EXACT_TYPES_PLATFORM=("$PLATFORM_TOP/platform_process.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}"
+    "${PLATFORM_LINUX_PROGRAM[@]+"${PLATFORM_LINUX_PROGRAM[@]}"}")
 
 # the cellblock of MMgr, which the platform places. It calls the hooks that the platform defines. A build keeps it out
 # of the objects that the tessera daemon links
@@ -46,6 +47,7 @@ EXACT_TYPES_FLAGS=("${FILE_DEFS_MMGR_FLAGS[@]}" -I "$EXACT_TYPES_TOP/integers" -
 # gets it there
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*) EXACT_TYPES_LIBRARIES=(-lsynchronization) ;;
+Linux) EXACT_TYPES_LIBRARIES=("${PLATFORM_LINUX_LINK[@]}") ;;
 *) EXACT_TYPES_LIBRARIES=(-lpthread -ldl) ;;
 esac
 
@@ -72,7 +74,7 @@ exact_types_compile()
         words=(nvcc "${host[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics"
             "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}")
         ;;
-    *) words=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
+    *) words=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
     esac
     shared_objects_built words "$@" || return 1
     EXACT_TYPES_OBJECTS=("${SHARED_OBJECTS[@]}")
@@ -231,6 +233,8 @@ exact_types_split_link()
     for item in "$@"; do
         case "$item" in
         *.cu) sources+=("$item") ;;
+        # the static link of Linux with no C library is the host compiler's, and nvcc passes it on through -Xcompiler
+        -nostdlib | -static) items+=(-Xcompiler "$item") ;;
         *) items+=("$item") ;;
         esac
     done

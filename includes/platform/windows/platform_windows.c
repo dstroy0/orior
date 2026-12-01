@@ -699,8 +699,13 @@ void platform_library_closed(void *library)
 
 void platform_process_aborted(void)
 {
-    // the code 3 is the code of an abort on Windows
+    // the code 3 is the code of an abort on Windows. A process that terminates itself stops the thread that calls
+    // there, and the call does not return (TerminateProcess, Microsoft Learn). The compiler does not know it, and the
+    // spin after the call is the end that it sees
     (void)TerminateProcess(GetCurrentProcess(), 3u);
+    for (;;)
+    {
+    }
 }
 
 int platform_error_last(void)

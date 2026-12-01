@@ -98,7 +98,7 @@ struct FormsLine
 };
 
 // `why`, then the `length` bytes at `piece`, written to the engine's note, and the run ended
-static void forms_refused(const char *why, const char *piece, size_t length)
+PLATFORM_NORETURN static void forms_refused(const char *why, const char *piece, size_t length)
 {
     EngineNote engine_note;
     engine_note_begun(&engine_note);

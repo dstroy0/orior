@@ -1022,6 +1022,20 @@ static void stick_patterns_made(const Ruleset *rules, const Ruleset *sass, int f
         }
         const unsigned int first = expression ? 1u : 0u;
         const unsigned int placeholders = text.placeholder_count - first;
+        // An expression's output is its first placeholder, and the others take their places from 1. A form that names
+        // its output again on the right, or a parameter past the stand-ins, has no place in that order. Both passes
+        // leave it out, and the counts and the patterns then agree. cu.krs has no such form
+        int placed = 1;
+        for (unsigned int placeholder = 0u; placeholder < placeholders; placeholder += 1u)
+        {
+            const unsigned int parameter = text.placeholders[placeholder + first];
+            // the parameter indexes the widths of the stand-ins, and parameter - first indexes their order
+            placed = placed && (parameter >= first) && (parameter < STICK_PLACEHOLDERS_MAX);
+        }
+        if (!placed)
+        {
+            continue;
+        }
         unsigned int casts[STICK_PLACEHOLDERS_MAX];
         unsigned int cast_count = 0u;
         for (unsigned int placeholder = 0u; placeholder < placeholders; placeholder += 1u)
@@ -5576,8 +5590,10 @@ static void stick_round(const Ruleset *cu, const Ruleset *sass, const SassMachin
             else if (type == STICK_MULTIPLIED)
             {
                 stick_fold_line_kept(&s_openings, stick_fold_line(form, "pow2", parameter, 1));
-                if (stick_listing_contains(nvcc, stick_operation_of(sass, stick_shift_of(form)).text,
-                                           stick_hex(asked->number).text, 0))
+                // a multiply whose schema has no shift of its stem has no shift to find, OPCODE_COUNT
+                const unsigned int shift = stick_shift_of(form);
+                if ((shift < OPCODE_COUNT) && stick_listing_contains(nvcc, stick_operation_of(sass, shift).text,
+                                                                     stick_hex(asked->number).text, 0))
                 {
                     stick_fold_line_kept(&s_found, stick_fold_line(form, "pow2", parameter, 0));
                 }

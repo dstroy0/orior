@@ -252,8 +252,7 @@ void tearDown(void)
 // `digest` written as 64 lowercase hex digits into `hex`, ended by a 0
 static void hex_written(const unsigned char digest[BLAKE3_BYTES], char hex[(2u * BLAKE3_BYTES) + 1u])
 {
-    static const char s_digits[16] = {'0', '1', '2', '3', '4', '5', '6', '7',
-                                      '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
+    static const char s_digits[16] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
     for (unsigned int at = 0u; at < BLAKE3_BYTES; at += 1u)
     {
         hex[2u * at] = s_digits[digest[at] >> 4u];
@@ -264,28 +263,27 @@ static void hex_written(const unsigned char digest[BLAKE3_BYTES], char hex[(2u *
 
 void test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pieces(void)
 {
-    static const unsigned long long s_lengths[18] = {0ull,    1ull,    63ull,   64ull,   65ull,   1023ull,
-                                                     1024ull, 1025ull, 2048ull, 2049ull, 3072ull, 3073ull,
+    static const unsigned long long s_lengths[18] = {0ull,    1ull,    63ull,   64ull,   65ull,    1023ull,
+                                                     1024ull, 1025ull, 2048ull, 2049ull, 3072ull,  3073ull,
                                                      4096ull, 4097ull, 5120ull, 8192ull, 31744ull, 102400ull};
-    static const char *const s_digests[18] = {
-        "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
-        "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213",
-        "e9bc37a594daad83be9470df7f7b3798297c3d834ce80ba85d6e207627b7db7b",
-        "4eed7141ea4a5cd4b788606bd23f46e212af9cacebacdc7d1f4c6dc7f2511b98",
-        "de1e5fa0be70df6d2be8fffd0e99ceaa8eb6e8c93a63f2d8d1c30ecb6b263dee",
-        "10108970eeda3eb932baac1428c7a2163b0e924c9a9e25b35bba72b28f70bd11",
-        "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af7",
-        "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444",
-        "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a",
-        "5f4d72f40d7a5f82b15ca2b2e44b1de3c2ef86c426c95c1af0b6879522563030",
-        "b98cb0ff3623be03326b373de6b9095218513e64f1ee2edd2525c7ad1e5cffd2",
-        "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd3",
-        "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969",
-        "9b4052b38f1c5fc8b1f9ff7ac7b27cd242487b3d890d15c96a1c25b8aa0fb995",
-        "9cadc15fed8b5d854562b26a9536d9707cadeda9b143978f319ab34230535833",
-        "aae792484c8efe4f19e2ca7d371d8c467ffb10748d8a5a1ae579948f718a2a63",
-        "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47",
-        "bc3e3d41a1146b069abffad3c0d44860cf664390afce4d9661f7902e7943e085"};
+    static const char *const s_digests[18] = {"af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+                                              "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213",
+                                              "e9bc37a594daad83be9470df7f7b3798297c3d834ce80ba85d6e207627b7db7b",
+                                              "4eed7141ea4a5cd4b788606bd23f46e212af9cacebacdc7d1f4c6dc7f2511b98",
+                                              "de1e5fa0be70df6d2be8fffd0e99ceaa8eb6e8c93a63f2d8d1c30ecb6b263dee",
+                                              "10108970eeda3eb932baac1428c7a2163b0e924c9a9e25b35bba72b28f70bd11",
+                                              "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af7",
+                                              "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444",
+                                              "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a",
+                                              "5f4d72f40d7a5f82b15ca2b2e44b1de3c2ef86c426c95c1af0b6879522563030",
+                                              "b98cb0ff3623be03326b373de6b9095218513e64f1ee2edd2525c7ad1e5cffd2",
+                                              "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd3",
+                                              "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969",
+                                              "9b4052b38f1c5fc8b1f9ff7ac7b27cd242487b3d890d15c96a1c25b8aa0fb995",
+                                              "9cadc15fed8b5d854562b26a9536d9707cadeda9b143978f319ab34230535833",
+                                              "aae792484c8efe4f19e2ca7d371d8c467ffb10748d8a5a1ae579948f718a2a63",
+                                              "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47",
+                                              "bc3e3d41a1146b069abffad3c0d44860cf664390afce4d9661f7902e7943e085"};
     for (unsigned int at = 0u; at < sizeof(s_vector_input); at += 1u)
     {
         // the input's byte, below 251
@@ -378,8 +376,8 @@ static void zstd_reference_reads(const char *root, const char *name, unsigned lo
     const long long code = run_result->code;
     const unsigned long long out_size = run_result->out_size;
     const int same = (out_size == size) &&
-                     ((size == 0ull) || (memor.cmp(&(MemoriaCfg){.src = run_result->out, .other = s_zstd_input,
-                                                                 .bytes = size}) == 0));
+                     ((size == 0ull) ||
+                      (memor.cmp(&(MemoriaCfg){.src = run_result->out, .other = s_zstd_input, .bytes = size}) == 0));
     char failure[512];
     VerbaLinea told = {failure, sizeof(failure), 0ull};
     mmgr_line_put(&told, name);
@@ -468,9 +466,9 @@ void test_a_payload_comes_whole_in_pieces_and_a_second_send_goes_as_its_name(voi
     zstd_lines_written(0ull, 300000ull);
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = 9u,
-                                                         .bytes = s_zstd_input, .size = 300000ull,
-                                                         .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED,
+                           EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = 9u,
+                                      .bytes = s_zstd_input, .size = 300000ull, .err_msg = &err_msg));
     links_stepped(1000ull, 1000u);
     unsigned char name[BLAKE3_BYTES];
     blake3(s_zstd_input, 300000ull, name);
@@ -481,9 +479,9 @@ void test_a_payload_comes_whole_in_pieces_and_a_second_send_goes_as_its_name(voi
     // the packed lines are a fraction of the bytes, and the second send of the same bytes is a frame of its name
     TEST_ASSERT_LESS_THAN_UINT64(75000ull, s_near_end.written);
     const unsigned long long first = s_near_end.written;
-    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = 9u,
-                                                         .bytes = s_zstd_input, .size = 300000ull,
-                                                         .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED,
+                           EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = 9u,
+                                      .bytes = s_zstd_input, .size = 300000ull, .err_msg = &err_msg));
     links_stepped(1000ull, 1000u);
     TEST_ASSERT_EQUAL_UINT(2u, s_far_taken.count);
     TEST_ASSERT_EQUAL_MEMORY(name, s_far_taken.name[1], BLAKE3_BYTES);
@@ -608,6 +606,44 @@ void test_the_host_takes_each_connection_to_the_session_that_its_hello_names_and
 #endif
 }
 
+void test_a_connection_that_says_no_hello_leaves_the_next_free_place_to_a_second_connection(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the host of the remote mode runs on Linux and macOS");
+#else
+    char root[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    cli_unity_folder("remote_host_silent", root);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "host.sock", .joined = path);
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = &err_msg),
+                             why);
+    // a connection that says nothing waits in the first place for its hello, for CLI_REMOTE_HELLO_MS
+    unsigned long long silent = 0ull;
+    TEST_ASSERT_TRUE(platform_local_joined(path, &silent));
+    for (unsigned int step = 0u; step < 20u; step += 1u)
+    {
+        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = cli_clock_milliseconds(), .wait_ms = 5ull);
+    }
+    // the near end comes second and takes the next free place, far inside the silent one's ten seconds
+    memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = sizeof(s_near_taken)});
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
+                                .recv = taken_recorded, .context = &s_near_taken, .err_msg = &err_msg));
+    host_joined(path);
+    for (unsigned long long at = 0ull; at < 5ull; at += 1ull)
+    {
+        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(at, CLI_REMOTE_ECHO, 64ull));
+    }
+    host_stepped_until(5u);
+    TEST_ASSERT_EQUAL_UINT(5u, s_near_taken.count);
+    EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_near);
+    platform_stream_closed(s_host_stream);
+    platform_stream_closed(silent);
+    cli_remote_host_ended();
+#endif
+}
+
 void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names(void)
 {
     char none[CLI_PATH_MAX_LEN];
@@ -617,8 +653,8 @@ void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_pat
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ull};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = none, .err_msg = &err_msg));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = one, .tree = "/srv/one",
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = one, .tree = "/srv/one", .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = again, .tree = "/srv/one",
                                 .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = other, .tree = "/srv/other",
@@ -673,8 +709,8 @@ static void tree_child_seen(void *context, const char *name, const char *path, i
     TestRemoteSeen *const seen = context;
     (void)path;
     seen->count += 1u;
-    seen->folder_seen = seen->folder_seen ||
-                        (folder && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = seen->folder, .cap = 256u}));
+    seen->folder_seen =
+        seen->folder_seen || (folder && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = seen->folder, .cap = 256u}));
     seen->file_seen =
         seen->file_seen || (!folder && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = seen->file, .cap = 256u}));
 }
@@ -761,4 +797,3 @@ void test_the_remote_mode_refuses_each_start_of_a_program_with_its_reason(void)
     const char *const arguments[3] = {"zstd", "--version", NULL};
     TEST_ASSERT_EQUAL_INT64(-1ll, (long long)platform_program_run_in(arguments, NULL, NULL, NULL, 0));
 }
-

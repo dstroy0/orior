@@ -1024,7 +1024,7 @@ void cli_menus_row_open(const CliMenusCfg *args)
 {
     CliItem item;
     if (!cli_menus_row(&(CliMenusCfg){.level = args->level, .at = args->at, .item = &item}) || (item.list == 0u) ||
-        ((args->level + 1u) >= CLI_MENU_LEVELS))
+        (args->level >= (CLI_MENU_LEVELS - 1u)))
     {
         return;
     }
