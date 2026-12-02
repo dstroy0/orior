@@ -79,8 +79,9 @@ static int sentence_is(const char *read, unsigned long long length, const char *
 static int where_is(const char *text)
 {
     unsigned long long length = 0ULL;
-    const char *const read =
-        EMBED_CALL(cli_diff_view_at_row_length.where, CliDiffViewAtRowLengthCfg, .length_out = &length);
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
+    const char *const read = EMBED_CALL(cli_diff_view_at_row_length.where, CliDiffViewAtRowLengthCfg,
+                                        .length_out = &length, .text_out = copied);
     return sentence_is(read, length, text);
 }
 
@@ -160,11 +161,15 @@ int program_main(int word_count, char **words)
     cli_check((rows == DIFFVIEW_LINES + 2u) && (work.scroll == 0u) && where_is("change 1 of 2"),
               "the view opens on the CLI's rows, its first change in sight, the where sentence the CLI's");
     unsigned long long length = 0ULL;
-    const char *const label = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg,
-                                         .part = CLI_DIFF_VIEW_BAR_LABEL, .length_out = &length);
+    char label_text[CLI_DIFF_VIEW_TEXT_MAX];
+    const char *const label =
+        EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = CLI_DIFF_VIEW_BAR_LABEL,
+                   .length_out = &length, .text_out = label_text);
     cli_check(sentence_is(label, length, "a.txt"), "the bar's label is the CLI's");
-    const char *const sides = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg,
-                                         .part = CLI_DIFF_VIEW_BAR_SIDES, .length_out = &length);
+    char sides_text[CLI_DIFF_VIEW_TEXT_MAX];
+    const char *const sides =
+        EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = CLI_DIFF_VIEW_BAR_SIDES,
+                   .length_out = &length, .text_out = sides_text);
     cli_check(sentence_is(sides, length, "last commit, then as it is"), "the sides sentence is the CLI's");
 
     // the rows as they are drawn: the bar over the body, a row each 20 pixels at the frame's scale
@@ -251,8 +256,9 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &work, .table = &gui_diffview_table, .frame = &frame,
                .glyphs = &glyphs);
     drawn(&raster, &work, &frame, &glyphs, &icons, palette, ground);
-    const char *const empty =
-        EMBED_CALL(cli_diff_view_at_row_length.empty, CliDiffViewAtRowLengthCfg, .length_out = &length);
+    char empty_text[CLI_DIFF_VIEW_TEXT_MAX];
+    const char *const empty = EMBED_CALL(cli_diff_view_at_row_length.empty, CliDiffViewAtRowLengthCfg,
+                                         .length_out = &length, .text_out = empty_text);
     int sentence_drawn = 0;
     for (int x = frame.editor.x; x < frame.editor.x + 300; x += 1)
     {
