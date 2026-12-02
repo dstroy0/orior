@@ -4,6 +4,7 @@
 // and moves the bytes between them and the link. The far host runs each program and moves its bytes between it and the
 // link (remote_programs.h)
 #include "remote_programs.h"
+#include "../command_line/job_ring.h"
 #include "remote_internal.h"
 #include "remote_mode.h"
 
@@ -40,11 +41,11 @@
 // and its own. Then come the output that its pipes kept back, by stream, the credit that went to the far host, and
 // the input's credit.
 //
-// The start writes the record before the store of `NEAR_RUNNING`. Then the mode's thread alone reads and writes its
-// pipes, its kept output and its credits
+// The start writes the record before the move to `NEAR_RUNNING`. Then the mode's thread alone reads and writes its
+// pipes, its kept output and its credits. Only a job of the ring of the states reads and writes the state
 typedef struct
 {
-    embed_atomic_u32 state;
+    embed_u32 state;
     embed_atomic_u32 key;
     embed_atomic_u32 ended;
     embed_atomic_u32 finished;
@@ -115,18 +116,105 @@ int cli_remote_program_is(const PlatformProgram *program)
     return (program->id & CLI_REMOTE_PROGRAM_MARK) != 0ULL;
 }
 
+// the jobs of the states of the records, on a claim and job ring of their own
+static CliJobRing s_state_jobs = CLI_JOB_RING_INIT(s_state_jobs);
+
+// One job on the states of the records: the record, and the key that a find looks for. Then the state that a move or
+// a find expects, and the state that a move or a set writes. Last, whether the move landed, and the state of a read
+typedef struct
+{
+    RemoteNearProgram *program;
+    unsigned int key;
+    embed_u32 from;
+    embed_u32 to;
+    int moved;
+    embed_u32 state;
+} RemoteStateJob;
+
+// the state of the job's record read into the job
+static void near_state_read_job(void *context)
+{
+    RemoteStateJob *const job = context;
+    job->state = job->program->state;
+}
+
+// the state of the job's record set to the job's `to`
+static void near_state_set_job(void *context)
+{
+    const RemoteStateJob *const job = context;
+    job->program->state = job->to;
+}
+
+// the state of the job's record moved from `from` to `to`, and whether it was `from` put in the job
+static void near_state_moved_job(void *context)
+{
+    RemoteStateJob *const job = context;
+    job->moved = (job->program->state == job->from);
+    if (job->moved)
+    {
+        job->program->state = job->to;
+    }
+}
+
+// the first record in the state `from` with the key `key` put in the job, NULL where none is
+static void near_found_job(void *context)
+{
+    RemoteStateJob *const job = context;
+    job->program = NULL;
+    for (unsigned int at = 0u; (at < CLI_REMOTE_PROGRAMS_MAX) && (job->program == NULL); at += 1u)
+    {
+        RemoteNearProgram *const program = &s_near.programs[at];
+        if ((program->state == job->from) && (EMBED_ATOMIC_LOAD(&program->key) == job->key))
+        {
+            job->program = program;
+        }
+    }
+}
+
+// the first free record moved to `NEAR_STARTING` and put in the job, NULL where none is free
+static void near_taken_job(void *context)
+{
+    RemoteStateJob *const job = context;
+    job->program = NULL;
+    for (unsigned int at = 0u; (at < CLI_REMOTE_PROGRAMS_MAX) && (job->program == NULL); at += 1u)
+    {
+        if (s_near.programs[at].state == NEAR_FREE)
+        {
+            s_near.programs[at].state = NEAR_STARTING;
+            job->program = &s_near.programs[at];
+        }
+    }
+}
+
+// the state of the record `program`
+static embed_u32 near_state(RemoteNearProgram *program)
+{
+    RemoteStateJob job = {program, 0u, 0u, 0u, 0, 0u};
+    cli_job_ring_run(&s_state_jobs, near_state_read_job, &job);
+    return job.state;
+}
+
+// the state of the record `program` set to `to`
+static void near_state_set(RemoteNearProgram *program, embed_u32 to)
+{
+    RemoteStateJob job = {program, 0u, 0u, to, 0, 0u};
+    cli_job_ring_run(&s_state_jobs, near_state_set_job, &job);
+}
+
+// the state of the record `program` moved from `from` to `to`: 1, or 0 where it was not `from`
+static int near_state_moved(RemoteNearProgram *program, embed_u32 from, embed_u32 to)
+{
+    RemoteStateJob job = {program, 0u, from, to, 0, 0u};
+    cli_job_ring_run(&s_state_jobs, near_state_moved_job, &job);
+    return job.moved;
+}
+
 // the program of the near end with `key` whose record is in the state `state`, or NULL where none is
 static RemoteNearProgram *near_found(unsigned int key, embed_u32 state)
 {
-    for (unsigned int at = 0u; at < CLI_REMOTE_PROGRAMS_MAX; at += 1u)
-    {
-        RemoteNearProgram *const program = &s_near.programs[at];
-        if ((EMBED_ATOMIC_LOAD(&program->state) == state) && (EMBED_ATOMIC_LOAD(&program->key) == key))
-        {
-            return program;
-        }
-    }
-    return NULL;
+    RemoteStateJob job = {NULL, key, state, 0u, 0, 0u};
+    cli_job_ring_run(&s_state_jobs, near_found_job, &job);
+    return job.program;
 }
 
 // the program of `key` that the mode's thread steps: running or closing, with its start sent. NULL where none is
@@ -200,18 +288,17 @@ static void near_freed(RemoteNearProgram *program)
         }
     }
     g_platform_guard->persistent_buf_release(program->held, g_cli_remote_owner);
-    // every member after the state is zero, and the store of free gives the record back last
+    // every member after the state is zero, and the move to free gives the record back last
     memor.set(&(MemoriaCfg){.dst = (unsigned char *)program + offsetof(RemoteNearProgram, key),
                             .val = 0,
                             .bytes = sizeof(*program) - offsetof(RemoteNearProgram, key)});
-    EMBED_ATOMIC_STORE(&program->state, NEAR_FREE);
+    near_state_set(program, NEAR_FREE);
 }
 
-// the record `program` freed where the caller's compare-and-swap from closing takes it, so that one thread alone frees
+// the record `program` freed where the caller's move from closing takes it. Thus one thread alone frees it
 static void near_close_freed(RemoteNearProgram *program)
 {
-    embed_u32 closing = NEAR_CLOSING;
-    if (EMBED_ATOMIC_CAS_32(&program->state, &closing, NEAR_FREEING))
+    if (near_state_moved(program, NEAR_CLOSING, NEAR_FREEING))
     {
         near_freed(program);
     }
@@ -220,14 +307,9 @@ static void near_close_freed(RemoteNearProgram *program)
 int cli_remote_program_started(const CliRemoteProgramsCfg *args)
 {
     const PlatformStart *const start = args->start;
-    // a free record taken with one compare-and-swap from free
-    RemoteNearProgram *program = NULL;
-    for (unsigned int at = 0u; (program == NULL) && (at < CLI_REMOTE_PROGRAMS_MAX); at += 1u)
-    {
-        embed_u32 free_state = NEAR_FREE;
-        program =
-            EMBED_ATOMIC_CAS_32(&s_near.programs[at].state, &free_state, NEAR_STARTING) ? &s_near.programs[at] : NULL;
-    }
+    RemoteStateJob taken = {NULL, 0u, 0u, 0u, 0, 0u};
+    cli_job_ring_run(&s_state_jobs, near_taken_job, &taken);
+    RemoteNearProgram *const program = taken.program;
     if ((program == NULL) || (near_link() == NULL))
     {
         if (program != NULL)
@@ -303,7 +385,7 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
         program->err_read = 0ULL;
         program->in_write = 0ULL;
         // the record runs before its start goes on the ring, so that the mode's thread finds it as the start goes
-        EMBED_ATOMIC_STORE(&program->state, NEAR_RUNNING);
+        near_state_set(program, NEAR_RUNNING);
     }
     const int sent = made && whole &&
                      (cli_remote_mode_sent(CLI_REMOTE_PROGRAMS, (const unsigned char *)s_message, line.at, &refused) ==
@@ -439,7 +521,7 @@ void cli_remote_programs_fresh(void)
     {
         RemoteNearProgram *const program = &s_near.programs[at];
         const unsigned int place = near_entered(&at);
-        const embed_u32 state = EMBED_ATOMIC_LOAD(&program->state);
+        const embed_u32 state = near_state(program);
         if ((state == NEAR_RUNNING) && program->start_sent && (EMBED_ATOMIC_LOAD(&program->ended) == 0u))
         {
             program->code = -1LL;
@@ -477,7 +559,7 @@ static int cli_remote_programs_step_with(CliRemoteProgramsStepCell *cell)
         RemoteNearProgram *const program = &s_near.programs[at];
         // each step on a record runs inside a pass, which a free of the record drains
         const unsigned int place = near_entered(&at);
-        const embed_u32 state = EMBED_ATOMIC_LOAD(&program->state);
+        const embed_u32 state = near_state(program);
         if (((state != NEAR_RUNNING) && (state != NEAR_CLOSING)) || !program->start_sent)
         {
             near_left(place);
@@ -634,13 +716,12 @@ void cli_remote_program_closed(const CliRemoteProgramsCfg *args)
             platform_pipe_closed(ends[at]);
         }
     }
-    // The record moves from running to closing with one compare-and-swap, and its close goes on the ring. The mode's
-    // thread frees it as the close goes. Where the mode takes no close, this thread frees it. The find and the
-    // compare-and-swap run inside one pass, and the free, where one follows, after it
+    // The record moves from running to closing as one job of the ring of the states, and its close goes on the ring.
+    // The mode's thread frees it as the close goes. Where the mode takes no close, this thread frees it. The find and
+    // the move run inside one pass, and the free, where one follows, after it
     const unsigned int place = near_entered(&args);
     RemoteNearProgram *const program = near_of(out);
-    embed_u32 running = NEAR_RUNNING;
-    const int closing = (program != NULL) && EMBED_ATOMIC_CAS_32(&program->state, &running, NEAR_CLOSING);
+    const int closing = (program != NULL) && near_state_moved(program, NEAR_RUNNING, NEAR_CLOSING);
     const unsigned int key = closing ? EMBED_ATOMIC_LOAD(&program->key) : 0u;
     near_left(place);
     if (closing && !message_given(PROGRAMS_CLOSE, key, NULL, 0ULL))

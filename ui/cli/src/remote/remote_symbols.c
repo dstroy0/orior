@@ -3,6 +3,7 @@
 // remote_symbols.c: the asks of the far tree's symbols. The near end sends each ask and waits for its answer. The far
 // end reads its own tree on a thread of its servers and answers (remote_symbols.h)
 #include "remote_symbols.h"
+#include "../command_line/job_ring.h"
 #include "../servers/servers_internal.h"
 #include "remote_internal.h"
 #include "remote_mode.h"
@@ -31,23 +32,79 @@
 #define SYMBOLS_ASK_FREEING 5u
 
 // One ask: its state, its number, and the answer in a movable cell with its bytes. The thread that moved the state into
-// one of the three that a thread holds alone writes the rest of the ask
+// one of the three that a thread holds alone writes the rest of the ask. Only a job of the ring of the asks reads and
+// writes the state and the number
 typedef struct
 {
-    embed_atomic_u32 state;
-    embed_atomic_u32 number;
+    embed_u32 state;
+    embed_u32 number;
     const CarcerMovableEntry *cell;
     unsigned long long size;
 } SymbolsAsk;
 
-// The asks, and the number of the last one, which one fetch-add moves for each ask. Then the turnstiles that each find
-// of an ask and its compare-and-swap pass through
+// The asks, and the number of the last one, which one fetch-add moves for each ask. Then the turnstiles that each move
+// of an ask passes through
 static struct
 {
     SymbolsAsk asks[SYMBOLS_ASKS_MAX];
     embed_atomic_u32 last;
     EmbedTurnstiles turnstiles;
 } s_symbols;
+
+// the jobs of the states of the asks, on a claim and job ring of their own
+static CliJobRing s_ask_jobs = CLI_JOB_RING_INIT(s_ask_jobs);
+
+// One job on the state of an ask: the ask and the number that it must hold. Then the state that a move expects, and
+// the state that a move or a set writes. Last, whether the move landed
+typedef struct
+{
+    SymbolsAsk *ask;
+    embed_u32 number;
+    embed_u32 from;
+    embed_u32 to;
+    int moved;
+} SymbolsAskJob;
+
+// the ask of the job moved from `from` to `to` where it holds the job's number, and whether it moved put in the job
+static void symbols_ask_moved_job(void *context)
+{
+    SymbolsAskJob *const job = context;
+    job->moved = (job->ask->number == job->number) && (job->ask->state == job->from);
+    if (job->moved)
+    {
+        job->ask->state = job->to;
+    }
+}
+
+// the state of the ask of the job set to `to`, and its number to the job's number
+static void symbols_ask_set_job(void *context)
+{
+    const SymbolsAskJob *const job = context;
+    job->ask->number = job->number;
+    job->ask->state = job->to;
+}
+
+// the first free ask moved to `SYMBOLS_ASK_TAKEN` and put in the job, NULL where none is free
+static void symbols_ask_taken_job(void *context)
+{
+    SymbolsAskJob *const job = context;
+    job->ask = NULL;
+    for (unsigned int at = 0u; (at < SYMBOLS_ASKS_MAX) && (job->ask == NULL); at += 1u)
+    {
+        if (s_symbols.asks[at].state == SYMBOLS_ASK_FREE)
+        {
+            s_symbols.asks[at].state = SYMBOLS_ASK_TAKEN;
+            job->ask = &s_symbols.asks[at];
+        }
+    }
+}
+
+// the number of the ask of the job put in the job
+static void symbols_ask_number_job(void *context)
+{
+    SymbolsAskJob *const job = context;
+    job->number = job->ask->number;
+}
 
 // the pass of this thread through the turnstiles of the asks begun, at the address of a local of its caller
 static unsigned int symbols_entered(const void *address)
@@ -57,14 +114,22 @@ static unsigned int symbols_entered(const void *address)
                       (embed_atomic_uptr_value)(embed_word)address);
 }
 
-// One compare-and-swap of the ask `ask` from `from` to `to`, inside a pass, where the ask still holds the number
-// `number`: 1 where it landed
+// The ask `ask` moved from `from` to `to` as one job, inside a pass, where the ask still holds the number `number`.
+// 1 where it moved
 static int symbols_ask_moved(SymbolsAsk *ask, embed_u32 number, embed_u32 from, embed_u32 to)
 {
     const unsigned int place = symbols_entered(&from);
-    const int moved = (EMBED_ATOMIC_LOAD(&ask->number) == number) && EMBED_ATOMIC_CAS_32(&ask->state, &from, to);
+    SymbolsAskJob job = {ask, number, from, to, 0};
+    cli_job_ring_run(&s_ask_jobs, symbols_ask_moved_job, &job);
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_symbols.turnstiles, place);
-    return moved;
+    return job.moved;
+}
+
+// the state of the ask `ask` set to `to`, and its number to `number`
+static void symbols_ask_set(SymbolsAsk *ask, embed_u32 number, embed_u32 to)
+{
+    SymbolsAskJob job = {ask, number, 0u, to, 0};
+    cli_job_ring_run(&s_ask_jobs, symbols_ask_set_job, &job);
 }
 
 // The ask `ask` freed, its answer with it. The caller holds it, outside any pass. The passes that may read it drain
@@ -78,8 +143,7 @@ static void symbols_ask_freed(SymbolsAsk *ask)
     }
     ask->cell = NULL;
     ask->size = 0ULL;
-    EMBED_ATOMIC_STORE(&ask->number, 0u);
-    EMBED_ATOMIC_STORE(&ask->state, SYMBOLS_ASK_FREE);
+    symbols_ask_set(ask, 0u, SYMBOLS_ASK_FREE);
 }
 
 // An ask of `kind` with `field_size` bytes of `field` sent to the far imp, and its answer waited for. The answer is in
@@ -89,13 +153,9 @@ static void symbols_ask_freed(SymbolsAsk *ask)
 static unsigned char *symbols_asked(unsigned int kind, const unsigned char *field, unsigned long long field_size,
                                     unsigned long long *answer_size)
 {
-    SymbolsAsk *ask = NULL;
-    for (unsigned int at = 0u; (ask == NULL) && (at < SYMBOLS_ASKS_MAX); at += 1u)
-    {
-        embed_u32 free_state = SYMBOLS_ASK_FREE;
-        ask = EMBED_ATOMIC_CAS_32(&s_symbols.asks[at].state, &free_state, SYMBOLS_ASK_TAKEN) ? &s_symbols.asks[at]
-                                                                                          : NULL;
-    }
+    SymbolsAskJob taken = {NULL, 0u, 0u, 0u, 0};
+    cli_job_ring_run(&s_ask_jobs, symbols_ask_taken_job, &taken);
+    SymbolsAsk *const ask = taken.ask;
     unsigned char *const message =
         (ask != NULL) ? g_platform_guard->temporary_buf_alloc(SYMBOLS_HEAD + field_size, g_cli_remote_owner) : NULL;
     if (message == NULL)
@@ -114,19 +174,18 @@ static unsigned char *symbols_asked(unsigned int kind, const unsigned char *fiel
                             .value = 1u) +
                  1u;
     }
-    EMBED_ATOMIC_STORE(&ask->number, number);
     // a kind is one byte
     message[0] = (unsigned char)kind;
     remote_number_put(&message[1], number, 4u);
     memor.cpy(&(MemoriaCfg){.dst = message + SYMBOLS_HEAD, .src = field, .bytes = field_size});
-    EMBED_ATOMIC_STORE(&ask->state, SYMBOLS_ASK_WAITING);
+    symbols_ask_set(ask, number, SYMBOLS_ASK_WAITING);
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int sent =
         cli_remote_mode_sent(CLI_REMOTE_SYMBOLS, message, SYMBOLS_HEAD + field_size, &err_msg) == CLI_REMOTE_QUEUED;
     g_platform_guard->persistent_buf_release(message, g_cli_remote_owner);
-    // The wait ends as the answer comes, as the link goes down, or as its time runs out. One compare-and-swap takes an
-    // ask whose wait ends out of `SYMBOLS_ASK_WAITING`. Where the mode's thread fills it first, the wait goes on to its
+    // The wait ends as the answer comes, as the link goes down, or as its time runs out. One job of the ring of the asks
+    // takes an ask whose wait ends out of `SYMBOLS_ASK_WAITING`. Where the mode's thread fills it first, the wait goes on to its
     // answer
     const unsigned long long until = cli_clock_milliseconds() + CLI_REMOTE_SYMBOLS_WAIT_MS;
     unsigned char *answer = NULL;
@@ -295,7 +354,7 @@ void cli_remote_symbols_taken(const unsigned char *bytes, unsigned long long siz
     // a number is four bytes, which an unsigned int holds
     const unsigned int number = (unsigned int)remote_number_read(&bytes[1], 4u);
     // The ask of the number that waits taken into `SYMBOLS_ASK_FILLING`, on the mode's thread. The read of its number and
-    // its compare-and-swap run inside one pass
+    // its move run as one job inside one pass
     for (unsigned int at = 0u; at < SYMBOLS_ASKS_MAX; at += 1u)
     {
         SymbolsAsk *const ask = &s_symbols.asks[at];
@@ -311,7 +370,7 @@ void cli_remote_symbols_taken(const unsigned char *bytes, unsigned long long siz
                 .cell = ask->cell, .offset = 0ULL, .src = bytes + SYMBOLS_HEAD, .bytes = answer_size});
         }
         ask->size = (ask->cell != NULL) ? answer_size : 0ULL;
-        EMBED_ATOMIC_STORE(&ask->state, SYMBOLS_ASK_CAME);
+        symbols_ask_set(ask, number, SYMBOLS_ASK_CAME);
     }
 }
 
@@ -320,9 +379,10 @@ void cli_remote_symbols_ended(void)
     // the call frees each answer that came and no caller took. A caller's wait ends with the link, and frees its own ask
     for (unsigned int at = 0u; at < SYMBOLS_ASKS_MAX; at += 1u)
     {
+        SymbolsAskJob held = {&s_symbols.asks[at], 0u, 0u, 0u, 0};
+        cli_job_ring_run(&s_ask_jobs, symbols_ask_number_job, &held);
         SymbolsAsk *const ask = &s_symbols.asks[at];
-        embed_u32 came = SYMBOLS_ASK_CAME;
-        if (EMBED_ATOMIC_CAS_32(&ask->state, &came, SYMBOLS_ASK_FREEING))
+        if (symbols_ask_moved(ask, held.number, SYMBOLS_ASK_CAME, SYMBOLS_ASK_FREEING))
         {
             symbols_ask_freed(ask);
         }
