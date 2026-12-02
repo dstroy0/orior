@@ -14,6 +14,7 @@
 #include "../command_line/cli_internal.h"
 #include "../plugins/plugins.h"
 #include "../text/json_tree.h"
+#include "../text/sort.h"
 #include "../text/text.h"
 
 // the bundled table of the bundler itself, which runs before plugins_bundled.c exists: empty
@@ -33,9 +34,12 @@ typedef struct
 // the plugins found, in a movable cell of the run grown as the folder's names fill it, in the order of their names
 #define CLI_BUNDLE_FIRST (16ULL * sizeof(CliBundlePlugin))
 
-static const CarcerMovableEntry *s_plugins_cell;
-static unsigned long long s_plugins_bytes;
-static unsigned int s_count;
+typedef struct
+{
+    const CarcerMovableEntry *cell;
+    unsigned long long bytes;
+    unsigned int count;
+} CliBundleFound;
 
 // the bytes of each byte's text in an array, and of each line's lead over a plain byte's
 #define CLI_BUNDLE_BYTE_TEXT 6ULL
@@ -65,6 +69,7 @@ typedef struct
     int fresh;
     unsigned long long needed;
     CliBundlePlugin *plugin;
+    CliBundleFound *found;
 } PluginsBundleCtx;
 
 // The folder that the code reads a script plugin's code from, and the bytes of its files, summed as the code finds each
@@ -79,31 +84,31 @@ typedef struct
 // meet it. The code copies its records over and gives back the cell from before
 EMBED_INLINE int cli_cell_grown(const PluginsBundleCtx *args)
 {
-    if (args->needed <= s_plugins_bytes)
+    if (args->needed <= args->found->bytes)
     {
         return 1;
     }
-    const unsigned long long doubled = (s_plugins_bytes != 0ULL) ? (s_plugins_bytes * 2ULL) : CLI_BUNDLE_FIRST;
+    const unsigned long long doubled = (args->found->bytes != 0ULL) ? (args->found->bytes * 2ULL) : CLI_BUNDLE_FIRST;
     const unsigned long long bytes = (doubled < args->needed) ? args->needed : doubled;
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_bundle_owner);
     if (cell == NULL)
     {
         return 0;
     }
-    for (unsigned long long at = 0ULL; at < s_plugins_bytes; at += sizeof(CliBundlePlugin))
+    for (unsigned long long at = 0ULL; at < args->found->bytes; at += sizeof(CliBundlePlugin))
     {
         CliBundlePlugin record;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_plugins_cell, .offset = (embed_word)at, .dst = &record, .bytes = sizeof(record)});
+            .cell = args->found->cell, .offset = (embed_word)at, .dst = &record, .bytes = sizeof(record)});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = (embed_word)at, .src = &record, .bytes = sizeof(record)});
     }
-    if (s_plugins_cell != NULL)
+    if (args->found->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_plugins_cell, g_cli_bundle_owner);
+        (void)g_platform_guard->movable_buf_release(args->found->cell, g_cli_bundle_owner);
     }
-    s_plugins_cell = cell;
-    s_plugins_bytes = bytes;
+    args->found->cell = cell;
+    args->found->bytes = bytes;
     return 1;
 }
 
@@ -246,45 +251,58 @@ EMBED_INLINE int cli_code_bundle(const PluginsBundleCtx *args)
     return read;
 }
 
-// Each folder under the plugins' folder taken, recorded in the order of its name, the cell grown to hold it
+// Each folder under the plugins' folder taken and recorded after the others, the cell grown to hold it
 static void cli_folder_each(const CliEachNameIsFolderCfg *args)
 {
+    CliBundleFound *const kept = args->context;
     if (!args->is_folder ||
         (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) >= CLI_NAME_MAX_LEN) ||
-        !EMBED_CALL(cli_cell_grown, PluginsBundleCtx,
-                    .needed = ((unsigned long long)s_count + 1ULL) * sizeof(CliBundlePlugin)))
+        !EMBED_CALL(cli_cell_grown, PluginsBundleCtx, .found = kept,
+                    .needed = ((unsigned long long)kept->count + 1ULL) * sizeof(CliBundlePlugin)))
     {
         return;
-    }
-    unsigned int place = s_count;
-    CliBundlePlugin before;
-    while (place > 0u)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_plugins_cell,
-                                .offset = (embed_word)(place - 1u) * sizeof(CliBundlePlugin),
-                                .dst = &before,
-                                .bytes = sizeof(CliBundlePlugin)});
-        if (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = before.id, .other_pointer = args->name) <= 0)
-        {
-            break;
-        }
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_plugins_cell,
-                                .offset = (embed_word)place * sizeof(CliBundlePlugin),
-                                .src = &before,
-                                .bytes = sizeof(CliBundlePlugin)});
-        place -= 1u;
     }
     CliBundlePlugin found = {{0}, 0ULL, 0, 0};
     VerbaLinea id = {found.id, sizeof(found.id), 0ULL};
     mmgr_line_put(&id, args->name);
     (void)mmgr_line_finish(&id);
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_plugins_cell,
-                                                                  .offset = (embed_word)place * sizeof(CliBundlePlugin),
-                                                                  .src = &found,
-                                                                  .bytes = sizeof(CliBundlePlugin)});
-    s_count += 1u;
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = kept->cell,
+                            .offset = (embed_word)kept->count * sizeof(CliBundlePlugin),
+                            .src = &found,
+                            .bytes = sizeof(CliBundlePlugin)});
+    kept->count += 1u;
+}
+
+// two plugins in the order of their ids
+static int cli_plugin_order(const void *one, const void *other)
+{
+    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = ((const CliBundlePlugin *)one)->id,
+                      .other_pointer = ((const CliBundlePlugin *)other)->id);
+}
+
+// the plugins found put in the order of their ids once, in a cell of the call that the code sorts and copies back. 1,
+// or 0 where the cells cannot meet it
+EMBED_INLINE int cli_found_sorted(const PluginsBundleCtx *args)
+{
+    const unsigned long long bytes = (unsigned long long)args->found->count * sizeof(CliBundlePlugin);
+    if (bytes == 0ULL)
+    {
+        return 1;
+    }
+    CliBundlePlugin *const records = g_platform_guard->temporary_buf_alloc(bytes, g_cli_bundle_owner);
+    if (records == NULL)
+    {
+        return 0;
+    }
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = args->found->cell, .offset = 0ULL, .dst = records, .bytes = bytes});
+    EMBED_CALL(cli_sort, CliSortCfg, .base = records, .count = args->found->count, .size = sizeof(records[0]),
+               .order = cli_plugin_order);
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = args->found->cell, .offset = 0ULL, .src = records, .bytes = bytes});
+    g_platform_guard->persistent_buf_release(records, g_cli_bundle_owner);
+    return 1;
 }
 
 // the file at `folder`/`id`/plugin.json into `path`, sized for CLI_PATH_MAX_LEN
@@ -346,7 +364,7 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
 {
     CliBundlePlugin plugin;
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = s_plugins_cell,
+        &(CarcerMovableCfg){.cell = args->found->cell,
                             .offset = (embed_word)args->at * sizeof(CliBundlePlugin),
                             .dst = &plugin,
                             .bytes = sizeof(CliBundlePlugin)});
@@ -361,7 +379,7 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
     {
         plugin.bundled = 0;
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = s_plugins_cell,
+            &(CarcerMovableCfg){.cell = args->found->cell,
                                 .offset = (embed_word)args->at * sizeof(CliBundlePlugin),
                                 .src = &plugin,
                                 .bytes = sizeof(CliBundlePlugin)});
@@ -378,7 +396,7 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
     plugin.bundled = done;
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_plugins_cell,
+        &(CarcerMovableCfg){.cell = args->found->cell,
                             .offset = (embed_word)args->at * sizeof(CliBundlePlugin),
                             .src = &plugin,
                             .bytes = sizeof(CliBundlePlugin)});
@@ -390,7 +408,8 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
 EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
 {
     const unsigned long long bytes =
-        (((unsigned long long)s_count + 1ULL) * (CLI_NAME_MAX_LEN + CLI_BUNDLE_ARRAY_MORE)) + CLI_BUNDLE_ARRAY_MORE;
+        (((unsigned long long)args->found->count + 1ULL) * (CLI_NAME_MAX_LEN + CLI_BUNDLE_ARRAY_MORE)) +
+        CLI_BUNDLE_ARRAY_MORE;
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_bundle_owner);
     if (text == NULL)
     {
@@ -399,10 +418,10 @@ EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
     VerbaLinea out = {text, bytes, 0ULL};
     mmgr_line_put(&out, "const CliBundled g_cli_bundled[] = {\n");
     unsigned int bundled = 0u;
-    for (unsigned int at = 0u; at < s_count; at += 1u)
+    for (unsigned int at = 0u; at < args->found->count; at += 1u)
     {
         CliBundlePlugin plugin;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_plugins_cell,
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->found->cell,
                                                                      .offset = (embed_word)at * sizeof(CliBundlePlugin),
                                                                      .dst = &plugin,
                                                                      .bytes = sizeof(CliBundlePlugin)});
@@ -445,6 +464,8 @@ EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
 
 int program_main(int count, char **words)
 {
+    // the plugins found, which the program keeps for its run
+    CliBundleFound found = {NULL, 0ULL, 0u};
     static const char s_head[] =
         "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n"
         "// plugins_bundled.c: the plugins that come with orior, each one's id and the bytes of its "
@@ -459,20 +480,22 @@ int program_main(int count, char **words)
     }
     const char *const written = words[5];
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = words[1], .each = cli_folder_each,
-               .context_bytess = NULL);
-    if (!EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = written, .bytes = s_head,
+               .context_bytess = &found);
+    if (!EMBED_CALL(cli_found_sorted, PluginsBundleCtx, .found = &found) ||
+        !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = written, .bytes = s_head,
                     .size = sizeof(s_head) - 1ULL, .fresh = 1))
     {
         return 1;
     }
-    for (unsigned int at = 0u; at < s_count; at += 1u)
+    for (unsigned int at = 0u; at < found.count; at += 1u)
     {
-        if (!EMBED_CALL(cli_plugin_bundle, PluginsBundleCtx, .plugins = words[1], .at = at, .written = written))
+        if (!EMBED_CALL(cli_plugin_bundle, PluginsBundleCtx, .found = &found, .plugins = words[1], .at = at,
+                        .written = written))
         {
             return 1;
         }
     }
-    if (!EMBED_CALL(cli_table_appended, PluginsBundleCtx, .plugins = words[1], .written = written) ||
+    if (!EMBED_CALL(cli_table_appended, PluginsBundleCtx, .found = &found, .plugins = words[1], .written = written) ||
         !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[2], .name = "g_cli_toolchains_json",
                     .written = written) ||
         !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
@@ -486,9 +509,9 @@ int program_main(int count, char **words)
     {
         return 1;
     }
-    if (s_plugins_cell != NULL)
+    if (found.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_plugins_cell, g_cli_bundle_owner);
+        (void)g_platform_guard->movable_buf_release(found.cell, g_cli_bundle_owner);
     }
     return 0;
 }
