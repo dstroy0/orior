@@ -623,12 +623,32 @@ int cli_comms_pane_step(const CliCommsPaneCfg *args)
     return call.result;
 }
 
-unsigned long long cli_comms_pane_deadline_ms(const CliCommsPaneCfg *args)
+static unsigned long long cli_comms_pane_deadline_ms_run(const CliCommsPaneCfg *args)
 {
     return (args->displayed && (s_pane.view == CLI_COMMS_VIEW_CHANNELS)) ? s_pane.read_ms + CLI_COMMS_REFRESH_MS : 0ULL;
 }
 
-unsigned int cli_comms_pane_rows(const CliCommsPaneCfg *args)
+// One cli_comms_pane_deadline_ms as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+    unsigned long long out;
+} CliCommsPaneDeadlineMsJob;
+
+static void cli_comms_pane_deadline_ms_job(void *context)
+{
+    CliCommsPaneDeadlineMsJob *const job = context;
+    job->out = cli_comms_pane_deadline_ms_run(job->args);
+}
+
+unsigned long long cli_comms_pane_deadline_ms(const CliCommsPaneCfg *args)
+{
+    CliCommsPaneDeadlineMsJob job = {args, 0};
+    cli_comms_run(cli_comms_pane_deadline_ms_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_comms_pane_rows_run(const CliCommsPaneCfg *args)
 {
     (void)args;
     unsigned int first_row = 0u;
@@ -640,7 +660,27 @@ unsigned int cli_comms_pane_rows(const CliCommsPaneCfg *args)
     return first_row;
 }
 
-int cli_comms_pane_row(const CliCommsPaneCfg *args)
+// One cli_comms_pane_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+    unsigned int out;
+} CliCommsPaneRowsJob;
+
+static void cli_comms_pane_rows_job(void *context)
+{
+    CliCommsPaneRowsJob *const job = context;
+    job->out = cli_comms_pane_rows_run(job->args);
+}
+
+unsigned int cli_comms_pane_rows(const CliCommsPaneCfg *args)
+{
+    CliCommsPaneRowsJob job = {args, 0};
+    cli_comms_run(cli_comms_pane_rows_job, &job);
+    return job.out;
+}
+
+static int cli_comms_pane_row_run(const CliCommsPaneCfg *args)
 {
     unsigned int first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -700,6 +740,26 @@ int cli_comms_pane_row(const CliCommsPaneCfg *args)
     return 1;
 }
 
+// One cli_comms_pane_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+    int out;
+} CliCommsPaneRowJob;
+
+static void cli_comms_pane_row_job(void *context)
+{
+    CliCommsPaneRowJob *const job = context;
+    job->out = cli_comms_pane_row_run(job->args);
+}
+
+int cli_comms_pane_row(const CliCommsPaneCfg *args)
+{
+    CliCommsPaneRowJob job = {args, 0};
+    cli_comms_run(cli_comms_pane_row_job, &job);
+    return job.out;
+}
+
 static void cli_comms_pane_toggle_run(const CliCommsPaneCfg *args)
 {
     unsigned int first_row = 0u;
@@ -754,19 +814,59 @@ void cli_comms_pane_toggle(const CliCommsPaneCfg *args)
     cli_comms_run(cli_comms_pane_toggle_job, &call);
 }
 
-int cli_comms_pane_current(const CliCommsPaneCfg *args)
+static int cli_comms_pane_current_run(const CliCommsPaneCfg *args)
 {
     (void)args;
     return (s_pane.cell != NULL) ? s_pane.current_row : -1;
 }
 
-unsigned int cli_comms_pane_view(const CliCommsPaneCfg *args)
+// One cli_comms_pane_current as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+    int out;
+} CliCommsPaneCurrentJob;
+
+static void cli_comms_pane_current_job(void *context)
+{
+    CliCommsPaneCurrentJob *const job = context;
+    job->out = cli_comms_pane_current_run(job->args);
+}
+
+int cli_comms_pane_current(const CliCommsPaneCfg *args)
+{
+    CliCommsPaneCurrentJob job = {args, 0};
+    cli_comms_run(cli_comms_pane_current_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_comms_pane_view_run(const CliCommsPaneCfg *args)
 {
     (void)args;
     return s_pane.view;
 }
 
-void cli_comms_pane_choose(const CliCommsPaneCfg *args)
+// One cli_comms_pane_view as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+    unsigned int out;
+} CliCommsPaneViewJob;
+
+static void cli_comms_pane_view_job(void *context)
+{
+    CliCommsPaneViewJob *const job = context;
+    job->out = cli_comms_pane_view_run(job->args);
+}
+
+unsigned int cli_comms_pane_view(const CliCommsPaneCfg *args)
+{
+    CliCommsPaneViewJob job = {args, 0};
+    cli_comms_run(cli_comms_pane_view_job, &job);
+    return job.out;
+}
+
+static void cli_comms_pane_choose_run(const CliCommsPaneCfg *args)
 {
     if (args->view < CLI_COMMS_VIEWS)
     {
@@ -774,7 +874,25 @@ void cli_comms_pane_choose(const CliCommsPaneCfg *args)
     }
 }
 
-void cli_comms_pane_end(void)
+// One cli_comms_pane_choose as a job: what the caller asks
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+} CliCommsPaneChooseJob;
+
+static void cli_comms_pane_choose_job(void *context)
+{
+    CliCommsPaneChooseJob *const job = context;
+    cli_comms_pane_choose_run(job->args);
+}
+
+void cli_comms_pane_choose(const CliCommsPaneCfg *args)
+{
+    CliCommsPaneChooseJob job = {args};
+    cli_comms_run(cli_comms_pane_choose_job, &job);
+}
+
+static void cli_comms_pane_end_run(void)
 {
     if (s_pane.cell != NULL)
     {
@@ -783,10 +901,42 @@ void cli_comms_pane_end(void)
     s_pane = (CommsPane){.current = COMMS_NONE, .current_row = -1};
 }
 
-const char *cli_comms_pane_summary(const CliCommsPaneCfg *args)
+// cli_comms_pane_end as a job, with no context
+static void cli_comms_pane_end_job(void *context)
+{
+    (void)context;
+    cli_comms_pane_end_run();
+}
+
+void cli_comms_pane_end(void)
+{
+    cli_comms_run(cli_comms_pane_end_job, NULL);
+}
+
+static const char *cli_comms_pane_summary_run(const CliCommsPaneCfg *args)
 {
     *args->length_out = (s_pane.cell != NULL) ? s_pane.summary_length : 0ULL;
     return (s_pane.cell != NULL) ? s_pane.summary_text : "";
+}
+
+// One cli_comms_pane_summary as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommsPaneCfg *args;
+    const char *out;
+} CliCommsPaneSummaryJob;
+
+static void cli_comms_pane_summary_job(void *context)
+{
+    CliCommsPaneSummaryJob *const job = context;
+    job->out = cli_comms_pane_summary_run(job->args);
+}
+
+const char *cli_comms_pane_summary(const CliCommsPaneCfg *args)
+{
+    CliCommsPaneSummaryJob job = {args, NULL};
+    cli_comms_run(cli_comms_pane_summary_job, &job);
+    return job.out;
 }
 
 const char *cli_comms_pane_label(const CliCommsPaneCfg *args)
