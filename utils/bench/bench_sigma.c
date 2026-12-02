@@ -25,7 +25,7 @@ static int bench_same_symbol(const void *field, size_t corpus_at, size_t needle_
     return (pair->corpus[corpus_at] == pair->needle[needle_at]) ? 1 : 0;
 }
 
-static embed_u64 bench_rng_state = 88172645463325252ull;
+static embed_u64 bench_rng_state = 88172645463325252ULL;
 
 static embed_u32 bench_next_random(void)
 {
@@ -296,7 +296,7 @@ int program_main(int argc, char **argv)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
-        mmgr_line_fixed(output_line, (double)((double)(1ull << 32) * 4.0 / 1073741824.0), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (double)((double)(1ULL << 32) * 4.0 / 1073741824.0), 1u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " GB of counters at four bytes a counter. The oracle column does not move, because");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();

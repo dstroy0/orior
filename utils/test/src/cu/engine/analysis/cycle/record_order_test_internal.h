@@ -22,7 +22,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define ORDER_TEST_LINE 8192ull
+#define ORDER_TEST_LINE 8192ULL
 
 // the orders both ways: four 32-bit words (a, b, d and the counter n), K floors each way, every floor tapped
 #define ORDER_TEST_WORDS 4u
@@ -52,7 +52,7 @@
 // out at no more than 33 bits each
 #define ORDER_TEST_DECLARED                                                                                            \
     ((unsigned long long)ORDER_TEST_LANES *                                                                            \
-     (ORDER_TEST_WORDS + (((ORDER_TEST_WORDS * ORDER_TEST_FLOORS * 33ull) + 31ull) / 32ull)) * sizeof(unsigned int))
+     (ORDER_TEST_WORDS + (((ORDER_TEST_WORDS * ORDER_TEST_FLOORS * 33ULL) + 31ULL) / 32ULL)) * sizeof(unsigned int))
 
 typedef struct
 {

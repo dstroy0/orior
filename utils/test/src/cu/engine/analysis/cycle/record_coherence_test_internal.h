@@ -25,7 +25,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define COHERENCE_TEST_LINE 8192ull
+#define COHERENCE_TEST_LINE 8192ULL
 
 #define COHERENCE_TEST_STEPS 256u
 
@@ -47,7 +47,7 @@
 #define COHERENCE_TEST_LANES 4096u
 
 // the max the test puts on the device at once: a program's atoms and records, under 32 words a lane
-#define COHERENCE_TEST_DECLARED ((unsigned long long)COHERENCE_TEST_LANES * 32ull * sizeof(unsigned int))
+#define COHERENCE_TEST_DECLARED ((unsigned long long)COHERENCE_TEST_LANES * 32ULL * sizeof(unsigned int))
 
 static const unsigned int s_coherence_widths[COHERENCE_TEST_WIDTHS] = {5u, 8u, 13u, 16u, 31u, 32u};
 

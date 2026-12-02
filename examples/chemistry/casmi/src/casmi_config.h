@@ -29,7 +29,7 @@ extern "C"
 #define CASMI_PARQUET_PATH_BYTES 128u
 
 /** The max bytes a parquet footer may occupy. The training file's is 50,891. */
-#define CASMI_PARQUET_FOOTER_BYTES_MAX (16ull * 1024ull * 1024ull)
+#define CASMI_PARQUET_FOOTER_BYTES_MAX (16ULL * 1024ULL * 1024ULL)
 
 /** The deepest a Thrift value may nest before the footer is refused and not walked. */
 #define CASMI_THRIFT_DEPTH_MAX 16u

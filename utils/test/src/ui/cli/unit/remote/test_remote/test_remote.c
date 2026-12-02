@@ -47,7 +47,7 @@ static long long way_write(void *context, const unsigned char *bytes, unsigned l
     TestRemoteWay *const way = end->write_way;
     if (way->ended)
     {
-        return -1ll;
+        return -1LL;
     }
     const unsigned long long room = TEST_REMOTE_WAY - (way->put - way->taken);
     const unsigned long long took = (size < room) ? size : room;
@@ -66,7 +66,7 @@ static long long way_read(void *context, unsigned char *bytes, unsigned long lon
     TestRemoteWay *const way = end->read_way;
     if (way->ended && (way->put == way->taken))
     {
-        return -1ll;
+        return -1LL;
     }
     const unsigned long long waiting = way->put - way->taken;
     const unsigned long long got = (capacity < waiting) ? capacity : waiting;
@@ -83,8 +83,8 @@ static void ways_made(CliRemoteTransport *near, CliRemoteTransport *far)
 {
     memor.set(&(MemoriaCfg){.dst = &s_out, .val = 0, .bytes = sizeof(s_out)});
     memor.set(&(MemoriaCfg){.dst = &s_back, .val = 0, .bytes = sizeof(s_back)});
-    s_near_end = (TestRemoteEnd){&s_out, &s_back, 0ull};
-    s_far_end = (TestRemoteEnd){&s_back, &s_out, 0ull};
+    s_near_end = (TestRemoteEnd){&s_out, &s_back, 0ULL};
+    s_far_end = (TestRemoteEnd){&s_back, &s_out, 0ULL};
     *near = (CliRemoteTransport){way_write, way_read, &s_near_end};
     *far = (CliRemoteTransport){way_write, way_read, &s_far_end};
 }
@@ -114,7 +114,7 @@ static void taken_recorded(void *context, unsigned int channel, const unsigned c
     }
     taken->channel[taken->count] = channel;
     taken->size[taken->count] = size;
-    unsigned long long first = 0ull;
+    unsigned long long first = 0ULL;
     for (unsigned int at = 0u; (at < 8u) && (at < size); at += 1u)
     {
         first |= (unsigned long long)bytes[at] << (8u * at);
@@ -128,7 +128,7 @@ static void taken_recorded(void *context, unsigned int channel, const unsigned c
 static void links_begun(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = sizeof(s_near_taken)});
     memor.set(&(MemoriaCfg){.dst = &s_far_taken, .val = 0, .bytes = sizeof(s_far_taken)});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
@@ -176,10 +176,10 @@ static unsigned int number_sized_sent(unsigned long long value, unsigned int cha
     memor.set(&(MemoriaCfg){.dst = s_body, .val = 0, .bytes = sizeof(s_body)});
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        s_body[at] = (unsigned char)((value >> (8u * at)) & 0xFFull);
+        s_body[at] = (unsigned char)((value >> (8u * at)) & 0xFFULL);
     }
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = channel, .bytes = s_body, .size = size,
                       .err_msg = &err_msg);
 }
@@ -187,7 +187,7 @@ static unsigned int number_sized_sent(unsigned long long value, unsigned int cha
 // the body of 8 bytes that holds `value`, sent from the near end on `channel`: the answer of the send
 static unsigned int number_sent(unsigned long long value, unsigned int channel)
 {
-    return number_sized_sent(value, channel, 8ull);
+    return number_sized_sent(value, channel, 8ULL);
 }
 
 // the input of each published vector: the bytes 0 to 250, repeated, as long as the longest vector
@@ -206,14 +206,14 @@ static unsigned long long zstd_round_trip(unsigned long long size)
     TEST_ASSERT_LESS_OR_EQUAL_UINT64(sizeof(s_zstd_frame), zstd_encode_bound(size));
     const long long packed = zstd_encode(&(EngineBytesRequest){
         .in = s_zstd_input, .in_bytes = size, .out = s_zstd_frame, .out_capacity = sizeof(s_zstd_frame)});
-    TEST_ASSERT_GREATER_THAN_INT64(0ll, packed);
+    TEST_ASSERT_GREATER_THAN_INT64(0LL, packed);
     TEST_ASSERT_LESS_OR_EQUAL_UINT64(zstd_encode_bound(size), (unsigned long long)packed);
     const long long read = zstd_decode(&(EngineBytesRequest){.in = s_zstd_frame,
                                                              .in_bytes = (unsigned long long)packed,
                                                              .out = s_zstd_output,
                                                              .out_capacity = sizeof(s_zstd_output)});
     TEST_ASSERT_EQUAL_INT64((long long)size, read);
-    if (size > 0ull)
+    if (size > 0ULL)
     {
         TEST_ASSERT_EQUAL_MEMORY(s_zstd_input, s_zstd_output, size);
     }
@@ -227,15 +227,15 @@ static void zstd_lines_written(unsigned long long from, unsigned long long size)
     unsigned long long at = from;
     for (unsigned int number = 0u; at < (from + size); number += 1u)
     {
-        VerbaLinea written = {line, sizeof(line), 0ull};
+        VerbaLinea written = {line, sizeof(line), 0ULL};
         mmgr_line_put(&written, "    const unsigned int value_");
         mmgr_line_decimal(&written, number % 977u, 1u);
         mmgr_line_put(&written, " = table[at] + offset; // the next value\n");
         const unsigned long long length = written.at;
-        for (unsigned long long copy = 0ull; (copy < length) && (at < (from + size)); copy += 1ull)
+        for (unsigned long long copy = 0ULL; (copy < length) && (at < (from + size)); copy += 1ULL)
         {
             s_zstd_input[at] = (unsigned char)line[copy];
-            at += 1ull;
+            at += 1ULL;
         }
     }
 }
@@ -263,9 +263,9 @@ static void hex_written(const unsigned char digest[BLAKE3_BYTES], char hex[(2u *
 
 void test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pieces(void)
 {
-    static const unsigned long long s_lengths[18] = {0ull,    1ull,    63ull,   64ull,   65ull,    1023ull,
-                                                     1024ull, 1025ull, 2048ull, 2049ull, 3072ull,  3073ull,
-                                                     4096ull, 4097ull, 5120ull, 8192ull, 31744ull, 102400ull};
+    static const unsigned long long s_lengths[18] = {0ULL,    1ULL,    63ULL,   64ULL,   65ULL,    1023ULL,
+                                                     1024ULL, 1025ULL, 2048ULL, 2049ULL, 3072ULL,  3073ULL,
+                                                     4096ULL, 4097ULL, 5120ULL, 8192ULL, 31744ULL, 102400ULL};
     static const char *const s_digests[18] = {"af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
                                               "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213",
                                               "e9bc37a594daad83be9470df7f7b3798297c3d834ce80ba85d6e207627b7db7b",
@@ -297,10 +297,10 @@ void test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pi
         hex_written(digest, hex);
         TEST_ASSERT_EQUAL_STRING(s_digests[vector], hex);
         // the same bytes in pieces of 1, 7, 64 and 1000 bytes in turn, which cross the ends of blocks and of chunks
-        static const unsigned long long s_pieces[4] = {1ull, 7ull, 64ull, 1000ull};
+        static const unsigned long long s_pieces[4] = {1ULL, 7ULL, 64ULL, 1000ULL};
         Blake3 hash;
         blake3_begun(&hash);
-        unsigned long long taken = 0ull;
+        unsigned long long taken = 0ULL;
         for (unsigned int piece = 0u; taken < s_lengths[vector]; piece = (piece + 1u) % 4u)
         {
             const unsigned long long left = s_lengths[vector] - taken;
@@ -316,26 +316,26 @@ void test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pi
 
 void test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back(void)
 {
-    (void)zstd_round_trip(0ull);
+    (void)zstd_round_trip(0ULL);
     s_zstd_input[0] = 'a';
-    (void)zstd_round_trip(1ull);
-    zstd_lines_written(0ull, 300ull);
-    (void)zstd_round_trip(3ull);
-    (void)zstd_round_trip(255ull);
-    (void)zstd_round_trip(256ull);
-    (void)zstd_round_trip(300ull);
+    (void)zstd_round_trip(1ULL);
+    zstd_lines_written(0ULL, 300ULL);
+    (void)zstd_round_trip(3ULL);
+    (void)zstd_round_trip(255ULL);
+    (void)zstd_round_trip(256ULL);
+    (void)zstd_round_trip(300ULL);
 }
 
 void test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks(void)
 {
-    zstd_lines_written(0ull, TEST_REMOTE_ZSTD_BYTES);
+    zstd_lines_written(0ULL, TEST_REMOTE_ZSTD_BYTES);
     const unsigned long long packed = zstd_round_trip(TEST_REMOTE_ZSTD_BYTES);
-    TEST_ASSERT_LESS_THAN_UINT64(TEST_REMOTE_ZSTD_BYTES / 4ull, packed);
+    TEST_ASSERT_LESS_THAN_UINT64(TEST_REMOTE_ZSTD_BYTES / 4ULL, packed);
     // a size of two bytes in the header, from 256 to 65791, and one that ends a block a byte early
-    (void)zstd_round_trip(65791ull);
-    (void)zstd_round_trip(131071ull);
-    (void)zstd_round_trip(131072ull);
-    (void)zstd_round_trip(131073ull);
+    (void)zstd_round_trip(65791ULL);
+    (void)zstd_round_trip(131071ULL);
+    (void)zstd_round_trip(131072ULL);
+    (void)zstd_round_trip(131073ULL);
 }
 
 void test_zstd_keeps_bytes_with_no_pattern_raw_within_its_bound(void)
@@ -350,9 +350,9 @@ void test_zstd_keeps_bytes_with_no_pattern_raw_within_its_bound(void)
     const unsigned long long packed = zstd_round_trip(TEST_REMOTE_ZSTD_BYTES);
     TEST_ASSERT_LESS_OR_EQUAL_UINT64(zstd_encode_bound(TEST_REMOTE_ZSTD_BYTES), packed);
     // lines, then noise, then the same lines again, which match across the noise
-    zstd_lines_written(0ull, 100000ull);
-    zstd_lines_written(400000ull, 100000ull);
-    (void)zstd_round_trip(500000ull);
+    zstd_lines_written(0ULL, 100000ULL);
+    zstd_lines_written(400000ULL, 100000ULL);
+    (void)zstd_round_trip(500000ULL);
 }
 
 // The frame of the first `size` bytes of s_zstd_input read back by the reference zstd, named `name` in the folder
@@ -361,7 +361,7 @@ static void zstd_reference_reads(const char *root, const char *name, unsigned lo
 {
     const long long packed = zstd_encode(&(EngineBytesRequest){
         .in = s_zstd_input, .in_bytes = size, .out = s_zstd_frame, .out_capacity = sizeof(s_zstd_frame)});
-    TEST_ASSERT_GREATER_THAN_INT64(0ll, packed);
+    TEST_ASSERT_GREATER_THAN_INT64(0LL, packed);
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
@@ -369,24 +369,24 @@ static void zstd_reference_reads(const char *root, const char *name, unsigned lo
     const char *const words[5] = {"zstd", "-d", "-c", path, NULL};
     CliRunResult *const run_result = cli_run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int ran = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = root, .settings = NULL,
                                .count = 0u, .run_result = run_result, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     const long long code = run_result->code;
     const unsigned long long out_size = run_result->out_size;
     const int same = (out_size == size) &&
-                     ((size == 0ull) ||
+                     ((size == 0ULL) ||
                       (memor.cmp(&(MemoriaCfg){.src = run_result->out, .other = s_zstd_input, .bytes = size}) == 0));
     char failure[512];
-    VerbaLinea told = {failure, sizeof(failure), 0ull};
+    VerbaLinea told = {failure, sizeof(failure), 0ULL};
     mmgr_line_put(&told, name);
     mmgr_line_put(&told, ": ");
-    mmgr_line_put_n(&told, run_result->err, (run_result->err_size < 300ull) ? run_result->err_size : 300ull);
+    mmgr_line_put_n(&told, run_result->err, (run_result->err_size < 300ULL) ? run_result->err_size : 300ULL);
     (void)mmgr_line_finish(&told);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     TEST_ASSERT_TRUE_MESSAGE(ran, why);
-    TEST_ASSERT_EQUAL_INT64_MESSAGE(0ll, code, failure);
+    TEST_ASSERT_EQUAL_INT64_MESSAGE(0LL, code, failure);
     TEST_ASSERT_TRUE_MESSAGE(same, failure);
 }
 
@@ -394,10 +394,10 @@ void test_the_reference_zstd_reads_each_frame_back_as_the_bytes_that_went_in(voi
 {
     char root[CLI_PATH_MAX_LEN];
     cli_unity_folder("remote_zstd_reference", root);
-    zstd_reference_reads(root, "empty.zst", 0ull);
-    zstd_lines_written(0ull, TEST_REMOTE_ZSTD_BYTES);
-    zstd_reference_reads(root, "short.zst", 300ull);
-    zstd_reference_reads(root, "two_bytes.zst", 65791ull);
+    zstd_reference_reads(root, "empty.zst", 0ULL);
+    zstd_lines_written(0ULL, TEST_REMOTE_ZSTD_BYTES);
+    zstd_reference_reads(root, "short.zst", 300ULL);
+    zstd_reference_reads(root, "two_bytes.zst", 65791ULL);
     zstd_reference_reads(root, "lines.zst", TEST_REMOTE_ZSTD_BYTES);
     unsigned int state = 12345u;
     for (unsigned int at = 100000u; at < 400000u; at += 1u)
@@ -405,50 +405,50 @@ void test_the_reference_zstd_reads_each_frame_back_as_the_bytes_that_went_in(voi
         state = (state * 1103515245u) + 12345u;
         s_zstd_input[at] = (unsigned char)(state >> 24u);
     }
-    zstd_reference_reads(root, "mixed.zst", 500000ull);
+    zstd_reference_reads(root, "mixed.zst", 500000ULL);
 }
 
 void test_a_link_joins_and_its_bodies_come_in_order_on_their_channels(void)
 {
     links_begun();
-    links_attached(1000ull);
-    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sent(7ull, 3u));
-    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sent(8ull, 4u));
-    links_stepped(1000ull, 100u);
+    links_attached(1000ULL);
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sent(7ULL, 3u));
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sent(8ULL, 4u));
+    links_stepped(1000ULL, 100u);
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_UP, EMBED_CALL(cli_remote.state, CliRemoteCfg, .link = &s_near));
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_UP, EMBED_CALL(cli_remote.state, CliRemoteCfg, .link = &s_far));
     TEST_ASSERT_EQUAL_UINT(2u, s_far_taken.count);
     TEST_ASSERT_EQUAL_UINT(3u, s_far_taken.channel[0]);
-    TEST_ASSERT_EQUAL_UINT64(7ull, s_far_taken.first[0]);
+    TEST_ASSERT_EQUAL_UINT64(7ULL, s_far_taken.first[0]);
     TEST_ASSERT_EQUAL_UINT(4u, s_far_taken.channel[1]);
-    TEST_ASSERT_EQUAL_UINT64(8ull, s_far_taken.first[1]);
+    TEST_ASSERT_EQUAL_UINT64(8ULL, s_far_taken.first[1]);
     links_ended();
 }
 
 void test_a_link_whose_transport_ends_goes_on_over_a_new_one_with_each_body_once_in_order(void)
 {
     links_begun();
-    links_attached(1000ull);
-    unsigned long long queued = 0ull;
-    while (queued < 100ull)
+    links_attached(1000ULL);
+    unsigned long long queued = 0ULL;
+    while (queued < 100ULL)
     {
-        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(queued, 1u, 4096ull));
-        queued += 1ull;
+        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(queued, 1u, 4096ULL));
+        queued += 1ULL;
     }
     // a few steps, and then the transport ends with frames on the way and frames that no acknowledgment covers
     for (unsigned int step = 0u; step < 3u; step += 1u)
     {
-        (void)EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_near, .now_ms = 1000ull);
-        (void)EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_far, .now_ms = 1000ull);
+        (void)EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_near, .now_ms = 1000ULL);
+        (void)EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_far, .now_ms = 1000ULL);
     }
     s_out.ended = 1;
     s_back.ended = 1;
-    links_stepped(2000ull, 10u);
+    links_stepped(2000ULL, 10u);
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_HELD, EMBED_CALL(cli_remote.state, CliRemoteCfg, .link = &s_near));
     const unsigned int before = s_far_taken.count;
     TEST_ASSERT_LESS_THAN_UINT(100u, before);
-    links_attached(3000ull);
-    links_stepped(3000ull, 1000u);
+    links_attached(3000ULL);
+    links_stepped(3000ULL, 1000u);
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_UP, EMBED_CALL(cli_remote.state, CliRemoteCfg, .link = &s_near));
     TEST_ASSERT_EQUAL_UINT(100u, s_far_taken.count);
     for (unsigned int at = 0u; at < 100u; at += 1u)
@@ -462,49 +462,49 @@ void test_a_link_whose_transport_ends_goes_on_over_a_new_one_with_each_body_once
 void test_a_payload_comes_whole_in_pieces_and_a_second_send_goes_as_its_name(void)
 {
     links_begun();
-    links_attached(1000ull);
-    zstd_lines_written(0ull, 300000ull);
+    links_attached(1000ULL);
+    zstd_lines_written(0ULL, 300000ULL);
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED,
                            EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = 9u,
-                                      .bytes = s_zstd_input, .size = 300000ull, .err_msg = &err_msg));
-    links_stepped(1000ull, 1000u);
+                                      .bytes = s_zstd_input, .size = 300000ULL, .err_msg = &err_msg));
+    links_stepped(1000ULL, 1000u);
     unsigned char name[BLAKE3_BYTES];
-    blake3(s_zstd_input, 300000ull, name);
+    blake3(s_zstd_input, 300000ULL, name);
     TEST_ASSERT_EQUAL_UINT(1u, s_far_taken.count);
     TEST_ASSERT_EQUAL_UINT(9u, s_far_taken.channel[0]);
-    TEST_ASSERT_EQUAL_UINT64(300000ull, s_far_taken.size[0]);
+    TEST_ASSERT_EQUAL_UINT64(300000ULL, s_far_taken.size[0]);
     TEST_ASSERT_EQUAL_MEMORY(name, s_far_taken.name[0], BLAKE3_BYTES);
     // the packed lines are a fraction of the bytes, and the second send of the same bytes is a frame of its name
-    TEST_ASSERT_LESS_THAN_UINT64(75000ull, s_near_end.written);
+    TEST_ASSERT_LESS_THAN_UINT64(75000ULL, s_near_end.written);
     const unsigned long long first = s_near_end.written;
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED,
                            EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_near, .channel = 9u,
-                                      .bytes = s_zstd_input, .size = 300000ull, .err_msg = &err_msg));
-    links_stepped(1000ull, 1000u);
+                                      .bytes = s_zstd_input, .size = 300000ULL, .err_msg = &err_msg));
+    links_stepped(1000ULL, 1000u);
     TEST_ASSERT_EQUAL_UINT(2u, s_far_taken.count);
     TEST_ASSERT_EQUAL_MEMORY(name, s_far_taken.name[1], BLAKE3_BYTES);
-    TEST_ASSERT_LESS_THAN_UINT64(200ull, s_near_end.written - first);
+    TEST_ASSERT_LESS_THAN_UINT64(200ULL, s_near_end.written - first);
     links_ended();
 }
 
 void test_a_far_end_with_no_session_of_the_token_begins_a_new_one_and_the_near_end_hears_it(void)
 {
     links_begun();
-    links_attached(1000ull);
-    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sent(5ull, 2u));
-    links_stepped(1000ull, 100u);
+    links_attached(1000ULL);
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sent(5ULL, 2u));
+    links_stepped(1000ULL, 100u);
     TEST_ASSERT_EQUAL_UINT(1u, s_far_taken.count);
     // the far end begins again with no session, as a far host that restarted
     EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_far);
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_far, .name = "remote_test_far", .far = 1,
                                 .recv = taken_recorded, .context = &s_far_taken, .err_msg = &err_msg));
-    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_near, .now_ms = 2000ull);
-    links_attached(3000ull);
-    links_stepped(3000ull, 100u);
+    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_near, .now_ms = 2000ULL);
+    links_attached(3000ULL);
+    links_stepped(3000ULL, 100u);
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_UP, EMBED_CALL(cli_remote.state, CliRemoteCfg, .link = &s_near));
     TEST_ASSERT_EQUAL_UINT(1u, s_near_taken.count);
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_FRESH, s_near_taken.channel[0]);
@@ -514,12 +514,12 @@ void test_a_far_end_with_no_session_of_the_token_begins_a_new_one_and_the_near_e
 void test_a_link_held_past_its_grace_is_lost_and_refuses_a_send(void)
 {
     links_begun();
-    links_attached(1000ull);
-    links_stepped(1000ull, 100u);
-    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_near, .now_ms = 2000ull);
-    links_stepped(2000ull + CLI_REMOTE_GRACE_MS + 1ull, 10u);
+    links_attached(1000ULL);
+    links_stepped(1000ULL, 100u);
+    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_near, .now_ms = 2000ULL);
+    links_stepped(2000ULL + CLI_REMOTE_GRACE_MS + 1ULL, 10u);
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_LOST, EMBED_CALL(cli_remote.state, CliRemoteCfg, .link = &s_near));
-    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_REFUSED, number_sent(1ull, 1u));
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_REFUSED, number_sent(1ULL, 1u));
     links_ended();
 }
 
@@ -539,12 +539,12 @@ static long long stream_read(void *context, unsigned char *bytes, unsigned long 
 // The near end and the host stepped at `now_ms` until the near end took `count` bodies, five seconds at most
 static void host_stepped_until(unsigned int count)
 {
-    const unsigned long long until = cli_clock_milliseconds() + 5000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
     while ((s_near_taken.count < count) && (cli_clock_milliseconds() < until))
     {
         const unsigned long long now_ms = cli_clock_milliseconds();
         (void)EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_near, .now_ms = now_ms);
-        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = now_ms, .wait_ms = 5ull);
+        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = now_ms, .wait_ms = 5ULL);
     }
 }
 
@@ -565,7 +565,7 @@ void test_the_host_takes_each_connection_to_the_session_that_its_hello_names_and
     char root[CLI_PATH_MAX_LEN];
     char path[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("remote_host", root);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "host.sock", .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = &err_msg),
@@ -574,22 +574,22 @@ void test_the_host_takes_each_connection_to_the_session_that_its_hello_names_and
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
                                 .recv = taken_recorded, .context = &s_near_taken, .err_msg = &err_msg));
     host_joined(path);
-    for (unsigned long long at = 0ull; at < 50ull; at += 1ull)
+    for (unsigned long long at = 0ULL; at < 50ULL; at += 1ULL)
     {
-        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(at, CLI_REMOTE_ECHO, 4096ull));
+        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(at, CLI_REMOTE_ECHO, 4096ULL));
     }
     host_stepped_until(50u);
     TEST_ASSERT_EQUAL_UINT(50u, s_near_taken.count);
     // the connection ends, as a far host's ssh ends with the near end's network, and the session waits whole
     platform_stream_closed(s_host_stream);
     EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_near, .now_ms = cli_clock_milliseconds());
-    for (unsigned long long at = 50ull; at < 100ull; at += 1ull)
+    for (unsigned long long at = 50ULL; at < 100ULL; at += 1ULL)
     {
-        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(at, CLI_REMOTE_ECHO, 4096ull));
+        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(at, CLI_REMOTE_ECHO, 4096ULL));
     }
     for (unsigned int step = 0u; step < 20u; step += 1u)
     {
-        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = cli_clock_milliseconds(), .wait_ms = 5ull);
+        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = cli_clock_milliseconds(), .wait_ms = 5ULL);
     }
     host_joined(path);
     host_stepped_until(100u);
@@ -614,26 +614,26 @@ void test_a_connection_that_says_no_hello_leaves_the_next_free_place_to_a_second
     char root[CLI_PATH_MAX_LEN];
     char path[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("remote_host_silent", root);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "host.sock", .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = &err_msg),
                              why);
     // a connection that says nothing waits in the first place for its hello, for CLI_REMOTE_HELLO_MS
-    unsigned long long silent = 0ull;
+    unsigned long long silent = 0ULL;
     TEST_ASSERT_TRUE(platform_local_joined(path, &silent));
     for (unsigned int step = 0u; step < 20u; step += 1u)
     {
-        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = cli_clock_milliseconds(), .wait_ms = 5ull);
+        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = cli_clock_milliseconds(), .wait_ms = 5ULL);
     }
     // the near end comes second and takes the next free place, far inside the silent one's ten seconds
     memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = sizeof(s_near_taken)});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
                                 .recv = taken_recorded, .context = &s_near_taken, .err_msg = &err_msg));
     host_joined(path);
-    for (unsigned long long at = 0ull; at < 5ull; at += 1ull)
+    for (unsigned long long at = 0ULL; at < 5ULL; at += 1ULL)
     {
-        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(at, CLI_REMOTE_ECHO, 64ull));
+        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(at, CLI_REMOTE_ECHO, 64ULL));
     }
     host_stepped_until(5u);
     TEST_ASSERT_EQUAL_UINT(5u, s_near_taken.count);
@@ -651,7 +651,7 @@ void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_pat
     char again[CLI_PATH_MAX_LEN];
     char other[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = none, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = one, .tree = "/srv/one", .err_msg = &err_msg));
@@ -743,7 +743,7 @@ void test_the_far_tree_crosses_the_link_and_the_near_end_lists_each_folder_from_
     for (unsigned int file = 0u; file < 1400u; file += 1u)
     {
         char relative[96];
-        VerbaLinea named = {relative, sizeof(relative), 0ull};
+        VerbaLinea named = {relative, sizeof(relative), 0ULL};
         mmgr_line_put(&named, "many/a_file_with_a_name_long_enough_to_fill_the_body_");
         mmgr_line_decimal(&named, file, 4u);
         mmgr_line_put(&named, ".txt");
@@ -752,14 +752,14 @@ void test_the_far_tree_crosses_the_link_and_the_near_end_lists_each_folder_from_
     }
     s_far_root = root;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_near, .name = "remote_test_near", .far = 0,
                                 .recv = tree_near_recv, .context = NULL, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_far, .name = "remote_test_far", .far = 1,
                                 .recv = tree_far_recv, .context = NULL, .err_msg = &err_msg));
-    links_attached(1000ull);
+    links_attached(1000ULL);
     TEST_ASSERT_TRUE(cli_remote_tree_asked(&s_near));
-    links_stepped(1000ull, 200u);
+    links_stepped(1000ULL, 200u);
     TestRemoteSeen top = {0u, "inner", "top.txt", 0, 0};
     TEST_ASSERT_TRUE_MESSAGE(cli_remote_tree_children("", tree_child_seen, &top), "the far tree did not come");
     TEST_ASSERT_EQUAL_UINT(3u, top.count);
@@ -787,7 +787,7 @@ void test_the_remote_mode_refuses_each_start_of_a_program_with_its_reason(void)
     const char *const words[3] = {"zstd", "--version", NULL};
     CliRunResult *const run_result = cli_run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int ran = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL,
                                .count = 0u, .run_result = run_result, .err_msg = &err_msg);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
@@ -795,5 +795,5 @@ void test_the_remote_mode_refuses_each_start_of_a_program_with_its_reason(void)
     TEST_ASSERT_FALSE(ran);
     CLI_TEST_ASSERT_CONTAINS(PLATFORM_PROGRAMS_CLOSED, why);
     const char *const arguments[3] = {"zstd", "--version", NULL};
-    TEST_ASSERT_EQUAL_INT64(-1ll, (long long)platform_program_run_in(arguments, NULL, NULL, NULL, 0));
+    TEST_ASSERT_EQUAL_INT64(-1LL, (long long)platform_program_run_in(arguments, NULL, NULL, NULL, 0));
 }

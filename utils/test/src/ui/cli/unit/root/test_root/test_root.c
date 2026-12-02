@@ -21,7 +21,7 @@ static void assert_reads(const char *required, const char *path)
 // `@<mount><rest>` into `relative`
 static void mounted_path(char *relative, const char *mount, const char *rest)
 {
-    VerbaLinea named = {relative, CLI_PATH_MAX_LEN, 0ull};
+    VerbaLinea named = {relative, CLI_PATH_MAX_LEN, 0ULL};
     mmgr_line_ch(&named, '@');
     mmgr_line_put(&named, mount);
     mmgr_line_put(&named, rest);
@@ -31,7 +31,7 @@ static void mounted_path(char *relative, const char *mount, const char *rest)
 // `relative` resolved under the tree into `full`: whether it is allowed
 static int resolved(const char *relative, char *full)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     return EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = s_tree, .relative = relative, .joined = full, .err_msg = &err_msg);
 }
 
@@ -48,10 +48,10 @@ void setUp(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_tree));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_other, .relative = "sub/a.txt", .joined = path);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "a", .size = 1ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "a", .size = 1ULL));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "lone.txt", .joined = lone);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = lone, .bytes = "lone", .size = 4ull));
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = lone, .bytes = "lone", .size = 4ULL));
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_err_msg_name_internal.mount, CliPathErrMsgNameCtx, .path = s_other, .name_out = s_folder, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_err_msg_name_internal.mount, CliPathErrMsgNameCtx, .path = lone, .name_out = s_file, .err_msg = &err_msg));
 }
@@ -65,7 +65,7 @@ void tearDown(void)
 void test_mounting_a_folder_again_saves_its_name(void)
 {
     char again[CLI_NAME_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_err_msg_name_internal.mount, CliPathErrMsgNameCtx, .path = s_other, .name_out = again, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(s_folder, again);
 }
@@ -130,11 +130,11 @@ void test_mounts_past_the_cells_first_size_are_each_reached(void)
     char relative[CLI_PATH_MAX_LEN];
     char reached[CLI_PATH_MAX_LEN];
     char name[CLI_NAME_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     cli_unity_folder("mounts", base);
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        VerbaLinea line = {name, sizeof(name), 0ull};
+        VerbaLinea line = {name, sizeof(name), 0ULL};
         mmgr_line_put(&line, "many");
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);

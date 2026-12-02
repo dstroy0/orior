@@ -58,7 +58,7 @@ static TableIsotope s_isotope[TABLE_ISOTOPES_MAX];
 static int table_decimal_read(const char *text, unsigned int places, long long *value, long long *uncertainty,
                               int *estimated)
 {
-    long long whole = 0ll;
+    long long whole = 0LL;
     unsigned int fraction_places = 0u;
     int seen_point = 0;
     int seen_digit = 0;
@@ -78,36 +78,36 @@ static int table_decimal_read(const char *text, unsigned int places, long long *
         {
             fraction_places += 1u;
         }
-        if (whole > (9000000000000000000ll - 9ll) / 10ll)
+        if (whole > (9000000000000000000LL - 9LL) / 10LL)
         {
             return 0;
         }
-        whole = (whole * 10ll) + (long long)(*at - '0');
+        whole = (whole * 10LL) + (long long)(*at - '0');
         seen_digit = 1;
     }
     if (!seen_digit || fraction_places > places)
     {
         return 0;
     }
-    long long unit_scale = 1ll;
+    long long unit_scale = 1LL;
     for (unsigned int place = fraction_places; place < places; place += 1u)
     {
-        if (whole > 900000000000000000ll)
+        if (whole > 900000000000000000LL)
         {
             return 0;
         }
-        whole *= 10ll;
-        unit_scale *= 10ll;
+        whole *= 10LL;
+        unit_scale *= 10LL;
     }
     *value = whole;
-    long long spread = 0ll;
+    long long spread = 0LL;
     int flagged = 0;
     if (*at == '(')
     {
         at += 1;
         for (; *at >= '0' && *at <= '9'; at += 1)
         {
-            spread = (spread * 10ll) + (long long)(*at - '0');
+            spread = (spread * 10LL) + (long long)(*at - '0');
         }
         if (*at == '#')
         {
@@ -151,8 +151,8 @@ static int table_decimal_read(const char *text, unsigned int places, long long *
  */
 static int table_interval_read(const char *text, long long *low, long long *high)
 {
-    *low = -1ll;
-    *high = -1ll;
+    *low = -1LL;
+    *high = -1LL;
     if (*text != '[')
     {
         return 1;
@@ -237,10 +237,10 @@ int program_main(int argument_count, char **arguments)
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &current, .bytes = sizeof(current), .val = 0);
             current.atomic_number = (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                                                             .src = value, .end = NULL, .base = 10);
-            current.composition = -1ll;
-            current.composition_uncertainty = -1ll;
-            current.weight_low = -1ll;
-            current.weight_high = -1ll;
+            current.composition = -1LL;
+            current.composition_uncertainty = -1LL;
+            current.weight_low = -1LL;
+            current.weight_high = -1LL;
         }
         else if ((value = table_field(line, "Atomic Symbol = ")) != NULL)
         {
@@ -311,7 +311,7 @@ int program_main(int argument_count, char **arguments)
         }
         else if ((value = table_field(line, "Standard Atomic Weight = ")) != NULL)
         {
-            if (count >= TABLE_ISOTOPES_MAX || current.symbol[0] == '\0' || current.mass == 0ll)
+            if (count >= TABLE_ISOTOPES_MAX || current.symbol[0] == '\0' || current.mass == 0LL)
             {
                 {
                     EngineNote engine_note;

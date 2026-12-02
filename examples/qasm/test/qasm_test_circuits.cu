@@ -16,7 +16,7 @@ static void exact_only(void)
     QasmOutcome outcome;
     const int ran = read_text("exact.qasm", text, &circuit, reason, sizeof(reason)) && run(&circuit, 0, &outcome, NULL);
     char bitstring[QASM_CLBITS_MAX + 1u];
-    qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, bitstring, sizeof(bitstring));
+    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, sizeof(bitstring));
     const unsigned int zero[QASM_WIDE_LIMBS] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     {
         char formed[1024];
@@ -50,8 +50,8 @@ static void rxx_split(void)
     const int ran = read_text("rxx.qasm", text, &circuit, reason, sizeof(reason)) && run(&circuit, 0, &outcome, NULL);
     char peak[QASM_CLBITS_MAX + 1u];
     char second[QASM_CLBITS_MAX + 1u];
-    qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, peak, sizeof(peak));
-    qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ull, second, sizeof(second));
+    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, peak, sizeof(peak));
+    qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ULL, second, sizeof(second));
     {
         char formed[1024];
         VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
@@ -157,7 +157,7 @@ static void inverse_fourier(void)
     const int ran = read && run(&circuit, 0, &outcome, NULL);
     char bitstring[QASM_CLBITS_MAX + 1u];
     char wanted[QASM_CLBITS_MAX + 1u];
-    qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, bitstring, sizeof(bitstring));
+    qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, sizeof(bitstring));
     qasm_bitstring(&circuit, k, wanted, sizeof(wanted));
     {
         char formed[1024];
@@ -227,7 +227,7 @@ static void measurement(void)
         const int read = read_text("measure.qasm", CASES[at].text, &circuit, reason, sizeof(reason));
         const int ran = read && run(&circuit, 0, &outcome, NULL);
         char bitstring[QASM_CLBITS_MAX + 1u];
-        qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, bitstring, sizeof(bitstring));
+        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, sizeof(bitstring));
         {
             char formed[1024];
             VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
@@ -292,7 +292,7 @@ static void fixtures(const char *directory)
         QasmOutcome outcome;
         const int ran = read && run(&circuit, 0, &outcome, NULL);
         char bitstring[QASM_CLBITS_MAX + 1u];
-        qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, bitstring, sizeof(bitstring));
+        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, bitstring, sizeof(bitstring));
         {
             char formed[1024];
             VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
@@ -325,11 +325,11 @@ static void fixtures(const char *directory)
 }
 
 // a random circuit on the device and on the host: the same state word for word
-static unsigned long long g_seed = 0x9E3779B97F4A7C15ull;
+static unsigned long long g_seed = 0x9E3779B97F4A7C15ULL;
 
 static unsigned int next_random(unsigned int below)
 {
-    g_seed = (g_seed * 6364136223846793005ull) + 1442695040888963407ull;
+    g_seed = (g_seed * 6364136223846793005ULL) + 1442695040888963407ULL;
     return (unsigned int)((g_seed >> 33u) % below);
 }
 
@@ -520,7 +520,7 @@ static void device_against_host(void)
     char reason[QASM_REASON_CAPACITY];
     QasmCircuit circuit;
     const int read = read_text("random.qasm", text, &circuit, reason, sizeof(reason));
-    const unsigned long long lanes = 1ull << n;
+    const unsigned long long lanes = 1ULL << n;
     unsigned int *const device_state = (unsigned int *)platform_cell_cleared(
         (size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const host_state = (unsigned int *)platform_cell_cleared(

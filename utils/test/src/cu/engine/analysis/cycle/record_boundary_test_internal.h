@@ -35,7 +35,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define BOUNDARY_TEST_LINE 16384ull
+#define BOUNDARY_TEST_LINE 16384ULL
 
 #define BOUNDARY_TEST_SAMPLES 64u
 
@@ -76,7 +76,7 @@
 
 // the max the test puts on the device at once: the counted tower's 2^20 lanes at w = 2, under 8 words a lane
 #define BOUNDARY_TEST_DECLARED                                                                                         \
-    ((1ull << (BOUNDARY_TEST_COUNT_SAMPLES * (2u + BOUNDARY_TEST_COUNT_RANGE))) * 8ull * sizeof(unsigned int))
+    ((1ULL << (BOUNDARY_TEST_COUNT_SAMPLES * (2u + BOUNDARY_TEST_COUNT_RANGE))) * 8ULL * sizeof(unsigned int))
 
 // the identity by null permutation: lanes drawn for each class, and the keyed shuffles drawn of each
 #define BOUNDARY_TEST_IDENTITY_BASES 256u

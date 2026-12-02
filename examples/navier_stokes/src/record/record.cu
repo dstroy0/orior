@@ -30,7 +30,7 @@ PlatformFile *record_open(const char *cfg_path, const RunCfg *cfg, const char *m
 static void record_limbs(VerbaLinea *line, const OriorExactInteger *value)
 {
     // the limbs a value uses are far inside what an unsigned int counts
-    const unsigned int used = (unsigned int)((sim_exact_bits(value) + 31ull) / 32ull);
+    const unsigned int used = (unsigned int)((sim_exact_bits(value) + 31ULL) / 32ULL);
     if (used == 0u)
     {
         mmgr_line_ch(line, '0');
@@ -45,8 +45,8 @@ static void record_limbs(VerbaLinea *line, const OriorExactInteger *value)
 
 void record_rational(VerbaLinea *line, SimRational value)
 {
-    long long numerator = 0ll;
-    long long denominator = 0ll;
+    long long numerator = 0LL;
+    long long denominator = 0LL;
     if (!sim_rational_small(&value.numerator, &numerator) || !sim_rational_small(&value.denominator, &denominator))
     {
         mmgr_line_ch(line, '(');
@@ -58,7 +58,7 @@ void record_rational(VerbaLinea *line, SimRational value)
     else
     {
         mmgr_line_decimal_signed(line, numerator);
-        if (denominator != 1ll)
+        if (denominator != 1LL)
         {
             mmgr_line_ch(line, '/');
             mmgr_line_decimal_signed(line, denominator);

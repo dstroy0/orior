@@ -30,7 +30,7 @@ static const char s_ok[] = "{\"ok\": true}";
 static const char s_see[] = "HTTP/1.1 303 See Other\r\nLocation: /done\r\nContent-Length: 0\r\n\r\n";
 static const char s_done[] = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\ndone";
 
-static RequestsServer s_server = {{0ull}, {NULL}, {0ull}, 0u, {{0}}, 0u, 1};
+static RequestsServer s_server = {{0ULL}, {NULL}, {0ULL}, 0u, {{0}}, 0u, 1};
 static CliRequestsSent s_sent;
 static char s_chunked[4096];
 static char s_url[256];
@@ -60,7 +60,7 @@ void tearDown(void)
 void test_a_location_is_read_from_where_it_was_sent(void)
 {
     char joined[256];
-    VerbaLinea line = {joined, sizeof(joined), 0ull};
+    VerbaLinea line = {joined, sizeof(joined), 0ULL};
     EMBED_CALL(cli_requests_out_base_internal.join, CliRequestsOutBaseCtx, .base_text = "http://h:1/a/b?c", .location = "d", .out = &line);
     CLI_TEST_ASSERT_TEXT("http://h:1/a/d", joined, line.at);
 }
@@ -68,7 +68,7 @@ void test_a_location_is_read_from_where_it_was_sent(void)
 void test_a_location_with_its_own_host_is_read_as_it_exists(void)
 {
     char joined[256];
-    VerbaLinea line = {joined, sizeof(joined), 0ull};
+    VerbaLinea line = {joined, sizeof(joined), 0ULL};
     EMBED_CALL(cli_requests_out_base_internal.join, CliRequestsOutBaseCtx, .base_text = "https://h/a/b", .location = "//o/p", .out = &line);
     CLI_TEST_ASSERT_TEXT("https://o/p", joined, line.at);
 }

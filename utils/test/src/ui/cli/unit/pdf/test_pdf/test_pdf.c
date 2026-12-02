@@ -16,7 +16,7 @@ static unsigned long long s_size;
 static void pdf_written(const char *layout_text)
 {
     static char s_listing[1u << 16u];
-    VerbaLinea text = {s_listing, sizeof(s_listing), 0ull};
+    VerbaLinea text = {s_listing, sizeof(s_listing), 0ULL};
     mmgr_line_put(&text, "{\"title\":\"main.py \xe2\x80\x94 orior\",\"lines\":[");
     for (unsigned int number = 1u; number <= 120u; number += 1u)
     {
@@ -33,14 +33,14 @@ static void pdf_written(const char *layout_text)
     unsigned int read = CLI_JSON_NONE;
     const CliJson *json = cli_unity_parsed(s_listing, text.at, &read);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliPrintListing *listing = NULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
                                 .listing_pointer = &listing, .err_msg = &err_msg));
     json = cli_unity_parsed(layout_text, CLI_UNITY_LENGTH(layout_text), &read);
     EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = json, .node = read,
                .layout_out = &s_layout);
-    VerbaLinea pdf = {s_pdf, sizeof(s_pdf) - 1u, 0ull};
+    VerbaLinea pdf = {s_pdf, sizeof(s_pdf) - 1u, 0ULL};
     EMBED_CALL(cli_print_layout_listing_out.pdf, CliPrintLayoutListingOutCfg, .listing = listing, .layout = &s_layout,
                .out = &pdf, .pages = &s_pages);
     s_size = pdf.at;
@@ -59,12 +59,12 @@ static unsigned long long cross_reference_offset(void)
         start = at;
     }
     TEST_ASSERT_NOT_NULL(start);
-    unsigned long long offset = 0ull;
+    unsigned long long offset = 0ULL;
     // Explicit cast reads the byte as its code point
     for (const char *digit = start + 10; ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)*digit});
          digit += 1)
     {
-        offset = offset * 10ull + (unsigned long long)(*digit - '0');
+        offset = offset * 10ULL + (unsigned long long)(*digit - '0');
     }
     TEST_ASSERT_LESS_THAN_UINT64(s_size, offset);
     return offset;
@@ -84,7 +84,7 @@ void tearDown(void)
 
 void test_120_lines_alloc_at_min_two_pages(void)
 {
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(2ull, s_pages);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(2ULL, s_pages);
 }
 
 void test_it_starts_as_a_pdf_1_4(void)
@@ -94,7 +94,7 @@ void test_it_starts_as_a_pdf_1_4(void)
 
 void test_it_ends_with_the_end_of_file_mark(void)
 {
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(6ull, s_size);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(6ULL, s_size);
     TEST_ASSERT_EQUAL_STRING("%%EOF\n", s_pdf + s_size - 6u);
 }
 
@@ -106,7 +106,7 @@ void test_a_line_is_displayed_as_its_text(void)
 void test_the_page_tree_counts_the_pages(void)
 {
     char count[32];
-    VerbaLinea counted = {count, sizeof(count), 0ull};
+    VerbaLinea counted = {count, sizeof(count), 0ULL};
     mmgr_line_put(&counted, "/Count ");
     mmgr_line_decimal(&counted, s_pages, 1u);
     (void)mmgr_line_finish(&counted);
@@ -126,13 +126,13 @@ void test_each_cross_reference_offset_starts_its_object(void)
     // an entry is ten digits of offset, a space, five of generation, then " n" and its two-byte end
     while (cellul.starts(&(CatenaFinitaCfg){.src = line + 16, .other = " n", .cap = CLI_POOL_BYTES}))
     {
-        unsigned long long offset = 0ull;
+        unsigned long long offset = 0ULL;
         for (unsigned int digit = 0u; digit < 10u; digit += 1u)
         {
-            offset = offset * 10ull + (unsigned long long)(line[digit] - '0');
+            offset = offset * 10ULL + (unsigned long long)(line[digit] - '0');
         }
         char object[32];
-        VerbaLinea named = {object, sizeof(object), 0ull};
+        VerbaLinea named = {object, sizeof(object), 0ULL};
         mmgr_line_decimal(&named, index, 1u);
         mmgr_line_put(&named, " 0 obj");
         (void)mmgr_line_finish(&named);
@@ -151,5 +151,5 @@ void test_each_cross_reference_offset_starts_its_object(void)
 void test_a_layout_that_names_one_page_prints_one(void)
 {
     pdf_written("{\"pages\":\"2\"}");
-    TEST_ASSERT_EQUAL_UINT64(1ull, s_pages);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, s_pages);
 }

@@ -10,7 +10,7 @@ static char s_text[1u << 16u];
 // the generated menus file parsed: its tree, its root in `*made`
 static const CliJson *menus_created(unsigned int *made)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     char path[CLI_PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_err_msg_type_internal.home_ensure_menus, CliPathErrMsgTypeCtx, .path_out = path, .err_msg = &err_msg));
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text));

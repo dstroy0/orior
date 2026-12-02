@@ -107,7 +107,7 @@ static void bitwise_stack(BitwiseResults *results)
                 {
                     // a 32-bit field read signed: 2^32 comes off where its top bit is set
                     const unsigned int raw = atom[doing->left];
-                    oracle[step] = ((raw & 0x80000000u) != 0u) ? ((long long)raw - 4294967296ll) : (long long)raw;
+                    oracle[step] = ((raw & 0x80000000u) != 0u) ? ((long long)raw - 4294967296LL) : (long long)raw;
                 }
                 else if (doing->operation == ENGINE_RECORD_XOR)
                 {
@@ -198,7 +198,7 @@ static unsigned int bitwise_floor_shift(BitwiseLift *lift, unsigned int value, u
 // the tower's own floor shift, as tower_*.cu computes it on the device
 static long long bitwise_tower_shift(long long value, unsigned int shift)
 {
-    return (value >= 0ll) ? (value >> shift) : -(((-value) + (1ll << shift) - 1ll) >> shift);
+    return (value >= 0LL) ? (value >> shift) : -(((-value) + (1LL << shift) - 1LL) >> shift);
 }
 
 // one level of the tower's 5/3 lifting over 8 samples, forward then inverse, stacked in one program of record steps.
@@ -335,7 +335,7 @@ static void bitwise_lifting(BitwiseResults *results)
         {
             // a 16-bit field read signed: 2^16 comes off where its top bit is set
             const unsigned int raw = (atom[(16u * at) / 32u] >> ((16u * at) % 32u)) & 0xFFFFu;
-            x[at] = ((raw & 0x8000u) != 0u) ? ((long long)raw - 65536ll) : (long long)raw;
+            x[at] = ((raw & 0x8000u) != 0u) ? ((long long)raw - 65536LL) : (long long)raw;
         }
         long long d[BITWISE_TEST_LIFT_SAMPLES];
         for (unsigned int j = 0u; j < highs; j += 1u)
@@ -349,7 +349,7 @@ static void bitwise_lifting(BitwiseResults *results)
         {
             const long long before = (i > 0u) ? d[i - 1u] : d[0];
             const long long after = (i < highs) ? d[i] : before;
-            expected[i] = x[2u * i] + bitwise_tower_shift(before + after + 2ll, 2u);
+            expected[i] = x[2u * i] + bitwise_tower_shift(before + after + 2LL, 2u);
         }
         for (unsigned int j = 0u; j < highs; j += 1u)
         {
@@ -404,11 +404,11 @@ static void bitwise_lifting(BitwiseResults *results)
 int program_main(int count, char **arguments)
 {
     BitwiseResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = BITWISE_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)BITWISE_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -429,7 +429,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    bitwise_check(&results, (admitted != 0) && (job.failures == 0ull),
+    bitwise_check(&results, (admitted != 0) && (job.failures == 0ULL),
                   "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record bitwise test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -439,5 +439,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

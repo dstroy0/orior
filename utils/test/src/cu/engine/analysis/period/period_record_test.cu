@@ -21,21 +21,21 @@
 
 #define RECORD_TEST_SHAPES 6u
 
-#define RECORD_TEST_DRAWS 3ull
+#define RECORD_TEST_DRAWS 3ULL
 
-#define RECORD_TEST_KEY 0x5045524Full
+#define RECORD_TEST_KEY 0x5045524FULL
 
 // the timed lattice
-#define RECORD_TEST_TIMED_Z 30ull
+#define RECORD_TEST_TIMED_Z 30ULL
 
-#define RECORD_TEST_TIMED_YX 640ull
+#define RECORD_TEST_TIMED_YX 640ULL
 
 // the max the test puts on the device at once: the timed lattice's lanes, both routes' pools, and 8 MiB for the
 // record programs' compiled modules beside them. It stays under the job's recorded peak, which the daemon checks a
 // declaration to
 #define RECORD_TEST_DECLARED(voxels_, entries_)                                                                        \
     (((voxels_) * sizeof(unsigned short)) + period_reserve_bytes((voxels_), (entries_)) +                              \
-     period_record_reserve_bytes(voxels_) + (8ull << 20u))
+     period_record_reserve_bytes(voxels_) + (8ULL << 20u))
 
 typedef struct
 {
@@ -66,24 +66,24 @@ static unsigned int ref_line_random(const PeriodShuffle *shuffle, unsigned long 
 static void ref_agreement(const unsigned short *data, unsigned long long voxels, unsigned long long stride,
                           unsigned long long extent, unsigned long long *same)
 {
-    const unsigned long long lags = extent / 2ull;
+    const unsigned long long lags = extent / 2ULL;
     const unsigned long long usable = extent - lags;
     const unsigned long long outers = voxels / (extent * stride);
-    for (unsigned long long lag = 1ull; lag <= lags; lag += 1ull)
+    for (unsigned long long lag = 1ULL; lag <= lags; lag += 1ULL)
     {
-        unsigned long long count = 0ull;
-        for (unsigned long long outer = 0ull; outer < outers; outer += 1ull)
+        unsigned long long count = 0ULL;
+        for (unsigned long long outer = 0ULL; outer < outers; outer += 1ULL)
         {
-            for (unsigned long long along = 0ull; along < usable; along += 1ull)
+            for (unsigned long long along = 0ULL; along < usable; along += 1ULL)
             {
-                for (unsigned long long inner = 0ull; inner < stride; inner += 1ull)
+                for (unsigned long long inner = 0ULL; inner < stride; inner += 1ULL)
                 {
                     const unsigned long long voxel = (((outer * extent) + along) * stride) + inner;
-                    count += (data[voxel] == data[voxel + (lag * stride)]) ? 1ull : 0ull;
+                    count += (data[voxel] == data[voxel + (lag * stride)]) ? 1ULL : 0ULL;
                 }
             }
         }
-        same[lag - 1ull] = count;
+        same[lag - 1ULL] = count;
     }
 }
 
@@ -118,7 +118,7 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
     RefKeyed *const keyed =
         (RefKeyed *)platform_cell_taken((size_t)extent * sizeof(RefKeyed), platform_place_g_program_owner, 0);
     unsigned long long *const same = (unsigned long long *)platform_cell_cleared(
-        (size_t)(extent / 2ull) + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (size_t)(extent / 2ULL) + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
     if ((shuffled == NULL) || (keyed == NULL) || (same == NULL))
     {
         platform_cell_released(shuffled, platform_place_g_program_owner);
@@ -128,11 +128,11 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
     }
     PeriodShuffle shuffle;
     period_shuffle_fill(&shuffle, content, counter);
-    for (unsigned long long line = 0ull; line < lines; line += 1ull)
+    for (unsigned long long line = 0ULL; line < lines; line += 1ULL)
     {
         const unsigned long long outer = line / stride;
         const unsigned long long inner = line % stride;
-        for (unsigned long long step = 0ull; step < extent; step += 1ull)
+        for (unsigned long long step = 0ULL; step < extent; step += 1ULL)
         {
             // a step is below the extent, a 32-bit count
             keyed[step].key = ref_line_random(&shuffle, line, (unsigned int)step);
@@ -151,16 +151,16 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
                              .count = (size_t)extent, .order = ref_keyed_order);
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
-        for (unsigned long long at = 0ull; at < extent; at += 1ull)
+        for (unsigned long long at = 0ULL; at < extent; at += 1ULL)
         {
             shuffled[(line * extent) + at] = lanes[(((outer * extent) + keyed[at].step) * stride) + inner];
         }
     }
-    ref_agreement(shuffled, voxels, 1ull, extent, same);
+    ref_agreement(shuffled, voxels, 1ULL, extent, same);
     PeriodAxis drawn;
     period_axis_open(lattice, axis, &drawn);
     period_strongest(same, &drawn);
-    height->numerator = (drawn.candidate != 0ull) ? drawn.margin.numerator : 0ull;
+    height->numerator = (drawn.candidate != 0ULL) ? drawn.margin.numerator : 0ULL;
     height->denominator = drawn.pairs_per_lag;
     platform_cell_released(shuffled, platform_place_g_program_owner);
     platform_cell_released(keyed, platform_place_g_program_owner);
@@ -173,14 +173,14 @@ static int ref_null(const unsigned short *lanes, const PeriodLattice *lattice, c
 static void record_fill(const RecordShape *shape, unsigned short *lanes)
 {
     const unsigned long long voxels = shape->extent[0] * shape->extent[1] * shape->extent[2];
-    for (unsigned long long voxel = 0ull; voxel < voxels; voxel += 1ull)
+    for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
     {
         const unsigned long long place[3] = {voxel / (shape->extent[1] * shape->extent[2]),
                                              (voxel / shape->extent[2]) % shape->extent[1], voxel % shape->extent[2]};
         const unsigned long long noise =
-            (shape->planted_period == 0ull) ? (sim_draw(RECORD_TEST_KEY, voxel) % 3ull) : 0ull;
+            (shape->planted_period == 0ULL) ? (sim_draw(RECORD_TEST_KEY, voxel) % 3ULL) : 0ULL;
         const unsigned long long phase =
-            (shape->planted_period != 0ull) ? (place[shape->planted_axis] % shape->planted_period) : 0ull;
+            (shape->planted_period != 0ULL) ? (place[shape->planted_axis] % shape->planted_period) : 0ULL;
         // a phase and a noise below 256 make a 16-bit lane
         lanes[voxel] = (unsigned short)((phase << 8u) | noise);
     }
@@ -231,10 +231,10 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         (unsigned long long *)platform_cell_cleared((size_t)entries + 1u, 8u, platform_place_g_program_owner, 0);
     unsigned long long *const record_agreement =
         (unsigned long long *)platform_cell_cleared((size_t)entries + 1u, 8u, platform_place_g_program_owner, 0);
-    PeriodMargin record_band[RECORD_TEST_DRAWS * 3ull];
+    PeriodMargin record_band[RECORD_TEST_DRAWS * 3ULL];
     ok = ok && (kernel_agreement != NULL) && (record_agreement != NULL);
     char what[256];
-    const PeriodMargin top[3] = {{0ull, 1ull}, {0ull, 1ull}, {0ull, 1ull}};
+    const PeriodMargin top[3] = {{0ULL, 1ULL}, {0ULL, 1ULL}, {0ULL, 1ULL}};
     if (ok != 0)
     {
         EngineError kernel_error;
@@ -297,7 +297,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &kernel_measurement, .other = &record_measurement,
                                   .bytes = sizeof(PeriodMeasurement)) == 0),
                   what);
-        if ((kernel_read != 0) && (record_read != 0) && (shape->planted_period != 0ull))
+        if ((kernel_read != 0) && (record_read != 0) && (shape->planted_period != 0ULL))
         {
             {
                 VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
@@ -325,7 +325,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         record_request(&request, device_lanes, shape, &content, &error);
         request.draws = RECORD_TEST_DRAWS;
         request.band = record_band;
-        request.band_capacity = RECORD_TEST_DRAWS * 3ull;
+        request.band_capacity = RECORD_TEST_DRAWS * 3ULL;
         request.measurement = &measurement;
         const int read = period_record_read(&request) == 0L;
         {
@@ -342,13 +342,13 @@ static void record_shape(SimResults *results, const RecordShape *shape)
         }
         sim_check(results, read, what);
         PeriodLattice lattice;
-        unsigned long long counted = 0ull;
+        unsigned long long counted = 0ULL;
         const int filled = period_lattice_fill(&request, &lattice, &counted);
         int drawn_same = read && filled;
         // each axis's heights that are not zero, in the order the draws make them
-        PeriodMargin drawn_band[RECORD_TEST_DRAWS * 3ull];
-        unsigned long long drawn_counts[3] = {0ull, 0ull, 0ull};
-        for (unsigned long long draw = 0ull; (drawn_same != 0) && (draw < RECORD_TEST_DRAWS); draw += 1ull)
+        PeriodMargin drawn_band[RECORD_TEST_DRAWS * 3ULL];
+        unsigned long long drawn_counts[3] = {0ULL, 0ULL, 0ULL};
+        for (unsigned long long draw = 0ULL; (drawn_same != 0) && (draw < RECORD_TEST_DRAWS); draw += 1ULL)
         {
             PeriodMargin heights[3];
             record_request(&request, device_lanes, shape, &content, &error);
@@ -356,13 +356,13 @@ static void record_shape(SimResults *results, const RecordShape *shape)
             for (unsigned int axis = 0u; (drawn_same != 0) && (axis < 3u); axis += 1u)
             {
                 PeriodMargin host;
-                drawn_same = ref_null(lanes, &lattice, &content, (draw * 3ull) + axis, axis, &host) &&
+                drawn_same = ref_null(lanes, &lattice, &content, (draw * 3ULL) + axis, axis, &host) &&
                              (host.numerator == heights[axis].numerator) &&
                              (host.denominator == heights[axis].denominator);
-                if ((drawn_same != 0) && (heights[axis].numerator != 0ull))
+                if ((drawn_same != 0) && (heights[axis].numerator != 0ULL))
                 {
                     drawn_band[(axis * RECORD_TEST_DRAWS) + drawn_counts[axis]] = heights[axis];
-                    drawn_counts[axis] += 1ull;
+                    drawn_counts[axis] += 1ULL;
                 }
             }
         }
@@ -423,7 +423,7 @@ static void record_shape(SimResults *results, const RecordShape *shape)
 // the reading and one draw on each route over a lattice of 30 x 640 x 640, in microseconds
 static void record_timed(SimResults *results)
 {
-    const RecordShape shape = {{RECORD_TEST_TIMED_Z, RECORD_TEST_TIMED_YX, RECORD_TEST_TIMED_YX}, 2u, 4ull};
+    const RecordShape shape = {{RECORD_TEST_TIMED_Z, RECORD_TEST_TIMED_YX, RECORD_TEST_TIMED_YX}, 2u, 4ULL};
     const unsigned long long voxels = shape.extent[0] * shape.extent[1] * shape.extent[2];
     unsigned short *const lanes = (unsigned short *)platform_cell_taken((size_t)voxels * sizeof(unsigned short),
                                                                         platform_place_g_program_owner, 0);
@@ -441,8 +441,8 @@ static void record_timed(SimResults *results)
                               "the timed lattice is copied to the device");
     }
     const EngineSignum content = sim_content(lanes, voxels, RECORD_TEST_KEY);
-    const PeriodMargin top[3] = {{0ull, 1ull}, {0ull, 1ull}, {0ull, 1ull}};
-    unsigned long long spent[4] = {0ull, 0ull, 0ull, 0ull};
+    const PeriodMargin top[3] = {{0ULL, 1ULL}, {0ULL, 1ULL}, {0ULL, 1ULL}};
+    unsigned long long spent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     int done[4] = {0, 0, 0, 0};
     for (unsigned int route = 0u; (ok != 0) && (route < 4u); route += 1u)
     {
@@ -460,8 +460,8 @@ static void record_timed(SimResults *results)
         const unsigned long long began = record_now();
         done[route] = (route == 0u)   ? (period_read(&request) == 0L)
                       : (route == 1u) ? (period_record_read(&request) == 0L)
-                      : (route == 2u) ? (period_draw(&request, 0ull, heights) == 0L)
-                                      : (period_record_draw(&request, 0ull, heights) == 0L);
+                      : (route == 2u) ? (period_draw(&request, 0ULL, heights) == 0L)
+                                      : (period_record_draw(&request, 0ULL, heights) == 0L);
         spent[route] = record_now() - began;
     }
     sim_check(results, done[0] && done[1] && done[2] && done[3], "30 x 640 x 640: every route runs");
@@ -493,8 +493,8 @@ int program_main(int count, char **arguments)
     int ok =
         sim_job_submit(&results, "period_record_test", count, arguments, RECORD_TEST_DECLARED(timed, timed_entries));
     const RecordShape shapes[RECORD_TEST_SHAPES] = {
-        {{24ull, 64ull, 80ull}, 2u, 5ull}, {{7ull, 33ull, 129ull}, 1u, 3ull}, {{1ull, 50ull, 50ull}, 2u, 0ull},
-        {{12ull, 9ull, 31ull}, 0u, 2ull},  {{9ull, 40ull, 41ull}, 0u, 0ull},  {{1ull, 2ull, 20000ull}, 2u, 7ull}};
+        {{24ULL, 64ULL, 80ULL}, 2u, 5ULL}, {{7ULL, 33ULL, 129ULL}, 1u, 3ULL}, {{1ULL, 50ULL, 50ULL}, 2u, 0ULL},
+        {{12ULL, 9ULL, 31ULL}, 0u, 2ULL},  {{9ULL, 40ULL, 41ULL}, 0u, 0ULL},  {{1ULL, 2ULL, 20000ULL}, 2u, 7ULL}};
     for (unsigned int shape = 0u; (ok != 0) && (shape < RECORD_TEST_SHAPES); shape += 1u)
     {
         record_shape(&results, &shapes[shape]);
@@ -510,8 +510,8 @@ int program_main(int count, char **arguments)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
         request.device_lanes = (const unsigned short *)&error;
         request.rank = 2u;
-        request.extent[0] = 2ull;
-        request.extent[1] = (1ull << 30u) + 1ull;
+        request.extent[0] = 2ULL;
+        request.extent[1] = (1ULL << 30u) + 1ULL;
         request.measurement = &measurement;
         request.error = &error;
         sim_check(&results, period_record_read(&request) == PERIOD_ERROR,

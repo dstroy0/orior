@@ -74,14 +74,14 @@ void test_the_code_a_tree_runs_is_found_and_released(void)
     tree_file("build.rs", "fn main() {}\n");
     tree_file("src/lib.rs", "");
     tree_file("prettier.config.js", "module.exports = {};\n");
-    CliTrustCode code = {NULL, 0ull, 0u};
+    CliTrustCode code = {NULL, 0ULL, 0u};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_trust_tree_code.looked_for, CliTrustTreeCodeCfg, .tree = s_tree, .code = &code));
     TEST_ASSERT_EQUAL_UINT(2u, code.count);
     TEST_ASSERT_EQUAL_STRING("build.rs", code.paths);
     TEST_ASSERT_EQUAL_STRING("prettier.config.js", code.paths + CLI_UNITY_LENGTH(code.paths) + 1u);
     g_platform_guard->persistent_buf_release(code.paths, g_cli_trust_owner);
     *(&code) = (CliTrustCode){NULL, 0ULL, 0u};
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_trust_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_trust_owner));
 }
 
 void test_a_tree_with_no_answer_has_none(void)
@@ -129,7 +129,7 @@ void test_a_trees_own_code_is_read_from_the_cache_and_prettier_is_blocked_where_
     tree_file("Cargo.toml", "[package]\nname = \"crate\"\n");
     tree_file("build.rs", "fn main() {}\n");
     tree_file("prettier.config.js", "module.exports = {};\n");
-    CliTrustCode code = {NULL, 0ull, 0u};
+    CliTrustCode code = {NULL, 0ULL, 0u};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_trust_tree_code.own_code, CliTrustTreeCodeCfg, .tree = s_tree, .code = &code));
     TEST_ASSERT_EQUAL_UINT(2u, code.count);
     g_platform_guard->persistent_buf_release(code.paths, g_cli_trust_owner);

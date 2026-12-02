@@ -24,7 +24,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define BITWISE_TEST_LINE 8192ull
+#define BITWISE_TEST_LINE 8192ULL
 
 #define BITWISE_TEST_STEPS 24u
 
@@ -35,7 +35,7 @@
 #define BITWISE_TEST_WIDE_LANES 512u
 
 // the max the test puts on the device at once: the narrow sweep's atoms and records, under 64 words a lane
-#define BITWISE_TEST_DECLARED ((unsigned long long)BITWISE_TEST_NARROW_LANES * 64ull * sizeof(unsigned int))
+#define BITWISE_TEST_DECLARED ((unsigned long long)BITWISE_TEST_NARROW_LANES * 64ULL * sizeof(unsigned int))
 
 // how far past each output's written width the oracle's sign must already extend
 #define BITWISE_TEST_BEYOND 64u

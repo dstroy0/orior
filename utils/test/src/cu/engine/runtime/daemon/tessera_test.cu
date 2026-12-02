@@ -15,7 +15,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 // the max the test puts on the device at once: a round's calls and answers, and the ledger's arrays
-#define DEVICE_TEST_DECLARED (64ull << 20u)
+#define DEVICE_TEST_DECLARED (64ULL << 20u)
 
 #define DEVICE_TEST_ROUNDS 200u
 #define DEVICE_TEST_CALLS 400u
@@ -24,9 +24,9 @@
 #define DEVICE_TEST_SIGNUMS 6u
 
 // the device's capacity in each round
-#define DEVICE_TEST_CAPACITY 1000ull
+#define DEVICE_TEST_CAPACITY 1000ULL
 
-static unsigned long long s_device_test_state = 0x9E3779B97F4A7C15ull;
+static unsigned long long s_device_test_state = 0x9E3779B97F4A7C15ULL;
 
 static unsigned long long device_test_random(void)
 {
@@ -83,30 +83,30 @@ static TesseraCall device_test_call(unsigned long long now, unsigned long long s
     TesseraCall call;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &call, .bytes = sizeof(call), .val = 0);
     // the types are ten, and the draw is below ten
-    call.type = (TesseraCallType)device_test_below(10ull);
+    call.type = (TesseraCallType)device_test_below(10ULL);
     call.now = now;
-    call.identity = 1ull + device_test_below(submitted + 1ull);
+    call.identity = 1ULL + device_test_below(submitted + 1ULL);
     // one ledger holds every device: each call and each job it requests is on one of three, drawn
-    call.device = (unsigned int)device_test_below(3ull);
+    call.device = (unsigned int)device_test_below(3ULL);
     call.request.device = call.device;
     // a job inside another names one of the jobs submitted before it as its parent, or none
-    call.request.parent = device_test_below(submitted + 1ull);
+    call.request.parent = device_test_below(submitted + 1ULL);
     call.capacity = DEVICE_TEST_CAPACITY;
     call.in_use = device_test_below(DEVICE_TEST_CAPACITY);
-    call.used = device_test_below(900ull);
-    call.finished = (int)device_test_below(2ull);
-    call.start_limit = 1ull + device_test_below(TESSERA_CALL_EVENTS + 4ull);
-    call.idle_microseconds = 1000ull + device_test_below(5000ull);
+    call.used = device_test_below(900ULL);
+    call.finished = (int)device_test_below(2ULL);
+    call.start_limit = 1ULL + device_test_below(TESSERA_CALL_EVENTS + 4ULL);
+    call.idle_microseconds = 1000ULL + device_test_below(5000ULL);
     call.request.signum = device_test_signum(device_test_below(DEVICE_TEST_SIGNUMS));
-    call.request.declared = 1ull + device_test_below(600ull);
-    call.request.grace_microseconds = 1000ull;
-    call.request.sweep_microseconds = 100ull + device_test_below(400ull);
-    call.request.idle_microseconds = 5000ull;
-    call.request.override_budget = (device_test_below(4ull) == 0ull) ? 1u : 0u;
-    call.request.located = device_test_below(300ull);
+    call.request.declared = 1ULL + device_test_below(600ULL);
+    call.request.grace_microseconds = 1000ULL;
+    call.request.sweep_microseconds = 100ULL + device_test_below(400ULL);
+    call.request.idle_microseconds = 5000ULL;
+    call.request.override_budget = (device_test_below(4ULL) == 0ULL) ? 1u : 0u;
+    call.request.located = device_test_below(300ULL);
     call.history.signum = device_test_signum(device_test_below(DEVICE_TEST_SIGNUMS));
-    call.history.peak = device_test_below(900ull);
-    call.history.duration = device_test_below(3000ull);
+    call.history.peak = device_test_below(900ULL);
+    call.history.duration = device_test_below(3000ULL);
     return call;
 }
 
@@ -157,17 +157,17 @@ static int device_test_ledger_same(const TesseraLedger *left, const TesseraLedge
                (left->job_count == right->job_count) && (left->history_count == right->history_count) &&
                (left->heap_count == right->heap_count) && (left->next_identity == right->next_identity) &&
                (left->idle_since == right->idle_since) && (left->idle_microseconds == right->idle_microseconds);
-    for (unsigned long long at = 0ull; same && (at < left->job_count); at += 1ull)
+    for (unsigned long long at = 0ULL; same && (at < left->job_count); at += 1ULL)
     {
         same = device_test_job_same(&left->jobs[at], &right->jobs[at]);
     }
-    for (unsigned long long at = 0ull; same && (at < left->history_count); at += 1ull)
+    for (unsigned long long at = 0ULL; same && (at < left->history_count); at += 1ULL)
     {
         same = device_test_signum_same(&left->history[at].signum, &right->history[at].signum) &&
                (left->history[at].peak == right->history[at].peak) &&
                (left->history[at].duration == right->history[at].duration);
     }
-    for (unsigned long long at = 0ull; same && (at < left->heap_count); at += 1ull)
+    for (unsigned long long at = 0ULL; same && (at < left->heap_count); at += 1ULL)
     {
         same = (left->heap[at].when == right->heap[at].when) && (left->heap[at].identity == right->heap[at].identity) &&
                (left->heap[at].type == right->heap[at].type);
@@ -179,13 +179,13 @@ static int device_test_ledger_same(const TesseraLedger *left, const TesseraLedge
 static void device_test_round(DeviceTestResults *results, unsigned int round, unsigned long long *grown)
 {
     TesseraCall calls[DEVICE_TEST_CALLS];
-    unsigned long long now = 0ull;
-    unsigned long long submitted = 0ull;
+    unsigned long long now = 0ULL;
+    unsigned long long submitted = 0ULL;
     for (unsigned int at = 0u; at < DEVICE_TEST_CALLS; at += 1u)
     {
-        now += device_test_below(200ull);
+        now += device_test_below(200ULL);
         calls[at] = device_test_call(now, submitted);
-        submitted += (calls[at].type == TESSERA_CALL_SUBMIT) ? 1ull : 0ull;
+        submitted += (calls[at].type == TESSERA_CALL_SUBMIT) ? 1ULL : 0ULL;
     }
     TesseraLedger host;
     tessera_ledger_open(&host);
@@ -196,7 +196,7 @@ static void device_test_round(DeviceTestResults *results, unsigned int round, un
     }
     TesseraDevice device;
     TesseraAnswer device_answers[DEVICE_TEST_CALLS];
-    const int opened = tessera_device_open(&device, 1ull);
+    const int opened = tessera_device_open(&device, 1ULL);
     const int made = opened && tessera_device_calls(&device, calls, DEVICE_TEST_CALLS, device_answers);
     device_test_check(results, made, "the device makes the calls", round);
     if (made)
@@ -211,7 +211,7 @@ static void device_test_round(DeviceTestResults *results, unsigned int round, un
         const int read = tessera_device_read(&device, &copy);
         device_test_check(results, read && device_test_ledger_same(&host, &copy), "the device's ledger is the host's",
                           round);
-        *grown += (device.host_ledger.job_capacity > 1ull) ? 1ull : 0ull;
+        *grown += (device.host_ledger.job_capacity > 1ULL) ? 1ULL : 0ULL;
         if (read)
         {
             tessera_ledger_close(&copy);
@@ -231,7 +231,7 @@ int program_main(int count, char **arguments)
     SimResults job;
     sim_open(&job, job_capacity);
     const int admitted = sim_job_submit(&job, "tessera_device_test", count, arguments, DEVICE_TEST_DECLARED);
-    unsigned long long grown = 0ull;
+    unsigned long long grown = 0ULL;
     if (admitted != 0)
     {
         for (unsigned int round = 0u; round < DEVICE_TEST_ROUNDS; round += 1u)
@@ -241,7 +241,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    device_test_check(&results, (admitted != 0) && (job.failures == 0ull),
+    device_test_check(&results, (admitted != 0) && (job.failures == 0ULL),
                       "tessera: the device's daemon admits the test's job and it releases", 0u);
     {
         VerbaLinea *const output_line = platform_line_out();

@@ -23,7 +23,7 @@ static_assert(sizeof(CycleCompiledLaunch) <= (4u * RECORD_IMAGE_LAUNCH_WORDS),
               "record image: the launch fits its words");
 
 // the launch's number, which the program's block names as its owner
-#define RECORD_IMAGE_LAUNCH_NUMBER 1ull
+#define RECORD_IMAGE_LAUNCH_NUMBER 1ULL
 
 // The image: its words, an array of unsigned int, each address in it a byte offset from its first word. Also the
 // lanes it holds records for, the records' address and words, and the errors' address
@@ -48,12 +48,12 @@ static int record_image_layout(PlatformArray *memory, const unsigned int *words,
                                unsigned long long *address)
 {
     const unsigned long long held = memory->count;
-    *address = 4ull * held;
+    *address = 4ULL * held;
     if (platform_array_counted(memory, held + count) == 0)
     {
         return 0;
     }
-    if (count != 0ull)
+    if (count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = platform_array_at(memory, held), .src = words,
                    .bytes = (size_t)(count * sizeof(unsigned int)));
@@ -71,7 +71,7 @@ static int record_image_grown(PlatformArray *memory, unsigned long long count)
 static void record_image_wide(PlatformArray *memory, size_t offset, unsigned long long value)
 {
     unsigned int *const words = (unsigned int *)memory->cell;
-    words[offset / 4u] = (unsigned int)(value & 0xFFFFFFFFull);
+    words[offset / 4u] = (unsigned int)(value & 0xFFFFFFFFULL);
     words[(offset / 4u) + 1u] = (unsigned int)(value >> 32u);
 }
 
@@ -84,23 +84,23 @@ static int record_image(const EngineRecordLayout *layout, unsigned int *const *a
 {
     platform_array_begun(&image->memory, sizeof(unsigned int), platform_place_g_program_owner, 1);
     image->lanes = lanes;
-    image->records = 0ull;
+    image->records = 0ULL;
     image->record_words = lanes * layout->out_limbs;
-    image->error = 0ull;
+    image->error = 0ULL;
     PlatformArray *const memory = &image->memory;
     // every word of the image, and one more that the hot words' alignment can take
-    unsigned long long words = RECORD_IMAGE_LAUNCH_WORDS + image->record_words + 2ull + (sizeof(CycleHot) / 4u) +
+    unsigned long long words = RECORD_IMAGE_LAUNCH_WORDS + image->record_words + 2ULL + (sizeof(CycleHot) / 4u) +
                                (sizeof(EngineProgramBlock) / 4u) + layout->table_word_count;
     for (unsigned int member = 0u; member < layout->members; member += 1u)
     {
         words += bodies[member] * layout->in_limbs[member];
     }
-    words += (index != NULL) ? (lanes * layout->members) : 0ull;
+    words += (index != NULL) ? (lanes * layout->members) : 0ULL;
     int ok = (lanes <= HOST_TEST_LANES) && platform_array_counted(memory, words) &&
-             platform_array_counted(memory, 0ull) && record_image_grown(memory, RECORD_IMAGE_LAUNCH_WORDS);
+             platform_array_counted(memory, 0ULL) && record_image_grown(memory, RECORD_IMAGE_LAUNCH_WORDS);
     for (unsigned int member = 0u; (ok != 0) && (member < layout->members); member += 1u)
     {
-        unsigned long long address = 0ull;
+        unsigned long long address = 0ULL;
         ok = record_image_layout(memory, atoms[member], bodies[member] * layout->in_limbs[member], &address);
         if (ok != 0)
         {
@@ -108,7 +108,7 @@ static int record_image(const EngineRecordLayout *layout, unsigned int *const *a
             record_image_wide(memory, offsetof(CycleCompiledLaunch, bodies) + (8u * (size_t)member), bodies[member]);
         }
     }
-    unsigned long long address = 0ull;
+    unsigned long long address = 0ULL;
     if ((ok != 0) && (index != NULL))
     {
         ok = record_image_layout(memory, index, lanes * layout->members, &address);
@@ -117,7 +117,7 @@ static int record_image(const EngineRecordLayout *layout, unsigned int *const *a
             record_image_wide(memory, offsetof(CycleCompiledLaunch, index), address);
         }
     }
-    if ((ok != 0) && (layout->table_word_count != 0ull))
+    if ((ok != 0) && (layout->table_word_count != 0ULL))
     {
         ok = record_image_layout(memory, layout->table_values, layout->table_word_count, &address);
         if (ok != 0)
@@ -125,16 +125,16 @@ static int record_image(const EngineRecordLayout *layout, unsigned int *const *a
             record_image_wide(memory, offsetof(CycleCompiledLaunch, tables), address);
         }
     }
-    image->records = 4ull * memory->count;
+    image->records = 4ULL * memory->count;
     ok = ok && record_image_grown(memory, image->record_words);
-    image->error = 4ull * memory->count;
-    ok = ok && record_image_grown(memory, 1ull);
+    image->error = 4ULL * memory->count;
+    ok = ok && record_image_grown(memory, 1ULL);
     // the hot words and the program's block, each at an address of whole 64-bit words: the next lane 0, and the block
     // owned by the launch's number and told to run, as the host positions them out before the first launch
-    ok = ok && record_image_grown(memory, memory->count % 2ull);
-    const unsigned long long hot = 4ull * memory->count;
+    ok = ok && record_image_grown(memory, memory->count % 2ULL);
+    const unsigned long long hot = 4ULL * memory->count;
     ok = ok && record_image_grown(memory, sizeof(CycleHot) / 4u);
-    const unsigned long long block = 4ull * memory->count;
+    const unsigned long long block = 4ULL * memory->count;
     ok = ok && record_image_grown(memory, sizeof(EngineProgramBlock) / 4u);
     if (ok == 0)
     {
@@ -178,7 +178,7 @@ static int record_image_write(const char *path, const RecordImage *image)
     mmgr_line_decimal(line, image->error, 1u);
     mmgr_line_ch(line, '\n');
     const unsigned int *const words = record_image_words(image);
-    for (unsigned long long at = 0ull; at < image->memory.count; at += 1ull)
+    for (unsigned long long at = 0ULL; at < image->memory.count; at += 1ULL)
     {
         mmgr_line_hex(line, words[at], 8u);
         mmgr_line_ch(line, '\n');
@@ -205,11 +205,11 @@ static int record_image_number(const char **at, unsigned int base, unsigned long
 static int record_image_read(const char *path, const RecordImage *image, unsigned int *error, unsigned int *records,
                              unsigned long long *clocks)
 {
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     char *const text = (platform_file_size(path, &size) != 0)
-                           ? (char *)platform_cell_taken(size + 1ull, platform_place_g_program_owner, 1)
+                           ? (char *)platform_cell_taken(size + 1ULL, platform_place_g_program_owner, 1)
                            : NULL;
-    unsigned long long read = 0ull;
+    unsigned long long read = 0ULL;
     if ((text == NULL) || (platform_file_read(path, text, size, &read) == 0))
     {
         platform_cell_released(text, platform_place_g_program_owner);
@@ -217,11 +217,11 @@ static int record_image_read(const char *path, const RecordImage *image, unsigne
     }
     text[read] = '\0';
     const char *at = text;
-    unsigned long long value = 0ull;
+    unsigned long long value = 0ULL;
     int passed = record_image_number(&at, 10u, &value);
     // a bench's error count is a count of lanes, far under 2^32
     *error = (unsigned int)value;
-    for (unsigned long long word = 0ull; passed && (word < image->record_words); word += 1ull)
+    for (unsigned long long word = 0ULL; passed && (word < image->record_words); word += 1ULL)
     {
         passed = record_image_number(&at, 16u, &value);
         // a record's word is the 32 bits the bench wrote in hex

@@ -19,8 +19,8 @@ static void owners_written(void)
     {
         return;
     }
-    static char s_owners[256ull * 1024ull];
-    VerbaLinea owners = {s_owners, sizeof(s_owners), 0ull};
+    static char s_owners[256ULL * 1024ULL];
+    VerbaLinea owners = {s_owners, sizeof(s_owners), 0ULL};
     mmgr_line_put(&owners, "cells pool ");
     cli_pool_usage_write(&owners);
     mmgr_line_ch(&owners, '\n');
@@ -28,7 +28,7 @@ static void owners_written(void)
     cli_pool_owners_write(&owners);
     mmgr_line_ch(&owners, '\n');
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = owners.out,
-               .length = mmgr_line_ok(&owners) ? owners.at : 0ull);
+               .length = mmgr_line_ok(&owners) ? owners.at : 0ULL);
 }
 
 void cli_unity_begun(void)
@@ -47,7 +47,7 @@ void cli_unity_folder(const char *name, char *full)
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = name, .full = full,
                     .capacity = CLI_PATH_MAX_LEN))
     {
-        memor.cpy(&(MemoriaCfg){.dst = full, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ull});
+        memor.cpy(&(MemoriaCfg){.dst = full, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ULL});
     }
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = full);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = full);
@@ -72,7 +72,7 @@ void cli_unity_git(const char *root, const char *const *words, unsigned int coun
     line[count + 1u] = NULL;
     CliRunResult *const run_result = cli_run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int run_result_well =
         EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = line, .folder = root, .settings = NULL, .count = 0u,
                    .run_result = run_result, .err_msg = &err_msg) &&
@@ -90,9 +90,9 @@ const CliJson *cli_unity_parsed(const char *text, unsigned long long size, unsig
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     *root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_json,
-                       .text = text, .size = size, .nodes_more = 0u, .text_more = 0ull, .err_msg = &err_msg,
+                       .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
                        .owner = g_checks_owner);
     return &s_json;
 }
@@ -175,7 +175,7 @@ const CliCompletions *cli_unity_build_completed(const char *root, const char *pa
 void cli_unity_server(const char *name, unsigned int port, char *host, unsigned int *at)
 {
     char variable[64];
-    VerbaLinea line = {variable, sizeof(variable), 0ull};
+    VerbaLinea line = {variable, sizeof(variable), 0ULL};
     mmgr_line_put(&line, "ORIOR_");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "_ADDRESS");
@@ -190,18 +190,18 @@ void cli_unity_server(const char *name, unsigned int port, char *host, unsigned 
     }
     const char *const colon = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = named,
                                          .length_value = CLI_UNITY_LENGTH(named), .byte = ':');
-    unsigned long long number = 0ull;
+    unsigned long long number = 0ULL;
     int digits = (colon != NULL) && (colon[1] != '\0');
     for (const char *character = (colon != NULL) ? colon + 1 : ""; digits && (character[0] != '\0'); character += 1)
     {
         // Explicit cast reads the byte as its code point
-        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character[0]}) && (number < 65536ull);
-        number = (number * 10ull) + (unsigned long long)(character[0] - '0');
+        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character[0]}) && (number < 65536ULL);
+        number = (number * 10ULL) + (unsigned long long)(character[0] - '0');
     }
-    if (digits && (number < 65536ull))
+    if (digits && (number < 65536ULL))
     {
         named[colon - named] = '\0';
-        memor.cpy(&(MemoriaCfg){.dst = host, .src = named, .bytes = CLI_UNITY_LENGTH(named) + 1ull});
+        memor.cpy(&(MemoriaCfg){.dst = host, .src = named, .bytes = CLI_UNITY_LENGTH(named) + 1ULL});
         // a port is below 65536, which an unsigned int represents
         *at = (unsigned int)number;
     }

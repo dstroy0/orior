@@ -34,21 +34,21 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const AnswerBracket word = {1, 2ull, 2ull};
-    const AnswerBracket ends = {1, 0x3f800000ull, 0x3f800001ull};
-    const AnswerBracket none = {0, 0ull, 0ull};
+    const AnswerBracket word = {1, 2ULL, 2ULL};
+    const AnswerBracket ends = {1, 0x3f800000ULL, 0x3f800001ULL};
+    const AnswerBracket none = {0, 0ULL, 0ULL};
 
-    check_that(answer_read(&word, RUN_ANSWERED, 2ull) == ANSWER_ALIKE, "a word the bracket of one contains is alike");
-    check_that(answer_read(&word, RUN_ANSWERED, 3ull) == ANSWER_APART, "another word is apart");
-    check_that(answer_read(&ends, RUN_ANSWERED, 0x3f800000ull) == ANSWER_ALIKE, "the down end is alike");
-    check_that(answer_read(&ends, RUN_ANSWERED, 0x3f800001ull) == ANSWER_ALIKE, "the up end is alike");
-    check_that(answer_read(&ends, RUN_ANSWERED, 0x3f800002ull) == ANSWER_APART, "a word past both ends is apart");
-    check_that(answer_read(&word, RUN_ILLEGAL, 0ull) == ANSWER_REFUSED, "a run the part ended is refused");
-    check_that(answer_read(&word, RUN_NOTHING, 0ull) == ANSWER_NOTHING, "a run nothing came back from is nothing");
-    check_that(answer_read(&none, RUN_ANSWERED, 2ull) == ANSWER_GRAY, "a case with no bracket is gray");
-    check_that(answer_read(&none, RUN_ILLEGAL, 0ull) == ANSWER_GRAY, "a refusal on a case with no bracket is gray");
-    check_that(answer_read(&word, RUN_GATED, 0ull) == ANSWER_GRAY, "a query the gate blocked is gray");
-    check_that(answer_read(&word, RUN_NO_CHANNEL, 0ull) == ANSWER_GRAY, "a query nothing carried is gray");
+    check_that(answer_read(&word, RUN_ANSWERED, 2ULL) == ANSWER_ALIKE, "a word the bracket of one contains is alike");
+    check_that(answer_read(&word, RUN_ANSWERED, 3ULL) == ANSWER_APART, "another word is apart");
+    check_that(answer_read(&ends, RUN_ANSWERED, 0x3f800000ULL) == ANSWER_ALIKE, "the down end is alike");
+    check_that(answer_read(&ends, RUN_ANSWERED, 0x3f800001ULL) == ANSWER_ALIKE, "the up end is alike");
+    check_that(answer_read(&ends, RUN_ANSWERED, 0x3f800002ULL) == ANSWER_APART, "a word past both ends is apart");
+    check_that(answer_read(&word, RUN_ILLEGAL, 0ULL) == ANSWER_REFUSED, "a run the part ended is refused");
+    check_that(answer_read(&word, RUN_NOTHING, 0ULL) == ANSWER_NOTHING, "a run nothing came back from is nothing");
+    check_that(answer_read(&none, RUN_ANSWERED, 2ULL) == ANSWER_GRAY, "a case with no bracket is gray");
+    check_that(answer_read(&none, RUN_ILLEGAL, 0ULL) == ANSWER_GRAY, "a refusal on a case with no bracket is gray");
+    check_that(answer_read(&word, RUN_GATED, 0ULL) == ANSWER_GRAY, "a query the gate blocked is gray");
+    check_that(answer_read(&word, RUN_NO_CHANNEL, 0ULL) == ANSWER_GRAY, "a query nothing carried is gray");
 
     check_that(answer_truthy(ANSWER_ALIKE) == 1, "alike is truthy");
     check_that((answer_truthy(ANSWER_APART) == 0) && (answer_truthy(ANSWER_REFUSED) == 0) &&
@@ -56,8 +56,8 @@ int program_main(int argc, char **argv)
                "the other three are falsy");
     check_that(answer_truthy(ANSWER_GRAY) == 0, "gray is not truthy");
 
-    const AnswerBracket cases[4] = {{1, 2ull, 2ull}, {0, 0ull, 0ull}, {1, 5ull, 5ull}, {1, 7ull, 7ull}};
-    const unsigned long long alike_words[4] = {2ull, 99ull, 5ull, 7ull};
+    const AnswerBracket cases[4] = {{1, 2ULL, 2ULL}, {0, 0ULL, 0ULL}, {1, 5ULL, 5ULL}, {1, 7ULL, 7ULL}};
+    const unsigned long long alike_words[4] = {2ULL, 99ULL, 5ULL, 7ULL};
     AnswerRead reads[4];
     const AnswerTally alike = answer_tally_read(cases, 4u, RUN_ANSWERED, alike_words, reads);
     check_that(alike.read == ANSWER_ALIKE, "a query alike on every bracketed case is alike");
@@ -65,7 +65,7 @@ int program_main(int argc, char **argv)
     check_that(alike.first_apart == 4u, "and it names no case apart");
     check_that(reads[1] == ANSWER_GRAY, "the case with no bracket reads gray inside it");
 
-    const unsigned long long apart_words[4] = {2ull, 0ull, 6ull, 8ull};
+    const unsigned long long apart_words[4] = {2ULL, 0ULL, 6ULL, 8ULL};
     const AnswerTally apart = answer_tally_read(cases, 4u, RUN_ANSWERED, apart_words, NULL);
     check_that(apart.read == ANSWER_APART, "a query apart on one case is apart");
     check_that(apart.first_apart == 2u, "the first case apart is named");
@@ -77,8 +77,8 @@ int program_main(int argc, char **argv)
     const AnswerTally gated = answer_tally_read(cases, 4u, RUN_GATED, alike_words, NULL);
     check_that(gated.read == ANSWER_GRAY, "a query the gate blocked is gray");
 
-    const AnswerBracket unbracketed[2] = {{0, 0ull, 0ull}, {0, 0ull, 0ull}};
-    const unsigned long long words[2] = {1ull, 2ull};
+    const AnswerBracket unbracketed[2] = {{0, 0ULL, 0ULL}, {0, 0ULL, 0ULL}};
+    const unsigned long long words[2] = {1ULL, 2ULL};
     check_that(answer_tally_read(unbracketed, 2u, RUN_ANSWERED, words, NULL).read == ANSWER_GRAY,
                "a query no case of which is bracketed is gray");
     check_that(answer_tally_read(unbracketed, 2u, RUN_ILLEGAL, words, NULL).read == ANSWER_GRAY,

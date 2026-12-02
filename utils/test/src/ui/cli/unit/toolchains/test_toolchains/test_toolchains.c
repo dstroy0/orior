@@ -63,7 +63,7 @@ static int toolchain_added(const char *tool, char *id, char *why, unsigned long 
 {
     unsigned int root = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(tool, CLI_UNITY_LENGTH(tool), &root);
-    VerbaLinea err_msg = {why, capacity, 0ull};
+    VerbaLinea err_msg = {why, capacity, 0ULL};
     const int added = EMBED_CALL(cli_toolchains_err_msg.add, CliToolchainsErrMsgCfg, .supplied = json, .tool = root, .id_out = id, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return added;
@@ -74,14 +74,14 @@ static void reader_groups_read(char *out, unsigned long long capacity)
 {
     CliJson json;
     char path[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {out, capacity, 0ull};
+    VerbaLinea line = {out, capacity, 0ULL};
     (void)EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "user_toolchains.json", .path = path);
-    const unsigned int read = EMBED_CALL(cli_toolchains_json_internal.file_read, CliToolchainsJsonCtx, .json = &json, .path_read = path, .nodes_more = 0u, .text_more = 0ull);
+    const unsigned int read = EMBED_CALL(cli_toolchains_json_internal.file_read, CliToolchainsJsonCtx, .json = &json, .path_read = path, .nodes_more = 0u, .text_more = 0ULL);
     const unsigned int groups = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json, .object = read, .name = "groups");
     for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json, .node = groups, .type = CFG_JSON_ARRAY) ? json.node[groups].first : CLI_JSON_NONE; item != CLI_JSON_NONE; item = json.node[item].next)
     {
         const char *const group = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json, .node = item, .length_pointer = NULL);
-        mmgr_line_put(&line, (line.at > 0ull) ? "|" : "");
+        mmgr_line_put(&line, (line.at > 0ULL) ? "|" : "");
         mmgr_line_put(&line, (group != NULL) ? group : "");
     }
     (void)mmgr_line_finish(&line);
@@ -95,7 +95,7 @@ static void reader_groups_read(char *out, unsigned long long capacity)
 static void group_recorded(const CliEachGroupCfg *args)
 {
     VerbaLinea *const out = args->context;
-    mmgr_line_put(out, (out->at > 0ull) ? "|" : "");
+    mmgr_line_put(out, (out->at > 0ULL) ? "|" : "");
     mmgr_line_put(out, args->group);
 }
 
@@ -114,20 +114,20 @@ static void reader_run_result(void)
     s_zig_added = toolchain_added(s_zig, s_zig_id, why, sizeof(why));
     s_zig_added_again = toolchain_added(s_zig, id, s_zig_again_error, sizeof(s_zig_again_error));
     s_named_git_added = toolchain_added(s_git, id, why, sizeof(why));
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_empty_group_added = EMBED_CALL(cli_toolchains_err_msg_name.add_group, CliToolchainsErrMsgNameCfg, .name = "Proof assistants", .err_msg = &err_msg);
     reader_groups_read(s_groups_stored, sizeof(s_groups_stored));
-    VerbaLinea every = {s_groups_every, sizeof(s_groups_every), 0ull};
+    VerbaLinea every = {s_groups_every, sizeof(s_groups_every), 0ULL};
     EMBED_CALL(cli_toolchains_each.groups, CliToolchainsEachCfg, .each = group_recorded, .context = &every);
     s_groups_every_size = mmgr_line_finish(&every);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     s_used_group_removed = EMBED_CALL(cli_toolchains_err_msg_name.remove_group, CliToolchainsErrMsgNameCfg, .name = "Systems", .err_msg = &err_msg);
-    VerbaLinea git_error = {s_git_removed_error, sizeof(s_git_removed_error), 0ull};
+    VerbaLinea git_error = {s_git_removed_error, sizeof(s_git_removed_error), 0ULL};
     s_git_removed = EMBED_CALL(cli_toolchains_id_err_msg.remove, CliToolchainsIdErrMsgCfg, .id = "git", .err_msg = &git_error);
     (void)mmgr_line_finish(&git_error);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     s_zig_removed = EMBED_CALL(cli_toolchains_id_err_msg.remove, CliToolchainsIdErrMsgCfg, .id = "zig-0-13", .err_msg = &err_msg);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     s_empty_group_removed = EMBED_CALL(cli_toolchains_err_msg_name.remove_group, CliToolchainsErrMsgNameCfg, .name = "Systems", .err_msg = &err_msg);
     reader_groups_read(s_groups_after, sizeof(s_groups_after));
 }
@@ -162,7 +162,7 @@ void test_a_read_the_cells_refuse_reports_no_chosen_folder(void)
         FILLS_MAX = 4096
     };
     static void *s_fills[FILLS_MAX];
-    static const unsigned long long s_fill_sizes[] = {1ull << 20u, 4096ull, 8ull};
+    static const unsigned long long s_fill_sizes[] = {1ULL << 20u, 4096ULL, 8ULL};
     unsigned int reported = 0u;
     unsigned int fills = 0u;
     // the pool filled to the word, in cells of a mebibyte, then of a page, then of a word: every take after refuses
@@ -223,14 +223,14 @@ void test_the_jobs_need_git_bash_and_python(void)
 {
     CliJson json;
     char needed[256];
-    VerbaLinea line = {needed, sizeof(needed), 0ull};
-    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &json, .nodes_more = 0u, .text_more = 0ull);
+    VerbaLinea line = {needed, sizeof(needed), 0ULL};
+    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
     for (unsigned int tool = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json, .node = manifest, .type = CFG_JSON_ARRAY) ? json.node[manifest].first : CLI_JSON_NONE; tool != CLI_JSON_NONE; tool = json.node[tool].next)
     {
         if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json, .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json, .object = tool, .name = "needed"), .type = CFG_JSON_TRUE))
         {
             const char *const id = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json, .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json, .object = tool, .name = "id"), .length_pointer = NULL);
-            mmgr_line_put(&line, (line.at > 0ull) ? "|" : "");
+            mmgr_line_put(&line, (line.at > 0ULL) ? "|" : "");
             mmgr_line_put(&line, (id != NULL) ? id : "");
         }
     }
@@ -244,7 +244,7 @@ void test_the_jobs_need_git_bash_and_python(void)
 void test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need(void)
 {
     unsigned int tools = CLI_JSON_NONE;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_toolchains_versions.check, CliToolchainsVersionsCfg, .versions = 0, .seen = python_tree_contains, .context_read = NULL, .out = &out);
     const CliJson *const json = cli_unity_parsed(s_out, out.at, &tools);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = tools, .type = CFG_JSON_ARRAY));
@@ -256,7 +256,7 @@ void test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need(
 void test_a_tree_uses_no_tool_whose_files_it_does_not_contain(void)
 {
     unsigned int tools = CLI_JSON_NONE;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_toolchains_versions.check, CliToolchainsVersionsCfg, .versions = 0, .seen = python_tree_contains, .context_read = NULL, .out = &out);
     const CliJson *const json = cli_unity_parsed(s_out, out.at, &tools);
     TEST_ASSERT_FALSE(tool_used(json, tools, "lean"));
@@ -267,7 +267,7 @@ void test_a_tree_uses_no_tool_whose_files_it_does_not_contain(void)
 void test_with_no_tree_open_only_the_tools_the_jobs_need_are_used(void)
 {
     unsigned int tools = CLI_JSON_NONE;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_toolchains_versions.check, CliToolchainsVersionsCfg, .versions = 0, .seen = NULL, .context_read = NULL, .out = &out);
     const CliJson *const json = cli_unity_parsed(s_out, out.at, &tools);
     TEST_ASSERT_FALSE(tool_used(json, tools, "black"));
@@ -277,7 +277,7 @@ void test_with_no_tree_open_only_the_tools_the_jobs_need_are_used(void)
 void test_a_check_stores_what_each_search_found_in_oriors_folder(void)
 {
     char found_file[CLI_PATH_MAX_LEN];
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_toolchains_versions.check, CliToolchainsVersionsCfg, .versions = 0, .seen = NULL, .context_read = NULL, .out = &out);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "toolchains_found.json", .path = found_file));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = found_file));
@@ -297,7 +297,7 @@ void test_the_next_search_reads_what_was_stored(void)
 {
     unsigned int count = 0u;
     CliFound found;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     shell_path_read();
     EMBED_CALL(cli_toolchains_versions.check, CliToolchainsVersionsCfg, .versions = 0, .seen = NULL, .context_read = NULL, .out = &out);
     char (*const path)[CLI_PATH_MAX_LEN] = cli_toolchains_path_allocated(&count, g_checks_owner);
@@ -310,7 +310,7 @@ void test_a_changed_path_searches_again(void)
 {
     static const char s_other[1][CLI_PATH_MAX_LEN] = {"/a/folder/put/on/the/path"};
     CliFound found;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_toolchains_versions.check, CliToolchainsVersionsCfg, .versions = 0, .seen = NULL, .context_read = NULL, .out = &out);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_toolchains_id_internal.found_cache, CliToolchainsIdCtx, .id = "git", .path_callback = s_other, .count = 1u, .found = &found));
 }
@@ -320,9 +320,9 @@ void test_the_manifest_reads_and_each_id_is_one_tool_with_a_program_and_an_https
     static char s_ids[512][CLI_NAME_MAX_LEN];
     CliJson json;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     // the program's own bytes are toolchains.json's text
-    const unsigned int read = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json, .text = (const char *)g_cli_toolchains_json, .size = g_cli_toolchains_json_size, .nodes_more = 0u, .text_more = 0ull, .err_msg = &err_msg, .owner = g_checks_owner);
+    const unsigned int read = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json, .text = (const char *)g_cli_toolchains_json, .size = g_cli_toolchains_json_size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
     const unsigned int tools = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json, .object = read, .name = "tools");
     unsigned int count = 0u;
     int once = 1;
@@ -528,14 +528,14 @@ void test_a_tool_in_a_chosen_folder_is_found_there_first(void)
     char why[1024];
     char required[CLI_PATH_MAX_LEN];
     char key[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("toolchains_chosen", dir);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = TOOLCHAINS_GHDL, .joined = file);
-    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "", .size = 0ull);
+    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "", .size = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_toolchains_id.choose, CliToolchainsIdCfg, .id = "ghdl", .folder_read = dir, .program = program, .err_msg = &err_msg));
     CliJson json;
-    err_msg.at = 0ull;
-    const unsigned int tool = EMBED_CALL(cli_toolchains_json_manifest.tool, CliToolchainsJsonManifestCfg, .json_out = &json, .manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &json, .nodes_more = 0u, .text_more = 0ull), .id = "ghdl", .err_msg = &err_msg);
+    err_msg.at = 0ULL;
+    const unsigned int tool = EMBED_CALL(cli_toolchains_json_manifest.tool, CliToolchainsJsonManifestCfg, .json_out = &json, .manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &json, .nodes_more = 0u, .text_more = 0ULL), .id = "ghdl", .err_msg = &err_msg);
     CliFound found;
     EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = NULL, .count = 0u, .found = &found);
     g_platform_guard->persistent_buf_release(json.node,
@@ -548,7 +548,7 @@ void test_a_tool_in_a_chosen_folder_is_found_there_first(void)
     EMBED_CALL(cli_toolchains_dir_key.key_get, CliToolchainsDirKeyCfg, .dir = found.program, .key = key);
     TEST_ASSERT_TRUE(found.has_program);
     TEST_ASSERT_EQUAL_STRING(required, key);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     (void)EMBED_CALL(cli_toolchains_id_err_msg.forget, CliToolchainsIdErrMsgCfg, .id = "ghdl", .err_msg = &err_msg);
 }
 
@@ -587,7 +587,7 @@ void test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems
     const unsigned int chosen = EMBED_CALL(cli_toolchains_json_map.for_system, CliToolchainsJsonMapCfg, .json = json, .map = map);
     TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, chosen);
     // the member of this system's own key comes before the "any" member
-    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json, .node = chosen, .length_pointer = NULL), .other = "a", .cap = 4ull}));
+    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json, .node = chosen, .length_pointer = NULL), .other = "a", .cap = 4ULL}));
     const unsigned int only = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = root, .name = "only");
     const unsigned int any = EMBED_CALL(cli_toolchains_json_map.for_system, CliToolchainsJsonMapCfg, .json = json, .map = only);
     TEST_ASSERT_EQUAL_STRING("fallback", EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json, .node = any, .length_pointer = NULL));

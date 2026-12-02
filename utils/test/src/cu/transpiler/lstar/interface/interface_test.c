@@ -39,13 +39,13 @@
 
 #define INTERFACE_TEST_CAPACITY 256u
 // a question's limit, and the shorter one the probe that hangs is given
-#define INTERFACE_TEST_LIMIT 30000000ull
-#define INTERFACE_TEST_HANG_LIMIT 500000ull
+#define INTERFACE_TEST_LIMIT 30000000ULL
+#define INTERFACE_TEST_HANG_LIMIT 500000ULL
 // the max past its limit a probe that hangs may take to be ended and reaped
-#define INTERFACE_TEST_HANG_SLACK 5000000ull
+#define INTERFACE_TEST_HANG_SLACK 5000000ULL
 
 // the bytes the flood question writes, more than a pipe buffers on any host
-#define INTERFACE_TEST_FLOOD 1048576ull
+#define INTERFACE_TEST_FLOOD 1048576ULL
 
 // the probe, the folder its output files go in, the checks, and 1 in `piped` where a probe's output comes back
 // through a pipe and no file is made
@@ -125,9 +125,9 @@ static int interface_test_probe(InterfaceTest *test, const char *name, char *con
         mmgr_line_put(output_line, ", ");
         mmgr_line_decimal(output_line, answer->output_bytes, 1u);
         mmgr_line_put(output_line, " bytes of output, ");
-        mmgr_line_decimal(output_line, answer->microseconds / 1000000ull, 1u);
+        mmgr_line_decimal(output_line, answer->microseconds / 1000000ULL, 1u);
         mmgr_line_put(output_line, ".");
-        mmgr_line_decimal(output_line, answer->microseconds % 1000000ull, 6u);
+        mmgr_line_decimal(output_line, answer->microseconds % 1000000ULL, 6u);
         mmgr_line_put(output_line, " s");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -199,7 +199,7 @@ static void interface_test_answered(InterfaceTest *test, const char *question, c
         (void)mmgr_line_finish(&buffer_line);
     }
     interface_test_check(test,
-                         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ull) &&
+                         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) &&
                              (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                          .other = printed, .ci = EMBED_FALSE)),
                          what);
@@ -211,7 +211,7 @@ static void interface_test_fresh(InterfaceTest *test, const char *after)
     char *const command[] = {(char *)test->probe, "exit", "0", NULL};
     InterfaceAnswer answer;
     char what[256];
-    const int result = interface_test_probe(test, "fresh", command, INTERFACE_TEST_LIMIT, &answer, NULL, 0ull);
+    const int result = interface_test_probe(test, "fresh", command, INTERFACE_TEST_LIMIT, &answer, NULL, 0ULL);
     {
         VerbaLinea buffer_line = mmgr_line_over(what, sizeof(what));
         mmgr_line_put(&buffer_line, "a fresh probe after ");
@@ -219,7 +219,7 @@ static void interface_test_fresh(InterfaceTest *test, const char *after)
         mmgr_line_put(&buffer_line, " exits 0");
         (void)mmgr_line_finish(&buffer_line);
     }
-    interface_test_check(test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ull), what);
+    interface_test_check(test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL), what);
 }
 
 int program_main(int count, char **arguments)
@@ -243,13 +243,13 @@ int program_main(int count, char **arguments)
     int result =
         interface_test_probe(&test, "exit_0", exit_zero, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
     interface_test_check(&test,
-                         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ull) &&
-                             (answer.fault == INTERFACE_FAULT_NONE) && (answer.output_bytes == 0ull),
+                         result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) &&
+                             (answer.fault == INTERFACE_FAULT_NONE) && (answer.output_bytes == 0ULL),
                          "exit 0 exits 0 with no output");
 
     char *const exit_three[] = {(char *)test.probe, "exit", "3", NULL};
     result = interface_test_probe(&test, "exit_3", exit_three, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
-    interface_test_check(&test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 3ull),
+    interface_test_check(&test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 3ULL),
                          "exit 3 exits 3");
 
     // the output and the errors land in one file, in the order written
@@ -269,7 +269,7 @@ int program_main(int count, char **arguments)
                                     .other = "err: a word with spaces", .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .ci = EMBED_FALSE) != NULL);
     interface_test_check(
-        &test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ull) && length_ok && text_ok,
+        &test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) && length_ok && text_ok,
         "write gives its output then its errors, one word with spaces preserved whole");
 
     // a capacity smaller than the output retains what fits and counts it all
@@ -284,27 +284,27 @@ int program_main(int count, char **arguments)
                          "a capacity of 8 retains 7 bytes and a zero, and counts the whole output");
 
 #if INTERFACE_TEST_DIVISION_FAULTS
-    interface_test_fault(&test, "divide_by_zero", 0xC0000094ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ARITHMETIC),
+    interface_test_fault(&test, "divide_by_zero", 0xC0000094ULL, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ARITHMETIC),
                          INTERFACE_FAULT_ARITHMETIC);
     interface_test_fresh(&test, "a division by zero");
-    interface_test_fault(&test, "divide_overflow", 0xC0000095ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ARITHMETIC),
+    interface_test_fault(&test, "divide_overflow", 0xC0000095ULL, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ARITHMETIC),
                          INTERFACE_FAULT_ARITHMETIC);
 #else
     interface_test_answered(&test, "divide_by_zero", INTERFACE_TEST_ZERO_QUOTIENT);
     interface_test_fresh(&test, "a division by zero");
     interface_test_answered(&test, "divide_overflow", "-2147483648\n");
 #endif
-    interface_test_fault(&test, "read_address", 0xC0000005ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ADDRESS),
+    interface_test_fault(&test, "read_address", 0xC0000005ULL, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ADDRESS),
                          INTERFACE_FAULT_ADDRESS);
     interface_test_fresh(&test, "a read of an address out of range");
-    interface_test_fault(&test, "illegal_instruction", 0xC000001Dull,
+    interface_test_fault(&test, "illegal_instruction", 0xC000001DULL,
                          INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_INSTRUCTION), INTERFACE_FAULT_INSTRUCTION);
-    interface_test_fault(&test, "breakpoint", 0x80000003ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_TRAP),
+    interface_test_fault(&test, "breakpoint", 0x80000003ULL, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_TRAP),
                          INTERFACE_FAULT_TRAP);
     // Windows distinguishes a stack run past its end; POSIX delivers it as SIGSEGV, an address
-    interface_test_fault(&test, "stack", 0xC00000FDull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ADDRESS),
+    interface_test_fault(&test, "stack", 0xC00000FDULL, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ADDRESS),
                          INTERFACE_TEST_WINDOWS ? INTERFACE_FAULT_STACK : INTERFACE_FAULT_ADDRESS);
-    interface_test_fault(&test, "abort", 0xC0000409ull, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ABORT),
+    interface_test_fault(&test, "abort", 0xC0000409ULL, INTERFACE_TEST_SIGNAL(PLATFORM_SIGNAL_ABORT),
                          INTERFACE_FAULT_ABORT);
     interface_test_fresh(&test, "an abort");
 
@@ -337,7 +337,7 @@ int program_main(int count, char **arguments)
                                           .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL);
     interface_test_check(
         &test,
-        result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ull) && piped_length_ok &&
+        result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) && piped_length_ok &&
             piped_text_ok,
         "through a pipe, write gives its output then its errors, one word with spaces preserved whole");
 
@@ -360,7 +360,7 @@ int program_main(int count, char **arguments)
     result = interface_test_probe(&test, "flood_piped", flood, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
     interface_test_check(
         &test,
-        result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ull) &&
+        result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL) &&
             (answer.output_bytes == INTERFACE_TEST_FLOOD) && (output[0] == 'x'),
         "through a pipe, 1 MiB of output, more than a pipe buffers, is read whole and the probe exits 0");
 

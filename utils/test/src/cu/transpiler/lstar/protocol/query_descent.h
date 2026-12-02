@@ -86,7 +86,7 @@ static void query_descent_put(QueryOrder *order, unsigned long long spend_max, Q
     order->passes = 1u;
     while ((descent->located > 0u) && (descent->passes < QUERY_DESCENT_PASSES_MAX))
     {
-        if ((spend_max != 0ull) && (((unsigned long long)descent->passes * order->repeat) >= spend_max))
+        if ((spend_max != 0ULL) && (((unsigned long long)descent->passes * order->repeat) >= spend_max))
         {
             return;
         }
@@ -143,15 +143,15 @@ static int query_descent_better(const QueryDescent *next, unsigned long long nex
 static unsigned long long query_descent_size(QueryOrder *order, QueryDescent *best, unsigned int *solved)
 {
     QueryDescent next;
-    unsigned long long best_repeat = 0ull;
+    unsigned long long best_repeat = 0ULL;
     best->passes = 0u;
     best->located = QUERY_DESCENT_LINKS - 1u;
     *solved = 1u;
     for (unsigned int power = QUERY_DESCENT_SIZE_LEAST; power <= QUERY_DESCENT_SIZE_MAX; power += 1u)
     {
-        order->repeat = 1ull << power;
+        order->repeat = 1ULL << power;
         const unsigned long long spend_max =
-            ((best_repeat != 0ull) && (best->located == 0u)) ? ((unsigned long long)best->passes * best_repeat) : 0ull;
+            ((best_repeat != 0ULL) && (best->located == 0u)) ? ((unsigned long long)best->passes * best_repeat) : 0ULL;
         query_descent_put(order, spend_max, &next);
         *solved = (next.solved == 1u) ? *solved : 0u;
         {
@@ -168,7 +168,7 @@ static unsigned long long query_descent_size(QueryOrder *order, QueryDescent *be
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        if ((best_repeat == 0ull) || (query_descent_better(&next, order->repeat, best, best_repeat) != 0))
+        if ((best_repeat == 0ULL) || (query_descent_better(&next, order->repeat, best, best_repeat) != 0))
         {
             *best = next;
             best_repeat = order->repeat;

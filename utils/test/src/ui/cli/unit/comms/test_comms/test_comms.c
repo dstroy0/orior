@@ -79,8 +79,8 @@ static int message_recorded(const CliCommsRecvCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = received->body, .src = args->body, .bytes = copy_len});
     received->body[copy_len] = '\0';
     const unsigned long long at = CLI_UNITY_LENGTH(received->order);
-    VerbaLinea order = {received->order + at, sizeof(received->order) - at, 0ull};
-    mmgr_line_put(&order, (at > 0ull) ? "|" : "");
+    VerbaLinea order = {received->order + at, sizeof(received->order) - at, 0ULL};
+    mmgr_line_put(&order, (at > 0ULL) ? "|" : "");
     mmgr_line_put(&order, args->channel);
     (void)mmgr_line_finish(&order);
     return 1;
@@ -89,7 +89,7 @@ static int message_recorded(const CliCommsRecvCfg *args)
 // a part registered: 1 with its key into `key`, which is sized for CLI_COMMS_KEY, or 0 with why into `why`, which is sized for 256
 static int part_registered(const char *name, int has_process, unsigned int process, const char *const *listen, unsigned int listens, const char *const *send_grant, unsigned int send_grants, char *key, char *why)
 {
-    VerbaLinea err_msg = {why, 256u, 0ull};
+    VerbaLinea err_msg = {why, 256u, 0ULL};
     const int made = EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = name, .has_process = has_process, .process = process, .listen = listen, .listens = listens, .send_grant = send_grant, .send_grants = send_grants, .key_out = key, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return made;
@@ -98,19 +98,19 @@ static int part_registered(const char *name, int has_process, unsigned int proce
 // `body` sent on `channel` as the part of `key`: how many received it, -1 where it was refused with why into `why`
 static long long body_sent(const char *key, const char *channel, const char *body, char *why)
 {
-    unsigned long long delivered = 0ull;
-    VerbaLinea err_msg = {why, 256u, 0ull};
+    unsigned long long delivered = 0ULL;
+    VerbaLinea err_msg = {why, 256u, 0ULL};
     const int sent = EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = key, .channel = channel, .body = body, .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     // a count of listeners fits a signed word
-    return sent ? (long long)delivered : -1ll;
+    return sent ? (long long)delivered : -1LL;
 }
 
 // `key`'s part listening on `channel`: 1, or 0 with why into `why`
 static int part_listening(const char *key, const char *channel, CommsReceived *received, char *why)
 {
     unsigned int listener = 0u;
-    VerbaLinea err_msg = {why, 256u, 0ull};
+    VerbaLinea err_msg = {why, 256u, 0ULL};
     const int listening = EMBED_CALL(cli_comms_channel.listen, CliCommsChannelCfg, .key = key, .channel = channel, .queued = 0, .recv = message_recorded, .context = received, .listener = &listener, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return listening;
@@ -145,14 +145,14 @@ static void under_run_result(void)
         return;
     }
     s_under_run_result = 1;
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)part_registered("runs", 0, 0u, s_runs, 1u, s_runs, 1u, runs, why);
     s_under_created = EMBED_CALL(cli_comms_name.register_under, CliCommsNameCfg, .parent = runs, .name = "run 7", .has_process = 1, .process = 7u, .listen = s_run, .listens = 1u, .send_grant = s_run, .send_grants = 1u, .key_out = run, .err_msg = &err_msg);
     (void)EMBED_CALL(cli_comms_key_process.process_get, CliCommsKeyProcessCfg, .key = run, .process_pointer = &s_under_process);
-    VerbaLinea greedy_error = {s_greedy_error, sizeof(s_greedy_error), 0ull};
+    VerbaLinea greedy_error = {s_greedy_error, sizeof(s_greedy_error), 0ULL};
     s_greedy_created = EMBED_CALL(cli_comms_name.register_under, CliCommsNameCfg, .parent = runs, .name = "greedy", .has_process = 0, .process = 0u, .listen = s_rust, .listens = 1u, .send_grant = NULL, .send_grants = 0u, .key_out = greedy, .err_msg = &greedy_error);
     (void)mmgr_line_finish(&greedy_error);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     s_all_created = EMBED_CALL(cli_comms_name.register_under, CliCommsNameCfg, .parent = runs, .name = "greedy", .has_process = 0, .process = 0u, .listen = NULL, .listens = 0u, .send_grant = s_all, .send_grants = 1u, .key_out = greedy, .err_msg = &err_msg);
 }
 
@@ -219,7 +219,7 @@ void test_a_grant_is_not_within_a_narrower_one(void)
 void test_a_key_is_64_hex_digits_and_no_two_are_alike(void)
 {
     keys_run_result();
-    TEST_ASSERT_EQUAL_UINT64(64ull, CLI_UNITY_LENGTH(s_key_one));
+    TEST_ASSERT_EQUAL_UINT64(64ULL, CLI_UNITY_LENGTH(s_key_one));
     TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = s_key_one, .other = s_key_two, .cap = CLI_POOL_BYTES}));
 }
 
@@ -254,7 +254,7 @@ void test_a_part_may_not_grant_every_channel(void)
 void test_a_part_that_leaves_receives_nothing_more(void)
 {
     leave_run_result();
-    TEST_ASSERT_EQUAL_INT64(0ll, s_left_delivered);
+    TEST_ASSERT_EQUAL_INT64(0LL, s_left_delivered);
     TEST_ASSERT_EQUAL_UINT(0u, s_left_count);
 }
 

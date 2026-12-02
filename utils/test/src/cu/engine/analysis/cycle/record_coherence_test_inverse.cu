@@ -124,8 +124,8 @@ void coherence_odd_divisors(CoherenceResults *results)
     }
     unsigned int loaded_all = 1u;
     unsigned int words_all = 1u;
-    unsigned long long agreements = 0ull;
-    unsigned long long comparisons = 0ull;
+    unsigned long long agreements = 0ULL;
+    unsigned long long comparisons = 0ULL;
     for (unsigned int pick = 0u; pick < 3u; pick += 1u)
     {
         const unsigned int divisor = divisors[pick];
@@ -182,8 +182,8 @@ void coherence_odd_divisors(CoherenceResults *results)
                 // the factor itself, wrapped: what both must be
                 const long long expected =
                     coherence_reduce((unsigned long long)factor_value, s_coherence_widths[width]);
-                comparisons += 1ull;
-                agreements += ((divided == expected) && (multiplied == expected)) ? 1ull : 0ull;
+                comparisons += 1ULL;
+                agreements += ((divided == expected) && (multiplied == expected)) ? 1ULL : 0ULL;
             }
         }
         platform_cell_released(host_out, platform_place_g_program_owner);
@@ -198,7 +198,7 @@ void coherence_odd_divisors(CoherenceResults *results)
                   " lane-widths: the exact quotient wrapped equals the wrapped product by c^-1 mod 2^w\n");
     coherence_check(results, loaded_all, "every odd divisor program loads");
     coherence_check(results, words_all, "the odd divisor programs' device records equal the host's word for word");
-    coherence_check(results, (comparisons != 0ull) && (agreements == comparisons),
+    coherence_check(results, (comparisons != 0ULL) && (agreements == comparisons),
                     "an exact quotient by an odd c is the product by c^-1 in every projection");
     platform_cell_released(atoms, platform_place_g_program_owner);
     platform_cell_released(program, platform_place_g_program_owner);
@@ -216,7 +216,7 @@ static const unsigned int s_coherence_moduli[COHERENCE_TEST_MODULI] = {243u, 590
 static long long coherence_residue(long long value, long long modulus)
 {
     const long long residue = value % modulus;
-    return (residue < 0ll) ? (residue + modulus) : residue;
+    return (residue < 0LL) ? (residue + modulus) : residue;
 }
 
 // the orthogonal crystals. A remainder by an odd prime power m = p^v is the projection onto Z / p^v, and a program of
@@ -227,7 +227,7 @@ static long long coherence_residue(long long value, long long modulus)
 void coherence_orthogonal(CoherenceResults *results)
 {
     const unsigned int lanes = COHERENCE_TEST_LANES;
-    const long long join = 1ll << COHERENCE_TEST_JOIN_BITS;
+    const long long join = 1LL << COHERENCE_TEST_JOIN_BITS;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
         (size_t)lanes * COHERENCE_TEST_INPUTS, sizeof(unsigned int), platform_place_g_program_owner, 0);
     CoherenceProgram *const program =
@@ -241,9 +241,9 @@ void coherence_orthogonal(CoherenceResults *results)
     }
     unsigned int loaded_all = 1u;
     unsigned int words_all = 1u;
-    unsigned long long agreements = 0ull;
-    unsigned long long joined = 0ull;
-    unsigned long long comparisons = 0ull;
+    unsigned long long agreements = 0ULL;
+    unsigned long long joined = 0ULL;
+    unsigned long long comparisons = 0ULL;
     for (unsigned int drawn = 0u; drawn < COHERENCE_TEST_PROGRAMS; drawn += 1u)
     {
         CoherenceOperation operations[COHERENCE_TEST_OPERATIONS];
@@ -266,10 +266,10 @@ void coherence_orthogonal(CoherenceResults *results)
         {
             const long long modulus = (long long)s_coherence_moduli[pick];
             // 2^-w modulo m, found by trial: m is odd. It exists below m
-            long long unit = 1ll;
-            while (((unit * join) % modulus) != 1ll)
+            long long unit = 1LL;
+            while (((unit * join) % modulus) != 1LL)
             {
-                unit += 1ll;
+                unit += 1LL;
             }
             const unsigned int window = coherence_append(program, ENGINE_RECORD_CONSTANT, s_coherence_moduli[pick], 0u);
             const unsigned int projected = coherence_append(program, ENGINE_RECORD_REMAINDER, exact, window);
@@ -353,12 +353,12 @@ void coherence_orthogonal(CoherenceResults *results)
                 const long long stepped = coherence_take(record, &table[program->outputs[(4u * pick) + 1u]]);
                 const long long rebuilt = coherence_take(record, &table[program->outputs[(4u * pick) + 2u]]);
                 const long long integer_part = coherence_take(record, &table[program->outputs[(4u * pick) + 3u]]);
-                comparisons += 1ull;
+                comparisons += 1ULL;
                 agreements += ((coherence_residue(projected, modulus) == expected) &&
                                (coherence_residue(stepped, modulus) == expected))
-                                  ? 1ull
-                                  : 0ull;
-                joined += (coherence_residue(rebuilt - integer_part, join * modulus) == 0ll) ? 1ull : 0ull;
+                                  ? 1ULL
+                                  : 0ULL;
+                joined += (coherence_residue(rebuilt - integer_part, join * modulus) == 0LL) ? 1ULL : 0ULL;
             }
         }
         platform_cell_released(host_out, platform_place_g_program_owner);
@@ -405,7 +405,7 @@ void coherence_orthogonal(CoherenceResults *results)
             const unsigned int *const record = &device_out[(size_t)lane * out_limbs];
             const long long integer_part = coherence_take(record, &loaded.layout.step_table[program->outputs[0]]);
             const long long parts = coherence_take(record, &loaded.layout.step_table[program->outputs[1]]);
-            xor_breaks += (coherence_residue(integer_part, 3ll) != coherence_residue(parts, 3ll)) ? 1u : 0u;
+            xor_breaks += (coherence_residue(integer_part, 3LL) != coherence_residue(parts, 3LL)) ? 1u : 0u;
         }
         platform_cell_released(host_out, platform_place_g_program_owner);
         platform_cell_released(device_out, platform_place_g_program_owner);
@@ -426,7 +426,7 @@ void coherence_orthogonal(CoherenceResults *results)
     mmgr_line_put(&results->line, " lanes\n");
     coherence_check(results, loaded_all && (xor_loads != 0), "every orthogonal program loads");
     coherence_check(results, words_all, "the orthogonal programs' device records equal the host's word for word");
-    coherence_check(results, (comparisons != 0ull) && (agreements == comparisons),
+    coherence_check(results, (comparisons != 0ULL) && (agreements == comparisons),
                     "a ring program commutes with the projection onto Z / p^v for p = 3, 5 and 7");
     coherence_check(results, joined == comparisons,
                     "the machine joins the 2-adic and p-adic windows into the exact run modulo 2^w p^v");
@@ -439,5 +439,5 @@ void coherence_orthogonal(CoherenceResults *results)
 unsigned long long coherence_magnitude(long long value)
 {
     // a negative word negated in unsigned arithmetic is its magnitude, the max negative one included
-    return (value < 0ll) ? (0ull - (unsigned long long)value) : (unsigned long long)value;
+    return (value < 0LL) ? (0ULL - (unsigned long long)value) : (unsigned long long)value;
 }

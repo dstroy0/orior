@@ -83,7 +83,7 @@ static size_t archive_made(unsigned char *bytes)
     bytes[at + 1u] = 0u;
     bytes[at + 2u] = 1u;
     at += 3u;
-    word_put(bytes + block2, 30ull);
+    word_put(bytes + block2, 30ULL);
     word_put(bytes + block2 + 4u, (unsigned long long)(at - block2 - 8u));
     // block 3: no literal and a match of 12 at the offset of the whole text so far
     const size_t block3 = at;
@@ -92,10 +92,10 @@ static size_t archive_made(unsigned char *bytes)
     bytes[at + 1u] = (unsigned char)((TABLES_BLOCK + 30u) & 0xffu);
     bytes[at + 2u] = (unsigned char)(((TABLES_BLOCK + 30u) >> 8u) & 0xffu);
     at += 3u;
-    word_put(bytes + block3, 12ull);
-    word_put(bytes + block3 + 4u, 3ull);
+    word_put(bytes + block3, 12ULL);
+    word_put(bytes + block3 + 4u, 3ULL);
     word_put(bytes, (unsigned long long)at);
-    word_put(bytes + 4u, 0ull);
+    word_put(bytes + 4u, 0ULL);
     return at;
 }
 
@@ -128,8 +128,8 @@ int program_main(int argc, char **argv)
     check_that(tables_archive(s_archive, archive), "archive: its own count, a zero and a first block of TABLES_BLOCK");
     unsigned char other[32];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = s_archive, .bytes = 16u);
-    word_put(other, 32ull);
-    word_put(other + 8u, 100ull);
+    word_put(other, 32ULL);
+    word_put(other + 8u, 100ULL);
     check_that(!tables_archive(other, 32u), "archive: a first block of another size is no archive");
 
     TablesText text = {NULL, 0u, 0u};
@@ -156,11 +156,11 @@ int program_main(int argc, char **argv)
     const unsigned char middle[] = "no table here";
     const unsigned char last[] = "A,B};\n";
     size_t at = 0u;
-    at = record_put(s_capture, at, 0x2000ull, 0x1000ull, first, sizeof(first) - 1u);
-    at = record_put(s_capture, at, 0x3000ull, 0x4000ull, middle, sizeof(middle) - 1u);
-    at = record_put(s_capture, at, 0x5000ull, 0x5000ull, s_archive, archive);
-    at = record_put(s_capture, at, 0x1000ull, 0x1000ull, first, sizeof(first) - 1u);
-    at = record_put(s_capture, at, 0x2100ull, 0x1000ull, last, sizeof(last) - 1u);
+    at = record_put(s_capture, at, 0x2000ULL, 0x1000ULL, first, sizeof(first) - 1u);
+    at = record_put(s_capture, at, 0x3000ULL, 0x4000ULL, middle, sizeof(middle) - 1u);
+    at = record_put(s_capture, at, 0x5000ULL, 0x5000ULL, s_archive, archive);
+    at = record_put(s_capture, at, 0x1000ULL, 0x1000ULL, first, sizeof(first) - 1u);
+    at = record_put(s_capture, at, 0x2100ULL, 0x1000ULL, last, sizeof(last) - 1u);
     size_t read_at = 0u;
     TablesRecord record;
     unsigned int records = 0u;
@@ -170,7 +170,7 @@ int program_main(int argc, char **argv)
         if (records == 1u)
         {
             check_that(
-                (record.to == 0x2000ull) && (record.from == 0x1000ull) && (record.size == sizeof(first) - 1u) &&
+                (record.to == 0x2000ULL) && (record.from == 0x1000ULL) && (record.size == sizeof(first) - 1u) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record.bytes, .other = first, .bytes = record.size) == 0),
                 "records: the first record's addresses and bytes");
         }

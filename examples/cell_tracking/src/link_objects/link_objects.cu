@@ -10,21 +10,21 @@
 
 #define DAMP_DIMENSIONS 3u
 
-static unsigned long long s_forest_placed = 0ull;
+static unsigned long long s_forest_placed = 0ULL;
 
-static unsigned long long s_forest_retained = 0ull;
+static unsigned long long s_forest_retained = 0ULL;
 
-unsigned long long g_mutual_alone = 0ull;
+unsigned long long g_mutual_alone = 0ULL;
 
-unsigned long long g_mutual_split = 0ull;
+unsigned long long g_mutual_split = 0ULL;
 
-unsigned long long g_mutual_empty = 0ull;
+unsigned long long g_mutual_empty = 0ULL;
 
-unsigned long long g_mutual_moved = 0ull;
+unsigned long long g_mutual_moved = 0ULL;
 
-unsigned long long g_damp_leaves = 0ull;
+unsigned long long g_damp_leaves = 0ULL;
 
-unsigned long long g_damp_landings = 0ull;
+unsigned long long g_damp_landings = 0ULL;
 
 #define SETTLE_ROUNDS 64u
 
@@ -37,7 +37,7 @@ unsigned long long web_count(const TreeFrame *earlier, unsigned int object, cons
                              const unsigned int *later_near_start, const unsigned int *later_nearby, unsigned int *seen,
                              unsigned int mark)
 {
-    unsigned long long count_found = 0ull;
+    unsigned long long count_found = 0ULL;
     for (unsigned int member = earlier->member_start[object]; member < earlier->member_start[object + 1u]; member += 1u)
     {
         const unsigned int leaf = earlier->members[member];
@@ -65,11 +65,11 @@ unsigned long long web_count(const TreeFrame *earlier, unsigned int object, cons
     return count_found;
 }
 
-unsigned long long g_web_queried = 0ull;
+unsigned long long g_web_queried = 0ULL;
 
-unsigned long long g_web_moved = 0ull;
+unsigned long long g_web_moved = 0ULL;
 
-unsigned long long g_web_capped = 0ull;
+unsigned long long g_web_capped = 0ULL;
 
 static unsigned int arm_landing(const TreeFrame *tree, unsigned int object, const TreeFrame *beyond,
                                 unsigned int by_band)
@@ -78,7 +78,7 @@ static unsigned int arm_landing(const TreeFrame *tree, unsigned int object, cons
     {
         return 0xFFFFFFFFu;
     }
-    unsigned long long widest = 0ull;
+    unsigned long long widest = 0ULL;
     unsigned int landed = 0xFFFFFFFFu;
     for (unsigned int member = tree->member_start[object]; member < tree->member_start[object + 1u]; member += 1u)
     {
@@ -205,7 +205,7 @@ static int settle_links(TreeFrame *earlier, const TreeFrame *later)
         for (unsigned int target = 0u; target <= later->object_count; target += 1u)
         {
             survivor[target] = 0xFFFFFFFFu;
-            located[target] = 0ull;
+            located[target] = 0ULL;
         }
         for (unsigned int object = 0u; object < objects; object += 1u)
         {
@@ -214,7 +214,7 @@ static int settle_links(TreeFrame *earlier, const TreeFrame *later)
             {
                 continue;
             }
-            unsigned long long second = 0ull;
+            unsigned long long second = 0ULL;
             for (unsigned int other = earlier->pool_start[object]; other < earlier->pool_start[object + 1u];
                  other += 1u)
             {
@@ -224,7 +224,7 @@ static int settle_links(TreeFrame *earlier, const TreeFrame *later)
                              : second;
             }
             const unsigned long long mine = (unsigned long long)earlier->pool_weight[entry];
-            const unsigned long long delta = (mine > second) ? (mine - second) : 0ull;
+            const unsigned long long delta = (mine > second) ? (mine - second) : 0ULL;
             const unsigned int target = earlier->pool_target[entry];
             const int ahead =
                 (delta > located[target]) || ((delta == located[target]) && (survivor[target] == 0xFFFFFFFFu));
@@ -246,7 +246,7 @@ static int settle_links(TreeFrame *earlier, const TreeFrame *later)
             }
             turned[entry] = 1u;
             unsigned int next = 0xFFFFFFFFu;
-            unsigned long long max = 0ull;
+            unsigned long long max = 0ULL;
             for (unsigned int other = earlier->pool_start[object]; other < earlier->pool_start[object + 1u];
                  other += 1u)
             {
@@ -389,7 +389,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
             : NULL;
     if (gain != NULL)
     {
-        unsigned long long spread[DAMP_DIMENSIONS] = {0ull, 0ull, 0ull};
+        unsigned long long spread[DAMP_DIMENSIONS] = {0ULL, 0ULL, 0ULL};
         const unsigned long long counted = (unsigned long long)earlier->leaf_count;
         for (unsigned int leaf = 0u; leaf < earlier->leaf_count; leaf += 1u)
         {
@@ -448,17 +448,17 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
                 place[target] = (fresh != 0u) ? filled : place[target];
                 filled += fresh;
                 stamp[target] = object + 1u;
-                weight[place[target]] = (fresh != 0u) ? 0ull : weight[place[target]];
-                cost[place[target]] = (fresh != 0u) ? 0xFFFFFFFFFFFFFFFFull : cost[place[target]];
+                weight[place[target]] = (fresh != 0u) ? 0ULL : weight[place[target]];
+                cost[place[target]] = (fresh != 0u) ? 0xFFFFFFFFFFFFFFFFULL : cost[place[target]];
                 const unsigned int *const meeting =
                     (earlier->triple_still != NULL) ? earlier->triple_still : earlier->triple_shared;
-                weight[place[target]] += (pair < last) ? ((unsigned long long)meeting[pair] >> quieter) : 0ull;
+                weight[place[target]] += (pair < last) ? ((unsigned long long)meeting[pair] >> quieter) : 0ULL;
                 const unsigned long long apart = leaf_disagreement(
                     earlier, leaf, later, other, (gain != NULL) ? &gain[(size_t)leaf * DAMP_DIMENSIONS] : NULL);
                 cost[place[target]] = (apart < cost[place[target]]) ? apart : cost[place[target]];
             }
         }
-        unsigned long long source_voxels = 0ull;
+        unsigned long long source_voxels = 0ULL;
         for (unsigned int member = earlier->member_start[object]; member < earlier->member_start[object + 1u];
              member += 1u)
         {
@@ -470,7 +470,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         }
         for (unsigned int entry = 0u; (votes != NULL) && (entry < filled); entry += 1u)
         {
-            votes[entry] = 0ull;
+            votes[entry] = 0ULL;
         }
         for (unsigned int member = earlier->member_start[object];
              (votes != NULL) && (member < earlier->member_start[object + 1u]); member += 1u)
@@ -479,7 +479,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
             const int landing = (earlier->forward != NULL) ? earlier->forward[leaf] : -1;
             const unsigned int target = (landing >= 0) ? later->object_of[(unsigned int)landing] : 0u;
             const unsigned int known = (unsigned int)((landing >= 0) && (stamp[target] == (object + 1u)));
-            votes[place[target]] += (known != 0u) ? 1ull : 0ull;
+            votes[place[target]] += (known != 0u) ? 1ULL : 0ULL;
         }
         unsigned int leader = 0u;
         for (unsigned int entry = 1u; entry < filled; entry += 1u)
@@ -496,7 +496,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         for (unsigned int entry = 0u; (near_start != NULL) && (entry < filled); entry += 1u)
         {
             const int same = ((cost[entry] >> LINK_MAGNITUDE_BITS) == (cost[leader] >> LINK_MAGNITUDE_BITS));
-            const int close = ((weight[entry] * 2ull) >= weight[leader]);
+            const int close = ((weight[entry] * 2ULL) >= weight[leader]);
             company += (unsigned int)((same != 0) && (close != 0) && (entry != leader));
         }
         const unsigned int members = earlier->member_start[object + 1u] - earlier->member_start[object];
@@ -504,7 +504,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         g_web_queried += (unsigned long long)(queries_web != 0);
         g_web_capped += (unsigned long long)((near_start != NULL) && (company != 0u) && (members > WEB_MEMBERS));
         unsigned int followed = leader;
-        unsigned long long max = 0ull;
+        unsigned long long max = 0ULL;
         if (queries_web != 0)
         {
             mark += 1u;
@@ -514,7 +514,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         for (unsigned int entry = 0u; (queries_web != 0) && (entry < filled); entry += 1u)
         {
             const int same = ((cost[entry] >> LINK_MAGNITUDE_BITS) == (cost[leader] >> LINK_MAGNITUDE_BITS));
-            const int close = ((weight[entry] * 2ull) >= weight[leader]);
+            const int close = ((weight[entry] * 2ULL) >= weight[leader]);
             if ((same == 0) || (close == 0) || (entry == leader))
             {
                 continue;
@@ -531,7 +531,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         for (unsigned int entry = 0u; (rules->arc != 0) && (entry < filled); entry += 1u)
         {
             const int same = ((cost[entry] >> LINK_MAGNITUDE_BITS) == (cost[leader] >> LINK_MAGNITUDE_BITS));
-            const int level = ((weight[entry] * 2ull) >= weight[leader]);
+            const int level = ((weight[entry] * 2ULL) >= weight[leader]);
             contested += (unsigned int)((same != 0) && (level != 0) && (entry != leader));
         }
         unsigned int champion = leader;
@@ -541,9 +541,9 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
             const int same = ((cost[entry] >> LINK_MAGNITUDE_BITS) == (cost[leader] >> LINK_MAGNITUDE_BITS));
             const unsigned long long bend = (same != 0) ? track_bend(before, earlier, object, later, pool[entry], after,
                                                                      (unsigned int)rules->mass_band)
-                                                        : 0xFFFFFFFFFFFFFFFFull;
-            const unsigned int walled = (unsigned int)(bend > 0xFFFFFull);
-            const unsigned long long capacity = source_voxels * source_voxels * 64ull;
+                                                        : 0xFFFFFFFFFFFFFFFFULL;
+            const unsigned int walled = (unsigned int)(bend > 0xFFFFFULL);
+            const unsigned long long capacity = source_voxels * source_voxels * 64ULL;
             const int bend_fits = (walled == 0u) && ((bend * bend * bend) <= capacity);
             const int ahead = (same != 0) && (bend_fits != 0) && (inside == 0u);
             champion = (ahead != 0) ? entry : champion;
@@ -555,11 +555,11 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
         const unsigned long long leader_bend =
             (contested != 0u)
                 ? track_bend(before, earlier, object, later, pool[leader], after, (unsigned int)rules->mass_band)
-                : 0ull;
-        const int leader_fits = (leader_bend <= 0xFFFFull) &&
-                                ((leader_bend * leader_bend * leader_bend) <= (source_voxels * source_voxels * 64ull));
+                : 0ULL;
+        const int leader_fits = (leader_bend <= 0xFFFFULL) &&
+                                ((leader_bend * leader_bend * leader_bend) <= (source_voxels * source_voxels * 64ULL));
         const unsigned int winner = ((contested != 0u) && (leader_fits == 0) && (inside != 0u)) ? champion : leader;
-        unsigned long long best = 0xFFFFFFFFFFFFFFFFull;
+        unsigned long long best = 0xFFFFFFFFFFFFFFFFULL;
         for (unsigned int entry = 0u; entry < filled; entry += 1u)
         {
             const int level =
@@ -569,7 +569,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
                                            : (weight[entry] == weight[winner]));
             best = ((level != 0) && (cost[entry] < best)) ? cost[entry] : best;
         }
-        unsigned long long crowned = 0ull;
+        unsigned long long crowned = 0ULL;
         for (unsigned int entry = 0u; entry < filled; entry += 1u)
         {
             const int level =
@@ -627,7 +627,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
                     reached[where] += (unsigned long long)later->sizes[later->members[member]];
                 }
                 unsigned int best = 0xFFFFFFFFu;
-                unsigned long long max = 0ull;
+                unsigned long long max = 0ULL;
                 for (unsigned int member = first; member < last; member += 1u)
                 {
                     const int back = later->backward[later->members[member]];
@@ -639,7 +639,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
                 for (unsigned int member = first; member < last; member += 1u)
                 {
                     const int back = later->backward[later->members[member]];
-                    reached[(back >= 0) ? earlier->object_of[(unsigned int)back] : objects] = 0ull;
+                    reached[(back >= 0) ? earlier->object_of[(unsigned int)back] : objects] = 0ULL;
                 }
                 chooses[target] = best;
             }
@@ -713,7 +713,7 @@ int link_objects_unbound(TreeFrame *earlier, const TreeFrame *later, const TreeF
             radix_sort_keys(order, order_count);
             for (unsigned int at = order_count; at > 0u; at -= 1u)
             {
-                const unsigned int entry = (unsigned int)(order[at - 1u] & 0xFFFFFFFFull);
+                const unsigned int entry = (unsigned int)(order[at - 1u] & 0xFFFFFFFFULL);
                 const unsigned int candidate = earlier->pool_target[entry];
                 unsigned int own = 0u;
                 unsigned int low = 0u;

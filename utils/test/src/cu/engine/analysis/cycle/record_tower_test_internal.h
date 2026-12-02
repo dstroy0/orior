@@ -38,7 +38,7 @@
 #define TOWER_TEST_SAMPLE_BITS 16u
 
 // the device stores one volume for the kernels and one program's records at a time, far below this
-#define TOWER_TEST_DECLARED (16ull << 20u)
+#define TOWER_TEST_DECLARED (16ULL << 20u)
 
 // the 5/3 as tower.h states it: the highs less floor((x_2j + x_(2j+2)) / 2), the lows plus floor((d_(j-1) + d_j + 2) /
 // 4)
@@ -87,7 +87,7 @@ typedef struct
 // before its work ends. NULL where the pool cannot meet it
 static inline unsigned int *tower_test_words(unsigned long long count)
 {
-    return (unsigned int *)platform_cell_cleared((count != 0ull) ? count : 1ull, sizeof(unsigned int),
+    return (unsigned int *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(unsigned int),
                                                  platform_place_g_program_owner, 1);
 }
 

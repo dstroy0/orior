@@ -23,10 +23,10 @@
 
 // a tie list stores twice the capacity, and pass 2 fills it a batch of items at a time. One item's ties are at max the
 // other frame's points, at max the capacity. Every batch takes at least one item
-#define SORT_LIST_CAPACITY(capacity_) (2ull * (unsigned long long)(capacity_))
+#define SORT_LIST_CAPACITY(capacity_) (2ULL * (unsigned long long)(capacity_))
 
 // the weighted sum of the squared spans is at max 2^63 - 1, and so is every gate length and every crossing dot
-#define SORT_LENGTH_MAX 0x7FFFFFFFFFFFFFFFull
+#define SORT_LENGTH_MAX 0x7FFFFFFFFFFFFFFFULL
 
 #define SORT_NONE 0xFFFFFFFFu
 
@@ -60,12 +60,12 @@ static SortResident s_sort_resident;
 // passed every term and their sum are at max 2^63 - 1
 EMBED_HOST_DEVICE static unsigned long long sort_length(const int *one, const int *other, SortWeights weights)
 {
-    unsigned long long length = 0ull;
+    unsigned long long length = 0ULL;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
         const long long difference = (long long)one[axis] - (long long)other[axis];
         // two 32-bit places differ by below 2^32. The size re-signs to unsigned long long exactly
-        const unsigned long long size = (unsigned long long)((difference < 0ll) ? -difference : difference);
+        const unsigned long long size = (unsigned long long)((difference < 0LL) ? -difference : difference);
         length += (unsigned long long)weights.w[axis] * size * size;
     }
     return length;
@@ -85,7 +85,7 @@ PLATFORM_DEVICE_KERNEL(sort_least_kernel, const int *from, unsigned int from_cou
     {
         here[axis] = from[(ENGINE_AXES * item) + axis];
     }
-    unsigned long long best = ~0ull;
+    unsigned long long best = ~0ULL;
     unsigned int count = 0u;
     for (unsigned int base = 0u; base < over_count; base += SORT_THREADS)
     {
@@ -126,7 +126,7 @@ PLATFORM_DEVICE_KERNEL(sort_ties_kernel, const int *from, unsigned int first, un
     {
         here[axis] = from[(ENGINE_AXES * item) + axis];
     }
-    const unsigned long long best = live ? least[item] : 0ull;
+    const unsigned long long best = live ? least[item] : 0ULL;
     unsigned int written = live ? (offsets[item] - offsets[first]) : 0u;
     for (unsigned int base = 0u; base < over_count; base += SORT_THREADS)
     {
@@ -155,7 +155,7 @@ static DevicePoolPlan sort_plan(unsigned long long capacity, EngineError *error,
                                 DevicePoolTakeRequest takes[SORT_SLICES])
 {
     SortResident *const resident = &s_sort_resident;
-    DevicePoolPlan plan = {0ull, 0ull, 0};
+    DevicePoolPlan plan = {0ULL, 0ULL, 0};
     unsigned int at = 0u;
     for (unsigned int direction = 0u; direction < SORT_DIRECTIONS; direction += 1u)
     {
@@ -350,8 +350,8 @@ static int sort_span_fits(const SortPairRequest *request)
         // two 32-bit places differ by below 2^32. The span re-signs exactly and squares below 2^64
         const unsigned long long span = (unsigned long long)(max - least);
         const unsigned long long square = span * span;
-        fits = (square == 0ull) || (request->weights[axis] <= (remaining / square));
-        remaining -= fits ? ((unsigned long long)request->weights[axis] * square) : 0ull;
+        fits = (square == 0ULL) || (request->weights[axis] <= (remaining / square));
+        remaining -= fits ? ((unsigned long long)request->weights[axis] * square) : 0ULL;
     }
     return fits;
 }
@@ -365,7 +365,7 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
     SortResident *const resident = &s_sort_resident;
     const unsigned int sources = request->sources;
     const unsigned int targets = request->targets;
-    *total = 0ull;
+    *total = 0ULL;
     scratch->still_ties = (unsigned int *)platform_cell_taken(((size_t)sources + 1u) * sizeof(unsigned int),
                                                               platform_place_g_program_owner, 0);
     scratch->still_offsets = (unsigned int *)platform_cell_taken(((size_t)sources + 1u) * sizeof(unsigned int),
@@ -406,7 +406,7 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
     while ((ok != 0) && (first < sources))
     {
         unsigned int end = first;
-        unsigned long long taken = 0ull;
+        unsigned long long taken = 0ULL;
         while ((end < sources) && ((taken + scratch->still_ties[end]) <= list_capacity))
         {
             taken += scratch->still_ties[end];
@@ -462,7 +462,7 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
         return 0;
     }
     // the gate is at max both tie lists, which the matching bounds
-    unsigned long long totals[SORT_DIRECTIONS] = {0ull, 0ull};
+    unsigned long long totals[SORT_DIRECTIONS] = {0ULL, 0ULL};
     for (unsigned int direction = 0u; direction < SORT_DIRECTIONS; direction += 1u)
     {
         for (unsigned int item = 0u; item < counts[direction]; item += 1u)
@@ -498,7 +498,7 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
         while ((ok != 0) && (first < counts[direction]))
         {
             unsigned int end = first;
-            unsigned long long taken = 0ull;
+            unsigned long long taken = 0ULL;
             while ((end < counts[direction]) && ((taken + scratch->ties[direction][end]) <= list_capacity))
             {
                 taken += scratch->ties[direction][end];
@@ -514,7 +514,7 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
             first = end;
         }
     }
-    unsigned long long still_total = 0ull;
+    unsigned long long still_total = 0ULL;
     if ((ok != 0) && (request->stills != NULL))
     {
         ok = sort_gate_still(request, weights, scratch, &still_total);
@@ -665,22 +665,22 @@ static int sort_weigh(const SortPairRequest *request, SortLinks *links, SortScra
     }
     for (unsigned int component = 0u; component < components; component += 1u)
     {
-        scratch->need[component] = 1ull;
+        scratch->need[component] = 1ULL;
     }
     for (unsigned int pair = 0u; pair < links->pairs; pair += 1u)
     {
         const unsigned int component = links->component[pair];
-        const int passes = links->cost[pair] > (~0ull - scratch->need[component]);
+        const int passes = links->cost[pair] > (~0ULL - scratch->need[component]);
         scratch->passed[component] = passes ? 1u : scratch->passed[component];
-        scratch->need[component] += ((passes == 0) && (scratch->passed[component] == 0u)) ? links->cost[pair] : 0ull;
+        scratch->need[component] += ((passes == 0) && (scratch->passed[component] == 0u)) ? links->cost[pair] : 0ULL;
     }
     for (unsigned int component = 0u; component < components; component += 1u)
     {
-        if ((scratch->passed[component] != 0u) || (scratch->need[component] > 0xFFFFFFFFull))
+        if ((scratch->passed[component] != 0u) || (scratch->need[component] > 0xFFFFFFFFULL))
         {
             links->why = SORT_WHY_WIDE;
             links->wide_component = component;
-            links->needs = (scratch->passed[component] != 0u) ? 0ull : scratch->need[component];
+            links->needs = (scratch->passed[component] != 0u) ? 0ULL : scratch->need[component];
             links->needs_past_64 = (scratch->passed[component] != 0u) ? 1 : 0;
             return 0;
         }
@@ -758,7 +758,7 @@ static int sort_cross(const SortPairRequest *request, SortLinks *links, SortScra
             for (unsigned int other = one + 1u; other < end; other += 1u)
             {
                 const unsigned int b = scratch->group[other];
-                long long dot = 0ll;
+                long long dot = 0LL;
                 for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
                 {
                     const long long before =
@@ -769,9 +769,9 @@ static int sort_cross(const SortPairRequest *request, SortLinks *links, SortScra
                         (long long)request->target_places[(ENGINE_AXES * (size_t)links->target[b]) + axis];
                     dot += (long long)request->weights[axis] * (before * after);
                 }
-                links->retained += (dot > 0ll) ? 1ull : 0ull;
-                links->level += (dot == 0ll) ? 1ull : 0ull;
-                links->crossed += (dot < 0ll) ? 1ull : 0ull;
+                links->retained += (dot > 0LL) ? 1ULL : 0ULL;
+                links->level += (dot == 0LL) ? 1ULL : 0ULL;
+                links->crossed += (dot < 0LL) ? 1ULL : 0ULL;
             }
         }
     }
@@ -783,15 +783,15 @@ static void sort_links_clear(SortLinks *links)
 {
     links->components = 0u;
     links->chosen = 0u;
-    links->retained = 0ull;
-    links->level = 0ull;
-    links->crossed = 0ull;
+    links->retained = 0ULL;
+    links->level = 0ULL;
+    links->crossed = 0ULL;
     links->why = SORT_WHY_NONE;
     links->wide_component = 0u;
-    links->needs = 0ull;
+    links->needs = 0ULL;
     links->needs_past_64 = 0;
-    links->gate_microseconds = 0ull;
-    links->match_microseconds = 0ull;
+    links->gate_microseconds = 0ULL;
+    links->match_microseconds = 0ULL;
 }
 
 extern "C" long sort_link_pair(const SortPairRequest *request, SortLinks *links)
@@ -859,15 +859,15 @@ static long sort_link_again(const SortPairRequest *request, SortLinks *links)
 // three values below 2^32 is below 2^34
 static void sort_product(unsigned long long a, unsigned long long b, unsigned long long *high, unsigned long long *low)
 {
-    const unsigned long long a_low = a & 0xFFFFFFFFull;
+    const unsigned long long a_low = a & 0xFFFFFFFFULL;
     const unsigned long long a_high = a >> 32u;
-    const unsigned long long b_low = b & 0xFFFFFFFFull;
+    const unsigned long long b_low = b & 0xFFFFFFFFULL;
     const unsigned long long b_high = b >> 32u;
     const unsigned long long low_low = a_low * b_low;
     const unsigned long long low_high = a_low * b_high;
     const unsigned long long high_low = a_high * b_low;
-    const unsigned long long middle = (low_low >> 32u) + (low_high & 0xFFFFFFFFull) + (high_low & 0xFFFFFFFFull);
-    *low = (middle << 32u) | (low_low & 0xFFFFFFFFull);
+    const unsigned long long middle = (low_low >> 32u) + (low_high & 0xFFFFFFFFULL) + (high_low & 0xFFFFFFFFULL);
+    *low = (middle << 32u) | (low_low & 0xFFFFFFFFULL);
     // the whole product is below 2^128. Its high word fits
     *high = (a_high * b_high) + (low_high >> 32u) + (high_low >> 32u) + (middle >> 32u);
 }
@@ -876,10 +876,10 @@ static void sort_product(unsigned long long a, unsigned long long b, unsigned lo
 // 0 equal
 static int sort_ratio_order(unsigned long long f, unsigned long long a, unsigned long long g, unsigned long long b)
 {
-    unsigned long long left_high = 0ull;
-    unsigned long long left_low = 0ull;
-    unsigned long long right_high = 0ull;
-    unsigned long long right_low = 0ull;
+    unsigned long long left_high = 0ULL;
+    unsigned long long left_low = 0ULL;
+    unsigned long long right_high = 0ULL;
+    unsigned long long right_low = 0ULL;
     sort_product(f, b, &left_high, &left_low);
     sort_product(g, a, &right_high, &right_low);
     if (left_high != right_high)
@@ -900,18 +900,18 @@ typedef struct
 extern "C" int sort_first_pool(SortFirstCount *counts, unsigned long long count, unsigned long long *blocks,
                                unsigned long long *levels)
 {
-    if (((counts == NULL) && (count != 0ull)) || (blocks == NULL) || (levels == NULL))
+    if (((counts == NULL) && (count != 0ULL)) || (blocks == NULL) || (levels == NULL))
     {
         return 0;
     }
     // every block's sums are at max the pairs' total, which must fit 64 bits
-    unsigned long long total = 0ull;
+    unsigned long long total = 0ULL;
     int ok = 1;
-    for (unsigned long long at = 0ull; ok && (at < count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < count); at += 1ULL)
     {
-        ok = (counts[at].pairs != 0ull) && (counts[at].firsts <= counts[at].pairs) &&
-             ((at == 0ull) || (counts[at - 1ull].length < counts[at].length)) && (counts[at].pairs <= (~0ull - total));
-        total += ok ? counts[at].pairs : 0ull;
+        ok = (counts[at].pairs != 0ULL) && (counts[at].firsts <= counts[at].pairs) &&
+             ((at == 0ULL) || (counts[at - 1ULL].length < counts[at].length)) && (counts[at].pairs <= (~0ULL - total));
+        total += ok ? counts[at].pairs : 0ULL;
     }
     SortBlock *const stack = ok ? (SortBlock *)platform_cell_taken(((size_t)count + 1u) * sizeof(SortBlock),
                                                                    platform_place_g_program_owner, 0)
@@ -920,39 +920,39 @@ extern "C" int sort_first_pool(SortFirstCount *counts, unsigned long long count,
     {
         return 0;
     }
-    unsigned long long depth = 0ull;
-    for (unsigned long long at = 0ull; at < count; at += 1ull)
+    unsigned long long depth = 0ULL;
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         stack[depth].firsts = counts[at].firsts;
         stack[depth].pairs = counts[at].pairs;
         stack[depth].first = at;
-        depth += 1ull;
+        depth += 1ULL;
         // the last block's share above the one before it is a violation: the two pool
-        while ((depth >= 2ull) && (sort_ratio_order(stack[depth - 1ull].firsts, stack[depth - 1ull].pairs,
-                                                    stack[depth - 2ull].firsts, stack[depth - 2ull].pairs) > 0))
+        while ((depth >= 2ULL) && (sort_ratio_order(stack[depth - 1ULL].firsts, stack[depth - 1ULL].pairs,
+                                                    stack[depth - 2ULL].firsts, stack[depth - 2ULL].pairs) > 0))
         {
-            stack[depth - 2ull].firsts += stack[depth - 1ull].firsts;
-            stack[depth - 2ull].pairs += stack[depth - 1ull].pairs;
-            depth -= 1ull;
+            stack[depth - 2ULL].firsts += stack[depth - 1ULL].firsts;
+            stack[depth - 2ULL].pairs += stack[depth - 1ULL].pairs;
+            depth -= 1ULL;
         }
     }
-    unsigned long long level = 0ull;
-    for (unsigned long long block = 0ull; block < depth; block += 1ull)
+    unsigned long long level = 0ULL;
+    for (unsigned long long block = 0ULL; block < depth; block += 1ULL)
     {
         // a block whose share is below the one before it opens a new level; an equal one shares it
-        if ((block != 0ull) && (sort_ratio_order(stack[block].firsts, stack[block].pairs, stack[block - 1ull].firsts,
-                                                 stack[block - 1ull].pairs) < 0))
+        if ((block != 0ULL) && (sort_ratio_order(stack[block].firsts, stack[block].pairs, stack[block - 1ULL].firsts,
+                                                 stack[block - 1ULL].pairs) < 0))
         {
-            level += 1ull;
+            level += 1ULL;
         }
-        const unsigned long long end = ((block + 1ull) < depth) ? stack[block + 1ull].first : count;
-        for (unsigned long long at = stack[block].first; at < end; at += 1ull)
+        const unsigned long long end = ((block + 1ULL) < depth) ? stack[block + 1ULL].first : count;
+        for (unsigned long long at = stack[block].first; at < end; at += 1ULL)
         {
             counts[at].level = level;
         }
     }
     *blocks = depth;
-    *levels = (depth == 0ull) ? 0ull : (level + 1ull);
+    *levels = (depth == 0ULL) ? 0ULL : (level + 1ULL);
     platform_cell_released(stack, platform_place_g_program_owner);
     return 1;
 }
@@ -970,14 +970,14 @@ static int sort_write(PlatformFile *file, const void *words, size_t bytes)
 // a skip past 2^63 - 1 bytes is no file this reads
 static int sort_skip(PlatformFile *file, unsigned long long bytes)
 {
-    return (bytes <= 0x7FFFFFFFFFFFFFFFull) &&
+    return (bytes <= 0x7FFFFFFFFFFFFFFFULL) &&
            (platform_file_seek(file, (long long)bytes, PLATFORM_FILE_FROM_HERE) == 0);
 }
 
 // `count` points of `words` 32-bit words each, in bytes, or all ones when that passes 2^63 - 1
 static unsigned long long sort_frame_bytes(unsigned long long count, unsigned long long words)
 {
-    return ((count != 0ull) && (words > ((0x7FFFFFFFFFFFFFFFull / 4ull) / count))) ? ~0ull : (count * words * 4ull);
+    return ((count != 0ULL) && (words > ((0x7FFFFFFFFFFFFFFFULL / 4ULL) / count))) ? ~0ULL : (count * words * 4ULL);
 }
 
 extern "C" int sort_points_max(const char *set, char *const *samples, unsigned int count, unsigned int *max)
@@ -995,12 +995,12 @@ extern "C" int sort_points_max(const char *set, char *const *samples, unsigned i
             engine_sample_path(path, sizeof(path), set, samples[at], ".points") ? platform_file_open(path, "rb") : NULL;
         unsigned int head[SORT_POINTS_HEADER_WORDS];
         ok = (file != NULL) && sort_read(file, head, sizeof(head)) &&
-             sort_skip(file, (1ull + SCAN_READINGS) * sizeof(unsigned long long));
+             sort_skip(file, (1ULL + SCAN_READINGS) * sizeof(unsigned long long));
         for (unsigned int frame = 0u; ok && (frame < head[0]); frame += 1u)
         {
             unsigned int points = 0u;
             ok = sort_read(file, &points, sizeof(points)) &&
-                 sort_skip(file, sort_frame_bytes(points, 1ull + (unsigned long long)head[4]));
+                 sort_skip(file, sort_frame_bytes(points, 1ULL + (unsigned long long)head[4]));
             found = (ok && (points > found)) ? points : found;
         }
         if (file != NULL)
@@ -1167,7 +1167,7 @@ static int sort_first_retain(SortWalk *walk)
     for (unsigned int pair = 0u; pair < links->pairs; pair += 1u)
     {
         walk->keys[walk->key_count] =
-            (links->cost[pair] << 1u) | (((links->flags[pair] & SORT_GATE_FORWARD) != 0u) ? 1ull : 0ull);
+            (links->cost[pair] << 1u) | (((links->flags[pair] & SORT_GATE_FORWARD) != 0u) ? 1ULL : 0ULL);
         walk->key_count += 1u;
     }
     return 1;
@@ -1201,7 +1201,7 @@ static int sort_frame_read(PlatformFile *points, PlatformFile *drift, const unsi
         read->carried[point] = 0u;
         for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
         {
-            read->motion[(ENGINE_AXES * (size_t)point) + axis] = 0ll;
+            read->motion[(ENGINE_AXES * (size_t)point) + axis] = 0LL;
         }
     }
     read->count = ok ? count : 0u;
@@ -1224,21 +1224,21 @@ static int sort_predict(const unsigned int head[SORT_POINTS_HEADER_WORDS], SortF
         {
             const size_t at = (ENGINE_AXES * (size_t)point) + axis;
             const long long predicted = (long long)now->places[at] + (long long)next->lag[axis] + now->motion[at];
-            ok = ok && (predicted >= -0x80000000ll) && (predicted <= 0x7FFFFFFFll);
+            ok = ok && (predicted >= -0x80000000LL) && (predicted <= 0x7FFFFFFFLL);
             // a prediction represented in [-2^31, 2^31) narrows to int exactly
             now->predictions[at] = ok ? (int)predicted : 0;
-            flags |= ((predicted < 0ll) || (predicted >= extent[axis])) ? SORT_SOURCE_OUTSIDE : 0u;
+            flags |= ((predicted < 0LL) || (predicted >= extent[axis])) ? SORT_SOURCE_OUTSIDE : 0u;
             if (still != 0u)
             {
                 const long long stilled = (long long)now->places[at] + (long long)next->lag[axis];
-                ok = ok && (stilled >= -0x80000000ll) && (stilled <= 0x7FFFFFFFll);
+                ok = ok && (stilled >= -0x80000000LL) && (stilled <= 0x7FFFFFFFLL);
                 // a still place represented in [-2^31, 2^31) narrows to int exactly
                 now->stills[at] = ok ? (int)stilled : 0;
             }
         }
         now->flags[point] = flags;
-        results->outside += ((flags & SORT_SOURCE_OUTSIDE) != 0u) ? 1ull : 0ull;
-        results->carried += ((flags & SORT_SOURCE_CARRIED) != 0u) ? 1ull : 0ull;
+        results->outside += ((flags & SORT_SOURCE_OUTSIDE) != 0u) ? 1ULL : 0ULL;
+        results->carried += ((flags & SORT_SOURCE_CARRIED) != 0u) ? 1ULL : 0ULL;
     }
     return ok;
 }
@@ -1263,7 +1263,7 @@ static int sort_pair_write(PlatformFile *file, SortWalk *walk, const SortFrame *
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         // a 64-bit count as its low word, then its high
-        word[5u + (2u * at)] = (unsigned int)(counted[at] & 0xFFFFFFFFull);
+        word[5u + (2u * at)] = (unsigned int)(counted[at] & 0xFFFFFFFFULL);
         word[6u + (2u * at)] = (unsigned int)(counted[at] >> 32u);
     }
     word += SORT_PAIR_WORDS;
@@ -1282,7 +1282,7 @@ static int sort_pair_write(PlatformFile *file, SortWalk *walk, const SortFrame *
         word[0] = links->source[pair];
         word[1] = links->target[pair];
         // the cost as its low word, then its high
-        word[2] = (unsigned int)(links->cost[pair] & 0xFFFFFFFFull);
+        word[2] = (unsigned int)(links->cost[pair] & 0xFFFFFFFFULL);
         word[3] = (unsigned int)(links->cost[pair] >> 32u);
         word[4] = links->weight[pair];
         word[5] = links->component[pair];
@@ -1394,7 +1394,7 @@ static void sort_error_print(const char *sample, unsigned int frame, const SortL
 static int sort_at_end(PlatformFile *file)
 {
     const long long place = platform_file_tell(file);
-    const int ended = (place >= 0ll) && (platform_file_seek(file, 0ll, PLATFORM_FILE_FROM_END) == 0);
+    const int ended = (place >= 0LL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0);
     return ended && (platform_file_tell(file) == place);
 }
 
@@ -1407,7 +1407,7 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
     unsigned int head[SORT_POINTS_HEADER_WORDS];
     unsigned int drift_head[SORT_DRIFT_HEADER_WORDS];
     int ok = sort_read(points, head, sizeof(head)) &&
-             sort_skip(points, (1ull + SCAN_READINGS) * sizeof(unsigned long long)) &&
+             sort_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long)) &&
              sort_read(drift, drift_head, sizeof(drift_head));
     if (ok == 0)
     {
@@ -1426,7 +1426,7 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
                       (head[3] == drift_head[3]);
     const int weighed = (drift_head[4] == weights[0]) && (drift_head[5] == weights[1]) && (drift_head[6] == weights[2]);
     const unsigned long long plane = (unsigned long long)head[2] * head[3];
-    const int sized = (head[1] != 0u) && (plane != 0ull) && (plane <= (0x7FFFFFFFull / head[1]));
+    const int sized = (head[1] != 0u) && (plane != 0ULL) && (plane <= (0x7FFFFFFFULL / head[1]));
     if (agree == 0)
     {
         EngineNote engine_note;
@@ -1518,7 +1518,7 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-    results->frames = (ok && (head[0] != 0u)) ? 1ull : 0ull;
+    results->frames = (ok && (head[0] != 0u)) ? 1ULL : 0ULL;
     SortFrame *now = &walk->frames[0];
     SortFrame *next = &walk->frames[1];
     for (unsigned int frame = 0u; ok && ((frame + 1u) < head[0]); frame += 1u)
@@ -1593,15 +1593,15 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
                     (long long)now->places[(ENGINE_AXES * (size_t)source) + axis] - (long long)next->lag[axis];
             }
         }
-        results->frames += ok ? 1ull : 0ull;
-        results->pairs += ok ? 1ull : 0ull;
-        results->sources += ok ? now->count : 0ull;
-        results->gate += ok ? walk->links.pairs : 0ull;
-        results->components += ok ? walk->links.components : 0ull;
-        results->chosen += ok ? walk->links.chosen : 0ull;
-        results->retained += ok ? walk->links.retained : 0ull;
-        results->level += ok ? walk->links.level : 0ull;
-        results->crossed += ok ? walk->links.crossed : 0ull;
+        results->frames += ok ? 1ULL : 0ULL;
+        results->pairs += ok ? 1ULL : 0ULL;
+        results->sources += ok ? now->count : 0ULL;
+        results->gate += ok ? walk->links.pairs : 0ULL;
+        results->components += ok ? walk->links.components : 0ULL;
+        results->chosen += ok ? walk->links.chosen : 0ULL;
+        results->retained += ok ? walk->links.retained : 0ULL;
+        results->level += ok ? walk->links.level : 0ULL;
+        results->crossed += ok ? walk->links.crossed : 0ULL;
         results->gate_microseconds += walk->links.gate_microseconds;
         results->match_microseconds += walk->links.match_microseconds;
         SortFrame *const passed = now;
@@ -1692,13 +1692,13 @@ static int sort_first_count(SortWalk *walk, SortResults *results)
         {
             SortFirstCount *const opened = &walk->counts[walk->counted];
             opened->length = length;
-            opened->firsts = 0ull;
-            opened->pairs = 0ull;
-            opened->level = 0ull;
+            opened->firsts = 0ULL;
+            opened->pairs = 0ULL;
+            opened->level = 0ULL;
             walk->counted += 1u;
         }
-        walk->counts[walk->counted - 1u].firsts += walk->keys[at] & 1ull;
-        walk->counts[walk->counted - 1u].pairs += 1ull;
+        walk->counts[walk->counted - 1u].firsts += walk->keys[at] & 1ULL;
+        walk->counts[walk->counted - 1u].pairs += 1ULL;
     }
     results->distinct = walk->counted;
     return sort_first_pool(walk->counts, walk->counted, &results->blocks, &results->levels);
@@ -1714,7 +1714,7 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
     SortLinks *const links = &walk->links;
     const long long start = platform_file_tell(links_file);
     unsigned int record[SORT_PAIR_WORDS];
-    int ok = (start >= 0ll) && sort_read(links_file, record, sizeof(record)) && (record[0] == now->count) &&
+    int ok = (start >= 0LL) && sort_read(links_file, record, sizeof(record)) && (record[0] == now->count) &&
              (record[1] == next->count);
     const unsigned int pairs = ok ? record[2] : 0u;
     const unsigned long long source_bytes = SORT_SOURCE_WORDS * (unsigned long long)now->count * sizeof(unsigned int);
@@ -1731,7 +1731,7 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
         ok = found != NULL;
         links->source[pair] = word[0];
         links->target[pair] = word[1];
-        links->cost[pair] = ok ? found->level : 0ull;
+        links->cost[pair] = ok ? found->level : 0ULL;
         links->flags[pair] = word[6] & ~SORT_GATE_CHOSEN;
     }
     links->pairs = ok ? pairs : 0u;
@@ -1749,15 +1749,15 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         // a 64-bit count as its low word, then its high
-        record[5u + (2u * at)] = (unsigned int)(counted[at] & 0xFFFFFFFFull);
+        record[5u + (2u * at)] = (unsigned int)(counted[at] & 0xFFFFFFFFULL);
         record[6u + (2u * at)] = (unsigned int)(counted[at] >> 32u);
     }
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
         unsigned int *const word = &walk->words[SORT_GATE_WORDS * (size_t)pair];
-        results->changed += (((word[6] ^ links->flags[pair]) & SORT_GATE_CHOSEN) != 0u) ? 1ull : 0ull;
+        results->changed += (((word[6] ^ links->flags[pair]) & SORT_GATE_CHOSEN) != 0u) ? 1ULL : 0ULL;
         // the cost as its low word, then its high
-        word[2] = (unsigned int)(links->cost[pair] & 0xFFFFFFFFull);
+        word[2] = (unsigned int)(links->cost[pair] & 0xFFFFFFFFULL);
         word[3] = (unsigned int)(links->cost[pair] >> 32u);
         word[4] = links->weight[pair];
         word[5] = links->component[pair];
@@ -1767,12 +1767,12 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
     ok = ok && (platform_file_seek(links_file, start, PLATFORM_FILE_FROM_START) == 0) &&
          sort_write(links_file, record, sizeof(record)) && sort_skip(links_file, source_bytes) &&
          sort_write(links_file, walk->words, gate_words * sizeof(unsigned int)) &&
-         (platform_file_seek(links_file, 0ll, PLATFORM_FILE_FROM_HERE) == 0);
-    results->components += ok ? links->components : 0ull;
-    results->chosen += ok ? links->chosen : 0ull;
-    results->retained += ok ? links->retained : 0ull;
-    results->level += ok ? links->level : 0ull;
-    results->crossed += ok ? links->crossed : 0ull;
+         (platform_file_seek(links_file, 0LL, PLATFORM_FILE_FROM_HERE) == 0);
+    results->components += ok ? links->components : 0ULL;
+    results->chosen += ok ? links->chosen : 0ULL;
+    results->retained += ok ? links->retained : 0ULL;
+    results->level += ok ? links->level : 0ULL;
+    results->crossed += ok ? links->crossed : 0ULL;
     results->match_microseconds += links->match_microseconds;
     return ok;
 }
@@ -1801,20 +1801,20 @@ static int sort_first(const char *sample, const unsigned int weights[ENGINE_AXES
     unsigned int head[SORT_POINTS_HEADER_WORDS];
     unsigned int drift_head[SORT_DRIFT_HEADER_WORDS];
     // the first pass read both files whole and checked their heads; they are read again from their starts
-    int ok = (platform_file_seek(points, 0ll, PLATFORM_FILE_FROM_START) == 0) &&
-             (platform_file_seek(drift, 0ll, PLATFORM_FILE_FROM_START) == 0) &&
+    int ok = (platform_file_seek(points, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
+             (platform_file_seek(drift, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
              (platform_file_seek(links_file, (long long)(SORT_HEADER_WORDS * sizeof(unsigned int)),
                                  PLATFORM_FILE_FROM_START) == 0) &&
              sort_read(points, head, sizeof(head)) &&
-             sort_skip(points, (1ull + SCAN_READINGS) * sizeof(unsigned long long)) &&
+             sort_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long)) &&
              sort_read(drift, drift_head, sizeof(drift_head)) &&
              ((head[0] == 0u) || sort_frame_read(points, drift, head, 0u, &walk->frames[0]));
-    results->components = 0ull;
-    results->chosen = 0ull;
-    results->retained = 0ull;
-    results->level = 0ull;
-    results->crossed = 0ull;
-    results->changed = 0ull;
+    results->components = 0ULL;
+    results->chosen = 0ULL;
+    results->retained = 0ULL;
+    results->level = 0ULL;
+    results->crossed = 0ULL;
+    results->changed = 0ULL;
     SortFrame *now = &walk->frames[0];
     SortFrame *next = &walk->frames[1];
     unsigned int frame = 0u;

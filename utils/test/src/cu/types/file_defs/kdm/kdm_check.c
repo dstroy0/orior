@@ -51,8 +51,8 @@ static void check_that(int passed, const char *what)
 }
 
 // the file joined as a check reads it, and as it was before a write
-static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ull];
-static char s_before_bytes[QRY_WRITER_RING_BYTES / 2ull];
+static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+static char s_before_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 
 // `file`'s lines from `from` joined, each ended by a newline, into the `room` bytes at `bytes`: `bytes`, or NULL where
 // they did not fit
@@ -128,7 +128,7 @@ int program_main(int count, char **words)
     }
     if (qry_member_filed(
             path, s_written,
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ull)
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -311,17 +311,17 @@ int program_main(int count, char **words)
     }
     check_that(qry_member_filed(put_path, put_text,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a file is passed to the run");
     const unsigned char *put_bytes = NULL;
-    unsigned long long put_size = 0ull;
+    unsigned long long put_size = 0ULL;
     check_that(
         qry_member_file_blob(put_path, &put_bytes, &put_size) &&
             (put_size ==
              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put_bytes, .other = put_text, .bytes = (size_t)put_size) == 0),
         "and read back as the run stores it");
-    unsigned long long disk_size = 0ull;
+    unsigned long long disk_size = 0ULL;
     const unsigned char *const disk_bytes = qry_member_file_mapped(put_path, &disk_size);
     const int on_disk =
         (disk_bytes != NULL) &&
@@ -339,9 +339,9 @@ int program_main(int count, char **words)
         // read once from the disk, the file is the run's: every read of it after is from memory
         const char *const part_name = qry_member_file_name(words[2]);
         const unsigned char *part_bytes = NULL;
-        unsigned long long part_size = 0ull;
+        unsigned long long part_size = 0ULL;
         check_that((part_name != NULL) && qry_member_blob(part_name, &part_bytes, &part_size, NULL) &&
-                       (part_size != 0ull),
+                       (part_size != 0ULL),
                    "and once read from the disk, the run stores it, and reads it from memory after");
         const char *const before = joined(&s_file, 0u, s_before_bytes, sizeof(s_before_bytes));
         const unsigned int lines = s_file.lines;
@@ -355,7 +355,7 @@ int program_main(int count, char **words)
             section_lines += 1u;
         }
         // the section's lines are in the file until it is written again: they are copied first
-        static char s_copied_bytes[QRY_WRITER_RING_BYTES / 2ull];
+        static char s_copied_bytes[QRY_WRITER_RING_BYTES / 2ULL];
         size_t copied = 0u;
         for (unsigned int at = 0u; at < section_lines; at += 1u)
         {

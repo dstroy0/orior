@@ -23,23 +23,23 @@
 
 #include "../../../../../../../includes/platform/platform_device.h"
 
-#define SUM_TEST_LINE 8192ull
+#define SUM_TEST_LINE 8192ULL
 
 #define SUM_TEST_STEPS 8u
 
 #define SUM_TEST_OUTPUTS 4u
 
 // the lanes of the record program: l^2 summed over them passes 2^64
-#define SUM_TEST_LANES (1ull << 22u)
+#define SUM_TEST_LANES (1ULL << 22u)
 
 // the pool of the test. The sweep of 2^22 lanes takes a cell of 208 MiB on the temporary tier
 extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 
 // the runs the program's lanes are cut into
-#define SUM_TEST_RUN (1ull << 16u)
+#define SUM_TEST_RUN (1ULL << 16u)
 
 // the random records: three times 2^14, so that runs of 3 divide them
-#define SUM_TEST_RECORDS (3ull * (1ull << 14u))
+#define SUM_TEST_RECORDS (3ULL * (1ULL << 14u))
 
 #define SUM_TEST_RECORD_LIMBS 9u
 
@@ -51,7 +51,7 @@ extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 #define SUM_TEST_GROUPS 4u
 
 // the max the test puts on the device at once: the program's records, with room beside for the small allocations
-#define SUM_TEST_DECLARED ((SUM_TEST_LANES * 8ull * sizeof(unsigned int)) + (16ull << 20u))
+#define SUM_TEST_DECLARED ((SUM_TEST_LANES * 8ULL * sizeof(unsigned int)) + (16ULL << 20u))
 
 typedef struct
 {
@@ -60,7 +60,7 @@ typedef struct
     VerbaLinea line;
 } SumResults;
 
-static unsigned long long s_sum_state = 0x5EED5A1E5C0FFEE1ull;
+static unsigned long long s_sum_state = 0x5EED5A1E5C0FFEE1ULL;
 
 static unsigned long long sum_random(void)
 {
@@ -72,10 +72,10 @@ static unsigned long long sum_random(void)
 
 static void sum_check(SumResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -93,7 +93,7 @@ static void limbs_set(unsigned int *value, unsigned int limbs, unsigned long lon
 
 static void limbs_multiply(unsigned int *value, unsigned int limbs, unsigned int factor)
 {
-    unsigned long long carry = 0ull;
+    unsigned long long carry = 0ULL;
     for (unsigned int limb = 0u; limb < limbs; limb += 1u)
     {
         carry += (unsigned long long)value[limb] * factor;
@@ -104,7 +104,7 @@ static void limbs_multiply(unsigned int *value, unsigned int limbs, unsigned int
 
 static void limbs_divide(unsigned int *value, unsigned int limbs, unsigned int divisor)
 {
-    unsigned long long remainder = 0ull;
+    unsigned long long remainder = 0ULL;
     for (unsigned int limb = limbs; limb > 0u; limb -= 1u)
     {
         const unsigned long long part = (remainder << 32u) | value[limb - 1u];
@@ -115,7 +115,7 @@ static void limbs_divide(unsigned int *value, unsigned int limbs, unsigned int d
 
 static void limbs_add(unsigned int *value, unsigned int limbs, const unsigned int *other)
 {
-    unsigned long long carry = 0ull;
+    unsigned long long carry = 0ULL;
     for (unsigned int limb = 0u; limb < limbs; limb += 1u)
     {
         carry += (unsigned long long)value[limb] + other[limb];
@@ -126,7 +126,7 @@ static void limbs_add(unsigned int *value, unsigned int limbs, const unsigned in
 
 static void limbs_negate(unsigned int *value, unsigned int limbs)
 {
-    unsigned long long carry = 1ull;
+    unsigned long long carry = 1ULL;
     for (unsigned int limb = 0u; limb < limbs; limb += 1u)
     {
         carry += (unsigned long long)(~value[limb]);
@@ -149,7 +149,7 @@ static void sum_closed(unsigned long long first, unsigned long long count, unsig
         const unsigned long long n = ends[side];
         unsigned int *const target = parts[side];
         limbs_set(target, limbs, n);
-        limbs_multiply(target, limbs, (unsigned int)((n == 0ull) ? 0ull : (n - 1ull)));
+        limbs_multiply(target, limbs, (unsigned int)((n == 0ULL) ? 0ULL : (n - 1ULL)));
         limbs_divide(target, limbs, 2u);
         if (side == 0u)
         {
@@ -161,8 +161,8 @@ static void sum_closed(unsigned long long first, unsigned long long count, unsig
             limbs_add(linear, limbs, target);
         }
         limbs_set(target, limbs, n);
-        limbs_multiply(target, limbs, (unsigned int)((n == 0ull) ? 0ull : (n - 1ull)));
-        limbs_multiply(target, limbs, (unsigned int)((n == 0ull) ? 0ull : ((2ull * n) - 1ull)));
+        limbs_multiply(target, limbs, (unsigned int)((n == 0ULL) ? 0ULL : (n - 1ULL)));
+        limbs_multiply(target, limbs, (unsigned int)((n == 0ULL) ? 0ULL : ((2ULL * n) - 1ULL)));
         limbs_divide(target, limbs, 6u);
         if (side == 0u)
         {
@@ -262,7 +262,7 @@ static void sum_program(SumResults *results)
     unsigned int shared[1] = {0u};
     unsigned int *device_shared = NULL;
     unsigned int *device_out = NULL;
-    const CycleRecordRunRequest run = {loaded.record, {NULL, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, SUM_TEST_LANES,
+    const CycleRecordRunRequest run = {loaded.record, {NULL, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, SUM_TEST_LANES,
                                        NULL,          &loaded.error};
     CycleRecordRunRequest sweep = run;
     int ok = (out != NULL) && (device_sums != NULL) && (host_sums != NULL) &&
@@ -294,7 +294,7 @@ static void sum_program(SumResults *results)
                                       SUM_TEST_SUM_LIMBS, host_sums, &error) != CYCLE_ERROR);
             int same = both;
             int closed = both;
-            for (unsigned long long r = 0ull; (both != 0) && (r < cut_runs); r += 1ull)
+            for (unsigned long long r = 0ULL; (both != 0) && (r < cut_runs); r += 1ULL)
             {
                 sum_closed(r * group, group, linear, square, SUM_TEST_SUM_LIMBS);
                 unsigned int *const expected = (output < 2u) ? linear : square;
@@ -357,7 +357,7 @@ static void sum_records(SumResults *results)
     sum_check(results, ok, "the random records are allocated on the host and the device");
     const unsigned int offsets[SUM_TEST_FIELDS] = {0u, 5u, 30u, 32u, 7u, 0u};
     const unsigned int bits[SUM_TEST_FIELDS] = {1u, 31u, 34u, 32u, 200u, 32u * SUM_TEST_RECORD_LIMBS};
-    const unsigned long long groups[SUM_TEST_GROUPS] = {1ull, 3ull, 1024ull, SUM_TEST_RECORDS};
+    const unsigned long long groups[SUM_TEST_GROUPS] = {1ULL, 3ULL, 1024ULL, SUM_TEST_RECORDS};
     // the fill: random, every field at its max negative (only the sign bit set), and at its max positive
     const char *const fills[3] = {"random", "max negative", "max positive"};
     for (unsigned int fill = 0u; (ok != 0) && (fill < 3u); fill += 1u)
@@ -368,7 +368,7 @@ static void sum_records(SumResults *results)
             {
                 records[word] = (unsigned int)sum_random();
             }
-            for (unsigned long long lane = 0ull; (fill != 0u) && (lane < SUM_TEST_RECORDS); lane += 1ull)
+            for (unsigned long long lane = 0ULL; (fill != 0u) && (lane < SUM_TEST_RECORDS); lane += 1ULL)
             {
                 unsigned int *const record = &records[lane * SUM_TEST_RECORD_LIMBS];
                 for (unsigned int bit = 0u; bit < bits[field]; bit += 1u)
@@ -422,12 +422,12 @@ static void sum_records(SumResults *results)
                   (device != 0) ? "the device refuses sums too narrow for the run's total"
                                 : "the host refuses sums too narrow for the run's total");
         sum_check(results,
-                  sum_run(device, source, SUM_TEST_RECORDS, 1000ull, SUM_TEST_RECORD_LIMBS, 0u, 32u, SUM_TEST_SUM_LIMBS,
+                  sum_run(device, source, SUM_TEST_RECORDS, 1000ULL, SUM_TEST_RECORD_LIMBS, 0u, 32u, SUM_TEST_SUM_LIMBS,
                           host_sums, &error) == CYCLE_ERROR,
                   (device != 0) ? "the device refuses a count that is not a whole number of runs"
                                 : "the host refuses a count that is not a whole number of runs");
         sum_check(results,
-                  sum_run(device, source, SUM_TEST_RECORDS, (1ull << 33u), SUM_TEST_RECORD_LIMBS, 0u, 32u,
+                  sum_run(device, source, SUM_TEST_RECORDS, (1ULL << 33u), SUM_TEST_RECORD_LIMBS, 0u, 32u,
                           SUM_TEST_SUM_LIMBS, host_sums, &error) == CYCLE_ERROR,
                   (device != 0) ? "the device refuses a run past 2^32 records"
                                 : "the host refuses a run past 2^32 records");
@@ -441,11 +441,11 @@ static void sum_records(SumResults *results)
 int program_main(int count, char **arguments)
 {
     SumResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = SUM_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)SUM_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -461,7 +461,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    sum_check(&results, (admitted != 0) && (job.failures == 0ull),
+    sum_check(&results, (admitted != 0) && (job.failures == 0ULL),
               "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record sum test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -471,5 +471,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

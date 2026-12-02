@@ -185,7 +185,7 @@ static int faces_test_points(const char *set, const char *sample, const FacesTes
         engine_sample_path(path, sizeof(path), set, sample, ".points") ? platform_file_open(path, "wb") : NULL;
     const unsigned int head[6] = {walk->frames, walk->view[0], walk->view[1], walk->view[2], walk->limbs, 34u};
     int ok = (file != NULL) && (platform_file_write_items(head, sizeof(unsigned int), 6u, file) == 6u);
-    const unsigned long long zero = 0ull;
+    const unsigned long long zero = 0ULL;
     for (unsigned int at = 0u; ok && (at < (1u + SCAN_READINGS)); at += 1u)
     {
         ok = platform_file_write_items(&zero, sizeof(zero), 1u, file) == 1u;
@@ -448,14 +448,14 @@ static int faces_test_sample(const char *set, const char *sample, const FacesTes
 static int faces_test_crc(const char *path, unsigned long long *crc)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    unsigned long long running = ~0ull;
+    unsigned long long running = ~0ULL;
     int byte = (file != NULL) ? platform_file_char_get(file) : PLATFORM_FILE_END;
     while (byte != PLATFORM_FILE_END)
     {
         running ^= (unsigned long long)byte;
         for (unsigned int bit = 0u; bit < 8u; bit += 1u)
         {
-            running = ((running & 1ull) != 0ull) ? ((running >> 1u) ^ 0xC96C5795D7870F42ull) : (running >> 1u);
+            running = ((running & 1ULL) != 0ULL) ? ((running >> 1u) ^ 0xC96C5795D7870F42ULL) : (running >> 1u);
         }
         byte = platform_file_char_get(file);
     }
@@ -474,7 +474,7 @@ static int faces_test_matches(const char *set, const char *sample, const FacesTe
                               const unsigned int *points)
 {
     char path[ENGINE_PATH_CAPACITY];
-    unsigned long long crc = 0ull;
+    unsigned long long crc = 0ULL;
     if ((engine_sample_path(path, sizeof(path), set, sample, ".links") == 0) || (faces_test_crc(path, &crc) == 0))
     {
         return 0;
@@ -485,7 +485,7 @@ static int faces_test_matches(const char *set, const char *sample, const FacesTe
                                                    walk->view[0],
                                                    walk->view[1],
                                                    walk->view[2],
-                                                   (unsigned int)(crc & 0xFFFFFFFFull),
+                                                   (unsigned int)(crc & 0xFFFFFFFFULL),
                                                    (unsigned int)(crc >> 32u)};
     for (unsigned int at = 0u; at < FACES_HEADER_WORDS; at += 1u)
     {
@@ -681,9 +681,9 @@ static void faces_test_ok(FacesTestResults *results, const char *root)
     mmgr_line_put(&formed_line_3, "\n");
     (void)mmgr_line_finish(&formed_line_3);
     int length = (int)formed_line_3.at;
-    const unsigned long long rows[3][9] = {{4ull, 14ull, 10ull, 8ull, 10ull, 7ull, 2ull, 2ull, 1ull},
-                                           {1ull, 2ull, 0ull, 0ull, 0ull, 0ull, 2ull, 2ull, 0ull},
-                                           {0ull, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull}};
+    const unsigned long long rows[3][9] = {{4ULL, 14ULL, 10ULL, 8ULL, 10ULL, 7ULL, 2ULL, 2ULL, 1ULL},
+                                           {1ULL, 2ULL, 0ULL, 0ULL, 0ULL, 0ULL, 2ULL, 2ULL, 0ULL},
+                                           {0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL}};
     for (unsigned int at = 0u; (length > 0) && (at < 3u); at += 1u)
     {
         VerbaLinea formed_line_4 = mmgr_line_over(&want[length], sizeof(want) - (size_t)length);

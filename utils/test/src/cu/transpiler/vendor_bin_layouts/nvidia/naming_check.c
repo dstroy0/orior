@@ -105,8 +105,8 @@ int program_main(int count, char **words)
 
     // The kernel's IADD3 at the probe place. Its registers R7, R0 and R7 are in the fields 16-23, 24-31 and 32-39.
     // Bit 72 is a negate bit, clear.
-    const unsigned long long add_low = 0x0000000700077210ull;
-    const unsigned long long add_high = 0x004fca0007ffe0ffull;
+    const unsigned long long add_low = 0x0000000700077210ULL;
+    const unsigned long long add_high = 0x004fca0007ffe0ffULL;
     const HandRun add_runs[4] = {{16u, 23u, 2u, KHW_TYPE_REGISTER},
                                  {24u, 31u, 0u, KHW_TYPE_REGISTER},
                                  {32u, 39u, 1u, KHW_TYPE_REGISTER},
@@ -117,20 +117,20 @@ int program_main(int count, char **words)
 
     // The same bits read as take: the mark is on the operand at the relation's second word.
     KhwForm take;
-    hand_form(&take, "ladder.take", add_low, add_high | (1ull << 8u), add_runs, 4u);
+    hand_form(&take, "ladder.take", add_low, add_high | (1ULL << 8u), add_runs, 4u);
     check_text(&take, "IADD3 R7, R0, -R7", "a take form carries the mark on its second word's operand");
     const HandRun swapped_runs[4] = {{16u, 23u, 2u, KHW_TYPE_REGISTER},
                                      {24u, 31u, 1u, KHW_TYPE_REGISTER},
                                      {32u, 39u, 0u, KHW_TYPE_REGISTER},
                                      {72u, 72u, SASS_RUN_NO_PLACE, KHW_TYPE_REGISTER}};
     KhwForm swapped;
-    hand_form(&swapped, "ladder.take", add_low, add_high | (1ull << 8u), swapped_runs, 4u);
+    hand_form(&swapped, "ladder.take", add_low, add_high | (1ULL << 8u), swapped_runs, 4u);
     check_text(&swapped, "IADD3 R7, -R0, R7", "and on the second word where it is first in the bits");
 
     // The lane form with its special register, a run of eight bits with no place, prints it as a register.
     const HandRun lane_runs[2] = {{16u, 23u, 0u, KHW_TYPE_REGISTER}, {72u, 79u, SASS_RUN_NO_PLACE, KHW_TYPE_REGISTER}};
     KhwForm lane;
-    hand_form(&lane, "frame.lane", 0x0000000000077919ull, 0x000e240000002100ull, lane_runs, 2u);
+    hand_form(&lane, "frame.lane", 0x0000000000077919ULL, 0x000e240000002100ULL, lane_runs, 2u);
     check_text(&lane, "S2R R7, R33", "a wide run with no place prints as a register");
 
     // The block size read from the constant bank. The offset run and the bank run are constant runs with no place.
@@ -139,17 +139,17 @@ int program_main(int count, char **words)
                                  {38u, 53u, SASS_RUN_NO_PLACE, KHW_TYPE_CONSTANT},
                                  {54u, 58u, SASS_RUN_NO_PLACE, KHW_TYPE_CONSTANT}};
     KhwForm dim;
-    hand_form(&dim, "frame.dim", 0x0000000000017a02ull, 0x000fe40000000f00ull, dim_runs, 3u);
+    hand_form(&dim, "frame.dim", 0x0000000000017a02ULL, 0x000fe40000000f00ULL, dim_runs, 3u);
     check_text(&dim, "MOV R1, c[0x0][0x0]",
                "a dim form prints the constant bank's operand from its offset and bank runs");
     KhwForm banked;
-    hand_form(&banked, "frame.dim", 0x0040000000017a02ull | (0x28ull << 38u), 0x000fe40000000f00ull, dim_runs, 3u);
+    hand_form(&banked, "frame.dim", 0x0040000000017a02ULL | (0x28ULL << 38u), 0x000fe40000000f00ULL, dim_runs, 3u);
     check_text(&banked, "MOV R1, c[0x1][0x28]", "the bank and the offset read from the encoding's bits");
 
     // A parameter's word read from the constant bank: its offset run is a place, and prints as the run encodes it.
     const HandRun parameter_runs[2] = {{16u, 23u, 1u, KHW_TYPE_REGISTER}, {38u, 53u, 0u, KHW_TYPE_CONSTANT}};
     KhwForm parameter;
-    hand_form(&parameter, "frame.parameter", 0x0000000000017a02ull | (0x170ull << 38u), 0x000fe40000000f00ull,
+    hand_form(&parameter, "frame.parameter", 0x0000000000017a02ULL | (0x170ULL << 38u), 0x000fe40000000f00ULL,
               parameter_runs, 2u);
 
     // A test. The predicate it writes in the field at 81 is an operand, the answer's place. The predicates it reads
@@ -162,7 +162,7 @@ int program_main(int count, char **words)
                                   {84u, 86u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
                                   {87u, 89u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE}};
     KhwForm test;
-    hand_form(&test, "ladder.at_least", 0x000000070000720cull, 0x0000000003f00000ull, test_runs, 5u);
+    hand_form(&test, "ladder.at_least", 0x000000070000720cULL, 0x0000000003f00000ULL, test_runs, 5u);
     test.signedness_queried = 1;
     check_text(&test, "ISETP.GE.U32.AND P0, PT, R0, R7, PT",
                "a test form names its test, its unsigned reading and its join, the predicates it writes and reads "
@@ -173,7 +173,7 @@ int program_main(int count, char **words)
     // A guarded exit.
     const HandRun exit_runs[1] = {{12u, 15u, 0u, KHW_TYPE_PREDICATE}};
     KhwForm guarded;
-    hand_form(&guarded, "frame.exit", 0x000000000000094dull, 0x000fea0003800000ull, exit_runs, 1u);
+    hand_form(&guarded, "frame.exit", 0x000000000000094dULL, 0x000fea0003800000ULL, exit_runs, 1u);
     check_text(&guarded, "@P0 EXIT", "a predicate run prints before the operation");
 
     // The forms a machine stores: the flag past the operand count, the mark on its operand.

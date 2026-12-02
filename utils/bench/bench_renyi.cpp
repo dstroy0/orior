@@ -125,10 +125,10 @@ embed_u32 reverse_word_bytes(embed_u32 value)
  */
 embed_u64 splitmix64(embed_u64 *state)
 {
-    *state += 0x9e3779b97f4a7c15ull;
+    *state += 0x9e3779b97f4a7c15ULL;
     embed_u64 mixed = *state;
-    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
     return mixed ^ (mixed >> 31);
 }
 
@@ -853,7 +853,7 @@ void report_full_spectrum(const unsigned char *wide_window, size_t bins, embed_u
     const int mark_holes = (hole_total <= (embed_u64)(bins / 2u)) ? 1 : 0;
     const embed_u64 marked = (mark_holes != 0) ? hole_total : ((embed_u64)bins - hole_total);
 
-    if (marked >= 2147483647ull)
+    if (marked >= 2147483647ULL)
     {
         mmgr_line_put(platform_line_out(), "\n  [!] the smaller side still holds ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)((unsigned long long)marked), 1u);
@@ -1990,7 +1990,7 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
  * @brief The pool of the program. It holds the 32-bit window of four gigabytes and the full spectrum of sixteen. The
  *        counts of the workers and the room of the self test go beside them.
  */
-extern "C" const unsigned long long g_program_pool_bytes = 1ull << 35u;
+extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 35u;
 
 int program_main(int argc, char **argv)
 {

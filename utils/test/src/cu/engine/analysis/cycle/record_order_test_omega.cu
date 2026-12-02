@@ -207,12 +207,12 @@ static void order_omega(OrderResults *results)
     for (unsigned int lane = 0u; (ran != 0) && (lane < lanes); lane += 1u)
     {
         const unsigned int start = atoms[lane];
-        long long gathered = 0ll;
-        long long flag = 0ll;
-        long long last = 0ll;
-        long long back_gathered = 0ll;
-        long long back_flag = 0ll;
-        long long back_last = 0ll;
+        long long gathered = 0LL;
+        long long flag = 0LL;
+        long long last = 0LL;
+        long long back_gathered = 0LL;
+        long long back_flag = 0LL;
+        long long back_last = 0LL;
         order_window_cpu(forward, halt, start, &gathered, &flag, &last);
         order_window_cpu(inverse, halt, start, &back_gathered, &back_flag, &back_last);
         const unsigned int *const up = &up_device[(size_t)lane * up_limbs];
@@ -250,9 +250,9 @@ static void order_omega(OrderResults *results)
         else
         {
             open += 1u;
-            open_seen += (up_flag != 0ll) ? 1u : 0u;
-            open_later += ((up_flag == 0ll) && (meets != 0u)) ? 1u : 0u;
-            seen_true += ((up_flag == 0ll) || (meets != 0u)) ? 1u : 0u;
+            open_seen += (up_flag != 0LL) ? 1u : 0u;
+            open_later += ((up_flag == 0LL) && (meets != 0u)) ? 1u : 0u;
+            seen_true += ((up_flag == 0LL) || (meets != 0u)) ? 1u : 0u;
         }
     }
     mmgr_line_put(&results->line, "  omega: pi of 2^16 states, a run of ");
@@ -326,11 +326,11 @@ extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 int program_main(int count, char **arguments)
 {
     OrderResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = ORDER_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)ORDER_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -346,7 +346,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    order_check(&results, (admitted != 0) && (job.failures == 0ull),
+    order_check(&results, (admitted != 0) && (job.failures == 0ULL),
                 "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record order test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -356,5 +356,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

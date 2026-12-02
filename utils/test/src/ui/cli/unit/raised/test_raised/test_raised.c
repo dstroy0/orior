@@ -47,10 +47,10 @@ void test_copy_over_replaces_the_target_with_the_staged_file(void)
     cli_unity_folder("raised", folder);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "staged.txt", .joined = staged);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "target.txt", .joined = target);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = staged, .bytes = "new text", .size = 8ull));
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = target, .bytes = "old", .size = 3ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = staged, .bytes = "new text", .size = 8ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = target, .bytes = "old", .size = 3ULL));
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_raised_from.copy_over, CliRaisedFromCfg, .from = staged, .to = target, .err_msg = &err_msg));
     char text[64];
     const unsigned long long size = qry_member_file_read(target, (unsigned char *)text, sizeof(text));

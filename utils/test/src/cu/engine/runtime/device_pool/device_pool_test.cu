@@ -28,38 +28,38 @@
 #define DEVICE_POOL_TEST_SLICES 8u
 
 // the last slice's end, 2,560 + 8
-#define DEVICE_POOL_TEST_SUM 2568ull
+#define DEVICE_POOL_TEST_SUM 2568ULL
 
 // where a take after the plan's slices starts: the sum rounded up to 256
-#define DEVICE_POOL_TEST_NEXT 2816ull
+#define DEVICE_POOL_TEST_NEXT 2816ULL
 
 // the first seven slices, none to 1,000 bytes, are marked by the kernels; the last is their counter
-static const unsigned long long s_device_pool_test_bytes[DEVICE_POOL_TEST_SLICES] = {1ull, 255ull,  256ull, 257ull,
-                                                                                     0ull, 1000ull, 3ull,   8ull};
+static const unsigned long long s_device_pool_test_bytes[DEVICE_POOL_TEST_SLICES] = {1ULL, 255ULL,  256ULL, 257ULL,
+                                                                                     0ULL, 1000ULL, 3ULL,   8ULL};
 
 // worked by hand: each slice starts at the running sum rounded up to 256
 static const unsigned long long s_device_pool_test_offset[DEVICE_POOL_TEST_SLICES] = {
-    0ull, 256ull, 512ull, 768ull, 1280ull, 1280ull, 2304ull, 2560ull};
+    0ULL, 256ULL, 512ULL, 768ULL, 1280ULL, 1280ULL, 2304ULL, 2560ULL};
 
 #define DEVICE_POOL_TEST_PAGINGS 6u
 
 // a lone slice's bytes and its pool's bytes, worked by hand against a page of 2,097,152
-static const unsigned long long s_device_pool_test_paged[DEVICE_POOL_TEST_PAGINGS][2] = {{0ull, 0ull},
-                                                                                         {1ull, 2097152ull},
-                                                                                         {2097151ull, 2097152ull},
-                                                                                         {2097152ull, 2097152ull},
-                                                                                         {2097153ull, 4194304ull},
-                                                                                         {3145728ull, 4194304ull}};
+static const unsigned long long s_device_pool_test_paged[DEVICE_POOL_TEST_PAGINGS][2] = {{0ULL, 0ULL},
+                                                                                         {1ULL, 2097152ULL},
+                                                                                         {2097151ULL, 2097152ULL},
+                                                                                         {2097152ULL, 2097152ULL},
+                                                                                         {2097153ULL, 4194304ULL},
+                                                                                         {3145728ULL, 4194304ULL}};
 
 // the tower's four buffers for a block of 1,100,000 voxels: the coefficients and the scratch, an int a voxel, the
 // overflow flag and the mismatch count
-#define DEVICE_POOL_TEST_TOWER_LANES 1100000ull
+#define DEVICE_POOL_TEST_TOWER_LANES 1100000ULL
 
 #define DEVICE_POOL_TEST_TOWER_BUFFERS 4u
 
 // the max the test allocates at once is the tower's four buffers as four allocations, each page-rounded: 6, 6 and 2
 // MiB for the two small ones sharing a page
-#define DEVICE_POOL_TEST_DECLARED (16ull << 20u)
+#define DEVICE_POOL_TEST_DECLARED (16ULL << 20u)
 
 #define DEVICE_POOL_TEST_SETTLE_MILLISECONDS 600u
 
@@ -81,12 +81,12 @@ PLATFORM_DEVICE_KERNEL(device_pool_test_count, const unsigned char *slice, unsig
 #if defined(__CUDACC__)
 {
     const unsigned long long jump = (unsigned long long)gridDim.x * blockDim.x;
-    unsigned long long found = 0ull;
+    unsigned long long found = 0ULL;
     for (unsigned long long at = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x; at < bytes; at += jump)
     {
-        found += (slice[at] == mark) ? 1ull : 0ull;
+        found += (slice[at] == mark) ? 1ULL : 0ULL;
     }
-    if (found != 0ull)
+    if (found != 0ULL)
     {
         atomicAdd(matched, found);
     }
@@ -102,7 +102,7 @@ static int device_pool_test_error(long result, const EngineError *error)
 
 static void device_pool_test_plan(SimResults *results)
 {
-    DevicePoolPlan plan = {0ull, 0ull, 0};
+    DevicePoolPlan plan = {0ULL, 0ULL, 0};
     int offsets_ok = 1;
     for (unsigned int at = 0u; at < DEVICE_POOL_TEST_SLICES; at += 1u)
     {
@@ -114,46 +114,46 @@ static void device_pool_test_plan(SimResults *results)
     sim_check(results,
               (plan.bytes == DEVICE_POOL_TEST_SUM) && (plan.slices == DEVICE_POOL_TEST_SLICES) && (plan.spoiled == 0),
               "the plan's sum is its last slice's end, over every slice arranged");
-    sim_check(results, device_pool_plan_bytes(&plan) == 2097152ull, "the plan's 2,568 bytes are a pool of one page");
+    sim_check(results, device_pool_plan_bytes(&plan) == 2097152ULL, "the plan's 2,568 bytes are a pool of one page");
     int paged = 1;
     for (unsigned int at = 0u; at < DEVICE_POOL_TEST_PAGINGS; at += 1u)
     {
-        DevicePoolPlan lone = {0ull, 0ull, 0};
+        DevicePoolPlan lone = {0ULL, 0ULL, 0};
         device_pool_plan_slice(&lone, s_device_pool_test_paged[at][0]);
         paged = paged && (device_pool_plan_bytes(&lone) == s_device_pool_test_paged[at][1]);
     }
     sim_check(results, paged,
               "a pool is its plan's sum rounded up to the 2 MiB page once, and a plan of nothing no pool");
-    DevicePoolPlan max = {0ull, 0ull, 0};
-    device_pool_plan_slice(&max, 1ull << 62u);
-    sim_check(results, (max.spoiled == 0) && (device_pool_plan_bytes(&max) == (1ull << 62u)),
+    DevicePoolPlan max = {0ULL, 0ULL, 0};
+    device_pool_plan_slice(&max, 1ULL << 62u);
+    sim_check(results, (max.spoiled == 0) && (device_pool_plan_bytes(&max) == (1ULL << 62u)),
               "a plan of 2^62 bytes is valid, and is its own pool");
-    device_pool_plan_slice(&max, 1ull);
+    device_pool_plan_slice(&max, 1ULL);
     sim_check(results,
-              (max.spoiled != 0) && (max.bytes == (1ull << 62u)) && (max.slices == 1ull) &&
-                  (device_pool_plan_bytes(&max) == 0ull),
+              (max.spoiled != 0) && (max.bytes == (1ULL << 62u)) && (max.slices == 1ULL) &&
+                  (device_pool_plan_bytes(&max) == 0ULL),
               "a byte past 2^62 spoils the plan, its sum and count left as they were, and it names no pool");
-    DevicePoolPlan wide = {0ull, 0ull, 0};
-    device_pool_plan_slice(&wide, 1ull);
-    device_pool_plan_slice(&wide, 0xFFFFFFFFFFFFFFFFull);
-    device_pool_plan_slice(&wide, 1ull);
+    DevicePoolPlan wide = {0ULL, 0ULL, 0};
+    device_pool_plan_slice(&wide, 1ULL);
+    device_pool_plan_slice(&wide, 0xFFFFFFFFFFFFFFFFULL);
+    device_pool_plan_slice(&wide, 1ULL);
     sim_check(
-        results, (wide.spoiled != 0) && (wide.bytes == 1ull) && (wide.slices == 1ull),
+        results, (wide.spoiled != 0) && (wide.bytes == 1ULL) && (wide.slices == 1ULL),
         "a slice of 2^64 - 1 bytes spoils the plan without wrapping its sum, and a spoiled plan arranges nothing more");
 }
 
 static void device_pool_test_reserve(SimResults *results)
 {
-    DevicePoolPlan spoiled = {0ull, 0ull, 0};
-    device_pool_plan_slice(&spoiled, 0xFFFFFFFFFFFFFFFFull);
+    DevicePoolPlan spoiled = {0ULL, 0ULL, 0};
+    device_pool_plan_slice(&spoiled, 0xFFFFFFFFFFFFFFFFULL);
     unsigned char marker = 0u;
-    DevicePool pool = {&marker, 7ull, 3ull};
+    DevicePool pool = {&marker, 7ULL, 3ULL};
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const DevicePoolReserveRequest from_spoiled = {&spoiled, &pool, &error};
     sim_check(results,
               device_pool_test_error(device_pool_reserve(&from_spoiled), &error) && (pool.base == &marker) &&
-                  (pool.bytes == 7ull) && (pool.used == 3ull),
+                  (pool.bytes == 7ULL) && (pool.used == 3ULL),
               "a spoiled plan's reserve errors, and the pool is left as it was");
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const DevicePoolReserveRequest planless = {NULL, &pool, &error};
@@ -162,12 +162,12 @@ static void device_pool_test_reserve(SimResults *results)
     const DevicePoolReserveRequest unanswered = {&spoiled, &pool, NULL};
     sim_check(results, (device_pool_reserve(&unanswered) == DEVICE_POOL_ERROR) && (pool.base == &marker),
               "a reserve with no error to raise errors");
-    DevicePoolPlan empty = {0ull, 0ull, 0};
+    DevicePoolPlan empty = {0ULL, 0ULL, 0};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const DevicePoolReserveRequest from_empty = {&empty, &pool, &error};
     sim_check(results,
-              (device_pool_reserve(&from_empty) == 0L) && (pool.base == NULL) && (pool.bytes == 0ull) &&
-                  (pool.used == 0ull) && (error.type == ENGINE_ERROR_NONE),
+              (device_pool_reserve(&from_empty) == 0L) && (pool.base == NULL) && (pool.bytes == 0ULL) &&
+                  (pool.used == 0ULL) && (error.type == ENGINE_ERROR_NONE),
               "a plan of nothing reserves an empty pool and allocates nothing");
     device_pool_release(&pool);
 }
@@ -185,7 +185,7 @@ static int device_pool_test_marks(SimResults *results, unsigned char *const *sli
     int counted = ran;
     for (unsigned int at = 0u; (ran != 0) && (at < (DEVICE_POOL_TEST_SLICES - 1u)); at += 1u)
     {
-        unsigned long long found = 0ull;
+        unsigned long long found = 0ULL;
         ran =
             sim_status_check(results, !platform_device_filled(matched, (unsigned char)(0), sizeof(unsigned long long)),
                              "the counter is zeroed");
@@ -206,7 +206,7 @@ static int device_pool_test_marks(SimResults *results, unsigned char *const *sli
 
 static void device_pool_test_slices(SimResults *results)
 {
-    DevicePoolPlan plan = {0ull, 0ull, 0};
+    DevicePoolPlan plan = {0ULL, 0ULL, 0};
     for (unsigned int at = 0u; at < DEVICE_POOL_TEST_SLICES; at += 1u)
     {
         device_pool_plan_slice(&plan, s_device_pool_test_bytes[at]);
@@ -219,7 +219,7 @@ static void device_pool_test_slices(SimResults *results)
     const int ok = device_pool_reserve(&reserve) == 0L;
     // a device address read as an integer, for its alignment only
     sim_check(results,
-              ok && (pool.base != NULL) && (pool.bytes == 2097152ull) && (pool.used == 0ull) &&
+              ok && (pool.base != NULL) && (pool.bytes == 2097152ULL) && (pool.used == 0ULL) &&
                   ((((embed_word)pool.base) % 256u) == 0u),
               "the plan's pool is reserved as one allocation of 2 MiB on a 256-byte boundary, nothing taken");
     if (!ok)
@@ -248,7 +248,7 @@ static void device_pool_test_slices(SimResults *results)
     ran = ran &&
           sim_status_check(results, !platform_device_crossed_out(read, pool.base, sizeof(read)), "the slices are read");
     int apart = ran;
-    for (unsigned long long byte = 0ull; byte < sizeof(read); byte += 1ull)
+    for (unsigned long long byte = 0ULL; byte < sizeof(read); byte += 1ULL)
     {
         unsigned char mark = 0u;
         for (unsigned int at = 0u; at < (DEVICE_POOL_TEST_SLICES - 1u); at += 1u)
@@ -264,7 +264,7 @@ static void device_pool_test_slices(SimResults *results)
     const unsigned long long remaining = pool.bytes - DEVICE_POOL_TEST_NEXT;
     void *untouched = &error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const DevicePoolTakeRequest over = {&pool, remaining + 1ull, &untouched, &error};
+    const DevicePoolTakeRequest over = {&pool, remaining + 1ULL, &untouched, &error};
     sim_check(results,
               device_pool_test_error(device_pool_take(&over), &error) && (pool.used == DEVICE_POOL_TEST_SUM) &&
                   (untouched == (void *)&error),
@@ -276,24 +276,24 @@ static void device_pool_test_slices(SimResults *results)
                   (pool.used == pool.bytes),
               "a take of the rest of the pool is granted, at the next 256-byte offset, and fills the pool");
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const DevicePoolTakeRequest full = {&pool, 1ull, &untouched, &error};
+    const DevicePoolTakeRequest full = {&pool, 1ULL, &untouched, &error};
     sim_check(results,
               device_pool_test_error(device_pool_take(&full), &error) && (pool.used == pool.bytes) &&
                   (untouched == (void *)&error),
               "a take from a full pool errors");
     device_pool_return(&pool);
-    const int returned = pool.used == 0ull;
+    const int returned = pool.used == 0ULL;
     void *first = NULL;
-    const DevicePoolTakeRequest again = {&pool, 1ull, &first, &error};
+    const DevicePoolTakeRequest again = {&pool, 1ULL, &first, &error};
     sim_check(results,
-              returned && (device_pool_take(&again) == 0L) && (first == (void *)pool.base) && (pool.used == 1ull),
+              returned && (device_pool_take(&again) == 0L) && (first == (void *)pool.base) && (pool.used == 1ULL),
               "a return gives every slice back, and the next take starts the pool again");
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const DevicePoolTakeRequest nowhere = {&pool, 1ull, NULL, &error};
-    sim_check(results, device_pool_test_error(device_pool_take(&nowhere), &error) && (pool.used == 1ull),
+    const DevicePoolTakeRequest nowhere = {&pool, 1ULL, NULL, &error};
+    sim_check(results, device_pool_test_error(device_pool_take(&nowhere), &error) && (pool.used == 1ULL),
               "a take with nowhere to write its slice errors");
     device_pool_release(&pool);
-    sim_check(results, (pool.base == NULL) && (pool.bytes == 0ull) && (pool.used == 0ull),
+    sim_check(results, (pool.base == NULL) && (pool.bytes == 0ULL) && (pool.used == 0ULL),
               "a release leaves the pool empty");
 }
 
@@ -330,7 +330,7 @@ static void device_pool_test_cost(SimResults *results)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &properties, .bytes = sizeof(properties), .val = 0);
     const int known =
         sim_status_check(results, !platform_device_identity_read(&properties), "the device's properties are read");
-    unsigned long long luid = 0ull;
+    unsigned long long luid = 0ULL;
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &luid, .src = properties.luid, .bytes = sizeof(luid));
     const unsigned long long pid = (unsigned long long)GetCurrentProcessId();
@@ -348,16 +348,16 @@ static void device_pool_test_cost(SimResults *results)
     const unsigned long long buffer_bytes[DEVICE_POOL_TEST_TOWER_BUFFERS] = {
         DEVICE_POOL_TEST_TOWER_LANES * sizeof(int), DEVICE_POOL_TEST_TOWER_LANES * sizeof(int), sizeof(unsigned int),
         sizeof(unsigned long long)};
-    DevicePoolPlan plan = {0ull, 0ull, 0};
+    DevicePoolPlan plan = {0ULL, 0ULL, 0};
     for (unsigned int at = 0u; at < DEVICE_POOL_TEST_TOWER_BUFFERS; at += 1u)
     {
         device_pool_plan_slice(&plan, buffer_bytes[at]);
     }
     const unsigned long long pool_bytes = device_pool_plan_bytes(&plan);
-    unsigned long long before = 0ull;
-    unsigned long long pooled = 0ull;
-    unsigned long long freed = 0ull;
-    unsigned long long apart = 0ull;
+    unsigned long long before = 0ULL;
+    unsigned long long pooled = 0ULL;
+    unsigned long long freed = 0ULL;
+    unsigned long long apart = 0ULL;
     DevicePool pool;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &pool, .bytes = sizeof(pool), .val = 0);
     EngineError error;

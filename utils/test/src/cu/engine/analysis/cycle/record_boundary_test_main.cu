@@ -23,7 +23,7 @@ static void boundary_redundant(BoundaryResults *results)
     const unsigned int n = BOUNDARY_TEST_SAMPLES;
     const unsigned int crystals = BOUNDARY_TEST_CODE_CRYSTALS;
     const unsigned int coefficients = crystals * n;
-    const long long shift = 1ll << (BOUNDARY_TEST_CODE_BITS - 1u);
+    const long long shift = 1LL << (BOUNDARY_TEST_CODE_BITS - 1u);
     // the moduli are odd, pairwise prime and ascending, and the two that carry the value cover the legal range
     int moduli_valid = 1;
     for (unsigned int at = 0u; at < BOUNDARY_TEST_CODE_MODULI; at += 1u)
@@ -33,7 +33,7 @@ static void boundary_redundant(BoundaryResults *results)
                        ((at == 0u) || (s_boundary_moduli[at - 1u] < s_boundary_moduli[at]));
     }
     moduli_valid = moduli_valid && (((unsigned long long)s_boundary_moduli[0] * s_boundary_moduli[1]) >=
-                                    (1ull << BOUNDARY_TEST_CODE_BITS));
+                                    (1ULL << BOUNDARY_TEST_CODE_BITS));
     BoundaryProgram *const encoder =
         (BoundaryProgram *)platform_cell_cleared(1u, sizeof(BoundaryProgram), platform_place_g_program_owner, 0);
     BoundaryProgram *const decoder =
@@ -189,7 +189,7 @@ static void boundary_redundant(BoundaryResults *results)
     const int buffers = (samples != NULL) && (crystal != NULL) && (encoder_host != NULL) && (encoder_device != NULL) &&
                         (words != NULL) && (hit != NULL) && (decoder_host != NULL) && (decoder_device != NULL) &&
                         (rebuilt != NULL) && (inverse_host != NULL) && (inverse_device != NULL);
-    const long long sample_half = 1ll << (BOUNDARY_TEST_CODE_SAMPLE_BITS - 1u);
+    const long long sample_half = 1LL << (BOUNDARY_TEST_CODE_SAMPLE_BITS - 1u);
     for (unsigned int at = 0u; (buffers != 0) && (at < (crystals * n)); at += 1u)
     {
         const long long value =
@@ -279,15 +279,15 @@ static void boundary_redundant(BoundaryResults *results)
         const long long inside = boundary_read(record, &steps[decoder->outputs[2]]);
         const long long corrected_value = boundary_read(record, &steps[decoder->outputs[3]]);
         const int struck = hit[lane] != 0u;
-        flagged_right[type] += ((syndrome == 1ll) == (struck != 0)) ? 1u : 0u;
+        flagged_right[type] += ((syndrome == 1LL) == (struck != 0)) ? 1u : 0u;
         if (type == 0u)
         {
-            clean_right += ((plain_value == value) && (corrected_value == value) && (inside == 4ll)) ? 1u : 0u;
-            false_alarms += (syndrome != 0ll) ? 1u : 0u;
+            clean_right += ((plain_value == value) && (corrected_value == value) && (inside == 4LL)) ? 1u : 0u;
+            false_alarms += (syndrome != 0LL) ? 1u : 0u;
         }
         else if (type == 1u)
         {
-            corrected_right += ((corrected_value == value) && (inside == (struck ? 1ll : 4ll))) ? 1u : 0u;
+            corrected_right += ((corrected_value == value) && (inside == (struck ? 1LL : 4LL))) ? 1u : 0u;
             plain_moved += (plain_value != value) ? 1u : 0u;
             // the corrected crystal and the information residues' crystal, for T^-1
             const unsigned int coefficient = lane % coefficients;
@@ -296,7 +296,7 @@ static void boundary_redundant(BoundaryResults *results)
         }
         else
         {
-            detected += ((struck != 0) && (syndrome == 1ll)) ? 1u : 0u;
+            detected += ((struck != 0) && (syndrome == 1LL)) ? 1u : 0u;
             miscorrected += ((struck != 0) && (corrected_value != value)) ? 1u : 0u;
         }
     }
@@ -461,7 +461,7 @@ static void boundary_lines_out(BoundaryResults *results)
     (void)(mmgr_line_ok(&results->line) &&
            (platform_line_out_put(results->line.out, mmgr_line_finish(&results->line)) == results->line.at));
     platform_line_flushed();
-    results->line.at = 0ull;
+    results->line.at = 0ULL;
 }
 
 // RECORD_BOUNDARY_PART names the parts to run, separated by commas; every part runs in order where it is unset or
@@ -470,11 +470,11 @@ static void boundary_lines_out(BoundaryResults *results)
 int program_main(int count, char **arguments)
 {
     BoundaryResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = BOUNDARY_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)BOUNDARY_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -526,7 +526,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    boundary_check(&results, (admitted != 0) && (job.failures == 0ull),
+    boundary_check(&results, (admitted != 0) && (job.failures == 0ULL),
                    "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record boundary test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -536,5 +536,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

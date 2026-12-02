@@ -22,8 +22,8 @@ static unsigned long long record_append(unsigned long long at, const char *name,
 {
     const unsigned long long name_size = CLI_UNITY_LENGTH(name);
     const unsigned long long blob_size = CLI_UNITY_LENGTH(blob);
-    const unsigned long long filled = 24ull + name_size + blob_size;
-    const unsigned long long whole = ((filled + 7ull) & ~7ull) + 8ull;
+    const unsigned long long filled = 24ULL + name_size + blob_size;
+    const unsigned long long whole = ((filled + 7ULL) & ~7ULL) + 8ULL;
     unsigned char *const bytes = s_run + at;
     memor.set(&(MemoriaCfg){.dst = bytes, .val = 0, .bytes = whole});
     const unsigned long long fields[4] = {time, blob_size, name_size, priority};
@@ -40,11 +40,11 @@ static unsigned long long record_append(unsigned long long at, const char *name,
     }
     memor.cpy(&(MemoriaCfg){.dst = bytes + 24u, .src = name, .bytes = name_size});
     memor.cpy(&(MemoriaCfg){.dst = bytes + 24u + name_size, .src = blob, .bytes = blob_size});
-    const unsigned long long crc = qry_record_crc(bytes, whole - 8ull);
+    const unsigned long long crc = qry_record_crc(bytes, whole - 8ULL);
     for (unsigned int each = 0u; each < 8u; each += 1u)
     {
         // a byte of the CRC, its low eight bits
-        bytes[whole - 8ull + each] = (unsigned char)((crc >> (8u * each)) & 0xffu);
+        bytes[whole - 8ULL + each] = (unsigned char)((crc >> (8u * each)) & 0xffu);
     }
     return at + whole;
 }
@@ -52,9 +52,9 @@ static unsigned long long record_append(unsigned long long at, const char *name,
 // a run of three records, two names: its size
 static unsigned long long two_names_written(void)
 {
-    unsigned long long size = record_append(0ull, "b.txt", "1", 1ull, QRY_ORDINARY);
-    size = record_append(size, "a.txt", "2", 2ull, QRY_ORDINARY);
-    return record_append(size, "b.txt", "3", 3ull, QRY_ORDINARY);
+    unsigned long long size = record_append(0ULL, "b.txt", "1", 1ULL, QRY_ORDINARY);
+    size = record_append(size, "a.txt", "2", 2ULL, QRY_ORDINARY);
+    return record_append(size, "b.txt", "3", 3ULL, QRY_ORDINARY);
 }
 
 void setUp(void)
@@ -78,7 +78,7 @@ void test_a_runs_names_come_in_the_order_of_their_first_records(void)
 void test_a_names_records_are_joined(void)
 {
     const unsigned long long size = two_names_written();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_qry_out.member_join, CliQryOutCfg, .data = s_run, .size = size, .name = "b.txt", .out = &out);
     CLI_TEST_ASSERT_TEXT("13", s_out, out.at);
 }
@@ -86,7 +86,7 @@ void test_a_names_records_are_joined(void)
 void test_another_names_records_are_joined(void)
 {
     const unsigned long long size = two_names_written();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_qry_out.member_join, CliQryOutCfg, .data = s_run, .size = size, .name = "a.txt", .out = &out);
     CLI_TEST_ASSERT_TEXT("2", s_out, out.at);
 }
@@ -95,11 +95,11 @@ void test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_
 {
     char folder[CLI_PATH_MAX_LEN];
     char none[CLI_PATH_MAX_LEN];
-    unsigned long long panicked = 0ull;
+    unsigned long long panicked = 0ULL;
     const unsigned long long size = two_names_written();
-    TEST_ASSERT_EQUAL_UINT64(2ull, EMBED_CALL(cli_qry_out.member_size, CliQryOutCfg, .data = s_run, .size = size, .name = "b.txt"));
-    TEST_ASSERT_EQUAL_UINT64(1ull, EMBED_CALL(cli_qry_out.member_size, CliQryOutCfg, .data = s_run, .size = size, .name = "a.txt"));
-    TEST_ASSERT_EQUAL_UINT64(0ull, EMBED_CALL(cli_qry_out.member_size, CliQryOutCfg, .data = s_run, .size = size, .name = "c.txt"));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(cli_qry_out.member_size, CliQryOutCfg, .data = s_run, .size = size, .name = "b.txt"));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(cli_qry_out.member_size, CliQryOutCfg, .data = s_run, .size = size, .name = "a.txt"));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_qry_out.member_size, CliQryOutCfg, .data = s_run, .size = size, .name = "c.txt"));
     cli_unity_folder("qry_runs", folder);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "none", .joined = none);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_qry_path_panicked.existing, CliQryPathPanickedCfg, .path = none, .panicked = &panicked));

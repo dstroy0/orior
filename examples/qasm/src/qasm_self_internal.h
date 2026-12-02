@@ -37,15 +37,15 @@
 #define QASM_SELF_CONSTANTS_MAX 64u
 
 // the max lanes one run takes: every count of numbers and limbs over them then stays within an unsigned long long
-#define QASM_SELF_LANES_MAX (1ull << 32u)
+#define QASM_SELF_LANES_MAX (1ULL << 32u)
 
 static_assert((QASM_SELF_PARTS << QASM_SELF_QUBITS_MAX) <= ENGINE_RECORD_LIMBS_MAX,
               "qasm: the self run's widest state must fit the record machine's register file");
 
 // an input field is at max one bit past the exact integer's width. The widest record's bits fit an unsigned int
 static_assert(((((unsigned long long)QASM_SELF_PARTS << QASM_SELF_QUBITS_MAX) *
-                ((unsigned long long)ORIOR_EXACT_BITS + 1ull)) +
-               31ull) <= 0xFFFFFFFFull,
+                ((unsigned long long)ORIOR_EXACT_BITS + 1ULL)) +
+               31ULL) <= 0xFFFFFFFFULL,
               "qasm: the self run's widest input record must be counted in an unsigned int");
 
 static const OriorExactInteger qasm_self_one = {{1u}, 1};

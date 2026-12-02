@@ -90,9 +90,9 @@ void test_the_references_of_a_name_are_listed_by_file(void)
     TEST_ASSERT_TRUE(cli_references_row(&(CliReferencesAtRowCfg){.at = 0u, .row = &row}));
     TEST_ASSERT_EQUAL_UINT(CLI_REFERENCES_ROW_FILE, row.type);
     TEST_ASSERT_TRUE(row.open);
-    TEST_ASSERT_EQUAL_UINT64(4ull, row.folder_length);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, row.folder_length);
     CLI_TEST_ASSERT_TEXT("src/", row.path, row.folder_length);
-    unsigned long long length = 0ull;
+    unsigned long long length = 0ULL;
     const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length});
     CLI_TEST_ASSERT_TEXT("4 references of area in 3 files", report, length);
     TEST_ASSERT_FALSE(cli_references_row(&(CliReferencesAtRowCfg){.at = 7u, .row = &row}));
@@ -104,7 +104,7 @@ void test_a_reference_row_names_its_place_and_marks_the_name(void)
     CliReferenceRow row;
     TEST_ASSERT_TRUE(cli_references_row(&(CliReferencesAtRowCfg){.at = 1u, .row = &row}));
     TEST_ASSERT_EQUAL_UINT(CLI_REFERENCES_ROW_PLACE, row.type);
-    TEST_ASSERT_EQUAL_UINT64(4ull, row.match_length);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, row.match_length);
     CLI_TEST_ASSERT_TEXT("area", row.text + row.match_at, row.match_length);
     TEST_ASSERT_EQUAL_UINT64(row.to - row.col, row.match_length);
     // a press on a reference's row opens its file at its place
@@ -121,13 +121,13 @@ void test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line(vo
     (void)mmgr_line_finish(&s_err_msg);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, found, s_why);
     TEST_ASSERT_EQUAL_UINT(2u, cli_references_rows());
-    unsigned long long length = 0ull;
+    unsigned long long length = 0ULL;
     const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length});
     CLI_TEST_ASSERT_TEXT("1 caller in 1 file", report, length);
     CliReferenceRow row;
     TEST_ASSERT_TRUE(cli_references_row(&(CliReferencesAtRowCfg){.at = 1u, .row = &row}));
     TEST_ASSERT_EQUAL_UINT(CLI_REFERENCES_ROW_PLACE, row.type);
-    TEST_ASSERT_EQUAL_UINT64(1ull, row.line);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, row.line);
     CLI_TEST_ASSERT_TEXT("int total(int n)", row.text, row.text_length);
     CLI_TEST_ASSERT_TEXT("total", row.text + row.match_at, row.match_length);
 }
@@ -152,8 +152,8 @@ void test_a_file_row_pressed_closes_and_opens_its_references(void)
 void test_the_definition_is_the_declaration_the_hover_shows_first(void)
 {
     char path[CLI_PATH_MAX_LEN];
-    unsigned long long line = 0ull;
-    unsigned long long col = 0ull;
+    unsigned long long line = 0ULL;
+    unsigned long long col = 0ULL;
     TEST_ASSERT_EQUAL_INT(1, cli_references_definition(&(CliReferencesPlaceCfg){.root = s_tree,
                                                                                 .path = "src/use.c",
                                                                                 .line = 3u,
@@ -162,8 +162,8 @@ void test_the_definition_is_the_declaration_the_hover_shows_first(void)
                                                                                 .line_out = &line,
                                                                                 .col_out = &col}));
     TEST_ASSERT_EQUAL_STRING("src/area.c", path);
-    TEST_ASSERT_EQUAL_UINT64(1ull, line);
-    TEST_ASSERT_EQUAL_UINT64(4ull, col);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, line);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, col);
     TEST_ASSERT_EQUAL_INT(0, cli_references_definition(&(CliReferencesPlaceCfg){.root = s_tree,
                                                                                 .path = "src/use.c",
                                                                                 .line = 3u,
@@ -178,7 +178,7 @@ void test_a_place_on_no_name_gives_no_references(void)
     TEST_ASSERT_EQUAL_INT(0, cli_references_find(&(CliReferencesPlaceCfg){
                                  .path = "src/use.c", .line = 2u, .col = 0u, .err_msg = &s_err_msg}));
     TEST_ASSERT_EQUAL_UINT(0u, cli_references_rows());
-    unsigned long long length = 0ull;
+    unsigned long long length = 0ULL;
     const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length});
     CLI_TEST_ASSERT_TEXT("No references", report, length);
 }
@@ -222,7 +222,7 @@ void test_a_rename_writes_the_name_in_every_files_view(void)
         for (unsigned int row = 0u; row < frame->count; row += 1u)
         {
             const char *const line = text + frame->row[row].text;
-            for (unsigned long long col = 0ull; col + 6ull <= frame->row[row].length; col += 1ull)
+            for (unsigned long long col = 0ULL; col + 6ULL <= frame->row[row].length; col += 1ULL)
             {
                 extent_found =
                     extent_found || (memor.cmp(&(MemoriaCfg){.src = line + col, .other = "extent", .bytes = 6u}) == 0);
@@ -245,5 +245,5 @@ void test_a_rename_to_no_name_is_refused(void)
                                                                             .columns = 80u,
                                                                             .files_out = &files,
                                                                             .err_msg = &s_err_msg}));
-    TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) > 0ull);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&s_err_msg) > 0ULL);
 }

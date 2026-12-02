@@ -40,12 +40,12 @@ static void text_set(char *out, const char *text)
 static const char *names_listing(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea list_entries = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea list_entries = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_db_out_root.list, CliDbOutRootCfg, .root = s_root, .opens = NULL, .count = 0u, .out = &list_entries, .err_msg = &err_msg);
     unsigned int list = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(s_out, list_entries.at, &list);
-    VerbaLinea line = {s_names, sizeof(s_names), 0ull};
+    VerbaLinea line = {s_names, sizeof(s_names), 0ULL};
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json, .array = list, .index = at) != CLI_JSON_NONE; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -59,7 +59,7 @@ static const char *names_listing(void)
 static void connections_stored(void)
 {
     CliDbConnection lite;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     cli_unity_folder("db_json", s_root);
     connection_set(&lite, "local", "sqlite");
     text_set(lite.file, "data/app.db");
@@ -77,7 +77,7 @@ static void connections_stored(void)
 // `statement` run on `open`, its answer read into the shared tree: its node, CLI_JSON_NONE where it failed
 static unsigned int statement_run(CliDbOpen *open, const char *statement, int answered, unsigned long long page)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     if (!EMBED_CALL(cli_db_out_failure.run, CliDbOutFailureCfg, .open = open, .statement = statement, .size = CLI_UNITY_LENGTH(statement), .answered = answered, .page = page, .out = &out, .failure = &s_failure))
     {
         return CLI_JSON_NONE;
@@ -90,7 +90,7 @@ static unsigned int statement_run(CliDbOpen *open, const char *statement, int an
 // a node's value written compact in s_text
 static const char *node_written(unsigned int node)
 {
-    VerbaLinea line = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = s_json, .node = node, .out = &line, .indent = 0u, .sorted = 0);
     (void)mmgr_line_finish(&line);
     return s_text;
@@ -99,7 +99,7 @@ static const char *node_written(unsigned int node)
 // the schema's level under `count` names, read into the shared tree: its node
 static unsigned int children_read(const char *const *path, unsigned int count)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_db_out_count.children, CliDbOutCountCfg, .open = s_lite, .path_pointer = path, .count = count, .out = &out, .failure = &s_failure);
     unsigned int found = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
@@ -125,13 +125,13 @@ static void lite_ready(void)
         if (s_lite != NULL)
         {
             s_lite_version_named = EMBED_CALL(cli_db.version, CliDbCfg, .open_read = s_lite)[0] != '\0';
-            (void)statement_run(s_lite, "CREATE TABLE t (n INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT 'x', b BLOB)", 1, 100ull);
-            (void)statement_run(s_lite, "CREATE INDEX t_name ON t (name)", 1, 100ull);
+            (void)statement_run(s_lite, "CREATE TABLE t (n INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT 'x', b BLOB)", 1, 100ULL);
+            (void)statement_run(s_lite, "CREATE INDEX t_name ON t (name)", 1, 100ULL);
             const unsigned int found = statement_run(s_lite,
                                                      "INSERT INTO t (n, name, b) WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k "
                                                      "WHERE i < 1000) SELECT i, 'n' || i, x'00ff' FROM k",
-                                                     1, 100ull);
-            VerbaLinea done = {s_insert_done, sizeof(s_insert_done), 0ull};
+                                                     1, 100ULL);
+            VerbaLinea done = {s_insert_done, sizeof(s_insert_done), 0ULL};
             mmgr_line_put(&done, cli_unity_member_text(found, "done"));
             (void)mmgr_line_finish(&done);
         }
@@ -143,7 +143,7 @@ static void lite_ready(void)
 static void statement_stopped(void *context)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 500u);
     (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .open = (CliDbOpen *)context, .err_msg = &err_msg);
 }
@@ -153,11 +153,11 @@ static int pool_contains(const char *marked)
 {
     // the pool's bytes from its cellblock's record: a page short of each end
     const SeriesCellularum *const series = platform_pool_series();
-    const unsigned char *const start = series->base + 4096ull;
-    const unsigned long long bytes = (unsigned long long)series->size - 8192ull;
+    const unsigned char *const start = series->base + 4096ULL;
+    const unsigned long long bytes = (unsigned long long)series->size - 8192ULL;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = marked, .cap = 64u});
     int holds = 0;
-    for (unsigned long long at = 0ull; !holds && ((at + length) < bytes); at += 1ull)
+    for (unsigned long long at = 0ULL; !holds && ((at + length) < bytes); at += 1ULL)
     {
         // a character's bits, as a byte
         holds = (start[at] == (unsigned char)marked[0]) && (memor.cmp(&(MemoriaCfg){.src = start + at, .other = marked, .bytes = (size_t)length}) == 0);
@@ -168,7 +168,7 @@ static int pool_contains(const char *marked)
 // the password made here, so that what the search through the pool finds is not the suite's own text
 static void password_created(char *marked, unsigned long long capacity)
 {
-    VerbaLinea made = {marked, capacity, 0ull};
+    VerbaLinea made = {marked, capacity, 0ULL};
     mmgr_line_put(&made, "marked-");
     mmgr_line_put(&made, "password-7f3a");
     (void)mmgr_line_finish(&made);
@@ -208,7 +208,7 @@ void test_connections_are_stored_each_by_its_name(void)
 void test_a_name_another_connection_has_is_refused(void)
 {
     CliDbConnection renamed;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     connections_stored();
     renamed = s_prod;
     text_set(renamed.name, "local");
@@ -218,7 +218,7 @@ void test_a_name_another_connection_has_is_refused(void)
 void test_a_connection_renamed_stays_in_its_position(void)
 {
     CliDbConnection renamed;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     connections_stored();
     renamed = s_prod;
     text_set(renamed.name, "live");
@@ -239,7 +239,7 @@ void test_no_password_is_stored_in_the_file(void)
 
 void test_a_connection_is_removed(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     connections_stored();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_root_name.remove, CliDbRootNameCfg, .root = s_root, .name = "local", .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("prod", names_listing());
@@ -248,7 +248,7 @@ void test_a_connection_is_removed(void)
 void test_a_connections_account_names_its_server_and_its_tunnel(void)
 {
     char account[256];
-    VerbaLinea line = {account, sizeof(account), 0ull};
+    VerbaLinea line = {account, sizeof(account), 0ULL};
     connections_stored();
     EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = &s_prod, .out = &line);
     CLI_TEST_ASSERT_TEXT("postgres://app@db.example:5432/app via me@bastion", account, line.at);
@@ -258,8 +258,8 @@ void test_the_keychain_stores_a_password_and_forgets_it(void)
 {
     char account[64];
     char read[64];
-    VerbaLinea line = {account, sizeof(account), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea line = {account, sizeof(account), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     mmgr_line_put(&line, "test://orior@");
     mmgr_line_decimal(&line, cli_process_own(), 1u);
     (void)mmgr_line_finish(&line);
@@ -289,7 +289,7 @@ void test_an_insert_reports_what_it_did(void)
 void test_a_querys_first_page_comes_the_remainder_waiting(void)
 {
     lite_ready();
-    const unsigned int found = statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ull);
+    const unsigned int found = statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ULL);
     const unsigned int rows = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_UINT(100u, s_json->node[rows].count);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json, .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "done"), .type = CFG_JSON_NULL));
@@ -298,7 +298,7 @@ void test_a_querys_first_page_comes_the_remainder_waiting(void)
 void test_a_numbers_column_is_numeric(void)
 {
     lite_ready();
-    const unsigned int found = statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ull);
+    const unsigned int found = statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ULL);
     const unsigned int column = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "columns"), .index = 0u);
     TEST_ASSERT_EQUAL_STRING("true", node_written(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = column, .name = "numeric")));
 }
@@ -306,7 +306,7 @@ void test_a_numbers_column_is_numeric(void)
 void test_each_value_is_written_as_the_window_shows_it(void)
 {
     lite_ready();
-    const unsigned int found = statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ull);
+    const unsigned int found = statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ULL);
     const unsigned int rows = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_STRING("[\"1\",\"n1\",\"0x00FF\",null]", node_written(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = rows, .index = 0u)));
 }
@@ -314,10 +314,10 @@ void test_each_value_is_written_as_the_window_shows_it(void)
 void test_a_later_page_is_read_from_the_run(void)
 {
     unsigned int found = CLI_JSON_NONE;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     lite_ready();
-    (void)statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ull);
-    (void)EMBED_CALL(cli_db_out_failure_open.rows, CliDbOutFailureOpenCfg, .open = s_lite, .from = 950ull, .count_u64 = 100ull, .out = &out, .failure = &s_failure);
+    (void)statement_run(s_lite, "SELECT n, name, b, NULL AS z FROM t ORDER BY n", 0, 100ULL);
+    (void)EMBED_CALL(cli_db_out_failure_open.rows, CliDbOutFailureOpenCfg, .open = s_lite, .from = 950ULL, .count_u64 = 100ULL, .out = &out, .failure = &s_failure);
     s_json = cli_unity_parsed(s_out, out.at, &found);
     const unsigned int later = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_UINT(50u, s_json->node[later].count);
@@ -328,11 +328,11 @@ void test_a_later_page_is_read_from_the_run(void)
 void test_a_delete_of_every_row_prompts_first_with_its_count_and_does_nothing(void)
 {
     lite_ready();
-    unsigned int found = statement_run(s_lite, "DELETE FROM t", 0, 100ull);
+    unsigned int found = statement_run(s_lite, "DELETE FROM t", 0, 100ULL);
     const unsigned int confirm_node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "confirm");
     TEST_ASSERT_EQUAL_STRING("every row", cli_unity_member_text(confirm_node, "why"));
     TEST_ASSERT_EQUAL_STRING("1000", cli_unity_member_text(confirm_node, "count"));
-    found = statement_run(s_lite, "SELECT count(*) FROM t", 0, 10ull);
+    found = statement_run(s_lite, "SELECT count(*) FROM t", 0, 10ULL);
     const unsigned int rows = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_STRING("\"1000\"", node_written(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = rows, .index = 0u), .index = 0u)));
 }
@@ -340,10 +340,10 @@ void test_a_delete_of_every_row_prompts_first_with_its_count_and_does_nothing(vo
 void test_a_transaction_is_open_until_it_is_rolled_back(void)
 {
     lite_ready();
-    (void)statement_run(s_lite, "BEGIN", 1, 10ull);
-    (void)statement_run(s_lite, "DELETE FROM t WHERE n > 10", 0, 10ull);
+    (void)statement_run(s_lite, "BEGIN", 1, 10ULL);
+    (void)statement_run(s_lite, "DELETE FROM t WHERE n > 10", 0, 10ULL);
     const int open = cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_db_err_msg.transaction, CliDbErrMsgCfg, .open = s_lite), .other = "open", .cap = CLI_POOL_BYTES});
-    (void)statement_run(s_lite, "ROLLBACK", 1, 10ull);
+    (void)statement_run(s_lite, "ROLLBACK", 1, 10ULL);
     TEST_ASSERT_TRUE(open);
     TEST_ASSERT_EQUAL_STRING("idle", EMBED_CALL(cli_db_err_msg.transaction, CliDbErrMsgCfg, .open = s_lite));
 }
@@ -351,7 +351,7 @@ void test_a_transaction_is_open_until_it_is_rolled_back(void)
 void test_a_failure_reports_error(void)
 {
     lite_ready();
-    TEST_ASSERT_EQUAL_UINT(CLI_JSON_NONE, statement_run(s_lite, "SELECT * FROM none", 0, 10ull));
+    TEST_ASSERT_EQUAL_UINT(CLI_JSON_NONE, statement_run(s_lite, "SELECT * FROM none", 0, 10ULL));
     CLI_TEST_ASSERT_CONTAINS("no such table", s_failure.message);
 }
 
@@ -375,7 +375,7 @@ void test_a_table_lists_its_columns_and_indexes(void)
 {
     static const char *const s_table[3] = {"main", "table", "t"};
     char displayed[256];
-    VerbaLinea line = {displayed, sizeof(displayed), 0ull};
+    VerbaLinea line = {displayed, sizeof(displayed), 0ULL};
     lite_ready();
     const unsigned int found = children_read(s_table, 3u);
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = found, .index = at) != CLI_JSON_NONE; at += 1u)
@@ -402,10 +402,10 @@ void test_a_csv_export_writes_every_row_with_its_head(void)
     static char s_csv[1u << 16u];
     char path[CLI_PATH_MAX_LEN];
     unsigned int found = CLI_JSON_NONE;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     lite_ready();
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_lite_root, .relative = "t.csv", .joined = path);
-    (void)statement_run(s_lite, "SELECT n, name FROM t ORDER BY n", 0, 10ull);
+    (void)statement_run(s_lite, "SELECT n, name FROM t ORDER BY n", 0, 10ULL);
     (void)EMBED_CALL(cli_db_out.export, CliDbOutCfg, .open = s_lite, .path = path, .format = "csv", .progress = NULL, .context = NULL, .out = &out, .failure = &s_failure);
     s_json = cli_unity_parsed(s_out, out.at, &found);
     TEST_ASSERT_EQUAL_STRING("1000", node_written(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "written")));
@@ -424,10 +424,10 @@ void test_a_json_export_writes_each_row_an_object_of_its_columns(void)
 {
     static char s_lines[1u << 16u];
     char path[CLI_PATH_MAX_LEN];
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     lite_ready();
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_lite_root, .relative = "t.jsonl", .joined = path);
-    (void)statement_run(s_lite, "SELECT n, name FROM t ORDER BY n", 0, 10ull);
+    (void)statement_run(s_lite, "SELECT n, name FROM t ORDER BY n", 0, 10ULL);
     (void)EMBED_CALL(cli_db_out.export, CliDbOutCfg, .open = s_lite, .path = path, .format = "json", .progress = NULL, .context = NULL, .out = &out, .failure = &s_failure);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_lines, sizeof(s_lines) - 1u);
     s_lines[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
@@ -436,9 +436,9 @@ void test_a_json_export_writes_each_row_an_object_of_its_columns(void)
 
 void test_each_statement_is_recorded_in_the_history(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     lite_ready();
-    (void)statement_run(s_lite, "SELECT * FROM none", 0, 10ull);
+    (void)statement_run(s_lite, "SELECT * FROM none", 0, 10ULL);
     EMBED_CALL(cli_db_out_count.history, CliDbOutCountCfg, .open = s_lite, .out = &out);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_CONTAINS("\"sql\":\"SELECT * FROM none\"", s_out);
@@ -447,7 +447,7 @@ void test_each_statement_is_recorded_in_the_history(void)
 void test_a_statement_that_shapes_the_schema_names_its_object(void)
 {
     lite_ready();
-    const unsigned int found = statement_run(s_lite, "ALTER TABLE t ADD COLUMN extra TEXT", 1, 10ull);
+    const unsigned int found = statement_run(s_lite, "ALTER TABLE t ADD COLUMN extra TEXT", 1, 10ULL);
     TEST_ASSERT_EQUAL_STRING("t", cli_unity_member_text(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "shaped"), "name"));
 }
 
@@ -469,10 +469,10 @@ void test_a_slow_statement_is_stopped_at_once_and_the_connection_answers_after(v
     s_thread = (CliThread){statement_stopped, open};
     (void)EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread);
     const unsigned long long started = cli_clock_milliseconds();
-    TEST_ASSERT_EQUAL_UINT(CLI_JSON_NONE, statement_run(open, "WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k) SELECT count(*) FROM k", 0, 10ull));
+    TEST_ASSERT_EQUAL_UINT(CLI_JSON_NONE, statement_run(open, "WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k) SELECT count(*) FROM k", 0, 10ULL));
     CLI_TEST_ASSERT_CONTAINS("interrupt", s_failure.message);
-    TEST_ASSERT_LESS_THAN_UINT64(10000ull, cli_clock_milliseconds() - started);
-    const unsigned int found = statement_run(open, "SELECT 1", 0, 10ull);
+    TEST_ASSERT_LESS_THAN_UINT64(10000ULL, cli_clock_milliseconds() - started);
+    const unsigned int found = statement_run(open, "SELECT 1", 0, 10ULL);
     const unsigned int rows = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "rows");
     TEST_ASSERT_EQUAL_STRING("\"1\"", node_written(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = rows, .index = 0u), .index = 0u)));
     EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = open);
@@ -496,14 +496,14 @@ void test_every_connection_closed_is_released(void)
         EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = s_lite);
         s_lite = NULL;
     }
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_db_owner));
-    TEST_ASSERT_TRUE((mmgr_owner_hw(g_cli_db_owner) != 0ull) || !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_db_owner));
+    TEST_ASSERT_TRUE((mmgr_owner_hw(g_cli_db_owner) != 0ULL) || !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python));
 }
 
 void test_a_failure_of_a_message_alone_is_written_with_its_empty_code_detail_and_hint_and_the_pane_head_has_two_rows(void)
 {
     char text[512];
-    VerbaLinea out = {text, sizeof(text), 0ull};
+    VerbaLinea out = {text, sizeof(text), 0ULL};
     EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = &s_failure, .message = "the table is not there");
     TEST_ASSERT_EQUAL_STRING("the table is not there", s_failure.message);
     TEST_ASSERT_EQUAL_STRING("", s_failure.code);

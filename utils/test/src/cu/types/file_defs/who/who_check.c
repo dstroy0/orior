@@ -54,7 +54,7 @@ int program_main(int count, char **words)
     check_that(here.source != 0u, "the who of a line of this file numbers this file");
     check_that(here.line == line, "and gives its line");
     check_that(here.program == here.source, "and numbers this program's source, this file");
-    check_that(here.time != 0ull, "and gives the time");
+    check_that(here.time != 0ULL, "and gives the time");
 
     char code[WHO_CODE_CHARACTERS + 1u];
     who_code(here, code, sizeof(code));
@@ -104,10 +104,10 @@ int program_main(int count, char **words)
         mmgr_line_put(&buffer_line, "/who_check.txt");
         (void)mmgr_line_finish(&buffer_line);
     }
-    check_that(qry_member_filed(path, "who\n", 4u) != 0ull, "a file is written through the run's writer");
+    check_that(qry_member_filed(path, "who\n", 4u) != 0ULL, "a file is written through the run's writer");
     qry_member_settled();
     const unsigned char *bytes = NULL;
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     check_that(qry_member_file_blob(path, &bytes, &size) && (size == 4u) &&
                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = "who\n", .bytes = 4u) == 0),
                "and is the run's, read back as the run stores it");

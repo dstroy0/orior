@@ -65,7 +65,7 @@ int program_main(int word_count, char **words)
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ull};
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     GuiGlyphs glyphs;
     const int made =
         EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why);
@@ -179,8 +179,8 @@ int program_main(int word_count, char **words)
     cli_check((space_cell != NULL) && (space_cell->red_blue == NULL), "a space's cell has no lanes");
     unsigned int whole = 0u;
     unsigned int bare = 0u;
-    for (unsigned long long at = 0ull; (cell != NULL) && (at < (unsigned long long)cell->width * cell->height);
-         at += 1ull)
+    for (unsigned long long at = 0ULL; (cell != NULL) && (at < (unsigned long long)cell->width * cell->height);
+         at += 1ULL)
     {
         whole += (cell->rest[at] == 0u) ? 1u : 0u;
         bare += (cell->rest[at] == 255u) ? 1u : 0u;
@@ -203,7 +203,7 @@ int program_main(int word_count, char **words)
                .color = black);
     const float after = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster,
                                    .glyphs = &glyphs, .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18,
-                                   .text = "Hi", .length = 2ull, .color = white, .clip = (GuiRect){0, 0, 64, 24});
+                                   .text = "Hi", .length = 2ULL, .color = white, .clip = (GuiRect){0, 0, 64, 24});
     cli_check(off(after, 2.0f + (2.0f * advance)) < 0.01f, "a text drawn ends two cells on");
     cli_check(painted(&raster, (GuiRect){2, 5, (int)advance, 14}, black), "the first character paints its cell");
     cli_check(painted(&raster, (GuiRect){2 + (int)advance, 5, (int)advance, 14}, black),
@@ -212,13 +212,13 @@ int program_main(int word_count, char **words)
               "nothing is painted past the text");
     cli_check(!painted(&raster, (GuiRect){0, 19, 64, 5}, black), "an H and an i paint nothing below the baseline");
     cli_check(off(EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = &glyphs,
-                             .face = GUI_FACE_CODE, .size = 13u, .text = "Hi", .length = 2ull),
+                             .face = GUI_FACE_CODE, .size = 13u, .text = "Hi", .length = 2ULL),
                   2.0f * advance) < 0.01f,
               "a text's width is its characters' advances");
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 64, 24},
                .color = black);
     EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster, .glyphs = &glyphs,
-               .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "Hi", .length = 2ull, .color = white,
+               .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "Hi", .length = 2ULL, .color = white,
                .clip = (GuiRect){0, 0, 1, 1});
     cli_check(!painted(&raster, (GuiRect){1, 1, 63, 23}, black), "a text is drawn inside the clip alone");
     // a glyph's cell positioned with the pen on the baseline paints its box, and nothing outside its clip
@@ -234,7 +234,7 @@ int program_main(int word_count, char **words)
                .y = 18, .clip = (GuiRect){40, 0, 24, 24});
     cli_check(!painted(&raster, (GuiRect){0, 0, 64, 24}, black), "and nothing outside its clip");
     EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &raster, .glyphs = &glyphs,
-               .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "\xc3\xa9", .length = 2ull,
+               .face = GUI_FACE_CODE, .size = 13u, .x_f32 = 2.0f, .y = 18, .text = "\xc3\xa9", .length = 2ULL,
                .color = white, .clip = (GuiRect){0, 0, 64, 24});
     cli_check(painted(&raster, (GuiRect){2, 2, (int)advance, 16}, black), "a character of two bytes draws one glyph");
 

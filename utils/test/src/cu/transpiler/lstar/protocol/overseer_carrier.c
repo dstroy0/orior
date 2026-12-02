@@ -63,9 +63,9 @@ static int overseer_carrier_gated(QryShared *run, const char *mode, const char *
                                   const char *gated_list_name)
 {
     const unsigned char *list = NULL;
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     if (!qry_member_blob(list_name, &list, &size, NULL) ||
-        (qry_member_append(gated_name, "", 0ull, QRY_ORDINARY) == 0ull))
+        (qry_member_append(gated_name, "", 0ULL, QRY_ORDINARY) == 0ULL))
     {
         return 2;
     }
@@ -73,7 +73,7 @@ static int overseer_carrier_gated(QryShared *run, const char *mode, const char *
                                     .other = "illegal", .ci = EMBED_FALSE));
     char gated_text[4096];
     size_t length = 0u;
-    for (unsigned long long at = 0ull; at < size;)
+    for (unsigned long long at = 0ULL; at < size;)
     {
         // Explicit cast reads the found place as the bytes of the list
         const unsigned char *const end = (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = list + at,
@@ -85,7 +85,7 @@ static int overseer_carrier_gated(QryShared *run, const char *mode, const char *
             mmgr_line_put_max(&buffer_line, (const char *)(list + at), (size_t)((int)line_length));
             (void)mmgr_line_finish(&buffer_line);
         }
-        at += (unsigned long long)line_length + 1ull;
+        at += (unsigned long long)line_length + 1ULL;
         char code[256];
         char cases[256];
         char answers[256];
@@ -116,7 +116,7 @@ static int overseer_carrier_gated(QryShared *run, const char *mode, const char *
         // a refusal's line fits what is left of the refusals, and its length is not negative
         length += ((written > 0) && ((size_t)written < (sizeof(gated_text) - length))) ? (size_t)written : 0u;
     }
-    if (qry_member_append(gated_list_name, gated_text, (unsigned long long)length, QRY_ORDINARY) == 0ull)
+    if (qry_member_append(gated_list_name, gated_text, (unsigned long long)length, QRY_ORDINARY) == 0ULL)
     {
         return 2;
     }
@@ -135,9 +135,9 @@ int program_main(int count, char **words)
     {
         // the gated list and the round's list are passed over: the panic answers the first question whatever it is
         QryShared *const run = qry_member_run();
-        if ((run == NULL) || (qry_member_append(OVERSEER_CARRIER_STARTED, "started\n", 8ull, QRY_ORDINARY) == 0ull) ||
+        if ((run == NULL) || (qry_member_append(OVERSEER_CARRIER_STARTED, "started\n", 8ULL, QRY_ORDINARY) == 0ULL) ||
             (qry_member_append(QRY_PANIC_CALL, OVERSEER_CARRIER_PANIC, sizeof(OVERSEER_CARRIER_PANIC) - 1u,
-                               QRY_PANIC) == 0ull))
+                               QRY_PANIC) == 0ULL))
         {
             {
                 EngineNote engine_note;
@@ -180,7 +180,7 @@ int program_main(int count, char **words)
         }
         if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "cross", .ci = EMBED_FALSE)) &&
-            ((run == NULL) || (qry_member_append(words[3], "", 0ull, QRY_ORDINARY) == 0ull)))
+            ((run == NULL) || (qry_member_append(words[3], "", 0ULL, QRY_ORDINARY) == 0ULL)))
         {
             return 2;
         }
@@ -213,7 +213,7 @@ int program_main(int count, char **words)
         return 0;
     }
     QryShared *const run = qry_member_run();
-    if ((run == NULL) || (qry_member_append(words[first + 3], s_refused, sizeof(s_refused) - 1u, QRY_ORDINARY) == 0ull))
+    if ((run == NULL) || (qry_member_append(words[first + 3], s_refused, sizeof(s_refused) - 1u, QRY_ORDINARY) == 0ULL))
     {
         {
             EngineNote engine_note;

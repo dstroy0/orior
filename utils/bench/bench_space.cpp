@@ -727,16 +727,16 @@ int program_main(int argc, char **argv)
         }
         double counted = 0.0;
 
-        embed_u64 generator = 20260909ull;
+        embed_u64 generator = 20260909ULL;
         for (unsigned header = 0u; header < HEADERS; header += 1u)
         {
             embed_u32 base[64];
             for (unsigned at = 0u; at < 16u; at += 1u)
             {
-                generator += 0x9e3779b97f4a7c15ull;
+                generator += 0x9e3779b97f4a7c15ULL;
                 embed_u64 mixed = generator;
-                mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-                mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+                mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+                mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
                 base[at] = (embed_u32)(mixed ^ (mixed >> 31));
             }
 

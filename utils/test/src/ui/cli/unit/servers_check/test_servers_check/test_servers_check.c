@@ -23,11 +23,11 @@ static void events_ignored(const CliEachEventJsonSizeCfg *args)
 // the bytes in use by the tree check's owners, as the memory audit counts them
 static unsigned long long check_bytes_in_use(void)
 {
-    VerbaLinea out = {s_owners, sizeof(s_owners), 0ull};
+    VerbaLinea out = {s_owners, sizeof(s_owners), 0ULL};
     cli_pool_owners_write(&out);
     (void)mmgr_line_finish(&out);
     static const char s_named[] = "the tree's check";
-    unsigned long long in_use = 0ull;
+    unsigned long long in_use = 0ULL;
     const char *line = s_owners;
     while (*line != '\0')
     {
@@ -49,7 +49,7 @@ void setUp(void)
     cli_unity_folder("servers_check", s_root);
     for (unsigned int at = 0u; at < CHECK_FILES; at += 1u)
     {
-        VerbaLinea name = {s_names[at], sizeof(s_names[at]), 0ull};
+        VerbaLinea name = {s_names[at], sizeof(s_names[at]), 0ULL};
         mmgr_line_put(&name, "notes/a_note_of_the_tree_numbered_");
         mmgr_line_decimal(&name, at, 5u);
         mmgr_line_put(&name, ".txt");
@@ -67,16 +67,16 @@ void tearDown(void)
 
 void test_every_file_is_listing_in_order(void)
 {
-    unsigned long long listed_size = 0ull;
+    unsigned long long listed_size = 0ULL;
     char *const list_entries = EMBED_CALL(cli_servers_root_size_internal.check_tree_files, CliServersRootSizeCtx, .root = s_root, .size_pointer = &listed_size);
     TEST_ASSERT_NOT_NULL(list_entries);
     unsigned int count = 0u;
-    for (unsigned long long at = 0ull; at < listed_size; count += 1u)
+    for (unsigned long long at = 0ULL; at < listed_size; count += 1u)
     {
         const char *const file = list_entries + at;
         TEST_ASSERT_LESS_THAN_UINT(CHECK_FILES, count);
         TEST_ASSERT_EQUAL_STRING(s_names[count], file);
-        at += CLI_UNITY_LENGTH(file) + 1ull;
+        at += CLI_UNITY_LENGTH(file) + 1ULL;
     }
     TEST_ASSERT_EQUAL_UINT(CHECK_FILES, count);
     g_platform_guard->persistent_buf_release(list_entries, g_cli_servers_owner);
@@ -84,18 +84,18 @@ void test_every_file_is_listing_in_order(void)
 
 void test_another_tree_lists_no_files(void)
 {
-    unsigned long long listed_size = 1ull;
+    unsigned long long listed_size = 1ULL;
     TEST_ASSERT_NULL(EMBED_CALL(cli_servers_root_size_internal.check_tree_files, CliServersRootSizeCtx, .root = "another tree", .size_pointer = &listed_size));
-    TEST_ASSERT_EQUAL_UINT64(0ull, listed_size);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, listed_size);
 }
 
 void test_the_checks_memory_is_sized_to_its_files(void)
 {
-    TEST_ASSERT_LESS_THAN_UINT64(1ull << 20u, check_bytes_in_use());
+    TEST_ASSERT_LESS_THAN_UINT64(1ULL << 20u, check_bytes_in_use());
 }
 
 void test_stopping_the_check_releases_its_memory(void)
 {
     cli_servers_check_let_go();
-    TEST_ASSERT_EQUAL_UINT64(0ull, check_bytes_in_use());
+    TEST_ASSERT_EQUAL_UINT64(0ULL, check_bytes_in_use());
 }

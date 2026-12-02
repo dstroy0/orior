@@ -632,12 +632,12 @@ void test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_
     char home[CLI_PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home));
     char history_path[CLI_PATH_MAX_LEN];
-    VerbaLinea history_line = {history_path, sizeof(history_path), 0ull};
+    VerbaLinea history_line = {history_path, sizeof(history_path), 0ULL};
     mmgr_line_put(&history_line, home);
     mmgr_line_put(&history_line, "/terminals/1.log");
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&history_line));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&history_line));
     (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = history_path, .bytes = "",
-                     .size = 0ull, .fresh = 1);
+                     .size = 0ULL, .fresh = 1);
     cli_terminal_tabs_restore(&(CliTerminalTabsCfg){.entries = NULL, .root = NULL});
     TEST_ASSERT_TRUE(cli_terminal_tabs_command(&(CliTerminalTabsCfg){.name = "toggle", .words = NULL, .count = 0u}));
     cli_terminal_tabs_size(&(CliTerminalTabsCfg){.view = 0u, .columns = 80u, .rows = 24u});
@@ -741,44 +741,44 @@ void test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_
     char home[CLI_PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home));
     char folder[CLI_PATH_MAX_LEN];
-    VerbaLinea folder_line = {folder, sizeof(folder), 0ull};
+    VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
     mmgr_line_put(&folder_line, home);
     mmgr_line_put(&folder_line, "/place_folder");
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&folder_line));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&folder_line));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     // the place as the window stores it: open, the first tab displayed and none beside, the height, then a tab a line
     char place[CLI_PATH_MAX_LEN + 64u];
-    VerbaLinea place_line = {place, sizeof(place), 0ull};
+    VerbaLinea place_line = {place, sizeof(place), 0ULL};
     mmgr_line_put(&place_line, "1 1 0 256\n1 ");
     mmgr_line_put(&place_line, folder);
     mmgr_line_ch(&place_line, '\n');
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&place_line));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&place_line));
     char why[CLI_ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(cli_state_value_save(
         &(CliStateValueCfg){.folder = home, .key = "terminal.place", .value = place, .err_msg = &err_msg}));
     char history_path[CLI_PATH_MAX_LEN];
-    VerbaLinea history_line = {history_path, sizeof(history_path), 0ull};
+    VerbaLinea history_line = {history_path, sizeof(history_path), 0ULL};
     mmgr_line_put(&history_line, home);
     mmgr_line_put(&history_line, "/terminals/1.log");
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&history_line));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&history_line));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = history_path,
-                                .bytes = "line_before\n", .size = 12ull, .fresh = 1));
+                                .bytes = "line_before\n", .size = 12ULL, .fresh = 1));
     place_restored();
     cli_terminal_tabs_size(&(CliTerminalTabsCfg){.view = 0u, .columns = 120u, .rows = 24u});
     // the history read back is in the tab's text above the xterm's rows, its one line
     CliTerminalView restored;
     TEST_ASSERT_TRUE(cli_terminal_tabs_view(&(CliTerminalTabsCfg){.view = 0u, .out = &restored}));
-    TEST_ASSERT_EQUAL_UINT64(1ull, restored.xterm_line);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, restored.xterm_line);
     // the folder the files are in and the lines each retains are among the reader's settings, the defaults written
     // there as the tab stored
     CliStateEntries settings = entries_read();
     TEST_ASSERT_NOT_NULL(settings.cell);
     char setting[CLI_PATH_MAX_LEN];
-    VerbaLinea terminals = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea terminals = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_put(&terminals, home);
     mmgr_line_put(&terminals, "/terminals");
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&terminals));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&terminals));
     TEST_ASSERT_EQUAL_STRING(
         s_text, cli_state_entry_value(&(CliStateEntryCfg){
                     .entries = &settings, .key = "terminal.folder", .out = setting, .capacity = sizeof(setting)}));
@@ -795,12 +795,12 @@ void test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_
     TEST_ASSERT_TRUE(cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = "Enter"}));
     TEST_ASSERT_TRUE(tabs_until("place_folder"));
     terminal_ended();
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     const unsigned char *const history = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = history_path,
                                                     .size_pointer = &size, .owner = g_cli_terminal_owner);
     TEST_ASSERT_NOT_NULL(history);
     int found = 0;
-    for (unsigned long long at = 0ull; (at + 12ull) <= size; at += 1ull)
+    for (unsigned long long at = 0ULL; (at + 12ULL) <= size; at += 1ULL)
     {
         found = found || (memor.cmp(&(MemoriaCfg){.src = history + at, .other = "place_folder", .bytes = 12u}) == 0);
     }

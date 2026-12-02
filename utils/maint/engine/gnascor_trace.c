@@ -42,7 +42,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // queries in one side's run: enough for a satisfied run to span several steps of the clock
-#define TRACE_RUN 1000000ull
+#define TRACE_RUN 1000000ULL
 // satisfied runs put unbound before the bound is first read: the eight the four baseline cycles are written from
 #define TRACE_BASELINE 8u
 
@@ -51,7 +51,7 @@ static volatile unsigned int s_owned = 0x5a5au;
 // The bound a late run has to pass, 0 until the bound is derived. The clock's step is not one length on every part,
 // and a run of so many steps can land short of a bound read off runs of so many queries: a late run is put until its
 // cost passes the bound, and late means that
-static unsigned long long s_late_past = 0ull;
+static unsigned long long s_late_past = 0ULL;
 
 // the record the bound is read from: the largest and least satisfied run, how many runs, the clock's step and the bound
 typedef struct
@@ -74,8 +74,8 @@ static unsigned int trace_run(const char *spec, unsigned long long clock, unsign
     {
         query.address = clock;
         query.qualifier = QUERY_ADVANCES;
-        query.turns = 1ull << 30;
-        count = 0ull;
+        query.turns = 1ULL << 30;
+        count = 0ULL;
     }
     else
     {
@@ -88,7 +88,7 @@ static unsigned int trace_run(const char *spec, unsigned long long clock, unsign
                          : 0xa5a5u;
     }
     const unsigned int start = host_read(clock);
-    for (unsigned long long turn = 0ull; turn < count; turn += 1ull)
+    for (unsigned long long turn = 0ULL; turn < count; turn += 1ULL)
     {
         query_put(&query);
     }
@@ -108,7 +108,7 @@ static unsigned int trace_satisfied(TraceRecord *record, unsigned long long cloc
     trace_run("satisfied", clock, cost);
     record->max = (*cost > record->max) ? *cost : record->max;
     record->least = (*cost < record->least) ? *cost : record->least;
-    record->runs += 1ull;
+    record->runs += 1ULL;
     return (*cost <= record->bound) ? 1u : 0u;
 }
 
@@ -117,15 +117,15 @@ static unsigned int trace_satisfied(TraceRecord *record, unsigned long long cloc
 static unsigned long long trace_walk(TraceRecord *record, unsigned long long clock, unsigned long long reach)
 {
     const unsigned long long from = record->bound;
-    unsigned long long length = 0ull;
+    unsigned long long length = 0ULL;
     unsigned int all_satisfied = 0u;
     while ((all_satisfied == 0u) || (length < reach))
     {
         length = record->runs;
         all_satisfied = 1u;
-        for (unsigned long long run = 0ull; run < length; run += 1ull)
+        for (unsigned long long run = 0ULL; run < length; run += 1ULL)
         {
-            unsigned long long cost = 0ull;
+            unsigned long long cost = 0ULL;
             all_satisfied = (trace_satisfied(record, clock, &cost) != 0u) ? all_satisfied : 0u;
         }
         const unsigned long long before = record->bound;
@@ -166,7 +166,7 @@ static void trace_side(PlatformFile *out, const char *spec, unsigned long long c
         }
         return;
     }
-    unsigned long long cost = 0ull;
+    unsigned long long cost = 0ULL;
     const unsigned int type = trace_run(spec, clock, &cost);
     {
         mmgr_line_put(platform_file_line(out), trace_type(type, cost, bound));
@@ -190,20 +190,20 @@ int program_main(int count_of_words, char **words)
         return 2;
     }
 #if defined(_WIN32)
-    const unsigned long long page = 0x7ffe0000ull;
-    unsigned long long clock = 0ull;
-    for (unsigned long long word = 0ull; (word < 16ull) && (clock == 0ull); word += 1ull)
+    const unsigned long long page = 0x7ffe0000ULL;
+    unsigned long long clock = 0ULL;
+    for (unsigned long long word = 0ULL; (word < 16ULL) && (clock == 0ULL); word += 1ULL)
     {
         Query counts = {0};
-        counts.address = page + (word * 4ull);
+        counts.address = page + (word * 4ULL);
         counts.qualifier = QUERY_ADVANCES;
-        counts.turns = 1ull << 26;
+        counts.turns = 1ULL << 26;
         if (query_put(&counts) == 1u)
         {
             clock = counts.address;
         }
     }
-    if (clock == 0ull)
+    if (clock == 0ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -214,13 +214,13 @@ int program_main(int count_of_words, char **words)
         return 1;
     }
     TraceRecord record = {0};
-    record.least = ~0ull;
+    record.least = ~0ULL;
     // one step of the clock: the advance a single late query waits out
     {
         Query once = {0};
         once.address = clock;
         once.qualifier = QUERY_ADVANCES;
-        once.turns = 1ull << 30;
+        once.turns = 1ULL << 30;
         const unsigned int before = host_read(clock);
         query_put(&once);
         const unsigned int after = host_read(clock);
@@ -240,15 +240,15 @@ int program_main(int count_of_words, char **words)
         }
         return 1;
     }
-    unsigned long long ahead = 0ull;
+    unsigned long long ahead = 0ULL;
     char spec[32];
     PlatformFields scanned;
     while ((platform_fields_file(&scanned, scenario) && platform_field_word(&scanned, spec, 32u)))
     {
         ahead += (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = spec, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                               .other = "unasked", .ci = EMBED_FALSE))
-                     ? 1ull
-                     : 0ull;
+                     ? 1ULL
+                     : 0ULL;
     }
     (void)platform_file_seek(scenario, 0LL, PLATFORM_FILE_FROM_START);
 
@@ -296,19 +296,19 @@ int program_main(int count_of_words, char **words)
         const unsigned long long reach =
             ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "unasked", .ci = EMBED_FALSE))
-                 ? 1ull
-                 : 0ull) +
+                 ? 1ULL
+                 : 0ULL) +
             ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = right, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                           .other = "unasked", .ci = EMBED_FALSE))
-                 ? 1ull
-                 : 0ull);
+                 ? 1ULL
+                 : 0ULL);
         unsigned int all_satisfied = 1u;
-        for (unsigned long long run = 0ull; run < reach; run += 1ull)
+        for (unsigned long long run = 0ULL; run < reach; run += 1ULL)
         {
-            unsigned long long cost = 0ull;
+            unsigned long long cost = 0ULL;
             all_satisfied = (trace_satisfied(&record, clock, &cost) != 0u) ? all_satisfied : 0u;
         }
-        unsigned long long swing = 0ull;
+        unsigned long long swing = 0ULL;
         if (all_satisfied == 0u)
         {
             swing = trace_walk(&record, clock, ahead);

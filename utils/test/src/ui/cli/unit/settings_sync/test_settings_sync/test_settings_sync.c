@@ -74,7 +74,7 @@ static void file_read_back(void)
 {
     first_home_packed();
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "synced.json", .joined = s_file);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = s_one, .to = s_file, .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_from.read, CliSettingsSyncFromCfg, .from = s_file, .there_out = &s_there, .err_msg = &s_err_msg));
 }
@@ -83,7 +83,7 @@ static void file_read_back(void)
 static unsigned int differences_read(void)
 {
     file_read_back();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_settings_sync_home.differences, CliSettingsSyncHomeCfg, .home = s_two, .there = &s_there, .out = &out);
     unsigned int found = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
@@ -96,12 +96,12 @@ static void settings_applied(void)
     static const char *const s_chosen_files[3] = {"settings.json", "themes/Night.json", "../outside.json"};
     static const char *const s_chosen_keys[2] = {"zoom", "sticky"};
     file_read_back();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home.take, CliSettingsSyncHomeCfg, .home = s_two, .from = "synced.json", .there = &s_there, .positions = s_chosen_files, .count = 3u, .keys = s_chosen_keys, .key_count = 2u, .out = &out, .err_msg = &s_err_msg));
     unsigned int allocating = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &allocating);
     const char *const id = cli_unity_member_text(allocating, "id");
-    memor.cpy(&(MemoriaCfg){.dst = s_id, .src = id, .bytes = CLI_UNITY_LENGTH(id) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_id, .src = id, .bytes = CLI_UNITY_LENGTH(id) + 1ULL});
     file_read("two/settings.json");
     s_json = cli_unity_parsed(s_now, CLI_UNITY_LENGTH(s_now), &s_settings);
 }
@@ -109,7 +109,7 @@ static void settings_applied(void)
 // the count of applications recorded in the second home
 static unsigned int applications_recorded(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_settings_sync_home_to.allocations, CliSettingsSyncHomeToCfg, .home = s_two, .out = &out);
     unsigned int allocations = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &allocations);
@@ -120,8 +120,8 @@ static unsigned int applications_recorded(void)
 // git run in the repository with `count` words, its output in `out`: whether it ended well
 static int git_run_result(const char *const *words, unsigned int count, VerbaLinea *out)
 {
-    out->at = 0ull;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    out->at = 0ULL;
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_repo, .request = words, .count = count, .out = out, .err_msg = &err_msg);
 }
 
@@ -137,7 +137,7 @@ static void repository_created(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_repo));
     file_written("home/settings.json", "{\"zoom\": 1.1}");
     file_written("home/themes/Day.json", "{\"name\": \"Day\"}");
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(git_run_result(s_init, 2u, &out));
     TEST_ASSERT_TRUE(git_run_result(s_email, 3u, &out));
     TEST_ASSERT_TRUE(git_run_result(s_name, 3u, &out));
@@ -147,8 +147,8 @@ static void repository_created(void)
 // the home sent to the repository, its report NUL-terminated in s_out: whether it was sent
 static int repository_sent(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    s_err_msg.at = 0ull;
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    s_err_msg.at = 0ULL;
     const int sent = EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = s_home, .to = s_repo, .out = &out, .err_msg = &s_err_msg);
     s_out[out.at] = '\0';
     return sent;
@@ -157,7 +157,7 @@ static int repository_sent(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -277,7 +277,7 @@ void test_an_application_is_recorded(void)
 void test_an_undo_writes_a_file_back_as_it_was(void)
 {
     settings_applied();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_out.undo, CliSettingsSyncHomeOutCfg, .home = s_two, .id = s_id, .out = &out, .err_msg = &s_err_msg));
     file_read("two/settings.json");
     CLI_TEST_ASSERT_CONTAINS("\"sticky\": false", s_now);
@@ -286,7 +286,7 @@ void test_an_undo_writes_a_file_back_as_it_was(void)
 void test_an_undo_removes_a_file_the_application_created(void)
 {
     settings_applied();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_out.undo, CliSettingsSyncHomeOutCfg, .home = s_two, .id = s_id, .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_FALSE(file_is("two/themes/Night.json"));
 }
@@ -294,7 +294,7 @@ void test_an_undo_removes_a_file_the_application_created(void)
 void test_an_undo_removes_the_record(void)
 {
     settings_applied();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_out.undo, CliSettingsSyncHomeOutCfg, .home = s_two, .id = s_id, .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_UINT(0u, applications_recorded());
 }
@@ -329,11 +329,11 @@ void test_one_commit_is_created(void)
     static const char *const s_log[2] = {"log", "--format=%s"};
     repository_created();
     TEST_ASSERT_TRUE(repository_sent());
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)git_run_result(s_log, 2u, &out);
     // git's answer comes back trimmed: a log that is not empty has one line more than it has line ends
-    unsigned int lines = (out.at != 0ull) ? 1u : 0u;
-    for (unsigned long long at = 0ull; at < out.at; at += 1ull)
+    unsigned int lines = (out.at != 0ULL) ? 1u : 0u;
+    for (unsigned long long at = 0ULL; at < out.at; at += 1ULL)
     {
         lines += (s_out[at] == '\n') ? 1u : 0u;
     }
@@ -352,7 +352,7 @@ void test_the_repository_reads_back_what_was_sent(void)
 {
     repository_created();
     TEST_ASSERT_TRUE(repository_sent());
-    s_err_msg.at = 0ull;
+    s_err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_from.read, CliSettingsSyncFromCfg, .from = s_repo, .there_out = &s_there, .err_msg = &s_err_msg));
     const unsigned int day = EMBED_CALL(cli_settings_sync_transferred_internal.transferred_find, CliSettingsSyncTransferredCtx, .synced = &s_there, .place = "themes/Day.json");
     TEST_ASSERT_LESS_THAN_UINT(s_there.count, day);

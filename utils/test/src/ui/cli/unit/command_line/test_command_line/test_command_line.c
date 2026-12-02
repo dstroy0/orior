@@ -49,7 +49,7 @@ static int s_run_code;
 static void line_recorded(const CliEachLineSizeCfg *args)
 {
     WrappedLines *const lines = args->context;
-    if ((lines->count < RECORDED_LINES) && (args->size < 256ull))
+    if ((lines->count < RECORDED_LINES) && (args->size < 256ULL))
     {
         memor.cpy(&(MemoriaCfg){.dst = lines->line[lines->count], .src = args->line, .bytes = args->size});
         lines->line[lines->count][args->size] = '\0';
@@ -61,9 +61,9 @@ static void line_recorded(const CliEachLineSizeCfg *args)
 static void help_written(void)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
-    VerbaLinea help = {s_help, sizeof(s_help) - 1u, 0ull};
+    VerbaLinea help = {s_help, sizeof(s_help) - 1u, 0ULL};
     EMBED_CALL(cli_command_line_out_err_msg_shell_internal.help, CliCommandLineOutErrMsgShellCtx, .out = &help);
     s_help[help.at] = '\0';
 }
@@ -93,7 +93,7 @@ static void run_result(void)
     }
     cli_unity_folder("channel", root);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "print.py", .joined = script);
-    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script, .bytes = "print('done')\n", .size = 14ull);
+    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script, .bytes = "print('done')\n", .size = 14ULL);
     EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_run_catalog, .jobs = s_run_jobs, .jobs_max = 4u, .params = s_run_params, .params_max = 4u, .steps = s_run_steps, .steps_max = 4u, .request = s_run_args, .args_max = 4u, .lists = s_run_lists, .lists_max = 16u, .text_out = s_run_text, .text_max = 4096u);
     const unsigned int job = EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_run_catalog, .id = "test/print", .group = "test", .title = "print", .file = "print.py", .about = "", .opens = "");
     EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = &s_run_catalog, .program = CLI_PROGRAM_PYTHON, .text = "print.py", .tool_program = NULL, .system = 0);
@@ -123,7 +123,7 @@ static void job_with_values(void)
 // the words of a run read as values of the job
 static int values_read(const char *const *words, unsigned int count)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     return EMBED_CALL(cli_command_line_catalog_internal.job_values, CliCommandLineCatalogCtx, .catalog = &s_catalog, .job = s_values_job, .words = words, .count = count, .values = &s_values, .err_msg = &err_msg);
 }
 
@@ -131,7 +131,7 @@ static int values_read(const char *const *words, unsigned int count)
 static const char *values_joined(const char *key)
 {
     static char s_joined[1024];
-    VerbaLinea line = {s_joined, sizeof(s_joined), 0ull};
+    VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
     unsigned int count = 0u;
     const unsigned int *const items = EMBED_CALL(cli_catalog_key.values_get, CliCatalogKeyCfg, .values = &s_values, .key = key, .count = &count);
     for (unsigned int at = 0u; (items != NULL) && (at < count); at += 1u)
@@ -155,22 +155,22 @@ void tearDown(void)
 
 void test_a_long_usage_wraps_onto_more_than_one_line(void)
 {
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage, .width = 40ull, .indent = 2ull, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage, .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     TEST_ASSERT_GREATER_THAN_UINT(1u, s_lines.count);
 }
 
 void test_every_wrapped_line_is_40_characters_at_max(void)
 {
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage, .width = 40ull, .indent = 2ull, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage, .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 0u; at < s_lines.count; at += 1u)
     {
-        TEST_ASSERT_LESS_OR_EQUAL_UINT64(40ull, EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = s_lines.line[at], .size = CLI_UNITY_LENGTH(s_lines.line[at])));
+        TEST_ASSERT_LESS_OR_EQUAL_UINT64(40ULL, EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = s_lines.line[at], .size = CLI_UNITY_LENGTH(s_lines.line[at])));
     }
 }
 
 void test_every_line_after_the_first_is_indented_two_spaces(void)
 {
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage, .width = 40ull, .indent = 2ull, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage, .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 1u; at < s_lines.count; at += 1u)
     {
         TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_lines.line[at], .other = "  ", .cap = CLI_POOL_BYTES}));
@@ -181,12 +181,12 @@ void test_every_line_after_the_first_is_indented_two_spaces(void)
 void test_the_lines_trimmed_and_joined_restore_the_text(void)
 {
     char joined[512];
-    VerbaLinea whole = {joined, sizeof(joined), 0ull};
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage, .width = 40ull, .indent = 2ull, .each = line_recorded, .context = &s_lines);
+    VerbaLinea whole = {joined, sizeof(joined), 0ULL};
+    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage, .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 0u; at < s_lines.count; at += 1u)
     {
-        unsigned long long from = 0ull;
-        unsigned long long to = 0ull;
+        unsigned long long from = 0ULL;
+        unsigned long long to = 0ULL;
         EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = s_lines.line[at], .size = CLI_UNITY_LENGTH(s_lines.line[at]), .from_u64s = &from, .to_u64s = &to);
         mmgr_line_put(&whole, (at > 0u) ? " " : "");
         mmgr_line_put_n(&whole, s_lines.line[at] + from, to - from);
@@ -196,7 +196,7 @@ void test_the_lines_trimmed_and_joined_restore_the_text(void)
 
 void test_a_short_text_is_one_line(void)
 {
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = "short", .width = 40ull, .indent = 2ull, .each = line_recorded, .context = &s_lines);
+    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = "short", .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     TEST_ASSERT_EQUAL_UINT(1u, s_lines.count);
     TEST_ASSERT_EQUAL_STRING("short", s_lines.line[0]);
 }
@@ -225,7 +225,7 @@ void test_the_help_names_every_command_of_every_menu(void)
         for (unsigned int at = 0u; at < items; at += 1u)
         {
             char usage[CLI_LABEL_MAX_LEN * 2u + 16u];
-            VerbaLinea line = {usage, sizeof(usage), 0ull};
+            VerbaLinea line = {usage, sizeof(usage), 0ULL};
             mmgr_line_put(&line, "imp ");
             mmgr_line_put(&line, word);
             mmgr_line_ch(&line, ' ');
@@ -248,7 +248,7 @@ void test_a_run_at_the_terminal_exits_0(void)
 
 void test_a_name_ending_a_jobs_id_names_it(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     jobs_named();
     const unsigned int job = EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name, CliCommandLineCatalogAmongCtx, .catalog = &s_catalog, .among = NULL, .among_count = 0u, .name = "build_engine.sh", .err_msg = &err_msg);
     TEST_ASSERT_NOT_EQUAL(CLI_CATALOG_NONE, job);
@@ -257,7 +257,7 @@ void test_a_name_ending_a_jobs_id_names_it(void)
 
 void test_a_jobs_id_names_it(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     jobs_named();
     const unsigned int job = EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name, CliCommandLineCatalogAmongCtx, .catalog = &s_catalog, .among = NULL, .among_count = 0u, .name = "sim/wave", .err_msg = &err_msg);
     TEST_ASSERT_NOT_EQUAL(CLI_CATALOG_NONE, job);
@@ -266,7 +266,7 @@ void test_a_jobs_id_names_it(void)
 
 void test_a_title_of_two_jobs_is_refused(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     jobs_named();
     const unsigned int job = EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name, CliCommandLineCatalogAmongCtx, .catalog = &s_catalog, .among = NULL, .among_count = 0u, .name = "wave", .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -276,7 +276,7 @@ void test_a_title_of_two_jobs_is_refused(void)
 
 void test_an_unknown_name_names_no_job(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     jobs_named();
     TEST_ASSERT_EQUAL_UINT(CLI_CATALOG_NONE, EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name, CliCommandLineCatalogAmongCtx, .catalog = &s_catalog, .among = NULL, .among_count = 0u, .name = "none", .err_msg = &err_msg));
 }
@@ -300,7 +300,7 @@ void test_a_key_sent_twice_contains_both(void)
 void test_the_words_after_a_double_dash_come_back_complete(void)
 {
     static const char *const s_sent[6] = {"run=one", "run=two", "--", "--steps", "a b", "echo \"hi\""};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     job_with_values();
     TEST_ASSERT_TRUE(values_read(s_sent, 6u));
     const char *const after = EMBED_CALL(cli_catalog_key.values_first, CliCatalogKeyCfg, .values = &s_values, .key = "arguments");
@@ -330,7 +330,7 @@ void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_roote
 {
     // the outcome a windowed command leaves: its menu, its command and the command's own words, as the window reads them
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
     CliOutcome outcome;
     memor.set(&(MemoriaCfg){.dst = &outcome, .val = 0, .bytes = sizeof(outcome)});

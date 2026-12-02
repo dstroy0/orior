@@ -71,19 +71,19 @@ static const char *const SUBJECTS[] = {
 
 #define SUBJECT_COUNT (sizeof(SUBJECTS) / sizeof(SUBJECTS[0]))
 
-#define PLACES_EXACT ((((unsigned long long)ORIOR_EXACT_BITS - 5ull) * 30102ull) / 100000ull)
+#define PLACES_EXACT ((((unsigned long long)ORIOR_EXACT_BITS - 5ULL) * 30102ULL) / 100000ULL)
 
-#define PLACES ((PLACES_EXACT < 24ull) ? (embed_u32)PLACES_EXACT : 24u)
+#define PLACES ((PLACES_EXACT < 24ULL) ? (embed_u32)PLACES_EXACT : 24u)
 
 #if defined(__cplusplus)
-static_assert(PLACES_EXACT >= 2ull, "the narrowest width must fit the two places a quarter step takes");
+static_assert(PLACES_EXACT >= 2ULL, "the narrowest width must fit the two places a quarter step takes");
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
-_Static_assert(PLACES_EXACT >= 2ull, "the narrowest width must fit the two places a quarter step takes");
+_Static_assert(PLACES_EXACT >= 2ULL, "the narrowest width must fit the two places a quarter step takes");
 #else
-typedef char bench_exact_places_fit_a_quarter[(PLACES_EXACT >= 2ull) ? 1 : -1];
+typedef char bench_exact_places_fit_a_quarter[(PLACES_EXACT >= 2ULL) ? 1 : -1];
 #endif
 
-#define WIDE_DIGITS ((((unsigned long long)ORIOR_EXACT_BITS * 30103ull) / 100000ull) + 2ull)
+#define WIDE_DIGITS ((((unsigned long long)ORIOR_EXACT_BITS * 30103ULL) / 100000ULL) + 2ULL)
 
 #define SCALE_PAST_WIDTH ((embed_u32)WIDE_DIGITS)
 
@@ -267,7 +267,7 @@ static void read_subject(size_t index, const char *text, OriorExactInteger *subj
 
 static void run_arithmetic(void)
 {
-    static char wide[WIDE_DIGITS + 1ull];
+    static char wide[WIDE_DIGITS + 1ULL];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = wide, .bytes = (size_t)WIDE_DIGITS, .val = '9');
     wide[WIDE_DIGITS] = '\0';
 

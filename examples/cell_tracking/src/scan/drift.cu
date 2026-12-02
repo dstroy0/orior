@@ -9,7 +9,7 @@
 
 #define DRIFT_WARP 32u
 
-#define DRIFT_SIGMA_MAX 0xFFFFull
+#define DRIFT_SIGMA_MAX 0xFFFFULL
 
 typedef struct
 {
@@ -73,7 +73,7 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
         return DRIFT_ERROR;
     }
     const unsigned long long plane = (unsigned long long)request->height * request->width;
-    if ((plane > 0x7FFFFFFFull) || ((unsigned long long)request->depth > (0x7FFFFFFFull / plane)))
+    if ((plane > 0x7FFFFFFFULL) || ((unsigned long long)request->depth > (0x7FFFFFFFULL / plane)))
     {
         return DRIFT_ERROR;
     }
@@ -85,7 +85,7 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
              (platform_device_filled(resident->words, (unsigned char)(0), words * sizeof(unsigned long long))) &&
              (platform_device_filled(resident->positives, (unsigned char)(0), sizeof(unsigned long long)));
     const unsigned int blocks = (voxels + DRIFT_THREADS - 1u) / DRIFT_THREADS;
-    unsigned long long positives = 0ull;
+    unsigned long long positives = 0ULL;
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(drift_pack_kernel, blocks, DRIFT_THREADS, 0u, request->device_residual, voxels,
@@ -101,13 +101,13 @@ extern "C" long drift_positive(const DriftPositiveRequest *request)
 extern "C" int drift_weights(const unsigned long long voxel_pm[ENGINE_AXES], unsigned int weights[ENGINE_AXES])
 {
     int ok = (voxel_pm != NULL) && (weights != NULL);
-    unsigned long long common = 0ull;
+    unsigned long long common = 0ULL;
     for (unsigned int axis = 0u; ok && (axis < ENGINE_AXES); axis += 1u)
     {
-        ok = (voxel_pm[axis] != 0ull);
+        ok = (voxel_pm[axis] != 0ULL);
         unsigned long long one = common;
         unsigned long long other = voxel_pm[axis];
-        while (other != 0ull)
+        while (other != 0ULL)
         {
             const unsigned long long rest = one % other;
             one = other;

@@ -8,7 +8,7 @@
 
 unsigned int qasm_blocks(unsigned long long count)
 {
-    const unsigned long long needed = (count + QASM_BLOCK - 1ull) / QASM_BLOCK;
+    const unsigned long long needed = (count + QASM_BLOCK - 1ULL) / QASM_BLOCK;
     return (unsigned int)((needed < QASM_BLOCKS_MAX) ? needed : QASM_BLOCKS_MAX);
 }
 
@@ -17,13 +17,13 @@ unsigned int qasm_blocks(unsigned long long count)
 
 static void qasm_put_word(unsigned int *limbs, long long value)
 {
-    limbs[0] = (unsigned int)((unsigned long long)value & 0xFFFFFFFFull);
+    limbs[0] = (unsigned int)((unsigned long long)value & 0xFFFFFFFFULL);
     limbs[1] = (unsigned int)((unsigned long long)value >> 32u);
 }
 
 void qasm_gate_records(const QasmGate *gate, unsigned int *records)
 {
-    const long long one = 1ll << QASM_FRACTION_BITS;
+    const long long one = 1LL << QASM_FRACTION_BITS;
     if (gate->type == QASM_GATE_PAIR)
     {
         // row r is (u, v) = (m_r0, m_r1); rows 2 and 3 are the identity's
@@ -67,7 +67,7 @@ unsigned long long qasm_gate_bodies(const QasmGate *gate)
 static void qasm_wide_add(QasmWide *sum, const QasmWide *value)
 {
     const unsigned long long low = sum->low + value->low;
-    sum->high += value->high + ((low < sum->low) ? 1ull : 0ull);
+    sum->high += value->high + ((low < sum->low) ? 1ULL : 0ULL);
     sum->low = low;
 }
 
@@ -79,9 +79,9 @@ static int qasm_wide_greater(const QasmWide *left, const QasmWide *right)
 static void qasm_wide_units(const QasmWide *value, unsigned int units[QASM_WIDE_LIMBS])
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = units, .bytes = QASM_WIDE_LIMBS * sizeof(unsigned int), .val = 0);
-    units[0] = (unsigned int)(value->low & 0xFFFFFFFFull);
+    units[0] = (unsigned int)(value->low & 0xFFFFFFFFULL);
     units[1] = (unsigned int)(value->low >> 32u);
-    units[2] = (unsigned int)(value->high & 0xFFFFFFFFull);
+    units[2] = (unsigned int)(value->high & 0xFFFFFFFFULL);
     units[3] = (unsigned int)(value->high >> 32u);
 }
 
@@ -93,7 +93,7 @@ static QasmWide qasm_probability(const unsigned int *record, unsigned int bits)
     value.high = (unsigned long long)record[2] | ((unsigned long long)record[3] << 32u);
     if (bits < 128u)
     {
-        value.high &= (1ull << (bits - 64u)) - 1ull;
+        value.high &= (1ULL << (bits - 64u)) - 1ULL;
     }
     return value;
 }
@@ -119,21 +119,21 @@ void qasm_top_two(QasmTopTwo *top, const QasmWide *value, unsigned long long key
 
 static unsigned long long qasm_lane_bin(const QasmResults *results, unsigned long long lane)
 {
-    unsigned long long bin = 0ull;
+    unsigned long long bin = 0ULL;
     for (unsigned int at = 0u; at < results->measured_count; at += 1u)
     {
-        bin |= ((lane >> results->measured_qubit[at]) & 1ull) << at;
+        bin |= ((lane >> results->measured_qubit[at]) & 1ULL) << at;
     }
     return bin;
 }
 
 static unsigned long long qasm_bin_outcome(const QasmResults *results, unsigned long long bin)
 {
-    unsigned long long outcome = 0ull;
+    unsigned long long outcome = 0ULL;
     for (unsigned int at = 0u; at < results->measured_count; at += 1u)
     {
         const unsigned int clbit = results->circuit->measure[results->measured_qubit[at]] - 1u;
-        outcome |= ((bin >> at) & 1ull) << clbit;
+        outcome |= ((bin >> at) & 1ULL) << clbit;
     }
     return outcome;
 }
@@ -141,7 +141,7 @@ static unsigned long long qasm_bin_outcome(const QasmResults *results, unsigned 
 void qasm_results_lanes(QasmResults *results, const unsigned int *records, unsigned int limbs, unsigned int bits,
                         unsigned long long first, unsigned long long count)
 {
-    for (unsigned long long at = 0ull; at < count; at += 1ull)
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         const QasmWide value = qasm_probability(&records[at * limbs], bits);
         const unsigned long long lane = first + at;
@@ -211,8 +211,8 @@ void qasm_outcome_close(const QasmResults *results, QasmOutcome *outcome)
         best.limb[limb] = outcome->peak_units[limb];
         second.limb[limb] = outcome->runner_up_units[limb];
     }
-    best.sign = ((results->top.best.low | results->top.best.high) != 0ull) ? 1 : 0;
-    second.sign = ((results->top.second.low | results->top.second.high) != 0ull) ? 1 : 0;
+    best.sign = ((results->top.best.low | results->top.best.high) != 0ULL) ? 1 : 0;
+    second.sign = ((results->top.second.low | results->top.second.high) != 0ULL) ? 1 : 0;
     orior_exact_subtract(&best, &second, &gap);
     orior_exact_add(&slack, &slack, &twice);
     outcome->proved = (orior_exact_compare(&gap, &twice) > 0) ? 1u : 0u;
@@ -225,9 +225,9 @@ unsigned long long qasm_device_bytes(const QasmCircuit *circuit)
 {
     if ((circuit == NULL) || (circuit->qubits == 0u) || (circuit->qubits > QASM_QUBITS_MAX))
     {
-        return 0ull;
+        return 0ULL;
     }
-    const unsigned long long lanes = 1ull << circuit->qubits;
+    const unsigned long long lanes = 1ULL << circuit->qubits;
     // the state, the widest program's outputs, the widest index, and the gate records
     const unsigned long long per_lane =
         (QASM_STATE_LIMBS + QASM_WIDE_LIMBS + ENGINE_RECORD_MEMBERS_MAX) * sizeof(unsigned int);
@@ -239,7 +239,7 @@ unsigned long long qasm_device_bytes(const QasmCircuit *circuit)
 
 void qasm_space_release(QasmSpace *space)
 {
-    if (space->lanes == 0ull)
+    if (space->lanes == 0ULL)
     {
         return;
     }
@@ -270,7 +270,7 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = space, .bytes = sizeof(*space), .val = 0);
     space->on_host = on_host;
-    space->lanes = 1ull << circuit->qubits;
+    space->lanes = 1ULL << circuit->qubits;
     const size_t sizes[7] = {(size_t)(space->lanes * QASM_STATE_LIMBS * sizeof(unsigned int)),
                              (size_t)(space->lanes * QASM_WIDE_LIMBS * sizeof(unsigned int)),
                              (size_t)(space->lanes * ENGINE_RECORD_MEMBERS_MAX * sizeof(unsigned int)),
@@ -312,7 +312,7 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
         }
     }
     // |0...0>: amplitude 1 at lane 0
-    const long long one[2] = {1ll << QASM_FRACTION_BITS, 0};
+    const long long one[2] = {1LL << QASM_FRACTION_BITS, 0};
     unsigned int phases[QASM_PHASES * QASM_PHASE_LIMBS];
     QasmGate permute;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &permute, .bytes = sizeof(permute), .val = 0);

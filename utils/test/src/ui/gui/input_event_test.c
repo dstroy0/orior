@@ -29,7 +29,7 @@ int program_main(int word_count, char **words)
     const GuiInput *const down = GUI_DOWN_INPUT(7, 9, GUI_MOD_SHIFT);
     cli_check((down->type == GUI_INPUT_DOWN) && (down->x == 7) && (down->y == 9) && (down->mods == GUI_MOD_SHIFT),
               "a press carries its place and its modifiers");
-    cli_check((down->button == 0u) && (down->name == NULL) && (down->text == NULL) && (down->size == 0ull),
+    cli_check((down->button == 0u) && (down->name == NULL) && (down->text == NULL) && (down->size == 0ULL),
               "and the rest of it is zero");
     const GuiInput *const moved = GUI_MOVED_INPUT(3, 4);
     cli_check((moved->type == GUI_INPUT_MOVED) && (moved->x == 3) && (moved->y == 4),
@@ -44,8 +44,8 @@ int program_main(int word_count, char **words)
               "the wheel carries its turn in units, a part of a notch retained");
     const GuiInput *const key = GUI_KEY_INPUT("Mod+Left");
     cli_check((key->type == GUI_INPUT_KEY) && (key->name != NULL) && (key->name[0] == 'M'), "a key carries its name");
-    const GuiInput *const text = GUI_TEXT_INPUT("ab", 2ull);
-    cli_check((text->type == GUI_INPUT_TEXT) && (text->size == 2ull) && (text->text[1] == 'b'),
+    const GuiInput *const text = GUI_TEXT_INPUT("ab", 2ULL);
+    cli_check((text->type == GUI_INPUT_TEXT) && (text->size == 2ULL) && (text->text[1] == 'b'),
               "text typed carries its bytes");
 
     // the table passes each type to the function it names, and a type it names none for goes nowhere

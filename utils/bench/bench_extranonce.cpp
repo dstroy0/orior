@@ -304,11 +304,11 @@ void measure_extranonce_landscape()
             }
             else if (mode == 1)
             {
-                there = here ^ (1ull << (bench_draw64_next(&generator) % 64u));
+                there = here ^ (1ULL << (bench_draw64_next(&generator) % 64u));
             }
             else if (mode == 2)
             {
-                there = here ^ 0xFFFFFFFFFFFFFFFFull;
+                there = here ^ 0xFFFFFFFFFFFFFFFFULL;
             }
             else
             {

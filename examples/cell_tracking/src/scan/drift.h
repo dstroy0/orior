@@ -14,7 +14,7 @@ extern "C"
 
 // the words of a frame's positive set: one bit a voxel, bit v % 64 of word v / 64, v the linear index
 // z * height * width + y * width + x, as the engine's drift (shift_agreement) reads it
-#define DRIFT_WORDS(voxels) (((unsigned long long)(voxels) + 63ull) / 64ull)
+#define DRIFT_WORDS(voxels) (((unsigned long long)(voxels) + 63ULL) / 64ULL)
 
     typedef struct
     {

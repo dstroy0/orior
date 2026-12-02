@@ -65,7 +65,7 @@ static int gate_same_at(const void *field, size_t corpus_at, size_t needle_at)
     GateField *const gate = (GateField *)field;
     const Chain *const chain = &gate->arrangements->chain[corpus_at - needle_at];
     unsigned int answered = 0u;
-    gate->queries += 1ull;
+    gate->queries += 1ULL;
     if (precept_value(chain->node, chain->nodes, &gate->given[needle_at], &answered) == 0)
     {
         return 0;
@@ -138,10 +138,10 @@ static unsigned long long gate_split_queries(const unsigned char *checks, unsign
     }
     if ((every != 0u) || (count == 1u))
     {
-        return 1ull;
+        return 1ULL;
     }
     const unsigned int half = count / 2u;
-    return 1ull + gate_split_queries(checks, first, half) + gate_split_queries(checks, first + half, count - half);
+    return 1ULL + gate_split_queries(checks, first, half) + gate_split_queries(checks, first + half, count - half);
 }
 
 // How many queries a target takes for every arrangement against every case placed, by what one answer carries. One
@@ -217,7 +217,7 @@ static void gate_put(unsigned int anchor, unsigned int alignments, const size_t 
     {
         return;
     }
-    static char s_rows_bytes[QRY_WRITER_RING_BYTES / 2ull];
+    static char s_rows_bytes[QRY_WRITER_RING_BYTES / 2ULL];
     const size_t rows_room = sizeof(s_rows_bytes);
     size_t rows = 0u;
     for (unsigned int at = 0u; at < alignments; at += 1u)
@@ -254,7 +254,7 @@ static void gate_put(unsigned int anchor, unsigned int alignments, const size_t 
                     ((count == 0u) || (kfile_lines_put(&s_rows, 0u, lines, count) != 0u)) && kdm_write(&s_rows, path);
     platform_cell_released(lines, platform_place_g_program_owner);
     kdm_free(&s_rows);
-    static char s_cases_bytes[QRY_WRITER_RING_BYTES / 2ull];
+    static char s_cases_bytes[QRY_WRITER_RING_BYTES / 2ULL];
     const size_t cases_room = sizeof(s_cases_bytes);
     size_t cases = 0u;
     for (unsigned int at = 0u; at < placed; at += 1u)
@@ -280,8 +280,8 @@ static void gate_put(unsigned int anchor, unsigned int alignments, const size_t 
     }
     const unsigned long long filed = verba_finis.ok(&(VerbaFinisCfg){.cap = cases_room, .at = cases})
                                          ? qry_member_filed(path, s_cases_bytes, cases)
-                                         : 0ull;
-    if (!put || (filed == 0ull))
+                                         : 0ULL;
+    if (!put || (filed == 0ULL))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -337,7 +337,7 @@ static unsigned int gate_relation(unsigned int anchor, const LadderQuestion *cas
     size_t chosen[GATE_DESCENTS_MAX * ORIOR_STEER_ANCHORS];
     unsigned int placed = 0u;
     int resume = 0;
-    s_gate.queries = 0ull;
+    s_gate.queries = 0ULL;
     for (unsigned int descent = 0u; descent < GATE_DESCENTS_MAX; descent += 1u)
     {
         const size_t depth =

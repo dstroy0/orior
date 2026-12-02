@@ -553,7 +553,7 @@ embed_u32 set_bit_count(embed_u32 value)
  */
 embed_u64 version_space(embed_u32 mask)
 {
-    return 1ull << set_bit_count(mask);
+    return 1ULL << set_bit_count(mask);
 }
 
 /**
@@ -650,7 +650,7 @@ int run_version_rolling_checks()
         }
         failed += 1;
     }
-    if (version_space(0u) != 1ull)
+    if (version_space(0u) != 1ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -660,7 +660,7 @@ int run_version_rolling_checks()
         }
         failed += 1;
     }
-    if (version_space(mask) != 65536ull)
+    if (version_space(mask) != 65536ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -690,7 +690,7 @@ int run_version_rolling_checks()
         }
         failed += 1;
     }
-    if (deposit_into_mask(version_space(mask) - 1ull, mask) != mask)
+    if (deposit_into_mask(version_space(mask) - 1ULL, mask) != mask)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -917,7 +917,7 @@ const embed_u32 DEVICE_FOUND_LIMIT = 64u;
 /** @brief Nonces that one device launch claims. Sixty-four million is about thirty milliseconds
  *         at 2 GH/s. That keeps the launch overhead small. The abandon flag still gets a check
  *         often enough for a prompt start on a new job. */
-const embed_u64 DEVICE_NONCE_CHUNK = 1ull << 26;
+const embed_u64 DEVICE_NONCE_CHUNK = 1ULL << 26;
 
 /** @brief Nonzero where the operator asked for the device instead of the eight-lane arm. */
 bool g_use_device = true;

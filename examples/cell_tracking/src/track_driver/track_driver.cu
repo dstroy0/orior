@@ -99,9 +99,9 @@ static int run_part_named(const char *name, RunPart *part)
     return 0;
 }
 
-#define RUN_JOB_GRACE_MICROSECONDS 2000000ull
-#define RUN_JOB_SWEEP_MICROSECONDS 20000ull
-#define RUN_JOB_IDLE_MICROSECONDS 5000000ull
+#define RUN_JOB_GRACE_MICROSECONDS 2000000ULL
+#define RUN_JOB_SWEEP_MICROSECONDS 20000ULL
+#define RUN_JOB_IDLE_MICROSECONDS 5000000ULL
 
 static unsigned int s_override = 0u;
 
@@ -121,10 +121,10 @@ typedef struct
 // requested. The stream, sized by the values, and the seal's passing buffers are left to the peak the daemon tracks.
 static unsigned long long run_job_lattice_bytes(unsigned long long lanes, int lattice, int tower)
 {
-    DevicePoolPlan plan = {0ull, 0ull, 0};
-    device_pool_plan_slice(&plan, (lattice != 0) ? (lanes * sizeof(unsigned short)) : 0ull);
+    DevicePoolPlan plan = {0ULL, 0ULL, 0};
+    device_pool_plan_slice(&plan, (lattice != 0) ? (lanes * sizeof(unsigned short)) : 0ULL);
     const unsigned long long lowered =
-        (tower != 0) ? (tower_reserve_bytes(lanes) + compression_reserve_bytes(lanes)) : 0ull;
+        (tower != 0) ? (tower_reserve_bytes(lanes) + compression_reserve_bytes(lanes)) : 0ULL;
     return device_pool_plan_bytes(&plan) + lowered;
 }
 
@@ -135,14 +135,14 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
     // drifts (`drift`) also allocates what shift_agreement retains for a sample's frame, its extents in the order the
     // drift passes them. Those bytes step with the padded lengths and not the voxels. The max over the samples is
     // taken. A part that gates (`gate`) allocates the gate's pool for the max points a frame over the samples' .points
-    unsigned long long max = 0ull;
-    unsigned long long retained = 0ull;
+    unsigned long long max = 0ULL;
+    unsigned long long retained = 0ULL;
     for (unsigned int at = 0u; at < inputs->count; at += 1u)
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        unsigned long long lanes = 0ull;
-        unsigned long long extent[4] = {0ull, 0ull, 0ull, 0ull};
+        unsigned long long lanes = 0ULL;
+        unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         if (s_ingest != 0u)
         {
             if (engine_source_lanes(inputs->source, inputs->samples[at], &lanes, &error) != 0L)
@@ -158,7 +158,7 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
                     mmgr_line_ch(&engine_note.line, '\n');
                     engine_note_written(&engine_note);
                 }
-                return 0ull;
+                return 0ULL;
             }
         }
         else if (engine_iapx_head(inputs->set, inputs->samples[at], extent, &error) == 0L)
@@ -168,10 +168,10 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
             unsigned int extents[ENGINE_AXES];
             for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
             {
-                extents[axis] = (extent[axis + 1u] <= 0xFFFFFFFFull) ? (unsigned int)extent[axis + 1u] : 0u;
+                extents[axis] = (extent[axis + 1u] <= 0xFFFFFFFFULL) ? (unsigned int)extent[axis + 1u] : 0u;
             }
             const unsigned long long reserve_bytes =
-                (drift != 0) ? shift_agreement_reserve_bytes(ENGINE_AXES, extents) : 0ull;
+                (drift != 0) ? shift_agreement_reserve_bytes(ENGINE_AXES, extents) : 0ULL;
             retained = (reserve_bytes > retained) ? reserve_bytes : retained;
         }
         max = (lanes > max) ? lanes : max;
@@ -189,9 +189,9 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
-        return 0ull;
+        return 0ULL;
     }
-    const unsigned long long gated = (gate != 0) ? sort_reserve_bytes(points) : 0ull;
+    const unsigned long long gated = (gate != 0) ? sort_reserve_bytes(points) : 0ULL;
     if (drift != 0)
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -275,7 +275,7 @@ static int run_job_submit(const char *name, const CfgText *effective, const RunI
                        (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
                             sizeof("/tessera_daemon.exe") <=
                         sizeof(daemon));
-    if ((hashed != 0L) || (job->declared == 0ull) || !placed)
+    if ((hashed != 0L) || (job->declared == 0ULL) || !placed)
     {
         {
             EngineNote engine_note;
@@ -502,21 +502,21 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     int ok = (run_pair_encode(fields, &record, &error) != ENGINE_ERROR) && (index != NULL) && (weight != NULL) &&
-             (flattened->bodies <= 0xFFFFFFFFull);
+             (flattened->bodies <= 0xFFFFFFFFULL);
     for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
     {
         index[2u * lane] = (unsigned int)lane;
         index[(2u * lane) + 1u] = (unsigned int)lane;
     }
-    unsigned long long sweep = 0ull;
+    unsigned long long sweep = 0ULL;
     const EngineRecordSweep itself = {
         record, {prints, prints}, {flattened->bodies, flattened->bodies}, index, flattened->bodies, weight, &sweep,
         &error};
     ok = ok && (engine_record_sweep(&itself) == (long)flattened->bodies);
-    unsigned long long short_of_ceiling = 0ull;
+    unsigned long long short_of_ceiling = 0ULL;
     for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
     {
-        short_of_ceiling += ((unsigned long long)weight[lane] != PRINT_PAIR_CEILING) ? 1ull : 0ull;
+        short_of_ceiling += ((unsigned long long)weight[lane] != PRINT_PAIR_CEILING) ? 1ULL : 0ULL;
     }
     for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
     {
@@ -529,7 +529,7 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
     unsigned int outputs[PRINT_PAIR_OUTPUTS];
     EngineRecordRequest encode_request;
     ok = ok && (run_pair_request(fields, program, outputs, &encode_request) != 0);
-    unsigned long long across_sweep = 0ull;
+    unsigned long long across_sweep = 0ULL;
     const EngineRecordSweep across = {record,
                                       {prints, prints},
                                       {flattened->bodies, flattened->bodies},
@@ -542,11 +542,11 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
         NULL, {prints, prints}, {flattened->bodies, flattened->bodies}, index, flattened->bodies, host, NULL, &error};
     ok = ok && (host != NULL) && (engine_record_sweep(&across) == (long)flattened->bodies) &&
          (engine_record_host(&encode_request, &across_host) == (long)flattened->bodies);
-    unsigned long long differ = 0ull;
+    unsigned long long differ = 0ULL;
     unsigned long long lightest = PRINT_PAIR_CEILING;
     for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
     {
-        differ += (weight[lane] != host[lane]) ? 1ull : 0ull;
+        differ += (weight[lane] != host[lane]) ? 1ULL : 0ULL;
         lightest = ((unsigned long long)weight[lane] < lightest) ? (unsigned long long)weight[lane] : lightest;
     }
     if (ok)
@@ -583,7 +583,7 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
     platform_cell_released(weight, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
     cycle_record_release(record);
-    return (ok && (short_of_ceiling == 0ull) && (differ == 0ull)) ? 0 : 1;
+    return (ok && (short_of_ceiling == 0ULL) && (differ == 0ULL)) ? 0 : 1;
 }
 
 #define RUN_STEER_STEPS 7u
@@ -629,7 +629,7 @@ static int run_steer_proof(const FlattenResident *flattened, const unsigned int 
     unsigned int *const host =
         ok ? (unsigned int *)platform_cell_taken((lanes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0)
            : NULL;
-    unsigned long long sweep = 0ull;
+    unsigned long long sweep = 0ULL;
     const EngineRecordSweep run = {record,
                                    {flattened->magnitudes, prints},
                                    {flattened->bodies, flattened->bodies},
@@ -648,12 +648,12 @@ static int run_steer_proof(const FlattenResident *flattened, const unsigned int 
                                         &error};
     ok = ok && (verdict != NULL) && (host != NULL) && (engine_record_sweep(&run) == (long)flattened->bodies) &&
          (engine_record_host(&encode_request, &host_run) == (long)flattened->bodies);
-    unsigned long long truthy = 0ull;
-    unsigned long long differ = 0ull;
+    unsigned long long truthy = 0ULL;
+    unsigned long long differ = 0ULL;
     for (size_t lane = 0u; ok && (lane < lanes); lane += 1u)
     {
-        truthy += (verdict[lane] != 0u) ? 1ull : 0ull;
-        differ += (verdict[lane] != host[lane]) ? 1ull : 0ull;
+        truthy += (verdict[lane] != 0u) ? 1ULL : 0ULL;
+        differ += (verdict[lane] != host[lane]) ? 1ULL : 0ULL;
     }
     if (ok)
     {
@@ -686,7 +686,7 @@ static int run_steer_proof(const FlattenResident *flattened, const unsigned int 
     platform_cell_released(verdict, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
     cycle_record_release(record);
-    return (ok && (truthy == flattened->bodies) && (differ == 0ull)) ? 0 : 1;
+    return (ok && (truthy == flattened->bodies) && (differ == 0ULL)) ? 0 : 1;
 }
 
 static int run_vocabulary_proof(const FlattenResident *flattened, const unsigned int *prints,
@@ -723,7 +723,7 @@ static int run_vocabulary_proof(const FlattenResident *flattened, const unsigned
         (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const host =
         (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned long long sweep = 0ull;
+    unsigned long long sweep = 0ULL;
     const EngineRecordSweep run = {
         record, {flattened->magnitudes}, {flattened->bodies}, NULL, flattened->bodies, device, &sweep, &error};
     const EngineRecordSweep host_run = {
@@ -732,24 +732,24 @@ static int run_vocabulary_proof(const FlattenResident *flattened, const unsigned
                    (engine_record_host(&encode_request, &host_run) == (long)flattened->bodies);
     const unsigned int band_offset = fields->offset[1u + MAX_TREE_FIELD_MOMENT_ZY];
     const unsigned int band_bits = fields->bits[1u + MAX_TREE_FIELD_MOMENT_ZY];
-    unsigned long long order[3] = {0ull, 0ull, 0ull};
-    unsigned long long broken = 0ull;
-    unsigned long long against_print = 0ull;
-    unsigned long long differ = 0ull;
-    for (unsigned long long body = 0ull; ok && (body < flattened->bodies); body += 1ull)
+    unsigned long long order[3] = {0ULL, 0ULL, 0ULL};
+    unsigned long long broken = 0ULL;
+    unsigned long long against_print = 0ULL;
+    unsigned long long differ = 0ULL;
+    for (unsigned long long body = 0ULL; ok && (body < flattened->bodies); body += 1ULL)
     {
         const unsigned int *const lane = &device[body * out_limbs];
         const int sign = engine_packed_signed(lane, 0u, 2u);
         const int above = engine_packed_signed(lane, 2u, 2u);
         const int below = engine_packed_signed(lane, 4u, 2u);
         const int band = engine_packed_signed(&prints[body * print_limbs], band_offset, band_bits);
-        order[sign + 1] += 1ull;
-        broken += ((above != ((sign < 0) ? 1 : 0)) || (below != -above)) ? 1ull : 0ull;
-        against_print += ((band != 0) && (((band < 0) ? -1 : 1) != sign)) ? 1ull : 0ull;
+        order[sign + 1] += 1ULL;
+        broken += ((above != ((sign < 0) ? 1 : 0)) || (below != -above)) ? 1ULL : 0ULL;
+        against_print += ((band != 0) && (((band < 0) ? -1 : 1) != sign)) ? 1ULL : 0ULL;
         differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = lane, .other = &host[body * out_limbs],
                               .bytes = out_limbs * sizeof(unsigned int)) != 0)
-                      ? 1ull
-                      : 0ull;
+                      ? 1ULL
+                      : 0ULL;
     }
     if (ok)
     {
@@ -788,7 +788,7 @@ static int run_vocabulary_proof(const FlattenResident *flattened, const unsigned
     platform_cell_released(device, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
     cycle_record_release(record);
-    return (ok && (broken == 0ull) && (against_print == 0ull) && (differ == 0ull)) ? 0 : 1;
+    return (ok && (broken == 0ULL) && (against_print == 0ULL) && (differ == 0ULL)) ? 0 : 1;
 }
 
 static int run_fingerprint(const RunInputs *inputs)
@@ -859,13 +859,13 @@ static int run_fingerprint(const RunInputs *inputs)
     }
     unsigned int *const records = (unsigned int *)platform_cell_taken(
         ((size_t)flattened.bodies * out_limbs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned long long sweep = 0ull;
+    unsigned long long sweep = 0ULL;
     const unsigned long long started = engine_clock_microseconds();
     const EngineRecordSweep run = {
         record, {flattened.magnitudes}, {flattened.bodies}, NULL, flattened.bodies, records, &sweep, &error};
     const int ok = (records != NULL) && (engine_record_sweep(&run) == (long)flattened.bodies);
     const unsigned long long elapsed = engine_clock_microseconds() - started;
-    unsigned long long crc = ~0ull;
+    unsigned long long crc = ~0ULL;
     for (size_t limb = 0u; ok && (limb < (size_t)flattened.bodies * out_limbs); limb += 1u)
     {
         for (unsigned int place = 0u; place < 4u; place += 1u)
@@ -904,7 +904,7 @@ static int run_fingerprint(const RunInputs *inputs)
         }
         track_error_report("fingerprint sweep", &error);
     }
-    const int indexed = ok && (flattened.bodies <= 0xFFFFFFFFull);
+    const int indexed = ok && (flattened.bodies <= 0xFFFFFFFFULL);
     unsigned int *const reversed =
         indexed ? (unsigned int *)platform_cell_taken(((size_t)flattened.bodies + 1u) * sizeof(unsigned int),
                                                       platform_place_g_program_owner, 0)
@@ -914,24 +914,24 @@ static int run_fingerprint(const RunInputs *inputs)
             ? (unsigned int *)platform_cell_taken(((size_t)flattened.bodies * out_limbs + 1u) * sizeof(unsigned int),
                                                   platform_place_g_program_owner, 0)
             : NULL;
-    for (unsigned long long lane = 0ull; (reversed != NULL) && (lane < flattened.bodies); lane += 1ull)
+    for (unsigned long long lane = 0ULL; (reversed != NULL) && (lane < flattened.bodies); lane += 1ULL)
     {
-        reversed[lane] = (unsigned int)(flattened.bodies - 1ull - lane);
+        reversed[lane] = (unsigned int)(flattened.bodies - 1ULL - lane);
     }
-    unsigned long long gather_sweep = 0ull;
+    unsigned long long gather_sweep = 0ULL;
     const EngineRecordSweep through = {
         record, {flattened.magnitudes}, {flattened.bodies}, reversed, flattened.bodies, gathered, &gather_sweep,
         &error};
     const int gather =
         (reversed != NULL) && (gathered != NULL) && (engine_record_sweep(&through) == (long)flattened.bodies);
-    unsigned long long misplaced = 0ull;
-    for (unsigned long long lane = 0ull; gather && (lane < flattened.bodies); lane += 1ull)
+    unsigned long long misplaced = 0ULL;
+    for (unsigned long long lane = 0ULL; gather && (lane < flattened.bodies); lane += 1ULL)
     {
         misplaced += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &gathered[lane * out_limbs],
-                                 .other = &records[(flattened.bodies - 1ull - lane) * out_limbs],
+                                 .other = &records[(flattened.bodies - 1ULL - lane) * out_limbs],
                                  .bytes = out_limbs * sizeof(unsigned int)) != 0)
-                         ? 1ull
-                         : 0ull;
+                         ? 1ULL
+                         : 0ULL;
     }
     if (gather)
     {
@@ -969,13 +969,13 @@ static int run_fingerprint(const RunInputs *inputs)
         NULL, {flattened.magnitudes}, {flattened.bodies}, NULL, flattened.bodies, host, NULL, &error};
     const int ported = (host != NULL) && (engine_record_host(&encode_request, &host_run) == (long)flattened.bodies);
     const unsigned long long host_elapsed = engine_clock_microseconds() - host_started;
-    unsigned long long differ = 0ull;
-    for (unsigned long long body = 0ull; ported && (body < flattened.bodies); body += 1ull)
+    unsigned long long differ = 0ULL;
+    for (unsigned long long body = 0ULL; ported && (body < flattened.bodies); body += 1ULL)
     {
         differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &host[body * out_limbs],
                               .other = &records[body * out_limbs], .bytes = out_limbs * sizeof(unsigned int)) != 0)
-                      ? 1ull
-                      : 0ull;
+                      ? 1ULL
+                      : 0ULL;
     }
     if (ported)
     {
@@ -1008,7 +1008,7 @@ static int run_fingerprint(const RunInputs *inputs)
     platform_cell_released(records, platform_place_g_program_owner);
     cycle_record_release(record);
     flatten_release(&flattened);
-    return (ok && gather && (misplaced == 0ull) && ported && (differ == 0ull) && (vocabulary == 0) && (paired == 0) &&
+    return (ok && gather && (misplaced == 0ULL) && ported && (differ == 0ULL) && (vocabulary == 0) && (paired == 0) &&
             (steered == 0))
                ? 0
                : 1;
@@ -1030,13 +1030,13 @@ static int run_flattened_prepare(const RunInputs *inputs, FlattenResident *flatt
         (size_t)flattened_set->samples + 2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
     int ok = (*starts != NULL) && (sample_bits <= 32u);
     unsigned int previous = 0u;
-    for (unsigned long long body = 0ull; ok && (body < flattened_set->bodies); body += 1ull)
+    for (unsigned long long body = 0ULL; ok && (body < flattened_set->bodies); body += 1ULL)
     {
         const unsigned int sample = engine_packed_unsigned(
             &flattened_set->magnitudes[body * flattened_set->layout.limbs], sample_offset, sample_bits);
         ok = (sample < flattened_set->samples) && (sample >= previous);
         previous = sample;
-        (*starts)[ok ? (sample + 1u) : 0u] += ok ? 1ull : 0ull;
+        (*starts)[ok ? (sample + 1u) : 0u] += ok ? 1ULL : 0ULL;
     }
     for (unsigned int sample = 0u; ok && (sample < flattened_set->samples); sample += 1u)
     {
@@ -1369,7 +1369,7 @@ static int run_print_match_prepare(const RunInputs *inputs, const FlattenResiden
     *prints = ok ? (unsigned int *)platform_cell_taken(((size_t)flattened->bodies * limbs + 1u) * sizeof(unsigned int),
                                                        platform_place_g_program_owner, 0)
                  : NULL;
-    unsigned long long sweep = 0ull;
+    unsigned long long sweep = 0ULL;
     const EngineRecordSweep run = {
         record, {flattened->magnitudes}, {flattened->bodies}, NULL, flattened->bodies, *prints, &sweep, &error};
     ok = ok && (*prints != NULL) && (engine_record_sweep(&run) == (long)flattened->bodies);
@@ -1472,7 +1472,7 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
     }
     EdgeResults pooled;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &pooled, .bytes = sizeof(pooled), .val = 0);
-    const unsigned long long started = engine_clock_microseconds() / 1000ull;
+    const unsigned long long started = engine_clock_microseconds() / 1000ULL;
     int failures = 0;
     for (unsigned int sample = 0u; sample < inputs->count; sample += 1u)
     {
@@ -1567,7 +1567,7 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
     survey_report();
     EngineBodiesResults results;
     engine_bodies_results(&results);
-    if (results.frames != 0ull)
+    if (results.frames != 0ULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "    bodies: proved on ");
@@ -1585,7 +1585,7 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
     }
     EngineResidualResults residual;
     engine_residual_results(&residual);
-    if (residual.frames != 0ull)
+    if (residual.frames != 0ULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "    residual: ");
@@ -1604,7 +1604,7 @@ static int run_track(const TreeRules *rules, const RunInputs *inputs)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    const unsigned long long wall = (engine_clock_microseconds() / 1000ull) - started;
+    const unsigned long long wall = (engine_clock_microseconds() / 1000ULL) - started;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "\n  ");

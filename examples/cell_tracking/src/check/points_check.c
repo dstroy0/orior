@@ -243,13 +243,13 @@ static int points_check_rebuild(const char *root, PointsCheckSet *set, unsigned 
         platform_cell_released(one, platform_place_g_program_owner);
         return 0;
     }
-    unsigned long long found_count = 0ull;
+    unsigned long long found_count = 0ULL;
     unsigned long long least[POINTS_CHECK_FOOTING_WORDS];
     unsigned long long max[POINTS_CHECK_FOOTING_WORDS];
     for (unsigned int word = 0u; word < POINTS_CHECK_FOOTING_WORDS; word += 1u)
     {
-        least[word] = ~0ull;
-        max[word] = 0ull;
+        least[word] = ~0ULL;
+        max[word] = 0ULL;
     }
     int complete = 1;
     for (unsigned int at = 0u; at < set->count; at += 1u)
@@ -277,45 +277,45 @@ static int points_check_rebuild(const char *root, PointsCheckSet *set, unsigned 
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
-            faults[POINTS_CHECK_READINGS_UNREAD] += 1ull;
+            faults[POINTS_CHECK_READINGS_UNREAD] += 1ULL;
             complete = 0;
             continue;
         }
-        unsigned long long total = 0ull;
+        unsigned long long total = 0ULL;
         for (unsigned int value = 0u; value < POINTS_CHECK_READINGS; value += 1u)
         {
-            const int fits = (one[value] <= (~0ull - total)) && (one[value] <= (~0ull - set->counts[value]));
-            faults[POINTS_CHECK_SUM_PAST_64] += fits ? 0ull : 1ull;
+            const int fits = (one[value] <= (~0ULL - total)) && (one[value] <= (~0ULL - set->counts[value]));
+            faults[POINTS_CHECK_SUM_PAST_64] += fits ? 0ULL : 1ULL;
             complete = complete && fits;
-            total += fits ? one[value] : 0ull;
-            set->counts[value] += fits ? one[value] : 0ull;
+            total += fits ? one[value] : 0ULL;
+            set->counts[value] += fits ? one[value] : 0ULL;
         }
         set->totals[at] = total;
-        found_count += (footing[0] == 1ull) ? 1ull : 0ull;
-        for (unsigned int word = 1u; (footing[0] == 1ull) && (word < POINTS_CHECK_FOOTING_WORDS); word += 1u)
+        found_count += (footing[0] == 1ULL) ? 1ULL : 0ULL;
+        for (unsigned int word = 1u; (footing[0] == 1ULL) && (word < POINTS_CHECK_FOOTING_WORDS); word += 1u)
         {
             least[word] = (footing[word] < least[word]) ? footing[word] : least[word];
             max[word] = (footing[word] > max[word]) ? footing[word] : max[word];
         }
     }
     platform_cell_released(one, platform_place_g_program_owner);
-    unsigned long long running = 0ull;
+    unsigned long long running = 0ULL;
     for (unsigned int value = 0u; value < POINTS_CHECK_READINGS; value += 1u)
     {
-        const int fits = set->counts[value] <= (~0ull - running);
-        faults[POINTS_CHECK_SUM_PAST_64] += fits ? 0ull : 1ull;
+        const int fits = set->counts[value] <= (~0ULL - running);
+        faults[POINTS_CHECK_SUM_PAST_64] += fits ? 0ULL : 1ULL;
         complete = complete && fits;
-        running += fits ? set->counts[value] : 0ull;
+        running += fits ? set->counts[value] : 0ULL;
         set->contrast[value] = running;
     }
     set->rebuilt_readings = running;
     set->rebuilt_bits = 0u;
-    while ((set->rebuilt_bits < 64u) && ((running >> set->rebuilt_bits) != 0ull))
+    while ((set->rebuilt_bits < 64u) && ((running >> set->rebuilt_bits) != 0ULL))
     {
         set->rebuilt_bits += 1u;
     }
     const int agrees = complete && (set->rebuilt_readings == set->readings) && (set->rebuilt_bits == set->bits);
-    faults[POINTS_CHECK_SET_NOT_REBUILT] += agrees ? 0ull : 1ull;
+    faults[POINTS_CHECK_SET_NOT_REBUILT] += agrees ? 0ULL : 1ULL;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  rebuilt from the ");
@@ -398,12 +398,12 @@ static int points_check_sample(const char *root, const char *sample, const Point
                      ? at
                      : listed;
     }
-    mine[POINTS_CHECK_NOT_LISTED] += (listed == set->count) ? 1ull : 0ull;
+    mine[POINTS_CHECK_NOT_LISTED] += (listed == set->count) ? 1ULL : 0ULL;
     char path[POINTS_CHECK_PATH];
     PlatformFile *const file =
         points_check_path(path, sizeof(path), root, sample, ".points") ? platform_file_open(path, "rb") : NULL;
     unsigned int head[POINTS_CHECK_HEAD_WORDS];
-    unsigned long long readings = 0ull;
+    unsigned long long readings = 0ULL;
     unsigned long long *const contrast = (unsigned long long *)platform_cell_taken(
         POINTS_CHECK_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, 0);
     int ok = (file != NULL) && (contrast != NULL) && points_check_read(file, head, sizeof(head)) &&
@@ -419,7 +419,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        faults[POINTS_CHECK_POINTS_UNREAD] += 1ull;
+        faults[POINTS_CHECK_POINTS_UNREAD] += 1ULL;
         faults[POINTS_CHECK_NOT_LISTED] += mine[POINTS_CHECK_NOT_LISTED];
         if (file != NULL)
         {
@@ -437,7 +437,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
     }
     const int rebuilt = (head[5] == set->rebuilt_bits) && (readings == set->rebuilt_readings) &&
                         (contrast_differs == POINTS_CHECK_READINGS);
-    mine[POINTS_CHECK_HEAD_NOT_REBUILT] += rebuilt ? 0ull : 1ull;
+    mine[POINTS_CHECK_HEAD_NOT_REBUILT] += rebuilt ? 0ULL : 1ULL;
     if (first->recorded == 0)
     {
         first->recorded = 1;
@@ -449,13 +449,13 @@ static int points_check_sample(const char *root, const char *sample, const Point
     const int agrees = (head[4] == first->head[4]) && (head[5] == first->head[5]) && (readings == first->readings) &&
                        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = contrast, .other = first->contrast,
                                    .bytes = POINTS_CHECK_READINGS * sizeof(unsigned long long)) == 0);
-    mine[POINTS_CHECK_HEAD_DIFFERS] += agrees ? 0ull : 1ull;
+    mine[POINTS_CHECK_HEAD_DIFFERS] += agrees ? 0ULL : 1ULL;
     platform_cell_released(contrast, platform_place_g_program_owner);
     const unsigned long long plane = (unsigned long long)head[2] * head[3];
     const unsigned long long view = plane * head[1];
-    mine[POINTS_CHECK_EMPTY_VIEW] += ((head[0] == 0u) || (view == 0ull)) ? 1ull : 0ull;
+    mine[POINTS_CHECK_EMPTY_VIEW] += ((head[0] == 0u) || (view == 0ULL)) ? 1ULL : 0ULL;
     const unsigned int limbs = head[4];
-    unsigned long long points = 0ull;
+    unsigned long long points = 0ULL;
     unsigned int least = 0xFFFFFFFFu;
     unsigned int max = 0u;
     unsigned int frame = 0u;
@@ -465,7 +465,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
         ok = points_check_read(file, &count, sizeof(count));
         if (ok && ((unsigned long long)count > view))
         {
-            mine[POINTS_CHECK_COUNT_PAST_VIEW] += 1ull;
+            mine[POINTS_CHECK_COUNT_PAST_VIEW] += 1ULL;
             ok = 0;
         }
         // a count within the view is below 2^32, and its levels are stored only when their words fit a size_t
@@ -476,14 +476,14 @@ static int points_check_sample(const char *root, const char *sample, const Point
              points_check_read(file, capacity->levels, (size_t)words * sizeof(unsigned int));
         if (ok == 0)
         {
-            mine[POINTS_CHECK_FRAME_SHORT] += (mine[POINTS_CHECK_COUNT_PAST_VIEW] == 0ull) ? 1ull : 0ull;
+            mine[POINTS_CHECK_FRAME_SHORT] += (mine[POINTS_CHECK_COUNT_PAST_VIEW] == 0ULL) ? 1ULL : 0ULL;
             break;
         }
         for (unsigned int point = 0u; point < count; point += 1u)
         {
             mine[POINTS_CHECK_OUT_OF_ORDER] +=
-                ((point != 0u) && (capacity->voxels[point] <= capacity->voxels[point - 1u])) ? 1ull : 0ull;
-            mine[POINTS_CHECK_OUTSIDE] += ((unsigned long long)capacity->voxels[point] >= view) ? 1ull : 0ull;
+                ((point != 0u) && (capacity->voxels[point] <= capacity->voxels[point - 1u])) ? 1ULL : 0ULL;
+            mine[POINTS_CHECK_OUTSIDE] += ((unsigned long long)capacity->voxels[point] >= view) ? 1ULL : 0ULL;
             const unsigned int *const level = &capacity->levels[(size_t)point * limbs];
             int nonzero = 0;
             for (unsigned int limb = 0u; limb < limbs; limb += 1u)
@@ -491,22 +491,22 @@ static int points_check_sample(const char *root, const char *sample, const Point
                 nonzero = nonzero || (level[limb] != 0u);
             }
             const int positive = (limbs != 0u) && nonzero && ((level[limbs - 1u] & POINTS_CHECK_TOP_BIT) == 0u);
-            mine[POINTS_CHECK_NOT_POSITIVE] += positive ? 0ull : 1ull;
+            mine[POINTS_CHECK_NOT_POSITIVE] += positive ? 0ULL : 1ULL;
         }
         points += count;
         least = (count < least) ? count : least;
         max = (count > max) ? count : max;
     }
     const int ended = ok && points_check_ended(file);
-    mine[POINTS_CHECK_PAST_LAST_FRAME] += (ok && (ended == 0)) ? 1ull : 0ull;
+    mine[POINTS_CHECK_PAST_LAST_FRAME] += (ok && (ended == 0)) ? 1ULL : 0ULL;
     platform_file_close(file);
     // a sample's readings are every voxel of every frame, read once; a sample not in scan.set has no readings to
     // contain
-    const unsigned long long total = (listed != set->count) ? set->totals[listed] : 0ull;
+    const unsigned long long total = (listed != set->count) ? set->totals[listed] : 0ULL;
     const int counted =
-        (listed != set->count) && (head[0] != 0u) && (view <= (~0ull / head[0])) && (total == (view * head[0]));
-    mine[POINTS_CHECK_READINGS_NOT_VIEW] += ((listed != set->count) && (counted == 0)) ? 1ull : 0ull;
-    unsigned long long fault_count = 0ull;
+        (listed != set->count) && (head[0] != 0u) && (view <= (~0ULL / head[0])) && (total == (view * head[0]));
+    mine[POINTS_CHECK_READINGS_NOT_VIEW] += ((listed != set->count) && (counted == 0)) ? 1ULL : 0ULL;
+    unsigned long long fault_count = 0ULL;
     for (unsigned int fault = 0u; fault < POINTS_CHECK_FAULTS; fault += 1u)
     {
         faults[fault] += mine[fault];
@@ -530,7 +530,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
         mmgr_line_put(output_line, ", ");
         mmgr_line_decimal_columns(output_line, points, 9u);
         mmgr_line_put(output_line, " points, ");
-        mmgr_line_decimal(output_line, (points != 0ull) ? least : 0u, 1u);
+        mmgr_line_decimal(output_line, (points != 0ULL) ? least : 0u, 1u);
         mmgr_line_put(output_line, " to ");
         mmgr_line_decimal(output_line, max, 1u);
         mmgr_line_put(output_line, " a frame; limbs ");
@@ -566,7 +566,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    return fault_count == 0ull;
+    return fault_count == 0ULL;
 }
 
 int program_main(int count, char **arguments)
@@ -599,7 +599,7 @@ int program_main(int count, char **arguments)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &set, .bytes = sizeof(set), .val = 0);
     if (points_check_set_read(root, &set) == 0)
     {
-        faults[POINTS_CHECK_SET_UNREAD] += 1ull;
+        faults[POINTS_CHECK_SET_UNREAD] += 1ULL;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  faults: ");
@@ -630,12 +630,12 @@ int program_main(int count, char **arguments)
         return 1;
     }
     unsigned int clean = 0u;
-    unsigned long long points = 0ull;
+    unsigned long long points = 0ULL;
     for (int at = 2; at < count; at += 1)
     {
         clean += points_check_sample(root, arguments[at], &set, &first, &workspace, faults, &points) ? 1u : 0u;
     }
-    unsigned long long total = 0ull;
+    unsigned long long total = 0ULL;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  checked ");
@@ -672,5 +672,5 @@ int program_main(int count, char **arguments)
     platform_cell_released(workspace.voxels, platform_place_g_program_owner);
     platform_cell_released(workspace.levels, platform_place_g_program_owner);
     points_check_set_free(&set);
-    return (total == 0ull) ? 0 : 1;
+    return (total == 0ULL) ? 0 : 1;
 }

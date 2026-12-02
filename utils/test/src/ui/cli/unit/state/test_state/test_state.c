@@ -36,7 +36,7 @@ static int file_exists(const char *name)
 // the entries saved
 static void entries_saved(void)
 {
-    VerbaLinea changes = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea changes = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_ch(&changes, '{');
     for (unsigned int at = 0u; at < STATE_ENTRIES; at += 1u)
     {
@@ -46,14 +46,14 @@ static void entries_saved(void)
         EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &changes, .text = s_entries[at][1], .length = CLI_UNITY_LENGTH(s_entries[at][1]));
     }
     mmgr_line_ch(&changes, '}');
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = s_folder, .changes = s_text, .length = changes.at, .err_msg = &err_msg));
 }
 
 // what the folder's state reads, parsed: the root's node, the text NUL-terminated in s_read
 static unsigned int state_read(void)
 {
-    VerbaLinea read = {s_read, sizeof(s_read), 0ull};
+    VerbaLinea read = {s_read, sizeof(s_read), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_state_out.read, CliStateOutCfg, .folder = s_folder, .out = &read));
     unsigned int root = CLI_JSON_NONE;
     (void)cli_unity_parsed(s_read, read.at, &root);
@@ -66,7 +66,7 @@ static void entries_removed(void)
 {
     static const char s_removed[] = "{\"zoom\":null,\"themes\":\"[{\\\"name\\\":\\\"Night\\\",\\\"base\\\":\\\"dark\\\","
                                     "\\\"colors\\\":{}}]\",\"backup.D:/tree\\nsrc/a.rs\":null}";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = s_folder, .changes = s_removed, .length = sizeof(s_removed) - 1u, .err_msg = &err_msg));
 }
 
@@ -83,7 +83,7 @@ void tearDown(void)
 
 void test_nothing_reads_before_anything_is_saved(void)
 {
-    VerbaLinea read = {s_read, sizeof(s_read), 0ull};
+    VerbaLinea read = {s_read, sizeof(s_read), 0ULL};
     TEST_ASSERT_FALSE(file_exists("state.json"));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_state_out.read, CliStateOutCfg, .folder = s_folder, .out = &read));
 }
@@ -144,7 +144,7 @@ void test_a_null_entry_removes_it(void)
 
 void test_a_value_saved_as_null_takes_its_entry_out(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(cli_state_value_save(&(CliStateValueCfg){.folder = s_folder, .key = "macro.one", .value = "keys", .err_msg = &err_msg}));
     TEST_ASSERT_EQUAL_STRING("keys", cli_unity_member_text(state_read(), "macro.one"));
     TEST_ASSERT_TRUE(cli_state_value_save(&(CliStateValueCfg){.folder = s_folder, .key = "macro.one", .value = NULL, .err_msg = &err_msg}));
@@ -163,16 +163,16 @@ void test_a_save_over_a_file_that_is_not_an_object_is_refused_with_a_reason(void
 {
     static const char s_late[] = "{\"late\":\"x\"}";
     cli_unity_file(s_folder, "state.json", "not an object of entries");
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = s_folder, .changes = s_late, .length = sizeof(s_late) - 1u, .err_msg = &err_msg));
-    TEST_ASSERT_NOT_EQUAL(0ull, err_msg.at);
+    TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }
 
 void test_a_refused_save_leaves_the_stored_file_unchanged(void)
 {
     static const char s_late[] = "{\"late\":\"x\"}";
     cli_unity_file(s_folder, "state.json", "not an object of entries");
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     (void)EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = s_folder, .changes = s_late, .length = sizeof(s_late) - 1u, .err_msg = &err_msg);
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "state.json", .joined = path);
@@ -202,7 +202,7 @@ void test_an_entry_is_read_by_its_place_and_its_size_by_its_key(void)
         }
     }
     TEST_ASSERT_TRUE(zoom_read);
-    TEST_ASSERT_EQUAL_UINT64(3ull, cli_state_entry_size(&(CliStateEntryCfg){.entries = &entries, .key = "zoom"}));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, cli_state_entry_size(&(CliStateEntryCfg){.entries = &entries, .key = "zoom"}));
     TEST_ASSERT_EQUAL_UINT64(CLI_STATE_NONE, cli_state_entry_size(&(CliStateEntryCfg){.entries = &entries, .key = "none"}));
     cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries, .owner = g_cli_text_owner});
 }
@@ -211,7 +211,7 @@ void test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read
 {
     static const char s_values[] = "{\"a\":\"text\",\"b\":[1,2]}";
     char text[64];
-    VerbaLinea out = {text, sizeof(text), 0ull};
+    VerbaLinea out = {text, sizeof(text), 0ULL};
     unsigned int root = CLI_JSON_NONE;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_state_table.is_synced, CliStateCfg, .key = "themes"));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_state_table.is_synced, CliStateCfg, .key = "backup.D:/tree\nsrc/a.rs"));
@@ -219,7 +219,7 @@ void test_the_synced_entries_are_the_settings_and_the_themes_and_a_value_is_read
     const CliJson *const json = cli_unity_parsed(s_values, sizeof(s_values) - 1u, &root);
     EMBED_CALL(cli_state_json.read_back, CliStateJsonCfg, .json = json, .value = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = root, .name = "a"), .out = &out);
     CLI_TEST_ASSERT_TEXT("text", text, out.at);
-    out.at = 0ull;
+    out.at = 0ULL;
     EMBED_CALL(cli_state_json.read_back, CliStateJsonCfg, .json = json, .value = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = root, .name = "b"), .out = &out);
     CLI_TEST_ASSERT_TEXT("[1,2]", text, out.at);
 }

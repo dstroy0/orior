@@ -72,7 +72,7 @@ void setUp(void)
 {
     cli_unity_begun();
     s_event_count = 0u;
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
     s_started = 0;
     s_opened = 0;
 }
@@ -82,7 +82,7 @@ void tearDown(void)
     if (s_opened)
     {
         char closed[64];
-        VerbaLinea closing = {closed, sizeof(closed), 0ull};
+        VerbaLinea closing = {closed, sizeof(closed), 0ULL};
         (void)EMBED_CALL(cli_servers_path_out_err_msg_from_to.close, CliServersPathOutErrMsgFromToCfg, .path = s_file, .err_msg = &closing);
     }
     if (s_started)
@@ -95,7 +95,7 @@ void test_the_folder_mark_in_options_is_the_folder_escaped_for_json(void)
 {
     static const char s_text[] = "{\"at\":\"{folder}/x\"}";
     char out[256];
-    VerbaLinea escaped = {out, sizeof(out), 0ull};
+    VerbaLinea escaped = {out, sizeof(out), 0ULL};
     EMBED_CALL(cli_servers_text_internal.plugin_folder_append, CliServersTextCtx, .written = &escaped, .text = s_text, .length = sizeof(s_text) - 1u, .folder = "C:\\a \"b\"", .escaped = 1);
     (void)mmgr_line_finish(&escaped);
     TEST_ASSERT_EQUAL_STRING("{\"at\":\"C:\\\\a \\\"b\\\"/x\"}", out);
@@ -104,8 +104,8 @@ void test_the_folder_mark_in_options_is_the_folder_escaped_for_json(void)
 void test_the_folder_mark_in_an_argument_is_the_folder_unchanged(void)
 {
     char word[256];
-    VerbaLinea plain = {word, sizeof(word), 0ull};
-    EMBED_CALL(cli_servers_text_internal.plugin_folder_append, CliServersTextCtx, .written = &plain, .text = "{folder}/x", .length = 10ull, .folder = "C:\\a", .escaped = 0);
+    VerbaLinea plain = {word, sizeof(word), 0ULL};
+    EMBED_CALL(cli_servers_text_internal.plugin_folder_append, CliServersTextCtx, .written = &plain, .text = "{folder}/x", .length = 10ULL, .folder = "C:\\a", .escaped = 0);
     (void)mmgr_line_finish(&plain);
     TEST_ASSERT_EQUAL_STRING("C:\\a/x", word);
 }

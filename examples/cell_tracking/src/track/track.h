@@ -17,9 +17,9 @@ static const unsigned int AXIS_WEIGHTS[3] = {16u, 1u, 1u};
 
 #define LINK_MAGNITUDE_BITS 40u
 
-#define LINK_MAGNITUDE_MASK ((1ull << LINK_MAGNITUDE_BITS) - 1ull)
+#define LINK_MAGNITUDE_MASK ((1ULL << LINK_MAGNITUDE_BITS) - 1ULL)
 
-static_assert(((unsigned long long)LINK_SWEEP_STEPS << LINK_MAGNITUDE_BITS) != 0ull,
+static_assert(((unsigned long long)LINK_SWEEP_STEPS << LINK_MAGNITUDE_BITS) != 0ULL,
               "track_driver: the swept step must stay inside an unsigned long long");
 
 typedef struct
@@ -213,7 +213,7 @@ void track_group_voxels(EngineBuffers *buffers, unsigned int buffer_at, const un
 
 #define WEB_MEMBERS 24u
 
-#define DAMP_DEVIATIONS 3ull
+#define DAMP_DEVIATIONS 3ULL
 
 typedef struct
 {

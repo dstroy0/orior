@@ -12,13 +12,13 @@ static void assert_maps_as_written(unsigned long long length)
 {
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "bytes.txt", .joined = full);
-    for (unsigned long long at = 0ull; at < length; at += 1ull)
+    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
     {
         // the remainder of a division by 251 is a byte
-        s_bytes[at] = (unsigned char)(at % 251ull);
+        s_bytes[at] = (unsigned char)(at % 251ULL);
     }
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = full, .bytes = s_bytes, .size = length));
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     const unsigned char *const mapped = qry_member_file_mapped(full, &size);
     TEST_ASSERT_NOT_NULL(mapped);
     TEST_ASSERT_EQUAL_UINT64(length, size);
@@ -38,23 +38,23 @@ void tearDown(void)
 
 void test_a_file_of_many_pages_maps_as_written(void)
 {
-    assert_maps_as_written(70000ull);
+    assert_maps_as_written(70000ULL);
 }
 
 void test_a_file_end_a_mebibyte_maps_as_written(void)
 {
-    assert_maps_as_written((1ull << 20u) + 4099ull);
+    assert_maps_as_written((1ULL << 20u) + 4099ULL);
 }
 
 void test_an_empty_file_maps_to_no_bytes(void)
 {
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "empty.txt", .joined = full);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = full, .bytes = "", .size = 0ull));
-    unsigned long long size = 1ull;
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = full, .bytes = "", .size = 0ULL));
+    unsigned long long size = 1ULL;
     const unsigned char *const mapped = qry_member_file_mapped(full, &size);
     TEST_ASSERT_NOT_NULL(mapped);
-    TEST_ASSERT_EQUAL_UINT64(0ull, size);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, size);
     qry_member_file_unmapped(mapped, size);
 }
 
@@ -62,6 +62,6 @@ void test_a_missing_file_does_not_map(void)
 {
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "absent.txt", .joined = full);
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     TEST_ASSERT_NULL(qry_member_file_mapped(full, &size));
 }

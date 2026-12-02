@@ -61,11 +61,11 @@ PLATFORM_DEVICE_KERNEL(peaks_flag_kernel, const unsigned int *residual, unsigned
     for (unsigned int step = 0u; (peak != 0u) && (step < 27u); step += 1u)
     {
         // each digit of step is 0, 1 or 2. Each offset is -1, 0 or 1 once taken signed
-        const long long offset[3] = {(long long)(step / 9u) - 1ll, (long long)((step / 3u) % 3u) - 1ll,
-                                     (long long)(step % 3u) - 1ll};
+        const long long offset[3] = {(long long)(step / 9u) - 1LL, (long long)((step / 3u) % 3u) - 1LL,
+                                     (long long)(step % 3u) - 1LL};
         const long long beside[3] = {place[0] + offset[0], place[1] + offset[1], place[2] + offset[2]};
-        const int inside = (step != 13u) && (beside[0] >= 0ll) && (beside[0] < extent[0]) && (beside[1] >= 0ll) &&
-                           (beside[1] < extent[1]) && (beside[2] >= 0ll) && (beside[2] < extent[2]);
+        const int inside = (step != 13u) && (beside[0] >= 0LL) && (beside[0] < extent[0]) && (beside[1] >= 0LL) &&
+                           (beside[1] < extent[1]) && (beside[2] >= 0LL) && (beside[2] < extent[2]);
         if (inside)
         {
             // an inside neighbor's index is below the volume's voxel count, which is below 2^32
@@ -158,8 +158,8 @@ extern "C" long peaks_find(const PeaksRequest *request)
         return PEAKS_ERROR;
     }
     const unsigned long long voxels = (unsigned long long)request->depth * request->height * request->width;
-    if ((voxels > 0x7FFFFFFFull) ||
-        (((unsigned long long)request->capacity != 0ull) && ((request->voxels == NULL) || (request->levels == NULL))))
+    if ((voxels > 0x7FFFFFFFULL) ||
+        (((unsigned long long)request->capacity != 0ULL) && ((request->voxels == NULL) || (request->levels == NULL))))
     {
         return PEAKS_ERROR;
     }

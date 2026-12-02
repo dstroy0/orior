@@ -411,8 +411,8 @@ int program_main(int argc, char **argv)
     }
     // the batch's points and the gaps of 2000 pairs of them, cells of the temporary tier that this measure gives back
     float *const some = (float *)pack_cell((unsigned long long)batch * dims, sizeof(float));
-    float *const gaps = (float *)pack_cell(2000ull, sizeof(float));
-    float *const gaps_room = (float *)pack_cell(2000ull, sizeof(float));
+    float *const gaps = (float *)pack_cell(2000ULL, sizeof(float));
+    float *const gaps_room = (float *)pack_cell(2000ULL, sizeof(float));
     if ((some == NULL) || (gaps == NULL) || (gaps_room == NULL))
     {
         {

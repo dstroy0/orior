@@ -301,12 +301,12 @@ void bitwise_error(BitwiseResults *results)
 // a value's low `bits` read back signed, on the CPU's own two's complement
 long long bitwise_wrap_native(long long value, unsigned int bits)
 {
-    const unsigned long long mask = (bits >= 64u) ? ~0ull : ((1ull << bits) - 1ull);
+    const unsigned long long mask = (bits >= 64u) ? ~0ULL : ((1ULL << bits) - 1ULL);
     const unsigned long long low = (unsigned long long)value & mask;
-    const unsigned long long top = 1ull << (bits - 1u);
+    const unsigned long long top = 1ULL << (bits - 1u);
     // a set top retained bit means 2^bits comes off: low - top - top, taken apart so neither half leaves the signed
     // range
-    return ((low & top) != 0ull) ? ((long long)(low - top) - (long long)top) : (long long)low;
+    return ((low & top) != 0ULL) ? ((long long)(low - top) - (long long)top) : (long long)low;
 }
 
 // the floor's constant: the low 32 bits of the floor times the golden ratio's 32-bit word

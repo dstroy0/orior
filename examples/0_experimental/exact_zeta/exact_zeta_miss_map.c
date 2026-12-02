@@ -767,7 +767,7 @@ static double hex_double(const char *text)
         }
         // The top 64 bits of the value, and one sticky bit for the bits below them. The value then rounds once.
         const embed_u64 top = (bits == 64u) ? high : ((high << (64u - bits)) | (low >> bits));
-        const embed_u64 rest = (bits == 64u) ? low : (low & ((1ull << bits) - 1u));
+        const embed_u64 rest = (bits == 64u) ? low : (low & ((1ULL << bits) - 1u));
         // The count of bits is at most 64.
         value = arith_ldexp((double)(top | ((rest != 0u) ? 1u : 0u)), (int)bits);
     }
@@ -4916,7 +4916,7 @@ static ProthVerdict proth_verdict(embed_u64 value)
         odd /= 2u;
         power += 1u;
     }
-    if ((power < 64u) && (odd >= (1ull << power)))
+    if ((power < 64u) && (odd >= (1ULL << power)))
     {
         return PROTH_UNREACHED;
     }

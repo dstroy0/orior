@@ -364,7 +364,7 @@ int program_main(int argc, char **argv)
 
     embed_u32 sample_count = 0u;
     embed_u64 scanned = 0u;
-    for (embed_u64 nonce = 0u; (nonce <= 0xFFFFFFFFull) && (sample_count < WANTED_WINNERS); ++nonce)
+    for (embed_u64 nonce = 0u; (nonce <= 0xFFFFFFFFULL) && (sample_count < WANTED_WINNERS); ++nonce)
     {
         header[76] = (embed_u8)(nonce & 0xFFu);
         header[77] = (embed_u8)((nonce >> 8) & 0xFFu);

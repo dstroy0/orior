@@ -57,27 +57,27 @@ int program_main(int argc, char **argv)
                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "parameter", .ci = EMBED_FALSE)),
                "the eight relations are named in their order");
     const unsigned int word[2] = {3u, 5u};
-    unsigned long long answered = 0ull;
-    check_that(frame_answer(FRAME_LANE, 258u, word, 0ull, &answered) && (answered == 2ull),
+    unsigned long long answered = 0ULL;
+    check_that(frame_answer(FRAME_LANE, 258u, word, 0ULL, &answered) && (answered == 2ULL),
                "the lane of thread 258 is 2 at a block of the carrier's size");
-    check_that(frame_answer(FRAME_BLOCK, 258u, word, 0ull, &answered) && (answered == 1ull), "and its block 1");
-    check_that(frame_answer(FRAME_LANE, 0u, word, 0ull, &answered) && (answered == 0ull) &&
-                   frame_answer(FRAME_BLOCK, 255u, word, 0ull, &answered) && (answered == 0ull),
+    check_that(frame_answer(FRAME_BLOCK, 258u, word, 0ULL, &answered) && (answered == 1ULL), "and its block 1");
+    check_that(frame_answer(FRAME_LANE, 0u, word, 0ULL, &answered) && (answered == 0ULL) &&
+                   frame_answer(FRAME_BLOCK, 255u, word, 0ULL, &answered) && (answered == 0ULL),
                "thread 0's lane and thread 255's block are 0");
-    check_that(frame_answer(FRAME_LOAD, 7u, word, 0ull, &answered) && (answered == 3ull) &&
-                   frame_answer(FRAME_LOAD, 7u, word, 1ull, &answered) && (answered == 5ull),
+    check_that(frame_answer(FRAME_LOAD, 7u, word, 0ULL, &answered) && (answered == 3ULL) &&
+                   frame_answer(FRAME_LOAD, 7u, word, 1ULL, &answered) && (answered == 5ULL),
                "a load reads the case's first word or its second by its reading");
     check_that(
-        frame_answer(FRAME_STORE, 7u, word, 1ull, &answered) && (answered == (5ull | (5ull << 32u))),
+        frame_answer(FRAME_STORE, 7u, word, 1ULL, &answered) && (answered == (5ULL | (5ULL << 32u))),
         "a store leaves the second word's register in the record's second word, the first as the probe place found "
         "it");
-    check_that(frame_answer(FRAME_EXIT, 7u, word, 0ull, &answered) &&
+    check_that(frame_answer(FRAME_EXIT, 7u, word, 0ULL, &answered) &&
                    (answered == (unsigned long long)RUN_UNWRITTEN_WORD),
                "an exit leaves the fill word");
-    check_that(frame_answer(FRAME_NUMBER, 7u, word, 0x20ull, &answered) && (answered == 0x20ull),
+    check_that(frame_answer(FRAME_NUMBER, 7u, word, 0x20ULL, &answered) && (answered == 0x20ULL),
                "a number is its reading on every case");
-    check_that(frame_answer(FRAME_DIM, 7u, word, 0ull, &answered) && (answered == RUN_THREADS_A_BLOCK) &&
-                   frame_answer(FRAME_DIM, 258u, word, 0ull, &answered) && (answered == RUN_THREADS_A_BLOCK),
+    check_that(frame_answer(FRAME_DIM, 7u, word, 0ULL, &answered) && (answered == RUN_THREADS_A_BLOCK) &&
+                   frame_answer(FRAME_DIM, 258u, word, 0ULL, &answered) && (answered == RUN_THREADS_A_BLOCK),
                "the block size is the threads a block on every case");
     check_that(frame_answer(FRAME_PARAMETER, 7u, word, RUN_COUNT_PLACE, &answered) && (answered == FRAME_LAUNCHED) &&
                    frame_answer(FRAME_PARAMETER, 514u, word, RUN_COUNT_PLACE, &answered) &&
@@ -86,7 +86,7 @@ int program_main(int argc, char **argv)
     check_that((FRAME_LAUNCHED >= FRAME_CASES) && ((FRAME_LAUNCHED % RUN_THREADS_A_BLOCK) == 0u) &&
                    ((FRAME_LAUNCHED - FRAME_CASES) < RUN_THREADS_A_BLOCK),
                "and that count is the fewest whole blocks that give every frame case a thread");
-    check_that(!frame_answer(FRAME_RELATION_COUNT, 7u, word, 0ull, &answered),
+    check_that(!frame_answer(FRAME_RELATION_COUNT, 7u, word, 0ULL, &answered),
                "and no relation past the eight answers");
     check_that(((FRAME_READ_AT % RUN_THREADS_A_BLOCK) != (FRAME_READ_AT / RUN_THREADS_A_BLOCK)) &&
                    ((FRAME_READ_AT % RUN_THREADS_A_BLOCK) != 0u) && ((FRAME_READ_AT / RUN_THREADS_A_BLOCK) != 0u),

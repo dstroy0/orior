@@ -51,7 +51,7 @@ int boundary_run(BoundaryLoaded *loaded, const unsigned int *atoms, unsigned int
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count,
+    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
                                          host_out,        &loaded->error};
     const int host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     unsigned int *device_atoms = NULL;
@@ -64,7 +64,7 @@ int boundary_run(BoundaryLoaded *loaded, const unsigned int *atoms, unsigned int
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count, device_record,
+            loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok &&
@@ -81,29 +81,29 @@ int boundary_run(BoundaryLoaded *loaded, const unsigned int *atoms, unsigned int
 unsigned int boundary_word(long long value)
 {
     // the mask retains the low 24 bits, the field's whole content
-    return (unsigned int)((unsigned long long)value & ((1ull << BOUNDARY_TEST_FIELD_BITS) - 1ull));
+    return (unsigned int)((unsigned long long)value & ((1ULL << BOUNDARY_TEST_FIELD_BITS) - 1ULL));
 }
 
 // a field's word read back signed: 2^24 comes off where its top bit is set
 long long boundary_field(unsigned int word)
 {
     const long long raw = (long long)word;
-    return ((word >> (BOUNDARY_TEST_FIELD_BITS - 1u)) != 0u) ? (raw - (1ll << BOUNDARY_TEST_FIELD_BITS)) : raw;
+    return ((word >> (BOUNDARY_TEST_FIELD_BITS - 1u)) != 0u) ? (raw - (1LL << BOUNDARY_TEST_FIELD_BITS)) : raw;
 }
 
 // one output's value from a lane's record: its out_bits of two's complement, the top written bit the sign. Every
 // output here is 64 bits or narrower, which the caller verifies before reading.
 long long boundary_read(const unsigned int *record, const DeviceRecordStep *step)
 {
-    unsigned long long raw = 0ull;
+    unsigned long long raw = 0ULL;
     for (unsigned int bit = 0u; bit < step->out_bits; bit += 1u)
     {
         const unsigned int from = step->out_offset + bit;
         raw |= (unsigned long long)((record[from / 32u] >> (from % 32u)) & 1u) << bit;
     }
-    if ((step->out_bits < 64u) && (((raw >> (step->out_bits - 1u)) & 1u) != 0ull))
+    if ((step->out_bits < 64u) && (((raw >> (step->out_bits - 1u)) & 1u) != 0ULL))
     {
-        raw |= ~0ull << step->out_bits;
+        raw |= ~0ULL << step->out_bits;
     }
     // the word is the value's two's complement. The conversion reads it back signed
     return (long long)raw;
@@ -198,7 +198,7 @@ void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded, const 
         const unsigned int input = flip_at[pair];
         const unsigned int bit = flip_bit[pair];
         // a set bit cleared moves the value down by 2^b, a clear bit set moves it up
-        const long long sign = (((atoms[((size_t)(2u * pair) * n) + input] >> bit) & 1u) != 0u) ? -1ll : 1ll;
+        const long long sign = (((atoms[((size_t)(2u * pair) * n) + input] >> bit) & 1u) != 0u) ? -1LL : 1LL;
         const int in_law = bit >= BOUNDARY_TEST_RANGE;
         int law = 1;
         int within = 1;
@@ -206,12 +206,12 @@ void boundary_precision(BoundaryResults *results, BoundaryLoaded *loaded, const 
         for (unsigned int at = 0u; at < n; at += 1u)
         {
             const long long move = out[1][at] - out[0][at];
-            moved_any = moved_any || (move != 0ll);
+            moved_any = moved_any || (move != 0LL);
             if (in_law != 0)
             {
-                law = law && (move == (sign * matrix[at][input] * (1ll << (bit - BOUNDARY_TEST_RANGE))));
+                law = law && (move == (sign * matrix[at][input] * (1LL << (bit - BOUNDARY_TEST_RANGE))));
             }
-            if (move != 0ll)
+            if (move != 0LL)
             {
                 const int range = (int)bit - boundary_valuation(move);
                 within = within && (range <= (int)bound);

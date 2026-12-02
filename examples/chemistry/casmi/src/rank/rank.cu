@@ -48,20 +48,20 @@
 #define RANK_ADDUCTS_MAX 64u
 
 // 10^-16 Da in one dalton, the ion's unit
-#define RANK_PER_DALTON 10000000000000000ull
+#define RANK_PER_DALTON 10000000000000000ULL
 
 // the device bytes the job declares: the widest sweep's records, members and index
-#define RANK_DECLARED (2ull << 30u)
+#define RANK_DECLARED (2ULL << 30u)
 
 // the max a chunk of match lanes stores: on the device its index, records and order, 52 bytes a lane at the match's
 // record of 8 limbs
-#define RANK_CHUNK_LANES (1ull << 24u)
+#define RANK_CHUNK_LANES (1ULL << 24u)
 
 // a double's fields as IEEE 754 binary64 positions them, and the exponent its integer mantissa is at: x = m 2^(E -
 // 1075), E the stored exponent, 1 for a subnormal, and m its fraction with the leading 1 where E is stored above 0. A
 // record stores E in RANK_EXPONENT_BITS bits
 #define RANK_MANTISSA_BITS 52u
-#define RANK_EXPONENT_MASK 0x7FFull
+#define RANK_EXPONENT_MASK 0x7FFULL
 #define RANK_UNIT_EXPONENT 1075u
 #define RANK_EXPONENT_BITS 12u
 #define RANK_SIGN_BIT 63u
@@ -111,12 +111,12 @@ static int rank_number_order(const void *left, const void *right)
 // 1 where `wanted` is among the `count` sorted numbers at `numbers`
 static int rank_number_found(const unsigned int *numbers, unsigned long long count, unsigned int wanted)
 {
-    unsigned long long low = 0ull;
+    unsigned long long low = 0ULL;
     unsigned long long high = count;
     while (low < high)
     {
-        const unsigned long long middle = low + ((high - low) / 2ull);
-        low = (numbers[middle] < wanted) ? (middle + 1ull) : low;
+        const unsigned long long middle = low + ((high - low) / 2ULL);
+        low = (numbers[middle] < wanted) ? (middle + 1ULL) : low;
         high = (numbers[middle] < wanted) ? high : middle;
     }
     return (low < count) && (numbers[low] == wanted);
@@ -196,30 +196,30 @@ static unsigned int rank_terms_merge(const CasmiFormula *formula, const CasmiAdd
         if (entry == count)
         {
             term[entry].isotope = named;
-            term[entry].formula = 0ll;
-            term[entry].adduct = 0ll;
+            term[entry].formula = 0LL;
+            term[entry].adduct = 0LL;
             count += 1u;
         }
-        term[entry].formula += from_formula ? term_count : 0ll;
-        term[entry].adduct += from_formula ? 0ll : term_count;
+        term[entry].formula += from_formula ? term_count : 0LL;
+        term[entry].adduct += from_formula ? 0LL : term_count;
     }
     return count;
 }
 
 static unsigned int rank_magnitude_bits(long long value)
 {
-    return exact_record_bits_of((value < 0ll) ? (unsigned long long)(-value) : (unsigned long long)value);
+    return exact_record_bits_of((value < 0LL) ? (unsigned long long)(-value) : (unsigned long long)value);
 }
 
 static void rank_exact_signed(long long value, OriorExactInteger *out)
 {
-    rank_exact_of((value < 0ll) ? (unsigned long long)(-value) : (unsigned long long)value, out);
-    out->sign = (value < 0ll) ? -out->sign : out->sign;
+    rank_exact_of((value < 0LL) ? (unsigned long long)(-value) : (unsigned long long)value, out);
+    out->sign = (value < 0LL) ? -out->sign : out->sign;
 }
 
 // The match's inside is (1 - high)(1 + low) of two signs of -1 or +1: 4 where the peaks match and 0 elsewhere. A
 // retained weight is 4 I_q I_r and M^2 over Q R is 16 cos^2 on every pair alike
-#define RANK_INSIDE_SQUARED 16ull
+#define RANK_INSIDE_SQUARED 16ULL
 
 // a pair's cosine squared in parts per million, floored: 10^6 M^2 over 16 Q R, exact; ~0 where it does not fit
 static unsigned long long rank_score_ppm(const unsigned int *record, RankField numerator, RankField denominator)
@@ -232,11 +232,11 @@ static unsigned long long rank_score_ppm(const unsigned int *record, RankField n
     OriorExactInteger remainder;
     rank_field_read(record, numerator, &top);
     rank_field_read(record, denominator, &bottom);
-    rank_exact_of(1000000ull / RANK_INSIDE_SQUARED, &million);
+    rank_exact_of(1000000ULL / RANK_INSIDE_SQUARED, &million);
     if ((orior_exact_multiply(&top, &million, &scaled) != ORIOR_EXACT_OK) ||
         (orior_exact_divide(&scaled, &bottom, &quotient, &remainder) != ORIOR_EXACT_OK))
     {
-        return ~0ull;
+        return ~0ULL;
     }
     return ((unsigned long long)quotient.limb[1] << 32u) | quotient.limb[0];
 }
@@ -247,9 +247,9 @@ static unsigned long long rank_score_ppm(const unsigned int *record, RankField n
 static void rank_double(unsigned long long stored, unsigned long long *mantissa, unsigned int *exponent)
 {
     const unsigned long long biased = (stored >> RANK_MANTISSA_BITS) & RANK_EXPONENT_MASK;
-    const unsigned long long fraction = stored & ((1ull << RANK_MANTISSA_BITS) - 1ull);
-    *mantissa = fraction | ((biased != 0ull) ? (1ull << RANK_MANTISSA_BITS) : 0ull);
-    *exponent = (*mantissa == 0ull) ? RANK_UNIT_EXPONENT : (unsigned int)((biased != 0ull) ? biased : 1ull);
+    const unsigned long long fraction = stored & ((1ULL << RANK_MANTISSA_BITS) - 1ULL);
+    *mantissa = fraction | ((biased != 0ULL) ? (1ULL << RANK_MANTISSA_BITS) : 0ULL);
+    *exponent = (*mantissa == 0ULL) ? RANK_UNIT_EXPONENT : (unsigned int)((biased != 0ULL) ? biased : 1ULL);
 }
 
 // ---- programs ----
@@ -279,8 +279,8 @@ static void rank_envelope_steps(ExactRecordProgram *program, const unsigned int 
     const unsigned int low_mass = exact_record_read(program, fields[RANK_LOW_N], member);
     const unsigned int high_error = exact_record_read(program, fields[RANK_HIGH_D], member);
     const unsigned int high_mass = exact_record_read(program, fields[RANK_HIGH_N], member);
-    const unsigned int one = exact_record_constant(program, 1ull);
-    const unsigned int two = exact_record_constant(program, 2ull);
+    const unsigned int one = exact_record_constant(program, 1ULL);
+    const unsigned int two = exact_record_constant(program, 2ULL);
     *high = rank_compare(
         program, exact_record_product(program, two, exact_record_product(program, error, high_mass)),
         exact_record_sum(
@@ -349,8 +349,8 @@ static int rank_group_sum(SimResults *results, const char *name, RankField value
                           unsigned long long *microseconds)
 {
     (void)record_count;
-    unsigned long long entry_total = 0ull;
-    for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+    unsigned long long entry_total = 0ULL;
+    for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
     {
         entry_total += groups->count[group];
     }
@@ -358,20 +358,20 @@ static int rank_group_sum(SimResults *results, const char *name, RankField value
     // are a cell of the persistent tier, and the last of them goes to the caller
     unsigned int *current = NULL;
     const unsigned int *source = records;
-    unsigned int *const entry = (unsigned int *)rank_cell(entry_total + 1ull, sizeof(unsigned int), 1);
+    unsigned int *const entry = (unsigned int *)rank_cell(entry_total + 1ULL, sizeof(unsigned int), 1);
     unsigned long long *const first =
-        (unsigned long long *)rank_cell(groups->group_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(groups->group_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const count =
-        (unsigned long long *)rank_cell(groups->group_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(groups->group_count + 1ULL, sizeof(unsigned long long), 1);
     void *const work[3] = {count, first, entry};
     if (rank_cells_refused(results))
     {
         rank_cells_given(work, 3u);
         return 0;
     }
-    unsigned long long widest = 0ull;
-    entry_total = 0ull;
-    for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+    unsigned long long widest = 0ULL;
+    entry_total = 0ULL;
+    for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
     {
         first[group] = entry_total;
         count[group] = groups->count[group];
@@ -383,13 +383,13 @@ static int rank_group_sum(SimResults *results, const char *name, RankField value
     RankField field = value;
     unsigned int limbs = value_limbs;
     unsigned int passes = 0u;
-    while ((passes == 0u) || (widest > 1ull))
+    while ((passes == 0u) || (widest > 1ULL))
     {
-        unsigned long long lanes = 0ull;
-        for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+        unsigned long long lanes = 0ULL;
+        for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
         {
-            const unsigned long long group_lanes = (count[group] + 2ull) / 3ull;
-            lanes += (group_lanes == 0ull) ? 1ull : group_lanes;
+            const unsigned long long group_lanes = (count[group] + 2ULL) / 3ULL;
+            lanes += (group_lanes == 0ULL) ? 1ULL : group_lanes;
         }
         RankMachine sum;
         if (!rank_sum_position(results, field, limbs, &sum))
@@ -411,28 +411,28 @@ static int rank_group_sum(SimResults *results, const char *name, RankField value
             rank_cells_given(work, 3u);
             return 0;
         }
-        unsigned long long lane = 0ull;
-        widest = 0ull;
-        for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+        unsigned long long lane = 0ULL;
+        widest = 0ULL;
+        for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
         {
-            const unsigned long long counted = (count[group] + 2ull) / 3ull;
-            const unsigned long long group_lanes = (counted == 0ull) ? 1ull : counted;
-            for (unsigned long long at = 0ull; at < count[group]; at += 1ull)
+            const unsigned long long counted = (count[group] + 2ULL) / 3ULL;
+            const unsigned long long group_lanes = (counted == 0ULL) ? 1ULL : counted;
+            for (unsigned long long at = 0ULL; at < count[group]; at += 1ULL)
             {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &plane[at % 3ull][(lane + (at / 3ull)) * limbs],
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &plane[at % 3ULL][(lane + (at / 3ULL)) * limbs],
                            .src = &source[(unsigned long long)entry[first[group] + at] * limbs],
                            .bytes = limbs * sizeof(unsigned int));
             }
-            for (unsigned long long each = 0ull; (each < group_lanes) && (each < count[group]); each += 1ull)
+            for (unsigned long long each = 0ULL; (each < group_lanes) && (each < count[group]); each += 1ULL)
             {
                 entry[first[group] + each] = (unsigned int)(lane + each);
             }
-            count[group] = (count[group] == 0ull) ? 0ull : group_lanes;
+            count[group] = (count[group] == 0ULL) ? 0ULL : group_lanes;
             widest = (count[group] > widest) ? count[group] : widest;
             lane += group_lanes;
         }
         const unsigned int out_limbs = sum.layout.out_limbs;
-        unsigned int *const next = (unsigned int *)rank_cell((lanes + 1ull) * out_limbs, sizeof(unsigned int), 0);
+        unsigned int *const next = (unsigned int *)rank_cell((lanes + 1ULL) * out_limbs, sizeof(unsigned int), 0);
         const unsigned int *const members[ENGINE_RECORD_MEMBERS_MAX] = {plane[0], plane[1], plane[2]};
         const unsigned long long member_bodies[ENGINE_RECORD_MEMBERS_MAX] = {lanes, lanes, lanes};
         const int swept =
@@ -469,30 +469,30 @@ static int rank_group_best(SimResults *results, const char *name, const RankMach
                            const unsigned int *records, unsigned long long record_count, const RankGroups *groups,
                            unsigned int *winner, unsigned long long *microseconds)
 {
-    unsigned long long entry_total = 0ull;
-    for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+    unsigned long long entry_total = 0ULL;
+    for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
     {
         entry_total += groups->count[group];
     }
     // the groups' entries, firsts and counts, the pairs' index and their signs, cells of the temporary tier that the
     // call gives back
     const unsigned int out_limbs = order->layout.out_limbs;
-    unsigned int *const entry = (unsigned int *)rank_cell(entry_total + 1ull, sizeof(unsigned int), 1);
+    unsigned int *const entry = (unsigned int *)rank_cell(entry_total + 1ULL, sizeof(unsigned int), 1);
     unsigned long long *const first =
-        (unsigned long long *)rank_cell(groups->group_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(groups->group_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const count =
-        (unsigned long long *)rank_cell(groups->group_count + 1ull, sizeof(unsigned long long), 1);
-    unsigned int *const index = (unsigned int *)rank_cell(entry_total + 2ull, sizeof(unsigned int), 1);
+        (unsigned long long *)rank_cell(groups->group_count + 1ULL, sizeof(unsigned long long), 1);
+    unsigned int *const index = (unsigned int *)rank_cell(entry_total + 2ULL, sizeof(unsigned int), 1);
     unsigned int *const signs =
-        (unsigned int *)rank_cell(((entry_total / 2ull) + 1ull) * out_limbs, sizeof(unsigned int), 1);
+        (unsigned int *)rank_cell(((entry_total / 2ULL) + 1ULL) * out_limbs, sizeof(unsigned int), 1);
     void *const work[5] = {signs, index, count, first, entry};
     if (rank_cells_refused(results))
     {
         rank_cells_given(work, 5u);
         return 0;
     }
-    entry_total = 0ull;
-    for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+    entry_total = 0ULL;
+    for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
     {
         first[group] = entry_total;
         count[group] = groups->count[group];
@@ -502,47 +502,47 @@ static int rank_group_best(SimResults *results, const char *name, const RankMach
     }
     for (;;)
     {
-        unsigned long long lanes = 0ull;
-        for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+        unsigned long long lanes = 0ULL;
+        for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
         {
-            for (unsigned long long pair = 0ull; pair < (count[group] / 2ull); pair += 1ull)
+            for (unsigned long long pair = 0ULL; pair < (count[group] / 2ULL); pair += 1ULL)
             {
-                index[2ull * lanes] = entry[first[group] + (2ull * pair)];
-                index[(2ull * lanes) + 1ull] = entry[first[group] + (2ull * pair) + 1ull];
-                lanes += 1ull;
+                index[2ULL * lanes] = entry[first[group] + (2ULL * pair)];
+                index[(2ULL * lanes) + 1ULL] = entry[first[group] + (2ULL * pair) + 1ULL];
+                lanes += 1ULL;
             }
         }
-        if (lanes == 0ull)
+        if (lanes == 0ULL)
         {
             break;
         }
         const unsigned int *const members[ENGINE_RECORD_MEMBERS_MAX] = {records, records, NULL};
-        const unsigned long long member_bodies[ENGINE_RECORD_MEMBERS_MAX] = {record_count, record_count, 0ull};
+        const unsigned long long member_bodies[ENGINE_RECORD_MEMBERS_MAX] = {record_count, record_count, 0ULL};
         if (!rank_sweep(results, name, order, members, member_bodies, index, lanes, signs, microseconds))
         {
             rank_cells_given(work, 5u);
             return 0;
         }
-        unsigned long long lane = 0ull;
-        for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+        unsigned long long lane = 0ULL;
+        for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
         {
-            const unsigned long long pairs = count[group] / 2ull;
-            for (unsigned long long pair = 0ull; pair < pairs; pair += 1ull)
+            const unsigned long long pairs = count[group] / 2ULL;
+            for (unsigned long long pair = 0ULL; pair < pairs; pair += 1ULL)
             {
                 const int sign = rank_field_sign(&signs[lane * out_limbs], sign_field);
-                entry[first[group] + pair] = (sign >= 0) ? index[2ull * lane] : index[(2ull * lane) + 1ull];
-                lane += 1ull;
+                entry[first[group] + pair] = (sign >= 0) ? index[2ULL * lane] : index[(2ULL * lane) + 1ULL];
+                lane += 1ULL;
             }
-            if ((count[group] % 2ull) != 0ull)
+            if ((count[group] % 2ULL) != 0ULL)
             {
-                entry[first[group] + pairs] = entry[first[group] + count[group] - 1ull];
+                entry[first[group] + pairs] = entry[first[group] + count[group] - 1ULL];
             }
-            count[group] = pairs + (count[group] % 2ull);
+            count[group] = pairs + (count[group] % 2ULL);
         }
     }
-    for (unsigned long long group = 0ull; group < groups->group_count; group += 1ull)
+    for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
     {
-        winner[group] = (count[group] == 0ull) ? RANK_ABSENT : entry[first[group]];
+        winner[group] = (count[group] == 0ULL) ? RANK_ABSENT : entry[first[group]];
     }
     rank_cells_given(work, 5u);
     return 1;
@@ -726,38 +726,38 @@ int rank_run(SimResults *results, int count, char **arguments)
     for (int column = 0; column < 2; column += 1)
     {
         const RankColumn *const stored = (column == 0) ? &set.precursor : &set.mz;
-        for (unsigned long long value = 0ull; value < stored->values; value += 1ull)
+        for (unsigned long long value = 0ULL; value < stored->values; value += 1ULL)
         {
-            unsigned long long mantissa = 0ull;
+            unsigned long long mantissa = 0ULL;
             unsigned int exponent = 0u;
             const unsigned long long bits = rank_value(stored, value);
             rank_double(bits, &mantissa, &exponent);
-            signs_agree = signs_agree && ((bits >> RANK_SIGN_BIT) == 0ull) && (exponent <= RANK_UNIT_EXPONENT);
+            signs_agree = signs_agree && ((bits >> RANK_SIGN_BIT) == 0ULL) && (exponent <= RANK_UNIT_EXPONENT);
             two_max = rank_larger(two_max, RANK_UNIT_EXPONENT - rank_smaller(exponent, RANK_UNIT_EXPONENT));
         }
     }
-    unsigned int *const intensity_floor = (unsigned int *)rank_cell(spectra + 1ull, sizeof(unsigned int), 1);
+    unsigned int *const intensity_floor = (unsigned int *)rank_cell(spectra + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long spectrum = 0ull; spectrum <= spectra; spectrum += 1ull)
+    for (unsigned long long spectrum = 0ULL; spectrum <= spectra; spectrum += 1ULL)
     {
         intensity_floor[spectrum] = RANK_UNIT_EXPONENT;
     }
     unsigned int shift_max = 0u;
-    for (unsigned long long spectrum = 0ull; spectrum < spectra; spectrum += 1ull)
+    for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
     {
         unsigned int highest = 0u;
         for (unsigned long long value = set.intensity.row_start[spectrum];
-             value < set.intensity.row_start[spectrum + 1ull]; value += 1ull)
+             value < set.intensity.row_start[spectrum + 1ULL]; value += 1ULL)
         {
-            unsigned long long mantissa = 0ull;
+            unsigned long long mantissa = 0ULL;
             unsigned int exponent = 0u;
             const unsigned long long bits = rank_value(&set.intensity, value);
             rank_double(bits, &mantissa, &exponent);
-            signs_agree = signs_agree && ((bits >> RANK_SIGN_BIT) == 0ull);
-            if (mantissa != 0ull)
+            signs_agree = signs_agree && ((bits >> RANK_SIGN_BIT) == 0ULL);
+            if (mantissa != 0ULL)
             {
                 intensity_floor[spectrum] = rank_smaller(intensity_floor[spectrum], exponent);
                 highest = rank_larger(highest, exponent);
@@ -791,12 +791,12 @@ int rank_run(SimResults *results, int count, char **arguments)
     unsigned char *const is_query = (unsigned char *)rank_cell(spectra, 1u, 1);
     unsigned char *const reference = (unsigned char *)rank_cell(spectra, 1u, 1);
     unsigned long long *const structure_reference_first =
-        (unsigned long long *)rank_cell(structures + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(structures + 1ULL, sizeof(unsigned long long), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long spectrum = 0ull; spectrum < spectra; spectrum += 1ull)
+    for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
     {
         const unsigned int named = set.text[RANK_MODE][spectrum];
         mode[spectrum] = (named == mode_of_string[0]) ? 0u : (named == mode_of_string[1]) ? 1u : RANK_ABSENT;
@@ -811,44 +811,44 @@ int rank_run(SimResults *results, int count, char **arguments)
     }
     // each spectrum a query or a reference: in validate the reserved library's spectra and every other, in test the
     // test set's and the set's
-    for (unsigned long long spectrum = 0ull; spectrum < spectra; spectrum += 1ull)
+    for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
     {
         is_query[spectrum] =
             (unsigned char)(validate ? (set.text[RANK_LIBRARY][spectrum] == library_query) : (spectrum >= set_spectra));
     }
-    unsigned long long reference_count = 0ull;
-    for (unsigned long long spectrum = 0ull; spectrum < spectra; spectrum += 1ull)
+    unsigned long long reference_count = 0ULL;
+    for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
     {
         const unsigned int structure = set.text[RANK_KEY][spectrum];
         reference[spectrum] =
             (unsigned char)((mode[spectrum] != RANK_ABSENT) && (structure != RANK_ABSENT) && !is_query[spectrum]);
         if (reference[spectrum])
         {
-            structure_reference_first[structure + 1ull] += 1ull;
-            reference_count += 1ull;
+            structure_reference_first[structure + 1ULL] += 1ULL;
+            reference_count += 1ULL;
         }
     }
-    for (unsigned long long structure = 0ull; structure < structures; structure += 1ull)
+    for (unsigned long long structure = 0ULL; structure < structures; structure += 1ULL)
     {
-        structure_reference_first[structure + 1ull] += structure_reference_first[structure];
+        structure_reference_first[structure + 1ULL] += structure_reference_first[structure];
     }
     unsigned int *const structure_reference =
-        (unsigned int *)rank_cell(reference_count + 1ull, sizeof(unsigned int), 1);
+        (unsigned int *)rank_cell(reference_count + 1ULL, sizeof(unsigned int), 1);
     {
         // each structure's references so far, a cell of the temporary tier that the block gives back
         unsigned long long *const filled =
-            (unsigned long long *)rank_cell(structures + 1ull, sizeof(unsigned long long), 1);
+            (unsigned long long *)rank_cell(structures + 1ULL, sizeof(unsigned long long), 1);
         if (rank_cells_refused(results))
         {
             return 0;
         }
-        for (unsigned long long spectrum = 0ull; spectrum < spectra; spectrum += 1ull)
+        for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
         {
             if (reference[spectrum])
             {
                 const unsigned int structure = set.text[RANK_KEY][spectrum];
                 structure_reference[structure_reference_first[structure] + filled[structure]] = (unsigned int)spectrum;
-                filled[structure] += 1ull;
+                filled[structure] += 1ULL;
             }
         }
         rank_cell_released(filled);
@@ -860,18 +860,18 @@ int rank_run(SimResults *results, int count, char **arguments)
     // molecule_id in test
     const unsigned int molecule_text = validate ? RANK_KEY : RANK_MOLECULE;
     const unsigned long long names = set.strings[molecule_text].count;
-    unsigned int *const query = (unsigned int *)rank_cell(spectra + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const molecule_of_name = (unsigned int *)rank_cell(names + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const molecule_name = (unsigned int *)rank_cell(names + 1ull, sizeof(unsigned int), 1);
+    unsigned int *const query = (unsigned int *)rank_cell(spectra + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const molecule_of_name = (unsigned int *)rank_cell(names + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const molecule_name = (unsigned int *)rank_cell(names + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = molecule_of_name, .bytes = (size_t)((names + 1ull) * sizeof(unsigned int)),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = molecule_of_name, .bytes = (size_t)((names + 1ULL) * sizeof(unsigned int)),
                .val = 0xFF);
-    unsigned long long query_count = 0ull;
-    unsigned long long molecule_count = 0ull;
-    for (unsigned long long spectrum = 0ull; spectrum < spectra; spectrum += 1ull)
+    unsigned long long query_count = 0ULL;
+    unsigned long long molecule_count = 0ULL;
+    for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
     {
         const unsigned int name = set.text[molecule_text][spectrum];
         if (!is_query[spectrum] || (mode[spectrum] == RANK_ABSENT) || (name == RANK_ABSENT))
@@ -882,39 +882,39 @@ int rank_run(SimResults *results, int count, char **arguments)
         {
             molecule_of_name[name] = (unsigned int)molecule_count;
             molecule_name[molecule_count] = name;
-            molecule_count += 1ull;
+            molecule_count += 1ULL;
         }
         query[query_count] = (unsigned int)spectrum;
-        query_count += 1ull;
+        query_count += 1ULL;
     }
     unsigned long long *const molecule_query_first =
-        (unsigned long long *)rank_cell(molecule_count + 2ull, sizeof(unsigned long long), 1);
-    unsigned int *const molecule_query = (unsigned int *)rank_cell(query_count + 1ull, sizeof(unsigned int), 1);
+        (unsigned long long *)rank_cell(molecule_count + 2ULL, sizeof(unsigned long long), 1);
+    unsigned int *const molecule_query = (unsigned int *)rank_cell(query_count + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long each = 0ull; each < query_count; each += 1ull)
+    for (unsigned long long each = 0ULL; each < query_count; each += 1ULL)
     {
-        molecule_query_first[molecule_of_name[set.text[molecule_text][query[each]]] + 1ull] += 1ull;
+        molecule_query_first[molecule_of_name[set.text[molecule_text][query[each]]] + 1ULL] += 1ULL;
     }
-    for (unsigned long long molecule = 0ull; molecule < molecule_count; molecule += 1ull)
+    for (unsigned long long molecule = 0ULL; molecule < molecule_count; molecule += 1ULL)
     {
-        molecule_query_first[molecule + 1ull] += molecule_query_first[molecule];
+        molecule_query_first[molecule + 1ULL] += molecule_query_first[molecule];
     }
     {
         // each molecule's queries so far, a cell of the temporary tier that the block gives back
         unsigned long long *const filled =
-            (unsigned long long *)rank_cell(molecule_count + 1ull, sizeof(unsigned long long), 1);
+            (unsigned long long *)rank_cell(molecule_count + 1ULL, sizeof(unsigned long long), 1);
         if (rank_cells_refused(results))
         {
             return 0;
         }
-        for (unsigned long long each = 0ull; each < query_count; each += 1ull)
+        for (unsigned long long each = 0ULL; each < query_count; each += 1ULL)
         {
             const unsigned int molecule = molecule_of_name[set.text[molecule_text][query[each]]];
             molecule_query[molecule_query_first[molecule] + filled[molecule]] = (unsigned int)each;
-            filled[molecule] += 1ull;
+            filled[molecule] += 1ULL;
         }
         rank_cell_released(filled);
     }
@@ -928,13 +928,13 @@ int rank_run(SimResults *results, int count, char **arguments)
     CasmiAdduct *const adduct = (CasmiAdduct *)rank_cell(RANK_ADDUCTS_MAX, sizeof(CasmiAdduct), 1);
     unsigned int adduct_name[RANK_ADDUCTS_MAX];
     unsigned int adduct_count = 0u;
-    unsigned int *const query_adduct = (unsigned int *)rank_cell(query_count + 1ull, sizeof(unsigned int), 1);
+    unsigned int *const query_adduct = (unsigned int *)rank_cell(query_count + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    unsigned long long refused_adduct = 0ull;
-    for (unsigned long long each = 0ull; each < query_count; each += 1ull)
+    unsigned long long refused_adduct = 0ULL;
+    for (unsigned long long each = 0ULL; each < query_count; each += 1ULL)
     {
         const unsigned int name = set.text[RANK_ADDUCT][query[each]];
         unsigned int position = 0u;
@@ -950,15 +950,15 @@ int rank_run(SimResults *results, int count, char **arguments)
                                              (size_t)rank_string_length(&set, RANK_ADDUCT, name), &read};
             if (casmi_adduct_read(&request) == ENGINE_BYTES_ERROR)
             {
-                read.charge = 0ll;
+                read.charge = 0LL;
             }
             adduct[adduct_count] = read;
             adduct_name[adduct_count] = name;
             adduct_count += 1u;
         }
-        const int readable = (position < adduct_count) && (adduct[position].charge != 0ll);
+        const int readable = (position < adduct_count) && (adduct[position].charge != 0LL);
         query_adduct[each] = readable ? (unsigned int)position : RANK_ABSENT;
-        refused_adduct += readable ? 0ull : 1ull;
+        refused_adduct += readable ? 0ULL : 1ULL;
     }
     rank_line_decimal(results, "  query adducts: ", adduct_count);
     rank_line_decimal(results, " read; query spectra whose adduct was refused ", refused_adduct);
@@ -966,24 +966,24 @@ int rank_run(SimResults *results, int count, char **arguments)
 
     // the candidate formulas: every structure containing a reference spectrum, its formula the first its spectra name
     const unsigned long long formula_texts = set.strings[RANK_FORMULA].count;
-    unsigned int *const formula_of_structure = (unsigned int *)rank_cell(structures + 1ull, sizeof(unsigned int), 1);
+    unsigned int *const formula_of_structure = (unsigned int *)rank_cell(structures + 1ULL, sizeof(unsigned int), 1);
     unsigned int *const formula_text_of_structure =
-        (unsigned int *)rank_cell(structures + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const window_of_text = (unsigned int *)rank_cell(formula_texts + 1ull, sizeof(unsigned int), 1);
-    CasmiFormula *const formula = (CasmiFormula *)rank_cell(formula_texts + 1ull, sizeof(CasmiFormula), 1);
-    unsigned int *const formula_text = (unsigned int *)rank_cell(formula_texts + 1ull, sizeof(unsigned int), 1);
+        (unsigned int *)rank_cell(structures + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const window_of_text = (unsigned int *)rank_cell(formula_texts + 1ULL, sizeof(unsigned int), 1);
+    CasmiFormula *const formula = (CasmiFormula *)rank_cell(formula_texts + 1ULL, sizeof(CasmiFormula), 1);
+    unsigned int *const formula_text = (unsigned int *)rank_cell(formula_texts + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = formula_of_structure,
-               .bytes = (size_t)((structures + 1ull) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (size_t)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = formula_text_of_structure,
-               .bytes = (size_t)((structures + 1ull) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (size_t)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = window_of_text,
-               .bytes = (size_t)((formula_texts + 1ull) * sizeof(unsigned int)), .val = 0xFF);
-    unsigned long long formula_count = 0ull;
-    for (unsigned long long spectrum = 0ull; spectrum < spectra; spectrum += 1ull)
+               .bytes = (size_t)((formula_texts + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+    unsigned long long formula_count = 0ULL;
+    for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
     {
         const unsigned int structure = set.text[RANK_KEY][spectrum];
         if ((structure != RANK_ABSENT) && (formula_text_of_structure[structure] == RANK_ABSENT))
@@ -991,78 +991,78 @@ int rank_run(SimResults *results, int count, char **arguments)
             formula_text_of_structure[structure] = set.text[RANK_FORMULA][spectrum];
         }
     }
-    unsigned long long candidate_structures = 0ull;
-    unsigned long long refused_formula = 0ull;
-    for (unsigned long long structure = 0ull; structure < structures; structure += 1ull)
+    unsigned long long candidate_structures = 0ULL;
+    unsigned long long refused_formula = 0ULL;
+    for (unsigned long long structure = 0ULL; structure < structures; structure += 1ULL)
     {
         const unsigned int text = formula_text_of_structure[structure];
-        if ((structure_reference_first[structure + 1ull] == structure_reference_first[structure]) ||
+        if ((structure_reference_first[structure + 1ULL] == structure_reference_first[structure]) ||
             (text == RANK_ABSENT))
         {
             continue;
         }
-        candidate_structures += 1ull;
+        candidate_structures += 1ULL;
         if (window_of_text[text] == RANK_ABSENT)
         {
             CasmiFormula read;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = sizeof(read), .val = 0);
             const unsigned long long formula_length = rank_string_length(&set, RANK_FORMULA, text);
             const CasmiFormulaRead request = {rank_string(&set, RANK_FORMULA, text), (size_t)formula_length, &read};
-            int good = (formula_length != 0ull) && (casmi_formula_read(&request) >= 0ll) && (read.element_count > 0u);
+            int good = (formula_length != 0ULL) && (casmi_formula_read(&request) >= 0LL) && (read.element_count > 0u);
             for (unsigned int element = 0u; good && (element < read.element_count); element += 1u)
             {
-                good = read.count[element] >= 0ll;
+                good = read.count[element] >= 0LL;
             }
             if (good)
             {
                 window_of_text[text] = (unsigned int)formula_count;
                 formula[formula_count] = read;
                 formula_text[formula_count] = text;
-                formula_count += 1ull;
+                formula_count += 1ULL;
             }
             else
             {
                 window_of_text[text] = RANK_ABSENT - 1u;
-                refused_formula += 1ull;
+                refused_formula += 1ULL;
             }
         }
         const unsigned int named = window_of_text[text];
         formula_of_structure[structure] = (named < (RANK_ABSENT - 1u)) ? named : RANK_ABSENT;
     }
     unsigned long long *const formula_structure_first =
-        (unsigned long long *)rank_cell(formula_count + 2ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(formula_count + 2ULL, sizeof(unsigned long long), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long structure = 0ull; structure < structures; structure += 1ull)
+    for (unsigned long long structure = 0ULL; structure < structures; structure += 1ULL)
     {
         if (formula_of_structure[structure] != RANK_ABSENT)
         {
-            formula_structure_first[formula_of_structure[structure] + 1ull] += 1ull;
+            formula_structure_first[formula_of_structure[structure] + 1ULL] += 1ULL;
         }
     }
-    for (unsigned long long each = 0ull; each < formula_count; each += 1ull)
+    for (unsigned long long each = 0ULL; each < formula_count; each += 1ULL)
     {
-        formula_structure_first[each + 1ull] += formula_structure_first[each];
+        formula_structure_first[each + 1ULL] += formula_structure_first[each];
     }
     unsigned int *const formula_structure =
-        (unsigned int *)rank_cell(formula_structure_first[formula_count] + 1ull, sizeof(unsigned int), 1);
+        (unsigned int *)rank_cell(formula_structure_first[formula_count] + 1ULL, sizeof(unsigned int), 1);
     {
         // each formula's structures so far, a cell of the temporary tier that the block gives back
         unsigned long long *const filled =
-            (unsigned long long *)rank_cell(formula_count + 1ull, sizeof(unsigned long long), 1);
+            (unsigned long long *)rank_cell(formula_count + 1ULL, sizeof(unsigned long long), 1);
         if (rank_cells_refused(results))
         {
             return 0;
         }
-        for (unsigned long long structure = 0ull; structure < structures; structure += 1ull)
+        for (unsigned long long structure = 0ULL; structure < structures; structure += 1ULL)
         {
             const unsigned int each = formula_of_structure[structure];
             if (each != RANK_ABSENT)
             {
                 formula_structure[formula_structure_first[each] + filled[each]] = (unsigned int)structure;
-                filled[each] += 1ull;
+                filled[each] += 1ULL;
             }
         }
         rank_cell_released(filled);
@@ -1085,13 +1085,13 @@ int rank_run(SimResults *results, int count, char **arguments)
     unsigned int mass_bits = 1u;
     for (unsigned int position = 0u; position < adduct_count; position += 1u)
     {
-        if (adduct[position].charge == 0ll)
+        if (adduct[position].charge == 0LL)
         {
             continue;
         }
         molecules_bits = rank_larger(molecules_bits, rank_magnitude_bits(adduct[position].molecules));
         charge_bits = rank_larger(charge_bits, rank_magnitude_bits(adduct[position].charge));
-        for (unsigned long long each = 0ull; each < formula_count; each += 1ull)
+        for (unsigned long long each = 0ULL; each < formula_count; each += 1ULL)
         {
             RankTerm term[RANK_TERMS_MAX];
             const unsigned int terms = rank_terms_merge(&formula[each], &adduct[position], term);
@@ -1118,7 +1118,7 @@ int rank_run(SimResults *results, int count, char **arguments)
         const unsigned int charge_field = exact_record_member_field(&program, charge_bits + 1u, at);
         at += charge_bits + 1u;
         const unsigned int molecules = exact_record_read(&program, molecules_field, 0u);
-        unsigned int sum = exact_record_constant(&program, 0ull);
+        unsigned int sum = exact_record_constant(&program, 0ULL);
         for (unsigned int term = 0u; term < terms_max; term += 1u)
         {
             const unsigned int formula_field = exact_record_member_field(&program, formula_bits + 1u, at);
@@ -1195,35 +1195,35 @@ int rank_run(SimResults *results, int count, char **arguments)
     // The formulas inside each query's window, a list that grows by the device's verdicts. The ion's records, and a
     // chunk's queries and their precursor records at the most queries a chunk holds
     unsigned long long *const inside_first =
-        (unsigned long long *)rank_cell(query_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(query_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const inside_count =
-        (unsigned long long *)rank_cell(query_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(query_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned int *inside = NULL;
-    unsigned long long inside_used = 0ull;
-    unsigned long long inside_room = 0ull;
-    const unsigned long long ion_words = (formula_count + 1ull) * ion_atom_limbs;
+    unsigned long long inside_used = 0ULL;
+    unsigned long long inside_room = 0ULL;
+    const unsigned long long ion_words = (formula_count + 1ULL) * ion_atom_limbs;
     unsigned int *const ion_atoms = (unsigned int *)rank_cell(ion_words, sizeof(unsigned int), 1);
     unsigned int *const ion_records =
-        (unsigned int *)rank_cell((formula_count + 1ull) * ion.layout.out_limbs, sizeof(unsigned int), 1);
-    const unsigned long long queries_max = (RANK_CHUNK_LANES / (formula_count + 1ull)) + 1ull;
+        (unsigned int *)rank_cell((formula_count + 1ULL) * ion.layout.out_limbs, sizeof(unsigned int), 1);
+    const unsigned long long queries_max = (RANK_CHUNK_LANES / (formula_count + 1ULL)) + 1ULL;
     const unsigned long long chunk_queries = (queries_max < query_count) ? queries_max : query_count;
     unsigned int *const window_atoms =
         (unsigned int *)rank_cell(chunk_queries * precursor_limbs, sizeof(unsigned int), 1);
     unsigned int *const window_query = (unsigned int *)rank_cell(chunk_queries, sizeof(unsigned int), 1);
     ok = !rank_cells_refused(results);
-    RankTally ion_tally = {0ull, 0ull};
-    RankTally window_tally = {0ull, 0ull};
-    unsigned long long ion_against_c = 0ull;
-    unsigned long long window_mixed = 0ull;
+    RankTally ion_tally = {0ULL, 0ULL};
+    RankTally window_tally = {0ULL, 0ULL};
+    unsigned long long ion_against_c = 0ULL;
+    unsigned long long window_mixed = 0ULL;
     for (unsigned int position = 0u; ok && (position < adduct_count); position += 1u)
     {
-        if (adduct[position].charge == 0ll)
+        if (adduct[position].charge == 0LL)
         {
             continue;
         }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = ion_atoms, .bytes = (size_t)(ion_words * sizeof(unsigned int)),
                    .val = 0);
-        for (unsigned long long each = 0ull; each < formula_count; each += 1ull)
+        for (unsigned long long each = 0ULL; each < formula_count; each += 1ULL)
         {
             unsigned int *const atom = &ion_atoms[each * ion_atom_limbs];
             RankTerm term[RANK_TERMS_MAX];
@@ -1250,34 +1250,34 @@ int rank_run(SimResults *results, int count, char **arguments)
             }
         }
         const unsigned int *const ion_in[ENGINE_RECORD_MEMBERS_MAX] = {ion_atoms, NULL, NULL};
-        const unsigned long long ion_bodies[ENGINE_RECORD_MEMBERS_MAX] = {formula_count, 0ull, 0ull};
+        const unsigned long long ion_bodies[ENGINE_RECORD_MEMBERS_MAX] = {formula_count, 0ULL, 0ULL};
         ok = rank_sweep(results, "ion", &ion, ion_in, ion_bodies, NULL, formula_count, ion_records,
                         &ion_tally.microseconds);
         ion_tally.lanes += formula_count;
         // the engine's own C sum beside the record machine's, for every formula
-        for (unsigned long long each = 0ull; ok && (each < formula_count); each += 1ull)
+        for (unsigned long long each = 0ULL; ok && (each < formula_count); each += 1ULL)
         {
             const long long neutral = casmi_formula_mass(&formula[each]);
-            const long long numerator = (neutral < 0ll) ? -1ll : casmi_ion_numerator(neutral, &adduct[position]);
+            const long long numerator = (neutral < 0LL) ? -1LL : casmi_ion_numerator(neutral, &adduct[position]);
             const long long expected =
-                (numerator < 0ll) ? -1ll : (numerator + (adduct[position].charge * CASMI_ELECTRON_MASS));
+                (numerator < 0LL) ? -1LL : (numerator + (adduct[position].charge * CASMI_ELECTRON_MASS));
             OriorExactInteger formula_entry;
             rank_field_read(&ion_records[each * ion.layout.out_limbs], ion_sum, &formula_entry);
             OriorExactInteger wanted;
             rank_exact_signed(expected, &wanted);
-            ion_against_c += ((expected >= 0ll) && !orior_exact_equal(&formula_entry, &wanted)) ? 1ull : 0ull;
+            ion_against_c += ((expected >= 0LL) && !orior_exact_equal(&formula_entry, &wanted)) ? 1ULL : 0ULL;
         }
         // the queries of this adduct against every formula, as many at a time as fill a chunk
-        unsigned long long each = 0ull;
+        unsigned long long each = 0ULL;
         while (ok && (each < query_count))
         {
-            unsigned long long taken = 0ull;
+            unsigned long long taken = 0ULL;
             while ((each < query_count) && (taken < queries_max))
             {
                 if (query_adduct[each] == position)
                 {
                     const unsigned long long spectrum = query[each];
-                    unsigned long long mantissa = 0ull;
+                    unsigned long long mantissa = 0ULL;
                     unsigned int exponent = 0u;
                     rank_double(rank_value(&set.precursor, set.precursor.row_start[spectrum]), &mantissa, &exponent);
                     unsigned int *const atom = &window_atoms[taken * precursor_limbs];
@@ -1286,30 +1286,30 @@ int rank_run(SimResults *results, int count, char **arguments)
                     rank_put_unsigned(atom, 0u, RANK_MANTISSA_FIELD_BITS, mantissa);
                     rank_put_unsigned(atom, 64u, RANK_EXPONENT_BITS, exponent);
                     window_query[taken] = (unsigned int)each;
-                    taken += 1ull;
+                    taken += 1ULL;
                 }
-                each += 1ull;
+                each += 1ULL;
             }
-            if (taken == 0ull)
+            if (taken == 0ULL)
             {
                 continue;
             }
             // the chunk's index and signs, cells of the temporary tier that the chunk gives back
             const unsigned long long lanes = taken * formula_count;
-            unsigned int *const index = (unsigned int *)rank_cell(3ull * lanes, sizeof(unsigned int), 1);
+            unsigned int *const index = (unsigned int *)rank_cell(3ULL * lanes, sizeof(unsigned int), 1);
             unsigned int *const signs =
-                (unsigned int *)rank_cell((lanes + 1ull) * window.layout.out_limbs, sizeof(unsigned int), 1);
+                (unsigned int *)rank_cell((lanes + 1ULL) * window.layout.out_limbs, sizeof(unsigned int), 1);
             ok = !rank_cells_refused(results);
-            unsigned long long index_at = 0ull;
-            for (unsigned long long local = 0ull; ok && (local < taken); local += 1ull)
+            unsigned long long index_at = 0ULL;
+            for (unsigned long long local = 0ULL; ok && (local < taken); local += 1ULL)
             {
                 const unsigned int query_mode = mode[query[window_query[local]]];
-                for (unsigned long long candidate = 0ull; candidate < formula_count; candidate += 1ull)
+                for (unsigned long long candidate = 0ULL; candidate < formula_count; candidate += 1ULL)
                 {
                     index[index_at] = (unsigned int)local;
-                    index[index_at + 1ull] = (unsigned int)candidate;
-                    index[index_at + 2ull] = query_mode;
-                    index_at += 3ull;
+                    index[index_at + 1ULL] = (unsigned int)candidate;
+                    index[index_at + 2ULL] = query_mode;
+                    index_at += 3ULL;
                 }
             }
             const unsigned int *const window_in[ENGINE_RECORD_MEMBERS_MAX] = {window_atoms, ion_records,
@@ -1318,29 +1318,29 @@ int rank_run(SimResults *results, int count, char **arguments)
             ok = ok && rank_sweep(results, "window", &window, window_in, window_bodies, index, lanes, signs,
                                   &window_tally.microseconds);
             window_tally.lanes += lanes;
-            unsigned long long lane = 0ull;
-            for (unsigned long long local = 0ull; ok && (local < taken); local += 1ull)
+            unsigned long long lane = 0ULL;
+            for (unsigned long long local = 0ULL; ok && (local < taken); local += 1ULL)
             {
                 const unsigned int formula_entry = window_query[local];
                 inside_first[formula_entry] = inside_used;
-                for (unsigned long long candidate = 0ull; candidate < formula_count; candidate += 1ull)
+                for (unsigned long long candidate = 0ULL; candidate < formula_count; candidate += 1ULL)
                 {
                     const unsigned int *const record = &signs[lane * window.layout.out_limbs];
                     const int high = rank_field_sign(record, window_high);
                     const int low = rank_field_sign(record, window_low);
-                    window_mixed += ((high == 0) || (low == 0)) ? 1ull : 0ull;
+                    window_mixed += ((high == 0) || (low == 0)) ? 1ULL : 0ULL;
                     if ((high < 0) && (low > 0))
                     {
-                        ok = ok && rank_host_room((void **)&inside, &inside_room, inside_used + 1ull, inside_used,
+                        ok = ok && rank_host_room((void **)&inside, &inside_room, inside_used + 1ULL, inside_used,
                                                   sizeof(unsigned int));
                         if (ok)
                         {
                             inside[inside_used] = (unsigned int)candidate;
-                            inside_used += 1ull;
-                            inside_count[formula_entry] += 1ull;
+                            inside_used += 1ULL;
+                            inside_count[formula_entry] += 1ULL;
                         }
                     }
-                    lane += 1ull;
+                    lane += 1ULL;
                 }
             }
             rank_cell_released(signs);
@@ -1357,10 +1357,10 @@ int rank_run(SimResults *results, int count, char **arguments)
     rank_line_decimal(results, "  ion against the engine's C sum: formulas differing ", ion_against_c);
     rank_line_end(results);
     rank_tally_line(results, "window", &window_tally);
-    unsigned long long queries_empty = 0ull;
-    for (unsigned long long each = 0ull; each < query_count; each += 1ull)
+    unsigned long long queries_empty = 0ULL;
+    for (unsigned long long each = 0ULL; each < query_count; each += 1ULL)
     {
-        queries_empty += (inside_count[each] == 0ull) ? 1ull : 0ull;
+        queries_empty += (inside_count[each] == 0ULL) ? 1ULL : 0ULL;
     }
     rank_line_decimal(results, "  window: (query, formula) inside ", inside_used);
     rank_line_decimal(results, "; queries containing none ", queries_empty);
@@ -1381,12 +1381,12 @@ int rank_run(SimResults *results, int count, char **arguments)
     // above its row's least, 0 for an intensity of 0
     auto peak_put = [&](unsigned long long spectrum, unsigned int *atoms) {
         const unsigned long long first = set.mz.row_start[spectrum];
-        const unsigned long long past = set.mz.row_start[spectrum + 1ull];
+        const unsigned long long past = set.mz.row_start[spectrum + 1ULL];
         const unsigned long long intensity_first = set.intensity.row_start[spectrum];
-        for (unsigned long long value = first; value < past; value += 1ull)
+        for (unsigned long long value = first; value < past; value += 1ULL)
         {
             unsigned int *const atom = &atoms[(value - first) * peak_layout.limbs];
-            unsigned long long mantissa = 0ull;
+            unsigned long long mantissa = 0ULL;
             unsigned int exponent = 0u;
             rank_double(rank_value(&set.mz, value), &mantissa, &exponent);
             rank_put_unsigned(atom, 0u, RANK_MANTISSA_FIELD_BITS, mantissa);
@@ -1394,7 +1394,7 @@ int rank_run(SimResults *results, int count, char **arguments)
             rank_double(rank_value(&set.intensity, intensity_first + (value - first)), &mantissa, &exponent);
             rank_put_unsigned(atom, peak_layout.intensity_offset, RANK_MANTISSA_FIELD_BITS, mantissa);
             rank_put_unsigned(atom, peak_layout.shift_offset, peak_layout.shift_bits,
-                              (mantissa != 0ull) ? (exponent - intensity_floor[spectrum]) : 0u);
+                              (mantissa != 0ULL) ? (exponent - intensity_floor[spectrum]) : 0u);
         }
     };
 
@@ -1424,7 +1424,7 @@ int rank_run(SimResults *results, int count, char **arguments)
         unsigned int high = 0u;
         unsigned int low = 0u;
         rank_envelope_steps(&program, fields, 2u, error, referenced, &high, &low);
-        const unsigned int one = exact_record_constant(&program, 1ull);
+        const unsigned int one = exact_record_constant(&program, 1ULL);
         const unsigned int inside = exact_record_product(&program, exact_record_difference(&program, one, high),
                                                          exact_record_sum(&program, one, low));
         // the weight, I_q I_r = m_q m_r 2^(s_q + s_r) on the two rows' least powers of two, and 1 where it is above
@@ -1439,7 +1439,7 @@ int rank_run(SimResults *results, int count, char **arguments)
                                                       exact_record_read_unsigned(&program, intensity_field, 0u),
                                                       exact_record_read_unsigned(&program, intensity_field, 1u)),
                                  exact_record_two_to(&program, shifts, peak_layout.shift_bits + 1u)));
-        outputs[1] = exact_record_above(&program, outputs[0], exact_record_constant(&program, 0ull));
+        outputs[1] = exact_record_above(&program, outputs[0], exact_record_constant(&program, 0ULL));
         const unsigned int limbs[ENGINE_RECORD_MEMBERS_MAX] = {peak_layout.limbs, peak_layout.limbs,
                                                                envelope_layout.limbs};
         ok = rank_machine_load(results, "match", &program, outputs, 2u, 3u, limbs, &match);
@@ -1461,39 +1461,39 @@ int rank_run(SimResults *results, int count, char **arguments)
     // verdicts. A query's reference spectra, a chunk's spectra, and a chunk's retained lanes and records, cells that
     // grow to the most any of them holds
     unsigned int *matched = NULL;
-    unsigned long long matched_used = 0ull;
-    unsigned long long matched_room = 0ull;
+    unsigned long long matched_used = 0ULL;
+    unsigned long long matched_room = 0ULL;
     unsigned int *matched_group_first = NULL;
-    unsigned long long group_used = 0ull;
-    unsigned long long group_room = 0ull;
+    unsigned long long group_used = 0ULL;
+    unsigned long long group_room = 0ULL;
     unsigned int *pair_query = NULL;
     unsigned int *pair_spectrum = NULL;
     unsigned int *pair_group_first = NULL;
-    unsigned long long pair_used = 0ull;
-    unsigned long long pair_rooms[3] = {0ull, 0ull, 0ull};
+    unsigned long long pair_used = 0ULL;
+    unsigned long long pair_rooms[3] = {0ULL, 0ULL, 0ULL};
     unsigned long long *const query_pair_first =
-        (unsigned long long *)rank_cell(query_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(query_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const query_pair_count =
-        (unsigned long long *)rank_cell(query_count + 1ull, sizeof(unsigned long long), 1);
-    RankTally match_tally = {0ull, 0ull};
+        (unsigned long long *)rank_cell(query_count + 1ULL, sizeof(unsigned long long), 1);
+    RankTally match_tally = {0ULL, 0ULL};
     RankMatchDevice match_device;
     ok = !rank_cells_refused(results) && rank_match_open(&match_device, envelope_records, envelope_words);
     unsigned int *matched_lanes = NULL;
-    unsigned long long lanes_room = 0ull;
+    unsigned long long lanes_room = 0ULL;
     unsigned int *matched_records = NULL;
-    unsigned long long records_room = 0ull;
-    unsigned long long retained = 0ull;
+    unsigned long long records_room = 0ULL;
+    unsigned long long retained = 0ULL;
     unsigned int *query_reference = NULL;
-    unsigned long long query_reference_room = 0ull;
+    unsigned long long query_reference_room = 0ULL;
     unsigned int *chunk = NULL;
-    unsigned long long chunk_room = 0ull;
-    for (unsigned long long each = 0ull; ok && (each < query_count); each += 1ull)
+    unsigned long long chunk_room = 0ULL;
+    for (unsigned long long each = 0ULL; ok && (each < query_count); each += 1ULL)
     {
         const unsigned int spectrum_q = query[each];
         const unsigned int query_mode = mode[spectrum_q];
-        const unsigned long long query_peaks = set.mz.row_start[spectrum_q + 1ull] - set.mz.row_start[spectrum_q];
+        const unsigned long long query_peaks = set.mz.row_start[spectrum_q + 1ULL] - set.mz.row_start[spectrum_q];
         query_pair_first[each] = pair_used;
-        if ((query_peaks == 0ull) || (inside_count[each] == 0ull))
+        if ((query_peaks == 0ULL) || (inside_count[each] == 0ULL))
         {
             continue;
         }
@@ -1506,73 +1506,73 @@ int rank_run(SimResults *results, int count, char **arguments)
             peak_put(spectrum_q, query_atoms);
         }
         ok = ok && rank_match_query(&match_device, query_atoms, (size_t)(query_peaks * peak_layout.limbs));
-        unsigned long long reference_used = 0ull;
-        for (unsigned long long position = 0ull; ok && (position < inside_count[each]); position += 1ull)
+        unsigned long long reference_used = 0ULL;
+        for (unsigned long long position = 0ULL; ok && (position < inside_count[each]); position += 1ULL)
         {
             const unsigned int named = inside[inside_first[each] + position];
-            for (unsigned long long at = formula_structure_first[named]; at < formula_structure_first[named + 1ull];
-                 at += 1ull)
+            for (unsigned long long at = formula_structure_first[named]; at < formula_structure_first[named + 1ULL];
+                 at += 1ULL)
             {
                 const unsigned int structure = formula_structure[at];
                 for (unsigned long long spectrum_at = structure_reference_first[structure];
-                     spectrum_at < structure_reference_first[structure + 1ull]; spectrum_at += 1ull)
+                     spectrum_at < structure_reference_first[structure + 1ULL]; spectrum_at += 1ULL)
                 {
                     const unsigned int spectrum = structure_reference[spectrum_at];
-                    const unsigned long long peaks = set.mz.row_start[spectrum + 1ull] - set.mz.row_start[spectrum];
-                    if (ok && (mode[spectrum] == query_mode) && (peaks > 0ull))
+                    const unsigned long long peaks = set.mz.row_start[spectrum + 1ULL] - set.mz.row_start[spectrum];
+                    if (ok && (mode[spectrum] == query_mode) && (peaks > 0ULL))
                     {
-                        ok = rank_host_room((void **)&query_reference, &query_reference_room, reference_used + 1ull,
+                        ok = rank_host_room((void **)&query_reference, &query_reference_room, reference_used + 1ULL,
                                             reference_used, sizeof(unsigned int));
                         if (ok)
                         {
                             query_reference[reference_used] = spectrum;
-                            reference_used += 1ull;
+                            reference_used += 1ULL;
                         }
                     }
                 }
             }
         }
-        unsigned long long start = 0ull;
+        unsigned long long start = 0ULL;
         while (ok && (start < reference_used))
         {
             // a chunk: reference spectra until their lanes would pass the chunk, at least one
-            unsigned long long chunk_used = 0ull;
-            unsigned long long lanes = 0ull;
-            unsigned long long reference_peaks = 0ull;
+            unsigned long long chunk_used = 0ULL;
+            unsigned long long lanes = 0ULL;
+            unsigned long long reference_peaks = 0ULL;
             while (ok && (start < reference_used))
             {
                 const unsigned int spectrum = query_reference[start];
-                const unsigned long long peaks = set.mz.row_start[spectrum + 1ull] - set.mz.row_start[spectrum];
-                if ((chunk_used != 0ull) && ((lanes + (query_peaks * peaks)) > RANK_CHUNK_LANES))
+                const unsigned long long peaks = set.mz.row_start[spectrum + 1ULL] - set.mz.row_start[spectrum];
+                if ((chunk_used != 0ULL) && ((lanes + (query_peaks * peaks)) > RANK_CHUNK_LANES))
                 {
                     break;
                 }
-                ok = rank_host_room((void **)&chunk, &chunk_room, chunk_used + 1ull, chunk_used, sizeof(unsigned int));
+                ok = rank_host_room((void **)&chunk, &chunk_room, chunk_used + 1ULL, chunk_used, sizeof(unsigned int));
                 if (ok)
                 {
                     chunk[chunk_used] = spectrum;
-                    chunk_used += 1ull;
+                    chunk_used += 1ULL;
                 }
                 lanes += query_peaks * peaks;
                 reference_peaks += peaks;
-                start += 1ull;
+                start += 1ULL;
             }
             // the chunk's peaks, and each spectrum's first lane, first peak and peak count, cells of the temporary tier
             // that the chunk gives back
             unsigned int *const reference_atoms =
-                (unsigned int *)rank_cell((reference_peaks * peak_layout.limbs) + 1ull, sizeof(unsigned int), 1);
+                (unsigned int *)rank_cell((reference_peaks * peak_layout.limbs) + 1ULL, sizeof(unsigned int), 1);
             unsigned long long *const lane_first =
-                (unsigned long long *)rank_cell(chunk_used + 1ull, sizeof(unsigned long long), 1);
+                (unsigned long long *)rank_cell(chunk_used + 1ULL, sizeof(unsigned long long), 1);
             unsigned int *const atom_first = (unsigned int *)rank_cell(chunk_used, sizeof(unsigned int), 1);
             unsigned int *const chunk_peaks = (unsigned int *)rank_cell(chunk_used, sizeof(unsigned int), 1);
             void *const chunk_cells[4] = {chunk_peaks, atom_first, lane_first, reference_atoms};
             ok = ok && !rank_cells_refused(results);
-            unsigned long long atom = 0ull;
-            unsigned long long lane_at = 0ull;
-            for (unsigned long long local = 0ull; ok && (local < chunk_used); local += 1ull)
+            unsigned long long atom = 0ULL;
+            unsigned long long lane_at = 0ULL;
+            for (unsigned long long local = 0ULL; ok && (local < chunk_used); local += 1ULL)
             {
                 const unsigned int spectrum = chunk[local];
-                const unsigned long long peaks = set.mz.row_start[spectrum + 1ull] - set.mz.row_start[spectrum];
+                const unsigned long long peaks = set.mz.row_start[spectrum + 1ULL] - set.mz.row_start[spectrum];
                 peak_put(spectrum, &reference_atoms[atom * peak_layout.limbs]);
                 lane_first[local] = lane_at;
                 atom_first[local] = (unsigned int)atom;
@@ -1587,30 +1587,30 @@ int rank_run(SimResults *results, int count, char **arguments)
             const RankMatchChunk run = {&match,      match_field, reference_atoms, reference_peaks,
                                         lane_first,  atom_first,  chunk_peaks,     (size_t)chunk_used,
                                         query_peaks, RANK_MODES,  query_mode,      lanes};
-            retained = 0ull;
+            retained = 0ULL;
             ok = ok && rank_match_chunk(results, &match_device, &run, &matched_lanes, &lanes_room, &matched_records,
                                         &records_room, &retained, &match_tally.microseconds);
             match_tally.lanes += lanes;
             // each retained lane, least first: its spectrum and query peak from the chunk's first lanes; a spectrum's
             // retained lanes are one pair, and a run of one (spectrum, query peak) is one group
-            unsigned long long local = 0ull;
+            unsigned long long local = 0ULL;
             unsigned long long open_spectrum = chunk_used;
-            unsigned long long open_peak = ~0ull;
-            for (unsigned long long matched_at = 0ull; ok && (matched_at < retained); matched_at += 1ull)
+            unsigned long long open_peak = ~0ULL;
+            for (unsigned long long matched_at = 0ULL; ok && (matched_at < retained); matched_at += 1ULL)
             {
                 const unsigned long long lane = matched_lanes[matched_at];
-                while (lane >= lane_first[local + 1ull])
+                while (lane >= lane_first[local + 1ULL])
                 {
-                    local += 1ull;
+                    local += 1ULL;
                 }
                 const unsigned long long query_peak = (lane - lane_first[local]) / chunk_peaks[local];
                 if (local != open_spectrum)
                 {
-                    ok = rank_host_room((void **)&pair_query, &pair_rooms[0], pair_used + 1ull, pair_used,
+                    ok = rank_host_room((void **)&pair_query, &pair_rooms[0], pair_used + 1ULL, pair_used,
                                         sizeof(unsigned int)) &&
-                         rank_host_room((void **)&pair_spectrum, &pair_rooms[1], pair_used + 1ull, pair_used,
+                         rank_host_room((void **)&pair_spectrum, &pair_rooms[1], pair_used + 1ULL, pair_used,
                                         sizeof(unsigned int)) &&
-                         rank_host_room((void **)&pair_group_first, &pair_rooms[2], pair_used + 1ull, pair_used,
+                         rank_host_room((void **)&pair_group_first, &pair_rooms[2], pair_used + 1ULL, pair_used,
                                         sizeof(unsigned int));
                     if (!ok)
                     {
@@ -1619,21 +1619,21 @@ int rank_run(SimResults *results, int count, char **arguments)
                     pair_query[pair_used] = (unsigned int)each;
                     pair_spectrum[pair_used] = chunk[local];
                     pair_group_first[pair_used] = (unsigned int)group_used;
-                    pair_used += 1ull;
-                    query_pair_count[each] += 1ull;
+                    pair_used += 1ULL;
+                    query_pair_count[each] += 1ULL;
                     open_spectrum = local;
-                    open_peak = ~0ull;
+                    open_peak = ~0ULL;
                 }
                 if (query_peak != open_peak)
                 {
-                    ok = rank_host_room((void **)&matched_group_first, &group_room, group_used + 1ull, group_used,
+                    ok = rank_host_room((void **)&matched_group_first, &group_room, group_used + 1ULL, group_used,
                                         sizeof(unsigned int));
                     if (!ok)
                     {
                         break;
                     }
                     matched_group_first[group_used] = (unsigned int)(matched_used / match_limbs);
-                    group_used += 1ull;
+                    group_used += 1ULL;
                     open_peak = query_peak;
                 }
                 ok = rank_host_room((void **)&matched, &matched_room, matched_used + match_limbs, matched_used,
@@ -1672,27 +1672,27 @@ int rank_run(SimResults *results, int count, char **arguments)
     RankMachine value_order;
     ok = rank_value_order_position(results, weight_field, match_limbs, &value_order);
     unsigned long long *const peak_first =
-        (unsigned long long *)rank_cell(peak_group_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(peak_group_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const peak_count =
-        (unsigned long long *)rank_cell(peak_group_count + 1ull, sizeof(unsigned long long), 1);
-    unsigned int *const matched_entry = (unsigned int *)rank_cell(matched_count + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const peak_winner = (unsigned int *)rank_cell(peak_group_count + 1ull, sizeof(unsigned int), 1);
+        (unsigned long long *)rank_cell(peak_group_count + 1ULL, sizeof(unsigned long long), 1);
+    unsigned int *const matched_entry = (unsigned int *)rank_cell(matched_count + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const peak_winner = (unsigned int *)rank_cell(peak_group_count + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long group = 0ull; group < peak_group_count; group += 1ull)
+    for (unsigned long long group = 0ULL; group < peak_group_count; group += 1ULL)
     {
         peak_first[group] = matched_group_first[group];
         const unsigned long long past =
-            ((group + 1ull) < peak_group_count) ? matched_group_first[group + 1ull] : matched_count;
+            ((group + 1ULL) < peak_group_count) ? matched_group_first[group + 1ULL] : matched_count;
         peak_count[group] = past - peak_first[group];
     }
-    for (unsigned long long record = 0ull; record < matched_count; record += 1ull)
+    for (unsigned long long record = 0ULL; record < matched_count; record += 1ULL)
     {
         matched_entry[record] = (unsigned int)record;
     }
-    RankTally peak_tally = {0ull, 0ull};
+    RankTally peak_tally = {0ULL, 0ULL};
     const RankGroups peak_groups = {peak_first, peak_count, matched_entry, peak_group_count};
     ok = ok && rank_group_best(results, "peak", &value_order, rank_output(&value_order, 0u), matched, matched_count,
                                &peak_groups, peak_winner, &peak_tally.microseconds);
@@ -1701,20 +1701,20 @@ int rank_run(SimResults *results, int count, char **arguments)
 
     // sum: M per pair, the sum of its query peaks' retained weights
     unsigned long long *const pair_first =
-        (unsigned long long *)rank_cell(pair_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(pair_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const pair_peaks =
-        (unsigned long long *)rank_cell(pair_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(pair_count + 1ULL, sizeof(unsigned long long), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long pair = 0ull; pair < pair_count; pair += 1ull)
+    for (unsigned long long pair = 0ULL; pair < pair_count; pair += 1ULL)
     {
         pair_first[pair] = pair_group_first[pair];
-        const unsigned long long past = ((pair + 1ull) < pair_count) ? pair_group_first[pair + 1ull] : peak_group_count;
+        const unsigned long long past = ((pair + 1ULL) < pair_count) ? pair_group_first[pair + 1ULL] : peak_group_count;
         pair_peaks[pair] = past - pair_first[pair];
     }
-    RankTally weight_tally = {0ull, 0ull};
+    RankTally weight_tally = {0ULL, 0ULL};
     const RankGroups pair_groups = {pair_first, pair_peaks, peak_winner, pair_count};
     unsigned int *weight_sums = NULL;
     RankField weight_sum_field = {0u, 0u};
@@ -1725,19 +1725,19 @@ int rank_run(SimResults *results, int count, char **arguments)
 
     // norm: Q and R, the sum of I^2 over each spectrum a pair names
     // each pair names two spectra, and so the spectra of the norms number twice the pairs at max
-    unsigned int *const norm_of_reference = (unsigned int *)rank_cell(spectra + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const norm_of_query = (unsigned int *)rank_cell(query_count + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const norm_spectrum = (unsigned int *)rank_cell((2ull * pair_count) + 1ull, sizeof(unsigned int), 1);
+    unsigned int *const norm_of_reference = (unsigned int *)rank_cell(spectra + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const norm_of_query = (unsigned int *)rank_cell(query_count + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const norm_spectrum = (unsigned int *)rank_cell((2ULL * pair_count) + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = norm_of_reference,
-               .bytes = (size_t)((spectra + 1ull) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (size_t)((spectra + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = norm_of_query,
-               .bytes = (size_t)((query_count + 1ull) * sizeof(unsigned int)), .val = 0xFF);
-    unsigned long long norm_used = 0ull;
-    for (unsigned long long pair = 0ull; pair < pair_count; pair += 1ull)
+               .bytes = (size_t)((query_count + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+    unsigned long long norm_used = 0ULL;
+    for (unsigned long long pair = 0ULL; pair < pair_count; pair += 1ULL)
     {
         const unsigned int pair_query_at = pair_query[pair];
         const unsigned int pair_reference = pair_spectrum[pair];
@@ -1745,19 +1745,19 @@ int rank_run(SimResults *results, int count, char **arguments)
         {
             norm_of_query[pair_query_at] = (unsigned int)norm_used;
             norm_spectrum[norm_used] = query[pair_query_at];
-            norm_used += 1ull;
+            norm_used += 1ULL;
         }
         if (norm_of_reference[pair_reference] == RANK_ABSENT)
         {
             norm_of_reference[pair_reference] = (unsigned int)norm_used;
             norm_spectrum[norm_used] = pair_reference;
-            norm_used += 1ull;
+            norm_used += 1ULL;
         }
     }
-    unsigned long long norm_peaks = 0ull;
-    for (unsigned long long each = 0ull; each < norm_used; each += 1ull)
+    unsigned long long norm_peaks = 0ULL;
+    for (unsigned long long each = 0ULL; each < norm_used; each += 1ULL)
     {
-        norm_peaks += set.mz.row_start[norm_spectrum[each] + 1ull] - set.mz.row_start[norm_spectrum[each]];
+        norm_peaks += set.mz.row_start[norm_spectrum[each] + 1ULL] - set.mz.row_start[norm_spectrum[each]];
     }
     RankMachine norm;
     {
@@ -1778,25 +1778,25 @@ int rank_run(SimResults *results, int count, char **arguments)
         exact_record_close(&program);
     }
     unsigned int *const norm_atoms =
-        (unsigned int *)rank_cell((norm_peaks + 1ull) * peak_layout.limbs, sizeof(unsigned int), 1);
+        (unsigned int *)rank_cell((norm_peaks + 1ULL) * peak_layout.limbs, sizeof(unsigned int), 1);
     unsigned long long *const norm_first =
-        (unsigned long long *)rank_cell(norm_used + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(norm_used + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const norm_count =
-        (unsigned long long *)rank_cell(norm_used + 1ull, sizeof(unsigned long long), 1);
-    unsigned int *const norm_entry = (unsigned int *)rank_cell(norm_peaks + 1ull, sizeof(unsigned int), 1);
+        (unsigned long long *)rank_cell(norm_used + 1ULL, sizeof(unsigned long long), 1);
+    unsigned int *const norm_entry = (unsigned int *)rank_cell(norm_peaks + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    unsigned long long norm_atom = 0ull;
-    for (unsigned long long each = 0ull; each < norm_used; each += 1ull)
+    unsigned long long norm_atom = 0ULL;
+    for (unsigned long long each = 0ULL; each < norm_used; each += 1ULL)
     {
         const unsigned int spectrum = norm_spectrum[each];
-        const unsigned long long peaks = set.mz.row_start[spectrum + 1ull] - set.mz.row_start[spectrum];
+        const unsigned long long peaks = set.mz.row_start[spectrum + 1ULL] - set.mz.row_start[spectrum];
         norm_first[each] = norm_atom;
         norm_count[each] = peaks;
         peak_put(spectrum, &norm_atoms[norm_atom * peak_layout.limbs]);
-        for (unsigned long long peak = 0ull; peak < peaks; peak += 1ull)
+        for (unsigned long long peak = 0ULL; peak < peaks; peak += 1ULL)
         {
             norm_entry[norm_atom + peak] = (unsigned int)(norm_atom + peak);
         }
@@ -1804,16 +1804,16 @@ int rank_run(SimResults *results, int count, char **arguments)
     }
     const unsigned int norm_limbs = ok ? norm.layout.out_limbs : 1u;
     unsigned int *const norm_squares =
-        (unsigned int *)rank_cell((norm_peaks + 1ull) * norm_limbs, sizeof(unsigned int), 1);
+        (unsigned int *)rank_cell((norm_peaks + 1ULL) * norm_limbs, sizeof(unsigned int), 1);
     ok = ok && !rank_cells_refused(results);
-    RankTally square_tally = {norm_peaks, 0ull};
+    RankTally square_tally = {norm_peaks, 0ULL};
     const unsigned int *const norm_in[ENGINE_RECORD_MEMBERS_MAX] = {norm_atoms, NULL, NULL};
-    const unsigned long long norm_bodies[ENGINE_RECORD_MEMBERS_MAX] = {norm_peaks, 0ull, 0ull};
+    const unsigned long long norm_bodies[ENGINE_RECORD_MEMBERS_MAX] = {norm_peaks, 0ULL, 0ULL};
     ok = ok && rank_sweep(results, "norm", &norm, norm_in, norm_bodies, NULL, norm_peaks, norm_squares,
                           &square_tally.microseconds);
     const RankField square_field = ok ? rank_output(&norm, 0u) : RankField{0u, 0u};
     rank_machine_release(&norm);
-    RankTally norm_tally = {0ull, 0ull};
+    RankTally norm_tally = {0ULL, 0ULL};
     const RankGroups norm_groups = {norm_first, norm_count, norm_entry, norm_used};
     unsigned int *norm_sums = NULL;
     RankField norm_sum_field = {0u, 0u};
@@ -1841,22 +1841,22 @@ int rank_run(SimResults *results, int count, char **arguments)
         exact_record_close(&program);
     }
     const unsigned int score_limbs = ok ? score.layout.out_limbs : 1u;
-    unsigned int *const score_index = (unsigned int *)rank_cell((3ull * pair_count) + 3ull, sizeof(unsigned int), 1);
-    unsigned int *const scores = (unsigned int *)rank_cell((pair_count + 1ull) * score_limbs, sizeof(unsigned int), 1);
+    unsigned int *const score_index = (unsigned int *)rank_cell((3ULL * pair_count) + 3ULL, sizeof(unsigned int), 1);
+    unsigned int *const scores = (unsigned int *)rank_cell((pair_count + 1ULL) * score_limbs, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long pair = 0ull; pair < pair_count; pair += 1ull)
+    for (unsigned long long pair = 0ULL; pair < pair_count; pair += 1ULL)
     {
-        score_index[3ull * pair] = (unsigned int)pair;
-        score_index[(3ull * pair) + 1ull] = norm_of_query[pair_query[pair]];
-        score_index[(3ull * pair) + 2ull] = norm_of_reference[pair_spectrum[pair]];
+        score_index[3ULL * pair] = (unsigned int)pair;
+        score_index[(3ULL * pair) + 1ULL] = norm_of_query[pair_query[pair]];
+        score_index[(3ULL * pair) + 2ULL] = norm_of_reference[pair_spectrum[pair]];
     }
-    RankTally score_tally = {pair_count, 0ull};
+    RankTally score_tally = {pair_count, 0ULL};
     const unsigned int *const score_in[ENGINE_RECORD_MEMBERS_MAX] = {weight_sums, norm_sums, norm_sums};
-    const unsigned long long score_bodies[ENGINE_RECORD_MEMBERS_MAX] = {pair_count + 1ull, norm_used + 1ull,
-                                                                        norm_used + 1ull};
+    const unsigned long long score_bodies[ENGINE_RECORD_MEMBERS_MAX] = {pair_count + 1ULL, norm_used + 1ULL,
+                                                                        norm_used + 1ULL};
     ok = ok && rank_sweep(results, "score", &score, score_in, score_bodies, score_index, pair_count, scores,
                           &score_tally.microseconds);
     const RankField score_numerator = ok ? rank_output(&score, 0u) : RankField{0u, 0u};
@@ -1874,31 +1874,31 @@ int rank_run(SimResults *results, int count, char **arguments)
     // structure: each (molecule, structure) group's heaviest pair
     // A group holds a pair at least, and each pair is of one query and so of one molecule. The groups and their entries
     // therefore number the pairs at max
-    unsigned int *const structure_group = (unsigned int *)rank_cell(structures + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const group_structure = (unsigned int *)rank_cell(pair_count + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const group_entry = (unsigned int *)rank_cell(pair_count + 1ull, sizeof(unsigned int), 1);
+    unsigned int *const structure_group = (unsigned int *)rank_cell(structures + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const group_structure = (unsigned int *)rank_cell(pair_count + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const group_entry = (unsigned int *)rank_cell(pair_count + 1ULL, sizeof(unsigned int), 1);
     unsigned long long *const molecule_group_first =
-        (unsigned long long *)rank_cell(molecule_count + 2ull, sizeof(unsigned long long), 1);
-    unsigned int *const group_first_list = (unsigned int *)rank_cell(pair_count + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const group_count_list = (unsigned int *)rank_cell(pair_count + 1ull, sizeof(unsigned int), 1);
+        (unsigned long long *)rank_cell(molecule_count + 2ULL, sizeof(unsigned long long), 1);
+    unsigned int *const group_first_list = (unsigned int *)rank_cell(pair_count + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const group_count_list = (unsigned int *)rank_cell(pair_count + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = structure_group,
-               .bytes = (size_t)((structures + 1ull) * sizeof(unsigned int)), .val = 0xFF);
-    unsigned long long structure_groups_used = 0ull;
-    unsigned long long entry_used = 0ull;
-    for (unsigned long long molecule = 0ull; molecule < molecule_count; molecule += 1ull)
+               .bytes = (size_t)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
+    unsigned long long structure_groups_used = 0ULL;
+    unsigned long long entry_used = 0ULL;
+    for (unsigned long long molecule = 0ULL; molecule < molecule_count; molecule += 1ULL)
     {
         molecule_group_first[molecule] = structure_groups_used;
         const unsigned long long base = structure_groups_used;
-        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull];
-             at += 1ull)
+        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ULL];
+             at += 1ULL)
         {
             const unsigned int formula_entry = molecule_query[at];
             for (unsigned long long pair = query_pair_first[formula_entry];
-                 pair < (query_pair_first[formula_entry] + query_pair_count[formula_entry]); pair += 1ull)
+                 pair < (query_pair_first[formula_entry] + query_pair_count[formula_entry]); pair += 1ULL)
             {
                 const unsigned int structure = set.text[RANK_KEY][pair_spectrum[pair]];
                 if (structure_group[structure] == RANK_ABSENT)
@@ -1906,28 +1906,28 @@ int rank_run(SimResults *results, int count, char **arguments)
                     structure_group[structure] = (unsigned int)(structure_groups_used - base);
                     group_structure[structure_groups_used] = structure;
                     group_count_list[structure_groups_used] = 0u;
-                    structure_groups_used += 1ull;
+                    structure_groups_used += 1ULL;
                 }
                 group_count_list[base + structure_group[structure]] += 1u;
             }
         }
         unsigned int running = (unsigned int)entry_used;
-        for (unsigned long long group = base; group < structure_groups_used; group += 1ull)
+        for (unsigned long long group = base; group < structure_groups_used; group += 1ULL)
         {
             group_first_list[group] = running;
             running += group_count_list[group];
         }
         entry_used = running;
-        for (unsigned long long group = base; group < structure_groups_used; group += 1ull)
+        for (unsigned long long group = base; group < structure_groups_used; group += 1ULL)
         {
             group_count_list[group] = 0u;
         }
-        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull];
-             at += 1ull)
+        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ULL];
+             at += 1ULL)
         {
             const unsigned int formula_entry = molecule_query[at];
             for (unsigned long long pair = query_pair_first[formula_entry];
-                 pair < (query_pair_first[formula_entry] + query_pair_count[formula_entry]); pair += 1ull)
+                 pair < (query_pair_first[formula_entry] + query_pair_count[formula_entry]); pair += 1ULL)
             {
                 const unsigned int structure = set.text[RANK_KEY][pair_spectrum[pair]];
                 const unsigned long long group = base + structure_group[structure];
@@ -1935,7 +1935,7 @@ int rank_run(SimResults *results, int count, char **arguments)
                 group_count_list[group] += 1u;
             }
         }
-        for (unsigned long long group = base; group < structure_groups_used; group += 1ull)
+        for (unsigned long long group = base; group < structure_groups_used; group += 1ULL)
         {
             structure_group[group_structure[group]] = RANK_ABSENT;
         }
@@ -1943,20 +1943,20 @@ int rank_run(SimResults *results, int count, char **arguments)
     molecule_group_first[molecule_count] = structure_groups_used;
     const unsigned long long group_count = structure_groups_used;
     unsigned long long *const structure_first =
-        (unsigned long long *)rank_cell(group_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(group_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const structure_count =
-        (unsigned long long *)rank_cell(group_count + 1ull, sizeof(unsigned long long), 1);
-    unsigned int *const structure_winner = (unsigned int *)rank_cell(group_count + 1ull, sizeof(unsigned int), 1);
+        (unsigned long long *)rank_cell(group_count + 1ULL, sizeof(unsigned long long), 1);
+    unsigned int *const structure_winner = (unsigned int *)rank_cell(group_count + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long group = 0ull; group < group_count; group += 1ull)
+    for (unsigned long long group = 0ULL; group < group_count; group += 1ULL)
     {
         structure_first[group] = group_first_list[group];
         structure_count[group] = group_count_list[group];
     }
-    RankTally structure_tally = {0ull, 0ull};
+    RankTally structure_tally = {0ULL, 0ULL};
     const RankGroups structure_groups = {structure_first, structure_count, group_entry, group_count};
     ok = rank_group_best(results, "structure", &ratio_order, order_sign, scores, pair_count, &structure_groups,
                          structure_winner, &structure_tally.microseconds);
@@ -1964,56 +1964,56 @@ int rank_run(SimResults *results, int count, char **arguments)
 
     // list: per molecule, repeated tournaments over its structures' winning pairs, heaviest first
     unsigned long long *const list_first =
-        (unsigned long long *)rank_cell(molecule_count + 1ull, sizeof(unsigned long long), 1);
+        (unsigned long long *)rank_cell(molecule_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const list_count =
-        (unsigned long long *)rank_cell(molecule_count + 1ull, sizeof(unsigned long long), 1);
-    unsigned int *const list_entry = (unsigned int *)rank_cell(group_count + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const list_group = (unsigned int *)rank_cell(group_count + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const list_winner = (unsigned int *)rank_cell(molecule_count + 1ull, sizeof(unsigned int), 1);
+        (unsigned long long *)rank_cell(molecule_count + 1ULL, sizeof(unsigned long long), 1);
+    unsigned int *const list_entry = (unsigned int *)rank_cell(group_count + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const list_group = (unsigned int *)rank_cell(group_count + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const list_winner = (unsigned int *)rank_cell(molecule_count + 1ULL, sizeof(unsigned int), 1);
     unsigned int *const chosen =
-        (unsigned int *)rank_cell((molecule_count * RANK_LIST_MAX) + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const chosen_count = (unsigned int *)rank_cell(molecule_count + 1ull, sizeof(unsigned int), 1);
+        (unsigned int *)rank_cell((molecule_count * RANK_LIST_MAX) + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const chosen_count = (unsigned int *)rank_cell(molecule_count + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    for (unsigned long long molecule = 0ull; molecule < molecule_count; molecule += 1ull)
+    for (unsigned long long molecule = 0ULL; molecule < molecule_count; molecule += 1ULL)
     {
         list_first[molecule] = molecule_group_first[molecule];
-        list_count[molecule] = molecule_group_first[molecule + 1ull] - molecule_group_first[molecule];
-        for (unsigned long long group = molecule_group_first[molecule]; group < molecule_group_first[molecule + 1ull];
-             group += 1ull)
+        list_count[molecule] = molecule_group_first[molecule + 1ULL] - molecule_group_first[molecule];
+        for (unsigned long long group = molecule_group_first[molecule]; group < molecule_group_first[molecule + 1ULL];
+             group += 1ULL)
         {
             list_entry[group] = structure_winner[group];
             list_group[group] = (unsigned int)group;
         }
     }
-    RankTally list_tally = {0ull, 0ull};
+    RankTally list_tally = {0ULL, 0ULL};
     for (unsigned int pick = 0u; ok && (pick < RANK_LIST_MAX); pick += 1u)
     {
         const RankGroups list_groups = {list_first, list_count, list_entry, molecule_count};
         ok = rank_group_best(results, "list", &ratio_order, order_sign, scores, pair_count, &list_groups, list_winner,
                              &list_tally.microseconds);
-        for (unsigned long long molecule = 0ull; ok && (molecule < molecule_count); molecule += 1ull)
+        for (unsigned long long molecule = 0ULL; ok && (molecule < molecule_count); molecule += 1ULL)
         {
             if (list_winner[molecule] == RANK_ABSENT)
             {
                 continue;
             }
             const unsigned long long base = list_first[molecule];
-            unsigned long long at = 0ull;
+            unsigned long long at = 0ULL;
             while (list_entry[base + at] != list_winner[molecule])
             {
-                at += 1ull;
+                at += 1ULL;
             }
             chosen[(molecule * RANK_LIST_MAX) + chosen_count[molecule]] = list_group[base + at];
             chosen_count[molecule] += 1u;
-            for (unsigned long long move = at; (move + 1ull) < list_count[molecule]; move += 1ull)
+            for (unsigned long long move = at; (move + 1ULL) < list_count[molecule]; move += 1ULL)
             {
-                list_entry[base + move] = list_entry[base + move + 1ull];
-                list_group[base + move] = list_group[base + move + 1ull];
+                list_entry[base + move] = list_entry[base + move + 1ULL];
+                list_group[base + move] = list_group[base + move + 1ULL];
             }
-            list_count[molecule] -= 1ull;
+            list_count[molecule] -= 1ULL;
         }
     }
     rank_machine_release(&ratio_order);
@@ -2028,21 +2028,21 @@ int rank_run(SimResults *results, int count, char **arguments)
     // contains one, written as the molecule's line of the submission
     PlatformFile *submission = NULL;
     const unsigned long long molecule_names = set.strings[RANK_MOLECULE].count;
-    unsigned int *const structure_smiles = (unsigned int *)rank_cell(structures + 1ull, sizeof(unsigned int), 1);
-    unsigned char *const molecule_written = (unsigned char *)rank_cell(molecule_names + 1ull, 1u, 1);
+    unsigned int *const structure_smiles = (unsigned int *)rank_cell(structures + 1ULL, sizeof(unsigned int), 1);
+    unsigned char *const molecule_written = (unsigned char *)rank_cell(molecule_names + 1ULL, 1u, 1);
     // each structure's mark, and a molecule's candidates, each structure once, and the room their sort takes
-    unsigned char *const structure_mark = (unsigned char *)rank_cell(structures + 1ull, 1u, 1);
-    unsigned int *const candidate = (unsigned int *)rank_cell(structures + 1ull, sizeof(unsigned int), 1);
-    unsigned int *const candidate_room = (unsigned int *)rank_cell(structures + 1ull, sizeof(unsigned int), 1);
+    unsigned char *const structure_mark = (unsigned char *)rank_cell(structures + 1ULL, 1u, 1);
+    unsigned int *const candidate = (unsigned int *)rank_cell(structures + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const candidate_room = (unsigned int *)rank_cell(structures + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = structure_smiles,
-               .bytes = (size_t)((structures + 1ull) * sizeof(unsigned int)), .val = 0xFF);
+               .bytes = (size_t)((structures + 1ULL) * sizeof(unsigned int)), .val = 0xFF);
     if (test)
     {
-        for (unsigned long long spectrum = 0ull; spectrum < spectra; spectrum += 1ull)
+        for (unsigned long long spectrum = 0ULL; spectrum < spectra; spectrum += 1ULL)
         {
             const unsigned int structure = set.text[RANK_KEY][spectrum];
             if (reference[spectrum] && (structure_smiles[structure] == RANK_ABSENT))
@@ -2063,32 +2063,32 @@ int rank_run(SimResults *results, int count, char **arguments)
             mmgr_line_put(platform_file_line(submission), "molecule_id,smiles\n");
         }
     }
-    unsigned long long given_none = 0ull;
+    unsigned long long given_none = 0ULL;
     unsigned long long rank_counts[RANK_LIST_MAX + 1u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = rank_counts, .bytes = sizeof(rank_counts), .val = 0);
-    unsigned long long truth_no_reference = 0ull;
-    unsigned long long truth_outside = 0ull;
-    unsigned long long truth_unscored = 0ull;
-    unsigned long long truth_isomer = 0ull;
-    for (unsigned long long molecule = 0ull; molecule < molecule_count; molecule += 1ull)
+    unsigned long long truth_no_reference = 0ULL;
+    unsigned long long truth_outside = 0ULL;
+    unsigned long long truth_unscored = 0ULL;
+    unsigned long long truth_isomer = 0ULL;
+    for (unsigned long long molecule = 0ULL; molecule < molecule_count; molecule += 1ULL)
     {
-        unsigned long long candidate_count = 0ull;
-        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ull];
-             at += 1ull)
+        unsigned long long candidate_count = 0ULL;
+        for (unsigned long long at = molecule_query_first[molecule]; at < molecule_query_first[molecule + 1ULL];
+             at += 1ULL)
         {
             const unsigned int formula_entry = molecule_query[at];
-            for (unsigned long long position = 0ull; position < inside_count[formula_entry]; position += 1ull)
+            for (unsigned long long position = 0ULL; position < inside_count[formula_entry]; position += 1ULL)
             {
                 const unsigned int named = inside[inside_first[formula_entry] + position];
                 for (unsigned long long each = formula_structure_first[named];
-                     each < formula_structure_first[named + 1ull]; each += 1ull)
+                     each < formula_structure_first[named + 1ULL]; each += 1ULL)
                 {
                     const unsigned int structure = formula_structure[each];
                     if (structure_mark[structure] == 0u)
                     {
                         structure_mark[structure] = 1u;
                         candidate[candidate_count] = structure;
-                        candidate_count += 1ull;
+                        candidate_count += 1ULL;
                     }
                 }
             }
@@ -2104,12 +2104,12 @@ int rank_run(SimResults *results, int count, char **arguments)
             listed += 1u;
             structure_mark[structure] = 2u;
         }
-        for (unsigned long long group = molecule_group_first[molecule]; group < molecule_group_first[molecule + 1ull];
-             group += 1ull)
+        for (unsigned long long group = molecule_group_first[molecule]; group < molecule_group_first[molecule + 1ULL];
+             group += 1ULL)
         {
             structure_mark[group_structure[group]] = 2u;
         }
-        for (unsigned long long each = 0ull; (each < candidate_count) && (listed < RANK_LIST_MAX); each += 1ull)
+        for (unsigned long long each = 0ULL; (each < candidate_count) && (listed < RANK_LIST_MAX); each += 1ULL)
         {
             if (structure_mark[candidate[each]] == 1u)
             {
@@ -2142,7 +2142,7 @@ int rank_run(SimResults *results, int count, char **arguments)
                 mmgr_line_put(platform_file_line(submission), (written == 0u) ? "C" : "");
                 mmgr_line_put(platform_file_line(submission), "\n");
             }
-            given_none += (written == 0u) ? 1ull : 0ull;
+            given_none += (written == 0u) ? 1ULL : 0ULL;
             molecule_written[molecule_name[molecule]] = 1u;
         }
         else
@@ -2153,25 +2153,25 @@ int rank_run(SimResults *results, int count, char **arguments)
             {
                 place = ((place == 0u) && (list[at] == truth)) ? (at + 1u) : place;
             }
-            rank_counts[place] += 1ull;
-            const int has_reference = structure_reference_first[truth + 1ull] != structure_reference_first[truth];
+            rank_counts[place] += 1ULL;
+            const int has_reference = structure_reference_first[truth + 1ULL] != structure_reference_first[truth];
             const int is_candidate = rank_number_found(candidate, candidate_count, truth);
             int is_scored = 0;
             for (unsigned long long group = molecule_group_first[molecule];
-                 group < molecule_group_first[molecule + 1ull]; group += 1ull)
+                 group < molecule_group_first[molecule + 1ULL]; group += 1ULL)
             {
                 is_scored = is_scored || (group_structure[group] == truth);
             }
-            truth_no_reference += has_reference ? 0ull : 1ull;
-            truth_outside += (has_reference && !is_candidate) ? 1ull : 0ull;
-            truth_unscored += (is_candidate && !is_scored) ? 1ull : 0ull;
+            truth_no_reference += has_reference ? 0ULL : 1ULL;
+            truth_outside += (has_reference && !is_candidate) ? 1ULL : 0ULL;
+            truth_unscored += (is_candidate && !is_scored) ? 1ULL : 0ULL;
             // a miss, the answer past place 1: its cause, and the structure the list puts first, each's cosine
             // squared in parts per million and whether the two share a formula
             if (place != 1u)
             {
                 unsigned int truth_group = RANK_ABSENT;
                 for (unsigned long long group = molecule_group_first[molecule];
-                     group < molecule_group_first[molecule + 1ull]; group += 1ull)
+                     group < molecule_group_first[molecule + 1ULL]; group += 1ULL)
                 {
                     truth_group = (group_structure[group] == truth) ? (unsigned int)group : truth_group;
                 }
@@ -2207,18 +2207,18 @@ int rank_run(SimResults *results, int count, char **arguments)
                                                          score_numerator, score_denominator));
                     }
                     mmgr_line_put(&results->line, same_formula ? ", same formula" : ", another formula");
-                    truth_isomer += (is_scored && same_formula) ? 1ull : 0ull;
+                    truth_isomer += (is_scored && same_formula) ? 1ULL : 0ULL;
                 }
                 rank_line_decimal(results, "; candidates ", candidate_count);
                 rank_line_end(results);
             }
         }
-        for (unsigned long long each = 0ull; each < candidate_count; each += 1ull)
+        for (unsigned long long each = 0ULL; each < candidate_count; each += 1ULL)
         {
             structure_mark[candidate[each]] = 0u;
         }
-        for (unsigned long long group = molecule_group_first[molecule]; group < molecule_group_first[molecule + 1ull];
-             group += 1ull)
+        for (unsigned long long group = molecule_group_first[molecule]; group < molecule_group_first[molecule + 1ULL];
+             group += 1ULL)
         {
             structure_mark[group_structure[group]] = 0u;
         }
@@ -2227,8 +2227,8 @@ int rank_run(SimResults *results, int count, char **arguments)
     if (test)
     {
         // a test molecule with no query of a known mode lists none: given C
-        unsigned long long unranked = 0ull;
-        for (unsigned long long spectrum = set_spectra; spectrum < spectra; spectrum += 1ull)
+        unsigned long long unranked = 0ULL;
+        for (unsigned long long spectrum = set_spectra; spectrum < spectra; spectrum += 1ULL)
         {
             const unsigned int name = set.text[RANK_MOLECULE][spectrum];
             if ((name != RANK_ABSENT) && (molecule_written[name] == 0u))
@@ -2238,7 +2238,7 @@ int rank_run(SimResults *results, int count, char **arguments)
                     mmgr_line_put(platform_file_line(submission), ",C\n");
                 }
                 molecule_written[name] = 1u;
-                unranked += 1ull;
+                unranked += 1ULL;
             }
         }
         const int closed = platform_file_close(submission) == 0;
@@ -2268,13 +2268,13 @@ int rank_run(SimResults *results, int count, char **arguments)
         rank_line_end(results);
         // MRR@25 = sum count_k / k over the molecules: each count_k times lcm(1..25) / k summed, over lcm(1..25) times
         // the molecules, read in parts per million
-        unsigned long long numerator = 0ull;
-        unsigned long long common = 1ull;
+        unsigned long long numerator = 0ULL;
+        unsigned long long common = 1ULL;
         for (unsigned int place = 1u; place <= RANK_LIST_MAX; place += 1u)
         {
             unsigned long long a = common;
             unsigned long long b = place;
-            while (b != 0ull)
+            while (b != 0ULL)
             {
                 const unsigned long long r = a % b;
                 a = b;
@@ -2287,7 +2287,7 @@ int rank_run(SimResults *results, int count, char **arguments)
             numerator += rank_counts[place] * (common / place);
         }
         const unsigned long long parts =
-            (molecule_count != 0ull) ? ((numerator * 1000000ull) / (common * molecule_count)) : 0ull;
+            (molecule_count != 0ULL) ? ((numerator * 1000000ULL) / (common * molecule_count)) : 0ULL;
         rank_line_decimal(results, "  MRR@25: ", parts);
         mmgr_line_put(&results->line, " parts per million, floored");
         rank_line_end(results);

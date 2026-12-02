@@ -23,15 +23,15 @@
 static const unsigned int s_sizes[] = {3u, 7u, 15u, 31u, 63u};
 #define SIZE_COUNT (sizeof(s_sizes) / sizeof(s_sizes[0]))
 
-static unsigned long long s_checks = 0ull;
-static unsigned long long s_failed = 0ull;
+static unsigned long long s_checks = 0ULL;
+static unsigned long long s_failed = 0ULL;
 
 static void check_that(int passed, const char *what, unsigned int links)
 {
-    s_checks += 1ull;
+    s_checks += 1ULL;
     if (passed == 0)
     {
-        s_failed += 1ull;
+        s_failed += 1ULL;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  FAILED: ");
@@ -115,13 +115,13 @@ static void check_row_costs(unsigned int links, const unsigned long long *cost, 
 {
     for (unsigned int row = 0u; row < links; row += 1u)
     {
-        unsigned long long sum = 0ull;
-        unsigned long long count = 0ull;
+        unsigned long long sum = 0ULL;
+        unsigned long long count = 0ULL;
         for (unsigned int link = 0u; link < links; link += 1u)
         {
             const int covers = hadamard_order_covers(links, row, link);
-            sum += (covers != 0) ? cost[link] : 0ull;
-            count += (covers != 0) ? 1ull : 0ull;
+            sum += (covers != 0) ? cost[link] : 0ULL;
+            count += (covers != 0) ? 1ULL : 0ULL;
         }
         row_cost[row] = (unsigned long long)passes * (sum + fixed + (per_square * count * count));
     }
@@ -138,9 +138,9 @@ static void check_solve(unsigned int links, unsigned int *state)
         const unsigned int passes = 1u + (trial % 8u);
         for (unsigned int link = 0u; link < links; link += 1u)
         {
-            cost[link] = 1ull + (check_drawn(state) % 1000000u);
+            cost[link] = 1ULL + (check_drawn(state) % 1000000u);
         }
-        check_row_costs(links, cost, 0ull, 0ull, passes, row_cost);
+        check_row_costs(links, cost, 0ULL, 0ULL, passes, row_cost);
         int exact = hadamard_order_solve(links, row_cost, scaled);
         for (unsigned int link = 0u; link < links; link += 1u)
         {
@@ -149,7 +149,7 @@ static void check_solve(unsigned int links, unsigned int *state)
         check_that(exact, "integer link costs solve back exactly", links);
 
         const unsigned long long fixed = check_drawn(state) % 100000u;
-        check_row_costs(links, cost, fixed, 0ull, passes, row_cost);
+        check_row_costs(links, cost, fixed, 0ULL, passes, row_cost);
         hadamard_order_solve(links, row_cost, shifted);
         int even = 1;
         for (unsigned int link = 1u; link < links; link += 1u)
@@ -158,8 +158,8 @@ static void check_solve(unsigned int links, unsigned int *state)
         }
         check_that(even, "a fixed cost on every query moves every link by one amount", links);
 
-        const unsigned long long per_square = 1ull + (check_drawn(state) % 1000u);
-        check_row_costs(links, cost, 0ull, per_square, passes, row_cost);
+        const unsigned long long per_square = 1ULL + (check_drawn(state) % 1000u);
+        check_row_costs(links, cost, 0ULL, per_square, passes, row_cost);
         hadamard_order_solve(links, row_cost, shifted);
         even = 1;
         for (unsigned int link = 1u; link < links; link += 1u)
@@ -223,7 +223,7 @@ static unsigned int check_contention_rate(unsigned int links, unsigned int passe
     {
         for (unsigned int link = 0u; link < links; link += 1u)
         {
-            cost[link] = 500ull + (check_drawn(state) % 1001u);
+            cost[link] = 500ULL + (check_drawn(state) % 1001u);
             for (unsigned int other = link + 1u; other < links; other += 1u)
             {
                 contend[link][other] = (max == 0u) ? 0u : (check_drawn(state) % (max + 1u));
@@ -347,5 +347,5 @@ int program_main(int argc, char **argv)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    return ((s_failed == 0ull) && read_is) ? 0 : 1;
+    return ((s_failed == 0ULL) && read_is) ? 0 : 1;
 }

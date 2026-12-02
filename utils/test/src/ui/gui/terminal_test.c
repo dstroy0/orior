@@ -36,7 +36,7 @@ int program_main(int word_count, char **words)
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ull};
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     GuiGlyphs glyphs;
     if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
@@ -53,7 +53,7 @@ int program_main(int word_count, char **words)
     // R after red, P after a reset, I after inverse
     static const char s_line[] = "\x1b[31mR\x1b[0mP\x1b[7mI";
     char grammar[CLI_NAME_MAX_LEN];
-    VerbaLinea refused = {error_text, sizeof(error_text), 0ull};
+    VerbaLinea refused = {error_text, sizeof(error_text), 0ULL};
     cli_check(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "xterm", .key = grammar,
                          .err_msg = &refused),
               "the xterm grammar is read");
@@ -72,7 +72,7 @@ int program_main(int word_count, char **words)
     GuiTerminal terminal;
     memor.set(&(MemoriaCfg){.dst = &terminal, .val = 0, .bytes = sizeof(terminal)});
     terminal.panel = (CliTerminalPanel){1, 0, 240u, 1u, 0, -1, 1u};
-    terminal.view[0] = (CliTerminalView){s_key, 0ull, 40u, 3u, 0u, 0u, 0, 0};
+    terminal.view[0] = (CliTerminalView){s_key, 0ULL, 40u, 3u, 0u, 0u, 0, 0};
     terminal.frame[0] = cli_check_frame(s_key);
     cli_check((terminal.frame[0] != NULL) &&
                   (EMBED_CALL(cli_document_names.count, CliDocumentNamesCfg, .key = s_key) != 0u),
@@ -100,22 +100,22 @@ int program_main(int word_count, char **words)
 
     // the cell nearest a pixel: the pane's first cell at its top left, and a cell further in by its row and column. A
     // pixel outside the pane takes its nearest cell
-    unsigned long long row = 0ull;
-    unsigned long long column = 0ull;
+    unsigned long long row = 0ULL;
+    unsigned long long column = 0ULL;
     cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame,
                          .glyphs = &glyphs, .view = 0u, .x = left + (cell / 4), .y = top + (GUI_TERMINAL_ROW / 2),
                          .row = &row, .column = &column) &&
-                  (row == 0ull) && (column == 0ull),
+                  (row == 0ULL) && (column == 0ULL),
               "the pixel at the pane's top left is on its first cell");
     cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame,
                          .glyphs = &glyphs, .view = 0u, .x = left + (2 * cell) + (cell / 4),
                          .y = top + GUI_TERMINAL_ROW + (GUI_TERMINAL_ROW / 2), .row = &row, .column = &column) &&
-                  (row == 1ull) && (column == 2ull),
+                  (row == 1ULL) && (column == 2ULL),
               "a pixel further in is on its row and column");
     cli_check(EMBED_CALL(gui_terminal.cell_at, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame,
                          .glyphs = &glyphs, .view = 0u, .x = left - 40, .y = top - 40, .row = &row,
                          .column = &column) &&
-                  (row == 0ull) && (column == 0ull),
+                  (row == 0ULL) && (column == 0ULL),
               "a pixel outside the pane takes its nearest cell");
     raster.pixels = NULL;
     raster.width = 0u;

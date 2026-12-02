@@ -19,9 +19,9 @@ static const char s_use_text[] =
 static char s_tree[CLI_PATH_MAX_LEN];
 static int s_begun;
 static char s_reached[1024];
-static VerbaLinea s_reached_line = {s_reached, sizeof(s_reached), 0ull};
+static VerbaLinea s_reached_line = {s_reached, sizeof(s_reached), 0ULL};
 static char s_sliced[2048];
-static VerbaLinea s_sliced_line = {s_sliced, sizeof(s_sliced), 0ull};
+static VerbaLinea s_sliced_line = {s_sliced, sizeof(s_sliced), 0ULL};
 static unsigned int s_windows;
 static unsigned int s_first_window_first;
 
@@ -58,7 +58,7 @@ static void tree_begun(void)
 // a function a call hierarchy reaches written as `path:line name sites`, `|` between them
 static void reached_recorded(const CliCallReachedCfg *args)
 {
-    mmgr_line_put(&s_reached_line, (s_reached_line.at > 0ull) ? "|" : "");
+    mmgr_line_put(&s_reached_line, (s_reached_line.at > 0ULL) ? "|" : "");
     mmgr_line_put(&s_reached_line, args->path);
     mmgr_line_ch(&s_reached_line, ':');
     mmgr_line_decimal(&s_reached_line, args->line, 1u);
@@ -73,8 +73,8 @@ static const char *reached_of(int (*each)(const CliSymbolsPathContextLineCfg *ar
                               unsigned int line)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    s_reached_line.at = 0ull;
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    s_reached_line.at = 0ULL;
     TEST_ASSERT_EQUAL_INT(1, each(&(CliSymbolsPathContextLineCfg){
                                  .path = path, .line = line, .each = reached_recorded, .err_msg = &err_msg}));
     (void)mmgr_line_finish(&s_reached_line);
@@ -112,7 +112,7 @@ static int window_counted(const CliSliceWindowCfg *args)
 static void declaration_recorded(const CliDeclaredCfg *args)
 {
     VerbaLinea *const out = args->context;
-    mmgr_line_put(out, (out->at > 0ull) ? "|" : "");
+    mmgr_line_put(out, (out->at > 0ULL) ? "|" : "");
     mmgr_line_put_n(out, args->name, args->length);
     mmgr_line_ch(out, ' ');
     mmgr_line_put(out, args->type);
@@ -124,7 +124,7 @@ static void declaration_recorded(const CliDeclaredCfg *args)
 static void assert_declarations(const char *path, const char *text, const char *required)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .each_declared = declaration_recorded, .context = &line);
     CLI_TEST_ASSERT_TEXT(required, out, line.at);
@@ -133,11 +133,11 @@ static void assert_declarations(const char *path, const char *text, const char *
 // the score `query` assigns `name`, -1 where it does not name it
 static long long score_of(const char *query, const char *name)
 {
-    long long points = 0ll;
+    long long points = 0LL;
     return EMBED_CALL(cli_symbols_query.score, CliSymbolsQueryCfg, .query = query, .name = name,
                       .name_length = CLI_UNITY_LENGTH(name), .points = &points)
                ? points
-               : -1ll;
+               : -1LL;
 }
 
 void setUp(void)
@@ -234,7 +234,7 @@ void test_a_words_start_ranks_over_characters(void)
 
 void test_a_query_that_names_none_does_not_answer(void)
 {
-    TEST_ASSERT_EQUAL_INT64(-1ll, score_of("xyz", "paint"));
+    TEST_ASSERT_EQUAL_INT64(-1LL, score_of("xyz", "paint"));
 }
 
 void test_the_tree_is_listed_and_its_first_reading_has_ended_with_every_file_done(void)
@@ -243,8 +243,8 @@ void test_the_tree_is_listed_and_its_first_reading_has_ended_with_every_file_don
     TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_root.tree_is_list, CliSymbolsRootCfg, .root = s_tree));
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_symbols_root.tree_is_list, CliSymbolsRootCfg, .root = "build/harness/no_such_tree"));
-    unsigned long long done = 0ull;
-    unsigned long long total = 0ull;
+    unsigned long long done = 0ULL;
+    unsigned long long total = 0ULL;
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_symbols_done.tree_walk_progress, CliSymbolsDoneCfg, .done = &done, .total = &total));
     TEST_ASSERT_EQUAL_UINT64(total, done);
@@ -257,7 +257,7 @@ void test_the_call_hierarchy_names_the_function_at_a_line_its_callers_and_its_ca
     TEST_ASSERT_EQUAL_STRING("src/use.c:1 total 2", reached_of(cli_symbols_callers, "src/area.c", 1u));
     TEST_ASSERT_EQUAL_STRING("src/shape.h:2 area 2", reached_of(cli_symbols_callees, "src/use.c", 1u));
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_EQUAL_INT(0,
                           EMBED_CALL(cli_symbols_path_context_line.function_at, CliSymbolsPathContextLineCfg,
                                      .path = "src/use.c", .line = 0u, .each = reached_recorded, .err_msg = &err_msg));
@@ -267,9 +267,9 @@ void test_a_slice_for_a_view_carries_its_openers_and_the_lines_in_view(void)
 {
     tree_begun();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int opener[1] = {2u};
-    s_sliced_line.at = 0ull;
+    s_sliced_line.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path.slice_each, CliSymbolsPathCfg, .path = "src/use.c", .text = s_use_text,
                                 .size = sizeof(s_use_text) - 1u, .first = 3u, .last = 4u, .opener = opener,
                                 .openers = 1u, .each_slice_line = slice_line_recorded, .err_msg = &err_msg));
@@ -283,8 +283,8 @@ void test_a_file_is_cut_into_the_slices_of_its_windows_in_one_walk(void)
 {
     tree_begun();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    s_sliced_line.at = 0ull;
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    s_sliced_line.at = 0ULL;
     s_windows = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_text_size_context_err_msg.slices_each,
                                 CliSymbolsPathTextSizeContextErrMsgCfg, .path = "src/use.c", .text = s_use_text,
@@ -322,7 +322,7 @@ static void found_recorded(const CliEachFoundCfg *args)
     FoundRecorded *const recorded = (FoundRecorded *)args->context;
     if ((recorded->count == 0u) && (args->name_length < sizeof(recorded->first)))
     {
-        memor.cpy(&(MemoriaCfg){.dst = recorded->first, .src = args->name, .bytes = args->name_length + 1ull});
+        memor.cpy(&(MemoriaCfg){.dst = recorded->first, .src = args->name, .bytes = args->name_length + 1ULL});
     }
     recorded->count += 1u;
 }
@@ -337,7 +337,7 @@ void test_the_declarations_a_query_names_are_ranked_and_a_calls_signature_read(v
     TEST_ASSERT_EQUAL_STRING("area", recorded.first);
     static CliSignatureStore s_store;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     // the cursor inside `area(n)` on line 3 of the caller
     TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_text_size_out.signature_read, CliSymbolsPathTextSizeOutCfg,
                                 .path = "src/use.c", .text = s_use_text, .size = sizeof(s_use_text) - 1u,
@@ -387,7 +387,7 @@ void test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_re
     TEST_ASSERT_TRUE_MESSAGE(area_declared, "area is declared in src/area.c");
     g_platform_guard->persistent_buf_release(scratch, mmgr_owner_of_buf(platform_pool_series(), scratch));
     // a file written anew moves its stamp, which the tree reports where nothing else reports its changes
-    s_stamp_line = (VerbaLinea){s_stamps, sizeof(s_stamps), 0ull};
+    s_stamp_line = (VerbaLinea){s_stamps, sizeof(s_stamps), 0ULL};
     cli_unity_file(s_tree, "src/use.c",
                    "#include \"shape.h\"\nint use(void)\n{\n    return area(1) + area(2) + SIDES;\n}\n");
     EMBED_CALL(cli_symbols_context.tree_stamp, CliSymbolsContextCfg, .root = s_tree, .emit = stamp_recorded,
@@ -455,7 +455,7 @@ void test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last(v
 {
     tree_begun();
     unsigned int before = 0u;
-    unsigned long long bytes = 0ull;
+    unsigned long long bytes = 0ULL;
     EMBED_CALL(cli_symbols_tree_count.branch_files_count, CliSymbolsTreeCountCfg, .count = &before,
                .bytes_u64s = &bytes);
     TEST_ASSERT_EQUAL_UINT(3u, before);

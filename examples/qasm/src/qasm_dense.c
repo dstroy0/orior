@@ -18,7 +18,7 @@ long qasm_dense_alloc(QasmDense *state, unsigned int qubits, EngineError *error)
     {
         return QASM_ERROR;
     }
-    const unsigned long long count = 1ull << qubits;
+    const unsigned long long count = 1ULL << qubits;
     // the count is at max 2^30. It fits in a size_t on every target the capacity test admits
     const int fits = (count <= ((~(size_t)0) / sizeof(QasmNumber)));
     QasmNumber *const amplitudes =
@@ -28,7 +28,7 @@ long qasm_dense_alloc(QasmDense *state, unsigned int qubits, EngineError *error)
     {
         return QASM_ERROR;
     }
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
         amplitudes[index] = qasm_number_zero;
     }
@@ -57,10 +57,10 @@ static void qasm_dense_swap(QasmNumber *first, QasmNumber *second)
 
 static void qasm_dense_x(QasmDense *state, unsigned long long bit)
 {
-    const unsigned long long count = 1ull << state->qubits;
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    const unsigned long long count = 1ULL << state->qubits;
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
-        if ((index & bit) == 0ull)
+        if ((index & bit) == 0ULL)
         {
             qasm_dense_swap(&state->amplitudes[index], &state->amplitudes[index | bit]);
         }
@@ -69,8 +69,8 @@ static void qasm_dense_x(QasmDense *state, unsigned long long bit)
 
 static void qasm_dense_z(QasmDense *state, unsigned long long bits)
 {
-    const unsigned long long count = 1ull << state->qubits;
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    const unsigned long long count = 1ULL << state->qubits;
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
         if ((index & bits) == bits)
         {
@@ -81,10 +81,10 @@ static void qasm_dense_z(QasmDense *state, unsigned long long bits)
 
 static void qasm_dense_s(QasmDense *state, unsigned long long bit)
 {
-    const unsigned long long count = 1ull << state->qubits;
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    const unsigned long long count = 1ULL << state->qubits;
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
-        if ((index & bit) != 0ull)
+        if ((index & bit) != 0ULL)
         {
             qasm_number_i_times(&state->amplitudes[index], &state->amplitudes[index]);
         }
@@ -93,11 +93,11 @@ static void qasm_dense_s(QasmDense *state, unsigned long long bit)
 
 static long qasm_dense_h(QasmDense *state, unsigned long long bit, EngineError *error)
 {
-    const unsigned long long count = 1ull << state->qubits;
+    const unsigned long long count = 1ULL << state->qubits;
     long status = 0L;
-    for (unsigned long long index = 0ull; (status == 0L) && (index < count); index += 1ull)
+    for (unsigned long long index = 0ULL; (status == 0L) && (index < count); index += 1ULL)
     {
-        if ((index & bit) == 0ull)
+        if ((index & bit) == 0ULL)
         {
             QasmNumber *const low = &state->amplitudes[index];
             QasmNumber *const high = &state->amplitudes[index | bit];
@@ -115,10 +115,10 @@ static long qasm_dense_h(QasmDense *state, unsigned long long bit, EngineError *
 
 static long qasm_dense_cnot(QasmDense *state, unsigned long long control, unsigned long long target)
 {
-    const unsigned long long count = 1ull << state->qubits;
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    const unsigned long long count = 1ULL << state->qubits;
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
-        if (((index & control) != 0ull) && ((index & target) == 0ull))
+        if (((index & control) != 0ULL) && ((index & target) == 0ULL))
         {
             qasm_dense_swap(&state->amplitudes[index], &state->amplitudes[index | target]);
         }
@@ -128,9 +128,9 @@ static long qasm_dense_cnot(QasmDense *state, unsigned long long control, unsign
 
 static long qasm_dense_phase(QasmDense *state, unsigned long long bits, const QasmNumber *phase, EngineError *error)
 {
-    const unsigned long long count = 1ull << state->qubits;
+    const unsigned long long count = 1ULL << state->qubits;
     long status = 0L;
-    for (unsigned long long index = 0ull; (status == 0L) && (index < count); index += 1ull)
+    for (unsigned long long index = 0ULL; (status == 0L) && (index < count); index += 1ULL)
     {
         if ((index & bits) == bits)
         {
@@ -161,11 +161,11 @@ static long qasm_dense_row(const QasmNumber *matrix, unsigned int width, unsigne
 
 static long qasm_dense_one_qubit(QasmDense *state, unsigned long long bit, const QasmNumber *matrix, EngineError *error)
 {
-    const unsigned long long count = 1ull << state->qubits;
+    const unsigned long long count = 1ULL << state->qubits;
     long status = 0L;
-    for (unsigned long long index = 0ull; (status == 0L) && (index < count); index += 1ull)
+    for (unsigned long long index = 0ULL; (status == 0L) && (index < count); index += 1ULL)
     {
-        if ((index & bit) == 0ull)
+        if ((index & bit) == 0ULL)
         {
             const QasmNumber in[2] = {state->amplitudes[index], state->amplitudes[index | bit]};
             status = qasm_dense_row(matrix, 2u, 0u, in, &state->amplitudes[index], error);
@@ -179,13 +179,13 @@ static long qasm_dense_one_qubit(QasmDense *state, unsigned long long bit, const
 // the local index is 2 s0 + s1, s0 the bit of the first qubit and s1 the bit of the next
 static long qasm_dense_two_qubit(QasmDense *state, unsigned int first, const QasmNumber *matrix, EngineError *error)
 {
-    const unsigned long long count = 1ull << state->qubits;
-    const unsigned long long low_bit = 1ull << first;
-    const unsigned long long high_bit = 1ull << (first + 1u);
+    const unsigned long long count = 1ULL << state->qubits;
+    const unsigned long long low_bit = 1ULL << first;
+    const unsigned long long high_bit = 1ULL << (first + 1u);
     long status = 0L;
-    for (unsigned long long base = 0ull; (status == 0L) && (base < count); base += 1ull)
+    for (unsigned long long base = 0ULL; (status == 0L) && (base < count); base += 1ULL)
     {
-        if ((base & (low_bit | high_bit)) == 0ull)
+        if ((base & (low_bit | high_bit)) == 0ULL)
         {
             const unsigned long long at[4] = {base, base | high_bit, base | low_bit, base | low_bit | high_bit};
             const QasmNumber in[4] = {state->amplitudes[at[0]], state->amplitudes[at[1]], state->amplitudes[at[2]],
@@ -219,8 +219,8 @@ long qasm_dense_apply(QasmDense *state, const QasmExactGate *gate, EngineError *
     {
         return QASM_ERROR;
     }
-    const unsigned long long first = 1ull << gate->first;
-    const unsigned long long second = pair ? (1ull << gate->second) : 0ull;
+    const unsigned long long first = 1ULL << gate->first;
+    const unsigned long long second = pair ? (1ULL << gate->second) : 0ULL;
     long status = 0L;
     switch (gate->type)
     {
@@ -271,10 +271,10 @@ long qasm_dense_norm(const QasmDense *state, QasmNumber *norm, EngineError *erro
     {
         return QASM_ERROR;
     }
-    const unsigned long long count = 1ull << state->qubits;
+    const unsigned long long count = 1ULL << state->qubits;
     QasmNumber total = qasm_number_zero;
     long status = 0L;
-    for (unsigned long long index = 0ull; (status == 0L) && (index < count); index += 1ull)
+    for (unsigned long long index = 0ULL; (status == 0L) && (index < count); index += 1ULL)
     {
         QasmNumber square;
         status = qasm_number_norm(&state->amplitudes[index], &square, error);
@@ -293,9 +293,9 @@ int qasm_dense_equal(const QasmDense *left, const QasmDense *right)
     {
         return 0;
     }
-    const unsigned long long count = 1ull << left->qubits;
+    const unsigned long long count = 1ULL << left->qubits;
     int equal = 1;
-    for (unsigned long long index = 0ull; (equal != 0) && (index < count); index += 1ull)
+    for (unsigned long long index = 0ULL; (equal != 0) && (index < count); index += 1ULL)
     {
         equal = qasm_number_equal(&left->amplitudes[index], &right->amplitudes[index]);
     }
@@ -313,9 +313,9 @@ long qasm_dense_seal(const QasmDense *state, unsigned char *signum, EngineError 
     {
         return QASM_ERROR;
     }
-    const unsigned long long count = 1ull << state->qubits;
+    const unsigned long long count = 1ULL << state->qubits;
     size_t total = 0u;
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
         total += qasm_number_bytes(&state->amplitudes[index], NULL);
     }
@@ -325,7 +325,7 @@ long qasm_dense_seal(const QasmDense *state, unsigned char *signum, EngineError 
         return QASM_ERROR;
     }
     size_t at = 0u;
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
         at += qasm_number_bytes(&state->amplitudes[index], &bytes[at]);
     }

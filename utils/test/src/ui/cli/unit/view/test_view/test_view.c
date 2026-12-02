@@ -73,7 +73,7 @@ static CliViewInput view_size(unsigned int rows)
 // the input sent to the view `key`, asserted accepted
 static void input_sent_to(const char *key, const CliViewInput *input)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const int accepted =
         EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -133,20 +133,20 @@ static void lines_match(const CliEachTextLengthCfg *args)
 static void assert_reads(unsigned long long first, unsigned long long last, const char *required)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = s_key, .first = first,
-                                .last = last - 1ull, .each = lines_match, .context = (void *)required));
+                                .last = last - 1ULL, .each = lines_match, .context = (void *)required));
 }
 
 // how many lines the text has
 static unsigned long long lines_now(void)
 {
     CliShape shape;
-    return EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = s_key, .shape = &shape) ? shape.lines : 0ull;
+    return EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = s_key, .shape = &shape) ? shape.lines : 0ULL;
 }
 
 // the whole text asserted to read as `required`, its lines joined by "\n"
 static void assert_full_text(const char *required)
 {
-    assert_reads(0ull, lines_now(), required);
+    assert_reads(0ULL, lines_now(), required);
 }
 
 // a view opened anew on `text` as the file `path`, its language the plugin's by the extension, sized twenty rows
@@ -175,7 +175,7 @@ static void colored_view(const char *text, unsigned int rows)
     char id[CLI_NAME_MAX_LEN];
     char grammar[CLI_NAME_MAX_LEN];
     const CliViewInput size = view_size(rows);
-    VerbaLinea why = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea why = {s_error, sizeof(s_error), 0ULL};
     fresh_named(text, "check/view.c");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
                                 .path = "check/view.c", .id_out = id));
@@ -221,11 +221,11 @@ static void main_folded(void)
 // a second text stored and viewed, its cursor pressed to after `alp` on the second line
 static void words_view(void)
 {
-    const CliViewInput sized = {CLI_VIEW_SIZE, NULL, NULL, 0ull, 0u, 0ull, 0ull, 0u, 0, 0ull, 10u, 40u, 0};
+    const CliViewInput sized = {CLI_VIEW_SIZE, NULL, NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
     const CliViewInput pressed = {
-        CLI_VIEW_POINTER, NULL, NULL, 0ull, CLI_VIEW_POINTER_DOWN, 1ull, 3ull, 1u, 0, 0ull, 0u, 0u, 0};
+        CLI_VIEW_POINTER, NULL, NULL, 0ULL, CLI_VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
     const CliViewInput released = {
-        CLI_VIEW_POINTER, NULL, NULL, 0ull, CLI_VIEW_POINTER_UP, 1ull, 3ull, 1u, 0, 0ull, 0u, 0u, 0};
+        CLI_VIEW_POINTER, NULL, NULL, 0ULL, CLI_VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
     CliShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key2, .text = s_words_text,
                                 .size = sizeof(s_words_text) - 1u, .shape = &shape));
@@ -275,18 +275,18 @@ static void paged_view(void)
 {
     const CliViewInput size = view_size(10u);
     char err_text[256];
-    VerbaLinea err_msg = {err_text, sizeof(err_text), 0ull};
-    VerbaLinea opened = {s_out, sizeof(s_out), 0ull};
-    unsigned long long lines = 0ull;
+    VerbaLinea err_msg = {err_text, sizeof(err_text), 0ULL};
+    VerbaLinea opened = {s_out, sizeof(s_out), 0ULL};
+    unsigned long long lines = 0ULL;
     int whole = 0;
     if (!s_folder_created)
     {
-        VerbaLinea numbered = {s_numbered, sizeof(s_numbered), 0ull};
+        VerbaLinea numbered = {s_numbered, sizeof(s_numbered), 0ULL};
         s_folder_created = 1;
         cli_unity_folder("view", s_folder);
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "numbered.txt",
                    .joined = s_numbered_path);
-        for (unsigned long long line = 0ull; line < 300ull; line += 1ull)
+        for (unsigned long long line = 0ULL; line < 300ULL; line += 1ULL)
         {
             mmgr_line_put(&numbered, "line ");
             mmgr_line_decimal(&numbered, line, 1u);
@@ -298,15 +298,15 @@ static void paged_view(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_paged, .path = s_numbered_path,
                                 .out = &opened, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = s_paged, .from = 0ull, .to = 40ull));
-    const unsigned long long until = cli_clock_milliseconds() + 5000ull;
+        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = s_paged, .from = 0ULL, .to = 40ULL));
+    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
     while ((!EMBED_CALL(cli_pages.count, CliPagesCfg, .key = s_paged, .lines = &lines, .whole = &whole) || !whole) &&
            (cli_clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
     }
     TEST_ASSERT_TRUE(whole);
-    TEST_ASSERT_EQUAL_UINT64(301ull, lines);
+    TEST_ASSERT_EQUAL_UINT64(301ULL, lines);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_paged, .path = s_numbered_path));
     input_sent_to(s_paged, &size);
 }
@@ -368,16 +368,16 @@ void test_a_wheel_moves_the_top_by_its_rows_from_where_it_is_and_stops_at_the_te
     wheel.top = CLI_VIEW_WHEEL_UNBOUND;
     wheel.wheel_rows = 3LL;
     input_sent(&wheel);
-    TEST_ASSERT_EQUAL_UINT64(3ull, cli_view_top(&(CliViewAtCfg){.key = s_key}));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, cli_view_top(&(CliViewAtCfg){.key = s_key}));
     wheel.wheel_rows = -1LL;
     input_sent(&wheel);
-    TEST_ASSERT_EQUAL_UINT64(2ull, cli_view_top(&(CliViewAtCfg){.key = s_key}));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, cli_view_top(&(CliViewAtCfg){.key = s_key}));
     wheel.wheel_rows = -5LL;
     input_sent(&wheel);
-    TEST_ASSERT_EQUAL_UINT64(0ull, cli_view_top(&(CliViewAtCfg){.key = s_key}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, cli_view_top(&(CliViewAtCfg){.key = s_key}));
     wheel.wheel_rows = 50LL;
     input_sent(&wheel);
-    TEST_ASSERT_EQUAL_UINT64(5ull, cli_view_top(&(CliViewAtCfg){.key = s_key}));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, cli_view_top(&(CliViewAtCfg){.key = s_key}));
 }
 
 void test_a_wheel_takes_the_top_no_further_down_than_the_line_it_is_bounded_at(void)
@@ -385,20 +385,20 @@ void test_a_wheel_takes_the_top_no_further_down_than_the_line_it_is_bounded_at(v
     fresh("a\nb\nc\nd\ne\nf");
     CliViewInput wheel = view_key("");
     wheel.type = CLI_VIEW_WHEEL;
-    wheel.top = 2ull;
+    wheel.top = 2ULL;
     wheel.wheel_rows = 4LL;
     input_sent(&wheel);
-    TEST_ASSERT_EQUAL_UINT64(2ull, cli_view_top(&(CliViewAtCfg){.key = s_key}));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, cli_view_top(&(CliViewAtCfg){.key = s_key}));
     wheel.wheel_rows = -1LL;
     input_sent(&wheel);
-    TEST_ASSERT_EQUAL_UINT64(1ull, cli_view_top(&(CliViewAtCfg){.key = s_key}));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, cli_view_top(&(CliViewAtCfg){.key = s_key}));
 }
 
 // a text of a short line and a line of 200 characters, the view sized 80 columns
 static void wide_view(void)
 {
     static char s_wide[3u + 200u + 1u];
-    VerbaLinea wide = {s_wide, sizeof(s_wide), 0ull};
+    VerbaLinea wide = {s_wide, sizeof(s_wide), 0ULL};
     mmgr_line_put(&wide, "ab\n");
     for (unsigned int at = 0u; at < 200u; at += 1u)
     {
@@ -415,14 +415,14 @@ void test_the_view_follows_the_cursor_across_and_retains_its_cell_in_the_columns
     EMBED_CALL(key, CliNameCfg, .name = "End");
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_TRUE(frame->left > 0ull);
-    TEST_ASSERT_TRUE(frame->left <= 200ull);
-    TEST_ASSERT_TRUE(200ull < frame->left + 80ull);
-    TEST_ASSERT_EQUAL_UINT64(200ull, frame->widest);
+    TEST_ASSERT_TRUE(frame->left > 0ULL);
+    TEST_ASSERT_TRUE(frame->left <= 200ULL);
+    TEST_ASSERT_TRUE(200ULL < frame->left + 80ULL);
+    TEST_ASSERT_EQUAL_UINT64(200ULL, frame->widest);
     EMBED_CALL(key, CliNameCfg, .name = "Home");
     const CliViewFrame *const back = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(back);
-    TEST_ASSERT_EQUAL_UINT64(0ull, back->left);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, back->left);
 }
 
 void test_a_slide_puts_the_first_column_and_stops_at_the_widest_line_less_the_columns(void)
@@ -430,22 +430,22 @@ void test_a_slide_puts_the_first_column_and_stops_at_the_widest_line_less_the_co
     wide_view();
     const CliViewFrame *const displayed = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(displayed);
-    TEST_ASSERT_EQUAL_UINT64(200ull, displayed->widest);
+    TEST_ASSERT_EQUAL_UINT64(200ULL, displayed->widest);
     CliViewInput slide = view_key("");
     slide.type = CLI_VIEW_SLIDE;
-    slide.column = 30ull;
+    slide.column = 30ULL;
     input_sent(&slide);
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_EQUAL_UINT64(30ull, frame->left);
-    TEST_ASSERT_EQUAL_UINT64(30ull + 80ull, frame->row[1].length);
-    TEST_ASSERT_EQUAL_UINT64(2ull, frame->row[0].length);
-    slide.column = 5000ull;
+    TEST_ASSERT_EQUAL_UINT64(30ULL, frame->left);
+    TEST_ASSERT_EQUAL_UINT64(30ULL + 80ULL, frame->row[1].length);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, frame->row[0].length);
+    slide.column = 5000ULL;
     input_sent(&slide);
     const CliViewFrame *const far = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(far);
-    TEST_ASSERT_EQUAL_UINT64(200ull - 80ull, far->left);
-    TEST_ASSERT_EQUAL_UINT64(200ull, far->row[1].length);
+    TEST_ASSERT_EQUAL_UINT64(200ULL - 80ULL, far->left);
+    TEST_ASSERT_EQUAL_UINT64(200ULL, far->row[1].length);
 }
 
 void test_a_table_frame_positions_each_field_at_its_column_offset(void)
@@ -456,25 +456,25 @@ void test_a_table_frame_positions_each_field_at_its_column_offset(void)
     TEST_ASSERT_EQUAL_UINT32('\t', frame->table);
     TEST_ASSERT_EQUAL_UINT32(0u, frame->table_quote);
     TEST_ASSERT_EQUAL_UINT32(3u, frame->column_count);
-    TEST_ASSERT_EQUAL_UINT64(0ull, frame->column_offset[0]);
-    TEST_ASSERT_EQUAL_UINT64(5ull, frame->column_offset[1]);
-    TEST_ASSERT_EQUAL_UINT64(8ull, frame->column_offset[2]);
-    TEST_ASSERT_EQUAL_UINT64(9ull, frame->widest);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, frame->column_offset[0]);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, frame->column_offset[1]);
+    TEST_ASSERT_EQUAL_UINT64(8ULL, frame->column_offset[2]);
+    TEST_ASSERT_EQUAL_UINT64(9ULL, frame->widest);
 }
 
 void test_a_cell_in_a_table_column_maps_to_the_field_at_that_cell(void)
 {
-    unsigned long long line = 0ull;
-    unsigned long long col = 0ull;
+    unsigned long long line = 0ULL;
+    unsigned long long col = 0ULL;
     fresh_named("a\tbb\tc\nxxxx\ty\tz", "check/table.tsv");
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key, .row = 0ull, .column = 6ull,
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key, .row = 0ULL, .column = 6ULL,
                                 .line = &line, .col = &col));
-    TEST_ASSERT_EQUAL_UINT64(3ull, col);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key, .row = 0ull, .column = 8ull,
+    TEST_ASSERT_EQUAL_UINT64(3ULL, col);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key, .row = 0ULL, .column = 8ULL,
                                 .line = &line, .col = &col));
-    TEST_ASSERT_EQUAL_UINT64(5ull, col);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, col);
 }
 
 void test_a_quoted_field_contains_the_delimiter_as_a_character(void)
@@ -485,8 +485,8 @@ void test_a_quoted_field_contains_the_delimiter_as_a_character(void)
     TEST_ASSERT_EQUAL_UINT32(',', frame->table);
     TEST_ASSERT_EQUAL_UINT32('"', frame->table_quote);
     TEST_ASSERT_EQUAL_UINT32(3u, frame->column_count);
-    TEST_ASSERT_EQUAL_UINT64(7ull, frame->column_offset[1]);
-    TEST_ASSERT_EQUAL_UINT64(13ull, frame->column_offset[2]);
+    TEST_ASSERT_EQUAL_UINT64(7ULL, frame->column_offset[1]);
+    TEST_ASSERT_EQUAL_UINT64(13ULL, frame->column_offset[2]);
 }
 
 void test_a_file_that_is_not_a_table_has_no_column_offsets(void)
@@ -508,7 +508,7 @@ void test_a_table_s_column_widths_are_measured_over_every_line_as_it_opens(void)
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT32(1u + CLI_VIEW_ROWS_PAST, frame->count);
     TEST_ASSERT_EQUAL_UINT32(2u, frame->column_count);
-    TEST_ASSERT_EQUAL_UINT64(7ull, frame->column_offset[1]);
+    TEST_ASSERT_EQUAL_UINT64(7ULL, frame->column_offset[1]);
 }
 
 void test_a_table_frame_carries_the_offset_past_its_last_column(void)
@@ -517,26 +517,26 @@ void test_a_table_frame_carries_the_offset_past_its_last_column(void)
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT32(3u, frame->column_count);
-    TEST_ASSERT_EQUAL_UINT64(10ull, frame->column_offset[3]);
+    TEST_ASSERT_EQUAL_UINT64(10ULL, frame->column_offset[3]);
 }
 
 void test_a_column_input_sets_that_column_s_width(void)
 {
     CliViewInput input = view_key("");
     input.type = CLI_VIEW_COLUMN;
-    input.column = 0ull;
+    input.column = 0ULL;
     input.columns = 10u;
     fresh_named("a\tbb\tc\nxxxx\ty\tz", "check/table.tsv");
     input_sent(&input);
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_EQUAL_UINT64(11ull, frame->column_offset[1]);
-    TEST_ASSERT_EQUAL_UINT64(14ull, frame->column_offset[2]);
+    TEST_ASSERT_EQUAL_UINT64(11ULL, frame->column_offset[1]);
+    TEST_ASSERT_EQUAL_UINT64(14ULL, frame->column_offset[2]);
     input.columns = 2u;
     input_sent(&input);
     const CliViewFrame *const narrowed = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(narrowed);
-    TEST_ASSERT_EQUAL_UINT64(3ull, narrowed->column_offset[1]);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, narrowed->column_offset[1]);
 }
 
 void test_a_table_s_map_positions_each_field_at_its_column(void)
@@ -544,14 +544,14 @@ void test_a_table_s_map_positions_each_field_at_its_column(void)
     fresh_named("a\tbb\tc\nxxxx\ty\tz", "check/table.tsv");
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_TRUE(cli_view_map_place(&(CliViewMapCfg){.key = s_key, .first = 0ull, .last = 1ull}));
-    unsigned long long from = 0ull;
+    TEST_ASSERT_TRUE(cli_view_map_place(&(CliViewMapCfg){.key = s_key, .first = 0ULL, .last = 1ULL}));
+    unsigned long long from = 0ULL;
     unsigned int count = 0u;
     TEST_ASSERT_TRUE(cli_view_map_lines(&(CliViewMapCfg){.from_out = &from, .count_out = &count}));
     TEST_ASSERT_EQUAL_UINT32(2u, count);
     CliDocumentMapBar bars[4];
-    TEST_ASSERT_EQUAL_UINT32(3u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 0ull, .capacity = 4u, .bars_out = bars}));
-    TEST_ASSERT_EQUAL_UINT32(3u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 1ull, .capacity = 4u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(3u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 0ULL, .capacity = 4u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(3u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 1ULL, .capacity = 4u, .bars_out = bars}));
     // the second line's bars: its fields at their columns, each as wide as it measures
     static const unsigned int s_bars[3][2] = {{0u, 4u}, {5u, 1u}, {8u, 1u}};
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -560,8 +560,8 @@ void test_a_table_s_map_positions_each_field_at_its_column(void)
         TEST_ASSERT_EQUAL_UINT32(s_bars[at][1], bars[at].width);
     }
     // a capacity under the line's bars reads the first of them alone
-    TEST_ASSERT_EQUAL_UINT32(2u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 1ull, .capacity = 2u, .bars_out = bars}));
-    TEST_ASSERT_EQUAL_UINT32(0u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 2ull, .capacity = 4u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(2u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 1ULL, .capacity = 2u, .bars_out = bars}));
+    TEST_ASSERT_EQUAL_UINT32(0u, cli_view_map_line_bars(&(CliViewMapCfg){.line = 2ULL, .capacity = 4u, .bars_out = bars}));
     cli_view_map_release(&(CliViewMapCfg){.key = NULL});
 }
 
@@ -571,7 +571,7 @@ static CliViewDrawn s_drawn;
 
 static void watched_put(const char *moment, const char *key, const char *path)
 {
-    VerbaLinea line = {s_watched, sizeof(s_watched), 0ull};
+    VerbaLinea line = {s_watched, sizeof(s_watched), 0ULL};
     mmgr_line_put(&line, moment);
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, key);
@@ -609,9 +609,9 @@ void test_the_watcher_is_passed_each_view_opened_each_frame_made_and_each_view_c
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_STRING("drawn check:view", s_watched);
-    TEST_ASSERT_EQUAL_UINT64(1ull, s_drawn.cursor.line);
-    TEST_ASSERT_EQUAL_UINT64(0ull, s_drawn.top);
-    TEST_ASSERT_EQUAL_UINT64(3ull, s_drawn.lines);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, s_drawn.cursor.line);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_drawn.top);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, s_drawn.lines);
     TEST_ASSERT_EQUAL_UINT(20u, s_drawn.rows);
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
     TEST_ASSERT_EQUAL_STRING("closing check:view", s_watched);
@@ -664,21 +664,21 @@ void test_a_view_does_not_open_on_a_text_not_stored(void)
 void test_the_cursor_begins_at_the_texts_start(void)
 {
     main_view();
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_right_moves_a_character(void)
 {
     main_view();
     key_times("Right", 3u);
-    assert_at(0ull, 3ull, 0ull, 3ull);
+    assert_at(0ULL, 3ULL, 0ULL, 3ULL);
 }
 
 void test_end_moves_to_the_lines_end(void)
 {
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "End");
-    assert_at(0ull, 8ull, 0ull, 8ull);
+    assert_at(0ULL, 8ULL, 0ULL, 8ULL);
 }
 
 void test_right_at_the_end_moves_to_the_next_lines_start(void)
@@ -686,7 +686,7 @@ void test_right_at_the_end_moves_to_the_next_lines_start(void)
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "End");
     EMBED_CALL(key, CliNameCfg, .name = "Right");
-    assert_at(1ull, 0ull, 1ull, 0ull);
+    assert_at(1ULL, 0ULL, 1ULL, 0ULL);
 }
 
 void test_left_at_the_start_moves_to_the_line_befores_end(void)
@@ -694,7 +694,7 @@ void test_left_at_the_start_moves_to_the_line_befores_end(void)
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Down");
     EMBED_CALL(key, CliNameCfg, .name = "Left");
-    assert_at(0ull, 8ull, 0ull, 8ull);
+    assert_at(0ULL, 8ULL, 0ULL, 8ULL);
 }
 
 void test_down_stores_the_column_as_far_as_the_line_reaches(void)
@@ -702,7 +702,7 @@ void test_down_stores_the_column_as_far_as_the_line_reaches(void)
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "End");
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    assert_at(1ull, 1ull, 1ull, 1ull);
+    assert_at(1ULL, 1ULL, 1ULL, 1ULL);
 }
 
 void test_down_again_finds_the_column_stored(void)
@@ -710,7 +710,7 @@ void test_down_again_finds_the_column_stored(void)
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "End");
     key_times("Down", 2u);
-    assert_at(2ull, 8ull, 2ull, 8ull);
+    assert_at(2ULL, 8ULL, 2ULL, 8ULL);
 }
 
 void test_home_moves_to_the_lines_first_character(void)
@@ -719,7 +719,7 @@ void test_home_moves_to_the_lines_first_character(void)
     EMBED_CALL(key, CliNameCfg, .name = "End");
     key_times("Down", 2u);
     EMBED_CALL(key, CliNameCfg, .name = "Home");
-    assert_at(2ull, 4ull, 2ull, 4ull);
+    assert_at(2ULL, 4ULL, 2ULL, 4ULL);
 }
 
 void test_home_again_moves_to_the_lines_start(void)
@@ -728,14 +728,14 @@ void test_home_again_moves_to_the_lines_start(void)
     EMBED_CALL(key, CliNameCfg, .name = "End");
     key_times("Down", 2u);
     key_times("Home", 2u);
-    assert_at(2ull, 0ull, 2ull, 0ull);
+    assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
 
 void test_mod_right_moves_end_the_word(void)
 {
     main_at_line_two();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Right");
-    assert_at(2ull, 10ull, 2ull, 10ull);
+    assert_at(2ULL, 10ULL, 2ULL, 10ULL);
 }
 
 void test_mod_left_moves_to_the_words_start(void)
@@ -743,7 +743,7 @@ void test_mod_left_moves_to_the_words_start(void)
     main_at_line_two();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Right");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Left");
-    assert_at(2ull, 4ull, 2ull, 4ull);
+    assert_at(2ULL, 4ULL, 2ULL, 4ULL);
 }
 
 void test_shift_end_extends_the_selection_to_the_end(void)
@@ -752,7 +752,7 @@ void test_shift_end_extends_the_selection_to_the_end(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Right");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Left");
     EMBED_CALL(key, CliNameCfg, .name = "Shift+End");
-    assert_at(2ull, 13ull, 2ull, 4ull);
+    assert_at(2ULL, 13ULL, 2ULL, 4ULL);
 }
 
 void test_left_with_a_selection_goes_to_its_start(void)
@@ -762,14 +762,14 @@ void test_left_with_a_selection_goes_to_its_start(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Left");
     EMBED_CALL(key, CliNameCfg, .name = "Shift+End");
     EMBED_CALL(key, CliNameCfg, .name = "Left");
-    assert_at(2ull, 4ull, 2ull, 4ull);
+    assert_at(2ULL, 4ULL, 2ULL, 4ULL);
 }
 
 void test_mod_end_moves_to_the_texts_end(void)
 {
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
-    assert_at(4ull, 0ull, 4ull, 0ull);
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
 }
 
 void test_mod_home_moves_to_the_texts_start(void)
@@ -777,14 +777,14 @@ void test_mod_home_moves_to_the_texts_start(void)
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Home");
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_page_down_moves_the_rows_less_one(void)
 {
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "PageDown");
-    assert_at(2ull, 0ull, 2ull, 0ull);
+    assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
 
 void test_down_stops_at_the_last_line(void)
@@ -792,22 +792,22 @@ void test_down_stops_at_the_last_line(void)
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "PageDown");
     key_times("Down", 3u);
-    assert_at(4ull, 0ull, 4ull, 0ull);
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
 }
 
 void test_text_typed_is_written_at_the_cursor_which_follows_it(void)
 {
     main_typed();
-    assert_reads(0ull, 1ull, "int main(void)");
-    assert_at(0ull, 14ull, 0ull, 14ull);
+    assert_reads(0ULL, 1ULL, "int main(void)");
+    assert_at(0ULL, 14ULL, 0ULL, 14ULL);
 }
 
 void test_backspace_removes_the_character_before_the_cursor(void)
 {
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Backspace");
-    assert_reads(0ull, 1ull, "int main(void");
-    assert_at(0ull, 13ull, 0ull, 13ull);
+    assert_reads(0ULL, 1ULL, "int main(void");
+    assert_at(0ULL, 13ULL, 0ULL, 13ULL);
 }
 
 void test_undo_restores_the_character_and_the_cursor_after_it(void)
@@ -815,16 +815,16 @@ void test_undo_restores_the_character_and_the_cursor_after_it(void)
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Backspace");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    assert_reads(0ull, 1ull, "int main(void)");
-    assert_at(0ull, 14ull, 0ull, 14ull);
+    assert_reads(0ULL, 1ULL, "int main(void)");
+    assert_at(0ULL, 14ULL, 0ULL, 14ULL);
 }
 
 void test_undo_removes_the_typing_as_one_step(void)
 {
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    assert_reads(0ull, 1ull, "int main");
-    assert_at(0ull, 8ull, 0ull, 8ull);
+    assert_reads(0ULL, 1ULL, "int main");
+    assert_at(0ULL, 8ULL, 0ULL, 8ULL);
 }
 
 void test_redo_restores_the_typing(void)
@@ -832,7 +832,7 @@ void test_redo_restores_the_typing(void)
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Y");
-    assert_reads(0ull, 1ull, "int main(void)");
+    assert_reads(0ULL, 1ULL, "int main(void)");
 }
 
 // whether the view's text reads modified against its save point
@@ -889,9 +889,9 @@ void test_enter_breaks_the_line(void)
 {
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
-    assert_reads(0ull, 2ull, "int main(void)\n");
-    TEST_ASSERT_EQUAL_UINT64(6ull, lines_now());
-    assert_at(1ull, 0ull, 1ull, 0ull);
+    assert_reads(0ULL, 2ULL, "int main(void)\n");
+    TEST_ASSERT_EQUAL_UINT64(6ULL, lines_now());
+    assert_at(1ULL, 0ULL, 1ULL, 0ULL);
 }
 
 void test_backspace_at_a_lines_start_joins_it_to_the_one_before(void)
@@ -899,16 +899,16 @@ void test_backspace_at_a_lines_start_joins_it_to_the_one_before(void)
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
     EMBED_CALL(key, CliNameCfg, .name = "Backspace");
-    TEST_ASSERT_EQUAL_UINT64(5ull, lines_now());
-    assert_at(0ull, 14ull, 0ull, 14ull);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, lines_now());
+    assert_at(0ULL, 14ULL, 0ULL, 14ULL);
 }
 
 void test_delete_at_a_lines_end_joins_the_next_to_it(void)
 {
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Delete");
-    assert_reads(0ull, 1ull, "int main(void){");
-    assert_at(0ull, 14ull, 0ull, 14ull);
+    assert_reads(0ULL, 1ULL, "int main(void){");
+    assert_at(0ULL, 14ULL, 0ULL, 14ULL);
 }
 
 void test_undo_parts_the_joined_lines(void)
@@ -916,8 +916,8 @@ void test_undo_parts_the_joined_lines(void)
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Delete");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    TEST_ASSERT_EQUAL_UINT64(5ull, lines_now());
-    assert_reads(0ull, 1ull, "int main(void)");
+    TEST_ASSERT_EQUAL_UINT64(5ULL, lines_now());
+    assert_reads(0ULL, 1ULL, "int main(void)");
 }
 
 void test_enter_preserves_the_lines_indentation(void)
@@ -926,8 +926,8 @@ void test_enter_preserves_the_lines_indentation(void)
     key_times("Down", 2u);
     EMBED_CALL(key, CliNameCfg, .name = "Home");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
-    assert_reads(2ull, 4ull, "    \n    return 0;");
-    assert_at(3ull, 4ull, 3ull, 4ull);
+    assert_reads(2ULL, 4ULL, "    \n    return 0;");
+    assert_at(3ULL, 4ULL, 3ULL, 4ULL);
 }
 
 void test_undo_removes_the_break(void)
@@ -937,15 +937,15 @@ void test_undo_removes_the_break(void)
     EMBED_CALL(key, CliNameCfg, .name = "Home");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    TEST_ASSERT_EQUAL_UINT64(5ull, lines_now());
+    TEST_ASSERT_EQUAL_UINT64(5ULL, lines_now());
 }
 
 void test_tab_indents_by_a_step(void)
 {
     main_at_line_two();
     EMBED_CALL(key, CliNameCfg, .name = "Tab");
-    assert_reads(2ull, 3ull, "        return 0;");
-    assert_at(2ull, 4ull, 2ull, 4ull);
+    assert_reads(2ULL, 3ULL, "        return 0;");
+    assert_at(2ULL, 4ULL, 2ULL, 4ULL);
 }
 
 void test_backspace_in_the_indentation_removes_a_step(void)
@@ -953,15 +953,15 @@ void test_backspace_in_the_indentation_removes_a_step(void)
     main_at_line_two();
     EMBED_CALL(key, CliNameCfg, .name = "Tab");
     EMBED_CALL(key, CliNameCfg, .name = "Backspace");
-    assert_reads(2ull, 3ull, "    return 0;");
-    assert_at(2ull, 0ull, 2ull, 0ull);
+    assert_reads(2ULL, 3ULL, "    return 0;");
+    assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
 
 void test_shift_right_extends(void)
 {
     main_at_line_two();
     key_times("Shift+Right", 2u);
-    assert_at(2ull, 2ull, 2ull, 0ull);
+    assert_at(2ULL, 2ULL, 2ULL, 0ULL);
 }
 
 void test_escape_collapses_the_selection(void)
@@ -969,7 +969,7 @@ void test_escape_collapses_the_selection(void)
     main_at_line_two();
     key_times("Shift+Right", 2u);
     EMBED_CALL(key, CliNameCfg, .name = "Escape");
-    assert_at(2ull, 2ull, 2ull, 2ull);
+    assert_at(2ULL, 2ULL, 2ULL, 2ULL);
 }
 
 void test_text_typed_replaces_the_selection(void)
@@ -978,8 +978,8 @@ void test_text_typed_replaces_the_selection(void)
     key_times("Right", 2u);
     key_times("Shift+Left", 2u);
     typed("\t");
-    assert_reads(2ull, 3ull, "\t  return 0;");
-    assert_at(2ull, 1ull, 2ull, 1ull);
+    assert_reads(2ULL, 3ULL, "\t  return 0;");
+    assert_at(2ULL, 1ULL, 2ULL, 1ULL);
 }
 
 void test_undo_restores_the_selection(void)
@@ -989,15 +989,15 @@ void test_undo_restores_the_selection(void)
     key_times("Shift+Left", 2u);
     typed("\t");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    assert_reads(2ull, 3ull, "    return 0;");
-    assert_at(2ull, 0ull, 2ull, 2ull);
+    assert_reads(2ULL, 3ULL, "    return 0;");
+    assert_at(2ULL, 0ULL, 2ULL, 2ULL);
 }
 
 void test_mod_a_selects_the_complete_text(void)
 {
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
-    assert_at(4ull, 0ull, 0ull, 0ull);
+    assert_at(4ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_delete_removes_the_selection_and_undo_restores_it(void)
@@ -1005,92 +1005,92 @@ void test_delete_removes_the_selection_and_undo_restores_it(void)
     main_typed();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
     EMBED_CALL(key, CliNameCfg, .name = "Delete");
-    TEST_ASSERT_EQUAL_UINT64(1ull, lines_now());
-    assert_reads(0ull, 1ull, "");
+    TEST_ASSERT_EQUAL_UINT64(1ULL, lines_now());
+    assert_reads(0ULL, 1ULL, "");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    TEST_ASSERT_EQUAL_UINT64(5ull, lines_now());
-    assert_reads(0ull, 1ull, "int main(void)");
+    TEST_ASSERT_EQUAL_UINT64(5ULL, lines_now());
+    assert_reads(0ULL, 1ULL, "int main(void)");
 }
 
 void test_the_pointer_pressed_positions_the_cursor_at_its_cell(void)
 {
-    const CliViewInput down = view_pointer(CLI_VIEW_POINTER_DOWN, 2ull, 6ull, 1u, 0);
+    const CliViewInput down = view_pointer(CLI_VIEW_POINTER_DOWN, 2ULL, 6ULL, 1u, 0);
     main_view();
     input_sent(&down);
-    assert_at(2ull, 6ull, 2ull, 6ull);
+    assert_at(2ULL, 6ULL, 2ULL, 6ULL);
 }
 
 void test_the_pointer_dragged_extends_the_selection(void)
 {
-    const CliViewInput down = view_pointer(CLI_VIEW_POINTER_DOWN, 2ull, 6ull, 1u, 0);
-    const CliViewInput dragged = view_pointer(CLI_VIEW_POINTER_MOVED, 2ull, 10ull, 1u, 0);
+    const CliViewInput down = view_pointer(CLI_VIEW_POINTER_DOWN, 2ULL, 6ULL, 1u, 0);
+    const CliViewInput dragged = view_pointer(CLI_VIEW_POINTER_MOVED, 2ULL, 10ULL, 1u, 0);
     main_view();
     input_sent(&down);
     input_sent(&dragged);
-    assert_at(2ull, 10ull, 2ull, 6ull);
+    assert_at(2ULL, 10ULL, 2ULL, 6ULL);
 }
 
 void test_a_double_press_selects_the_word(void)
 {
-    const CliViewInput twice = view_pointer(CLI_VIEW_POINTER_DOWN, 2ull, 6ull, 2u, 0);
+    const CliViewInput twice = view_pointer(CLI_VIEW_POINTER_DOWN, 2ULL, 6ULL, 2u, 0);
     main_view();
     input_sent(&twice);
-    assert_at(2ull, 10ull, 2ull, 4ull);
+    assert_at(2ULL, 10ULL, 2ULL, 4ULL);
 }
 
 void test_the_pointer_end_a_lines_end_positions_the_cursor_at_its_end(void)
 {
-    const CliViewInput end = view_pointer(CLI_VIEW_POINTER_DOWN, 0ull, 40ull, 1u, 0);
+    const CliViewInput end = view_pointer(CLI_VIEW_POINTER_DOWN, 0ULL, 40ULL, 1u, 0);
     main_typed();
     input_sent(&end);
-    assert_at(0ull, 14ull, 0ull, 14ull);
+    assert_at(0ULL, 14ULL, 0ULL, 14ULL);
 }
 
 void test_the_word_at_a_position_is_the_word_the_position_touches(void)
 {
-    unsigned long long from = 0ull;
-    unsigned long long to = 0ull;
+    unsigned long long from = 0ULL;
+    unsigned long long to = 0ULL;
     char word[64];
     words_view();
     const int found =
-        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ull, .col_value = 7ull,
+        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 7ULL,
                    .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
-    TEST_ASSERT_EQUAL_UINT64(6ull, from);
-    TEST_ASSERT_EQUAL_UINT64(10ull, to);
+    TEST_ASSERT_EQUAL_UINT64(6ULL, from);
+    TEST_ASSERT_EQUAL_UINT64(10ULL, to);
     TEST_ASSERT_EQUAL_STRING("beta", word);
 }
 
 void test_a_position_at_a_words_end_touches_it(void)
 {
-    unsigned long long from = 0ull;
-    unsigned long long to = 0ull;
+    unsigned long long from = 0ULL;
+    unsigned long long to = 0ULL;
     char word[64];
     words_view();
     const int found =
-        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ull, .col_value = 10ull,
+        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 10ULL,
                    .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
     const int found_first =
-        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ull, .col_value = 5ull,
+        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 5ULL,
                    .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
     TEST_ASSERT_TRUE(found_first);
-    TEST_ASSERT_EQUAL_UINT64(0ull, from);
-    TEST_ASSERT_EQUAL_UINT64(5ull, to);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, from);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, to);
 }
 
 void test_an_empty_line_has_no_word(void)
 {
-    unsigned long long from = 0ull;
-    unsigned long long to = 0ull;
+    unsigned long long from = 0ULL;
+    unsigned long long to = 0ULL;
     char word[64];
     words_view();
     const int found =
-        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 2ull, .col_value = 0ull,
+        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 2ULL, .col_value = 0ULL,
                    .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
@@ -1099,35 +1099,35 @@ void test_an_empty_line_has_no_word(void)
 
 void test_a_row_and_a_cell_from_the_views_top_position_a_line_and_a_column(void)
 {
-    unsigned long long line = 0ull;
-    unsigned long long col = 0ull;
+    unsigned long long line = 0ULL;
+    unsigned long long col = 0ULL;
     words_view();
-    const int positioned = EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key2, .row = 1ull,
-                                      .column = 7ull, .line = &line, .col = &col);
+    const int positioned = EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key2, .row = 1ULL,
+                                      .column = 7ULL, .line = &line, .col = &col);
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(positioned);
-    TEST_ASSERT_EQUAL_UINT64(1ull, line);
-    TEST_ASSERT_EQUAL_UINT64(7ull, col);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, line);
+    TEST_ASSERT_EQUAL_UINT64(7ULL, col);
 }
 
 void test_a_cell_end_the_lines_end_positions_its_end(void)
 {
-    unsigned long long line = 0ull;
-    unsigned long long col = 0ull;
+    unsigned long long line = 0ULL;
+    unsigned long long col = 0ULL;
     words_view();
-    const int positioned = EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key2, .row = 0ull,
-                                      .column = 40ull, .line = &line, .col = &col);
+    const int positioned = EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key2, .row = 0ULL,
+                                      .column = 40ULL, .line = &line, .col = &col);
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(positioned);
-    TEST_ASSERT_EQUAL_UINT64(0ull, line);
-    TEST_ASSERT_EQUAL_UINT64(10ull, col);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, line);
+    TEST_ASSERT_EQUAL_UINT64(10ULL, col);
 }
 
 void test_the_prefix_is_the_word_before_the_cursor(void)
 {
-    unsigned long long from = 0ull;
+    unsigned long long from = 0ULL;
     char word[64];
     words_view();
     const int found = EMBED_CALL(cli_view_from.prefix, CliViewFromCfg, .key = s_key2, .from = &from, .prefix = word,
@@ -1135,13 +1135,13 @@ void test_the_prefix_is_the_word_before_the_cursor(void)
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
-    TEST_ASSERT_EQUAL_UINT64(0ull, from);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, from);
     TEST_ASSERT_EQUAL_STRING("alp", word);
 }
 
 void test_a_position_input_moves_the_cursor_to_the_line_and_unit(void)
 {
-    const CliViewInput positioned = {CLI_VIEW_POSITION, NULL, NULL, 0ull, 0u, 0ull, 7ull, 0u, 0, 0ull, 0u, 0u, 0};
+    const CliViewInput positioned = {CLI_VIEW_POSITION, NULL, NULL, 0ULL, 0u, 0ULL, 7ULL, 0u, 0, 0ULL, 0u, 0u, 0};
     CliPosition cursor;
     CliPosition anchor;
     words_view();
@@ -1151,14 +1151,14 @@ void test_a_position_input_moves_the_cursor_to_the_line_and_unit(void)
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(read);
-    TEST_ASSERT_EQUAL_UINT64(0ull, cursor.line);
-    TEST_ASSERT_EQUAL_UINT64(7ull, cursor.col);
-    TEST_ASSERT_EQUAL_UINT64(7ull, anchor.col);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, cursor.line);
+    TEST_ASSERT_EQUAL_UINT64(7ULL, cursor.col);
+    TEST_ASSERT_EQUAL_UINT64(7ULL, anchor.col);
 }
 
 void test_a_position_end_the_text_is_cut_to_its_last_line_and_that_lines_end(void)
 {
-    const CliViewInput positioned_far = {CLI_VIEW_POSITION, NULL, NULL, 0ull, 0u, 9ull, 90ull, 0u, 0, 0ull, 0u, 0u, 0};
+    const CliViewInput positioned_far = {CLI_VIEW_POSITION, NULL, NULL, 0ULL, 0u, 9ULL, 90ULL, 0u, 0, 0ULL, 0u, 0u, 0};
     CliPosition cursor;
     CliPosition anchor;
     words_view();
@@ -1168,8 +1168,8 @@ void test_a_position_end_the_text_is_cut_to_its_last_line_and_that_lines_end(voi
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(read);
-    TEST_ASSERT_EQUAL_UINT64(2ull, cursor.line);
-    TEST_ASSERT_EQUAL_UINT64(0ull, cursor.col);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, cursor.line);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, cursor.col);
 }
 
 void test_a_view_served_records_the_servers_path_found_until_it_closes(void)
@@ -1193,14 +1193,14 @@ void test_a_view_served_records_the_servers_path_found_until_it_closes(void)
 void test_mod_shift_bracket_folds_the_region_opened_on_the_line_the_cursor_at_its_end(void)
 {
     main_folded();
-    assert_at(1ull, 1ull, 1ull, 1ull);
+    assert_at(1ULL, 1ULL, 1ULL, 1ULL);
 }
 
 void test_down_steps_over_the_lines_hidden(void)
 {
     main_folded();
     EMBED_CALL(key, CliNameCfg, .name = "Down");
-    assert_at(4ull, 0ull, 4ull, 0ull);
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
 }
 
 void test_up_steps_back_over_the_lines_hidden(void)
@@ -1208,7 +1208,7 @@ void test_up_steps_back_over_the_lines_hidden(void)
     main_folded();
     EMBED_CALL(key, CliNameCfg, .name = "Down");
     EMBED_CALL(key, CliNameCfg, .name = "Up");
-    assert_at(1ull, 1ull, 1ull, 1ull);
+    assert_at(1ULL, 1ULL, 1ULL, 1ULL);
 }
 
 void test_the_frame_carries_the_head_lines_of_the_regions_the_top_line_is_in_as_sticky_rows(void)
@@ -1221,15 +1221,15 @@ void test_the_frame_carries_the_head_lines_of_the_regions_the_top_line_is_in_as_
     // `int main`, becomes the sticky line. It comes after the displayed rows, with its text and runs
     CliViewInput scroll = view_key("");
     scroll.type = CLI_VIEW_SCROLL;
-    scroll.top = 2ull;
+    scroll.top = 2ULL;
     input_sent(&scroll);
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_EQUAL_UINT64(2ull, frame->top);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, frame->top);
     TEST_ASSERT_EQUAL_UINT(1u, frame->stickies);
     const CliViewFrameRow *const sticky = &frame->row[frame->count];
-    TEST_ASSERT_EQUAL_UINT64(0ull, sticky->number);
-    TEST_ASSERT_EQUAL_UINT64(8ull, sticky->length);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, sticky->number);
+    TEST_ASSERT_EQUAL_UINT64(8ULL, sticky->length);
     TEST_ASSERT_EQUAL_MEMORY("int main", frame->bytes + sticky->text, 8u);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_line_run_table.count, CliDocumentLineRunCfg, .key = frame->key,
                                 .line = sticky->number, .mirrored = 1) > 0u);
@@ -1241,20 +1241,20 @@ void test_nested_regions_pin_each_head_line_outermost_first(void)
     colored_view(s_nested, 3u);
     CliViewInput scroll = view_key("");
     scroll.type = CLI_VIEW_SCROLL;
-    scroll.top = 4ull;
+    scroll.top = 4ULL;
     input_sent(&scroll);
     const CliViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT(2u, frame->stickies);
-    TEST_ASSERT_EQUAL_UINT64(0ull, frame->row[frame->count].number);
-    TEST_ASSERT_EQUAL_UINT64(2ull, frame->row[frame->count + 1u].number);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, frame->row[frame->count].number);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, frame->row[frame->count + 1u].number);
 }
 
 void test_right_at_the_folded_lines_end_goes_to_the_line_after_the_fold(void)
 {
     main_folded();
     EMBED_CALL(key, CliNameCfg, .name = "Right");
-    assert_at(4ull, 0ull, 4ull, 0ull);
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
 }
 
 void test_left_after_the_fold_goes_back_to_the_folded_lines_end(void)
@@ -1262,7 +1262,7 @@ void test_left_after_the_fold_goes_back_to_the_folded_lines_end(void)
     main_folded();
     EMBED_CALL(key, CliNameCfg, .name = "Right");
     EMBED_CALL(key, CliNameCfg, .name = "Left");
-    assert_at(1ull, 1ull, 1ull, 1ull);
+    assert_at(1ULL, 1ULL, 1ULL, 1ULL);
 }
 
 void test_an_opener_typed_adds_its_closer_the_cursor_between_them(void)
@@ -1270,8 +1270,8 @@ void test_an_opener_typed_adds_its_closer_the_cursor_between_them(void)
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
     typed("(");
-    assert_reads(4ull, 5ull, "()");
-    assert_at(4ull, 1ull, 4ull, 1ull);
+    assert_reads(4ULL, 5ULL, "()");
+    assert_at(4ULL, 1ULL, 4ULL, 1ULL);
 }
 
 void test_a_closer_typed_before_itself_steps_over_it(void)
@@ -1280,8 +1280,8 @@ void test_a_closer_typed_before_itself_steps_over_it(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
     typed("(");
     typed(")");
-    assert_reads(4ull, 5ull, "()");
-    assert_at(4ull, 2ull, 4ull, 2ull);
+    assert_reads(4ULL, 5ULL, "()");
+    assert_at(4ULL, 2ULL, 4ULL, 2ULL);
 }
 
 void test_a_quote_typed_adds_its_peer(void)
@@ -1289,8 +1289,8 @@ void test_a_quote_typed_adds_its_peer(void)
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
     typed("\"");
-    assert_reads(4ull, 5ull, "\"\"");
-    assert_at(4ull, 1ull, 4ull, 1ull);
+    assert_reads(4ULL, 5ULL, "\"\"");
+    assert_at(4ULL, 1ULL, 4ULL, 1ULL);
 }
 
 void test_a_quote_typed_before_its_peer_steps_over_it(void)
@@ -1299,8 +1299,8 @@ void test_a_quote_typed_before_its_peer_steps_over_it(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
     typed("\"");
     typed("\"");
-    assert_reads(4ull, 5ull, "\"\"");
-    assert_at(4ull, 2ull, 4ull, 2ull);
+    assert_reads(4ULL, 5ULL, "\"\"");
+    assert_at(4ULL, 2ULL, 4ULL, 2ULL);
 }
 
 void test_backspace_between_a_pair_of_quotes_removes_both(void)
@@ -1309,8 +1309,8 @@ void test_backspace_between_a_pair_of_quotes_removes_both(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
     typed("\"");
     EMBED_CALL(key, CliNameCfg, .name = "Backspace");
-    assert_reads(4ull, 5ull, "");
-    assert_at(4ull, 0ull, 4ull, 0ull);
+    assert_reads(4ULL, 5ULL, "");
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
 }
 
 void test_backspace_between_a_bracket_pair_removes_both(void)
@@ -1319,8 +1319,8 @@ void test_backspace_between_a_bracket_pair_removes_both(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
     typed("(");
     EMBED_CALL(key, CliNameCfg, .name = "Backspace");
-    assert_reads(4ull, 5ull, "");
-    assert_at(4ull, 0ull, 4ull, 0ull);
+    assert_reads(4ULL, 5ULL, "");
+    assert_at(4ULL, 0ULL, 4ULL, 0ULL);
 }
 
 void test_an_opener_typed_around_a_selection_wraps_it_the_selection_inside(void)
@@ -1330,8 +1330,8 @@ void test_an_opener_typed_around_a_selection_wraps_it_the_selection_inside(void)
     EMBED_CALL(key, CliNameCfg, .name = "End");
     key_times("Shift+Left", 6u);
     typed("[");
-    assert_reads(0ull, 1ull, "int main[(void)]");
-    assert_at(0ull, 15ull, 0ull, 9ull);
+    assert_reads(0ULL, 1ULL, "int main[(void)]");
+    assert_at(0ULL, 15ULL, 0ULL, 9ULL);
 }
 
 void test_undo_removes_the_wrap(void)
@@ -1342,7 +1342,7 @@ void test_undo_removes_the_wrap(void)
     key_times("Shift+Left", 6u);
     typed("[");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    assert_reads(0ull, 1ull, "int main(void)");
+    assert_reads(0ULL, 1ULL, "int main(void)");
 }
 
 void test_enter_between_a_pair_moves_the_closer_to_its_own_line_the_cursor_a_step_in(void)
@@ -1350,10 +1350,10 @@ void test_enter_between_a_pair_moves_the_closer_to_its_own_line_the_cursor_a_ste
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+End");
     typed("{");
-    assert_reads(4ull, 5ull, "{}");
+    assert_reads(4ULL, 5ULL, "{}");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
-    assert_reads(4ull, 7ull, "{\n    \n}");
-    assert_at(5ull, 4ull, 5ull, 4ull);
+    assert_reads(4ULL, 7ULL, "{\n    \n}");
+    assert_at(5ULL, 4ULL, 5ULL, 4ULL);
 }
 
 void test_a_closing_bracket_typed_on_a_blank_prefix_moves_the_prefix_back_a_step(void)
@@ -1363,8 +1363,8 @@ void test_a_closing_bracket_typed_on_a_blank_prefix_moves_the_prefix_back_a_step
     typed("{");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
     typed("}");
-    assert_reads(5ull, 6ull, "}");
-    assert_at(5ull, 1ull, 5ull, 1ull);
+    assert_reads(5ULL, 6ULL, "}");
+    assert_at(5ULL, 1ULL, 5ULL, 1ULL);
 }
 
 void test_enter_after_an_opener_the_line_leaves_open_indents_the_new_line_a_step(void)
@@ -1374,12 +1374,12 @@ void test_enter_after_an_opener_the_line_leaves_open_indents_the_new_line_a_step
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
     typed("f");
     typed("(");
-    assert_reads(5ull, 6ull, "f()");
+    assert_reads(5ULL, 6ULL, "f()");
     EMBED_CALL(key, CliNameCfg, .name = "Delete");
-    assert_reads(5ull, 6ull, "f(");
+    assert_reads(5ULL, 6ULL, "f(");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
-    assert_reads(6ull, 7ull, "    ");
-    assert_at(6ull, 4ull, 6ull, 4ull);
+    assert_reads(6ULL, 7ULL, "    ");
+    assert_at(6ULL, 4ULL, 6ULL, 4ULL);
 }
 
 void test_enter_after_a_plain_line_preserves_its_indentation(void)
@@ -1393,23 +1393,23 @@ void test_enter_after_a_plain_line_preserves_its_indentation(void)
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
     typed("x");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
-    assert_reads(7ull, 8ull, "    ");
-    assert_at(7ull, 4ull, 7ull, 4ull);
+    assert_reads(7ULL, 8ULL, "    ");
+    assert_at(7ULL, 4ULL, 7ULL, 4ULL);
 }
 
 void test_mod_f_reads_a_selection_on_one_line_as_the_query_and_f3_seeks_it_with_find_closed(void)
 {
     main_view();
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+Right");
-    assert_at(0ull, 3ull, 0ull, 0ull);
+    assert_at(0ULL, 3ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Mod+F");
     EMBED_CALL(key, CliNameCfg, .name = "Alt+W");
     EMBED_CALL(key, CliNameCfg, .name = "Enter");
-    assert_at(0ull, 3ull, 0ull, 0ull);
+    assert_at(0ULL, 3ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Escape");
     EMBED_CALL(key, CliNameCfg, .name = "End");
     EMBED_CALL(key, CliNameCfg, .name = "F3");
-    assert_at(0ull, 3ull, 0ull, 0ull);
+    assert_at(0ULL, 3ULL, 0ULL, 0ULL);
 }
 
 void test_a_view_closed_is_removed(void)
@@ -1424,7 +1424,7 @@ void test_mod_end_moves_to_the_paged_texts_last_line(void)
 {
     paged_view();
     paged_key("Mod+End");
-    assert_paged_at(300ull, 0ull);
+    assert_paged_at(300ULL, 0ULL);
     paged_closed();
 }
 
@@ -1434,30 +1434,30 @@ void test_end_finds_the_lines_end_through_the_pages(void)
     paged_key("Mod+End");
     paged_key("Up");
     paged_key("End");
-    assert_paged_at(299ull, 13ull);
+    assert_paged_at(299ULL, 13ULL);
     paged_closed();
 }
 
 void test_mod_left_moves_a_word_through_the_pages(void)
 {
     paged_at_word();
-    assert_paged_at(299ull, 9ull);
+    assert_paged_at(299ULL, 9ULL);
     paged_closed();
 }
 
 void test_enter_breaks_a_paged_line_and_backspace_joins_it(void)
 {
-    unsigned long long lines = 0ull;
+    unsigned long long lines = 0ULL;
     int whole = 0;
     paged_at_word();
     paged_key("Enter");
-    assert_paged_at(300ull, 0ull);
+    assert_paged_at(300ULL, 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages.count, CliPagesCfg, .key = s_paged, .lines = &lines, .whole = &whole));
-    TEST_ASSERT_EQUAL_UINT64(302ull, lines);
+    TEST_ASSERT_EQUAL_UINT64(302ULL, lines);
     paged_key("Backspace");
-    assert_paged_at(299ull, 9ull);
+    assert_paged_at(299ULL, 9ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages.count, CliPagesCfg, .key = s_paged, .lines = &lines, .whole = &whole));
-    TEST_ASSERT_EQUAL_UINT64(301ull, lines);
+    TEST_ASSERT_EQUAL_UINT64(301ULL, lines);
     paged_closed();
 }
 
@@ -1466,7 +1466,7 @@ void test_mod_j_joins_the_line_to_the_next_with_one_space_and_undo_restores_it(v
     fresh("a  \n   b\n\nc");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+J");
     assert_full_text("a b\n\nc");
-    assert_at(0ull, 3ull, 0ull, 0ull);
+    assert_at(0ULL, 3ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
     assert_full_text("a  \n   b\n\nc");
 }
@@ -1477,7 +1477,7 @@ void test_join_lines_joins_the_selections_lines_a_blank_line_adding_nothing(void
     key_times("Shift+Down", 3u);
     EMBED_CALL(key, CliNameCfg, .name = "join-lines");
     assert_full_text("one two three");
-    assert_at(0ull, 13ull, 0ull, 0ull);
+    assert_at(0ULL, 13ULL, 0ULL, 0ULL);
 }
 
 void test_a_blank_line_joined_adds_no_space(void)
@@ -1501,7 +1501,7 @@ void test_alt_down_moves_the_line_down_the_cursor_with_it(void)
     EMBED_CALL(key, CliNameCfg, .name = "Down");
     EMBED_CALL(key, CliNameCfg, .name = "Alt+Down");
     assert_full_text("1\n3\n2\n4");
-    assert_at(2ull, 0ull, 2ull, 0ull);
+    assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
 
 void test_alt_up_moves_the_line_up(void)
@@ -1511,7 +1511,7 @@ void test_alt_up_moves_the_line_up(void)
     EMBED_CALL(key, CliNameCfg, .name = "Alt+Down");
     key_times("Alt+Up", 2u);
     assert_full_text("2\n1\n3\n4");
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_the_first_line_does_not_move_up_and_each_move_is_a_step_of_its_own(void)
@@ -1532,7 +1532,7 @@ void test_a_selection_ending_at_a_lines_start_leaves_that_line_out_and_moves_wit
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Down");
     EMBED_CALL(key, CliNameCfg, .name = "move-line-down");
     assert_full_text("2\n1\n3\n4");
-    assert_at(2ull, 0ull, 1ull, 0ull);
+    assert_at(2ULL, 0ULL, 1ULL, 0ULL);
 }
 
 void test_shift_alt_down_copies_the_line_down_the_cursor_on_the_copy(void)
@@ -1541,7 +1541,7 @@ void test_shift_alt_down_copies_the_line_down_the_cursor_on_the_copy(void)
     EMBED_CALL(key, CliNameCfg, .name = "Down");
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Down");
     assert_full_text("1\n2\n2\n3");
-    assert_at(2ull, 0ull, 2ull, 0ull);
+    assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
 
 void test_alt_shift_up_copies_the_line_up_the_cursor_staying(void)
@@ -1551,7 +1551,7 @@ void test_alt_shift_up_copies_the_line_up_the_cursor_staying(void)
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Down");
     EMBED_CALL(key, CliNameCfg, .name = "Alt+Shift+Up");
     assert_full_text("1\n2\n2\n2\n3");
-    assert_at(2ull, 0ull, 2ull, 0ull);
+    assert_at(2ULL, 0ULL, 2ULL, 0ULL);
 }
 
 void test_mod_shift_k_deletes_the_line_the_cursor_preserving_its_column(void)
@@ -1561,7 +1561,7 @@ void test_mod_shift_k_deletes_the_line_the_cursor_preserving_its_column(void)
     EMBED_CALL(key, CliNameCfg, .name = "End");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
     assert_full_text("one\nthree");
-    assert_at(1ull, 3ull, 1ull, 3ull);
+    assert_at(1ULL, 3ULL, 1ULL, 3ULL);
 }
 
 void test_the_last_line_deleted_removes_the_line_break_before_it(void)
@@ -1573,7 +1573,7 @@ void test_the_last_line_deleted_removes_the_line_break_before_it(void)
     EMBED_CALL(key, CliNameCfg, .name = "End");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
     assert_full_text("one");
-    assert_at(0ull, 3ull, 0ull, 3ull);
+    assert_at(0ULL, 3ULL, 0ULL, 3ULL);
 }
 
 void test_the_only_line_deleted_leaves_the_text_empty(void)
@@ -1581,7 +1581,7 @@ void test_the_only_line_deleted_leaves_the_text_empty(void)
     fresh("one");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
     assert_full_text("");
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_mod_bracket_indents_the_line_and_outdents_it(void)
@@ -1589,10 +1589,10 @@ void test_mod_bracket_indents_the_line_and_outdents_it(void)
     fresh("a\n\nb");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+]");
     assert_full_text("    a\n\nb");
-    assert_at(0ull, 4ull, 0ull, 4ull);
+    assert_at(0ULL, 4ULL, 0ULL, 4ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Mod+[");
     assert_full_text("a\n\nb");
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_the_lines_selected_indent_a_blank_one_left(void)
@@ -1601,10 +1601,10 @@ void test_the_lines_selected_indent_a_blank_one_left(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+]");
     assert_full_text("    a\n\n    b");
-    assert_at(2ull, 5ull, 0ull, 0ull);
+    assert_at(2ULL, 5ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Mod+[");
     assert_full_text("a\n\nb");
-    assert_at(2ull, 1ull, 0ull, 0ull);
+    assert_at(2ULL, 1ULL, 0ULL, 0ULL);
 }
 
 void test_tab_over_lines_indents_and_shift_tab_outdents(void)
@@ -1630,7 +1630,7 @@ void test_mod_slash_marks_the_filled_lines_at_their_min_indentation(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+/");
     assert_full_text("  // a\n\n  //   b");
-    assert_at(2ull, 8ull, 0ull, 0ull);
+    assert_at(2ULL, 8ULL, 0ULL, 0ULL);
 }
 
 void test_mod_slash_removes_the_marks_and_a_space_after_them(void)
@@ -1639,7 +1639,7 @@ void test_mod_slash_removes_the_marks_and_a_space_after_them(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
     key_times("Mod+/", 2u);
     assert_full_text("  a\n\n    b");
-    assert_at(2ull, 5ull, 0ull, 0ull);
+    assert_at(2ULL, 5ULL, 0ULL, 0ULL);
 }
 
 void test_undo_restores_the_marked_lines_as_one_step(void)
@@ -1656,7 +1656,7 @@ void test_the_comment_command_marks_a_cursors_line(void)
     fresh("x");
     EMBED_CALL(key, CliNameCfg, .name = "comment");
     assert_full_text("// x");
-    assert_at(0ull, 3ull, 0ull, 0ull);
+    assert_at(0ULL, 3ULL, 0ULL, 0ULL);
 }
 
 void test_blank_lines_get_no_mark(void)
@@ -1673,7 +1673,7 @@ void test_mod_slash_wraps_the_selection_in_a_languages_block_marks(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+/");
     assert_full_text("<!-- x y -->");
-    assert_at(0ull, 8ull, 0ull, 5ull);
+    assert_at(0ULL, 8ULL, 0ULL, 5ULL);
 }
 
 void test_comment_over_a_wrapped_selection_removes_the_marks_and_the_space_inside_each(void)
@@ -1684,7 +1684,7 @@ void test_comment_over_a_wrapped_selection_removes_the_marks_and_the_space_insid
     EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
     EMBED_CALL(key, CliNameCfg, .name = "comment");
     assert_full_text("x y");
-    assert_at(0ull, 3ull, 0ull, 0ull);
+    assert_at(0ULL, 3ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
     assert_full_text("<!-- x y -->");
 }
@@ -1694,7 +1694,7 @@ void test_mod_shift_backslash_moves_end_the_bracket_paired_with_the_one_at_the_c
     fresh("f(a[1]) b");
     EMBED_CALL(key, CliNameCfg, .name = "Right");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+\\");
-    assert_at(0ull, 7ull, 0ull, 7ull);
+    assert_at(0ULL, 7ULL, 0ULL, 7ULL);
 }
 
 void test_the_bracket_command_works_from_an_inner_bracket(void)
@@ -1702,14 +1702,14 @@ void test_the_bracket_command_works_from_an_inner_bracket(void)
     fresh("f(a[1]) b");
     key_times("Right", 3u);
     EMBED_CALL(key, CliNameCfg, .name = "bracket");
-    assert_at(0ull, 6ull, 0ull, 6ull);
+    assert_at(0ULL, 6ULL, 0ULL, 6ULL);
 }
 
 void test_where_no_bracket_is_the_cursor_stays(void)
 {
     fresh("abc");
     EMBED_CALL(key, CliNameCfg, .name = "bracket");
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_expand_selection_grows_through_the_word_the_brackets_and_the_complete_text(void)
@@ -1717,13 +1717,13 @@ void test_expand_selection_grows_through_the_word_the_brackets_and_the_complete_
     fresh("f(ab)");
     key_times("Right", 3u);
     EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
-    assert_at(0ull, 4ull, 0ull, 2ull);
+    assert_at(0ULL, 4ULL, 0ULL, 2ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Right");
-    assert_at(0ull, 5ull, 0ull, 1ull);
+    assert_at(0ULL, 5ULL, 0ULL, 1ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Alt+Shift+Right");
-    assert_at(0ull, 5ull, 0ull, 0ull);
+    assert_at(0ULL, 5ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Right");
-    assert_at(0ull, 5ull, 0ull, 0ull);
+    assert_at(0ULL, 5ULL, 0ULL, 0ULL);
 }
 
 void test_shrink_selection_steps_back_to_where_the_cursor_was_and_stays(void)
@@ -1734,13 +1734,13 @@ void test_shrink_selection_steps_back_to_where_the_cursor_was_and_stays(void)
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Right");
     EMBED_CALL(key, CliNameCfg, .name = "Alt+Shift+Right");
     EMBED_CALL(key, CliNameCfg, .name = "shrink-selection");
-    assert_at(0ull, 5ull, 0ull, 1ull);
+    assert_at(0ULL, 5ULL, 0ULL, 1ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Left");
-    assert_at(0ull, 4ull, 0ull, 2ull);
+    assert_at(0ULL, 4ULL, 0ULL, 2ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Alt+Shift+Left");
-    assert_at(0ull, 3ull, 0ull, 3ull);
+    assert_at(0ULL, 3ULL, 0ULL, 3ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Shift+Alt+Left");
-    assert_at(0ull, 3ull, 0ull, 3ull);
+    assert_at(0ULL, 3ULL, 0ULL, 3ULL);
 }
 
 void test_a_selection_moved_since_it_grew_has_no_step_to_undo(void)
@@ -1750,7 +1750,7 @@ void test_a_selection_moved_since_it_grew_has_no_step_to_undo(void)
     EMBED_CALL(key, CliNameCfg, .name = "expand-selection");
     EMBED_CALL(key, CliNameCfg, .name = "Right");
     EMBED_CALL(key, CliNameCfg, .name = "shrink-selection");
-    assert_at(0ull, 4ull, 0ull, 4ull);
+    assert_at(0ULL, 4ULL, 0ULL, 4ULL);
 }
 
 void test_mod_enter_opens_a_line_below_at_the_lines_indentation(void)
@@ -1759,7 +1759,7 @@ void test_mod_enter_opens_a_line_below_at_the_lines_indentation(void)
     EMBED_CALL(key, CliNameCfg, .name = "End");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Enter");
     assert_full_text("  a\n  \nb");
-    assert_at(1ull, 2ull, 1ull, 2ull);
+    assert_at(1ULL, 2ULL, 1ULL, 2ULL);
 }
 
 void test_mod_shift_enter_opens_a_line_above(void)
@@ -1769,18 +1769,18 @@ void test_mod_shift_enter_opens_a_line_above(void)
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Enter");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+Enter");
     assert_full_text("  a\n  \n  \nb");
-    assert_at(1ull, 2ull, 1ull, 2ull);
+    assert_at(1ULL, 2ULL, 1ULL, 2ULL);
 }
 
 void test_mod_l_selects_the_line_again_the_next_the_last_to_its_end(void)
 {
     fresh("a\nb\nc");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+L");
-    assert_at(1ull, 0ull, 0ull, 0ull);
+    assert_at(1ULL, 0ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "Mod+L");
-    assert_at(2ull, 0ull, 0ull, 0ull);
+    assert_at(2ULL, 0ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "select-line");
-    assert_at(2ull, 1ull, 0ull, 0ull);
+    assert_at(2ULL, 1ULL, 0ULL, 0ULL);
 }
 
 void test_mod_backspace_removes_the_word_before_the_cursor(void)
@@ -1789,7 +1789,7 @@ void test_mod_backspace_removes_the_word_before_the_cursor(void)
     EMBED_CALL(key, CliNameCfg, .name = "End");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Backspace");
     assert_full_text("foo ");
-    assert_at(0ull, 4ull, 0ull, 4ull);
+    assert_at(0ULL, 4ULL, 0ULL, 4ULL);
 }
 
 void test_mod_delete_removes_the_word_after_the_cursor(void)
@@ -1797,7 +1797,7 @@ void test_mod_delete_removes_the_word_after_the_cursor(void)
     fresh("foo ");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Delete");
     assert_full_text(" ");
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_the_lines_sort_by_the_numbers_in_them_marks_before_digits_before_characters(void)
@@ -1805,7 +1805,7 @@ void test_the_lines_sort_by_the_numbers_in_them_marks_before_digits_before_chara
     fresh("b10\nB2\na\n_x\n9");
     EMBED_CALL(key, CliNameCfg, .name = "sort-ascending");
     assert_full_text("_x\n9\na\nB2\nb10");
-    assert_at(4ull, 3ull, 0ull, 0ull);
+    assert_at(4ULL, 3ULL, 0ULL, 0ULL);
     EMBED_CALL(key, CliNameCfg, .name = "sort-descending");
     assert_full_text("b10\nB2\na\n9\n_x");
 }
@@ -1837,7 +1837,7 @@ void test_upper_case_changes_the_word_at_the_cursor(void)
     fresh("foo Bar");
     EMBED_CALL(key, CliNameCfg, .name = "upper-case");
     assert_full_text("FOO Bar");
-    assert_at(0ull, 3ull, 0ull, 0ull);
+    assert_at(0ULL, 3ULL, 0ULL, 0ULL);
 }
 
 void test_lower_case_and_title_case_change_the_selection(void)
@@ -1868,14 +1868,14 @@ void test_a_key_that_adds_a_cursor_moves_none(void)
 {
     fresh("0\n1\n2");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Alt+Down");
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_a_name_the_view_has_no_use_for_does_nothing(void)
 {
     fresh("0\n1\n2");
     EMBED_CALL(key, CliNameCfg, .name = "no-such-command");
-    assert_at(0ull, 0ull, 0ull, 0ull);
+    assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
 
 void test_a_replace_writes_its_text_over_the_span_as_one_step(void)
@@ -1883,14 +1883,14 @@ void test_a_replace_writes_its_text_over_the_span_as_one_step(void)
     fresh(s_text);
     CliViewInput input = view_key("");
     input.type = CLI_VIEW_REPLACE;
-    input.from = (CliPosition){0ull, 4ull};
-    input.to = (CliPosition){0ull, 8ull};
+    input.from = (CliPosition){0ULL, 4ULL};
+    input.to = (CliPosition){0ULL, 8ULL};
     input.text = "start";
-    input.length = 5ull;
+    input.length = 5ULL;
     input_sent(&input);
-    assert_reads(0ull, 1ull, "int start");
+    assert_reads(0ULL, 1ULL, "int start");
     EMBED_CALL(key, CliNameCfg, .name = "Mod+Z");
-    assert_reads(0ull, 1ull, "int main");
+    assert_reads(0ULL, 1ULL, "int main");
 }
 
 void test_sticky_rows_and_the_fill_width_are_switched_for_every_view(void)
@@ -1899,10 +1899,10 @@ void test_sticky_rows_and_the_fill_width_are_switched_for_every_view(void)
     cli_view_sticky_set(&(CliViewAtCfg){.on = 0});
     TEST_ASSERT_FALSE(cli_view_sticky());
     cli_view_sticky_set(&(CliViewAtCfg){.on = 1});
-    TEST_ASSERT_EQUAL_UINT64(0ull, cli_view_fill());
-    cli_view_fill_set(&(CliViewAtCfg){.columns = 72ull});
-    TEST_ASSERT_EQUAL_UINT64(72ull, cli_view_fill());
-    cli_view_fill_set(&(CliViewAtCfg){.columns = 0ull});
+    TEST_ASSERT_EQUAL_UINT64(0ULL, cli_view_fill());
+    cli_view_fill_set(&(CliViewAtCfg){.columns = 72ULL});
+    TEST_ASSERT_EQUAL_UINT64(72ULL, cli_view_fill());
+    cli_view_fill_set(&(CliViewAtCfg){.columns = 0ULL});
 }
 
 // the words a call passes, each put after the others with a space, and their count
@@ -1922,7 +1922,7 @@ void test_a_views_change_is_reported_once_and_its_words_and_map_come_off_the_wal
     main_view();
     // the names within the word lines of the cursor, the one the cursor is in left out
     s_view_words_count = 0u;
-    s_view_words_line = (VerbaLinea){s_view_words, sizeof(s_view_words), 0ull};
+    s_view_words_line = (VerbaLinea){s_view_words, sizeof(s_view_words), 0ULL};
     cli_view_words_each(&(CliViewWordsCfg){.key = s_key, .each = view_word_noted, .context = NULL});
     (void)mmgr_line_finish(&s_view_words_line);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1u, s_view_words_count);
@@ -1931,13 +1931,13 @@ void test_a_views_change_is_reported_once_and_its_words_and_map_come_off_the_wal
     typed("x");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.changed_clear, CliViewCfg, .key = s_key));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_view_table.changed_clear, CliViewCfg, .key = s_key));
-    unsigned long long capacity = 0ull;
+    unsigned long long capacity = 0ULL;
     const CarcerMovableEntry *const map =
-        EMBED_CALL(cli_document_map.map_alloc, CliDocumentMapCfg, .key = s_key, .first = 0ull, .last = 4ull, .tab = 4u,
+        EMBED_CALL(cli_document_map.map_alloc, CliDocumentMapCfg, .key = s_key, .first = 0ULL, .last = 4ULL, .tab = 4u,
                    .owner = g_cli_text_owner, .map = NULL, .capacity = &capacity);
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, capacity);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, capacity);
     TEST_ASSERT_NOT_NULL(map);
-    CliDocumentMapHead head = {0ull, 0u, 0u};
+    CliDocumentMapHead head = {0ULL, 0u, 0u};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = map, .dst = &head, .bytes = sizeof(head)});
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(4u, head.count);
     TEST_ASSERT_GREATER_THAN_UINT(0u, head.bars);
@@ -1948,7 +1948,7 @@ void test_a_views_change_is_reported_once_and_its_words_and_map_come_off_the_wal
 static void fold_recorded(const CliFoldEachCfg *args)
 {
     VerbaLinea *const out = args->context;
-    mmgr_line_put(out, (out->at > 0ull) ? "|" : "");
+    mmgr_line_put(out, (out->at > 0ULL) ? "|" : "");
     mmgr_line_decimal(out, args->first, 1u);
     mmgr_line_ch(out, '-');
     mmgr_line_decimal(out, args->last, 1u);
@@ -1979,13 +1979,13 @@ void test_a_pages_edits_are_written_to_the_paged_text(void)
     static const CliEdit s_edit[1] = {{{0u, 0u}, {0u, 0u}, "x", 1u}};
     const CliEdit *const changes[1] = {s_edit};
     const unsigned int edits[1] = {1u};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     paged_view();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_out.paged_edit, CliDocumentOutCfg, .key = s_paged, .changes = changes,
                                 .edits = edits, .count_u32 = 1u, .err_msg = &err_msg));
     const CliViewFrame *const frame = cli_unity_frame(s_paged);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(7ull, frame->row[0].length);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(7ULL, frame->row[0].length);
     TEST_ASSERT_EQUAL_MEMORY("xline 0", frame->bytes + frame->row[0].text, 7u);
     paged_closed();
 }

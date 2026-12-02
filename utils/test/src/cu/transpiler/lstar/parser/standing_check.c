@@ -77,7 +77,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const KhwAnswered add = add_form(0x0000000700077210ull, 0x004fca0007ffe0ffull);
+    const KhwAnswered add = add_form(0x0000000700077210ULL, 0x004fca0007ffe0ffULL);
     KhwAnswered other = add;
     check_that(khw_answers_alike(&add, &other), "alike: a form answers alike with itself");
     other.swapped = 1;
@@ -88,22 +88,22 @@ int program_main(int argc, char **argv)
     other = add;
     other.anchor = (unsigned int)LADDER_TAKE;
     check_that(!khw_answers_alike(&add, &other), "alike: another relation answers apart");
-    KhwAnswered number = add_found(0x0000001000057802ull, 0x000fca0000000f00ull);
+    KhwAnswered number = add_found(0x0000001000057802ULL, 0x000fca0000000f00ULL);
     number.anchor = (unsigned int)LADDER_ANCHOR_COUNT;
     number.frame = (unsigned int)FRAME_NUMBER;
-    number.reading = 0x10ull;
+    number.reading = 0x10ULL;
     KhwAnswered number_other = number;
     check_that(khw_answers_alike(&number, &number_other), "alike: a frame form answers alike with its reading");
-    number_other.reading = 0x20ull;
+    number_other.reading = 0x20ULL;
     check_that(!khw_answers_alike(&number, &number_other), "alike: a frame form read another constant answers apart");
 
     // bit 40 lies in the turned range outside the placed runs; bit 20 inside the destination; bit 3 in the key; bit
     // 110 in the scheduler's word
-    const KhwAnswered turned_outside = add_found(add.low ^ (1ull << 40u), add.high);
-    const KhwAnswered turned_inside = add_found(add.low ^ (1ull << 20u), add.high);
-    const KhwAnswered turned_key = add_found(add.low ^ (1ull << 3u), add.high);
-    const KhwAnswered turned_scheduler = add_found(add.low, add.high ^ (1ull << (110u - 64u)));
-    const KhwAnswered turned_twice = add_found(add.low ^ (1ull << 40u) ^ (1ull << 44u), add.high);
+    const KhwAnswered turned_outside = add_found(add.low ^ (1ULL << 40u), add.high);
+    const KhwAnswered turned_inside = add_found(add.low ^ (1ULL << 20u), add.high);
+    const KhwAnswered turned_key = add_found(add.low ^ (1ULL << 3u), add.high);
+    const KhwAnswered turned_scheduler = add_found(add.low, add.high ^ (1ULL << (110u - 64u)));
+    const KhwAnswered turned_twice = add_found(add.low ^ (1ULL << 40u) ^ (1ULL << 44u), add.high);
     check_that(khw_form_is_for(&add, &turned_outside), "turned: a bit outside the placed runs is the form's");
     check_that(khw_form_is_for(&add, &turned_twice), "turned: two bits outside the placed runs are the form's");
     check_that(!khw_form_is_for(&add, &turned_inside), "turned: a bit inside a placed run is alone");
@@ -114,7 +114,7 @@ int program_main(int argc, char **argv)
     check_that(!khw_form_is_for(&add, &turned_take), "turned: an encoding answering another relation is alone");
     check_that(!khw_form_is_for(&turned_outside, &turned_twice), "turned: a form carrying no runs is for nothing");
 
-    const KhwAnswered add_again = add_form(add.low ^ (1ull << 40u), add.high);
+    const KhwAnswered add_again = add_form(add.low ^ (1ULL << 40u), add.high);
     check_that(khw_form_is_for(&add, &add_again), "runs: the same runs answering alike are one form");
     KhwAnswered add_placed_apart = add_again;
     add_placed_apart.place[1] = 1u;
@@ -140,7 +140,7 @@ int program_main(int argc, char **argv)
     check_that(set[1].frame == (unsigned int)FRAME_NUMBER, "folded: the number form is second");
     check_that((folded == 3u) && (set[2].place[1] == 1u), "folded: the add placed apart is third");
     check_that(khw_form_was_for(set, folded, &turned_twice), "folded: the set is for a turn of its add");
-    KhwAnswered take = add_found(add.low ^ (1ull << 40u), add.high);
+    KhwAnswered take = add_found(add.low ^ (1ULL << 40u), add.high);
     take.anchor = (unsigned int)LADDER_TAKE;
     check_that(!khw_form_was_for(set, folded, &take), "folded: the set is for no take");
 

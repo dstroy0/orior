@@ -34,7 +34,7 @@ void tearDown(void)
 static unsigned long long hex_read(const char *hex, unsigned char *bytes)
 {
     const unsigned long long length = CLI_UNITY_LENGTH(hex);
-    for (unsigned long long at = 0ull; (at + 1ull) < length; at += 2ull)
+    for (unsigned long long at = 0ULL; (at + 1ULL) < length; at += 2ULL)
     {
         unsigned int value = 0u;
         for (unsigned int digit = 0u; digit < 2u; digit += 1u)
@@ -44,9 +44,9 @@ static unsigned long long hex_read(const char *hex, unsigned char *bytes)
                                                                      : (unsigned int)(one - 'a' + 10);
             value = (value << 4u) | nibble;
         }
-        bytes[at / 2ull] = (unsigned char)value;
+        bytes[at / 2ULL] = (unsigned char)value;
     }
-    return length / 2ull;
+    return length / 2ULL;
 }
 
 // `size` bytes at `bytes` are the bytes that the hex digits `hex` name
@@ -135,7 +135,7 @@ void test_poly1305_gives_the_tag_of_rfc_8439_and_of_a_long_message(void)
 static int far_host_named(char *user, char *host)
 {
     char named[512];
-    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, sizeof(named)) == 0ull)
+    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, sizeof(named)) == 0ULL)
     {
         return 0;
     }
@@ -162,7 +162,7 @@ static void far_command_ran(const char *command, const char *wanted)
     char key_path[CLI_PATH_MAX_LEN];
     char known_path[CLI_PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
                                 .known_hosts_path_out = known_path));
     const int begun = EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &s_ssh, .host = host, .port = 22u,
@@ -174,11 +174,11 @@ static void far_command_ran(const char *command, const char *wanted)
     CliRemoteTransport transport;
     EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &s_ssh, .transport_out = &transport);
     static char s_data[4096];
-    unsigned long long data_size = 0ull;
-    const unsigned long long until = cli_clock_milliseconds() + 20000ull;
+    unsigned long long data_size = 0ULL;
+    const unsigned long long until = cli_clock_milliseconds() + 20000ULL;
     int found = 0;
-    long long read = 0ll;
-    while (!found && (read >= 0ll) && (s_ssh.state != CLI_SSH_FAILED) && (cli_clock_milliseconds() < until))
+    long long read = 0LL;
+    while (!found && (read >= 0LL) && (s_ssh.state != CLI_SSH_FAILED) && (cli_clock_milliseconds() < until))
     {
         if (!EMBED_CALL(cli_remote_ssh.step, CliRemoteSshCfg, .ssh = &s_ssh, .now_ms = cli_clock_milliseconds()))
         {
@@ -186,13 +186,13 @@ static void far_command_ran(const char *command, const char *wanted)
         }
         read = transport.read(transport.context, (unsigned char *)&s_data[data_size],
                               sizeof(s_data) - 1u - data_size);
-        data_size += (read > 0ll) ? (unsigned long long)read : 0ull;
+        data_size += (read > 0LL) ? (unsigned long long)read : 0ULL;
         s_data[data_size] = '\0';
         found = cellul.find(&(CatenaFinitaCfg){.src = s_data, .cap = sizeof(s_data), .other = wanted,
                                                .other_cap = CLI_POOL_BYTES}) != NULL;
     }
     static char s_failure[2048];
-    VerbaLinea failure = {s_failure, sizeof(s_failure), 0ull};
+    VerbaLinea failure = {s_failure, sizeof(s_failure), 0ULL};
     mmgr_line_put(&failure, "state ");
     mmgr_line_decimal(&failure, s_ssh.state, 1u);
     mmgr_line_put(&failure, ": ");
@@ -219,11 +219,11 @@ static unsigned int s_echo_count;
 static void echo_taken(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
 {
     (void)context;
-    if ((channel != CLI_REMOTE_ECHO) || (size < 8ull) || (s_echo_count >= 64u))
+    if ((channel != CLI_REMOTE_ECHO) || (size < 8ULL) || (s_echo_count >= 64u))
     {
         return;
     }
-    unsigned long long value = 0ull;
+    unsigned long long value = 0ULL;
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         value |= (unsigned long long)bytes[at] << (8u * at);
@@ -238,7 +238,7 @@ static void link_over_ssh(const char *user, const char *host, const char *comman
     char key_path[CLI_PATH_MAX_LEN];
     char known_path[CLI_PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
                                 .known_hosts_path_out = known_path));
     const int begun = EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &s_ssh, .host = host, .port = 22u,
@@ -256,7 +256,7 @@ static void link_over_ssh(const char *user, const char *host, const char *comman
 // the client and the link stepped until the echo gave back `count` bodies, thirty seconds at most
 static void link_stepped_until(unsigned int count)
 {
-    const unsigned long long until = cli_clock_milliseconds() + 30000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 30000ULL;
     while ((s_echo_count < count) && (s_ssh.state != CLI_SSH_FAILED) && (cli_clock_milliseconds() < until))
     {
         const unsigned long long now_ms = cli_clock_milliseconds();
@@ -276,10 +276,10 @@ static void echo_sent(unsigned long long value)
     static unsigned char s_body[4096];
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        s_body[at] = (unsigned char)((value >> (8u * at)) & 0xFFull);
+        s_body[at] = (unsigned char)((value >> (8u * at)) & 0xFFULL);
     }
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_link,
                                                          .channel = CLI_REMOTE_ECHO, .bytes = s_body,
                                                          .size = sizeof(s_body), .err_msg = &err_msg));
@@ -290,22 +290,22 @@ void test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_c
     char user[256];
     char host[256];
     char imp[CLI_PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
     }
     char command[CLI_PATH_MAX_LEN + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ull};
+    VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve");
     (void)mmgr_line_finish(&line);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_echo_count = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_link, .name = "remote_test_far_host",
                                 .far = 0, .recv = echo_taken, .context = NULL, .err_msg = &err_msg));
-    link_over_ssh(user, host, command, 0ull);
-    for (unsigned long long at = 0ull; at < 20ull; at += 1ull)
+    link_over_ssh(user, host, command, 0ULL);
+    for (unsigned long long at = 0ULL; at < 20ULL; at += 1ULL)
     {
         echo_sent(at);
     }
@@ -313,11 +313,11 @@ void test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_c
     // the connection ends, as the near end's network drops, and the far host keeps the session
     EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_ssh);
     EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_link, .now_ms = cli_clock_milliseconds());
-    for (unsigned long long at = 20ull; at < 40ull; at += 1ull)
+    for (unsigned long long at = 20ULL; at < 40ULL; at += 1ULL)
     {
         echo_sent(at);
     }
-    link_over_ssh(user, host, command, 0ull);
+    link_over_ssh(user, host, command, 0ULL);
     link_stepped_until(40u);
     for (unsigned int at = 0u; at < 40u; at += 1u)
     {
@@ -332,23 +332,23 @@ void test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_e
     char user[256];
     char host[256];
     char imp[CLI_PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
     }
     char command[CLI_PATH_MAX_LEN + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ull};
+    VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve");
     (void)mmgr_line_finish(&line);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_echo_count = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_link, .name = "remote_test_rekeys",
                                 .far = 0, .recv = echo_taken, .context = NULL, .err_msg = &err_msg));
     // new keys after each 32 KiB, and so the 160 KiB of the bodies and their echoes cross many exchanges
-    link_over_ssh(user, host, command, 32768ull);
-    for (unsigned long long at = 0ull; at < 40ull; at += 1ull)
+    link_over_ssh(user, host, command, 32768ULL);
+    for (unsigned long long at = 0ULL; at < 40ULL; at += 1ULL)
     {
         echo_sent(at);
     }
@@ -365,13 +365,13 @@ void test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_e
 // the output of `spawned` read to its end into `out`, sized for `capacity`, ended by a 0: its count
 static unsigned long long output_read(PlatformProgram *spawned, char *out, unsigned long long capacity)
 {
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     for (;;)
     {
         const unsigned long long got =
             EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
                        .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
-        if (got == 0ull)
+        if (got == 0ULL)
         {
             break;
         }
@@ -386,18 +386,18 @@ void test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input
     char user[256];
     char host[256];
     char imp[CLI_PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
     }
     char command[CLI_PATH_MAX_LEN + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ull};
+    VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     // the serve of a tree, which joins the host of that tree
     mmgr_line_put(&line, " sessions remote-serve remote_test_tree");
     (void)mmgr_line_finish(&line);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int begun = EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
                                  .command = command, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -406,13 +406,13 @@ void test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input
     static char s_out[4096];
     const char *const shell[4] = {"sh", "-c", "uname -s; echo far_ran; exit 3", NULL};
     PlatformProgram spawned;
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     const PlatformStart shell_start = {.words = shell, .err_msg = &err_msg};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &shell_start,
                                 .program = &spawned, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(cli_remote_program_is(&spawned));
     (void)output_read(&spawned, s_out, sizeof(s_out));
-    TEST_ASSERT_EQUAL_INT64(3ll, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
+    TEST_ASSERT_EQUAL_INT64(3LL, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
     EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
     CLI_TEST_ASSERT_CONTAINS("Linux\nfar_ran\n", s_out);
     // a program whose input goes out over the link and whose output comes back
@@ -425,7 +425,7 @@ void test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input
                                 .bytes = s_input, .size = sizeof(s_input) - 1u));
     EMBED_CALL(cli_remote_program_input_closed, CliRemoteProgramsCfg, .program = &spawned);
     (void)output_read(&spawned, s_out, sizeof(s_out));
-    TEST_ASSERT_EQUAL_INT64(0ll, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
+    TEST_ASSERT_EQUAL_INT64(0LL, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
     EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
     TEST_ASSERT_EQUAL_STRING(s_input, s_out);
     // a terminal of the far host, whose size the program reads there
@@ -434,7 +434,7 @@ void test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &sized_start,
                                 .terminal = 1, .cols = 80u, .rows = 24u, .program = &spawned, .err_msg = &err_msg));
     (void)output_read(&spawned, s_out, sizeof(s_out));
-    TEST_ASSERT_EQUAL_INT64(0ll, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
+    TEST_ASSERT_EQUAL_INT64(0LL, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
     EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
     CLI_TEST_ASSERT_CONTAINS("24 80", s_out);
     CLI_TEST_ASSERT_CONTAINS("terminal_ran", s_out);
@@ -469,19 +469,19 @@ void test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder(void
     char host[256];
     char imp[CLI_PATH_MAX_LEN];
     char tree[CLI_PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull) ||
-        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ull))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
     char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ull};
+    VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
     mmgr_line_put(&line, tree);
     (void)mmgr_line_finish(&line);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int begun = EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
                                  .command = command, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -513,7 +513,7 @@ static long long far_line_run(const char *line, char *out, unsigned long long ca
 {
     const char *const shell[4] = {"sh", "-c", line, NULL};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const PlatformStart start = {.words = shell, .err_msg = &err_msg};
     PlatformProgram spawned;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &start, .program = &spawned,
@@ -528,7 +528,7 @@ static long long far_line_run(const char *line, char *out, unsigned long long ca
 static void far_text_copied(void *context, const char *bytes, unsigned long long size)
 {
     char *const out = context;
-    const unsigned long long kept = (size < 255ull) ? size : 255ull;
+    const unsigned long long kept = (size < 255ULL) ? size : 255ULL;
     memor.cpy(&(MemoriaCfg){.dst = out, .src = bytes, .bytes = kept});
     out[kept] = '\0';
 }
@@ -539,38 +539,38 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
     char host[256];
     char imp[CLI_PATH_MAX_LEN];
     char tree[CLI_PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull) ||
-        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ull))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
     char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ull};
+    VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
     mmgr_line_put(&line, tree);
     (void)mmgr_line_finish(&line);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
                                         .command = command, .err_msg = &err_msg),
                              why);
     // a file of the far tree that the case makes, and takes away at its end
     char shell_line[CLI_PATH_MAX_LEN + 96u];
-    VerbaLinea made = {shell_line, sizeof(shell_line), 0ull};
+    VerbaLinea made = {shell_line, sizeof(shell_line), 0ULL};
     mmgr_line_put(&made, "printf 'one\\n' > ");
     mmgr_line_put(&made, tree);
     mmgr_line_put(&made, "/remote_views_case.txt");
     (void)mmgr_line_finish(&made);
     static char s_out[4096];
-    TEST_ASSERT_EQUAL_INT64(0ll, far_line_run(shell_line, s_out, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT64(0LL, far_line_run(shell_line, s_out, sizeof(s_out)));
     // the far file's text comes to the near end
     char text[256];
     text[0] = '\0';
     int answer = CLI_REMOTE_VIEW_WAITS;
     for (unsigned int wait = 0u; (answer == CLI_REMOTE_VIEW_WAITS) && (wait < 400u); wait += 1u)
     {
-        err_msg.at = 0ull;
+        err_msg.at = 0ULL;
         answer = cli_remote_view_text("remote_views_case.txt", far_text_copied, text, &err_msg);
         if (answer == CLI_REMOTE_VIEW_WAITS)
         {
@@ -581,11 +581,11 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
     TEST_ASSERT_EQUAL_INT_MESSAGE(CLI_REMOTE_VIEW_CAME, answer, why);
     TEST_ASSERT_EQUAL_STRING("one\n", text);
     // a keystroke goes to the far view, and the save writes the far file
-    const CliViewInput typed = {.type = CLI_VIEW_TEXT, .text = "x", .length = 1ull};
+    const CliViewInput typed = {.type = CLI_VIEW_TEXT, .text = "x", .length = 1ULL};
     cli_remote_view_input(CLI_VIEW_KEY_HEAD "remote_views_case.txt", &typed);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(cli_remote_view_save(CLI_VIEW_KEY_HEAD "remote_views_case.txt", &err_msg));
-    VerbaLinea read = {shell_line, sizeof(shell_line), 0ull};
+    VerbaLinea read = {shell_line, sizeof(shell_line), 0ULL};
     mmgr_line_put(&read, "cat ");
     mmgr_line_put(&read, tree);
     mmgr_line_put(&read, "/remote_views_case.txt");
@@ -601,7 +601,7 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
         }
     }
     TEST_ASSERT_EQUAL_STRING("xone\n", s_out);
-    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ull};
+    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ULL};
     mmgr_line_put(&gone, "rm -f ");
     mmgr_line_put(&gone, tree);
     mmgr_line_put(&gone, "/remote_views_case.txt");
@@ -616,37 +616,37 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
     char host[256];
     char imp[CLI_PATH_MAX_LEN];
     char tree[CLI_PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull) ||
-        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ull))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
     cli_servers_problems_begin(NULL);
     char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ull};
+    VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
     mmgr_line_put(&line, tree);
     (void)mmgr_line_finish(&line);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
                                         .command = command, .err_msg = &err_msg),
                              why);
     // a C file of the far tree with a name that nothing declares, which clangd on the far host reports
     char shell_line[CLI_PATH_MAX_LEN + 128u];
-    VerbaLinea made = {shell_line, sizeof(shell_line), 0ull};
+    VerbaLinea made = {shell_line, sizeof(shell_line), 0ULL};
     mmgr_line_put(&made, "printf 'int main(void) { return undeclared_name; }\\n' > ");
     mmgr_line_put(&made, tree);
     mmgr_line_put(&made, "/remote_views_case.c");
     (void)mmgr_line_finish(&made);
     static char s_out[4096];
-    TEST_ASSERT_EQUAL_INT64(0ll, far_line_run(shell_line, s_out, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT64(0LL, far_line_run(shell_line, s_out, sizeof(s_out)));
     char text[256];
     int answer = CLI_REMOTE_VIEW_WAITS;
     for (unsigned int wait = 0u; (answer == CLI_REMOTE_VIEW_WAITS) && (wait < 400u); wait += 1u)
     {
-        err_msg.at = 0ull;
+        err_msg.at = 0ULL;
         answer = cli_remote_view_text("remote_views_case.c", far_text_copied, text, &err_msg);
         if (answer == CLI_REMOTE_VIEW_WAITS)
         {
@@ -666,7 +666,7 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
             EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
         }
     }
-    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ull};
+    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ULL};
     mmgr_line_put(&gone, "rm -f ");
     mmgr_line_put(&gone, tree);
     mmgr_line_put(&gone, "/remote_views_case.c");
@@ -701,19 +701,19 @@ void test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations(voi
     char host[256];
     char imp[CLI_PATH_MAX_LEN];
     char tree[CLI_PATH_MAX_LEN];
-    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ull) ||
-        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ull))
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
     char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
-    VerbaLinea line = {command, sizeof(command), 0ull};
+    VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
     mmgr_line_put(&line, tree);
     (void)mmgr_line_finish(&line);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
                                         .command = command, .err_msg = &err_msg),
                              why);

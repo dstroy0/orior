@@ -7,11 +7,11 @@
 #include "record_gaussian_test_internal.h"
 
 // (1 + i)^k for k = 0 to 8, read off its polar form 2^(k/2) e^(i k pi / 4)
-static const long long s_gaussian_power_real[GAUSSIAN_TEST_FLOORS + 1u] = {1ll,  1ll, 0ll, -2ll, -4ll,
-                                                                           -4ll, 0ll, 8ll, 16ll};
+static const long long s_gaussian_power_real[GAUSSIAN_TEST_FLOORS + 1u] = {1LL,  1LL, 0LL, -2LL, -4LL,
+                                                                           -4LL, 0LL, 8LL, 16LL};
 
-static const long long s_gaussian_power_imaginary[GAUSSIAN_TEST_FLOORS + 1u] = {0ll,  1ll,  2ll,  2ll, 0ll,
-                                                                                -4ll, -8ll, -8ll, 0ll};
+static const long long s_gaussian_power_imaginary[GAUSSIAN_TEST_FLOORS + 1u] = {0LL,  1LL,  2LL,  2LL, 0LL,
+                                                                                -4LL, -8LL, -8LL, 0LL};
 
 int program_main(int count, char **arguments)
 {
@@ -62,7 +62,7 @@ int program_main(int count, char **arguments)
                                                      ? layout.out_limbs
                                                      : inverse[GAUSSIAN_TEST_FLOORS].layout.out_limbs)
                                               : 0u;
-    const unsigned long long declared = ((unsigned long long)GAUSSIAN_TEST_LANES * 2ull * sizeof(unsigned int)) +
+    const unsigned long long declared = ((unsigned long long)GAUSSIAN_TEST_LANES * 2ULL * sizeof(unsigned int)) +
                                         ((unsigned long long)GAUSSIAN_TEST_LANES * widest_out * sizeof(unsigned int)) +
                                         ((unsigned long long)GAUSSIAN_TEST_INVERSE_STEPS * sizeof(DeviceRecordStep));
     ok = ok && sim_job_submit(&results, "record_gaussian_test", count, arguments, declared);
@@ -114,7 +114,7 @@ int program_main(int count, char **arguments)
          (platform_device_crossed_into(device_atoms, atoms, (size_t)GAUSSIAN_TEST_LANES * 2u * sizeof(unsigned int)));
     if (ok != 0)
     {
-        const CycleRecordRunRequest run = {record, {device_atoms, NULL, NULL}, {GAUSSIAN_TEST_LANES, 0ull, 0ull},
+        const CycleRecordRunRequest run = {record, {device_atoms, NULL, NULL}, {GAUSSIAN_TEST_LANES, 0ULL, 0ULL},
                                            NULL,   GAUSSIAN_TEST_LANES,        device_record,
                                            &error};
         ok = (cycle_record_run(&run) == (long)GAUSSIAN_TEST_LANES) &&
@@ -122,7 +122,7 @@ int program_main(int count, char **arguments)
                                           (size_t)GAUSSIAN_TEST_LANES * out_limbs * sizeof(unsigned int)));
     }
     const CycleRecordHostRequest host = {
-        &layout, {atoms, NULL, NULL}, {GAUSSIAN_TEST_LANES, 0ull, 0ull}, NULL, GAUSSIAN_TEST_LANES, host_out, &error};
+        &layout, {atoms, NULL, NULL}, {GAUSSIAN_TEST_LANES, 0ULL, 0ULL}, NULL, GAUSSIAN_TEST_LANES, host_out, &error};
     const int host_ran = (ok != 0) && (cycle_record_run_host(&host) == (long)GAUSSIAN_TEST_LANES);
     sim_check(&results,
               host_ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
@@ -135,7 +135,7 @@ int program_main(int count, char **arguments)
     int parity = host_ran;
     int in_range = host_ran;
     int reached = 0;
-    const long long range = 1ll << (GAUSSIAN_TEST_FIELD_BITS + 3u);
+    const long long range = 1LL << (GAUSSIAN_TEST_FIELD_BITS + 3u);
     // whether some lane's value at each floor needs every bit of the floor's width: a magnitude of 2^(bits - 1) or more
     int filled[GAUSSIAN_TEST_FLOORS + 1u] = {0};
     for (unsigned int lane = 0u; (host_ran != 0) && (lane < GAUSSIAN_TEST_LANES); lane += 1u)
@@ -154,18 +154,18 @@ int program_main(int count, char **arguments)
             product = product && (real_at == ((real[lane] * power_real) - (imaginary[lane] * power_imaginary))) &&
                       (imaginary_at == ((real[lane] * power_imaginary) + (imaginary[lane] * power_real)));
             // the image of a determinant-2 floor is the pairs of equal parity: one bit dropped a floor
-            parity = parity && (((real_at - imaginary_at) % 2ll) == 0ll);
-            const long long top = 1ll << (key.term[2u * level].bits - 1u);
+            parity = parity && (((real_at - imaginary_at) % 2LL) == 0LL);
+            const long long top = 1LL << (key.term[2u * level].bits - 1u);
             filled[level] = filled[level] || (real_at >= top) || (real_at <= -top) || (imaginary_at >= top) ||
                             (imaginary_at <= -top);
             if (level == 4u)
             {
-                half_turn = half_turn && (real_at == (-4ll * real[lane])) && (imaginary_at == (-4ll * imaginary[lane]));
+                half_turn = half_turn && (real_at == (-4LL * real[lane])) && (imaginary_at == (-4LL * imaginary[lane]));
             }
             if (level == GAUSSIAN_TEST_FLOORS)
             {
-                sixteen = sixteen && (real_at == (16ll * real[lane])) && (imaginary_at == (16ll * imaginary[lane])) &&
-                          ((real_at % 16ll) == 0ll) && ((imaginary_at % 16ll) == 0ll);
+                sixteen = sixteen && (real_at == (16LL * real[lane])) && (imaginary_at == (16LL * imaginary[lane])) &&
+                          ((real_at % 16LL) == 0LL) && ((imaginary_at % 16LL) == 0LL);
                 in_range = in_range && (real_at >= -range) && (real_at < range) && (imaginary_at >= -range) &&
                            (imaginary_at < range);
                 reached = reached || (real_at == -range) || (imaginary_at == -range);
@@ -246,9 +246,9 @@ int program_main(int count, char **arguments)
     for (unsigned int unit = 0u; unit < GAUSSIAN_TEST_UNITS; unit += 1u)
     {
         // w = a + b i with a - b odd. 1 + i does not divide it: two drawn 20-bit values, b moved to a's other parity
-        const long long a = (long long)(gaussian_random() & 0xFFFFFu) - 0x80000ll;
-        long long b = (long long)(gaussian_random() & 0xFFFFFu) - 0x80000ll;
-        b += (((a - b) % 2ll) == 0ll) ? 1ll : 0ll;
+        const long long a = (long long)(gaussian_random() & 0xFFFFFu) - 0x80000LL;
+        long long b = (long long)(gaussian_random() & 0xFFFFFu) - 0x80000LL;
+        b += (((a - b) % 2LL) == 0LL) ? 1LL : 0LL;
         long long real_part = a;
         long long imaginary_part = b;
         for (unsigned int power = 0u; power < GAUSSIAN_TEST_POWERS; power += 1u)
@@ -263,14 +263,14 @@ int program_main(int count, char **arguments)
             real_part = next_real;
         }
     }
-    pair_real[GAUSSIAN_TEST_PAIRS - 1u] = 0ll;
-    pair_imaginary[GAUSSIAN_TEST_PAIRS - 1u] = 0ll;
+    pair_real[GAUSSIAN_TEST_PAIRS - 1u] = 0LL;
+    pair_imaginary[GAUSSIAN_TEST_PAIRS - 1u] = 0LL;
     sim_check(&results, valued, "the chosen pairs w (1 + i)^k have valuation k on the CPU, for k from 0 to 9");
     int agreed = returned;
     int errors = returned;
     int quotients = returned;
-    unsigned long long ran_count = 0ull;
-    unsigned long long error_count = 0ull;
+    unsigned long long ran_count = 0ULL;
+    unsigned long long error_count = 0ULL;
     for (unsigned int floors = 1u; (agreed != 0) && (floors <= GAUSSIAN_TEST_FLOORS); floors += 1u)
     {
         for (unsigned int pair = 0u; (agreed != 0) && (pair < GAUSSIAN_TEST_PAIRS); pair += 1u)
@@ -285,15 +285,15 @@ int program_main(int count, char **arguments)
             const int divides =
                 gaussian_valuation(pair_real[pair], pair_imaginary[pair], GAUSSIAN_TEST_FLOORS) >= floors;
             errors = errors && ((ran == 1) == (divides != 0));
-            ran_count += (ran == 1) ? 1ull : 0ull;
-            error_count += (ran == 0) ? 1ull : 0ull;
+            ran_count += (ran == 1) ? 1ULL : 0ULL;
+            error_count += (ran == 0) ? 1ULL : 0ULL;
             long long real_part = pair_real[pair];
             long long imaginary_part = pair_imaginary[pair];
             for (unsigned int level = 1u; (ran == 1) && (level <= floors); level += 1u)
             {
                 // z / (1 + i) = z (1 - i) / 2, exact on the pairs of equal parity
-                const long long next_real = (real_part + imaginary_part) / 2ll;
-                imaginary_part = (imaginary_part - real_part) / 2ll;
+                const long long next_real = (real_part + imaginary_part) / 2LL;
+                imaginary_part = (imaginary_part - real_part) / 2LL;
                 real_part = next_real;
                 const unsigned int at = 3u + (GAUSSIAN_TEST_INVERSE_STEPS_PER_FLOOR * (level - 1u));
                 const DeviceRecordStep *const real_step = &inverse[floors].layout.step_table[at + 2u];

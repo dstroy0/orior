@@ -29,7 +29,7 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
             qasm_gate_records(gate, records);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gate_records, .src = records, .bytes = record_bytes);
         }
-        for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
+        for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
         {
             qasm_lane_index(gate, lane, &space->index[lane * members]);
         }
@@ -54,7 +54,7 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
             return 0;
         }
         int fits = 1;
-        for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
+        for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
         {
             fits &= qasm_repack_lane(space->out, out_limbs, program->out_offset[0], program->out_bits[0],
                                      program->out_offset[1], program->out_bits[1], lane, (long long *)space->state);
@@ -126,7 +126,7 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
         {
             return 0;
         }
-        qasm_results_lanes(results, space->out, limbs, bits, 0ull, lanes);
+        qasm_results_lanes(results, space->out, limbs, bits, 0ULL, lanes);
         return 1;
     }
     CycleRecordRunRequest run;
@@ -150,7 +150,7 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
         return 0;
     }
     int ok = 1;
-    for (unsigned long long first = 0ull; ok && (first < lanes); first += chunk)
+    for (unsigned long long first = 0ULL; ok && (first < lanes); first += chunk)
     {
         const unsigned long long count = ((lanes - first) < chunk) ? (lanes - first) : chunk;
         ok = QASM_STATUS_CHECK(!platform_device_crossed_out(staging, &space->out[first * limbs],
@@ -232,14 +232,14 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     results.full = (results.measured_count == circuit->qubits);
     if (ok && (results.full == 0))
     {
-        results.bins = (QasmWide *)platform_cell_cleared((size_t)(1ull << results.measured_count), sizeof(QasmWide),
+        results.bins = (QasmWide *)platform_cell_cleared((size_t)(1ULL << results.measured_count), sizeof(QasmWide),
                                                          platform_place_g_program_owner, 0);
         ok = QASM_CHECK(results.bins != NULL, &results, error, ENGINE_ERROR_RESOURCE);
     }
     ok = ok && qasm_probabilities(&space, &programs[QASM_PROGRAM_PROBABILITY], &results, error);
     if (ok && (results.full == 0))
     {
-        for (unsigned long long bin = 0ull; bin < (1ull << results.measured_count); bin += 1ull)
+        for (unsigned long long bin = 0ULL; bin < (1ULL << results.measured_count); bin += 1ULL)
         {
             qasm_top_two(&results.top, &results.bins[bin], bin);
         }
@@ -256,7 +256,7 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     {
         qasm_program_release(&programs[which]);
     }
-    outcome->microseconds = (platform_clock_ns() - started) / 1000ull;
+    outcome->microseconds = (platform_clock_ns() - started) / 1000ULL;
     if (!ok)
     {
         engine_error_frame(error);
@@ -310,7 +310,7 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     {
         return QASM_ERROR;
     }
-    if (!QASM_CHECK((request != NULL) && (bytes != 0ull) && (declared != 0ull) && (job != NULL), request, error,
+    if (!QASM_CHECK((request != NULL) && (bytes != 0ULL) && (declared != 0ULL) && (job != NULL), request, error,
                     ENGINE_ERROR_REQUEST))
     {
         return QASM_ERROR;

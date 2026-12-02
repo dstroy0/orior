@@ -57,12 +57,12 @@ static int score_flattened_slice(const char *sample, const TreeFrame *frames, un
     }
     *first = rules->flattened_start[named_at];
     *bodies = rules->flattened_start[named_at + 1u] - *first;
-    unsigned long long leaves = 0ull;
+    unsigned long long leaves = 0ULL;
     for (unsigned int frame = 0u; frame < frame_count; frame += 1u)
     {
         leaves += (unsigned long long)frames[frame].leaf_count;
     }
-    if ((leaves != *bodies) || (*bodies > 0xFFFFFFFFull))
+    if ((leaves != *bodies) || (*bodies > 0xFFFFFFFFULL))
     {
         {
             EngineNote engine_note;
@@ -84,22 +84,22 @@ static int score_flattened_slice(const char *sample, const TreeFrame *frames, un
 
 static int score_print_match(const char *sample, TreeFrame *frames, unsigned int frame_count, const TreeRules *rules)
 {
-    unsigned long long first = 0ull;
-    unsigned long long bodies = 0ull;
+    unsigned long long first = 0ULL;
+    unsigned long long bodies = 0ULL;
     if (score_flattened_slice(sample, frames, frame_count, rules, &first, &bodies) == 0)
     {
         return 0;
     }
-    unsigned long long capacity = 0ull;
+    unsigned long long capacity = 0ULL;
     for (unsigned int frame = 0u; frame < frame_count; frame += 1u)
     {
         capacity +=
             (frames[frame].forward != NULL)
                 ? ((unsigned long long)frames[frame].leaf_count +
-                   ((frames[frame].triple_start != NULL) ? (unsigned long long)frames[frame].triple_count : 0ull))
-                : 0ull;
+                   ((frames[frame].triple_start != NULL) ? (unsigned long long)frames[frame].triple_count : 0ULL))
+                : 0ULL;
     }
-    if (capacity > 0x3FFFFFFFull)
+    if (capacity > 0x3FFFFFFFULL)
     {
         {
             EngineNote engine_note;
@@ -165,7 +165,7 @@ static int score_print_match(const char *sample, TreeFrame *frames, unsigned int
         }
     }
     pair_start[frame_count] = made;
-    unsigned long long sweep = 0ull;
+    unsigned long long sweep = 0ULL;
     const unsigned int *const sample_prints = &rules->prints[first * rules->print_limbs];
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -267,7 +267,7 @@ static int score_velocity_sweep(const char *sample, const char *pass, const Tree
         (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const host =
         (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned long long sweep = 0ull;
+    unsigned long long sweep = 0ULL;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const EngineRecordSweep run = {rules->velocity_record,
@@ -350,8 +350,8 @@ static int score_velocity_sweep(const char *sample, const char *pass, const Tree
 
 static int score_velocity(const char *sample, const TreeFrame *frames, unsigned int frame_count, const TreeRules *rules)
 {
-    unsigned long long first = 0ull;
-    unsigned long long bodies = 0ull;
+    unsigned long long first = 0ULL;
+    unsigned long long bodies = 0ULL;
     if (score_flattened_slice(sample, frames, frame_count, rules, &first, &bodies) == 0)
     {
         return 0;
@@ -418,7 +418,7 @@ static int score_velocity(const char *sample, const TreeFrame *frames, unsigned 
 static unsigned long long score_division_capacity(const TreeFrame *frames, unsigned int frame_count,
                                                   unsigned int **start)
 {
-    unsigned long long capacity = 0ull;
+    unsigned long long capacity = 0ULL;
     for (unsigned int frame = 1u; frame < frame_count; frame += 1u)
     {
         const TreeFrame *const later = &frames[frame];
@@ -435,7 +435,7 @@ static unsigned long long score_division_capacity(const TreeFrame *frames, unsig
         for (unsigned int parent = 0u; (start[frame] != NULL) && (parent < parents); parent += 1u)
         {
             const unsigned long long children = (unsigned long long)start[frame][parent + 1u];
-            capacity += (children * (children - ((children != 0ull) ? 1ull : 0ull))) / 2ull;
+            capacity += (children * (children - ((children != 0ULL) ? 1ULL : 0ULL))) / 2ULL;
             start[frame][parent + 1u] += start[frame][parent];
         }
     }
@@ -467,8 +467,8 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
                           const AnswerKey *key, const int *node_leaf, const int *tree_index_of_time,
                           unsigned int volume_frames)
 {
-    unsigned long long first = 0ull;
-    unsigned long long bodies = 0ull;
+    unsigned long long first = 0ULL;
+    unsigned long long bodies = 0ULL;
     if (score_flattened_slice(sample, frames, frame_count, rules, &first, &bodies) == 0)
     {
         return 0;
@@ -478,8 +478,8 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
     unsigned int **const start = (unsigned int **)platform_cell_cleared(
         (size_t)frame_count + 1u, sizeof(unsigned int *), platform_place_g_program_owner, 0);
     int ok = (frame_first != NULL) && (start != NULL);
-    const unsigned long long capacity = ok ? score_division_capacity(frames, frame_count, start) : 0ull;
-    if (ok && (capacity > 0x3FFFFFFFull))
+    const unsigned long long capacity = ok ? score_division_capacity(frames, frame_count, start) : 0ULL;
+    if (ok && (capacity > 0x3FFFFFFFULL))
     {
         {
             EngineNote engine_note;
@@ -556,7 +556,7 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
     unsigned int *const host =
         ok ? (unsigned int *)platform_cell_taken((words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0)
            : NULL;
-    unsigned long long sweep = 0ull;
+    unsigned long long sweep = 0ULL;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const EngineRecordSweep run = {rules->division_record,
@@ -1149,7 +1149,7 @@ static void score_box_history_series(const char *role, const TreeFrame *tree, un
     }
     for (unsigned int window = 0u; window < windows; window += 1u)
     {
-        unsigned long long density = 0ull;
+        unsigned long long density = 0ULL;
         for (unsigned int bit = 0u; bit < ENGINE_HISTORY_BITS; bit += 1u)
         {
             // the count widens from unsigned int to unsigned long long. Shifting it by a history bit stays in 64
@@ -1229,8 +1229,8 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
     {
         frame_first[frame_count] = bodies;
     }
-    unsigned long long disagreements = 0ull;
-    unsigned long long microseconds = 0ull;
+    unsigned long long disagreements = 0ULL;
+    unsigned long long microseconds = 0ULL;
     const BoxHistoryRequest request = {&history, bodies, extents, counts, &disagreements, &microseconds};
     steps_succeeded = steps_succeeded && (box_history_gather(&request) == 0L);
     if (steps_succeeded)
@@ -1377,7 +1377,7 @@ static int score_box_history(const char *set, const char *sample, const TreeFram
     platform_cell_released(extents, platform_place_g_program_owner);
     platform_cell_released(frame_first, platform_place_g_program_owner);
     engine_entropy_history_release(&history);
-    return (steps_succeeded && (disagreements == 0ull)) ? 1 : 0;
+    return (steps_succeeded && (disagreements == 0ULL)) ? 1 : 0;
 }
 
 static const unsigned long long *score_core_fields(const ClimbMachineCore *core, unsigned int climber,
@@ -1438,7 +1438,7 @@ static int score_core(const char *sample, ClimbMachine *machine, const ClimbMach
         const unsigned int widths = core.width_first[climber + 1u] - core.width_first[climber];
         for (unsigned int width = 0u; width < widths; width += 1u)
         {
-            climbers_at[width] += 1ull;
+            climbers_at[width] += 1ULL;
             mass_at[width] += score_core_fields(&core, climber, width)[0];
         }
         const int new_pair = (climber == 0u) || (core.earlier[climber] != core.earlier[climber - 1u]) ||
@@ -1470,14 +1470,14 @@ static int score_core(const char *sample, ClimbMachine *machine, const ClimbMach
         {
             box_cursor = box_place;
             const unsigned int cell = box->cell_first[box_place] + CLIMB_MACHINE_BOX_CENTER;
-            unsigned long long box_count_at_match = 0ull;
+            unsigned long long box_count_at_match = 0ULL;
             for (unsigned int entry = box->entry_first[cell]; entry < box->entry_first[cell + 1u]; entry += 1u)
             {
-                box_count_at_match += (box->target[entry] == match) ? box->count[entry] : 0ull;
+                box_count_at_match += (box->target[entry] == match) ? box->count[entry] : 0ULL;
             }
             const unsigned long long *const width_zero_fields = score_core_fields(&core, climber, 0u);
             differing_climbers +=
-                (box_count_at_match != ((width_zero_fields != NULL) ? width_zero_fields[0] : 0ull)) ? 1u : 0u;
+                (box_count_at_match != ((width_zero_fields != NULL) ? width_zero_fields[0] : 0ULL)) ? 1u : 0u;
             proved += 1u;
         }
         else
@@ -1500,16 +1500,16 @@ static int score_core(const char *sample, ClimbMachine *machine, const ClimbMach
             {
                 break;
             }
-            pairs_at[width] += 1ull;
+            pairs_at[width] += 1ULL;
             const long long mass_product = (long long)(forward[0] * backward[0]);
             unsigned int within_half_voxel = 1u;
             for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
             {
                 const long long displacement_scaled =
                     (long long)(forward[0] * backward[1u + axis]) - (long long)(backward[0] * forward[1u + axis]);
-                const long long lag_error_doubled = 2ll * (displacement_scaled - ((long long)lag[axis] * mass_product));
+                const long long lag_error_doubled = 2LL * (displacement_scaled - ((long long)lag[axis] * mass_product));
                 within_half_voxel *=
-                    (((lag_error_doubled < 0ll) ? -lag_error_doubled : lag_error_doubled) <= mass_product) ? 1u : 0u;
+                    (((lag_error_doubled < 0LL) ? -lag_error_doubled : lag_error_doubled) <= mass_product) ? 1u : 0u;
             }
             within_half_voxel_at[width] += within_half_voxel;
         }
@@ -1822,8 +1822,8 @@ static int score_marginal(const char *sample, const TreeFrame *frames, unsigned 
 static int score_contact_side(const char *sample, const TreeFrame *frames, unsigned int frame_count,
                               const TreeRules *rules)
 {
-    unsigned long long first = 0ull;
-    unsigned long long bodies = 0ull;
+    unsigned long long first = 0ULL;
+    unsigned long long bodies = 0ULL;
     if (score_flattened_slice(sample, frames, frame_count, rules, &first, &bodies) == 0)
     {
         return 0;
@@ -1896,8 +1896,8 @@ static int score_contact_side(const char *sample, const TreeFrame *frames, unsig
                                                  platform_place_g_program_owner, 0)
            : NULL;
     ok = ok && (apart_device != NULL) && (apart_host != NULL) && (retained_device != NULL) && (retained_host != NULL);
-    unsigned long long apart_sweep = 0ull;
-    unsigned long long retained_sweep = 0ull;
+    unsigned long long apart_sweep = 0ULL;
+    unsigned long long retained_sweep = 0ULL;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const EngineRecordSweep apart_run = {rules->contact_difference_record,
@@ -1999,7 +1999,7 @@ static int score_contact_side(const char *sample, const TreeFrame *frames, unsig
     return (ok && (differ == 0u) && (retained_differ == 0u)) ? 1 : 0;
 }
 
-static unsigned long long s_web_logged[5] = {0ull, 0ull, 0ull, 0ull, 0ull};
+static unsigned long long s_web_logged[5] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
 
 static int score_truth_load(const char *source, const char *sample, AnswerKey *key)
 {
@@ -2080,14 +2080,14 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     {
         return 0;
     }
-    unsigned long long extent[4] = {0ull, 0ull, 0ull, 0ull};
+    unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned short *volume = NULL;
     EngineSignum volume_root;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     if ((engine_iapx_load(set, sample, extent, &volume, &volume_root, NULL, &error) != 0L) ||
-        (extent[0] > 0xFFFFFFFFull) || (extent[1] > 0xFFFFFFFFull) || (extent[2] > 0xFFFFFFFFull) ||
-        (extent[3] > 0xFFFFFFFFull))
+        (extent[0] > 0xFFFFFFFFULL) || (extent[1] > 0xFFFFFFFFULL) || (extent[2] > 0xFFFFFFFFULL) ||
+        (extent[3] > 0xFFFFFFFFULL))
     {
         {
             EngineNote engine_note;
@@ -2222,7 +2222,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                                       (buffers.leaf_start[0] != NULL) && (buffers.leaf_start[1] != NULL) &&
                                       (buffers.leaf_voxels[0] != NULL) && (buffers.leaf_voxels[1] != NULL)));
     const int machine_wanted = (rules->pick != 0) || (rules->climb == 1) || (rules->climb == 3);
-    const unsigned long long started = engine_clock_microseconds() / 1000ull;
+    const unsigned long long started = engine_clock_microseconds() / 1000ULL;
     StageClock clocks;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &clocks, .bytes = sizeof(clocks), .val = 0);
     const bool object = rules->object;
@@ -2251,12 +2251,12 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         mark = engine_clock_microseconds();
         if ((ok != 0) && machine_wanted && (buffers.machine == NULL))
         {
-            unsigned long long padded = 1ull;
+            unsigned long long padded = 1ULL;
             const unsigned int extents[3] = {buffers.depth, buffers.height, buffers.width};
             for (unsigned int axis = 0u; axis < 3u; axis += 1u)
             {
-                unsigned long long power = 1ull;
-                while (power < (2ull * (unsigned long long)extents[axis]) - 1ull)
+                unsigned long long power = 1ULL;
+                while (power < (2ULL * (unsigned long long)extents[axis]) - 1ULL)
                 {
                     power <<= 1u;
                 }
@@ -2270,7 +2270,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             machine_extent.peak_capacity = buffers.peak_capacity;
             machine_extent.frames = frame_count;
             machine_extent.weight_z = AXIS_WEIGHTS[0];
-            machine_extent.reserve_bytes = (unsigned int)(((padded * 16ull) >> 20u) + 768ull);
+            machine_extent.reserve_bytes = (unsigned int)(((padded * 16ULL) >> 20u) + 768ULL);
             buffers.machine = climb_machine_open(&machine_extent);
             climb_machine_land_by_mass(buffers.machine, (unsigned int)((rules->mass != 0) || (rules->spiral != 0u)));
             ok = (ok != 0) && (climb_machine_spiral(buffers.machine, rules->spiral) != 0);
@@ -2753,7 +2753,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                                                     volume_frames, stars.choices) != 0));
     score_stars_release(&stars);
     ok = (ok != 0) && ((rules->print_match == 0) || (score_print_match(sample, frames, frame_count, rules) != 0));
-    const unsigned long long engines_done = engine_clock_microseconds() / 1000ull;
+    const unsigned long long engines_done = engine_clock_microseconds() / 1000ULL;
 
     for (unsigned int frame = 0u; (ok != 0) && (rules->tower != 0) && (frame < frame_count); frame += 1u)
     {
@@ -2834,7 +2834,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
                 if (links == 1u)
                 {
                     const unsigned int went = tree->link_target[tree->link_start[object]];
-                    unsigned long long widest = 0ull;
+                    unsigned long long widest = 0ULL;
                     for (unsigned int member = ahead->member_start[went]; member < ahead->member_start[went + 1u];
                          member += 1u)
                     {
@@ -3483,7 +3483,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         for (unsigned int leaf = 0u; (tree->peaks != NULL) && (leaf < tree->leaf_count); leaf += 1u)
         {
             const unsigned int peak = tree->peaks[leaf];
-            unsigned long long departure = 0ull;
+            unsigned long long departure = 0ULL;
             for (unsigned int axis = 0u; (tree->forward_lag != NULL) && (axis < 3u); axis += 1u)
             {
                 const long long apart =
@@ -3617,7 +3617,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
     platform_cell_released(object_leaf_runs, platform_place_g_program_owner);
     platform_cell_released(object_first_run, platform_place_g_program_owner);
     platform_cell_released(object_leaf_code, platform_place_g_program_owner);
-    const unsigned long long finished = engine_clock_microseconds() / 1000ull;
+    const unsigned long long finished = engine_clock_microseconds() / 1000ULL;
     unsigned int object_total = 0u;
     unsigned int leaf_total = 0u;
     unsigned int largest_object = 0u;

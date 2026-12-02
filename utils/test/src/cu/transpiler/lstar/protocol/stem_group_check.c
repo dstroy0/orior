@@ -75,8 +75,8 @@ static int check_same_grouping(const unsigned int *first, const unsigned int *fi
 
 static void check_three(void)
 {
-    static const unsigned long long s_cost[3] = {100ull, 104ull, 108ull};
-    static const unsigned long long s_floor[3] = {3ull, 5ull, 5ull};
+    static const unsigned long long s_cost[3] = {100ULL, 104ULL, 108ULL};
+    static const unsigned long long s_floor[3] = {3ULL, 5ULL, 5ULL};
     static const unsigned int s_orders[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
     unsigned int matched = 0u;
     for (unsigned int order = 0u; order < 6u; order += 1u)
@@ -113,10 +113,10 @@ static void check_refused(void)
     {
         for (unsigned int row = 0u; row < CHECK_ROWS; row += 1u)
         {
-            member[at].cost[row] = 50ull + row;
+            member[at].cost[row] = 50ULL + row;
             member[at].measured[row] = 1u;
         }
-        member[at].floor = 10ull;
+        member[at].floor = 10ULL;
     }
     member[1].measured[3] = 0u;
     unsigned int group[2];
@@ -131,8 +131,8 @@ static void check_drawn(void)
     unsigned int to_anchor = 0u;
     unsigned int anchors_apart = 0u;
     unsigned int shuffles_alike = 0u;
-    unsigned long long groups_seen = 0ull;
-    unsigned long long members_seen = 0ull;
+    unsigned long long groups_seen = 0ULL;
+    unsigned long long members_seen = 0ULL;
     for (unsigned int set = 0u; set < CHECK_SETS; set += 1u)
     {
         const unsigned int count = 4u + check_draw(37u);
@@ -141,7 +141,7 @@ static void check_drawn(void)
         {
             for (unsigned int row = 0u; row < CHECK_ROWS; row += 1u)
             {
-                center[which][row] = 200ull + check_draw(800u);
+                center[which][row] = 200ULL + check_draw(800u);
             }
         }
         for (unsigned int at = 0u; at < count; at += 1u)
@@ -152,7 +152,7 @@ static void check_drawn(void)
                 s_member[at].cost[row] = center[which][row] + check_draw(24u);
                 s_member[at].measured[row] = (check_draw(40u) == 0u) ? 0u : 1u;
             }
-            s_member[at].floor = 1ull + check_draw(30u);
+            s_member[at].floor = 1ULL + check_draw(30u);
         }
         unsigned int group[STEM_GROUP_MEMBERS];
         unsigned int at_first[STEM_GROUP_MEMBERS];

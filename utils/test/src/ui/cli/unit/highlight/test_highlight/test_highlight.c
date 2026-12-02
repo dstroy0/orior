@@ -64,7 +64,7 @@ static int grammar_stored(const char *key, const char *text, unsigned long long 
     unsigned int root = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(text, size, &root);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key, .json = json,
                       .def = (member != NULL) ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                            .json_read = json, .object = root, .name = member)
@@ -78,9 +78,9 @@ static const char *line_colored(const char *key, const char *line, const char *s
 {
     const char *const lines[1] = {line};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea colored = {s_out, sizeof(s_out), 0ull};
-    VerbaLinea runs_line = {s_runs, sizeof(s_runs), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea colored = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea runs_line = {s_runs, sizeof(s_runs), 0ULL};
     s_state[0] = '\0';
     if (EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = key, .state = state,
                    .lines = lines, .count = 1u, .out = &colored, .err_msg = &err_msg))
@@ -105,7 +105,7 @@ static const char *line_colored(const char *key, const char *line, const char *s
             const unsigned int name = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                                  .json_read = json, .array = run, .index = 1u);
             unsigned int index = 0u;
-            for (unsigned long long digit = 0ull; digit < json->node[name].length; digit += 1ull)
+            for (unsigned long long digit = 0ULL; digit < json->node[name].length; digit += 1ULL)
             {
                 // a digit's value is below 10
                 index = index * 10u + (unsigned int)(json->text[json->node[name].text + digit] - '0');
@@ -154,9 +154,9 @@ static int aside_colored(void)
     static const char *const s_lines[1] = {"if (x)"};
     char ended[64];
     char why[256];
-    VerbaLinea out = {s_aside_leaves, sizeof(s_aside_leaves), 0ull};
-    VerbaLinea ended_line = {ended, sizeof(ended), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {s_aside_leaves, sizeof(s_aside_leaves), 0ULL};
+    VerbaLinea ended_line = {ended, sizeof(ended), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int colored = EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = "test", .state = "root",
                                    .lines = s_lines, .count = 1u, .ends = 0, .each = leaves_recorded, .context = &out,
                                    .ended = &ended_line, .err_msg = &err_msg);
@@ -186,7 +186,7 @@ static void leaves_waiting(const CliLeavesEachCfg *args)
     static CliThread s_thread = {aside_run, NULL, PLATFORM_PRIORITY_WORK};
     leaves_recorded(args);
     const int first = s_aside_ended == 0;
-    const unsigned long long until = cli_clock_milliseconds() + 5000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
     if (first && EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread))
     {
         for (unsigned long long now = cli_clock_milliseconds(); (s_aside_ended == 0) && (now < until);
@@ -206,9 +206,9 @@ static int colored_adjacent(const char *key, int (*work)(void), char *leaves, un
     static const char *const s_lines[2] = {"if (x)", "if (x)"};
     char ended[64];
     char why[256];
-    VerbaLinea out = {leaves, capacity, 0ull};
-    VerbaLinea ended_line = {ended, sizeof(ended), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {leaves, capacity, 0ULL};
+    VerbaLinea ended_line = {ended, sizeof(ended), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_aside_work = work;
     s_aside_ended = 0;
     const int returned = EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = key, .state = "root",
@@ -234,7 +234,7 @@ static void assert_plugin_line(const char *id, const char *text, const char *req
 {
     char key[CLI_NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(
         EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = id, .key = key, .err_msg = &err_msg),
         id);
@@ -269,7 +269,7 @@ void test_a_string_of_thousands_of_characters_runs_to_its_closing_quote(void)
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_plugin, sizeof(s_plugin));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     TEST_ASSERT_TRUE(grammar_stored("json", s_plugin, size, "grammar"));
-    VerbaLinea line = {s_line, sizeof(s_line), 0ull};
+    VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
     mmgr_line_put(&line, "{\"body\": \"");
     unsigned int length = 0u;
     for (unsigned int at = 0u; at < 15000u; at += 1u)
@@ -284,7 +284,7 @@ void test_a_string_of_thousands_of_characters_runs_to_its_closing_quote(void)
         &(CatenaFinitaCfg){.src = s_runs, .cap = CLI_POOL_BYTES, .other = "|9 ", .other_cap = CLI_POOL_BYTES});
     TEST_ASSERT_NOT_NULL(string);
     CLI_TEST_ASSERT_CONTAINS("string", string);
-    VerbaLinea next = {required, sizeof(required), 0ull};
+    VerbaLinea next = {required, sizeof(required), 0ULL};
     mmgr_line_ch(&next, '|');
     mmgr_line_decimal(&next, 9u + length + 2u, 1u);
     mmgr_line_ch(&next, ' ');
@@ -342,7 +342,7 @@ static void name_recorded(const CliNameEachCfg *args)
 
 void test_a_grammars_names_are_passed_each_with_its_place_the_empty_name_first(void)
 {
-    VerbaLinea out = {s_names, sizeof(s_names), 0ull};
+    VerbaLinea out = {s_names, sizeof(s_names), 0ULL};
     const unsigned int count = EMBED_CALL(cli_highlight_key_context.names_each, CliHighlightKeyContextCfg,
                                           .key = "test", .each_name_each = name_recorded, .context = &out);
     (void)mmgr_line_finish(&out);
@@ -363,7 +363,7 @@ void test_the_store_keeps_a_grammars_names_table_read_by_place_and_by_name(void)
         EMBED_CALL(cli_highlight_names.place, CliHighlightNamesCfg, .key = "test", .text = "keyword");
     TEST_ASSERT_LESS_THAN_UINT(count, keyword);
     char text[64];
-    VerbaLinea out = {text, sizeof(text), 0ull};
+    VerbaLinea out = {text, sizeof(text), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_highlight_names.read, CliHighlightNamesCfg, .key = "test", .name = keyword, .out = &out));
     (void)mmgr_line_finish(&out);
@@ -404,9 +404,9 @@ void test_a_lines_runs_are_written_as_columns_and_names(void)
     static const char *const s_lines[1] = {"if (x)"};
     char ended[64];
     char why[256];
-    VerbaLinea out = {s_runs, sizeof(s_runs), 0ull};
-    VerbaLinea ended_line = {ended, sizeof(ended), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {s_runs, sizeof(s_runs), 0ULL};
+    VerbaLinea ended_line = {ended, sizeof(ended), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = "test", .state = "root",
                                 .lines = s_lines, .count = 1u, .ends = 0, .each = runs_written, .context = &out,
                                 .ended = &ended_line, .err_msg = &err_msg));
@@ -416,12 +416,12 @@ void test_a_lines_runs_are_written_as_columns_and_names(void)
     TEST_ASSERT_EQUAL_CHAR('0', s_runs[1]);
     TEST_ASSERT_EQUAL_CHAR(',', s_runs[2]);
     unsigned int commas = 0u;
-    for (unsigned long long at = 0ull; at < out.at; at += 1ull)
+    for (unsigned long long at = 0ULL; at < out.at; at += 1ULL)
     {
         commas += (s_runs[at] == ',') ? 1u : 0u;
     }
     TEST_ASSERT_EQUAL_UINT(9u, commas);
-    TEST_ASSERT_EQUAL_CHAR(']', s_runs[out.at - 1ull]);
+    TEST_ASSERT_EQUAL_CHAR(']', s_runs[out.at - 1ULL]);
 }
 
 void test_a_rule_reads_its_groups_and_a_grammar_its_includes(void)
@@ -439,7 +439,7 @@ void test_a_hundred_grammars_are_stored_each_under_its_key(void)
     for (unsigned int at = 0u; at < 100u; at += 1u)
     {
         char key[32];
-        VerbaLinea named = {key, sizeof(key), 0ull};
+        VerbaLinea named = {key, sizeof(key), 0ULL};
         mmgr_line_put(&named, "many_");
         mmgr_line_decimal(&named, at, 1u);
         (void)mmgr_line_finish(&named);
@@ -455,9 +455,9 @@ void test_a_grammars_leaves_are_returned_a_line_at_a_time(void)
     char leaves[512];
     char ended[64];
     char why[256];
-    VerbaLinea out = {leaves, sizeof(leaves), 0ull};
-    VerbaLinea ended_line = {ended, sizeof(ended), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {leaves, sizeof(leaves), 0ULL};
+    VerbaLinea ended_line = {ended, sizeof(ended), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = "test", .state = "root",
                                 .lines = s_lines, .count = 3u, .ends = 0, .each = leaves_recorded, .context = &out,
                                 .ended = &ended_line, .err_msg = &err_msg));
@@ -474,7 +474,7 @@ void test_a_plugins_grammar_is_stored_under_its_key_and_colors(void)
 {
     char key[CLI_NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "c", .key = key, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("plugin:c", key);
@@ -488,10 +488,10 @@ void test_a_plugin_there_is_none_of_is_refused_with_error(void)
 {
     char key[CLI_NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "no_such_plugin",
                                  .key = key, .err_msg = &err_msg));
-    TEST_ASSERT_NOT_EQUAL(0ull, err_msg.at);
+    TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }
 
 void test_a_line_is_colored_while_a_coloring_under_way_waits_on_it(void)
@@ -524,9 +524,9 @@ void test_a_coloring_begun_within_another_on_its_thread_colors_and_the_other_goe
     char leaves[512];
     char ended[64];
     char why[256];
-    VerbaLinea out = {leaves, sizeof(leaves), 0ull};
-    VerbaLinea ended_line = {ended, sizeof(ended), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {leaves, sizeof(leaves), 0ULL};
+    VerbaLinea ended_line = {ended, sizeof(ended), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_aside_leaves[0] = '\0';
     TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = "test", .state = "root",
                                 .lines = s_lines, .count = 2u, .ends = 0, .each = leaves_nested, .context = &out,
@@ -542,9 +542,9 @@ void test_a_grammars_indent_runs_its_block_each_close_a_mark(void)
     char leaves[512];
     char ended[64];
     char why[256];
-    VerbaLinea out = {leaves, sizeof(leaves), 0ull};
-    VerbaLinea ended_line = {ended, sizeof(ended), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {leaves, sizeof(leaves), 0ULL};
+    VerbaLinea ended_line = {ended, sizeof(ended), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(grammar_stored("indented", s_indented, sizeof(s_indented) - 1u, NULL));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = "indented", .state = "root",
                                 .lines = s_lines, .count = 6u, .ends = 1, .each = leaves_recorded, .context = &out,
@@ -694,7 +694,7 @@ void test_the_c_grammar_names_a_local_at_its_declaration_and_an_identifier_at_it
 {
     char key[CLI_NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "c", .key = key, .err_msg = &err_msg));
     // the lines of a function body colored in turn, each from the state the one before it ends in
@@ -735,7 +735,7 @@ void test_a_pattern_not_read_here_is_refused(void)
 void test_the_grammars_report_the_max_they_and_their_capacities_used_of_the_series_cellularum(void)
 {
     char report[160];
-    VerbaLinea report_line = {report, sizeof(report), 0ull};
+    VerbaLinea report_line = {report, sizeof(report), 0ULL};
     EMBED_CALL(cli_highlight.cells_usage_write, CliHighlightCfg, .out = &report_line);
     (void)mmgr_line_finish(&report_line);
     const char *const mark = cellul.chr(&(CatenaFinitaCfg){.src = report, .cap = CLI_POOL_BYTES, .byte = ' '});

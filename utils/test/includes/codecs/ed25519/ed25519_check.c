@@ -44,7 +44,7 @@ static unsigned int s_failed;
 // one check reported: passed, or failed, by `what`
 static void ed25519_check(int passed, const char *what)
 {
-    VerbaLinea line = {s_line_bytes, sizeof(s_line_bytes), 0ull, NULL, NULL, 0ull};
+    VerbaLinea line = {s_line_bytes, sizeof(s_line_bytes), 0ULL, NULL, NULL, 0ULL};
     mmgr_line_put(&line, passed ? "  ok   " : "  FAIL ");
     mmgr_line_put(&line, what);
     mmgr_line_ch(&line, '\n');
@@ -142,7 +142,7 @@ int program_main(int argc, char **argv)
     const size_t length = ed25519_bytes_of(s_vectors[2].message, message);
     ed25519_check(!ed25519_verify(public_key, message, length, signature),
                   "a signature with L added to its S is refused, no second form of it verifying");
-    VerbaLinea line = {s_line_bytes, sizeof(s_line_bytes), 0ull, NULL, NULL, 0ull};
+    VerbaLinea line = {s_line_bytes, sizeof(s_line_bytes), 0ULL, NULL, NULL, 0ULL};
     mmgr_line_put(&line, "ed25519 check: ");
     mmgr_line_decimal(&line, s_passed + s_failed, 1u);
     mmgr_line_put(&line, " checks, ");

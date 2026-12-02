@@ -146,7 +146,7 @@ int program_main(int word_count, char **words)
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ull};
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     GuiGlyphs glyphs;
     if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
@@ -162,7 +162,7 @@ int program_main(int word_count, char **words)
     static char s_root[CLI_PATH_MAX_LEN];
     cli_check_folder("changes_tree", s_root);
     char out_text[1024];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ull};
+    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
     cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = s_root, .out = &out, .err_msg = &why),
               "a repository is in the check's folder");
     file_written(s_root, "fresh.txt", "one\n");
@@ -242,7 +242,7 @@ int program_main(int word_count, char **words)
                   palette->text_2,
               "any other state takes the quieter text's color");
     const float after = EMBED_CALL(gui_changes_file.file_draw, GuiChangesFileCfg, .pane = &drawing, .x = first.x,
-                                   .path = "src/a.c", .name = "a.c", .name_length = 3ull, .folder_length = 3ull,
+                                   .path = "src/a.c", .name = "a.c", .name_length = 3ULL, .folder_length = 3ULL,
                                    .state = 'M', .color = palette->text, .clip = first);
     cli_check(after > (float)first.x, "a changed file drawn in a row runs past where it starts");
     CliItem own_first;

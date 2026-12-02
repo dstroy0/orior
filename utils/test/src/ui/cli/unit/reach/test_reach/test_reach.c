@@ -34,21 +34,21 @@ static int command_answered(const CliCommsRecvCfg *args)
     const char *const command = menu + CLI_UNITY_LENGTH(menu) + 1u;
     const char *const first = command + CLI_UNITY_LENGTH(command) + 1u;
     char answer_channel[CLI_NAME_MAX_LEN];
-    VerbaLinea channel_line = {answer_channel, sizeof(answer_channel), 0ull};
+    VerbaLinea channel_line = {answer_channel, sizeof(answer_channel), 0ULL};
     mmgr_line_put(&channel_line, "answer/");
     mmgr_line_put(&channel_line, id);
     (void)mmgr_line_finish(&channel_line);
     char reply[512];
-    VerbaLinea out = {reply, sizeof(reply), 0ull};
+    VerbaLinea out = {reply, sizeof(reply), 0ULL};
     mmgr_line_ch(&out, CLI_REACH_DONE);
     mmgr_line_put(&out, menu);
     mmgr_line_ch(&out, ' ');
     mmgr_line_put(&out, command);
     mmgr_line_ch(&out, ' ');
     mmgr_line_put(&out, first);
-    unsigned long long delivered = 0ull;
+    unsigned long long delivered = 0ULL;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = s_window, .channel = answer_channel, .body = reply, .size = out.at, .delivered = &delivered, .err_msg = &err_msg);
     return 1;
 }
@@ -108,7 +108,7 @@ static void window_closed(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
     memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = sizeof(s_answer)});
     ipc_opened();
     cli_unity_folder("reach", s_home);

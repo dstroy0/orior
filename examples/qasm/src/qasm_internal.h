@@ -23,7 +23,7 @@
 #define QASM_SERIES_TERMS 30u
 
 // the counted error of an entry at QASM_GUARD_BITS, in units, past which the one rounding could miss by a unit
-#define QASM_SLACK_MAX (1ull << (QASM_GUARD_BITS - QASM_FRACTION_BITS - 2u))
+#define QASM_SLACK_MAX (1ULL << (QASM_GUARD_BITS - QASM_FRACTION_BITS - 2u))
 
 #define QASM_NAME_CAPACITY 64u
 #define QASM_GATE_PARAMS_MAX 16u

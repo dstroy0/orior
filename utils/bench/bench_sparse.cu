@@ -69,13 +69,13 @@ PLATFORM_DEVICE_KERNEL(walk_sparse, const embed_u32 *base, embed_u32 nonces, emb
                        unsigned carries_in)
 #if defined(__CUDACC__)
 {
-    const embed_u64 span = (embed_u64)nonces * 32ull;
+    const embed_u64 span = (embed_u64)nonces * 32ULL;
     const embed_u64 stride = (embed_u64)gridDim.x * blockDim.x;
 
     for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < span; at += stride)
     {
-        const embed_u32 nonce = start + (embed_u32)(at / 32ull);
-        const unsigned bit = (unsigned)(at % 32ull);
+        const embed_u32 nonce = start + (embed_u32)(at / 32ULL);
+        const unsigned bit = (unsigned)(at % 32ULL);
 
         embed_u32 left[64];
         embed_u32 right[64];
@@ -121,7 +121,7 @@ PLATFORM_DEVICE_KERNEL(walk_sparse, const embed_u32 *base, embed_u32 nonces, emb
         atomicMin(lightest, weight);
         atomicMax(deepest, reach);
         atomicAdd(total, (unsigned long long)weight);
-        atomicAdd(counted, 1ull);
+        atomicAdd(counted, 1ULL);
     }
 }
 #endif

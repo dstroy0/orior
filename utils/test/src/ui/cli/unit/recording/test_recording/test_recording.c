@@ -8,7 +8,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_seen[512];
-static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ull};
+static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ULL};
 
 // the values of frame `serial` as step `at` was about to run, `name=value` joined by `|`, are `required`
 static void assert_values(const char *required, unsigned int serial, unsigned int at)
@@ -16,7 +16,7 @@ static void assert_values(const char *required, unsigned int serial, unsigned in
     CliRecordedValue *values = NULL;
     const unsigned int count = EMBED_CALL(cli_recording_at_internal.values, CliRecordingAtCtx, .serial = serial, .at = at, .reserved = &values, .max = 8u, .owner = g_checks_owner);
     char text[256];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         mmgr_line_put(&line, (each > 0u) ? "|" : "");
@@ -34,7 +34,7 @@ static void assert_stack(const char *required, unsigned int at)
     unsigned int frames[8][2];
     const unsigned int count = EMBED_CALL(cli_recording_at_frames_internal.stack, CliRecordingAtFramesCtx, .at = at, .frames = frames, .capacity = 8u);
     char text[128];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     for (unsigned int each = 0u; each < count; each += 1u)
     {
         mmgr_line_put(&line, (each > 0u) ? "|" : "");
@@ -48,7 +48,7 @@ static void assert_stack(const char *required, unsigned int at)
 // a change of a name recorded, `step:line:value` after the others
 static void name_changed(const CliEachStepLineValueCfg *args)
 {
-    mmgr_line_put(&s_seen_line, (s_seen_line.at > 0ull) ? "|" : "");
+    mmgr_line_put(&s_seen_line, (s_seen_line.at > 0ULL) ? "|" : "");
     mmgr_line_decimal(&s_seen_line, args->step, 1u);
     mmgr_line_ch(&s_seen_line, ':');
     mmgr_line_decimal(&s_seen_line, args->line, 1u);
@@ -59,7 +59,7 @@ static void name_changed(const CliEachStepLineValueCfg *args)
 // the history of `name` in frame `serial` is `required`
 static void assert_history(const char *required, unsigned int serial, const char *name)
 {
-    s_seen_line.at = 0ull;
+    s_seen_line.at = 0ULL;
     EMBED_CALL(cli_recording_serial_internal.history, CliRecordingSerialCtx, .serial = serial, .name = name, .each = name_changed, .context = NULL);
     CLI_TEST_ASSERT_TEXT(required, s_seen, s_seen_line.at);
 }
@@ -79,7 +79,7 @@ static void breakpoint_set(void)
 {
     char key[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_recording_path_internal.replay_key, CliRecordingPathCtx, .path = "/tree/a.py", .key = key);
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->break_files[0], .src = key, .bytes = CLI_UNITY_LENGTH(key) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->break_files[0], .src = key, .bytes = CLI_UNITY_LENGTH(key) + 1ULL});
     g_cli_replay->break_lines[0][0] = 2u;
     g_cli_replay->break_count[0] = 1u;
     g_cli_replay->break_file_count = 1u;
@@ -135,7 +135,7 @@ void test_each_frame_has_its_own_values(void)
 void test_the_runs_exit_code_is_recorded(void)
 {
     TEST_ASSERT_TRUE(g_cli_replay->recording.has_code);
-    TEST_ASSERT_EQUAL_INT64(0ll, g_cli_replay->recording.code);
+    TEST_ASSERT_EQUAL_INT64(0LL, g_cli_replay->recording.code);
 }
 
 void test_a_raise_is_recorded_at_its_step(void)

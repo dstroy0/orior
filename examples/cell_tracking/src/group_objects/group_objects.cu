@@ -9,9 +9,9 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-static unsigned long long s_cohere_joined = 0ull;
+static unsigned long long s_cohere_joined = 0ULL;
 
-static unsigned long long s_cohere_pairs = 0ull;
+static unsigned long long s_cohere_pairs = 0ULL;
 
 int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *next, unsigned int height,
                   unsigned int width, const TreeRules *rules)
@@ -88,7 +88,7 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         const unsigned int measured = (unsigned int)((frame->null_final_score != NULL) && (frame->null_count != 0u) &&
                                                      (frame->forward_final_score != NULL));
         unsigned int center = 0u;
-        unsigned long long substance = 0ull;
+        unsigned long long substance = 0ULL;
         for (unsigned int leaf = 0u; leaf < count; leaf += 1u)
         {
             substance += (unsigned long long)frame->sizes[leaf];
@@ -99,11 +99,11 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         {
             per_band[band_of(frame->sizes[leaf])] += (unsigned long long)frame->sizes[leaf];
         }
-        unsigned long long running = 0ull;
+        unsigned long long running = 0ULL;
         for (unsigned int band = 0u; band < DAMP_BANDS; band += 1u)
         {
             running += per_band[band];
-            if ((running * 2ull) >= substance)
+            if ((running * 2ULL) >= substance)
             {
                 center = (unsigned int)band_floor(band);
                 break;
@@ -182,7 +182,7 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
             const int went_right = (frame->forward != NULL) ? frame->forward[right] : -1;
             if ((went_left < 0) || (went_right < 0) || (next == NULL) || (next->peaks == NULL))
             {
-                apart[pair] = 0xFFFFFFFFull;
+                apart[pair] = 0xFFFFFFFFULL;
                 continue;
             }
             const unsigned long long here_left = (unsigned long long)frame->peaks[left];
@@ -197,7 +197,7 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
                 ((long long)((there_left % plane) % width) - (long long)((here_left % plane) % width)) -
                     ((long long)((there_right % plane) % width) - (long long)((here_right % plane) % width)),
             };
-            unsigned long long between = 0ull;
+            unsigned long long between = 0ULL;
             for (unsigned int axis = 0u; axis < 3u; axis += 1u)
             {
                 between += (unsigned long long)(step[axis] * step[axis]) * (unsigned long long)AXIS_WEIGHTS[axis];
@@ -224,7 +224,7 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         }
         for (unsigned int pair = 0u; pair < frame->joined_count; pair += 1u)
         {
-            const unsigned long long distance = (apart[pair] > 0xFFFFFFFFull) ? 0xFFFFFFFFull : apart[pair];
+            const unsigned long long distance = (apart[pair] > 0xFFFFFFFFULL) ? 0xFFFFFFFFULL : apart[pair];
             order[pair] = (distance << 32u) | (unsigned long long)pair;
         }
         radix_sort_keys(order, frame->joined_count);
@@ -253,33 +253,33 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         }
         for (unsigned int at = 0u; at < frame->joined_count; at += 1u)
         {
-            const unsigned int pair = (unsigned int)(order[at] & 0xFFFFFFFFull);
+            const unsigned int pair = (unsigned int)(order[at] & 0xFFFFFFFFULL);
             const unsigned int first = engine_find_root(parent, frame->joined[2u * pair]);
             const unsigned int second = engine_find_root(parent, frame->joined[2u * pair + 1u]);
             if (first == second)
             {
                 continue;
             }
-            unsigned long long between = 0ull;
+            unsigned long long between = 0ULL;
             for (unsigned int axis = 0u; axis < 3u; axis += 1u)
             {
                 const long long step = (motion[(3u * first) + axis] * (long long)mass[second]) -
                                        (motion[(3u * second) + axis] * (long long)mass[first]);
                 const unsigned long long scale = mass[first] * mass[second];
-                const long long mean = (scale != 0ull) ? (step / (long long)scale) : 0ll;
+                const long long mean = (scale != 0ULL) ? (step / (long long)scale) : 0LL;
                 between += (unsigned long long)(mean * mean) * (unsigned long long)AXIS_WEIGHTS[axis];
             }
             const unsigned long long history =
                 (absorbed[first] > absorbed[second]) ? absorbed[first] : absorbed[second];
-            const unsigned int fresh = (unsigned int)(history == 0ull);
+            const unsigned int fresh = (unsigned int)(history == 0ULL);
             const unsigned int near = (unsigned int)(band_of(between) <= (band_of(history) + 1u));
             const unsigned int joins = (unsigned int)((fresh != 0u) || (near != 0u));
-            absorbed[first] = ((joins != 0u) && (fresh != 0u)) ? ((between != 0ull) ? between : 1ull) : absorbed[first];
+            absorbed[first] = ((joins != 0u) && (fresh != 0u)) ? ((between != 0ULL) ? between : 1ULL) : absorbed[first];
             for (unsigned int axis = 0u; (joins != 0u) && (axis < 3u); axis += 1u)
             {
                 motion[(3u * first) + axis] += motion[(3u * second) + axis];
             }
-            mass[first] += (joins != 0u) ? mass[second] : 0ull;
+            mass[first] += (joins != 0u) ? mass[second] : 0ULL;
             parent[second] = (joins != 0u) ? first : parent[second];
             s_cohere_joined += (unsigned long long)(joins != 0u);
         }

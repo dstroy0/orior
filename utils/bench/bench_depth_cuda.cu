@@ -115,10 +115,10 @@ __device__ __forceinline__ void unstep(embed_u32 *state, unsigned round, embed_u
 
 __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 {
-    state += 0x9e3779b97f4a7c15ull;
+    state += 0x9e3779b97f4a7c15ULL;
     embed_u64 mixed = state;
-    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
     return mixed ^ (mixed >> 31);
 }
 #endif
@@ -156,7 +156,7 @@ PLATFORM_DEVICE_KERNEL(round_trip, embed_u64 trials, embed_u64 seed, unsigned lo
         {
             if (state[slot] != kept[slot])
             {
-                atomicAdd(wrong, 1ull);
+                atomicAdd(wrong, 1ULL);
                 break;
             }
         }
@@ -193,7 +193,7 @@ PLATFORM_DEVICE_KERNEL(walk, embed_u64 trials, embed_u64 seed, unsigned weight_l
 
     for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < trials; at += stride)
     {
-        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dULL);
 
         embed_u32 words[24];
         for (unsigned slot = 0u; slot < 24u; slot += 1u)
@@ -295,7 +295,7 @@ PLATFORM_DEVICE_KERNEL(walk_bits, embed_u64 trials, embed_u64 seed, unsigned wei
 
     for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < trials; at += stride)
     {
-        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dULL);
 
         embed_u32 words[24];
         for (unsigned slot = 0u; slot < 24u; slot += 1u)
@@ -355,7 +355,7 @@ PLATFORM_DEVICE_KERNEL(walk_bits, embed_u64 trials, embed_u64 seed, unsigned wei
             while (apart != 0u)
             {
                 const unsigned bit = (unsigned)__ffs((int)apart) - 1u;
-                atomicAdd(&tally[(slot * 32u) + bit], 1ull);
+                atomicAdd(&tally[(slot * 32u) + bit], 1ULL);
                 apart &= apart - 1u;
             }
         }
@@ -427,7 +427,7 @@ PLATFORM_DEVICE_KERNEL(walk_nonce, embed_u64 trials, embed_u64 seed, unsigned ro
 
     for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < trials; at += stride)
     {
-        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dULL);
 
         embed_u32 left_schedule[64];
         embed_u32 right_schedule[64];
@@ -587,7 +587,7 @@ int program_main(int argc, char **argv)
                                      (void **)&device_counted);
 
     (void)platform_device_filled(device_wrong, (unsigned char)(0), sizeof(unsigned long long));
-    PLATFORM_DEVICE_LAUNCH(round_trip, 1024, 256, 0u, 1000000ull, 20260908ull, device_wrong);
+    PLATFORM_DEVICE_LAUNCH(round_trip, 1024, 256, 0u, 1000000ULL, 20260908ULL, device_wrong);
     (void)platform_device_waited();
     unsigned long long wrong = 0u;
     (void)platform_device_crossed_out(&wrong, device_wrong, sizeof(wrong));
@@ -630,7 +630,7 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                PLATFORM_DEVICE_LAUNCH(walk, 2048, 128, 0u, trials, 20260908ull + (rounds * 7919ull) + band, low[band],
+                PLATFORM_DEVICE_LAUNCH(walk, 2048, 128, 0u, trials, 20260908ULL + (rounds * 7919ULL) + band, low[band],
                                        high[band], rounds, backward, device_sums, device_counted);
                 (void)platform_device_waited();
 
@@ -760,7 +760,7 @@ int program_main(int argc, char **argv)
                 const embed_u64 many = (embed_u64)1u << (22u + (shift * 2u));
                 (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                PLATFORM_DEVICE_LAUNCH(walk, 2048, 128, 0u, many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds,
+                PLATFORM_DEVICE_LAUNCH(walk, 2048, 128, 0u, many, 20260908ULL + (rounds * 7919ULL), 1u, 1u, rounds,
                                        backward, device_sums, device_counted);
                 (void)platform_device_waited();
 
@@ -872,7 +872,7 @@ int program_main(int argc, char **argv)
         for (unsigned rounds = 8u; rounds <= 18u; rounds += 1u)
         {
             const embed_u64 many = (embed_u64)1u << 24u;
-            const embed_u64 stream = 20260908ull + (rounds * 7919ull);
+            const embed_u64 stream = 20260908ULL + (rounds * 7919ULL);
 
             (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
             (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
@@ -1007,7 +1007,7 @@ int program_main(int argc, char **argv)
                 const embed_u64 many = (embed_u64)1u << power;
                 (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ull + (10ull * 7919ull), 1u, 1u, 10u,
+                PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ULL + (10ULL * 7919ULL), 1u, 1u, 10u,
                                        backward, device_sums, device_counted);
                 (void)platform_device_waited();
 
@@ -1100,7 +1100,7 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_sums, (unsigned char)(0), WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds,
+                PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ULL + (rounds * 7919ULL), 1u, 1u, rounds,
                                        backward, device_sums, device_counted);
                 (void)platform_device_waited();
 
@@ -1629,12 +1629,12 @@ int program_main(int argc, char **argv)
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
                 if (is_nonce != 0)
                 {
-                    PLATFORM_DEVICE_LAUNCH(walk_nonce, 4096, 128, 0u, many, 20260908ull + (rounds * 7919ull), rounds,
+                    PLATFORM_DEVICE_LAUNCH(walk_nonce, 4096, 128, 0u, many, 20260908ULL + (rounds * 7919ULL), rounds,
                                            7u, device_sums, device_counted);
                 }
                 else
                 {
-                    PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ull + (rounds * 7919ull), 1u, 1u, rounds,
+                    PLATFORM_DEVICE_LAUNCH(walk, 4096, 128, 0u, many, 20260908ULL + (rounds * 7919ULL), 1u, 1u, rounds,
                                            0, device_sums, device_counted);
                 }
                 (void)platform_device_waited();

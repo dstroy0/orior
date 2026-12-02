@@ -14,7 +14,7 @@
 #include "../../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
-#define MEASURE_TEST_BYTES (256ull << 20u)
+#define MEASURE_TEST_BYTES (256ULL << 20u)
 
 static unsigned long long measure_test_self(void)
 {
@@ -38,7 +38,7 @@ static int measure_test_child_ends(unsigned long long *failed)
     if (!CreateProcessA(NULL, command, NULL, NULL, FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &startup,
                         &child))
     {
-        *failed += 1ull;
+        *failed += 1ULL;
         return 1;
     }
     TesseraProcess *const process = tessera_process_open(child.dwProcessId);
@@ -53,7 +53,7 @@ static int measure_test_child_ends(unsigned long long *failed)
     int ready[2];
     if (pipe(ready) != 0)
     {
-        *failed += 1ull;
+        *failed += 1ULL;
         return 1;
     }
     const kernel_pid child = kernel_fork();
@@ -83,8 +83,8 @@ static int measure_test_child_ends(unsigned long long *failed)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    *failed += lived ? 0ull : 1ull;
-    *failed += ended ? 0ull : 1ull;
+    *failed += lived ? 0ULL : 1ULL;
+    *failed += ended ? 0ULL : 1ULL;
     return 2;
 }
 
@@ -92,8 +92,8 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    unsigned long long failed = 0ull;
-    unsigned long long cases = 0ull;
+    unsigned long long failed = 0ULL;
+    unsigned long long cases = 0ULL;
     PlatformDeviceIdentity properties;
     if (!platform_device_identity_read(&properties))
     {
@@ -107,7 +107,7 @@ int program_main(int word_count, char **words)
     }
     unsigned char device[TESSERA_DEVICE_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
-    unsigned long long luid = 0ull;
+    unsigned long long luid = 0ULL;
 #if defined(_WIN32)
     LUID adapter;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &adapter, .src = properties.luid, .bytes = sizeof(adapter));
@@ -115,8 +115,8 @@ int program_main(int word_count, char **words)
     luid = ((unsigned long long)(unsigned long)adapter.HighPart << 32u) | adapter.LowPart;
 #endif
     TesseraMeasure *const measure = tessera_measure_open(device, luid);
-    failed += (measure != NULL) ? 0ull : 1ull;
-    cases += 1ull;
+    failed += (measure != NULL) ? 0ULL : 1ULL;
+    cases += 1ULL;
     if (measure == NULL)
     {
         {
@@ -129,16 +129,16 @@ int program_main(int word_count, char **words)
         }
         return 1;
     }
-    unsigned long long capacity = 0ull;
-    unsigned long long in_use_before = 0ull;
+    unsigned long long capacity = 0ULL;
+    unsigned long long in_use_before = 0ULL;
     const int read_device = tessera_measure_device(measure, &capacity, &in_use_before);
-    failed += (read_device && (capacity >= properties.memory_bytes) && (in_use_before <= capacity)) ? 0ull : 1ull;
-    cases += 1ull;
+    failed += (read_device && (capacity >= properties.memory_bytes) && (in_use_before <= capacity)) ? 0ULL : 1ULL;
+    cases += 1ULL;
     // under WSL no pid is read from outside: this process reads itself, as a job's client does there
     const int reported = tessera_measure_reported(measure) && tessera_self_paravirtual();
-    failed += (tessera_measure_reported(measure) == tessera_self_paravirtual()) ? 0ull : 1ull;
-    cases += 1ull;
-    unsigned long long used_before = 0ull;
+    failed += (tessera_measure_reported(measure) == tessera_self_paravirtual()) ? 0ULL : 1ULL;
+    cases += 1ULL;
+    unsigned long long used_before = 0ULL;
     const int read_before = reported ? tessera_self_measure(luid, &used_before)
                                      : tessera_measure_process(measure, measure_test_self(), &used_before);
     void *block = NULL;
@@ -146,20 +146,20 @@ int program_main(int word_count, char **words)
         platform_device_room_taken(MEASURE_TEST_BYTES, platform_place_g_program_owner, 1, (void **)&block);
     const int touched = allocated && (platform_device_filled(block, (unsigned char)(0x5A), MEASURE_TEST_BYTES)) &&
                         (platform_device_waited());
-    unsigned long long used_after = 0ull;
+    unsigned long long used_after = 0ULL;
     const int read_after = reported ? tessera_self_measure(luid, &used_after)
                                     : tessera_measure_process(measure, measure_test_self(), &used_after);
-    unsigned long long in_use_after = 0ull;
+    unsigned long long in_use_after = 0ULL;
     const int read_device_after = tessera_measure_device(measure, &capacity, &in_use_after);
-    failed += (read_before && read_after && touched && (used_after >= used_before + MEASURE_TEST_BYTES)) ? 0ull : 1ull;
-    cases += 1ull;
-    failed += (read_device_after && (in_use_after >= in_use_before + MEASURE_TEST_BYTES)) ? 0ull : 1ull;
-    cases += 1ull;
-    unsigned long long used_other = 0ull;
-    const int read_other = tessera_measure_process(measure, 0xFFFFFFF0ull, &used_other);
+    failed += (read_before && read_after && touched && (used_after >= used_before + MEASURE_TEST_BYTES)) ? 0ULL : 1ULL;
+    cases += 1ULL;
+    failed += (read_device_after && (in_use_after >= in_use_before + MEASURE_TEST_BYTES)) ? 0ULL : 1ULL;
+    cases += 1ULL;
+    unsigned long long used_other = 0ULL;
+    const int read_other = tessera_measure_process(measure, 0xFFFFFFF0ULL, &used_other);
     // a pid with no device work reads 0; under WSL no pid is read from outside at all
-    failed += ((reported ? !read_other : read_other) && (used_other == 0ull)) ? 0ull : 1ull;
-    cases += 1ull;
+    failed += ((reported ? !read_other : read_other) && (used_other == 0ULL)) ? 0ULL : 1ULL;
+    cases += 1ULL;
     // the runtime's byte count is a size_t, which fits in an unsigned long long
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -190,8 +190,8 @@ int program_main(int word_count, char **words)
     }
     platform_device_given(block, platform_place_g_program_owner);
     TesseraProcess *const self = tessera_process_open(measure_test_self());
-    failed += ((self != NULL) && tessera_process_lives(self)) ? 0ull : 1ull;
-    cases += 1ull;
+    failed += ((self != NULL) && tessera_process_lives(self)) ? 0ULL : 1ULL;
+    cases += 1ULL;
     tessera_process_release(self);
     // the count of cases is two, widened
     cases += (unsigned long long)measure_test_child_ends(&failed);
@@ -206,5 +206,5 @@ int program_main(int word_count, char **words)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    return (failed == 0ull) ? 0 : 1;
+    return (failed == 0ULL) ? 0 : 1;
 }

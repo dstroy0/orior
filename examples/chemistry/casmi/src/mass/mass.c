@@ -17,10 +17,10 @@
 #define MASS_SYMBOL_INDEX_COUNT (26u * 27u)
 
 /** Not yet looked up, in the monoisotope memo. */
-#define MASS_MEMO_UNSET (-2ll)
+#define MASS_MEMO_UNSET (-2LL)
 
 /** A sum past this is refused, maintaining every mass and product in range. */
-#define MASS_LIMIT (1ll << 62)
+#define MASS_LIMIT (1LL << 62)
 
 static long long s_monoisotope_memo[MASS_SYMBOL_INDEX_COUNT];
 static int s_memo_ready = 0;
@@ -33,26 +33,26 @@ const CasmiIsotope *casmi_isotope_table(unsigned int *count)
 
 static long long mass_symbol_index(const char *symbol, unsigned long long length)
 {
-    if (length == 0ull || length > 2ull || symbol[0] < 'A' || symbol[0] > 'Z')
+    if (length == 0ULL || length > 2ULL || symbol[0] < 'A' || symbol[0] > 'Z')
     {
         return ENGINE_BYTES_ERROR;
     }
     const long long upper = (long long)(symbol[0] - 'A');
-    if (length == 1ull)
+    if (length == 1ULL)
     {
-        return upper * 27ll;
+        return upper * 27LL;
     }
     if (symbol[1] < 'a' || symbol[1] > 'z')
     {
         return ENGINE_BYTES_ERROR;
     }
-    return (upper * 27ll) + 1ll + (long long)(symbol[1] - 'a');
+    return (upper * 27LL) + 1LL + (long long)(symbol[1] - 'a');
 }
 
 static long long mass_monoisotope_search(const char *symbol, unsigned long long length)
 {
     long long chosen = ENGINE_BYTES_ERROR;
-    long long chosen_composition = -1ll;
+    long long chosen_composition = -1LL;
     unsigned int listed = 0u;
     for (unsigned int isotope = 0u; isotope < CASMI_ISOTOPE_COUNT; isotope += 1u)
     {
@@ -69,13 +69,13 @@ static long long mass_monoisotope_search(const char *symbol, unsigned long long 
             chosen = (long long)isotope;
             chosen_composition = entry->composition;
         }
-        else if ((chosen_composition < 0ll) && (chosen < 0ll))
+        else if ((chosen_composition < 0LL) && (chosen < 0LL))
         {
             chosen = (long long)isotope;
         }
     }
     // With no abundance anywhere, only a lone isotope names itself; several would be a guess.
-    if ((chosen_composition < 0ll) && (listed != 1u))
+    if ((chosen_composition < 0LL) && (listed != 1u))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -85,7 +85,7 @@ static long long mass_monoisotope_search(const char *symbol, unsigned long long 
 long long casmi_isotope_monoisotope(const char *symbol, unsigned long long length)
 {
     const long long symbol_index = mass_symbol_index(symbol, length);
-    if (symbol_index < 0ll)
+    if (symbol_index < 0LL)
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -107,20 +107,20 @@ long long casmi_isotope_monoisotope(const char *symbol, unsigned long long lengt
 /** Reads one run of decimal digits; an absent run is 1. Refuses past 2^31. */
 static int mass_count_read(const char *text, unsigned long long length, unsigned long long *at, long long *count)
 {
-    long long value = 0ll;
+    long long value = 0LL;
     int seen = 0;
     // Explicit cast reads the byte of the text as its code point
     while ((*at < length) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[*at]))
     {
-        value = (value * 10ll) + (long long)(text[*at] - '0');
-        if (value > (1ll << 31))
+        value = (value * 10LL) + (long long)(text[*at] - '0');
+        if (value > (1LL << 31))
         {
             return 0;
         }
         seen = 1;
-        *at += 1ull;
+        *at += 1ULL;
     }
-    *count = seen ? value : 1ll;
+    *count = seen ? value : 1LL;
     return 1;
 }
 
@@ -141,15 +141,15 @@ static int mass_formula_add(const char *text, unsigned long long start, unsigned
             return 0;
         }
         const unsigned long long symbol_start = at;
-        at += 1ull;
+        at += 1ULL;
         // Explicit cast reads the byte of the text as its code point
         if ((at < end) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_LOWER, .byte = (embed_u8)text[at]))
         {
-            at += 1ull;
+            at += 1ULL;
         }
         const long long isotope = casmi_isotope_monoisotope(text + symbol_start, at - symbol_start);
-        long long count = 0ll;
-        if ((isotope < 0ll) || !mass_count_read(text, end, &at, &count))
+        long long count = 0LL;
+        if ((isotope < 0LL) || !mass_count_read(text, end, &at, &count))
         {
             return 0;
         }
@@ -166,7 +166,7 @@ static int mass_formula_add(const char *text, unsigned long long start, unsigned
             }
             // isotope is an index below CASMI_ISOTOPE_COUNT; it fits unsigned int.
             formula->isotope[symbol_index] = (unsigned int)isotope;
-            formula->count[symbol_index] = 0ll;
+            formula->count[symbol_index] = 0LL;
             formula->element_count += 1u;
         }
         formula->count[symbol_index] += sign * count;
@@ -177,7 +177,7 @@ static int mass_formula_add(const char *text, unsigned long long start, unsigned
 long long casmi_formula_read(const CasmiFormulaRead *args)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->formula, .bytes = sizeof(*args->formula), .val = 0);
-    if (!mass_formula_add(args->text, 0ull, args->length, 1ll, args->formula))
+    if (!mass_formula_add(args->text, 0ULL, args->length, 1LL, args->formula))
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = args->formula, .bytes = sizeof(*args->formula), .val = 0);
         return ENGINE_BYTES_ERROR;
@@ -187,13 +187,13 @@ long long casmi_formula_read(const CasmiFormulaRead *args)
 
 long long casmi_formula_mass(const CasmiFormula *formula)
 {
-    long long total = 0ll;
+    long long total = 0LL;
     for (unsigned int symbol_index = 0u; symbol_index < formula->element_count; symbol_index += 1u)
     {
         const long long each = casmi_isotope[formula->isotope[symbol_index]].mass;
         const long long count = formula->count[symbol_index];
-        const long long magnitude = (count < 0ll) ? -count : count;
-        if ((magnitude != 0ll) && (each > MASS_LIMIT / magnitude))
+        const long long magnitude = (count < 0LL) ? -count : count;
+        if ((magnitude != 0LL) && (each > MASS_LIMIT / magnitude))
         {
             return ENGINE_BYTES_ERROR;
         }
@@ -211,37 +211,37 @@ long long casmi_adduct_read(const CasmiAdductRead *args)
     const char *const text = args->text;
     const unsigned long long length = args->length;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->adduct, .bytes = sizeof(*args->adduct), .val = 0);
-    unsigned long long at = 0ull;
-    if ((length < 4ull) || (text[0] != '['))
+    unsigned long long at = 0ULL;
+    if ((length < 4ULL) || (text[0] != '['))
     {
         return ENGINE_BYTES_ERROR;
     }
-    at = 1ull;
-    long long molecules = 0ll;
+    at = 1ULL;
+    long long molecules = 0LL;
     if (!mass_count_read(text, length, &at, &molecules) || (at >= length) || (text[at] != 'M'))
     {
         return ENGINE_BYTES_ERROR;
     }
-    at += 1ull;
+    at += 1ULL;
     CasmiFormula added;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &added, .bytes = sizeof(added), .val = 0);
     while ((at < length) && (text[at] != ']'))
     {
-        long long sign = 0ll;
+        long long sign = 0LL;
         if (text[at] == '+')
         {
-            sign = 1ll;
+            sign = 1LL;
         }
         else if (text[at] == '-')
         {
-            sign = -1ll;
+            sign = -1LL;
         }
         else
         {
             return ENGINE_BYTES_ERROR;
         }
-        at += 1ull;
-        long long times = 0ll;
+        at += 1ULL;
+        long long times = 0LL;
         if (!mass_count_read(text, length, &at, &times))
         {
             return ENGINE_BYTES_ERROR;
@@ -259,9 +259,9 @@ long long casmi_adduct_read(const CasmiAdductRead *args)
     {
         return ENGINE_BYTES_ERROR;
     }
-    at += 1ull;
-    long long charge = 0ll;
-    if (!mass_count_read(text, length, &at, &charge) || (at + 1ull != length))
+    at += 1ULL;
+    long long charge = 0LL;
+    if (!mass_count_read(text, length, &at, &charge) || (at + 1ULL != length))
     {
         return ENGINE_BYTES_ERROR;
     }
@@ -282,19 +282,19 @@ long long casmi_adduct_read(const CasmiAdductRead *args)
     args->adduct->added = added_mass;
     args->adduct->charge = charge;
     args->adduct->terms = added;
-    return 0ll;
+    return 0LL;
 }
 
 long long casmi_ion_numerator(long long neutral_mass, const CasmiAdduct *adduct)
 {
-    if ((adduct->molecules <= 0ll) || (adduct->charge == 0ll) || (neutral_mass <= 0ll) ||
+    if ((adduct->molecules <= 0LL) || (adduct->charge == 0LL) || (neutral_mass <= 0LL) ||
         (neutral_mass > MASS_LIMIT / adduct->molecules))
     {
         return ENGINE_BYTES_ERROR;
     }
     const long long numerator =
         (adduct->molecules * neutral_mass) + adduct->added - (adduct->charge * CASMI_ELECTRON_MASS);
-    if ((numerator <= 0ll) || (numerator > MASS_LIMIT))
+    if ((numerator <= 0LL) || (numerator > MASS_LIMIT))
     {
         return ENGINE_BYTES_ERROR;
     }

@@ -50,7 +50,7 @@ static void message_encoded(void)
     EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &s_message, .name = "orientation-requested");
     EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &s_message, .type = CLI_IPP_ENUM,
                .value = 4);
-    VerbaLinea bytes = {s_bytes, sizeof(s_bytes), 0ull};
+    VerbaLinea bytes = {s_bytes, sizeof(s_bytes), 0ULL};
     EMBED_CALL(cli_ipp_message_out_verba_linea.encode, CliIppMessageOutVerbaLineaCfg, .message_read = &s_message,
                .out_verba_linea_pointer = &bytes);
     mmgr_line_put(&bytes, "%PDF-1.4");
@@ -102,7 +102,7 @@ static void server_required(void)
         TEST_IGNORE_MESSAGE("ORIOR_CUPS names no host:port");
     }
     colon[0] = '\0';
-    memor.cpy(&(MemoriaCfg){.dst = s_host, .src = named, .bytes = CLI_UNITY_LENGTH(named) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_host, .src = named, .bytes = CLI_UNITY_LENGTH(named) + 1ULL});
 }
 
 // the server's first printer's address, its `localhost` the server's host and its first `:631` the server's port, in
@@ -115,7 +115,7 @@ static void printer_found(void)
                                                .host_read = s_host, .port_value = s_port, .shared = s_shared,
                                                .capacity_u32 = 16u, .err_msg = &s_err_msg));
     const char *const with = s_shared[0].uri;
-    VerbaLinea line = {s_uri, sizeof(s_uri), 0ull};
+    VerbaLinea line = {s_uri, sizeof(s_uri), 0ULL};
     const char *const local = cellul.find(
         &(CatenaFinitaCfg){.src = with, .cap = CLI_POOL_BYTES, .other = "localhost", .other_cap = CLI_POOL_BYTES});
     const char *const from = (local != NULL) ? local + 9 : with;
@@ -157,8 +157,8 @@ static void document_created(void)
     cli_print_alloc();
     (void)EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
                      .listing_pointer = &listing, .err_msg = &s_err_msg);
-    VerbaLinea document = {s_pdf, sizeof(s_pdf), 0ull};
-    unsigned long long pages = 0ull;
+    VerbaLinea document = {s_pdf, sizeof(s_pdf), 0ULL};
+    unsigned long long pages = 0ULL;
     EMBED_CALL(cli_print_layout_listing_out.pdf, CliPrintLayoutListingOutCfg, .listing = listing, .layout = &layout,
                .out = &document, .pages = &pages);
     cli_print_release();
@@ -168,7 +168,7 @@ static void document_created(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
     s_message_allocated = 0;
 }
 
@@ -187,7 +187,7 @@ void test_a_message_begins_with_its_version_code_and_id(void)
 {
     static const unsigned char s_head[8] = {2u, 0u, 0u, 2u, 0u, 0u, 0u, 7u};
     message_encoded();
-    TEST_ASSERT_GREATER_THAN_UINT64(8ull, s_size);
+    TEST_ASSERT_GREATER_THAN_UINT64(8ULL, s_size);
     TEST_ASSERT_EQUAL_MEMORY(s_head, s_bytes, 8u);
 }
 
@@ -236,7 +236,7 @@ void test_a_message_reads_its_values_back(void)
         TEST_ASSERT_EQUAL_INT(one->low, other->low);
         TEST_ASSERT_EQUAL_INT(one->high, other->high);
         TEST_ASSERT_EQUAL_UINT64(one->length, other->length);
-        if (one->length > 0ull)
+        if (one->length > 0ULL)
         {
             TEST_ASSERT_EQUAL_MEMORY(s_message.bytes + one->bytes, s_back.bytes + other->bytes, one->length);
         }
@@ -258,8 +258,8 @@ void test_a_messages_memory_is_released_once_it_is_done(void)
     g_platform_guard->persistent_buf_release(s_back.group, g_cli_ipp_owner);
     *(&s_back) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
     s_message_allocated = 0;
-    TEST_ASSERT_NOT_EQUAL(0ull, in_use);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_ipp_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, in_use);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_ipp_owner));
 }
 
 void test_an_address_with_no_port_uses_ipps(void)
@@ -284,7 +284,7 @@ void test_an_encrypted_address_is_refused(void)
     unsigned int port = 0u;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_ipp_err_msg.address, CliIppErrMsgCfg, .uri = "ipps://printer.local/ipp/print",
                                  .host = host, .port = &port, .path = path, .err_msg = &s_err_msg));
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, mmgr_line_finish(&s_err_msg));
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, mmgr_line_finish(&s_err_msg));
     CLI_TEST_ASSERT_CONTAINS("encrypted", s_error);
 }
 
@@ -300,7 +300,7 @@ void test_a_job_is_accepted_and_its_state_reported(void)
     TEST_ASSERT_GREATER_THAN_INT(0, id);
     int state = 0;
     char reasons_text[512];
-    VerbaLinea reasons = {reasons_text, sizeof(reasons_text), 0ull};
+    VerbaLinea reasons = {reasons_text, sizeof(reasons_text), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_ipp_err_msg_uri.job_state, CliIppErrMsgUriCfg, .uri = s_uri, .id = id,
                                 .state = &state, .reasons = &reasons, .err_msg = &s_err_msg));
     TEST_ASSERT_GREATER_OR_EQUAL_INT(3, state);
@@ -319,7 +319,7 @@ void test_a_canceled_job_ended(void)
     (void)EMBED_CALL(cli_ipp_err_msg_uri.cancel, CliIppErrMsgUriCfg, .uri = s_uri, .id = id, .err_msg = &s_err_msg);
     int state = 0;
     char reasons_text[512];
-    VerbaLinea reasons = {reasons_text, sizeof(reasons_text), 0ull};
+    VerbaLinea reasons = {reasons_text, sizeof(reasons_text), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_ipp_err_msg_uri.job_state, CliIppErrMsgUriCfg, .uri = s_uri, .id = id,
                                 .state = &state, .reasons = &reasons, .err_msg = &s_err_msg));
     TEST_ASSERT_GREATER_OR_EQUAL_INT(7, state);
@@ -359,8 +359,8 @@ void test_a_format_the_printer_does_not_accept_is_refused(void)
     CliIppJob job = {"impero format test", "application/x-orior-none", 1u, 0, 1, "iso_a4_210x297mm"};
     int id = 0;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_ipp_size_err_msg.print, CliIppSizeErrMsgCfg, .uri = s_uri, .job = &job,
-                                 .document = (const unsigned char *)"x", .size = 1ull, .id_pointer = &id,
+                                 .document = (const unsigned char *)"x", .size = 1ULL, .id_pointer = &id,
                                  .err_msg = &s_err_msg));
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, mmgr_line_finish(&s_err_msg));
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, mmgr_line_finish(&s_err_msg));
     CLI_TEST_ASSERT_CONTAINS("format", s_error);
 }

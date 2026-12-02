@@ -30,7 +30,7 @@ static void offset_recorded(const CliEachAtCfg *args)
     {
         s_found[s_found_count] = args->at;
     }
-    s_found_count += 1ull;
+    s_found_count += 1ULL;
 }
 
 // `byte` as a search without case reads it where `fold` is set: a capital to its small character
@@ -46,25 +46,25 @@ static unsigned char folded(unsigned char byte, int fold)
 static void assert_sift_agrees(const unsigned char *text, unsigned long long length, const unsigned char *needle,
                                unsigned long long needle_length, int fold)
 {
-    s_found_count = 0ull;
+    s_found_count = 0ULL;
     (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = text, .length = length, .needle = needle,
                      .needle_length = needle_length, .fold = fold, .found = offset_recorded, .context = NULL);
-    s_every_count = 0ull;
-    for (unsigned long long at = 0ull; (needle_length > 0ull) && (at + needle_length <= length); at += 1ull)
+    s_every_count = 0ULL;
+    for (unsigned long long at = 0ULL; (needle_length > 0ULL) && (at + needle_length <= length); at += 1ULL)
     {
-        unsigned long long same = 0ull;
+        unsigned long long same = 0ULL;
         while ((same < needle_length) && (folded(text[at + same], fold) == folded(needle[same], fold)))
         {
-            same += 1ull;
+            same += 1ULL;
         }
         if ((same == needle_length) && (s_every_count < SIFT_FOUND))
         {
             s_every[s_every_count] = at;
-            s_every_count += 1ull;
+            s_every_count += 1ULL;
         }
     }
     TEST_ASSERT_EQUAL_UINT64(s_every_count, s_found_count);
-    if (s_every_count > 0ull)
+    if (s_every_count > 0ULL)
     {
         TEST_ASSERT_EQUAL_MEMORY(s_every, s_found, s_every_count * sizeof(s_every[0]));
     }
@@ -75,9 +75,9 @@ static void bytes_generated(unsigned char *out, unsigned long long length, unsig
                             unsigned long long seed)
 {
     unsigned long long state = seed;
-    for (unsigned long long at = 0ull; at < length; at += 1ull)
+    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
     {
-        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
         // a symbol is below the alphabet, a few dozen at max
         out[at] = (unsigned char)(base + (unsigned char)((state >> 33u) % alphabet));
     }
@@ -103,7 +103,7 @@ static unsigned long long case_text_written(void)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_texts[0] + 33u * at, .src = "Fox fox FOX fOx f@x F`X fox\n", .bytes = 28u});
     }
-    return 33ull * 50ull;
+    return 33ULL * 50ULL;
 }
 
 void setUp(void)
@@ -120,9 +120,9 @@ void test_the_sift_finds_what_the_plain_comparison_finds(void)
     static const unsigned long long s_needles[8][2] = {{10u, 1u},   {100u, 2u},   {200u, 3u}, {300u, 5u},
                                                        {1000u, 8u}, {2000u, 17u}, {40u, 33u}, {3000u, 64u}};
     static const unsigned long long s_text_lengths[6] = {5000u, 5000u, 5000u, 5000u, 5280u, 5000u};
-    bytes_generated(s_texts[0], 5000ull, 4u, 'a', 1ull);
-    bytes_generated(s_texts[1], 5000ull, 26u, 'a', 2ull);
-    bytes_generated(s_texts[2], 5000ull, 2u, 'x', 3ull);
+    bytes_generated(s_texts[0], 5000ULL, 4u, 'a', 1ULL);
+    bytes_generated(s_texts[1], 5000ULL, 26u, 'a', 2ULL);
+    bytes_generated(s_texts[2], 5000ULL, 2u, 'x', 3ULL);
     for (unsigned int at = 0u; at < 2500u; at += 1u)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_texts[3] + 2u * at, .src = "ab", .bytes = 2u});
@@ -132,7 +132,7 @@ void test_the_sift_finds_what_the_plain_comparison_finds(void)
         memor.cpy(&(MemoriaCfg){
             .dst = s_texts[4] + 44u * at, .src = "the quick brown fox jumps over the lazy dog\n", .bytes = 44u});
     }
-    bytes_generated(s_texts[5], 5000ull, 3u, 'a', 4ull);
+    bytes_generated(s_texts[5], 5000ULL, 3u, 'a', 4ULL);
     for (unsigned int at = 0u; at < 5000u; at += 97u)
     {
         s_texts[5][at] = 'Q';
@@ -145,31 +145,31 @@ void test_the_sift_finds_what_the_plain_comparison_finds(void)
             assert_sift_agrees(s_texts[text], s_lengths[text], s_texts[text] + s_needles[needle][0],
                                s_needles[needle][1], 0);
         }
-        assert_sift_agrees(s_texts[text], s_lengths[text], (const unsigned char *)"zzzz", 4ull, 0);
+        assert_sift_agrees(s_texts[text], s_lengths[text], (const unsigned char *)"zzzz", 4ULL, 0);
     }
 }
 
 void test_a_search_without_case_agrees_with_the_plain_comparison(void)
 {
     const unsigned long long length = case_text_written();
-    assert_sift_agrees(s_texts[0], length, (const unsigned char *)"fox", 3ull, 1);
+    assert_sift_agrees(s_texts[0], length, (const unsigned char *)"fox", 3ULL, 1);
 }
 
 void test_a_search_without_case_finds_each_character_in_either_case(void)
 {
     const unsigned long long length = case_text_written();
-    TEST_ASSERT_EQUAL_UINT64(4ull * 50ull + 50ull,
+    TEST_ASSERT_EQUAL_UINT64(4ULL * 50ULL + 50ULL,
                              EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = s_texts[0],
-                                        .length = length, .needle = (const unsigned char *)"FOX", .needle_length = 3ull,
+                                        .length = length, .needle = (const unsigned char *)"FOX", .needle_length = 3ULL,
                                         .fold = 1, .found = offset_recorded, .context = NULL));
 }
 
 void test_only_characters_fold(void)
 {
     const unsigned long long length = case_text_written();
-    TEST_ASSERT_EQUAL_UINT64(50ull,
+    TEST_ASSERT_EQUAL_UINT64(50ULL,
                              EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = s_texts[0],
-                                        .length = length, .needle = (const unsigned char *)"f@x", .needle_length = 3ull,
+                                        .length = length, .needle = (const unsigned char *)"f@x", .needle_length = 3ULL,
                                         .fold = 1, .found = offset_recorded, .context = NULL));
 }
 
@@ -177,39 +177,39 @@ void test_a_needle_at_the_ends_and_in_the_middle_of_a_long_text_is_found_once_ea
 {
     long_text_written();
     assert_sift_agrees(s_long, sizeof(s_long), (const unsigned char *)s_long_needle, sizeof(s_long_needle) - 1u, 0);
-    TEST_ASSERT_EQUAL_UINT64(4ull, s_found_count);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, s_found_count);
 }
 
 void test_a_text_with_zero_bytes_is_searched_past_them(void)
 {
     // the units of "fox fox FOX" positioned as two bytes each, the high byte zero, as the editor's text is searched
     static const char s_units[] = "f\0o\0x\0 \0f\0o\0x\0 \0F\0O\0X\0";
-    assert_sift_agrees((const unsigned char *)s_units, sizeof(s_units) - 1u, (const unsigned char *)"f\0o\0x", 6ull, 0);
-    TEST_ASSERT_EQUAL_UINT64(2ull, s_found_count);
-    assert_sift_agrees((const unsigned char *)s_units, sizeof(s_units) - 1u, (const unsigned char *)"f\0o\0x", 6ull, 1);
-    TEST_ASSERT_EQUAL_UINT64(3ull, s_found_count);
+    assert_sift_agrees((const unsigned char *)s_units, sizeof(s_units) - 1u, (const unsigned char *)"f\0o\0x", 6ULL, 0);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, s_found_count);
+    assert_sift_agrees((const unsigned char *)s_units, sizeof(s_units) - 1u, (const unsigned char *)"f\0o\0x", 6ULL, 1);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, s_found_count);
 }
 
 void test_an_empty_needle_is_found_nowhere(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(0ull, EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg,
-                                              .text = (const unsigned char *)"text", .length = 4ull,
-                                              .needle = (const unsigned char *)"", .needle_length = 0ull, .fold = 0,
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg,
+                                              .text = (const unsigned char *)"text", .length = 4ULL,
+                                              .needle = (const unsigned char *)"", .needle_length = 0ULL, .fold = 0,
                                               .found = offset_recorded, .context = NULL));
 }
 
 void test_a_needle_longer_than_the_text_is_found_nowhere(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(0ull, EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg,
-                                              .text = (const unsigned char *)"text", .length = 4ull,
-                                              .needle = (const unsigned char *)"longer text", .needle_length = 11ull,
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg,
+                                              .text = (const unsigned char *)"text", .length = 4ULL,
+                                              .needle = (const unsigned char *)"longer text", .needle_length = 11ULL,
                                               .fold = 0, .found = offset_recorded, .context = NULL));
 }
 
 void test_an_empty_text_contains_nothing(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(0ull,
+    TEST_ASSERT_EQUAL_UINT64(0ULL,
                              EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)"",
-                                        .length = 0ull, .needle = (const unsigned char *)"x", .needle_length = 1ull,
+                                        .length = 0ULL, .needle = (const unsigned char *)"x", .needle_length = 1ULL,
                                         .fold = 0, .found = offset_recorded, .context = NULL));
 }

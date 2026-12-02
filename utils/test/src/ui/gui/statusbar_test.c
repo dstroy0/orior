@@ -63,7 +63,7 @@ static int colored(const GuiRaster *raster, GuiRect rect, GuiColor color)
 
 static int same(const char *text, const char *required)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = required, .cap = 64ull});
+    return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = required, .cap = 64ULL});
 }
 
 int program_main(int word_count, char **words)
@@ -75,7 +75,7 @@ int program_main(int word_count, char **words)
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ull};
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     GuiGlyphs glyphs;
     if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
@@ -87,10 +87,10 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &icons);
     const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
     char text[64];
-    EMBED_CALL(gui_statusbar_bytes.status_memory_text, GuiStatusbarBytesCfg, .bytes = 12897484ull, .text = text,
+    EMBED_CALL(gui_statusbar_bytes.status_memory_text, GuiStatusbarBytesCfg, .bytes = 12897484ULL, .text = text,
                .size = sizeof(text));
     cli_check(same(text, "12.3 MB"), "a reading under a hundred megabytes is written to a tenth");
-    EMBED_CALL(gui_statusbar_bytes.status_memory_text, GuiStatusbarBytesCfg, .bytes = 157286400ull, .text = text,
+    EMBED_CALL(gui_statusbar_bytes.status_memory_text, GuiStatusbarBytesCfg, .bytes = 157286400ULL, .text = text,
                .size = sizeof(text));
     cli_check(same(text, "150 MB"), "a reading past a hundred is written whole");
     GuiStatus status;
@@ -98,10 +98,10 @@ int program_main(int word_count, char **words)
     status.path = "ui/gui/src/interface.c";
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
     status.has_cursor = 1;
-    status.line = 11ull;
-    status.col = 2ull;
-    status.anchor_line = 11ull;
-    status.anchor_col = 2ull;
+    status.line = 11ULL;
+    status.col = 2ULL;
+    status.anchor_line = 11ULL;
+    status.anchor_col = 2ULL;
     status.indent_tabs = -1;
     EMBED_CALL(gui_statusbar.status_cursor_text, GuiStatusbarCfg, .status = &status, .text = text,
                .size = sizeof(text));
@@ -109,11 +109,11 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_statusbar.status_selection_text, GuiStatusbarCfg, .status = &status, .text = text,
                .size = sizeof(text));
     cli_check(same(text, ""), "no selection is written as nothing");
-    status.anchor_col = 7ull;
+    status.anchor_col = 7ULL;
     EMBED_CALL(gui_statusbar.status_selection_text, GuiStatusbarCfg, .status = &status, .text = text,
                .size = sizeof(text));
     cli_check(same(text, "5 selected"), "a selection within a line is written as its characters");
-    status.anchor_line = 9ull;
+    status.anchor_line = 9ULL;
     EMBED_CALL(gui_statusbar.status_selection_text, GuiStatusbarCfg, .status = &status, .text = text,
                .size = sizeof(text));
     cli_check(same(text, "3 lines selected"), "a selection across lines is written as its lines");
@@ -147,9 +147,9 @@ int program_main(int word_count, char **words)
                .background_fill = NULL, .color = palette->background_fill);
     EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
-    status.memory = 157286400ull;
-    status.anchor_line = 11ull;
-    status.anchor_col = 2ull;
+    status.memory = 157286400ULL;
+    status.anchor_line = 11ULL;
+    status.anchor_col = 2ULL;
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &frame, .status = &status);
     const GuiColor tint = raster.pixels[((unsigned int)(frame.status.y + 2) * 900u) + 30u];

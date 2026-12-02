@@ -15,7 +15,7 @@ static void coherence_residue_table(CoherenceResults *results)
 {
     const unsigned int lanes = COHERENCE_TEST_LANES;
     const unsigned int rows = 1u << COHERENCE_TEST_TABLE_BITS;
-    const unsigned long long row_mask = (unsigned long long)rows - 1ull;
+    const unsigned long long row_mask = (unsigned long long)rows - 1ULL;
     unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
         (size_t)lanes * COHERENCE_TEST_TABLE_INPUTS, sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const values =
@@ -70,10 +70,10 @@ static void coherence_residue_table(CoherenceResults *results)
     CoherenceLoaded loaded;
     const int loads = coherence_load(program, COHERENCE_TEST_TABLE_INPUTS, &loaded);
     int words = 0;
-    unsigned long long reckoned = 0ull;
-    unsigned long long reckonings = 0ull;
-    unsigned long long factored = 0ull;
-    unsigned long long factorings = 0ull;
+    unsigned long long reckoned = 0ULL;
+    unsigned long long reckonings = 0ULL;
+    unsigned long long factored = 0ULL;
+    unsigned long long factorings = 0ULL;
     unsigned int narrow_breaks = 0u;
     unsigned int magnitude_breaks[COHERENCE_TEST_WIDTHS] = {0u, 0u, 0u, 0u, 0u, 0u};
     if (loads != 0)
@@ -106,27 +106,27 @@ static void coherence_residue_table(CoherenceResults *results)
                 (coherence_signed_input(atom[0]) * coherence_signed_input(atom[1])) + coherence_signed_input(atom[2]);
             const long long residue_row = coherence_take(record, &steps[program->outputs[0]]);
             const long long magnitude_row = coherence_take(record, &steps[program->outputs[1]]);
-            reckonings += 2ull;
+            reckonings += 2ULL;
             // a signed word's two's complement: the cast preserves its bits, and the mask retains the residue's
-            reckoned += (residue_row == (long long)values[(unsigned long long)native & row_mask]) ? 1ull : 0ull;
-            reckoned += (magnitude_row == (long long)values[coherence_magnitude(native) & row_mask]) ? 1ull : 0ull;
+            reckoned += (residue_row == (long long)values[(unsigned long long)native & row_mask]) ? 1ULL : 0ULL;
+            reckoned += (magnitude_row == (long long)values[coherence_magnitude(native) & row_mask]) ? 1ULL : 0ULL;
             for (unsigned int width = 0u; width < COHERENCE_TEST_WIDTHS; width += 1u)
             {
                 const unsigned int bits = s_coherence_widths[width];
                 // x as the wrap to w leaves it, from the host's word; the cast preserves the bits
                 const long long reduced = coherence_reduce((unsigned long long)native, bits);
                 const long long wrapped_row = coherence_take(record, &steps[program->outputs[residue_output[width]]]);
-                reckonings += 1ull;
-                reckoned += (wrapped_row == (long long)values[(unsigned long long)reduced & row_mask]) ? 1ull : 0ull;
+                reckonings += 1ULL;
+                reckoned += (wrapped_row == (long long)values[(unsigned long long)reduced & row_mask]) ? 1ULL : 0ULL;
                 if (bits >= COHERENCE_TEST_TABLE_BITS)
                 {
                     const long long wrapped_magnitude =
                         coherence_take(record, &steps[program->outputs[magnitude_output[width]]]);
-                    factorings += 1ull;
-                    factored += (wrapped_row == residue_row) ? 1ull : 0ull;
-                    reckonings += 1ull;
+                    factorings += 1ULL;
+                    factored += (wrapped_row == residue_row) ? 1ULL : 0ULL;
+                    reckonings += 1ULL;
                     reckoned +=
-                        (wrapped_magnitude == (long long)values[coherence_magnitude(reduced) & row_mask]) ? 1ull : 0ull;
+                        (wrapped_magnitude == (long long)values[coherence_magnitude(reduced) & row_mask]) ? 1ULL : 0ULL;
                     magnitude_breaks[width] += (wrapped_magnitude != magnitude_row) ? 1u : 0u;
                 }
                 else
@@ -174,9 +174,9 @@ static void coherence_residue_table(CoherenceResults *results)
     mmgr_line_put(&results->line, " reads are the host's row\n");
     coherence_check(results, loads != 0, "the residue table program encodes, arranges and loads");
     coherence_check(results, words, "the residue table program's device records equal the host's word for word");
-    coherence_check(results, (reckonings != 0ull) && (reckoned == reckonings),
+    coherence_check(results, (reckonings != 0ULL) && (reckoned == reckonings),
                     "every table read is the row of x mod 2^b in two's complement, or of |x| mod 2^b");
-    coherence_check(results, (factorings != 0ull) && (factored == factorings),
+    coherence_check(results, (factorings != 0ULL) && (factored == factorings),
                     "a table indexed by x mod 2^b factors through the wrap to every w >= b");
     coherence_check(results, narrow_breaks != 0u, "a wrap narrower than b breaks the residue table on some lane");
     coherence_check(results, magnitude_fewest != 0u,
@@ -189,11 +189,11 @@ static void coherence_residue_table(CoherenceResults *results)
 int program_main(int count, char **arguments)
 {
     CoherenceResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = COHERENCE_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)COHERENCE_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -212,7 +212,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    coherence_check(&results, (admitted != 0) && (job.failures == 0ull),
+    coherence_check(&results, (admitted != 0) && (job.failures == 0ULL),
                     "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record coherence test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -222,5 +222,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

@@ -53,7 +53,7 @@ static void file_written(const char *dir, const char *path, const char *text)
 static void assert_names(int values, const char *required)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     for (unsigned int at = 0u; at < s_names.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -85,7 +85,7 @@ static const char *program_in(const char *folder, const char *program)
 {
     static char s_requested[CLI_PATH_MAX_LEN];
     char file[CLI_NAME_MAX_LEN];
-    VerbaLinea line = {s_requested, sizeof(s_requested), 0ull};
+    VerbaLinea line = {s_requested, sizeof(s_requested), 0ULL};
     EMBED_CALL(cli_executables_name_out_folder_internal.program_file, CliExecutablesNameOutFolderCtx, .name = program, .out = file);
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, file);
@@ -114,7 +114,7 @@ static void line_recorded(const CliEachDisplayedCfg *args)
 static int job_displayed(const char *dir, const char *id)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_count = 0u;
     const unsigned int job = EMBED_CALL(cli_catalog_id.find, CliCatalogIdCfg, .catalog_read = &s_catalog, .id = id);
     return (job != CLI_CATALOG_NONE) && EMBED_CALL(cli_runner_err_msg_root.show, CliRunnerErrMsgRootCfg, .root = dir, .catalog = &s_catalog, .job = job, .values = &s_values, .each = line_recorded, .context = NULL, .err_msg = &err_msg);
@@ -294,8 +294,8 @@ void test_each_script_is_read_in_cells_released_after_it(void)
 {
     int module = 0;
     EMBED_CALL(cli_executables_names_text_module_internal.npm_bins, CliExecutablesNamesTextModuleCtx, .text = "{\"name\":\"lib\"}", .names = &s_names, .module = &module);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_executables_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_executables_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_executables_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_executables_owner));
 }
 
 void test_go_lists_its_main_packages_by_folder(void)
@@ -348,7 +348,7 @@ void test_a_dotnet_program_is_adjacent_the_assembly_built(void)
     static const char s_built[] = "  Hello -> C:/t/bin/Debug/net10.0/Hello.dll";
     char out[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = s_built, .length = sizeof(s_built) - 1u);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_executables_name_out_err_msg_internal.dotnet_artifact, CliExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_lines, .out = out, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Debug/net10.0/", "Hello"), out);
@@ -359,7 +359,7 @@ void test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first(voi
     static const char s_published[] = "  Hello -> C:/t/bin/Release/net10.0/win-x64/publish/";
     char out[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = s_published, .length = sizeof(s_published) - 1u);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_executables_name_out_err_msg_internal.dotnet_artifact, CliExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_lines, .out = out, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Release/net10.0/win-x64/publish/", "Hello"), out);
@@ -368,7 +368,7 @@ void test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first(voi
 void test_a_tree_has_a_job_for_each_program_its_shared_names_titled_by_folder(void)
 {
     char ids[1024];
-    VerbaLinea line = {ids, sizeof(ids), 0ull};
+    VerbaLinea line = {ids, sizeof(ids), 0ULL};
     projects_written();
     for (unsigned int at = 0u; at < s_catalog.jobs; at += 1u)
     {
@@ -462,9 +462,9 @@ static void cross_recorded(const CliEachNameValueCfg *args)
 
 void test_a_build_for_this_machine_crosses_to_no_other_compiler(void)
 {
-    s_crossed_line = (VerbaLinea){s_crossed, sizeof(s_crossed), 0ull};
+    s_crossed_line = (VerbaLinea){s_crossed, sizeof(s_crossed), 0ULL};
     (void)cli_executables_signs();
     EMBED_CALL(cli_executables_type.cross_env, CliExecutablesTypeCfg, .type = "go", .values = &s_values, .each = cross_recorded, .context = NULL);
     (void)mmgr_line_finish(&s_crossed_line);
-    TEST_ASSERT_EQUAL_UINT64(0ull, s_crossed_line.at);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_crossed_line.at);
 }

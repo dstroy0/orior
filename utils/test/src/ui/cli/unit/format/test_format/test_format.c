@@ -14,7 +14,7 @@ static char s_pkg[CLI_PATH_MAX_LEN];
 static long long number_in(const char *text, const char *table, const char *key)
 {
     unsigned int number = 0u;
-    return EMBED_CALL(cli_format_text_internal.number_in, CliFormatTextCtx, .text = text, .table = table, .key = key, .number = &number) ? (long long)number : -1ll;
+    return EMBED_CALL(cli_format_text_internal.number_in, CliFormatTextCtx, .text = text, .table = table, .key = key, .number = &number) ? (long long)number : -1LL;
 }
 
 // the width the formatter of `language` limits the file `name` of the package to, -1 where it gives none
@@ -23,7 +23,7 @@ static long long width_of(const char *name, const char *language)
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_pkg, .relative = name, .joined = path);
     unsigned int width = 0u;
-    return EMBED_CALL(cli_format_path_language.width, CliFormatPathLanguageCfg, .path = path, .language = language, .width = &width) ? (long long)width : -1ll;
+    return EMBED_CALL(cli_format_path_language.width, CliFormatPathLanguageCfg, .path = path, .language = language, .width = &width) ? (long long)width : -1LL;
 }
 
 // the language `path` opens in, the empty string where none does
@@ -50,7 +50,7 @@ void tearDown(void)
 void test_each_formatter_names_a_language(void)
 {
     static CliJson s_json;
-    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &s_json, .nodes_more = 0u, .text_more = 0ull);
+    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &s_json, .nodes_more = 0u, .text_more = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_json, .node = manifest, .type = CFG_JSON_ARRAY));
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &s_json, .array = manifest, .index = at) != CLI_JSON_NONE; at += 1u)
     {
@@ -86,32 +86,32 @@ void test_tex_has_no_formatter(void)
 
 void test_blacks_width_is_read_within_its_table(void)
 {
-    TEST_ASSERT_EQUAL_INT64(120ll, number_in("[project]\nname = \"x\"\n[tool.black]\nline-length = 120 # wide\n", "tool.black", "line-length"));
+    TEST_ASSERT_EQUAL_INT64(120LL, number_in("[project]\nname = \"x\"\n[tool.black]\nline-length = 120 # wide\n", "tool.black", "line-length"));
 }
 
 void test_a_width_in_another_table_is_not_read(void)
 {
-    TEST_ASSERT_EQUAL_INT64(-1ll, number_in("[tool.ruff]\nline-length = 99\n", "tool.black", "line-length"));
+    TEST_ASSERT_EQUAL_INT64(-1LL, number_in("[tool.ruff]\nline-length = 99\n", "tool.black", "line-length"));
 }
 
 void test_rustfmts_width_is_read_before_any_table(void)
 {
-    TEST_ASSERT_EQUAL_INT64(110ll, number_in("max_width = 110\n[other]\nmax_width = 3\n", NULL, "max_width"));
+    TEST_ASSERT_EQUAL_INT64(110LL, number_in("max_width = 110\n[other]\nmax_width = 3\n", NULL, "max_width"));
 }
 
 void test_clang_formats_width_is_read_from_its_yaml(void)
 {
-    TEST_ASSERT_EQUAL_INT64(140ll, number_in("BasedOnStyle: LLVM\nColumnLimit: 140\n", NULL, "ColumnLimit"));
+    TEST_ASSERT_EQUAL_INT64(140LL, number_in("BasedOnStyle: LLVM\nColumnLimit: 140\n", NULL, "ColumnLimit"));
 }
 
 void test_prettiers_width_is_read_from_its_json(void)
 {
-    TEST_ASSERT_EQUAL_INT64(100ll, number_in("{ \"semi\": false, \"printWidth\": 100 }", NULL, "printWidth"));
+    TEST_ASSERT_EQUAL_INT64(100LL, number_in("{ \"semi\": false, \"printWidth\": 100 }", NULL, "printWidth"));
 }
 
 void test_a_width_is_read_from_the_nearest_folder_above(void)
 {
-    TEST_ASSERT_EQUAL_INT64(100ll, width_of("a.py", "python"));
+    TEST_ASSERT_EQUAL_INT64(100LL, width_of("a.py", "python"));
 }
 
 void test_a_crates_edition_is_read(void)
@@ -128,13 +128,13 @@ void test_a_crates_edition_is_read(void)
 
 void test_a_language_with_no_formatter_has_no_width(void)
 {
-    TEST_ASSERT_EQUAL_INT64(-1ll, width_of("a.tex", "tex"));
+    TEST_ASSERT_EQUAL_INT64(-1LL, width_of("a.tex", "tex"));
 }
 
 void test_markdown_prose_has_no_width_unless_it_wraps(void)
 {
     cli_unity_file(s_dir, ".prettierrc", "{ \"printWidth\": 100 }");
-    TEST_ASSERT_EQUAL_INT64(-1ll, width_of("a.md", "markdown"));
+    TEST_ASSERT_EQUAL_INT64(-1LL, width_of("a.md", "markdown"));
 }
 
 void test_prettiers_width_is_the_margin_of_a_script(void)
@@ -151,7 +151,7 @@ void test_prettiers_width_is_the_margin_of_a_script(void)
 void test_markdown_prose_allocs_the_width_where_it_wraps(void)
 {
     cli_unity_file(s_dir, ".prettierrc", "{ \"printWidth\": 100, \"proseWrap\": \"always\" }");
-    TEST_ASSERT_EQUAL_INT64(100ll, width_of("a.md", "markdown"));
+    TEST_ASSERT_EQUAL_INT64(100LL, width_of("a.md", "markdown"));
 }
 
 void test_a_python_file_is_python(void)

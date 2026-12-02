@@ -7,7 +7,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "record_divide_test_internal.h"
 
-static unsigned long long s_divide_state = 0x5EED0F0D1D1DEull;
+static unsigned long long s_divide_state = 0x5EED0F0D1D1DEULL;
 
 unsigned int divide_random(void)
 {
@@ -19,10 +19,10 @@ unsigned int divide_random(void)
 
 void divide_check(DivideResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -87,7 +87,7 @@ void divide_run(DivideLoaded *loaded, const unsigned int *atoms, unsigned int co
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count,
+    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
                                          host_out,        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     unsigned int *device_atoms = NULL;
@@ -100,7 +100,7 @@ void divide_run(DivideLoaded *loaded, const unsigned int *atoms, unsigned int co
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count, device_record,
+            loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok &&
@@ -143,11 +143,11 @@ void divide_take(const unsigned int *record, unsigned int offset, unsigned int b
     const int negative = ((value->limb[top / 32u] >> (top % 32u)) & 1u) != 0u;
     if (negative != 0)
     {
-        unsigned long long carry = 1ull;
+        unsigned long long carry = 1ULL;
         for (unsigned int bit = 0u; bit < bits; bit += 32u)
         {
             const unsigned long long total = (unsigned long long)(~value->limb[bit / 32u] & 0xFFFFFFFFu) + carry;
-            value->limb[bit / 32u] = (embed_u32)(total & 0xFFFFFFFFull);
+            value->limb[bit / 32u] = (embed_u32)(total & 0xFFFFFFFFULL);
             carry = total >> 32u;
         }
         const unsigned int left = bits % 32u;

@@ -37,7 +37,7 @@ static inline void bench_draw64_seeded(BenchDraw64 *draw, embed_u64 seed)
     for (unsigned at = 1u; at < BENCH_DRAW64_WORDS; at += 1u)
     {
         const embed_u64 before = draw->word[at - 1u];
-        draw->word[at] = (6364136223846793005ull * (before ^ (before >> 62u))) + at;
+        draw->word[at] = (6364136223846793005ULL * (before ^ (before >> 62u))) + at;
     }
     draw->at = BENCH_DRAW64_WORDS;
 }
@@ -54,18 +54,18 @@ static inline embed_u64 bench_draw64_next(BenchDraw64 *draw)
     {
         for (unsigned at = 0u; at < BENCH_DRAW64_WORDS; at += 1u)
         {
-            const embed_u64 joined = (draw->word[at] & 0xffffffff80000000ull) |
-                                     (draw->word[(at + 1u) % BENCH_DRAW64_WORDS] & 0x000000007fffffffull);
-            const embed_u64 shifted = (joined >> 1u) ^ (((joined & 1u) != 0u) ? 0xb5026f5aa96619e9ull : 0u);
+            const embed_u64 joined = (draw->word[at] & 0xffffffff80000000ULL) |
+                                     (draw->word[(at + 1u) % BENCH_DRAW64_WORDS] & 0x000000007fffffffULL);
+            const embed_u64 shifted = (joined >> 1u) ^ (((joined & 1u) != 0u) ? 0xb5026f5aa96619e9ULL : 0u);
             draw->word[at] = draw->word[(at + 156u) % BENCH_DRAW64_WORDS] ^ shifted;
         }
         draw->at = 0u;
     }
     embed_u64 value = draw->word[draw->at];
     draw->at += 1u;
-    value ^= (value >> 29u) & 0x5555555555555555ull;
-    value ^= (value << 17u) & 0x71d67fffeda60000ull;
-    value ^= (value << 37u) & 0xfff7eee000000000ull;
+    value ^= (value >> 29u) & 0x5555555555555555ULL;
+    value ^= (value << 17u) & 0x71d67fffeda60000ULL;
+    value ^= (value << 37u) & 0xfff7eee000000000ULL;
     value ^= value >> 43u;
     return value;
 }

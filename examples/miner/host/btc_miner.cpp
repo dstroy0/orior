@@ -674,7 +674,7 @@ const embed_u32 DEVICE_FOUND_LIMIT = 64u;
 /** @brief Nonces that one device launch claims. Sixty-four million is about thirty milliseconds
  *         at 2 GH/s. That keeps the launch overhead small. The abandon flag still gets a check
  *         often enough for a prompt start on a new job. */
-const embed_u64 DEVICE_NONCE_CHUNK = 1ull << 26;
+const embed_u64 DEVICE_NONCE_CHUNK = 1ULL << 26;
 
 /** @brief Nonzero where the operator asked for the device instead of the eight-lane arm. */
 bool g_use_device = true;

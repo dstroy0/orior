@@ -13,7 +13,7 @@ static QueryPairsMode s_mode;
 // the words joined by spaces from `from` into `out`, `capacity` bytes
 static const char *words_joined(unsigned int from, char *out, unsigned long long capacity)
 {
-    VerbaLinea line = {out, capacity, 0ull};
+    VerbaLinea line = {out, capacity, 0ULL};
     for (unsigned int at = from; at < s_words.count; at += 1u)
     {
         mmgr_line_put(&line, (at > from) ? " " : "");
@@ -54,7 +54,7 @@ static void transport_words(int dry)
 static int mode_read(const char *const *words, unsigned int count)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(query_pairs_err_msg_internal.read, QueryPairsErrMsgCtx, .words_characters = words, .count = count, .mode_out = &s_mode, .err_msg = &err_msg);
 }
 

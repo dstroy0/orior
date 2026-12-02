@@ -20,7 +20,7 @@
 
 #include "../../../../../../includes/platform/platform_device.h"
 
-#define RECORD_TEST_LINE 8192ull
+#define RECORD_TEST_LINE 8192ULL
 
 #define RECORD_TEST_LANES 4096u
 
@@ -31,7 +31,7 @@
 #define RECORD_TEST_OUTPUTS 8u
 
 // the max the test puts on the device at once: a sweep's atoms and its records, each well under a kilobyte a lane
-#define RECORD_TEST_DECLARED ((unsigned long long)RECORD_TEST_LANES * 1024ull)
+#define RECORD_TEST_DECLARED ((unsigned long long)RECORD_TEST_LANES * 1024ULL)
 
 typedef struct
 {
@@ -47,7 +47,7 @@ typedef struct
     int sign;
 } RecordValue;
 
-static unsigned long long s_record_state = 0x0E8AC7F00DD0C5EEull;
+static unsigned long long s_record_state = 0x0E8AC7F00DD0C5EEULL;
 
 static unsigned int record_random(void)
 {
@@ -59,10 +59,10 @@ static unsigned int record_random(void)
 
 static void record_check(RecordResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
     }
     else
@@ -76,7 +76,7 @@ static void record_check(RecordResults *results, int passed, const char *what)
 static void record_small(RecordValue *value, long long small)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = sizeof(*value), .val = 0);
-    const unsigned long long magnitude = (small < 0) ? (0ull - (unsigned long long)small) : (unsigned long long)small;
+    const unsigned long long magnitude = (small < 0) ? (0ULL - (unsigned long long)small) : (unsigned long long)small;
     value->limb[0] = (unsigned int)magnitude;
     value->limb[1] = (unsigned int)(magnitude >> 32u);
     value->sign = (small > 0) - (small < 0);
@@ -85,7 +85,7 @@ static void record_small(RecordValue *value, long long small)
 // value *= factor, a single limb
 static void record_times(RecordValue *value, unsigned int factor)
 {
-    unsigned long long carry = 0ull;
+    unsigned long long carry = 0ULL;
     for (unsigned int at = 0u; at < RECORD_TEST_VALUE_LIMBS; at += 1u)
     {
         carry += (unsigned long long)value->limb[at] * factor;
@@ -129,7 +129,7 @@ static void record_at(const unsigned int *words, unsigned int offset, unsigned i
         {
             raw[at] = ~0u;
         }
-        unsigned long long carry = 1ull;
+        unsigned long long carry = 1ULL;
         for (unsigned int at = 0u; at <= RECORD_TEST_VALUE_LIMBS; at += 1u)
         {
             carry += (unsigned long long)(unsigned int)~raw[at];
@@ -218,7 +218,7 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
     int ok = (host != NULL) && (device != NULL);
     if (ok != 0)
     {
-        const CycleRecordHostRequest request = {&loaded.layout, {atoms, NULL, NULL}, {RECORD_TEST_LANES, 0ull, 0ull},
+        const CycleRecordHostRequest request = {&loaded.layout, {atoms, NULL, NULL}, {RECORD_TEST_LANES, 0ULL, 0ULL},
                                                 NULL,           RECORD_TEST_LANES,   host,
                                                 &error};
         ok = cycle_record_run_host(&request) != CYCLE_ERROR;
@@ -231,7 +231,7 @@ static int record_run(RecordResults *results, ExactRecordProgram *program, const
          (platform_device_crossed_into(device_atoms, atoms, RECORD_TEST_LANES * sizeof(unsigned int)));
     if (ok != 0)
     {
-        const CycleRecordRunRequest run = {loaded.record, {device_atoms, NULL, NULL}, {RECORD_TEST_LANES, 0ull, 0ull},
+        const CycleRecordRunRequest run = {loaded.record, {device_atoms, NULL, NULL}, {RECORD_TEST_LANES, 0ULL, 0ULL},
                                            NULL,          RECORD_TEST_LANES,          device_out,
                                            &error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
@@ -391,9 +391,9 @@ static void record_compare_case(RecordResults *results)
     const unsigned int above = exact_record_above(&program, v, w);
     unsigned int outputs[7];
     outputs[0] =
-        exact_record_wrap(&program, exact_record_product(&program, v, exact_record_constant(&program, 3ull)), 19u);
+        exact_record_wrap(&program, exact_record_product(&program, v, exact_record_constant(&program, 3ULL)), 19u);
     outputs[1] =
-        exact_record_narrow(&program, exact_record_sum(&program, v, exact_record_constant(&program, 32768ull)), 16u);
+        exact_record_narrow(&program, exact_record_sum(&program, v, exact_record_constant(&program, 32768ULL)), 16u);
     outputs[2] = exact_record_bit(&program, v, 5u);
     outputs[3] = above;
     outputs[4] = exact_record_equal(&program, v, w);
@@ -412,12 +412,12 @@ static void record_compare_case(RecordResults *results)
     {
         const long long vv = (long long)(short)(s_atoms[lane] & 0xFFFFu);
         const long long ww = (long long)(short)(s_atoms[lane] >> 16u);
-        const long long want[7] = {3ll * vv,
-                                   vv + 32768ll,
-                                   (long long)((((unsigned long long)vv) >> 5u) & 1ull),
-                                   (vv > ww) ? 1ll : 0ll,
-                                   (vv == ww) ? 1ll : 0ll,
-                                   1ll,
+        const long long want[7] = {3LL * vv,
+                                   vv + 32768LL,
+                                   (long long)((((unsigned long long)vv) >> 5u) & 1ULL),
+                                   (vv > ww) ? 1LL : 0LL,
+                                   (vv == ww) ? 1LL : 0LL,
+                                   1LL,
                                    (vv > ww) ? vv : ww};
         unsigned int all = 1u;
         for (unsigned int out = 0u; out < 7u; out += 1u)
@@ -436,11 +436,11 @@ static void record_compare_case(RecordResults *results)
 int program_main(int count, char **arguments)
 {
     RecordResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = RECORD_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)RECORD_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -462,7 +462,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    record_check(&results, (admitted != 0) && (job.failures == 0ull),
+    record_check(&results, (admitted != 0) && (job.failures == 0ULL),
                  "tessera: the device's daemon admits the test's job and it releases");
 
     mmgr_line_put(&results.line, "  exact record test: ");
@@ -473,5 +473,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

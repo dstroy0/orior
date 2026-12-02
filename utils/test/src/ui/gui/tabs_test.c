@@ -32,7 +32,7 @@ int program_main(int word_count, char **words)
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ull};
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     GuiGlyphs glyphs;
     if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
@@ -50,16 +50,16 @@ int program_main(int word_count, char **words)
     {
         CliShape shape;
         cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_keys[at], .text = "int a;\n",
-                             .size = 7ull, .shape = &shape) &&
+                             .size = 7ULL, .shape = &shape) &&
                       EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_keys[at], .path = "src/thread.c"),
                   "a view is opened on the file");
     }
     // a tab shows the last part of its file's path, and a tab there is none of names nothing
-    unsigned long long named = 0ull;
+    unsigned long long named = 0ULL;
     const char *const name = EMBED_CALL(gui_tabs.tab_name, GuiTabsCfg, .at = 0u, .length = &named);
-    cli_check((named == 8ull) && (name[0] == 't') && (name[7] == 'c') && (name[8] == '\0'),
+    cli_check((named == 8ULL) && (name[0] == 't') && (name[7] == 'c') && (name[8] == '\0'),
               "a tab shows the last part of its file's path");
-    cli_check((EMBED_CALL(gui_tabs.tab_name, GuiTabsCfg, .at = 9u, .length = &named)[0] == '\0') && (named == 0ull),
+    cli_check((EMBED_CALL(gui_tabs.tab_name, GuiTabsCfg, .at = 9u, .length = &named)[0] == '\0') && (named == 0ULL),
               "a tab there is none of names nothing");
     EMBED_CALL(cli_view_table.unsaved, CliViewCfg, .key = s_keys[1]);
     EMBED_CALL(cli_view_table.unsaved, CliViewCfg, .key = s_keys[2]);

@@ -77,7 +77,7 @@ static void levels_overlap_agree(LevelsResults *results, unsigned int case_numbe
                 {
                     continue;
                 }
-                direct[(earlier_label[voxel] * later_marks) + later_label[target]] += 1ull;
+                direct[(earlier_label[voxel] * later_marks) + later_label[target]] += 1ULL;
             }
             unsigned int queried = 0u;
             for (unsigned int one = 0u; one < earlier_marks; one += 1u)
@@ -228,7 +228,7 @@ static void levels_errors(LevelsResults *results, const LevelsVolume *volume)
     const long entries = max_tree_pairs(&same);
     const unsigned int end = nodes.count;
     const unsigned int first = 0u;
-    unsigned long long sum = 0ull;
+    unsigned long long sum = 0ULL;
     const MaxTreeOverlapSumsRequest beyond = {&nodes, &nodes, &pairs, &end, &first, 1u, &sum, &error};
     levels_check(results,
                  (entries >= 0L) && (max_tree_overlap_sums(&beyond) == MAX_TREE_ERROR) &&
@@ -246,29 +246,29 @@ int program_main(int argc, char **argv)
     static LevelsVolume earlier;
     static LevelsVolume later;
     LevelsResults results = {0u, 0u};
-    unsigned long long state = 0x243F6A8885A308D3ull;
+    unsigned long long state = 0x243F6A8885A308D3ULL;
     unsigned int case_number = 0u;
     // many ties and plateaus, then more levels, then values that cross the limb boundary
-    const long long least[3] = {-2ll, -40ll, -9ll};
-    const long long max[3] = {5ll, 60ll, 9ll};
+    const long long least[3] = {-2LL, -40LL, -9LL};
+    const long long max[3] = {5LL, 60LL, 9LL};
     const unsigned int cases[3] = {60u, 30u, 20u};
     for (unsigned int type = 0u; type < 3u; type += 1u)
     {
         for (unsigned int drawn = 0u; drawn < cases[type]; drawn += 1u)
         {
             // each extent is drawn from 1 to 7, and the lag from -1 to 1 on each axis
-            const unsigned int depth = 1u + (unsigned int)(levels_draw(&state) % 3ull);
+            const unsigned int depth = 1u + (unsigned int)(levels_draw(&state) % 3ULL);
             const unsigned int height = 1u + (unsigned int)(levels_draw(&state) % LEVELS_TEST_EXTENT_MAX);
             const unsigned int width = 1u + (unsigned int)(levels_draw(&state) % LEVELS_TEST_EXTENT_MAX);
-            const int lag[3] = {(int)(levels_draw(&state) % 3ull) - 1, (int)(levels_draw(&state) % 3ull) - 1,
-                                (int)(levels_draw(&state) % 3ull) - 1};
+            const int lag[3] = {(int)(levels_draw(&state) % 3ULL) - 1, (int)(levels_draw(&state) % 3ULL) - 1,
+                                (int)(levels_draw(&state) % 3ULL) - 1};
             levels_fill(&earlier, &state, depth, height, width, least[type], max[type], type == 2u);
             levels_fill(&later, &state, depth, height, width, least[type], max[type], type == 2u);
             levels_case(&results, case_number, &earlier, &later, lag, &state);
             case_number += 1u;
         }
     }
-    levels_fill(&earlier, &state, 3u, 5u, 6u, -2ll, 5ll, 0);
+    levels_fill(&earlier, &state, 3u, 5u, 6u, -2LL, 5LL, 0);
     levels_errors(&results, &earlier);
     {
         VerbaLinea *const output_line = platform_line_out();

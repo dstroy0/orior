@@ -19,7 +19,7 @@ void cli_check_begun(void)
 static void check_line(const VerbaLinea *line)
 {
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = line->out,
-               .length = mmgr_line_ok(line) ? line->at : 0ull);
+               .length = mmgr_line_ok(line) ? line->at : 0ULL);
 }
 
 // ORIOR_CELLS_OWNERS set: the pool's report and MMgr's owner table written, each owner's bytes now and its peak
@@ -31,8 +31,8 @@ static void check_owners_reported(void)
     {
         return;
     }
-    static char s_owners[256ull * 1024ull];
-    VerbaLinea owners = {s_owners, sizeof(s_owners), 0ull};
+    static char s_owners[256ULL * 1024ULL];
+    VerbaLinea owners = {s_owners, sizeof(s_owners), 0ULL};
     mmgr_line_put(&owners, "cells pool ");
     cli_pool_usage_write(&owners);
     mmgr_line_ch(&owners, '\n');
@@ -54,15 +54,15 @@ static void check_owners_reported(void)
 // raised them
 static unsigned long long s_persistent_hw;
 static unsigned long long s_temporary_hw;
-#define CHECK_RISE_BYTES (4ull * 1024ull * 1024ull)
+#define CHECK_RISE_BYTES (4ULL * 1024ULL * 1024ULL)
 
 // The pool's high-water marks written after a check that raised either by CHECK_RISE_BYTES or more. It names the
 // check to look at for a run near the pool's ceiling
 static void check_rise_reported(void)
 {
-    unsigned long long pool = 0ull;
-    unsigned long long persistent = 0ull;
-    unsigned long long temporary = 0ull;
+    unsigned long long pool = 0ULL;
+    unsigned long long persistent = 0ULL;
+    unsigned long long temporary = 0ULL;
     cli_pool_report(&pool, &persistent, &temporary);
     if ((persistent < s_persistent_hw + CHECK_RISE_BYTES) && (temporary < s_temporary_hw + CHECK_RISE_BYTES))
     {
@@ -71,7 +71,7 @@ static void check_rise_reported(void)
     s_persistent_hw = persistent;
     s_temporary_hw = temporary;
     char text[128];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "  cells rose to ");
     cli_pool_usage_write(&line);
     mmgr_line_put(&line, " by this check\n");
@@ -81,19 +81,19 @@ static void check_rise_reported(void)
 void cli_check(int passed, const char *what)
 {
     char text[4096];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, passed ? "  ok   " : "  FAIL ");
     mmgr_line_put(&line, what);
     mmgr_line_ch(&line, '\n');
     check_line(&line);
     check_rise_reported();
     // the table at the first failure, where a pool that filled still is as it filled
-    if (!passed && (s_failed == 0ull))
+    if (!passed && (s_failed == 0ULL))
     {
         check_owners_reported();
     }
-    s_checks += 1ull;
-    s_failed += passed ? 0ull : 1ull;
+    s_checks += 1ULL;
+    s_failed += passed ? 0ULL : 1ULL;
 }
 
 void cli_check_text(const char *text, unsigned long long size, const char *required, const char *what)
@@ -104,7 +104,7 @@ void cli_check_text(const char *text, unsigned long long size, const char *requi
     if (!matches)
     {
         static char s_received[1u << 16u];
-        VerbaLinea line = {s_received, sizeof(s_received), 0ull};
+        VerbaLinea line = {s_received, sizeof(s_received), 0ULL};
         mmgr_line_put(&line, "    came: ");
         mmgr_line_put_n(&line, text, size);
         mmgr_line_put(&line, "\n    wanted: ");
@@ -137,9 +137,9 @@ const CliJson *cli_check_parsed(const char *text, unsigned long long size, unsig
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     *root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_json,
-                       .text = text, .size = size, .nodes_more = 0u, .text_more = 0ull, .err_msg = &err_msg,
+                       .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
                        .owner = g_checks_owner);
     return &s_json;
 }
@@ -214,7 +214,7 @@ const CliCompletions *cli_check_build_completed(const char *root, const char *pa
 void cli_check_server(const char *name, unsigned int port, char *host, unsigned int *at)
 {
     char variable[64];
-    VerbaLinea line = {variable, sizeof(variable), 0ull};
+    VerbaLinea line = {variable, sizeof(variable), 0ULL};
     mmgr_line_put(&line, "ORIOR_");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "_ADDRESS");
@@ -232,15 +232,15 @@ void cli_check_server(const char *name, unsigned int port, char *host, unsigned 
     const char *const colon =
         EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = named,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = CLI_POOL_BYTES}), .byte = ':');
-    unsigned long long number = 0ull;
+    unsigned long long number = 0ULL;
     int digits = (colon != NULL) && (colon[1] != '\0');
     for (const char *character = (colon != NULL) ? colon + 1 : ""; digits && (character[0] != '\0'); character += 1)
     {
         // Explicit cast reads the byte as its code point
-        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character[0]}) && (number < 65536ull);
-        number = (number * 10ull) + (unsigned long long)(character[0] - '0');
+        digits = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character[0]}) && (number < 65536ULL);
+        number = (number * 10ULL) + (unsigned long long)(character[0] - '0');
     }
-    if (digits && (number < 65536ull))
+    if (digits && (number < 65536ULL))
     {
         named[colon - named] = '\0';
         memor.cpy(&(MemoriaCfg){.dst = host,
@@ -257,7 +257,7 @@ int cli_on_check(void)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char text[128];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_decimal(&line, s_checks, 1u);
     mmgr_line_put(&line, " checks, ");
     mmgr_line_decimal(&line, s_failed, 1u);
@@ -266,7 +266,7 @@ int cli_on_check(void)
     mmgr_line_ch(&line, '\n');
     check_line(&line);
     check_owners_reported();
-    return (s_failed > 0ull) ? 1 : 0;
+    return (s_failed > 0ULL) ? 1 : 0;
 }
 
 // the buffer a check reads a view's frame into, larger than any frame a check builds

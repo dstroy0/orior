@@ -75,14 +75,14 @@ int program_main(int count, char **words)
         }
         return 2;
     }
-    Counted five = {5ull, 0u};
-    check_that(frame_greatest(counted_matches, &five, 0ull, 32ull) == 5ull,
+    Counted five = {5ULL, 0u};
+    check_that(frame_greatest(counted_matches, &five, 0ULL, 32ULL) == 5ULL,
                "the walk reads the greatest number a relation is true at");
     check_that(five.queries <= 6u, "and queries no more times than the span's halvings");
-    Counted none = {0ull, 0u};
-    check_that(frame_greatest(counted_matches, &none, 0ull, 32ull) == 0ull, "and 0 where nothing past 0 is true");
-    Counted all = {31ull, 0u};
-    check_that(frame_greatest(counted_matches, &all, 0ull, 32ull) == 31ull,
+    Counted none = {0ULL, 0u};
+    check_that(frame_greatest(counted_matches, &none, 0ULL, 32ULL) == 0ULL, "and 0 where nothing past 0 is true");
+    Counted all = {31ULL, 0u};
+    check_that(frame_greatest(counted_matches, &all, 0ULL, 32ULL) == 31ULL,
                "and the number before the falsy end where every one before it is true");
 
     // a .ksc written through the run's writer with both rows, with the container's row alone and with none
@@ -96,10 +96,10 @@ int program_main(int count, char **words)
     const char *const both = "ksc part\nrun answers 00000001 container returned\nrun answers 00000001 opening least\n";
     check_that(qry_member_filed(
                    path, both,
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = both, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = both, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with both rows is written");
-    static char s_head_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea head = {s_head_bytes, sizeof(s_head_bytes), 0ull};
+    static char s_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea head = {s_head_bytes, sizeof(s_head_bytes), 0ULL};
     char missing[128];
     check_that(krs_head_written(head.out, head.capacity, &head.at, path, missing, sizeof(missing)) == 2u,
                "both head lines come from both rows");
@@ -117,10 +117,10 @@ int program_main(int count, char **words)
     const char *const one = "ksc part\nrun answers 00000001 container returned\n";
     check_that(
         qry_member_filed(
-            path, one, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+            path, one, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
         "a .ksc with the container's row alone is written");
-    static char s_one_head_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea one_head = {s_one_head_bytes, sizeof(s_one_head_bytes), 0ull};
+    static char s_one_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea one_head = {s_one_head_bytes, sizeof(s_one_head_bytes), 0ULL};
     check_that(krs_head_written(one_head.out, one_head.capacity, &one_head.at, path, missing, sizeof(missing)) == 1u,
                "one line comes from one row");
     check_that((mmgr_line_finish(&one_head) != 0u) &&
@@ -139,10 +139,10 @@ int program_main(int count, char **words)
     const char *const none_text = "ksc part\n";
     check_that(qry_member_filed(path, none_text,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = none_text,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with no row is written");
-    static char s_none_head_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea none_head = {s_none_head_bytes, sizeof(s_none_head_bytes), 0ull};
+    static char s_none_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea none_head = {s_none_head_bytes, sizeof(s_none_head_bytes), 0ULL};
     check_that(krs_head_written(none_head.out, none_head.capacity, &none_head.at, path, missing, sizeof(missing)) == 0u,
                "no line comes from no row");
     check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = missing, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -182,7 +182,7 @@ int program_main(int count, char **words)
     const char *const place_row = "ksc part\nrun answers 00000001 opening least\nrun answers 00000010 probe place\n";
     check_that(qry_member_filed(path, place_row,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = place_row,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with the probe place's row is written");
     check_that(khw_probe_place_read(path) == 16u, "the probe place is the row's word");
     {
@@ -215,18 +215,18 @@ int program_main(int count, char **words)
                "values that are their case's number are the lane's number");
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        values[at] = 0x7ffff000ull + (16ull * at);
+        values[at] = 0x7ffff000ULL + (16ULL * at);
     }
     check_that(fixed_type(values, first, second, 8u) == FIXED_RECORD, "values stepping 16 a case are the record");
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        values[at] = 0xfffffff0ull + (16ull * at);
+        values[at] = 0xfffffff0ULL + (16ULL * at);
     }
     check_that(fixed_type(values, first, second, 8u) == FIXED_RECORD,
                "and still the record where the low word wraps past the 32-bit end");
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        values[at] = 0x7ffff000ull + (32ull * at);
+        values[at] = 0x7ffff000ULL + (32ULL * at);
     }
     check_that(fixed_type(values, first, second, 8u) == FIXED_INDEX, "values stepping 32 a case are the index");
     for (unsigned int at = 0u; at < 8u; at += 1u)
@@ -241,12 +241,12 @@ int program_main(int count, char **words)
     check_that(fixed_type(values, first, second, 8u) == FIXED_CASE_WORD_1, "and its second");
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        values[at] = 7ull;
+        values[at] = 7ULL;
     }
     check_that(fixed_type(values, first, second, 8u) == FIXED_NOTHING, "one constant is nothing fixed");
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        values[at] = 0ull;
+        values[at] = 0ULL;
     }
     check_that(fixed_type(values, first, second, 8u) == FIXED_NOTHING, "and so is 0");
     check_that(fixed_type(values, first, second, 1u) == FIXED_NOTHING, "and so is one case alone");
@@ -269,10 +269,10 @@ int program_main(int count, char **words)
                              "lane_number\nrun answers 00000004 fixed record\nrun answers 00000002 fixed index\n";
     check_that(qry_member_filed(
                    path, four,
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = four, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = four, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with the four fixed rows is written");
-    static char s_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea fixed_head = {s_fixed_head_bytes, sizeof(s_fixed_head_bytes), 0ull};
+    static char s_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea fixed_head = {s_fixed_head_bytes, sizeof(s_fixed_head_bytes), 0ULL};
     check_that(krs_fixed_written(fixed_head.out, fixed_head.capacity, &fixed_head.at, path, NULL, missing,
                                  sizeof(missing)) == 4u,
                "four fixed lines come from four rows");
@@ -292,10 +292,10 @@ int program_main(int count, char **words)
     const char *const one_fixed = "ksc part\nrun answers 00000009 fixed zero\n";
     check_that(qry_member_filed(path, one_fixed,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one_fixed,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a .ksc with the zero row alone and no field row is written");
-    static char s_one_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea one_fixed_head = {s_one_fixed_head_bytes, sizeof(s_one_fixed_head_bytes), 0ull};
+    static char s_one_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea one_fixed_head = {s_one_fixed_head_bytes, sizeof(s_one_fixed_head_bytes), 0ULL};
     check_that(krs_fixed_written(one_fixed_head.out, one_fixed_head.capacity, &one_fixed_head.at, path, NULL, missing,
                                  sizeof(missing)) == 1u,
                "one fixed line comes from one row");
@@ -312,8 +312,8 @@ int program_main(int count, char **words)
         mmgr_line_put(&buffer_line, "/frame_check_none.ksc");
         (void)mmgr_line_finish(&buffer_line);
     }
-    static char s_none_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea none_fixed_head = {s_none_fixed_head_bytes, sizeof(s_none_fixed_head_bytes), 0ull};
+    static char s_none_fixed_head_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea none_fixed_head = {s_none_fixed_head_bytes, sizeof(s_none_fixed_head_bytes), 0ULL};
     check_that(krs_fixed_written(none_fixed_head.out, none_fixed_head.capacity, &none_fixed_head.at, path, NULL,
                                  missing, sizeof(missing)) == 0u,
                "no fixed line comes from no row");
@@ -334,7 +334,7 @@ int program_main(int count, char **words)
                               "body = R3\nfixed carry = R12\n";
     check_that(qry_member_filed(
                    ruleset_path, given,
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = given, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = given, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a ruleset with five fixed lines given before is written");
     {
         VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
@@ -345,7 +345,7 @@ int program_main(int count, char **words)
     const char *const record_row = "ksc part\nfield rd 16 8\nrun answers 00000004 fixed record\n";
     check_that(qry_member_filed(path, record_row,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = record_row,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "and a .ksc with the record's row alone");
     char removals[1024];
     {
@@ -357,10 +357,10 @@ int program_main(int count, char **words)
     const char *const fresh = "krf frame_check_fixed_record\n";
     check_that(qry_member_filed(
                    removals, fresh,
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fresh, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fresh, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "and the .krf beside it, its head alone");
-    static char s_head_line_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea head_line = {s_head_line_bytes, sizeof(s_head_line_bytes), 0ull};
+    static char s_head_line_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea head_line = {s_head_line_bytes, sizeof(s_head_line_bytes), 0ULL};
     check_that(krs_fixed_written(head_line.out, head_line.capacity, &head_line.at, path, ruleset_path, missing,
                                  sizeof(missing)) == 5u,
                "five fixed lines come from one row and four given lines");
@@ -410,7 +410,7 @@ int program_main(int count, char **words)
         "{to} = blockDim.x;\\n\nerr parameter_load_word to offset\n";
     check_that(qry_member_filed(
                    named, naming,
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = naming, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = naming, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a ruleset naming the schema's nine forms is written");
     const KrsFrameForm lane = {"frame.lane", "S2R {0}"};
     char line[1024];
@@ -470,7 +470,7 @@ int program_main(int count, char **words)
         "krs 1\nform thread_idx_x to = S2R {to}, SR_TID.X\\n\nform block_idx_x to = S2R {to}, SR_CTAID.X\\n\n";
     check_that(qry_member_filed(ruleset_path, frame_given,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = frame_given,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a part's ruleset with two frame lines given before is written");
     {
         VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
@@ -487,11 +487,11 @@ int program_main(int count, char **words)
     const char *const frame_fresh = "krf frame_check_frame\n";
     check_that(qry_member_filed(removals, frame_fresh,
                                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = frame_fresh,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "and the .krf beside its .ksc, its head alone");
     const KrsFrameForm passed[4] = {load, {"frame.load", "LD {2}, [{0}.64], {1}"}, lane, guarded};
-    static char s_frame_forms_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea frame_forms = {s_frame_forms_bytes, sizeof(s_frame_forms_bytes), 0ull};
+    static char s_frame_forms_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea frame_forms = {s_frame_forms_bytes, sizeof(s_frame_forms_bytes), 0ULL};
     check_that(krs_frame_written(frame_forms.out, frame_forms.capacity, &frame_forms.at, passed, 4u, named,
                                  ruleset_path, path) == 5u,
                "five lines come from two loads of one text, a lane, a guarded exit and the block's given line");
@@ -528,11 +528,11 @@ int program_main(int count, char **words)
                               "{right});\\n\nform test_word_ge where left right = {where} = ({left} >= {right});\\n\n";
     check_that(qry_member_filed(
                    named, tests,
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tests, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tests, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a ruleset naming the two tests of at max and at least is written");
     const KrsFrameForm at_max = {"ladder.at_max", "ISETP.LE.U32.AND {2}, PT, {0}, {1}, PT"};
-    static char s_mirrored_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea mirrored = {s_mirrored_bytes, sizeof(s_mirrored_bytes), 0ull};
+    static char s_mirrored_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea mirrored = {s_mirrored_bytes, sizeof(s_mirrored_bytes), 0ULL};
     check_that(krs_frame_written(mirrored.out, mirrored.capacity, &mirrored.at, &at_max, 1u, named, NULL, path) == 2u,
                "two lines come from one at-max form");
     check_that((mmgr_line_finish(&mirrored) != 0u) &&
@@ -543,8 +543,8 @@ int program_main(int count, char **words)
                                .ci = EMBED_FALSE)),
                "its own test, and the greater-or-equal test with left and right changed over");
     const KrsFrameForm both_tests[2] = {at_max, {"ladder.at_least", "ISETP.GE.U32.AND {2}, PT, {0}, {1}, PT"}};
-    static char s_own_bytes[QRY_WRITER_RING_BYTES / 2ull];
-    VerbaLinea own = {s_own_bytes, sizeof(s_own_bytes), 0ull};
+    static char s_own_bytes[QRY_WRITER_RING_BYTES / 2ULL];
+    VerbaLinea own = {s_own_bytes, sizeof(s_own_bytes), 0ULL};
     check_that(krs_frame_written(own.out, own.capacity, &own.at, both_tests, 2u, named, NULL, path) == 2u,
                "an at-max and an at-least form write two lines, each test once");
     check_that(

@@ -38,7 +38,7 @@ static CliJson *tree_emptied(void)
 // the text `text` of the file `path` read into the tree: its node
 static unsigned int read_as(const char *path, const char *text, unsigned long long size)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     return EMBED_CALL(cli_notebook_path.read, CliNotebookPathCfg, .json = tree_emptied(), .path = path, .text = text, .size = size, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .err_msg = &err_msg);
 }
 
@@ -59,7 +59,7 @@ static const char *string_at(unsigned int node, const char *const *path, unsigne
 static unsigned int notebook_of(const char *const (*cells)[2], unsigned int count)
 {
     char text[2048];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "{\"cells\":[");
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -70,7 +70,7 @@ static unsigned int notebook_of(const char *const (*cells)[2], unsigned int coun
         mmgr_line_put(&line, ",\"metadata\":{}}");
     }
     mmgr_line_put(&line, "]}");
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     return EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &s_json, .text = text, .size = line.at, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .err_msg = &err_msg);
 }
 
@@ -98,7 +98,7 @@ static void source_written(unsigned int cell, VerbaLinea *line)
 static void assert_merged(const char *required, unsigned int merged)
 {
     char text[1024];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     const unsigned int entries = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json, .object = merged, .name = "entries");
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &s_json, .array = entries, .index = at) != CLI_JSON_NONE; at += 1u)
     {
@@ -146,7 +146,7 @@ void test_a_cells_output_text_reads_as_one_string(void)
 void test_a_notebook_writes_back_unchanged(void)
 {
     const unsigned int notebook = read_as("a.ipynb", s_notebook, sizeof(s_notebook) - 1u);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_notebook_path_book.write, CliNotebookPathBookCfg, .json = &s_json, .path = "a.ipynb", .book = notebook, .out = &out);
     CLI_TEST_ASSERT_TEXT(s_notebook, s_out, out.at);
 }
@@ -183,7 +183,7 @@ void test_a_markdown_cell_reads_from_behind_its_comments(void)
 void test_a_script_writes_back_unchanged(void)
 {
     const unsigned int notebook = read_as("s.py", s_script, sizeof(s_script) - 1u);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_notebook_path_book.write, CliNotebookPathBookCfg, .json = &s_json, .path = "s.py", .book = notebook, .out = &out);
     CLI_TEST_ASSERT_TEXT(s_script, s_out, out.at);
 }
@@ -195,7 +195,7 @@ void test_a_script_of_cells_is_a_notebook(void)
 
 void test_a_plain_script_is_not_a_notebook(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_path.is, CliNotebookPathCfg, .path = "plain.py", .text = "print(1)\n", .size = 9ull));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_path.is, CliNotebookPathCfg, .path = "plain.py", .text = "print(1)\n", .size = 9ULL));
 }
 
 void test_a_merge_allocs_each_sides_changes(void)
@@ -232,15 +232,15 @@ void test_a_merges_memory_is_sized_to_its_notebooks_and_released(void)
     const unsigned int ours = notebook_of(s_ours, 5u);
     const unsigned int theirs = notebook_of(s_theirs, 5u);
     (void)EMBED_CALL(cli_notebook.merge, CliNotebookCfg, .json = &s_json, .base = base, .ours = ours, .theirs = theirs);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_notebook_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_notebook_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(1024ull, mmgr_owner_hw(g_cli_notebook_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_notebook_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_notebook_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(1024ULL, mmgr_owner_hw(g_cli_notebook_owner));
 }
 
 void test_a_diff_reads_sources_and_outputs(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_notebook_text.for_diff, CliNotebookTextCfg, .json = tree_emptied(), .text = s_notebook, .size = sizeof(s_notebook) - 1u, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .out = &out, .err_msg = &err_msg);
     CLI_TEST_ASSERT_TEXT("# cell 1 (code)\nprint('hi')\nx = 1\n## stream\nhi\n# cell 2 (markdown)\n# Title\n", s_out, out.at);
 }
@@ -253,16 +253,16 @@ void test_a_diff_reads_a_result_errors_and_the_types_of_an_outputs_data(void)
                                   "{\"output_type\": \"error\", \"evalue\": \"worse\"}, "
                                   "{\"output_type\": \"display_data\", \"data\": {\"image/png\": \"AAA\", \"text/html\": \"<b>\"}}]}], "
                                   "\"metadata\": {}, \"nbformat\": 4, \"nbformat_minor\": 5}\n";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_notebook_text.for_diff, CliNotebookTextCfg, .json = tree_emptied(), .text = outputs, .size = sizeof(outputs) - 1u, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .out = &out, .err_msg = &err_msg);
     CLI_TEST_ASSERT_TEXT("# cell 1 (code)\nx\n## execute_result\n1\n## error\nValueError: bad\n## error\nerror: worse\n## display_data: image/png, text/html\n", s_out, out.at);
 }
 
 void test_a_notebook_without_outputs_has_no_run_counts_or_outputs(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_notebook_text.without_outputs, CliNotebookTextCfg, .json = tree_emptied(), .text = s_notebook, .size = sizeof(s_notebook) - 1u, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_CONTAINS("\"execution_count\": null", s_out);

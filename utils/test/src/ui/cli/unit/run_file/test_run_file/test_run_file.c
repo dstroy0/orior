@@ -18,7 +18,7 @@ void tearDown(void)
 void test_a_path_is_quoted_for_the_shell(void)
 {
     char quoted[256];
-    VerbaLinea line = {quoted, sizeof(quoted), 0ull};
+    VerbaLinea line = {quoted, sizeof(quoted), 0ULL};
     EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = &line, .path = "a b/it's.py");
     CLI_TEST_ASSERT_TEXT("'a b/it'\\''s.py'", quoted, line.at);
 }
@@ -26,7 +26,7 @@ void test_a_path_is_quoted_for_the_shell(void)
 void test_every_run_line_of_the_manifest_closes_its_placeholders(void)
 {
     static CliJson s_json;
-    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &s_json, .nodes_more = 0u, .text_more = 0ull);
+    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &s_json, .nodes_more = 0u, .text_more = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_json, .node = manifest, .type = CFG_JSON_ARRAY));
     for (unsigned int tool = s_json.node[manifest].first; tool != CLI_JSON_NONE; tool = s_json.node[tool].next)
     {
@@ -57,8 +57,8 @@ void test_a_language_with_no_run_line_is_refused(void)
 {
     char why[1024];
     char run_result[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea out = {run_result, sizeof(run_result), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {run_result, sizeof(run_result), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_run_file.line, CliRunFileCfg, .root = ".", .path = "a.json", .language = "json", .out = &out, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS("no way to run", why);

@@ -12,8 +12,8 @@ extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 // t, z, y and x: a line of 64, a cube of 4, blocks with odd extents on every axis, a block on all four axes, and one
 // sample, which no level lifts
 static constexpr unsigned long long s_tower_test_extent[TOWER_TEST_BLOCKS][4] = {
-    {1ull, 1ull, 1ull, 64ull}, {1ull, 4ull, 4ull, 4ull}, {2ull, 3ull, 4ull, 4ull}, {1ull, 3ull, 5ull, 7ull},
-    {3ull, 1ull, 2ull, 9ull},  {2ull, 2ull, 2ull, 2ull}, {1ull, 1ull, 1ull, 1ull}};
+    {1ULL, 1ULL, 1ULL, 64ULL}, {1ULL, 4ULL, 4ULL, 4ULL}, {2ULL, 3ULL, 4ULL, 4ULL}, {1ULL, 3ULL, 5ULL, 7ULL},
+    {3ULL, 1ULL, 2ULL, 9ULL},  {2ULL, 2ULL, 2ULL, 2ULL}, {1ULL, 1ULL, 1ULL, 1ULL}};
 
 // 1 where every block holds at max TOWER_TEST_LANES_MAX samples, and no line is longer than TOWER_TEST_LINE_MAX
 static constexpr int tower_test_extents_held(void)
@@ -140,7 +140,7 @@ static void tower_test_ruleset(SimResults *results, const unsigned long long ext
     const TowerLiftingStep *const rules = (ruleset->rules != NULL) ? ruleset->rules : s_tower_test_five_three;
     const unsigned int rule_count = (ruleset->rules != NULL) ? ruleset->rule_count : 2u;
     tower_test_run_begun(run, lanes);
-    for (unsigned long long at = 0ull; at < values; at += 1ull)
+    for (unsigned long long at = 0ULL; at < values; at += 1ULL)
     {
         run->sample_values[at] = (long long)source[at];
         run->crystal[at] = (ruleset->kernels != 0) ? (long long)kernel_crystal[at] : (long long)source[at];
@@ -180,7 +180,7 @@ static void tower_test_ruleset(SimResults *results, const unsigned long long ext
     ok = tower_test_fields(lanes, ENGINE_RECORD_FIELD_SIGNED, &run->steps) &&
          tower_test_build(extent, ruleset, 1, run->samples, lanes, run->registers, &run->steps) &&
          tower_test_load(&run->steps, run->registers, lanes, run->crystal_bits, lanes, &lower);
-    for (unsigned long long at = 0ull; at < values; at += 1ull)
+    for (unsigned long long at = 0ULL; at < values; at += 1ULL)
     {
         // a coefficient's two's complement word, whose low field bits the signed field reads
         run->atoms[at] = (unsigned int)run->crystal[at];
@@ -201,7 +201,7 @@ static void tower_test_ruleset(SimResults *results, const unsigned long long ext
          tower_test_build(extent, ruleset, 1, run->samples, lanes, run->middle, &run->steps) &&
          tower_test_build(extent, ruleset, 0, run->middle, lanes, run->registers, &run->steps) &&
          tower_test_load(&run->steps, run->registers, lanes, run->crystal_bits, lanes, &round);
-    for (unsigned long long at = 0ull; at < values; at += 1ull)
+    for (unsigned long long at = 0ULL; at < values; at += 1ULL)
     {
         run->atoms[at] = tower_test_random();
         run->drawn[at] = tower_test_signed(run->atoms[at], run->crystal_bits[at % lanes]);
@@ -278,7 +278,7 @@ static void tower_test_operation_stack(SimResults *results, const unsigned long 
         {
             ok = tower_test_step(&run->steps, ENGINE_RECORD_SUM, sum, read_back[position], &sum);
         }
-        if ((ok != 0) && ((position % extent[3]) < (extent[3] - 1ull)))
+        if ((ok != 0) && ((position % extent[3]) < (extent[3] - 1ULL)))
         {
             unsigned int difference = 0u;
             unsigned int square = 0u;
@@ -300,7 +300,7 @@ static void tower_test_operation_stack(SimResults *results, const unsigned long 
     TowerTestLoaded operation = {};
     ok = ok && tower_test_load(&run->steps, outputs, (energy_ok != 0) ? 2u : 1u, crystal_bits, lanes, &operation);
     const unsigned long long values = (unsigned long long)volumes * lanes;
-    for (unsigned long long at = 0ull; at < values; at += 1ull)
+    for (unsigned long long at = 0ULL; at < values; at += 1ULL)
     {
         // a coefficient's two's complement word, whose low field bits the signed field reads
         run->atoms[at] = (unsigned int)kernel_crystal[at];
@@ -315,8 +315,8 @@ static void tower_test_operation_stack(SimResults *results, const unsigned long 
     for (unsigned int volume = 0u; (ok != 0) && (volume < volumes); volume += 1u)
     {
         const unsigned int *const record = &out[(size_t)volume * operation.layout.out_limbs];
-        long long host_sum = 0ll;
-        long long host_energy = 0ll;
+        long long host_sum = 0LL;
+        long long host_energy = 0LL;
         tower_test_operation(extent, &rebuilt[(size_t)volume * lanes], lanes, &host_sum, &host_energy);
         int equal = tower_test_take(record, &operation.layout.step_table[sum]) == host_sum;
         if (energy_ok != 0)
@@ -451,8 +451,8 @@ static void tower_test_block(SimResults *results, const unsigned long long exten
 // the emitter's errors: each leaves the count, and any step already in the capacity, as it was
 static void tower_test_errors(SimResults *results)
 {
-    const unsigned long long pair[4] = {1ull, 1ull, 1ull, 2ull};
-    const unsigned long long empty[4] = {1ull, 0ull, 1ull, 2ull};
+    const unsigned long long pair[4] = {1ULL, 1ULL, 1ULL, 2ULL};
+    const unsigned long long empty[4] = {1ULL, 0ULL, 1ULL, 2ULL};
     const unsigned int fields[2] = {0u, 1u};
     unsigned int out[2] = {0u, 0u};
     EngineRecordStep steps_out[3];
@@ -517,7 +517,7 @@ int program_main(int count, char **arguments)
     mmgr_line_put(&results.line, "  the two towers as record floors focused from a ruleset, read against tower_lift and"
                                  " tower_lower's kernels and a host oracle\n");
     int ok = sim_job_submit(&results, "record_tower_test", count, arguments, TOWER_TEST_DECLARED);
-    unsigned long long max = 1ull;
+    unsigned long long max = 1ULL;
     for (unsigned int block = 0u; block < TOWER_TEST_BLOCKS; block += 1u)
     {
         const unsigned long long *const extent = s_tower_test_extent[block];

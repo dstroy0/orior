@@ -26,10 +26,10 @@ static CliRegion s_opened;
 // `length` bytes of the pattern into s_bytes
 static void pattern_written(unsigned long long length)
 {
-    for (unsigned long long at = 0ull; at < length; at += 1ull)
+    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
     {
         // the pattern's byte is below 251
-        s_bytes[at] = (unsigned char)((at * 31ull) % 251ull);
+        s_bytes[at] = (unsigned char)((at * 31ULL) % 251ULL);
     }
 }
 
@@ -52,7 +52,7 @@ void setUp(void)
     cli_unity_begun();
     memor.set(&(MemoriaCfg){.dst = &s_region, .val = 0, .bytes = sizeof(s_region)});
     memor.set(&(MemoriaCfg){.dst = &s_opened, .val = 0, .bytes = sizeof(s_opened)});
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
     pattern_written(REGION_BYTES);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_transfer_region_bytes.region_with, CliTransferRegionBytesCfg, .region = &s_region,
                                 .bytes = s_bytes, .size = REGION_BYTES, .err_msg = &s_err_msg));
@@ -86,14 +86,14 @@ void test_a_region_outlives_the_handle_it_was_created_by(void)
 
 void test_a_region_declared_larger_than_it_is_is_refused(void)
 {
-    TEST_ASSERT_FALSE(region_opened(1ull << 28u));
-    TEST_ASSERT_NOT_EQUAL(0ull, s_err_msg.at);
+    TEST_ASSERT_FALSE(region_opened(1ULL << 28u));
+    TEST_ASSERT_NOT_EQUAL(0ULL, s_err_msg.at);
 }
 
 void test_windows_a_shared_region_cannot_be_mapped_for_writing(void)
 {
 #if defined(_WIN32)
-    unsigned long long shared = 0ull;
+    unsigned long long shared = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_region_free, CliTransferCfg, .region_read = &s_region, .process = cli_process_own(),
                                 .theirs = &shared, .err_msg = &s_err_msg));
     // the handle was made in this process, and a view the system refuses is NULL
@@ -111,7 +111,7 @@ void test_windows_a_shared_region_cannot_be_mapped_for_writing(void)
 void test_windows_a_shared_region_reads_what_it_contains(void)
 {
 #if defined(_WIN32)
-    unsigned long long shared = 0ull;
+    unsigned long long shared = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_region_free, CliTransferCfg, .region_read = &s_region, .process = cli_process_own(),
                                 .theirs = &shared, .err_msg = &s_err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = &s_opened,

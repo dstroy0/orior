@@ -38,7 +38,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
-        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ull};
+        VerbaLinea line = {s_events[s_event_count], sizeof(s_events[0]), 0ULL};
         mmgr_line_put(&line, args->event);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put_n(&line, args->json, args->size);
@@ -51,7 +51,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
-    mmgr_line_put(&line, (line.at > 0ull) ? "," : "");
+    mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
     mmgr_line_decimal(&line, args->count, 1u);
     s_passed_on_at = line.at;
     (void)mmgr_line_finish(&line);
@@ -99,12 +99,12 @@ static const char *files_edited(const char *edit)
 {
     static char s_written[4096];
     const unsigned int read = text_parsed(edit);
-    VerbaLinea written = {s_written, sizeof(s_written), 0ull};
+    VerbaLinea written = {s_written, sizeof(s_written), 0ULL};
     EMBED_CALL(cli_servers_json_tree_out_internal.workspace_edit_get, CliServersJsonTreeOutCtx, .json = s_json,
                .edit = read, .tree = NULL, .out = &written);
     (void)mmgr_line_finish(&written);
     const unsigned int files = text_parsed(s_written);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                           .json_read = s_json, .array = files, .index = at) != CLI_JSON_NONE;
          at += 1u)
@@ -143,7 +143,7 @@ static void sample_uri(char *uri)
 // what a server sends on its own received, its answer in s_out
 static const char *server_requested(const char *method, const char *params)
 {
-    VerbaLinea answer = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea answer = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_lsp_recv.recv, CliLspRecvCfg, .context = (void *)&s_sink, .method = method, .params = params,
                .size = CLI_UNITY_LENGTH(params), .answer = &answer);
     (void)mmgr_line_finish(&answer);
@@ -168,7 +168,7 @@ static unsigned int event_items(unsigned int at, const char *member)
 static void diagnostics_published(const char *uri, unsigned int items)
 {
     static char s_params[1024];
-    VerbaLinea line = {s_params, sizeof(s_params), 0ull};
+    VerbaLinea line = {s_params, sizeof(s_params), 0ULL};
     mmgr_line_put(&line, "{\"uri\":\"");
     mmgr_line_put(&line, uri);
     mmgr_line_put(&line, "\",\"diagnostics\":[");
@@ -201,7 +201,7 @@ static void release_run_result(void)
     }
     s_release_run_result = 1;
     EMBED_CALL(cli_lsp_length.key_get, CliLspLengthCfg, .uri = s_uri, .length = sizeof(s_uri) - 1u, .key = key);
-    s_passed_on_at = 0ull;
+    s_passed_on_at = 0ULL;
     s_passed_on[0] = '\0';
     EMBED_CALL(cli_servers_key_checker_internal.wait_on, CliServersKeyCheckerCtx, .checker = 0u, .key = key);
     diagnostics_published(s_uri, 1u);
@@ -270,14 +270,14 @@ void test_params_that_did_not_fit_their_line_are_refused_with_no_server_reached(
 {
     char params_text[4];
     char why[128];
-    VerbaLinea params = {params_text, sizeof(params_text), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea params = {params_text, sizeof(params_text), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliLspAnswer answer;
     mmgr_line_put(&params, "{\"longer\":1}");
     TEST_ASSERT_FALSE(EMBED_CALL(cli_servers_err_msg_internal.request, CliServersErrMsgCtx, .server = NULL,
-                                 .method = "textDocument/hover", .params = &params, .wait = 0ull, .answer = &answer,
+                                 .method = "textDocument/hover", .params = &params, .wait = 0ULL, .answer = &answer,
                                  .err_msg = &err_msg));
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, err_msg.at);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, err_msg.at);
     TEST_ASSERT_NULL(answer.message);
 }
 
@@ -305,13 +305,13 @@ void test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order(v
             }
         }
         TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
-                                            .path = path, .bytes = "", .size = 0ull),
+                                            .path = path, .bytes = "", .size = 0ULL),
                                  s_created[at]);
     }
-    VerbaLinea out = {list_entries, sizeof(list_entries), 0ull};
+    VerbaLinea out = {list_entries, sizeof(list_entries), 0ULL};
     EMBED_CALL(cli_servers_root_out_internal.projects_in, CliServersRootOutCtx, .root = root, .name = "Cargo.toml",
                .out = &out);
-    VerbaLinea want = {required, sizeof(required), 0ull};
+    VerbaLinea want = {required, sizeof(required), 0ULL};
     mmgr_line_ch(&want, '[');
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
@@ -323,30 +323,30 @@ void test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order(v
     mmgr_line_ch(&want, ']');
     (void)mmgr_line_finish(&want);
     CLI_TEST_ASSERT_TEXT(required, list_entries, out.at);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_servers_launch_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_servers_launch_owner));
 }
 
 void test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done(void)
 {
     int on = 0;
     unsigned int waiting = 1u;
-    unsigned long long done = 0ull;
-    unsigned long long total = 0ull;
-    EMBED_CALL(cli_servers_sink_internal.check_set, CliServersSinkCtx, .on = 1, .sink = &s_sink, .done = 3ull,
-               .total = 10ull);
+    unsigned long long done = 0ULL;
+    unsigned long long total = 0ULL;
+    EMBED_CALL(cli_servers_sink_internal.check_set, CliServersSinkCtx, .on = 1, .sink = &s_sink, .done = 3ULL,
+               .total = 10ULL);
     cli_servers_stop_check();
     EMBED_CALL(cli_servers_on_internal.check_count, CliServersOnCtx, .on_pointer = &on, .waiting_u32s = &waiting,
                .done_pointer = &done, .total_pointer = &total);
     const unsigned int moves = s_check_moves;
-    EMBED_CALL(cli_servers_sink_internal.check_set, CliServersSinkCtx, .on = 0, .sink = NULL, .done = 0ull,
-               .total = 0ull);
+    EMBED_CALL(cli_servers_sink_internal.check_set, CliServersSinkCtx, .on = 0, .sink = NULL, .done = 0ULL,
+               .total = 0ULL);
     TEST_ASSERT_EQUAL_UINT(0u, waiting);
-    TEST_ASSERT_EQUAL_UINT64(3ull, done);
-    TEST_ASSERT_EQUAL_UINT64(3ull, total);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, done);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, total);
     TEST_ASSERT_TRUE(on);
     TEST_ASSERT_EQUAL_UINT(1u, moves);
-    TEST_ASSERT_EQUAL_UINT64(3ull, s_check_done);
-    TEST_ASSERT_EQUAL_UINT64(3ull, s_check_total);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, s_check_done);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, s_check_total);
 }
 
 void test_clangd_serves_c(void)
@@ -412,7 +412,7 @@ static void box_diagnosed(const CliServerDiagnosticsCfg *args)
         mmgr_line_put_n(&line, args->item[item].message, args->item[item].message_length);
         mmgr_line_ch(&line, '|');
     }
-    if (mmgr_line_finish(&line) != 0ull)
+    if (mmgr_line_finish(&line) != 0ULL)
     {
         // the size, below the bound of s_box_messages, widened into the atomic word
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_box_messages_size,
@@ -428,7 +428,7 @@ static int box_server_found(const char *language, const char *name, const char *
 {
     char root[CLI_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_language_internal.spec_for, CliServersLanguageCtx, .language = language,
                                 .spec = &s_spec));
     cli_unity_folder(name, root);
@@ -463,7 +463,7 @@ static int box_server_found(const char *language, const char *name, const char *
     TEST_ASSERT_TRUE(EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = opened,
                                 .language_id = language_id, .text = texts[0], .length = CLI_UNITY_LENGTH(texts[0]),
                                 .err_msg = &err_msg));
-    const unsigned long long until = cli_clock_milliseconds() + 180000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 180000ULL;
     int found = 0;
     while (!found && (cli_clock_milliseconds() < until) &&
            EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server))
@@ -476,7 +476,7 @@ static int box_server_found(const char *language, const char *name, const char *
     }
     // the failure names whether the server still ran, the messages that it sent, and the last line of its errors
     static char s_failure[sizeof(s_box_messages) + CLI_LSP_COMPLAINT + 64u];
-    VerbaLinea failure = {s_failure, sizeof(s_failure), 0ull};
+    VerbaLinea failure = {s_failure, sizeof(s_failure), 0ULL};
     mmgr_line_put(&failure, EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server) ? "still ran; messages: "
                                                                                                : "ended; messages: ");
     mmgr_line_put_n(&failure, s_box_messages,
@@ -528,7 +528,7 @@ void test_zig_mojo_ansible_rust_and_python_each_have_a_server(void)
 void test_a_hover_of_markdown_reads_as_markdown(void)
 {
     const unsigned int read = text_parsed("{\"type\":\"markdown\",\"value\":\"**x**\"}");
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_servers_json_out_internal.markdown_get, CliServersJsonOutCtx, .json = s_json, .contents = read,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("**x**", s_out, out.at);
@@ -537,7 +537,7 @@ void test_a_hover_of_markdown_reads_as_markdown(void)
 void test_a_hover_of_code_and_words_reads_as_markdown(void)
 {
     const unsigned int read = text_parsed("[{\"language\":\"cpp\",\"value\":\"int x\"},\"a note\"]");
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_servers_json_out_internal.markdown_get, CliServersJsonOutCtx, .json = s_json, .contents = read,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("```cpp\nint x\n```\n\na note", s_out, out.at);
@@ -547,7 +547,7 @@ void test_a_workspace_edits_changes_read_the_first_edit_first(void)
 {
     static char s_edit[4096];
     char uri[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {s_edit, sizeof(s_edit), 0ull};
+    VerbaLinea line = {s_edit, sizeof(s_edit), 0ULL};
     sample_uri(uri);
     mmgr_line_put(&line, "{\"changes\":{\"");
     mmgr_line_put(&line, uri);
@@ -564,7 +564,7 @@ void test_a_workspace_edits_document_changes_read_a_file_created_not_among_them(
 {
     static char s_edit[4096];
     char uri[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {s_edit, sizeof(s_edit), 0ull};
+    VerbaLinea line = {s_edit, sizeof(s_edit), 0ULL};
     sample_uri(uri);
     mmgr_line_put(&line, "{\"documentChanges\":[{\"textDocument\":{\"uri\":\"");
     mmgr_line_put(&line, uri);
@@ -579,7 +579,7 @@ void test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_relea
 {
     char uri[CLI_PATH_MAX_LEN];
     static char s_edit[4096];
-    VerbaLinea line = {s_edit, sizeof(s_edit), 0ull};
+    VerbaLinea line = {s_edit, sizeof(s_edit), 0ULL};
     sample_uri(uri);
     mmgr_line_put(&line, "{\"changes\":{\"");
     mmgr_line_put(&line, uri);
@@ -588,10 +588,10 @@ void test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_relea
     mmgr_line_put(&line, "]}}");
     (void)mmgr_line_finish(&line);
     (void)files_edited(s_edit);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_servers_edits_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_servers_edits_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_servers_edits_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_servers_edits_owner));
     // the workspace edits read are a few files of a few edits each, far below the capacity of every edit and file
-    TEST_ASSERT_LESS_THAN_UINT64(16384ull, mmgr_owner_hw(g_cli_servers_edits_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(16384ULL, mmgr_owner_hw(g_cli_servers_edits_owner));
 }
 
 void test_edits_are_written_by_utf16_columns_the_line_ends_preserved(void)
@@ -599,8 +599,8 @@ void test_edits_are_written_by_utf16_columns_the_line_ends_preserved(void)
     static const char s_text[] = "a\xF0\x9F\x98\x80"
                                  "b x\r\nsecond x\r\n";
     const CliTextEdit edits[3] = {
-        {{0u, 3u}, {0u, 4u}, "B", 1ull}, {{1u, 7u}, {1u, 8u}, "yy", 2ull}, {{0u, 5u}, {0u, 9u}, "!", 1ull}};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+        {{0u, 3u}, {0u, 4u}, "B", 1ULL}, {{1u, 7u}, {1u, 8u}, "yy", 2ULL}, {{0u, 5u}, {0u, 9u}, "!", 1ULL}};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_edits_out.text_apply, CliEditsOutCfg, .text = s_text, .size = sizeof(s_text) - 1u,
                                 .edits = edits, .count = 3u, .out = &out));
     CLI_TEST_ASSERT_TEXT("a\xF0\x9F\x98\x80"
@@ -655,8 +655,8 @@ void test_pythons_analysis_is_alike_either_way(void)
                    .object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                         .json_read = s_json, .array = python, .index = 0u),
                    .name = "analysis");
-    VerbaLinea one = {first, sizeof(first), 0ull};
-    VerbaLinea two = {second, sizeof(second), 0ull};
+    VerbaLinea one = {first, sizeof(first), 0ULL};
+    VerbaLinea two = {second, sizeof(second), 0ULL};
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = s_json, .node = analysis,
                .out = &one, .indent = 0u, .sorted = 1);
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = s_json,
@@ -727,8 +727,8 @@ void test_a_report_of_an_attribute_names_it_and_its_class(void)
                                    "is unknown";
     const char *name = NULL;
     const char *class_name = NULL;
-    unsigned long long name_size = 0ull;
-    unsigned long long class_size = 0ull;
+    unsigned long long name_size = 0ULL;
+    unsigned long long class_size = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_length_internal.attribute_get, CliServersLengthCtx, .message = s_report,
                                 .length = sizeof(s_report) - 1u, .name_pointer = &name, .name_size = &name_size,
                                 .class_name = &class_name, .class_size = &class_size));
@@ -741,8 +741,8 @@ void test_another_report_names_no_attribute(void)
     static const char s_other[] = "Import \"x\" could not be resolved";
     const char *name = NULL;
     const char *class_name = NULL;
-    unsigned long long name_size = 0ull;
-    unsigned long long class_size = 0ull;
+    unsigned long long name_size = 0ULL;
+    unsigned long long class_size = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_servers_length_internal.attribute_get, CliServersLengthCtx, .message = s_other,
                                  .length = sizeof(s_other) - 1u, .name_pointer = &name, .name_size = &name_size,
                                  .class_name = &class_name, .class_size = &class_size));
@@ -780,7 +780,7 @@ static void jobs_passed(void *context)
     for (unsigned int at = 0u; at < JOBS_EACH; at += 1u)
     {
         unsigned int value = first + at;
-        const unsigned long long until = cli_clock_milliseconds() + 10000ull;
+        const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
         int passed = 0;
         while (!passed && (cli_clock_milliseconds() < until))
         {
@@ -813,7 +813,7 @@ void test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes(void
         s_jobs_thread[at] = (CliThread){jobs_passed, &s_jobs_first[at], PLATFORM_PRIORITY_WORK};
         TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_jobs_thread[at]));
     }
-    const unsigned long long until = cli_clock_milliseconds() + 10000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
     while ((EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_jobs_run) +
                 EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_jobs_empty) <
             JOBS_THREADS * JOBS_EACH) &&
@@ -852,7 +852,7 @@ void test_the_check_slices_a_file_a_viewports_height_at_a_time(void)
 {
     // a C file of 150 lines: a function whose body runs past two windows
     static char text[8192];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "int body(int n)\n{\n");
     for (unsigned int at = 0u; at < 147u; at += 1u)
     {
@@ -865,7 +865,7 @@ void test_the_check_slices_a_file_a_viewports_height_at_a_time(void)
     cli_unity_file(tree, "long.c", text);
     s_windows = 0u;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int cut = EMBED_CALL(cli_servers_path_size_root_err_msg_internal.slices_cut, CliServersPathSizeRootErrMsgCtx,
                                .path = "long.c", .size = size, .root = tree, .err_msg = &err_msg, .text = text,
                                .window = window_recorded, .context = NULL);

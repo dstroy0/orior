@@ -9,7 +9,7 @@ static char s_text[8192];
 // the wrapper of `program` written into the shared text: its size
 static unsigned long long wrapper_of(const char *program)
 {
-    VerbaLinea line = {s_text, sizeof(s_text) - 1u, 0ull};
+    VerbaLinea line = {s_text, sizeof(s_text) - 1u, 0ULL};
     EMBED_CALL(cli_host.are_in, CliHostCfg, .name = program, .line = &line);
     s_text[line.at] = '\0';
     return line.at;
@@ -45,8 +45,8 @@ void test_a_wrapper_runs_on_the_host_in_the_working_directory_with_the_terminal_
 void test_a_wrapper_ends_with_the_arguments(void)
 {
     const unsigned long long size = wrapper_of("cargo");
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(5ull, size);
-    TEST_ASSERT_EQUAL_STRING("\"$@\"\n", s_text + size - 5ull);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(5ULL, size);
+    TEST_ASSERT_EQUAL_STRING("\"$@\"\n", s_text + size - 5ULL);
 }
 
 void test_a_quote_in_a_program_name_is_escaped(void)
@@ -62,8 +62,8 @@ void test_writing_wrappers_skips_the_sandbox_tools_and_bad_names(void)
     cli_unity_folder("host_wrappers", folder);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    TEST_ASSERT_EQUAL_INT64(1ll, EMBED_CALL(cli_host_into.are_ins_write, CliHostIntoCfg, .into = folder, .names = "git\nflatpak-spawn\norior\n../x\n\n", .err_msg = &err_msg));
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_EQUAL_INT64(1LL, EMBED_CALL(cli_host_into.are_ins_write, CliHostIntoCfg, .into = folder, .names = "git\nflatpak-spawn\norior\n../x\n\n", .err_msg = &err_msg));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "git", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "flatpak-spawn", .joined = path);
@@ -74,8 +74,8 @@ void test_outside_a_sandbox_no_stand_ins_are_made(void)
 {
     char into[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_FALSE(cli_sandbox());
     cli_unity_folder("host_into", into);
-    TEST_ASSERT_EQUAL_INT64(-2ll, EMBED_CALL(cli_host_into.prepare, CliHostIntoCfg, .into = into, .names = NULL, .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_INT64(-2LL, EMBED_CALL(cli_host_into.prepare, CliHostIntoCfg, .into = into, .names = NULL, .err_msg = &err_msg));
 }

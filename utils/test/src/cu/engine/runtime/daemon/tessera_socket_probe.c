@@ -57,10 +57,10 @@ int program_main(int count, char **arguments)
         platform_line_out_ended();
     }
     submit.signum.bytes[0] = 0x50u;
-    submit.declared = 1ull;
-    submit.grace_microseconds = 1000000ull;
-    submit.sweep_microseconds = 20000ull;
-    submit.idle_microseconds = 1000000ull;
+    submit.declared = 1ULL;
+    submit.grace_microseconds = 1000000ULL;
+    submit.sweep_microseconds = 20000ULL;
+    submit.idle_microseconds = 1000000ULL;
     submit.daemon_path = NULL;
     submit.error = &error;
     TesseraClient *client = NULL;

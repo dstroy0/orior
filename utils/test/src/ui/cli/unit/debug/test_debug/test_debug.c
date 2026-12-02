@@ -30,20 +30,20 @@ static unsigned long long s_list_consumed;
 static unsigned int step_tree_read(const char *text)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     g_platform_guard->persistent_buf_release(s_step_tree.node,
                                         mmgr_owner_of_buf(platform_pool_series(), s_step_tree.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_step_tree),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_step_tree,
-                      .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 64u, .text_more = 4096ull,
+                      .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 64u, .text_more = 4096ULL,
                       .err_msg = &err_msg, .owner = g_checks_owner);
 }
 
 // node `node` of `json` written compact, its keys in order, into s_out
 static const char *node_written(const CliJson *json, unsigned int node)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &out,
                .indent = 0u, .sorted = 1);
     (void)mmgr_line_finish(&out);
@@ -61,7 +61,7 @@ static const char s_expected[] = "3";
 // process is listed recorded
 static int process_listing(unsigned long long pid)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_debug_out_err_msg_id_step.processes, CliDebugOutErrMsgIdStepCfg, .out = &out);
     unsigned int read = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(s_out, out.at, &read);
@@ -75,12 +75,12 @@ static int process_listing(unsigned long long pid)
                                             .json_read = json, .array = read, .index = at);
         const unsigned int number = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                .json_read = json, .object = one, .name = "pid");
-        unsigned long long value = 0ull;
-        for (unsigned long long digit = 0ull; (number != CLI_JSON_NONE) && (digit < json->node[number].length);
-             digit += 1ull)
+        unsigned long long value = 0ULL;
+        for (unsigned long long digit = 0ULL; (number != CLI_JSON_NONE) && (digit < json->node[number].length);
+             digit += 1ULL)
         {
             // a digit's value is below 10
-            value = (value * 10ull) + (unsigned long long)(json->text[json->node[number].text + digit] - '0');
+            value = (value * 10ULL) + (unsigned long long)(json->text[json->node[number].text + digit] - '0');
         }
         s_own_listing = s_own_listing || (value == cli_process_own());
         if (value == pid)
@@ -103,7 +103,7 @@ static void processes_run_result(void)
 #endif
     PlatformProgram child;
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (s_processes_run_result)
     {
         return;
@@ -147,7 +147,7 @@ static CliDebugSession *position_planned(void)
     static CliDebugPlan s_plan;
     CliDebugSession *const place = cli_debug_position();
     TEST_ASSERT_NOT_NULL(place);
-    for (long long number = 0ll; number < 100ll; number += 1ll)
+    for (long long number = 0LL; number < 100LL; number += 1LL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = place->positioned_cell,
@@ -159,7 +159,7 @@ static CliDebugSession *position_planned(void)
     unsigned int read = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(s_start, sizeof(s_start) - 1u, &read);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_debug_start_table.debug_plan, CliDebugStartCfg, .place = place, .root = ".", .json = json,
                      .start = read, .options = CLI_JSON_NONE, .plan = &s_plan, .err_msg = &err_msg);
     return place;
@@ -232,7 +232,7 @@ void test_a_functions_bytecode_is_read_with_its_name_and_lines(void)
     char file[CLI_PATH_MAX_LEN];
     char python[CLI_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("debug_bytecode", dir);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "a.py", .joined = file);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
@@ -242,14 +242,14 @@ void test_a_functions_bytecode_is_read_with_its_name_and_lines(void)
     CliRunResult *const run_result = cli_run_result_alloc();
     const int has_python = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = version, .folder = NULL,
                                       .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
-                           (run_result->code == 0ll);
+                           (run_result->code == 0LL);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     if (!has_python)
     {
         TEST_IGNORE_MESSAGE("no Python to compile the function with");
     }
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    err_msg.at = 0ull;
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_debug_root_out.bytecode, CliDebugRootOutCfg, .root = dir, .path = file, .line = 4u,
                                 .out = &out, .err_msg = &err_msg));
     unsigned int read = CLI_JSON_NONE;
@@ -273,7 +273,7 @@ void test_a_functions_bytecode_is_read_with_its_name_and_lines(void)
                                              .object = one, .name = "line");
         found = cellul.starts(&(CatenaFinitaCfg){
                     .src = cli_unity_member_text(one, "text"), .other = "BINARY_OP", .cap = CLI_POOL_BYTES}) &&
-                (line != CLI_JSON_NONE) && (json->node[line].length == 1ull) &&
+                (line != CLI_JSON_NONE) && (json->node[line].length == 1ULL) &&
                 (json->text[json->node[line].text] == '4');
     }
     TEST_ASSERT_TRUE(found);
@@ -297,13 +297,13 @@ void test_the_processes_are_listing_in_their_own_cells_released_once_written(voi
 {
     processes_run_result();
     TEST_ASSERT_EQUAL_UINT64(s_in_use_before, s_in_use_after);
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, s_high_water);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, s_high_water);
 }
 
 void test_the_list_is_quick_enough_for_a_picker(void)
 {
     processes_run_result();
-    TEST_ASSERT_LESS_THAN_UINT64(2000ull, s_list_consumed);
+    TEST_ASSERT_LESS_THAN_UINT64(2000ULL, s_list_consumed);
 }
 
 void test_launch_arguments_read_the_program_and_the_folder(void)
@@ -313,7 +313,7 @@ void test_launch_arguments_read_the_program_and_the_folder(void)
     CliJson to;
     unsigned int read = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(
-        "{\"program\":\"{program}\",\"cwd\":\"{root}\",\"args\":[],\"deep\":{\"file\":\"{path}\"}}", 73ull, &read);
+        "{\"program\":\"{program}\",\"cwd\":\"{root}\",\"args\":[],\"deep\":{\"file\":\"{path}\"}}", 73ULL, &read);
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &to,
                .node_json_node_pointer = s_to_nodes, .nodes_max = 1024u, .text_out = s_to_text,
                .text_max = sizeof(s_to_text));
@@ -330,7 +330,7 @@ void test_a_number_filled_in_is_a_number(void)
     static const char *const s_number[1] = {"412"};
     CliJson to;
     unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed("{\"processId\":\"{pid}\"}", 21ull, &read);
+    const CliJson *const json = cli_unity_parsed("{\"processId\":\"{pid}\"}", 21ULL, &read);
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &to,
                .node_json_node_pointer = s_to_nodes, .nodes_max = 1024u, .text_out = s_to_text,
                .text_max = sizeof(s_to_text));
@@ -345,7 +345,7 @@ void test_a_frame_counts_its_line_from_zero(void)
                                   "13,\"instructionPointerReference\":\"0x1000\"}";
     unsigned int read = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(s_frame, sizeof(s_frame) - 1u, &read);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_debug_out_internal.frame_write, CliDebugOutCtx, .json = json, .frame = read, .named = NULL,
                .context = NULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("{\"id\":7,\"name\":\"main\",\"path\":\"/t/a.c\",\"line\":5,\"col\":12,\"ip\":\"0x1000\"}",
@@ -358,7 +358,7 @@ void test_breakpoints_retain_their_conditions_counts_and_messages(void)
                                  "\"line\":11,\"log\":\"x is {x}\"}]";
     unsigned int read = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(s_sent, sizeof(s_sent) - 1u, &read);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_debug_session_internal.breakpoints_write, CliDebugSessionCtx, .json = json, .breakpoints = read,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("[{\"line\":5},{\"line\":10,\"condition\":\"x > 2\",\"hitCondition\":\">= 3\"},{\"line\":12,"
@@ -379,8 +379,8 @@ void test_a_session_accepts_the_files_of_its_language(void)
 void test_memory_comes_as_base64(void)
 {
     unsigned char bytes[16];
-    TEST_ASSERT_EQUAL_UINT64(5ull, EMBED_CALL(cli_debug_text_internal.base64, CliDebugTextCtx, .text = "SGVsbG8=",
-                                              .size = 8ull, .out_bytes = bytes, .capacity = sizeof(bytes)));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, EMBED_CALL(cli_debug_text_internal.base64, CliDebugTextCtx, .text = "SGVsbG8=",
+                                              .size = 8ULL, .out_bytes = bytes, .capacity = sizeof(bytes)));
     TEST_ASSERT_EQUAL_MEMORY("Hello", bytes, 5u);
 }
 
@@ -388,8 +388,8 @@ void test_every_byte_of_memory_comes_through_base64(void)
 {
     static const unsigned char s_requested[4] = {0u, 1u, 2u, 255u};
     unsigned char bytes[16];
-    TEST_ASSERT_EQUAL_UINT64(4ull, EMBED_CALL(cli_debug_text_internal.base64, CliDebugTextCtx, .text = "AAEC/w==",
-                                              .size = 8ull, .out_bytes = bytes, .capacity = sizeof(bytes)));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, EMBED_CALL(cli_debug_text_internal.base64, CliDebugTextCtx, .text = "AAEC/w==",
+                                              .size = 8ULL, .out_bytes = bytes, .capacity = sizeof(bytes)));
     TEST_ASSERT_EQUAL_MEMORY(s_requested, bytes, 4u);
 }
 
@@ -441,10 +441,10 @@ void test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts(void)
     CliDebugSession *const place = position_planned();
     TEST_ASSERT_EQUAL_UINT(100u, place->positioned_count);
     TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_POSITIONED, place->positioned_capacity);
-    long long placed = 0ll;
+    long long placed = 0LL;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = place->positioned_cell, .offset = 99ull * sizeof(placed), .dst = &placed, .bytes = sizeof(placed)});
-    TEST_ASSERT_EQUAL_INT64(99ll, placed);
+        .cell = place->positioned_cell, .offset = 99ULL * sizeof(placed), .dst = &placed, .bytes = sizeof(placed)});
+    TEST_ASSERT_EQUAL_INT64(99LL, placed);
     position_freed(place);
 }
 
@@ -452,7 +452,7 @@ void test_a_positions_start_is_a_tree_of_its_own(void)
 {
     CliDebugSession *const place = position_planned();
     TEST_ASSERT_NOT_NULL(place->start.cell);
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_in_use(g_cli_debug_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_in_use(g_cli_debug_owner));
     position_freed(place);
 }
 
@@ -463,14 +463,14 @@ void test_all_of_a_position_is_released_as_it_is_freed(void)
     TEST_ASSERT_FALSE(place->reserved);
     TEST_ASSERT_NULL(place->positioned_cell);
     TEST_ASSERT_NULL(place->start.cell);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_debug_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_debug_owner));
 }
 
 void test_c_rust_and_python_each_have_a_debugger(void)
 {
     CliJson json;
     const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
-                                             .json_out = &json, .nodes_more = 0u, .text_more = 0ull);
+                                             .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
     const int c_debugger = tool_has(&json, manifest, "c", NULL);
     const int rust_debugger = tool_has(&json, manifest, "rust", NULL);
     const int python_debugger = tool_has(&json, manifest, "python", NULL);
@@ -486,7 +486,7 @@ void test_c_and_rust_have_a_build_and_python_does_not(void)
 {
     CliJson json;
     const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
-                                             .json_out = &json, .nodes_more = 0u, .text_more = 0ull);
+                                             .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
     const int c_build = tool_has(&json, manifest, NULL, "c.c");
     const int rust_build = tool_has(&json, manifest, NULL, "rust");
     const int python_build = tool_has(&json, manifest, NULL, "python");

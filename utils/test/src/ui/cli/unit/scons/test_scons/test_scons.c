@@ -20,7 +20,7 @@ static unsigned int findings_of(const char *name, const char *text)
 {
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = s_dir, .path = path, .text = text, .size = CLI_UNITY_LENGTH(text), .out = &out);
     unsigned int found = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
@@ -37,10 +37,10 @@ static const char *message_of(unsigned int finding)
 static unsigned long long range_number(unsigned int finding, const char *end, const char *name)
 {
     const unsigned int number = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = finding, .name = "range"), .name = end), .name = name);
-    unsigned long long value = 0ull;
-    for (unsigned long long at = 0ull; EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json, .node = number, .type = CFG_JSON_NUMBER) && (at < s_json->node[number].length); at += 1ull)
+    unsigned long long value = 0ULL;
+    for (unsigned long long at = 0ULL; EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json, .node = number, .type = CFG_JSON_NUMBER) && (at < s_json->node[number].length); at += 1ULL)
     {
-        value = value * 10ull + (unsigned long long)(s_json->text[s_json->node[number].text + at] - '0');
+        value = value * 10ULL + (unsigned long long)(s_json->text[s_json->node[number].text + at] - '0');
     }
     return value;
 }
@@ -100,9 +100,9 @@ void test_the_finding_is_positioned_on_the_name(void)
 {
     const unsigned int found = findings_of("src/SConscript", s_sub);
     const unsigned int finding = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = found, .index = 0u);
-    TEST_ASSERT_EQUAL_UINT64(0ull, range_number(finding, "start", "line"));
-    TEST_ASSERT_EQUAL_UINT64(17ull, range_number(finding, "start", "character"));
-    TEST_ASSERT_EQUAL_UINT64(22ull, range_number(finding, "end", "character"));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, range_number(finding, "start", "line"));
+    TEST_ASSERT_EQUAL_UINT64(17ULL, range_number(finding, "start", "character"));
+    TEST_ASSERT_EQUAL_UINT64(22ULL, range_number(finding, "end", "character"));
 }
 
 void test_an_imported_name_is_defined_for_the_script(void)
@@ -157,7 +157,7 @@ void test_the_scons_checks_report_their_peak_memory(void)
 {
     (void)findings_of("src/SConscript", s_sub);
     char report[160];
-    VerbaLinea line = {report, sizeof(report), 0ull};
+    VerbaLinea line = {report, sizeof(report), 0ULL};
     EMBED_CALL(cli_scons_internal.cells_usage_write, CliSconsCtx, .out = &line);
     (void)mmgr_line_finish(&line);
     const char *const peak = cellul.chr(&(CatenaFinitaCfg){.src = report, .cap = CLI_POOL_BYTES, .byte = ' '});

@@ -301,13 +301,13 @@ int qasm_expect_ident(QasmParser *parser, char *name, unsigned int *token_at)
 int qasm_expect_count(QasmParser *parser, unsigned int *count)
 {
     const QasmToken *const token = qasm_peek(parser);
-    unsigned long long value = 0ull;
+    unsigned long long value = 0ULL;
     int digits = (token->type == QASM_TOKEN_NUMBER);
     for (unsigned int at = 0u; digits && (at < token->length); at += 1u)
     {
         const char c = parser->text[token->start + at];
-        digits = qasm_is_digit(c) && (value < 100000000ull);
-        value = (value * 10ull) + (unsigned long long)(c - '0');
+        digits = qasm_is_digit(c) && (value < 100000000ULL);
+        value = (value * 10ULL) + (unsigned long long)(c - '0');
     }
     if (!digits)
     {
@@ -351,7 +351,7 @@ int qasm_number(QasmParser *parser, const QasmToken *token, QasmAngle *value)
     {
         return 0;
     }
-    qasm_exact_set(&number.den, 1ull, 0);
+    qasm_exact_set(&number.den, 1ULL, 0);
     if (!qasm_exact_ok(parser, orior_exact_scale_by_ten(&number.den, places)))
     {
         return 0;

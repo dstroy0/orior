@@ -108,7 +108,7 @@ static void arrival_output(ArrivalProgram *program, unsigned int step)
 // a cell of `count` elements of `size` bytes, cleared, on the temporary tier, NULL where the pool cannot meet it
 static void *arrival_cleared(unsigned long long count, unsigned long long size)
 {
-    return platform_cell_cleared((count != 0ull) ? count : 1ull, size, platform_place_g_program_owner, 1);
+    return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, 1);
 }
 
 // (re, im) times (c_re + i c_im), each product divided by S and wrapped to 64 bits
@@ -173,7 +173,7 @@ static void arrival_put(unsigned int *record, unsigned int offset, unsigned int 
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int to = offset + bit;
-        const unsigned int bit_value = (bit < 64u) ? (unsigned int)(((unsigned long long)value >> bit) & 1ull)
+        const unsigned int bit_value = (bit < 64u) ? (unsigned int)(((unsigned long long)value >> bit) & 1ULL)
                                                    : (unsigned int)((value < 0) ? 1u : 0u);
         record[to / 32u] = (record[to / 32u] & ~(1u << (to % 32u))) | (bit_value << (to % 32u));
     }
@@ -250,16 +250,16 @@ int program_main(int count, char **arguments)
     int read = (in != NULL) && (platform_file_read_items(header, sizeof(long long), 6u, in) == 6u) && (header[0] > 0) &&
                (header[2] > 0) && (header[3] > 0) && (header[4] > 0) && (header[4] <= header[0]) && (header[5] > 0) &&
                (header[0] % header[5] == 0);
-    const unsigned long long lanes = read ? (unsigned long long)header[0] : 0ull;
-    const unsigned long long first = read ? (unsigned long long)header[1] : 0ull;
+    const unsigned long long lanes = read ? (unsigned long long)header[0] : 0ULL;
+    const unsigned long long first = read ? (unsigned long long)header[1] : 0ULL;
     const unsigned int sweeps = read ? (unsigned int)header[2] : 0u;
     const unsigned int floors = read ? (unsigned int)header[3] : 0u;
-    const unsigned long long checked = read ? (unsigned long long)header[4] : 0ull;
-    const unsigned long long group = read ? (unsigned long long)header[5] : 1ull;
+    const unsigned long long checked = read ? (unsigned long long)header[4] : 0ULL;
+    const unsigned long long group = read ? (unsigned long long)header[5] : 1ULL;
     // the seeds, a cell of the persistent tier: the program reads its input once and keeps it to its end
-    const unsigned long long seed_count = read ? (lanes * 7ull) : 0ull;
+    const unsigned long long seed_count = read ? (lanes * 7ULL) : 0ULL;
     long long *const seeds = (long long *)platform_cell_taken(
-        ((seed_count != 0ull) ? seed_count : 1ull) * sizeof(long long), platform_place_g_program_owner, 0);
+        ((seed_count != 0ULL) ? seed_count : 1ULL) * sizeof(long long), platform_place_g_program_owner, 0);
     read = read && (seeds != NULL) &&
            (platform_file_read_items(seeds, sizeof(long long), (size_t)seed_count, in) == seed_count);
     if (in != NULL)
@@ -321,7 +321,7 @@ int program_main(int count, char **arguments)
     sim_check(&job, ok, "the state lands where the next sweep reads it");
 
     const unsigned long long declared =
-        (2ull * lanes * out_limbs + lanes * ARRIVAL_CONSTANT_LIMBS) * sizeof(unsigned int) + (64ull << 20u);
+        (2ULL * lanes * out_limbs + lanes * ARRIVAL_CONSTANT_LIMBS) * sizeof(unsigned int) + (64ULL << 20u);
     ok = ok && sim_job_submit(&job, "exact_zeta_arrival", count, arguments, declared);
     CycleRecord *record = NULL;
     ok = ok && (cycle_record_load(&positioned.layout, &record, &error) != CYCLE_ERROR);
@@ -330,20 +330,20 @@ int program_main(int count, char **arguments)
     // the first sweep's state in the output's own layout, and every lane's constants
     // and the sums of a boundary, both its parts, and the port check's records, cells of the temporary tier at their
     // counts, each 0 before it fills, that the run gives back as it ends
-    const unsigned long long state_count = ok ? (lanes * out_limbs) : 0ull;
-    const unsigned long long constant_count = ok ? (lanes * ARRIVAL_CONSTANT_LIMBS) : 0ull;
+    const unsigned long long state_count = ok ? (lanes * out_limbs) : 0ULL;
+    const unsigned long long constant_count = ok ? (lanes * ARRIVAL_CONSTANT_LIMBS) : 0ULL;
     const unsigned long long sum_count = (lanes / group) * ARRIVAL_SUM_LIMBS;
     unsigned int *const state = (unsigned int *)arrival_cleared(state_count, sizeof(unsigned int));
     unsigned int *const constants = (unsigned int *)arrival_cleared(constant_count, sizeof(unsigned int));
     unsigned int *const sums = (unsigned int *)arrival_cleared(sum_count, sizeof(unsigned int));
-    unsigned int *const parts = (unsigned int *)arrival_cleared(2ull * sum_count, sizeof(unsigned int));
+    unsigned int *const parts = (unsigned int *)arrival_cleared(2ULL * sum_count, sizeof(unsigned int));
     unsigned int *const host_out = (unsigned int *)arrival_cleared(checked * out_limbs, sizeof(unsigned int));
     unsigned int *const device_out = (unsigned int *)arrival_cleared(checked * out_limbs, sizeof(unsigned int));
     ok = ok && (state != NULL) && (constants != NULL) && (sums != NULL) && (parts != NULL) && (host_out != NULL) &&
          (device_out != NULL);
-    for (unsigned long long lane = 0ull; ok && (lane < lanes); lane += 1ull)
+    for (unsigned long long lane = 0ULL; ok && (lane < lanes); lane += 1ULL)
     {
-        const long long *const seed = &seeds[(size_t)(lane * 7ull)];
+        const long long *const seed = &seeds[(size_t)(lane * 7ULL)];
         unsigned int *const here = &state[(size_t)(lane * out_limbs)];
         for (unsigned int at = 0u; at < 4u; at += 1u)
         {
@@ -353,7 +353,7 @@ int program_main(int count, char **arguments)
         arrival_put(fixed, 0u, 64u, seed[4]);
         arrival_put(fixed, 64u, 64u, seed[5]);
         arrival_put(fixed, 128u, 64u, seed[6]);
-        arrival_put(fixed, 192u, 64u, (long long)(lane % group + 1ull));
+        arrival_put(fixed, 192u, 64u, (long long)(lane % group + 1ULL));
     }
     unsigned int *device_state[2] = {NULL, NULL};
     unsigned int *device_constants = NULL;
@@ -388,14 +388,14 @@ int program_main(int count, char **arguments)
         unsigned int *const from = device_state[sweep % 2u];
         unsigned int *const to = device_state[(sweep + 1u) % 2u];
         const CycleRecordRunRequest run = {
-            record, {from, device_constants, device_shared}, {lanes, lanes, 1ull}, NULL, lanes, to, &error};
+            record, {from, device_constants, device_shared}, {lanes, lanes, 1ULL}, NULL, lanes, to, &error};
         ok = ok && (cycle_record_run(&run) == (long)lanes);
         if (ok && (sweep == 0u))
         {
             // the port check: the same program on the host, from the exact integer library, over the first K lanes
             const CycleRecordHostRequest host = {&positioned.layout,
                                                  {state, constants, shared},
-                                                 {checked, checked, 1ull},
+                                                 {checked, checked, 1ULL},
                                                  NULL,
                                                  checked,
                                                  host_out,
@@ -410,7 +410,7 @@ int program_main(int count, char **arguments)
             {
                 mmgr_line_decimal(platform_file_line(out), n0 + j, 1u);
             }
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = parts, .bytes = (size_t)(2ull * sum_count * sizeof(unsigned int)),
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = parts, .bytes = (size_t)(2ULL * sum_count * sizeof(unsigned int)),
                        .val = 0);
             for (unsigned int part = 0u; ok && (part < 2u); part += 1u)
             {
@@ -421,7 +421,7 @@ int program_main(int count, char **arguments)
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &parts[part * sum_count], .src = sums,
                            .bytes = (size_t)(sum_count * sizeof(unsigned int)));
             }
-            for (unsigned long long run = 0ull; ok && (run < lanes / group); run += 1ull)
+            for (unsigned long long run = 0ULL; ok && (run < lanes / group); run += 1ULL)
             {
                 for (unsigned int part = 0u; part < 2u; part += 1u)
                 {

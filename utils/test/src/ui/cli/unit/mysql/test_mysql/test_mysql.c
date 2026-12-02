@@ -96,7 +96,7 @@ static int row_recorded(const CliDbRowCfg *args)
     for (unsigned int at = 0u; (s_rows < MYSQL_ROWS) && (at < args->count) && (at < MYSQL_VALUES); at += 1u)
     {
         s_null[s_rows][at] = args->values[at].null;
-        const unsigned long long size = args->values[at].null ? 0ull : args->values[at].size;
+        const unsigned long long size = args->values[at].null ? 0ULL : args->values[at].size;
         const unsigned long long copy_len = (size < MYSQL_VALUE - 1u) ? size : MYSQL_VALUE - 1u;
         memor.cpy(&(MemoriaCfg){.dst = s_value[s_rows][at], .src = args->values[at].null ? "" : args->values[at].text, .bytes = copy_len});
         s_value[s_rows][at][copy_len] = '\0';
@@ -110,7 +110,7 @@ static void statement_cancelled(void *context)
 {
     MysqlStopper *const cancel_thread = context;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 400u);
     (void)EMBED_CALL(cli_mysql.cancel_send, CliMysqlCfg, .cancel_read = &cancel_thread->cancel, .err_msg = &err_msg);
 }
@@ -137,14 +137,14 @@ static CliMysql *server_connected(const char *name, const char *user, const char
     char host[CLI_NAME_MAX_LEN];
     unsigned int port = 0u;
     cli_unity_server(name, 3306u, host, &port);
-    return EMBED_CALL(cli_mysql_host.connect, CliMysqlHostCfg, .host = host, .port = port, .user = user, .password = password, .database = "", .wait = 5000ull, .failure = &s_failure);
+    return EMBED_CALL(cli_mysql_host.connect, CliMysqlHostCfg, .host = host, .port = port, .user = user, .password = password, .database = "", .wait = 5000ULL, .failure = &s_failure);
 }
 
 // the password ORIOR_<name>_PASSWORD names into `password`, which is sized for 256: 1, or 0 where it names none
 static int password_read(const char *name, char *password)
 {
     char variable[64];
-    VerbaLinea line = {variable, sizeof(variable), 0ull};
+    VerbaLinea line = {variable, sizeof(variable), 0ULL};
     mmgr_line_put(&line, "ORIOR_");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "_PASSWORD");
@@ -160,7 +160,7 @@ static unsigned long long sleep_stopped(CliMysql *my, int *returned)
     (void)EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_cancel_thread.thread);
     const unsigned long long started = cli_clock_milliseconds();
     s_rows = 0u;
-    *returned = EMBED_CALL(cli_mysql_failure_sql.all, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "SELECT SLEEP(30)", .size = 16ull, .each_row = row_recorded, .context = NULL, .failure = &s_failure);
+    *returned = EMBED_CALL(cli_mysql_failure_sql.all, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "SELECT SLEEP(30)", .size = 16ULL, .each_row = row_recorded, .context = NULL, .failure = &s_failure);
     return cli_clock_milliseconds() - started;
 }
 
@@ -168,7 +168,7 @@ static unsigned long long sleep_stopped(CliMysql *my, int *returned)
 static void thousand_written(char *out)
 {
     static const char *const s_names[3] = {"a", "b", "c"};
-    VerbaLinea line = {out, 2048u, 0ull};
+    VerbaLinea line = {out, 2048u, 0ULL};
     mmgr_line_put(&line, "INSERT INTO orior_test.n SELECT 1 + a.d + 10 * b.d + 100 * c.d, 'x', 0x00FF, NULL FROM ");
     for (unsigned int table = 0u; table < 3u; table += 1u)
     {
@@ -187,7 +187,7 @@ static void thousand_written(char *out)
 // `text` copied into `out`, which is sized for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text)
 {
-    VerbaLinea line = {out, capacity, 0ull};
+    VerbaLinea line = {out, capacity, 0ULL};
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
 }
@@ -251,26 +251,26 @@ static void mysql_run_result(void)
     s_select_columns = head->column_count;
     s_columns_typed = column_is(head, 0u, "n", "int", 1) && column_is(head, 1u, "t", "varchar", 0) && column_is(head, 2u, "b", "binary", 0) && column_is(head, 3u, "at", "timestamp", 0);
     s_rows = 0u;
-    (void)EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = my, .count = 400ull, .each_row = row_recorded, .context = NULL, .done = &s_page_done, .tag = tag, .failure = &s_failure);
+    (void)EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = my, .count = 400ULL, .each_row = row_recorded, .context = NULL, .done = &s_page_done, .tag = tag, .failure = &s_failure);
     s_page_rows = s_rows;
     text_stored(s_page_last, sizeof(s_page_last), s_value[399][0]);
     text_stored(s_page_bytes, sizeof(s_page_bytes), s_value[0][2]);
     s_page_null = s_null[0][3];
     s_rows = 0u;
-    (void)EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = my, .count = 1000ull, .each_row = row_recorded, .context = NULL, .done = &s_remainder_done, .tag = tag, .failure = &s_failure);
+    (void)EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = my, .count = 1000ULL, .each_row = row_recorded, .context = NULL, .done = &s_remainder_done, .tag = tag, .failure = &s_failure);
     s_remainder_rows = s_rows;
-    s_begun = EMBED_CALL(cli_mysql_failure_sql.start, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "BEGIN", .size = 5ull, .failure = &s_failure);
+    s_begun = EMBED_CALL(cli_mysql_failure_sql.start, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "BEGIN", .size = 5ULL, .failure = &s_failure);
     s_begun_rows = EMBED_CALL(cli_mysql_cancel.head, CliMysqlCancelCfg, .mysql = my)->rows;
     statements_run(my, s_delete, 1u);
     s_open_in_transaction = EMBED_CALL(cli_mysql_cancel.in_transaction, CliMysqlCancelCfg, .mysql = my);
     statements_run(my, s_rollback, 1u);
     s_rolled_in_transaction = EMBED_CALL(cli_mysql_cancel.in_transaction, CliMysqlCancelCfg, .mysql = my);
-    s_missing_run_result = EMBED_CALL(cli_mysql_failure_sql.start, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "SELECT * FROM orior_test.none", .size = 29ull, .failure = &s_failure);
+    s_missing_run_result = EMBED_CALL(cli_mysql_failure_sql.start, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "SELECT * FROM orior_test.none", .size = 29ULL, .failure = &s_failure);
     text_stored(s_missing_code, sizeof(s_missing_code), s_failure.code);
     s_sleep_consumed = sleep_stopped(my, &s_sleep_returned);
     s_sleep_rows = s_rows;
     text_stored(s_sleep_value, sizeof(s_sleep_value), s_value[0][0]);
-    VerbaLinea line = {literal, sizeof(literal), 0ull};
+    VerbaLinea line = {literal, sizeof(literal), 0ULL};
     mmgr_line_put(&line, "SELECT ");
     EMBED_CALL(cli_mysql_text.literal, CliMysqlTextCfg, .text = "it's \\ ok", .out = &line);
     s_rows = 0u;
@@ -331,17 +331,17 @@ static void mariadb_run_result(void)
     s_maria_columns = head->column_count;
     s_maria_columns_typed = column_is(head, 0u, "seq", NULL, 1) && column_is(head, 1u, "t", NULL, 0);
     s_rows = 0u;
-    (void)EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = my, .count = 600ull, .each_row = row_recorded, .context = NULL, .done = &s_maria_page_done, .tag = tag, .failure = &s_failure);
+    (void)EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = my, .count = 600ULL, .each_row = row_recorded, .context = NULL, .done = &s_maria_page_done, .tag = tag, .failure = &s_failure);
     s_maria_page_rows = s_rows;
     text_stored(s_maria_page_last, sizeof(s_maria_page_last), s_value[599][1]);
     s_rows = 0u;
-    (void)EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = my, .count = 600ull, .each_row = row_recorded, .context = NULL, .done = &s_maria_remainder_done, .tag = tag, .failure = &s_failure);
+    (void)EMBED_CALL(cli_mysql_failure.rows, CliMysqlFailureCfg, .mysql_out = my, .count = 600ULL, .each_row = row_recorded, .context = NULL, .done = &s_maria_remainder_done, .tag = tag, .failure = &s_failure);
     s_maria_remainder_rows = s_rows;
     // MariaDB fails a statement its KILL QUERY stops, where MySQL has SLEEP return 1
     s_maria_sleep_consumed = sleep_stopped(my, &s_maria_sleep_returned);
     text_stored(s_maria_sleep_code, sizeof(s_maria_sleep_code), s_failure.code);
     s_rows = 0u;
-    s_maria_after_run_result = EMBED_CALL(cli_mysql_failure_sql.all, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "SELECT 2", .size = 8ull, .each_row = row_recorded, .context = NULL, .failure = &s_failure);
+    s_maria_after_run_result = EMBED_CALL(cli_mysql_failure_sql.all, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "SELECT 2", .size = 8ULL, .each_row = row_recorded, .context = NULL, .failure = &s_failure);
     text_stored(s_maria_after_value, sizeof(s_maria_after_value), s_value[0][0]);
     statements_run(my, s_drop, 1u);
     EMBED_CALL(cli_mysql_failure_sql.close, CliMysqlFailureSqlCfg, .mysql_out = my);
@@ -372,10 +372,10 @@ void test_a_power_is_computed_by_its_modulus(void)
     static const unsigned char s_thirteen[1] = {13u};
     static const unsigned char s_modulus[2] = {0x01u, 0xf1u};
     static const unsigned char s_requested[2] = {0x01u, 0xbdu};
-    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[0], .bytes = s_four, .size = 1ull);
-    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[1], .bytes = s_thirteen, .size = 1ull);
-    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[2], .bytes = s_modulus, .size = 2ull);
-    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[3], .bytes = s_requested, .size = 2ull);
+    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[0], .bytes = s_four, .size = 1ULL);
+    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[1], .bytes = s_thirteen, .size = 1ULL);
+    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[2], .bytes = s_modulus, .size = 2ULL);
+    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[3], .bytes = s_requested, .size = 2ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_mysql_out_big_internal.big_pow_mod, CliMysqlOutBigCtx, .base = &s_big[0], .exponent = &s_big[1], .modulus = &s_big[2], .out_big_pointer = &s_big[4]));
     TEST_ASSERT_TRUE(numbers_same(&s_big[4], &s_big[3]));
 }
@@ -401,8 +401,8 @@ void test_a_number_writes_back_padded_to_its_length(void)
     static const unsigned char s_five[5] = {1u, 2u, 3u, 4u, 5u};
     static const unsigned char s_six[6] = {0u, 1u, 2u, 3u, 4u, 5u};
     unsigned char out[6];
-    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[0], .bytes = s_five, .size = 5ull);
-    EMBED_CALL(cli_mysql_big_out_internal.big_to_be, CliMysqlBigOutCtx, .big = &s_big[0], .out = out, .length = 6ull);
+    (void)EMBED_CALL(cli_mysql_internal.big_from_be, CliMysqlCtx, .big_out = &s_big[0], .bytes = s_five, .size = 5ULL);
+    EMBED_CALL(cli_mysql_big_out_internal.big_to_be, CliMysqlBigOutCtx, .big = &s_big[0], .out = out, .length = 6ULL);
     TEST_ASSERT_EQUAL_MEMORY(s_six, out, 6u);
 }
 
@@ -411,7 +411,7 @@ void test_a_padded_message_starts_with_a_zero(void)
     unsigned char seed[20];
     unsigned char padded[128];
     memor.set(&(MemoriaCfg){.dst = seed, .val = 7, .bytes = sizeof(seed)});
-    EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = (const unsigned char *)"secret", .size = 7ull, .seed = seed, .length = 128ull, .padded = padded);
+    EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = (const unsigned char *)"secret", .size = 7ULL, .seed = seed, .length = 128ULL, .padded = padded);
     TEST_ASSERT_EQUAL_UINT8(0u, padded[0]);
 }
 
@@ -421,8 +421,8 @@ void test_an_oaep_seed_unmasks(void)
     unsigned char padded[128];
     unsigned char mask[128];
     memor.set(&(MemoriaCfg){.dst = seed, .val = 7, .bytes = sizeof(seed)});
-    EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = (const unsigned char *)"secret", .size = 7ull, .seed = seed, .length = 128ull, .padded = padded);
-    EMBED_CALL(cli_mysql_size_out_internal.mgf1, CliMysqlSizeOutCtx, .seed = padded + 21, .size = 107ull, .out = mask, .length = 20ull);
+    EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = (const unsigned char *)"secret", .size = 7ULL, .seed = seed, .length = 128ULL, .padded = padded);
+    EMBED_CALL(cli_mysql_size_out_internal.mgf1, CliMysqlSizeOutCtx, .seed = padded + 21, .size = 107ULL, .out = mask, .length = 20ULL);
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT8(seed[at], padded[1u + at] ^ mask[at]);
@@ -437,14 +437,14 @@ void test_an_oaep_block_is_the_empty_labels_hash_then_a_one_and_the_message(void
     unsigned char block[107];
     unsigned char empty[20];
     memor.set(&(MemoriaCfg){.dst = seed, .val = 7, .bytes = sizeof(seed)});
-    EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = (const unsigned char *)"secret", .size = 7ull, .seed = seed, .length = 128ull, .padded = padded);
-    EMBED_CALL(cli_mysql_size_out_internal.mgf1, CliMysqlSizeOutCtx, .seed = seed, .size = 20ull, .out = mask, .length = 107ull);
+    EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = (const unsigned char *)"secret", .size = 7ULL, .seed = seed, .length = 128ULL, .padded = padded);
+    EMBED_CALL(cli_mysql_size_out_internal.mgf1, CliMysqlSizeOutCtx, .seed = seed, .size = 20ULL, .out = mask, .length = 107ULL);
     for (unsigned int at = 0u; at < 107u; at += 1u)
     {
         // the exclusive or of two bytes is a byte
         block[at] = (unsigned char)(padded[21u + at] ^ mask[at]);
     }
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = "", .size = 0ull, .digest = empty);
+    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = "", .size = 0ULL, .digest = empty);
     TEST_ASSERT_EQUAL_MEMORY(empty, block, 20u);
     TEST_ASSERT_EQUAL_MEMORY("\x01secret\0", block + 107u - 8u, 8u);
 }
@@ -457,12 +457,12 @@ void test_mysql_native_passwords_answer_is_mysqls(void)
     unsigned char joined[40];
     unsigned char check[20];
     unsigned char answer[32];
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = "secret", .size = 6ull, .digest = once);
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = 20ull, .digest = twice);
+    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = "secret", .size = 6ULL, .digest = once);
+    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = 20ULL, .digest = twice);
     memor.cpy(&(MemoriaCfg){.dst = joined, .src = s_scramble, .bytes = 20u});
     memor.cpy(&(MemoriaCfg){.dst = joined + 20, .src = twice, .bytes = 20u});
-    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = joined, .size = 40ull, .digest = check);
-    TEST_ASSERT_EQUAL_UINT(20u, EMBED_CALL(cli_mysql_size_password_internal.answer, CliMysqlSizePasswordCtx, .password = "secret", .scramble = s_scramble, .size = 20ull, .caching = 0, .answer = answer));
+    EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = joined, .size = 40ULL, .digest = check);
+    TEST_ASSERT_EQUAL_UINT(20u, EMBED_CALL(cli_mysql_size_password_internal.answer, CliMysqlSizePasswordCtx, .password = "secret", .scramble = s_scramble, .size = 20ULL, .caching = 0, .answer = answer));
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT8(once[at], answer[at] ^ check[at]);
@@ -473,14 +473,14 @@ void test_an_empty_password_answers_nothing(void)
 {
     static const unsigned char s_scramble[20] = "abcdefghijklmnopqrst";
     unsigned char answer[32];
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_mysql_size_password_internal.answer, CliMysqlSizePasswordCtx, .password = "", .scramble = s_scramble, .size = 20ull, .caching = 0, .answer = answer));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_mysql_size_password_internal.answer, CliMysqlSizePasswordCtx, .password = "", .scramble = s_scramble, .size = 20ULL, .caching = 0, .answer = answer));
 }
 
 void test_caching_sha2_passwords_answer_is_32_bytes(void)
 {
     static const unsigned char s_scramble[20] = "abcdefghijklmnopqrst";
     unsigned char answer[32];
-    TEST_ASSERT_EQUAL_UINT(32u, EMBED_CALL(cli_mysql_size_password_internal.answer, CliMysqlSizePasswordCtx, .password = "secret", .scramble = s_scramble, .size = 20ull, .caching = 1, .answer = answer));
+    TEST_ASSERT_EQUAL_UINT(32u, EMBED_CALL(cli_mysql_size_password_internal.answer, CliMysqlSizePasswordCtx, .password = "secret", .scramble = s_scramble, .size = 20ULL, .caching = 1, .answer = answer));
 }
 
 void test_mysql_caching_sha2_signs_in_sealed_then_from_the_servers_cache(void)
@@ -562,7 +562,7 @@ void test_mysql_a_failure_has_the_servers_code(void)
 void test_mysql_a_sleep_stopped_returns_1_at_once(void)
 {
     mysql_ready();
-    TEST_ASSERT_LESS_THAN_UINT64(10000ull, s_sleep_consumed);
+    TEST_ASSERT_LESS_THAN_UINT64(10000ULL, s_sleep_consumed);
     TEST_ASSERT_TRUE(s_sleep_returned);
     TEST_ASSERT_EQUAL_UINT(1u, s_sleep_rows);
     TEST_ASSERT_EQUAL_STRING("1", s_sleep_value);
@@ -615,7 +615,7 @@ void test_mariadb_the_remainder_of_the_rows_come(void)
 void test_mariadb_a_sleep_stopped_fails_at_once(void)
 {
     mariadb_ready();
-    TEST_ASSERT_LESS_THAN_UINT64(10000ull, s_maria_sleep_consumed);
+    TEST_ASSERT_LESS_THAN_UINT64(10000ULL, s_maria_sleep_consumed);
     TEST_ASSERT_FALSE(s_maria_sleep_returned);
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_maria_sleep_code, .other = "1317", .cap = CLI_POOL_BYTES}));
 }

@@ -43,10 +43,10 @@ static void check_that(int passed, const char *what)
 }
 
 // the file joined as a check reads it and as it was before a write, and each of those with its who lines left out
-static char s_text_bytes[QRY_WRITER_RING_BYTES / 4ull];
-static char s_before_bytes[QRY_WRITER_RING_BYTES / 4ull];
-static char s_text_rows_bytes[QRY_WRITER_RING_BYTES / 4ull];
-static char s_before_rows_bytes[QRY_WRITER_RING_BYTES / 4ull];
+static char s_text_bytes[QRY_WRITER_RING_BYTES / 4ULL];
+static char s_before_bytes[QRY_WRITER_RING_BYTES / 4ULL];
+static char s_text_rows_bytes[QRY_WRITER_RING_BYTES / 4ULL];
+static char s_before_rows_bytes[QRY_WRITER_RING_BYTES / 4ULL];
 
 // the `written` bytes at `bytes` ended, of `room`: `bytes`, or NULL where they did not fit
 static const char *ended(char *bytes, size_t room, size_t written)
@@ -156,7 +156,7 @@ int program_main(int count, char **words)
     }
     if (qry_member_filed(
             path, s_written,
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ull)
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -173,7 +173,7 @@ int program_main(int count, char **words)
     check_that(ksc_row_read(s_file.line[4], "run", &s_row) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.answer, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "answers", .ci = EMBED_FALSE)) &&
-                   (s_row.value == 5ull) &&
+                   (s_row.value == 5ULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_row.question, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "stall IADD3 IMAD", .ci = EMBED_FALSE)),
                "a row is read with its answer, its word as a number and its question");

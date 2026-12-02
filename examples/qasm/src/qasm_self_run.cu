@@ -44,7 +44,7 @@ static int qasm_self_inputs(const QasmSelfRequest *request, unsigned int amplitu
     {
         *denominator = qasm_self_one;
         *bits = 2u;
-        for (unsigned long long lane = 0ull; (records != NULL) && (lane < request->lanes); lane += 1ull)
+        for (unsigned long long lane = 0ULL; (records != NULL) && (lane < request->lanes); lane += 1ULL)
         {
             // the lane is below 2^qubits. Its amplitude's field is below the fields' count
             const unsigned int field = QASM_SELF_PARTS * (unsigned int)lane;
@@ -57,7 +57,7 @@ static int qasm_self_inputs(const QasmSelfRequest *request, unsigned int amplitu
     if (records == NULL)
     {
         *denominator = qasm_self_one;
-        for (unsigned long long number = 0ull; ok && (number < numbers); number += 1ull)
+        for (unsigned long long number = 0ULL; ok && (number < numbers); number += 1ULL)
         {
             for (unsigned int part = 0u; ok && (part < QASM_SELF_PARTS); part += 1u)
             {
@@ -66,7 +66,7 @@ static int qasm_self_inputs(const QasmSelfRequest *request, unsigned int amplitu
         }
         *bits = 2u;
     }
-    for (unsigned long long number = 0ull; ok && (number < numbers); number += 1ull)
+    for (unsigned long long number = 0ULL; ok && (number < numbers); number += 1ULL)
     {
         for (unsigned int part = 0u; ok && (part < QASM_SELF_PARTS); part += 1u)
         {
@@ -225,7 +225,7 @@ static int qasm_self_decode(const QasmSelfRequest *request, const QasmSelfProgra
     const QasmRational scale = {*denominator, qasm_self_one};
     const unsigned int out_limbs = program->layout.out_limbs;
     int ok = 1;
-    for (unsigned long long lane = 0ull; ok && (lane < request->lanes); lane += 1ull)
+    for (unsigned long long lane = 0ULL; ok && (lane < request->lanes); lane += 1ULL)
     {
         const unsigned int *const record = &out[lane * out_limbs];
         for (unsigned int amplitude = 0u; ok && (amplitude < amplitudes); amplitude += 1u)
@@ -256,8 +256,8 @@ long qasm_self_run(const QasmSelfRequest *request, QasmSelfMeasurement *measurem
     const unsigned int qubits = request->qubits;
     const int shaped = (measurement != NULL) && (qubits != 0u) && (qubits <= QASM_SELF_QUBITS_MAX) &&
                        ((request->gate_count == 0u) || (request->gates != NULL)) && (request->outputs != NULL) &&
-                       (request->lanes != 0ull) && (request->lanes <= QASM_SELF_LANES_MAX) &&
-                       ((request->inputs != NULL) || (request->lanes == (1ull << qubits)));
+                       (request->lanes != 0ULL) && (request->lanes <= QASM_SELF_LANES_MAX) &&
+                       ((request->inputs != NULL) || (request->lanes == (1ULL << qubits)));
     if (!QASM_CHECK(shaped, request, error, ENGINE_ERROR_REQUEST))
     {
         return QASM_ERROR;

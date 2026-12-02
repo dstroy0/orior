@@ -88,7 +88,7 @@ WorstBit worst_departure(const unsigned long long *counts, double samples)
 int program_main(int argument_count, char **arguments)
 {
     // Default to 2^32, the whole nonce space for one header. Override for a quicker pass.
-    unsigned long long wanted = 4294967296ull;
+    unsigned long long wanted = 4294967296ULL;
     if (argument_count > 1)
     {
         wanted = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[1], .base = 10u);

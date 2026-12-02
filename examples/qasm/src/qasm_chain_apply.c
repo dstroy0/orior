@@ -261,12 +261,12 @@ unsigned int qasm_chain_bond(const QasmChain *chain, unsigned int site)
 
 unsigned long long qasm_chain_elements(const QasmChain *chain)
 {
-    unsigned long long count = 0ull;
+    unsigned long long count = 0ULL;
     for (unsigned int site = 0u; (chain != NULL) && (chain->tensors != NULL) && (site < chain->sites); site += 1u)
     {
         const QasmMatrix *const sigma = &chain->tensors[2u * site];
         // both bonds widen to unsigned long long exactly before they multiply
-        count += 2ull * (unsigned long long)sigma->rows * (unsigned long long)sigma->columns;
+        count += 2ULL * (unsigned long long)sigma->rows * (unsigned long long)sigma->columns;
     }
     return count;
 }

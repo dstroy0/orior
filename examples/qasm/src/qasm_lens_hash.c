@@ -23,21 +23,21 @@ QasmLensSplitMix qasm_lens_splitmix_start(unsigned long long seed, unsigned long
 static unsigned long long qasm_lens_splitmix_next(QasmLensSplitMix *draws)
 {
     draws->state += QASM_LENS_GOLDEN;
-    const unsigned long long mixed = (draws->state ^ (draws->state >> 30u)) * 0xBF58476D1CE4E5B9ull;
-    const unsigned long long remixed = (mixed ^ (mixed >> 27u)) * 0x94D049BB133111EBull;
+    const unsigned long long mixed = (draws->state ^ (draws->state >> 30u)) * 0xBF58476D1CE4E5B9ULL;
+    const unsigned long long remixed = (mixed ^ (mixed >> 27u)) * 0x94D049BB133111EBULL;
     return remixed ^ (remixed >> 31u);
 }
 
 static unsigned int qasm_lens_splitmix_word(QasmLensSplitMix *draws)
 {
     // masked to its low 32 bits, which an unsigned int represents exactly
-    return (unsigned int)(qasm_lens_splitmix_next(draws) & 0xFFFFFFFFull);
+    return (unsigned int)(qasm_lens_splitmix_next(draws) & 0xFFFFFFFFULL);
 }
 
 unsigned int qasm_lens_splitmix_bits(QasmLensSplitMix *draws, unsigned int count)
 {
     // masked below 2^count, count at max QASM_LENS_BITS_MAX < 32, which an unsigned int represents exactly
-    return (unsigned int)(qasm_lens_splitmix_next(draws) & ((1ull << count) - 1ull));
+    return (unsigned int)(qasm_lens_splitmix_next(draws) & ((1ULL << count) - 1ULL));
 }
 
 static unsigned int qasm_lens_rotate_right(unsigned int word, unsigned int count)

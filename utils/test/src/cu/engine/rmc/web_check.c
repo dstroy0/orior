@@ -215,7 +215,7 @@ static int numbered(const char *what, const char *name, const PreceptNode *node,
     {
         arity_of[at] = s_precept_arity[at];
     }
-    unsigned long long number = 0ull;
+    unsigned long long number = 0ULL;
     unsigned int place = 0u;
     tree_number_write(node, nodes - 1u, arity_of, &number, &place);
     if (place > TREE_PLACES)

@@ -32,7 +32,7 @@ static const CliJson *s_json;
 // the findings of `text`, the POM at `path` of the tree at `root`, read into the shared tree: the array's node
 static unsigned int findings_of(const char *root, const char *path, const char *text)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = root, .path = path, .text = text, .size = CLI_UNITY_LENGTH(text), .out = &out);
     unsigned int found = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
@@ -94,7 +94,7 @@ void test_each_fault_of_the_pom_is_found(void)
 void test_a_dependency_listed_again_past_the_cells_first_size_is_found(void)
 {
     static char s_long[1u << 14u];
-    VerbaLinea pom = {s_long, sizeof(s_long), 0ull};
+    VerbaLinea pom = {s_long, sizeof(s_long), 0ULL};
     mmgr_line_put(&pom, "<project>\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>g</groupId>\n  <artifactId>a</artifactId>\n  <version>1</version>\n  <dependencies>\n");
     // twenty dependencies, each with its own artifact, then the first again
     for (unsigned int at = 0u; at < 20u; at += 1u)
@@ -104,7 +104,7 @@ void test_a_dependency_listed_again_past_the_cells_first_size_is_found(void)
         mmgr_line_put(&pom, "</artifactId><version>1</version></dependency>\n");
     }
     mmgr_line_put(&pom, "    <dependency><groupId>g</groupId><artifactId>many0</artifactId><version>1</version></dependency>\n  </dependencies>\n</project>\n");
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&pom));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&pom));
     const unsigned int found = findings_of("/tree", "/tree/pom.xml", s_long);
     TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(found, "pom-duplicate", "g:many0"));
     TEST_ASSERT_EQUAL_UINT(1u, s_json->node[found].count);
@@ -179,13 +179,13 @@ void test_a_compiler_property_completes_inside_the_properties(void)
 void test_every_xml_files_memory_is_released(void)
 {
     (void)findings_of("/tree", "/tree/pom.xml", s_pom);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_xml_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_xml_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_xml_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_xml_owner));
 }
 
 void test_every_models_memory_is_released(void)
 {
     (void)findings_of("/tree", "/tree/pom.xml", s_pom);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_maven_model_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_maven_model_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_maven_model_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_maven_model_owner));
 }

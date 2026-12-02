@@ -395,7 +395,7 @@ void qasm_bitstring(const QasmCircuit *circuit, unsigned long long outcome, char
     size_t at = 0u;
     for (unsigned int clbit = circuit->clbits; (clbit > 0u) && ((at + 1u) < capacity); clbit -= 1u)
     {
-        text[at] = (((outcome >> (clbit - 1u)) & 1ull) != 0ull) ? '1' : '0';
+        text[at] = (((outcome >> (clbit - 1u)) & 1ULL) != 0ULL) ? '1' : '0';
         at += 1u;
     }
     if (capacity != 0u)
@@ -427,8 +427,8 @@ void qasm_units_decimal(const unsigned int units[QASM_WIDE_LIMBS], unsigned int 
     unsigned long long fraction = qasm_exact_small(&part);
     for (unsigned int at = places; at > 0u; at -= 1u)
     {
-        digits[at - 1u] = (char)('0' + (fraction % 10ull));
-        fraction /= 10ull;
+        digits[at - 1u] = (char)('0' + (fraction % 10ULL));
+        fraction /= 10ULL;
     }
     digits[(places < 63u) ? places : 63u] = '\0';
     {

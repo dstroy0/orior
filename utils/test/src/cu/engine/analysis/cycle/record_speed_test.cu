@@ -37,7 +37,7 @@ extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 
 #define SPEED_TEST_ROUNDS 6u
 
-#define SPEED_TEST_KEY 0x5EEDC0DE5EEDC0DEull
+#define SPEED_TEST_KEY 0x5EEDC0DE5EEDC0DEULL
 
 typedef struct
 {
@@ -196,11 +196,11 @@ int program_main(int count, char **arguments)
     unsigned int *const device_out = (unsigned int *)platform_cell_cleared(
         (size_t)SPEED_TEST_CHECKED * out_limbs_max + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
     ok = ok && (atoms != NULL) && (host_out != NULL) && (device_out != NULL);
-    for (unsigned long long word = 0ull; (ok != 0) && (word < ((unsigned long long)SPEED_TEST_LANES * in_limbs_max));
-         word += 1ull)
+    for (unsigned long long word = 0ULL; (ok != 0) && (word < ((unsigned long long)SPEED_TEST_LANES * in_limbs_max));
+         word += 1ULL)
     {
         // a draw's low half is a whole word
-        atoms[word] = (unsigned int)(sim_draw(SPEED_TEST_KEY, word) & 0xFFFFFFFFull);
+        atoms[word] = (unsigned int)(sim_draw(SPEED_TEST_KEY, word) & 0xFFFFFFFFULL);
     }
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
@@ -225,9 +225,9 @@ int program_main(int count, char **arguments)
                          "the fields copied to the device") &&
                      (cycle_record_load(layout, &record, &error) != CYCLE_ERROR);
         sim_check(&results, loaded, program->name);
-        unsigned long long best = ~0ull;
+        unsigned long long best = ~0ULL;
         int ran = loaded;
-        const CycleRecordRunRequest run = {record, {device_atoms, NULL, NULL}, {SPEED_TEST_LANES, 0ull, 0ull},
+        const CycleRecordRunRequest run = {record, {device_atoms, NULL, NULL}, {SPEED_TEST_LANES, 0ULL, 0ULL},
                                            NULL,   SPEED_TEST_LANES,           device_record,
                                            &error};
         for (unsigned int each = 0u; (ran != 0) && (each < SPEED_TEST_RUNS); each += 1u)
@@ -241,7 +241,7 @@ int program_main(int count, char **arguments)
         sim_check(&results, ran, "every run takes every lane, none errored");
         const size_t checked_words = (size_t)SPEED_TEST_CHECKED * layout->out_limbs;
         const CycleRecordHostRequest host = {
-            layout, {atoms, NULL, NULL}, {SPEED_TEST_LANES, 0ull, 0ull}, NULL, SPEED_TEST_CHECKED, host_out, &error};
+            layout, {atoms, NULL, NULL}, {SPEED_TEST_LANES, 0ULL, 0ULL}, NULL, SPEED_TEST_CHECKED, host_out, &error};
         const int same =
             (ran != 0) &&
             sim_status_check(
@@ -251,7 +251,7 @@ int program_main(int count, char **arguments)
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_out,
                         .bytes = checked_words * sizeof(unsigned int)) == 0);
         sim_check(&results, same, "the device's first 65,536 records equal the host's word for word");
-        if ((ran != 0) && (best != 0ull))
+        if ((ran != 0) && (best != 0ULL))
         {
             mmgr_line_put(&results.line, "  ");
             mmgr_line_put(&results.line, program->name);
@@ -266,7 +266,7 @@ int program_main(int count, char **arguments)
             mmgr_line_put(&results.line, ", the best of 5 runs over ");
             mmgr_line_decimal(&results.line, SPEED_TEST_LANES, 1u);
             mmgr_line_put(&results.line, " lanes: ");
-            sim_fraction_print(&results.line, best, 1000ull, 3u);
+            sim_fraction_print(&results.line, best, 1000ULL, 3u);
             mmgr_line_put(&results.line, " ms, ");
             sim_fraction_print(&results.line, SPEED_TEST_LANES, best, 1u);
             mmgr_line_put(&results.line, " million lanes a second\n");

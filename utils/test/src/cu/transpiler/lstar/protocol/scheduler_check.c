@@ -53,7 +53,7 @@ static unsigned int check_records_counted(const char *name)
     static unsigned char s_gathered[4096];
     const unsigned long long size = qry_member_gathered(name, s_gathered, sizeof(s_gathered));
     unsigned int counted = 0u;
-    for (unsigned long long at = 0ull; (size != QRY_MEMBER_UNREAD) && (at < size); at += 1ull)
+    for (unsigned long long at = 0ULL; (size != QRY_MEMBER_UNREAD) && (at < size); at += 1ULL)
     {
         counted += (s_gathered[at] == '\n') ? 1u : 0u;
     }
@@ -78,7 +78,7 @@ int program_main(int count, char **words)
     // the airlock lets a round through a channel whose carrier reads a gated list alone (run_channel_checked): the dry
     // carrier reads none, and the list is named so that the round passes the airlock as a live one does
     const char *const carrier[] = {"dry", "--gated", "gated.txt", NULL};
-    check_that(run_channel_open(carrier, 1000000ull) == 1, "the dry channel opens");
+    check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens");
     RunQuestion *const pool =
         (RunQuestion *)platform_cell_cleared(CHECK_QUESTIONS, sizeof(RunQuestion), platform_place_g_program_owner, 0);
     if (pool == NULL)
@@ -100,7 +100,7 @@ int program_main(int count, char **words)
         s_code[at][0] = (unsigned char)(at & 0xffu);
         s_code[at][1] = (unsigned char)(at >> 8u);
         pool[at].code = s_code[at];
-        pool[at].code_size = 16ull;
+        pool[at].code_size = 16ULL;
         pool[at].registers = 8u;
         pool[at].cases = 1u;
         question[at] = &pool[at];
@@ -121,10 +121,10 @@ int program_main(int count, char **words)
     unsigned int written[CHECK_QUESTIONS];
     unsigned int written_count = 0u;
     const unsigned char *list = NULL;
-    unsigned long long list_size = 0ull;
+    unsigned long long list_size = 0ULL;
     const int listed = qry_member_blob("questions.txt", &list, &list_size, NULL);
     check_that(listed, "the dry channel passed its list to the run's buffer");
-    unsigned long long at_line = 0ull;
+    unsigned long long at_line = 0ULL;
     while (listed && (at_line < list_size) && (written_count < CHECK_QUESTIONS))
     {
         const unsigned char *const line_end = (const unsigned char *)EMBED_CALL(
@@ -135,13 +135,13 @@ int program_main(int count, char **words)
         const size_t copied = (line_length < (sizeof(line) - 1u)) ? line_length : (sizeof(line) - 1u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = list + at_line, .bytes = copied);
         line[copied] = '\0';
-        at_line += (unsigned long long)line_length + 1ull;
+        at_line += (unsigned long long)line_length + 1ULL;
         char code_name[256];
         const unsigned char *code = NULL;
-        unsigned long long code_size = 0ull;
+        unsigned long long code_size = 0ULL;
         PlatformFields scanned;
         if (((platform_fields_text(&scanned, line) && platform_field_word(&scanned, code_name, 256u))) &&
-            qry_member_blob(code_name, &code, &code_size, NULL) && (code_size >= 2ull))
+            qry_member_blob(code_name, &code, &code_size, NULL) && (code_size >= 2ULL))
         {
             written[written_count] = (unsigned int)code[0] | ((unsigned int)code[1] << 8u);
             written_count += 1u;
@@ -171,11 +171,11 @@ int program_main(int count, char **words)
     if (count == 3)
     {
         const char *const panicking[] = {words[2], "panic", "--gated", "gated.txt", NULL};
-        check_that(run_channel_open(panicking, 1000000ull) == 1, "the panicking carrier's channel opens");
+        check_that(run_channel_open(panicking, 1000000ULL) == 1, "the panicking carrier's channel opens");
         const unsigned int starts_before = check_records_counted("carrier_started");
         const unsigned int carried = scheduler_round(question + 2, settles + 2, CHECK_QUESTIONS - 2u);
         run_channel_close();
-        check_that((carried == 0u) && (run_channel_on_line() != 0ull),
+        check_that((carried == 0u) && (run_channel_on_line() != 0ULL),
                    "a carrier that panics on its first question answers nothing, and its panic is on the line");
         // the scheduler puts the max settling question first: whichever it was, the carrier's ending is its answer,
         // and every other question of the round is blocked by the line
@@ -205,12 +205,12 @@ int program_main(int count, char **words)
 
     // the stop: a panic on the line ruled, and every question of the round after it refused with the stop's reason, on
     // the dry channel as on a live one
-    check_that(run_channel_open(carrier, 1000000ull) == 1, "the dry channel opens again");
+    check_that(run_channel_open(carrier, 1000000ULL) == 1, "the dry channel opens again");
     check_that(!run_channel_panic_ruled(), "the run is not stopped before a panic");
     // a clean refusal: the carrier ended clean, and every account the conference receives reads the cause as the
     // question's own instruction. The line closes and the run goes on
-    qry_member_append("panic.txt", (const unsigned char *)"refused", 7ull, QRY_PANIC);
-    check_that(qry_member_panicked() != 0ull, "a refusal's panic opens the line");
+    qry_member_append("panic.txt", (const unsigned char *)"refused", 7ULL, QRY_PANIC);
+    check_that(qry_member_panicked() != 0ULL, "a refusal's panic opens the line");
     KqrIdentity numbered;
     char identity[96];
     char conference[160];
@@ -237,11 +237,11 @@ int program_main(int count, char **words)
                       QRY_PANIC);
     s_channel.carrier_clean = 1;
     run_channel_line_ruled(question[0]);
-    check_that(!run_channel_panic_ruled() && (qry_member_panicked() == 0ull),
+    check_that(!run_channel_panic_ruled() && (qry_member_panicked() == 0ULL),
                "a clean refusal ruled the instruction's own closes the line and stops nothing");
     // a panic no conference received an account of, on a question of its own: the line stays open and the run stops
-    qry_member_append("panic.txt", (const unsigned char *)"faulted", 7ull, QRY_PANIC);
-    check_that(qry_member_panicked() != 0ull, "a panic opens the line");
+    qry_member_append("panic.txt", (const unsigned char *)"faulted", 7ULL, QRY_PANIC);
+    check_that(qry_member_panicked() != 0ULL, "a panic opens the line");
     s_channel.carrier_clean = 0;
     run_channel_line_ruled(question[1]);
     check_that(run_channel_panic_ruled(), "a ruling on a panic stops the run");

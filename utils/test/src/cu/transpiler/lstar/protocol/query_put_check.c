@@ -77,12 +77,12 @@ int program_main(int argc, char **argv)
     unclocked.address = check_address(&s_owned[1]);
     unclocked.qualifier = QUERY_EQUALS;
     unclocked.word = 0x5678u;
-    unclocked.bound = 1000ull;
+    unclocked.bound = 1000ULL;
     check_that(query_put(&unclocked) == 0u, "a bound with no clock to read it against reads 0");
     check_that(unclocked.type == QUERY_PAST_BOUND, "and reads as past its bound, not as unsatisfied");
 
 #if defined(_WIN32)
-    const unsigned long long clock = 0x7ffe0008ull;
+    const unsigned long long clock = 0x7ffe0008ULL;
     Query counts = {0};
     counts.address = clock;
     counts.qualifier = QUERY_ADVANCES;
@@ -94,7 +94,7 @@ int program_main(int argc, char **argv)
     counts.turns = turns;
     check_that(query_put(&counts) == 1u, "the interrupt time advances under the ADVANCES qualifier, queried once");
     Query once = counts;
-    once.turns = 0ull;
+    once.turns = 0ULL;
     unsigned int caught = 0u;
     for (unsigned int turn = 0u; turn < 1000u; turn += 1u)
     {
@@ -109,22 +109,22 @@ int program_main(int argc, char **argv)
     timed.word = 0x5678u;
     timed.clock = clock;
     unsigned int put = 0u;
-    for (put = 0u; (put < turns) && (timed.cost == 0ull); put += 1u)
+    for (put = 0u; (put < turns) && (timed.cost == 0ULL); put += 1u)
     {
         query_put(&timed);
     }
     const unsigned long long step = timed.cost;
     check_that(timed.cost_read == 1u, "a query given a clock reads its cost");
-    check_that(step > 0ull, "a query put until the counter moves under it reads a cost above nothing");
+    check_that(step > 0ULL, "a query put until the counter moves under it reads a cost above nothing");
     check_that(timed.type == QUERY_SATISFIED,
                "an unbound query that was satisfied reads as satisfied, whatever it cost");
 
     // the bound judged against the cost the query itself read: a bound past one step of the counter passes wherever the
     // query lasts less than two steps, and a bound of one count fails on the query a step lands inside
-    timed.bound = (step * 2ull) + 1ull;
+    timed.bound = (step * 2ULL) + 1ULL;
     check_that(query_put(&timed) == 1u, "a bound past two steps of the counter passes");
     Query tight = timed;
-    tight.bound = 1ull;
+    tight.bound = 1ULL;
     unsigned int failed_tight = 0u;
     for (unsigned int turn = 0u; (turn < turns) && (failed_tight == 0u); turn += 1u)
     {

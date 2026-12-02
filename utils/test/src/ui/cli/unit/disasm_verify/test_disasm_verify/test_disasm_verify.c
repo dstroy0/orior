@@ -154,7 +154,7 @@ void test_an_instruction_stores_its_bytes(void)
 void test_the_first_instruction_is_at_the_functions_address(void)
 {
     both_read("cells_release");
-    TEST_ASSERT_EQUAL_HEX64(0x401200ull, s_objdump_read_state.instruction[0].address);
+    TEST_ASSERT_EQUAL_HEX64(0x401200ULL, s_objdump_read_state.instruction[0].address);
 }
 
 void test_a_lock_prefix_is_skipped_for_its_instruction(void)
@@ -266,7 +266,7 @@ void test_instructions_ghidra_lacks_end_its_raw_runs_differ(void)
 void test_a_raw_run_end_objdumps_read_state_is_skipped(void)
 {
     both_read("cells_report");
-    s_ghidra_read_state.instruction[5].address = 0x401316ull;
+    s_ghidra_read_state.instruction[5].address = 0x401316ULL;
     s_ghidra_read_state.instruction[5].length = 1u;
     s_ghidra_read_state.instruction[5].byte[0] = 0xccu;
     s_ghidra_read_state.instruction[5].mnemonic[0] = '\0';

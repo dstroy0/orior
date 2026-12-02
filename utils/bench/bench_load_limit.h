@@ -102,7 +102,7 @@ static inline unsigned bench_worker_count(unsigned requested)
     }
 
     char asked[32];
-    if (platform_environment("BENCH_THREADS", asked, sizeof(asked)) != 0ull)
+    if (platform_environment("BENCH_THREADS", asked, sizeof(asked)) != 0ULL)
     {
         const embed_word parsed = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = asked, .base = 10u);
         if (parsed > 0u)

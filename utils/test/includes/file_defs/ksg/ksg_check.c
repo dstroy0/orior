@@ -67,7 +67,7 @@ static int ksg_sealed(const char *text, unsigned long long size, unsigned long l
     static KsgSeal s_seal;
     leaves->count = 0u;
     int whole = ksg_seal_begun(&s_seal, ksg_leaf_stored, leaves);
-    for (unsigned long long at = 0ull; whole && (at < size); at += piece)
+    for (unsigned long long at = 0ULL; whole && (at < size); at += piece)
     {
         const unsigned long long left = size - at;
         whole = ksg_seal_bytes(&s_seal, text + at, (left < piece) ? left : piece);
@@ -157,7 +157,7 @@ int program_main(int argc, char **argv)
                                          : "and for another count of lines");
     }
     int alike = ksg_sealed(s_text, size, size, &s_one, root, trailer);
-    for (unsigned long long piece = 1ull; alike && (piece <= 4096ull); piece *= 3ull)
+    for (unsigned long long piece = 1ULL; alike && (piece <= 4096ULL); piece *= 3ULL)
     {
         alike = ksg_sealed(s_text, size, piece, &s_other, other, trailer) && (s_other.count == s_one.count) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_other.leaf, .other = s_one.leaf,
@@ -188,12 +188,12 @@ int program_main(int argc, char **argv)
     ksg_check(changed && (differ == 1u) && (where == 412u) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = root, .other = other, .bytes = KSG_SIGNUM_BYTES) != 0),
               "one relation changed on line 412 changes that leaf and the root and no other leaf");
-    ksg_check(ksg_sealed(s_text, 0ull, 1ull, &s_one, root, trailer) && (s_one.count == 1u),
+    ksg_check(ksg_sealed(s_text, 0ULL, 1ULL, &s_one, root, trailer) && (s_one.count == 1u),
               "a file of no bytes is one leaf");
     const unsigned long long long_size = ksg_text(10u, 3000u);
     ksg_check(ksg_sealed(s_text, long_size, long_size, &s_one, root, trailer) && (s_one.count == 12u),
               "a line of 3000 bytes and more is a leaf for each KSG_LINE_MAX of it");
-    unsigned long long words[3] = {0ull, 0ull, 0ull};
+    unsigned long long words[3] = {0ULL, 0ULL, 0ULL};
     for (unsigned int word = 0u; word < 3u; word += 1u)
     {
         for (unsigned int at = 0u; at < 8u; at += 1u)

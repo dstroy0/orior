@@ -136,10 +136,10 @@ __device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *sche
 
 __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
 {
-    state += 0x9e3779b97f4a7c15ull;
+    state += 0x9e3779b97f4a7c15ULL;
     embed_u64 mixed = state;
-    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
     return mixed ^ (mixed >> 31);
 }
 #endif
@@ -410,7 +410,7 @@ const char *stream_name(int which)
 } // namespace
 
 /** @brief The pool of the program: the spectrum and the fold of 2^24 samples on the host, with room beside them. */
-extern "C" const unsigned long long g_program_pool_bytes = 1ull << 30u;
+extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 
 int program_main(int argc, char **argv)
 {

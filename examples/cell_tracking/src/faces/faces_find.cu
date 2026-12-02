@@ -78,21 +78,21 @@ static int faces_write(PlatformFile *file, const void *words, size_t bytes)
 // a skip past 2^63 - 1 bytes is no file this reads
 static int faces_skip(PlatformFile *file, unsigned long long bytes)
 {
-    return (bytes <= 0x7FFFFFFFFFFFFFFFull) &&
+    return (bytes <= 0x7FFFFFFFFFFFFFFFULL) &&
            (platform_file_seek(file, (long long)bytes, PLATFORM_FILE_FROM_HERE) == 0);
 }
 
 // `count` points of `words` 32-bit words each, in bytes, or all ones when that passes 2^63 - 1
 static unsigned long long faces_frame_bytes(unsigned long long count, unsigned long long words)
 {
-    return ((count != 0ull) && (words > ((0x7FFFFFFFFFFFFFFFull / 4ull) / count))) ? ~0ull : (count * words * 4ull);
+    return ((count != 0ULL) && (words > ((0x7FFFFFFFFFFFFFFFULL / 4ULL) / count))) ? ~0ULL : (count * words * 4ULL);
 }
 
 // the file's place is its end: every frame read whole, and nothing past the last
 static int faces_at_end(PlatformFile *file)
 {
     const long long place = platform_file_tell(file);
-    const int ended = (place >= 0ll) && (platform_file_seek(file, 0ll, PLATFORM_FILE_FROM_END) == 0);
+    const int ended = (place >= 0LL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0);
     return ended && (platform_file_tell(file) == place);
 }
 
@@ -100,7 +100,7 @@ static int faces_at_end(PlatformFile *file)
 // face bits order them
 static unsigned int faces_crossed(unsigned int axis, long long place, long long extent)
 {
-    return ((place < 0ll) ? (1u << (2u * axis)) : 0u) | ((place >= extent) ? (2u << (2u * axis)) : 0u);
+    return ((place < 0LL) ? (1u << (2u * axis)) : 0u) | ((place >= extent) ? (2u << (2u * axis)) : 0u);
 }
 
 static int faces_frame_reserve(FacesFrame *frame, unsigned int count)
@@ -172,7 +172,7 @@ static int faces_file_crc(const char *path, unsigned int *chunk, unsigned long l
     PlatformFile *const file = platform_file_open(path, "rb");
     unsigned char *const bytes = (unsigned char *)chunk;
     const size_t capacity = (size_t)FACES_CHUNK * sizeof(unsigned int);
-    unsigned long long running = ~0ull;
+    unsigned long long running = ~0ULL;
     size_t read = 0u;
     do
     {
@@ -497,7 +497,7 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
                     (long long)next->places[(ENGINE_AXES * (size_t)onto) + axis] - place - (long long)next->lag[axis];
                 backward -= motion;
             }
-            if ((backward < -0x80000000ll) || (backward > 0x7FFFFFFFll))
+            if ((backward < -0x80000000LL) || (backward > 0x7FFFFFFFLL))
             {
                 {
                     EngineNote engine_note;
@@ -532,16 +532,16 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
         flags |= (start && (back != 0u)) ? FACES_ENTERING : 0u;
         flags |= (end && (now->ahead[point] != 0u)) ? FACES_LEAVING : 0u;
         word[ENGINE_AXES] = flags;
-        results->starts += start ? 1ull : 0ull;
-        results->entering += ((flags & FACES_ENTERING) != 0u) ? 1ull : 0ull;
-        results->ends += end ? 1ull : 0ull;
-        results->leaving += ((flags & FACES_LEAVING) != 0u) ? 1ull : 0ull;
-        results->carried += carried ? 1ull : 0ull;
+        results->starts += start ? 1ULL : 0ULL;
+        results->entering += ((flags & FACES_ENTERING) != 0u) ? 1ULL : 0ULL;
+        results->ends += end ? 1ULL : 0ULL;
+        results->leaving += ((flags & FACES_LEAVING) != 0u) ? 1ULL : 0ULL;
+        results->carried += carried ? 1ULL : 0ULL;
     }
-    results->frames += 1ull;
+    results->frames += 1ULL;
     results->points += now->count;
-    results->first += (frame == 0u) ? now->count : 0ull;
-    results->last += (next == NULL) ? now->count : 0ull;
+    results->first += (frame == 0u) ? now->count : 0ULL;
+    results->last += (next == NULL) ? now->count : 0ULL;
     if (faces_write(faces, walk->words, words * sizeof(unsigned int)) == 0)
     {
         {
@@ -569,7 +569,7 @@ static int faces_frames(const char *sample, PlatformFile *points, PlatformFile *
     unsigned int hessian_head[FACES_SCAN_HEADER_WORDS];
     unsigned int links_head[SORT_HEADER_WORDS];
     int ok = faces_read(points, head, sizeof(head)) &&
-             faces_skip(points, (1ull + SCAN_READINGS) * sizeof(unsigned long long)) &&
+             faces_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long)) &&
              faces_read(drift, drift_head, sizeof(drift_head)) &&
              faces_read(hessian, hessian_head, sizeof(hessian_head)) &&
              faces_read(links, links_head, sizeof(links_head));
@@ -595,7 +595,7 @@ static int faces_frames(const char *sample, PlatformFile *points, PlatformFile *
     // the residual's limbs are below 2^30 for any orders of 32 bits. One more does not wrap
     const int limbed = (hessian_head[4] == head[4]) && (hessian_head[5] == (head[4] + 1u));
     const unsigned long long plane = (unsigned long long)head[2] * head[3];
-    const int sized = (head[1] != 0u) && (plane != 0ull) && (plane <= (0x7FFFFFFFull / head[1]));
+    const int sized = (head[1] != 0u) && (plane != 0ULL) && (plane <= (0x7FFFFFFFULL / head[1]));
     if (agree == 0)
     {
         {
@@ -678,7 +678,7 @@ static int faces_frames(const char *sample, PlatformFile *points, PlatformFile *
         return 0;
     }
     const unsigned int header[FACES_HEADER_WORDS] = {
-        head[0], head[1], head[2], head[3], (unsigned int)(crc & 0xFFFFFFFFull), (unsigned int)(crc >> 32u)};
+        head[0], head[1], head[2], head[3], (unsigned int)(crc & 0xFFFFFFFFULL), (unsigned int)(crc >> 32u)};
     if (faces_write(faces, header, sizeof(header)) == 0)
     {
         {
@@ -741,7 +741,7 @@ static int faces_sample(const FacesRequest *request, const char *sample, FacesWa
     PlatformFile *const links = linked ? platform_file_open(links_path, "rb") : NULL;
     const int named = engine_sample_path(faces_path, sizeof(faces_path), request->set, sample, ".faces");
     const int opened = (points != NULL) && (drift != NULL) && (hessian != NULL) && (links != NULL) && named;
-    unsigned long long crc = 0ull;
+    unsigned long long crc = 0ULL;
     const int summed = opened && faces_file_crc(links_path, walk->chunk, &crc);
     PlatformFile *const faces = summed ? platform_file_open(faces_path, "wb") : NULL;
     if (opened == 0)

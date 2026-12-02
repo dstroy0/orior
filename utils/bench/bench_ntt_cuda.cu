@@ -517,13 +517,13 @@ static void ntt_limbs_released(NttLimbs *limbs)
 /** @brief Read a whole file into limbs, or stop with a message naming the file. */
 static NttLimbs limbs_from(const char *path)
 {
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     if (platform_file_size(path, &size) == 0)
     {
         ntt_stopped("cannot open ", path);
     }
     NttLimbs out = ntt_limbs_taken((size_t)size / sizeof(embed_u32));
-    unsigned long long read = 0ull;
+    unsigned long long read = 0ULL;
     if ((platform_file_read(path, out.at, out.count * sizeof(embed_u32), &read) == 0) ||
         (read != out.count * sizeof(embed_u32)))
     {
@@ -1121,7 +1121,7 @@ static void run_domain(void)
  * @brief The pool of the program. Two operands of a billion digits take half a gigabyte, and the three arrays of their
  *        product a gigabyte and a half. Room goes beside them.
  */
-extern "C" const unsigned long long g_program_pool_bytes = 1ull << 33u;
+extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 33u;
 
 int program_main(int argc, char **argv)
 {
@@ -1256,9 +1256,9 @@ int program_main(int argc, char **argv)
     embed_u64 state = 0x51F7u;
     for (embed_u32 at = 0u; at < filled; ++at)
     {
-        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
         left.at[at] = (embed_u32)((state >> 33) % modulus.prime);
-        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
         right.at[at] = (embed_u32)((state >> 33) % modulus.prime);
     }
 
@@ -1320,11 +1320,11 @@ int program_main(int argc, char **argv)
     }
 
     /* A digest that changes if any element changes, so that two runs compare without a print of the data. */
-    embed_u64 digest = 1469598103934665603ull;
+    embed_u64 digest = 1469598103934665603ULL;
     for (embed_u32 at = 0u; at < length; ++at)
     {
         digest ^= (embed_u64)back.at[at];
-        digest *= 1099511628211ull;
+        digest *= 1099511628211ULL;
     }
     ntt_limbs_released(&back);
     ntt_limbs_released(&right);

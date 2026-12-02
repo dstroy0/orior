@@ -54,7 +54,7 @@ extern "C"
 // Room for any number's text in either form, its terminator included: eight integers of the width's decimal digits
 // (log10 2 < 0.302), each with its sign and separator, and the form's own characters.
 #define QASM_NUMBER_TEXT_CAPACITY                                                                                      \
-    ((8ull * ((((unsigned long long)(ORIOR_EXACT_BITS) * 302ull) / 1000ull) + 4ull)) + 32ull)
+    ((8ULL * ((((unsigned long long)(ORIOR_EXACT_BITS) * 302ULL) / 1000ULL) + 4ULL)) + 32ULL)
 
     // The arithmetic below reads no pointer it is not given; `error` is never NULL.
 

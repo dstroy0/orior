@@ -28,11 +28,11 @@ static int s_python_started;
 // what a run reports recorded, a line each
 static void event_recorded(const CliEachJsonSizeCfg *args)
 {
-    if (s_events_at + args->size + 1ull < sizeof(s_events))
+    if (s_events_at + args->size + 1ULL < sizeof(s_events))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_events + s_events_at, .src = args->json, .bytes = args->size});
         s_events[s_events_at + args->size] = '\n';
-        s_events_at += args->size + 1ull;
+        s_events_at += args->size + 1ULL;
     }
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
@@ -45,7 +45,7 @@ static unsigned int line_found(const char *type, const char *id, unsigned int fr
     memor.cpy(&(MemoriaCfg){.dst = s_seen, .src = s_events, .bytes = size});
     unsigned int index = 0u;
     unsigned int found = CLI_JSON_NONE;
-    for (unsigned long long at = 0ull; at < size; index += 1u)
+    for (unsigned long long at = 0ULL; at < size; index += 1u)
     {
         const char *const end = memor.chr(&(MemoriaCfg){.src = s_seen + at, .val = '\n', .bytes = size - at});
         // a line ends inside what was seen, past its start
@@ -63,7 +63,7 @@ static unsigned int line_found(const char *type, const char *id, unsigned int fr
                 found = one;
             }
         }
-        at += length + 1ull;
+        at += length + 1ULL;
     }
     *lines = index;
     return found;
@@ -75,13 +75,13 @@ static long long integer_member(unsigned int node, const char *name)
     const unsigned int number = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = node, .name = name);
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json, .node = number, .type = CFG_JSON_NUMBER))
     {
-        return -1ll;
+        return -1LL;
     }
-    long long value = 0ll;
-    for (unsigned long long at = 0ull; at < s_json->node[number].length; at += 1ull)
+    long long value = 0LL;
+    for (unsigned long long at = 0ULL; at < s_json->node[number].length; at += 1ULL)
     {
         // a digit's value is below 10
-        value = value * 10ll + (long long)(s_json->text[s_json->node[number].text + at] - '0');
+        value = value * 10LL + (long long)(s_json->text[s_json->node[number].text + at] - '0');
     }
     return value;
 }
@@ -89,8 +89,8 @@ static long long integer_member(unsigned int node, const char *name)
 // whether a pytest verbose line reads as `id` with `outcome`, or, where `id` is NULL, as none
 static int pytest_line_is(const char *line, const char *id, const char *outcome)
 {
-    unsigned long long at = 0ull;
-    unsigned long long size = 0ull;
+    unsigned long long at = 0ULL;
+    unsigned long long size = 0ULL;
     const char *read = NULL;
     if (!EMBED_CALL(cli_test_runs_size_internal.test_pytest_line, CliTestRunsSizeCtx, .line = line, .size = CLI_UNITY_LENGTH(line), .id_u64s = &at, .id_size = &size, .outcome_pointer = &read))
     {
@@ -111,9 +111,9 @@ static int unittest_line_is(const char *line, const char *id, const char *outcom
 static void report_ready(void)
 {
     s_run.sink = (CliJsonSink){event_recorded, NULL};
-    memor.cpy(&(MemoriaCfg){.dst = s_run.root, .src = "D:/t", .bytes = 5ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_run.root, .src = "D:/t", .bytes = 5ULL});
     s_run.workers[0].run = &s_run;
-    s_events_at = 0ull;
+    s_events_at = 0ULL;
 }
 
 // a real run of three test files under pytest with coverage, once for the process
@@ -148,15 +148,15 @@ static void python_run_result(void)
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = s_files[at][0], .joined = path);
         (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = s_files[at][1], .size = CLI_UNITY_LENGTH(s_files[at][1]));
     }
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    unsigned long long run = 0ull;
-    s_events_at = 0ull;
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long run = 0ULL;
+    s_events_at = 0ULL;
     s_python_started = EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = dir, .supplied = s_paths, .count = 2u, .parallel = 1, .cover = 1, .sink = (CliJsonSink){event_recorded, NULL}, .number = &run, .err_msg = &err_msg);
     unsigned int lines = 0u;
-    const unsigned long long until = cli_clock_milliseconds() + 120000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 120000ULL;
     while (s_python_started && (line_found("done", NULL, 0u, &lines) == CLI_JSON_NONE) && (cli_clock_milliseconds() < until))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 100ull);
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 100ULL);
     }
 }
 
@@ -276,7 +276,7 @@ void test_a_failure_has_its_message_and_the_line_it_failed_at(void)
     const unsigned int outcome = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = one, .name = "outcome");
     TEST_ASSERT_EQUAL_UINT(3u, lines);
     TEST_ASSERT_EQUAL_STRING("assert 1 == 2", cli_unity_member_text(outcome, "message"));
-    TEST_ASSERT_EQUAL_INT64(8ll, integer_member(outcome, "line"));
+    TEST_ASSERT_EQUAL_INT64(8LL, integer_member(outcome, "line"));
 }
 
 void test_a_test_that_passed_has_its_time(void)
@@ -287,7 +287,7 @@ void test_a_test_that_passed_has_its_time(void)
     EMBED_CALL(cli_test_runs_worker_internal.test_report_emit, CliTestRunsWorkerCtx, .worker = &s_run.workers[0], .xml = s_xml, .size = sizeof(s_xml) - 1u);
     const unsigned int one = line_found("result", "tests/test_a.py::TestX::test_two", 0u, &lines);
     const unsigned int outcome = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = one, .name = "outcome");
-    VerbaLinea line = {seconds, sizeof(seconds), 0ull};
+    VerbaLinea line = {seconds, sizeof(seconds), 0ULL};
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = s_json, .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = outcome, .name = "seconds"), .out = &line, .indent = 0u, .sorted = 0);
     TEST_ASSERT_EQUAL_STRING("passed", cli_unity_member_text(outcome, "outcome"));
     CLI_TEST_ASSERT_TEXT("0.1", seconds, line.at);
@@ -301,15 +301,15 @@ void test_a_test_skipped_has_its_line(void)
     const unsigned int one = line_found("result", "tests/test_a.py::TestX::test_skip", 0u, &lines);
     const unsigned int outcome = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = one, .name = "outcome");
     TEST_ASSERT_EQUAL_STRING("skipped", cli_unity_member_text(outcome, "outcome"));
-    TEST_ASSERT_EQUAL_INT64(14ll, integer_member(outcome, "line"));
+    TEST_ASSERT_EQUAL_INT64(14LL, integer_member(outcome, "line"));
 }
 
 void test_a_reports_tags_and_texts_are_in_cells_sized_to_it_and_released(void)
 {
     report_ready();
     EMBED_CALL(cli_test_runs_worker_internal.test_report_emit, CliTestRunsWorkerCtx, .worker = &s_run.workers[0], .xml = s_xml, .size = sizeof(s_xml) - 1u);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_test_report_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_test_report_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_test_report_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_test_report_owner));
     TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_xml) * 4u, mmgr_owner_hw(g_cli_test_report_owner));
 }
 
@@ -327,14 +327,14 @@ void test_unittests_failures_are_read(void)
     EMBED_CALL(cli_test_runs_text_worker_internal.test_unittest_failures_emit, CliTestRunsTextWorkerCtx, .worker = &s_run.workers[0], .text = s_failures, .size = sizeof(s_failures) - 1u);
     const unsigned int one = line_found("result", "tests/test_a.py::Checks::test_two", 0u, &lines);
     TEST_ASSERT_EQUAL_UINT(1u, lines);
-    TEST_ASSERT_EQUAL_INT64(6ll, integer_member(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = one, .name = "outcome"), "line"));
+    TEST_ASSERT_EQUAL_INT64(6LL, integer_member(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = one, .name = "outcome"), "line"));
 }
 
 void test_two_files_use_two_processes(void)
 {
     unsigned int lines = 0u;
     python_required();
-    TEST_ASSERT_EQUAL_INT64(2ll, integer_member(line_found("started", NULL, 0u, &lines), "workers"));
+    TEST_ASSERT_EQUAL_INT64(2LL, integer_member(line_found("started", NULL, 0u, &lines), "workers"));
 }
 
 void test_a_runs_end_has_its_counts(void)
@@ -342,9 +342,9 @@ void test_a_runs_end_has_its_counts(void)
     unsigned int lines = 0u;
     python_required();
     const unsigned int found = line_found("done", NULL, 0u, &lines);
-    TEST_ASSERT_EQUAL_INT64(1ll, integer_member(found, "passed"));
-    TEST_ASSERT_EQUAL_INT64(1ll, integer_member(found, "failed"));
-    TEST_ASSERT_EQUAL_INT64(1ll, integer_member(found, "skipped"));
+    TEST_ASSERT_EQUAL_INT64(1LL, integer_member(found, "passed"));
+    TEST_ASSERT_EQUAL_INT64(1LL, integer_member(found, "failed"));
+    TEST_ASSERT_EQUAL_INT64(1LL, integer_member(found, "skipped"));
 }
 
 void test_a_real_failure_has_its_message_and_line(void)
@@ -365,7 +365,7 @@ void test_a_real_failure_has_its_message_and_line(void)
     }
     TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, wrong);
     TEST_ASSERT_EQUAL_STRING("failed", cli_unity_member_text(wrong, "outcome"));
-    TEST_ASSERT_EQUAL_INT64(10ll, integer_member(wrong, "line"));
+    TEST_ASSERT_EQUAL_INT64(10LL, integer_member(wrong, "line"));
     CLI_TEST_ASSERT_CONTAINS("assert", cli_unity_member_text(wrong, "message"));
 }
 

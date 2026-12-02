@@ -46,8 +46,8 @@ static void repository_listing(const char *name)
     static const char *const s_init[2] = {"init", "-q"};
     char out_text[256];
     char why[256];
-    VerbaLinea out = {out_text, sizeof(out_text), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder(name, s_root);
     file_written(NULL, ".gitignore", "*.o\nout/\n");
     file_written(NULL, "top.txt", "t");
@@ -100,7 +100,7 @@ void test_a_file_is_not_a_folder_and_a_folder_is_not_a_file(void)
 void test_the_files_are_counted(void)
 {
     unsigned int count = 0u;
-    unsigned long long bytes = 0ull;
+    unsigned long long bytes = 0ULL;
     repository_listing("trunk_opened");
     EMBED_CALL(cli_symbols_count.tree_files_count, CliSymbolsCountCfg, .count_pointer = &count, .bytes = &bytes);
     TEST_ASSERT_EQUAL_UINT(4u, count);
@@ -124,7 +124,7 @@ void test_a_call_lists_the_files_flat_and_sorted(void)
     repository_listing("trunk_opened");
     const CliFiles *const files = EMBED_CALL(cli_files_view_internal.view, CliFilesRootPathsCfg, .root = s_root);
     TEST_ASSERT_NOT_NULL(files);
-    TEST_ASSERT_EQUAL_UINT64(4ull, files->count);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, files->count);
     TEST_ASSERT_EQUAL_STRING(".gitignore", EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = 0u));
     TEST_ASSERT_EQUAL_STRING("top.txt", EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = 3u));
     EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);
@@ -135,13 +135,13 @@ void test_nothing_of_the_list_remains_after_it(void)
     repository_listing("trunk_opened");
     EMBED_CALL(cli_files_let_internal.let, CliFilesCfg,
                .files = EMBED_CALL(cli_files_view_internal.view, CliFilesRootPathsCfg, .root = s_root));
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_files_views_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_files_views_owner));
 }
 
 void test_the_tree_is_listing_as_it_opens(void)
 {
     repository_listing("trunk_is");
-    TEST_ASSERT_NOT_EQUAL(0ull, s_listing_at);
+    TEST_ASSERT_NOT_EQUAL(0ULL, s_listing_at);
 }
 
 void test_the_tree_is_not_listing_again_for_the_time_that_passed(void)
@@ -348,13 +348,13 @@ void test_a_file_added_to_a_walked_tree_joins_unless_a_walk_skips_its_folder(voi
 void test_a_changed_branch_walked_releases_no_cell_it_did_not_take(void)
 {
     static const char *const s_changed[1] = {"src/a.c"};
-    const unsigned long long words = 1ull << 22u;
+    const unsigned long long words = 1ULL << 22u;
     repository_listing("trunk_walked");
     void *const located = g_platform_guard->persistent_buf_alloc(64u, g_cli_code_owner);
     TEST_ASSERT_NOT_NULL(located);
     void **const stale = g_platform_guard->temporary_buf_alloc(words * sizeof(*stale), g_cli_code_owner);
     TEST_ASSERT_NOT_NULL(stale);
-    for (unsigned long long at = 0ull; at < words; at += 1ull)
+    for (unsigned long long at = 0ULL; at < words; at += 1ULL)
     {
         stale[at] = located;
     }

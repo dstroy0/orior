@@ -28,7 +28,7 @@
 #define ORIOR_EMISSION_SYS_AUXV_H
 
 /** @brief The auxiliary vector entry containing hardware capability bits, as the Linux ABI numbers it. */
-#define AT_HWCAP 16ul
+#define AT_HWCAP 16UL
 
 /**
  * @brief Reads one entry of the auxiliary vector.

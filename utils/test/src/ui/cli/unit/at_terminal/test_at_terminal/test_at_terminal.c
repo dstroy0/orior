@@ -24,7 +24,7 @@ static void git_run_result(const char *const *words)
 {
     CliRunResult *const run_result = cli_run_result_alloc();
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = s_root, .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg), words[1]);
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, run_result->code, words[1]);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
@@ -52,8 +52,8 @@ static void repository_created(const char *name)
 // `command` with `count` words run on the tree at s_root: 1 with what it printed in s_out, or 0 with why in s_err_buf, each ended by a 0
 static int command_run_result(const char *command, const char *const *args, unsigned int count)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
     const int run_result = EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .root = s_root, .command = command, .request = args, .count = count, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
     (void)mmgr_line_finish(&err_msg);
@@ -92,17 +92,17 @@ static void settings_sent(char *base, char *there, char *between)
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = there));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = between));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = here, .relative = "user.css", .joined = path);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "body { color: red; }\n", .size = 21ull));
-    VerbaLinea out = {s_sent_out, sizeof(s_sent_out), 0ull};
-    VerbaLinea err_msg = {s_sent_err, sizeof(s_sent_err), 0ull};
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "body { color: red; }\n", .size = 21ULL));
+    VerbaLinea out = {s_sent_out, sizeof(s_sent_out), 0ULL};
+    VerbaLinea err_msg = {s_sent_err, sizeof(s_sent_err), 0ULL};
     (void)EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = here, .to = between, .out = &out, .err_msg = &err_msg);
 }
 
 // the sent settings read in on `there`: 1 with what it printed in s_out, or 0
 static int settings_read(const char *there, const char *between)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
     const int read = EMBED_CALL(cli_at_terminal_count.take, CliAtTerminalCountCfg, .home = there, .from = between, .chosen = NULL, .count = 0u, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
     (void)mmgr_line_finish(&err_msg);
@@ -281,7 +281,7 @@ void test_settings_read_again_change_nothing(void)
     char required[CLI_PATH_MAX_LEN + 64u];
     settings_sent(base, there, between);
     TEST_ASSERT_TRUE(settings_read(there, between));
-    VerbaLinea line = {required, sizeof(required), 0ull};
+    VerbaLinea line = {required, sizeof(required), 0ULL};
     mmgr_line_put(&line, between);
     mmgr_line_put(&line, " contains the settings this machine has.");
     (void)mmgr_line_finish(&line);
@@ -307,8 +307,8 @@ void test_settings_read_in_are_undone(void)
         id[at] = named[at];
         id[at + 1u] = '\0';
     }
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
     (void)EMBED_CALL(cli_at_terminal.undo, CliAtTerminalCfg, .home = there, .id = id, .out = &out, .err_msg = &err_msg);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = there, .relative = "user.css", .joined = path);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
@@ -339,7 +339,7 @@ void test_a_side_branchs_commit_is_listing_to_cherry_pick(void)
     char commit[64];
     side_created(commit);
     const unsigned long long size = CLI_UNITY_LENGTH(s_out);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(11ull, size);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(11ULL, size);
     TEST_ASSERT_EQUAL_STRING("on the side", s_out + size - 11u);
 }
 

@@ -68,14 +68,14 @@ static void writer_built(char *binary, unsigned long long capacity)
     const QueryPrograms programs = query_on_path();
     char compiler[QUERY_PATH_MAX_LEN];
     char out[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     if (!EMBED_CALL(programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = programs.context,
                     .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/tools", .joined = out);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(query_name_capacity_internal.tool_built_into, QueryNameCapacityCtx, .root = s_root,
                                 .programs = &programs, .name = WRITER_TOOL, .out_text = out, .binary = binary,
                                 .capacity = capacity, .err_msg = &err_msg));
@@ -89,7 +89,7 @@ void setUp(void)
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ULL});
     for (char *at = s_root; at[0] != '\0'; at += 1)
     {
         at[0] = (at[0] == '\\') ? '/' : at[0];
@@ -177,11 +177,11 @@ void test_the_file_definitions_are_what_every_program_links(void)
     {
         const char *const found = s_found.path[at];
         const unsigned long long length = CLI_UNITY_LENGTH(found);
-        kfile_lines = kfile_lines || ((length >= 14ull) && cellul.eq(&(CatenaFinitaCfg){.src = found + length - 14u,
+        kfile_lines = kfile_lines || ((length >= 14ULL) && cellul.eq(&(CatenaFinitaCfg){.src = found + length - 14u,
                                                                                         .other = "/kfile_lines.c",
                                                                                         .cap = CLI_POOL_BYTES}));
         kdm = kdm ||
-              ((length >= 6ull) &&
+              ((length >= 6ULL) &&
                cellul.eq(&(CatenaFinitaCfg){.src = found + length - 6u, .other = "/kdm.c", .cap = CLI_POOL_BYTES}));
     }
     const unsigned int capacity = s_found.capacity;
@@ -220,7 +220,7 @@ void test_a_binary_newer_than_every_source_is_not_stale(void)
     char binary[QUERY_PATH_MAX_LEN];
     const QueryTool *const tool = writer_binary_named(binary);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = binary,
-                                .bytes = "", .size = 0ull));
+                                .bytes = "", .size = 0ULL));
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_root_tool_internal.stale, QueryToolsRootToolCtx, .root = s_root,
                                  .tool = tool, .binary = binary));
 }
@@ -230,9 +230,9 @@ void test_a_binary_older_than_its_sources_is_stale(void)
     char binary[QUERY_PATH_MAX_LEN];
     const QueryTool *const tool = writer_binary_named(binary);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = binary,
-                                .bytes = "", .size = 0ull));
+                                .bytes = "", .size = 0ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_type_internal.modified_set, QueryPathSecondsTypeCtx, .path = binary,
-                                .seconds_value = 86400ull));
+                                .seconds_value = 86400ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(query_tools_root_tool_internal.stale, QueryToolsRootToolCtx, .root = s_root,
                                 .tool = tool, .binary = binary));
 }
@@ -240,31 +240,31 @@ void test_a_binary_older_than_its_sources_is_stale(void)
 void test_an_object_newer_than_its_source_and_every_header_is_fresh(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                .source = 10ull, .object_known = 1, .object = 20ull, .newest_header = 5ull));
+                                .source = 10ULL, .object_known = 1, .object = 20ULL, .newest_header = 5ULL));
 }
 
 void test_a_header_newer_than_the_object_compiles_it_again(void)
 {
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                 .source = 10ull, .object_known = 1, .object = 20ull, .newest_header = 30ull));
+                                 .source = 10ULL, .object_known = 1, .object = 20ULL, .newest_header = 30ULL));
 }
 
 void test_a_source_newer_than_the_object_compiles_it_again(void)
 {
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                 .source = 30ull, .object_known = 1, .object = 20ull, .newest_header = 0ull));
+                                 .source = 30ULL, .object_known = 1, .object = 20ULL, .newest_header = 0ULL));
 }
 
 void test_a_missing_object_is_compiled(void)
 {
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                 .source = 10ull, .object_known = 0, .object = 0ull, .newest_header = 0ull));
+                                 .source = 10ULL, .object_known = 0, .object = 0ULL, .newest_header = 0ULL));
 }
 
 void test_an_object_with_no_newer_header_is_fresh(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx, .source_known = 1,
-                                .source = 10ull, .object_known = 1, .object = 20ull, .newest_header = 0ull));
+                                .source = 10ULL, .object_known = 1, .object = 20ULL, .newest_header = 0ULL));
 }
 
 void test_a_missing_compiler_is_reported_and_nothing_is_built(void)
@@ -274,13 +274,13 @@ void test_a_missing_compiler_is_reported_and_nothing_is_built(void)
     char binary[QUERY_PATH_MAX_LEN];
     char name[QUERY_PATH_MAX_LEN];
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/noc", .joined = out);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
     TEST_ASSERT_FALSE(EMBED_CALL(query_name_capacity_internal.tool_built_into, QueryNameCapacityCtx, .root = s_root,
                                  .programs = &none, .name = "orior_sass_listing_seeds", .out_text = out,
                                  .binary = binary, .capacity = sizeof(binary), .err_msg = &err_msg));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&err_msg));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&err_msg));
     TEST_ASSERT_TRUE(cellul.starts(
         &(CatenaFinitaCfg){.src = s_error, .other = "the C compiler is not found", .cap = CLI_POOL_BYTES}));
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "orior_sass_listing_seeds",
@@ -295,14 +295,14 @@ void test_the_writer_with_no_words_exits_2(void)
     writer_built(binary, sizeof(binary));
     const char *const words[2] = {binary, NULL};
     CliRunResult *const run_result = cli_run_result_alloc();
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const int run_result_well =
         EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
                    .run_result = run_result, .err_msg = &err_msg);
     const long long code = run_result->code;
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     TEST_ASSERT_TRUE(run_result_well);
-    TEST_ASSERT_EQUAL_INT64(2ll, code);
+    TEST_ASSERT_EQUAL_INT64(2LL, code);
 }
 
 void test_a_built_tool_is_not_stale(void)

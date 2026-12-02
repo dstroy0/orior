@@ -13,7 +13,7 @@ static void listing_append(const CliEachKeyedEntryCfg *args)
 {
     VerbaLinea *const line = args->context;
     char texts[256];
-    const unsigned long long bytes = (unsigned long long)args->entry.key_size + args->entry.adjacent_size + 2ull;
+    const unsigned long long bytes = (unsigned long long)args->entry.key_size + args->entry.adjacent_size + 2ULL;
     TEST_ASSERT_TRUE(bytes <= sizeof(texts));
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = args->entry.cell, .offset = 0u, .dst = texts, .bytes = (embed_word)bytes});
@@ -26,13 +26,13 @@ static void assert_listing_size(unsigned long long required)
     const unsigned long long size = EMBED_CALL(cli_keyed_table.listed_size, CliKeyedCfg, .keyed = &s_keyed);
     TEST_ASSERT_EQUAL_UINT64(required, size);
     char text[256];
-    VerbaLinea line = {text, size + 1ull, 0ull};
+    VerbaLinea line = {text, size + 1ULL, 0ULL};
     EMBED_CALL(cli_keyed_each_table.each, CliKeyedEachCfg, .keyed = &s_keyed, .each = listing_append, .context = &line);
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));
     TEST_ASSERT_EQUAL_UINT64(size, line.at);
-    if (size != 0ull)
+    if (size != 0ULL)
     {
-        VerbaLinea short_line = {text, size, 0ull};
+        VerbaLinea short_line = {text, size, 0ULL};
         EMBED_CALL(cli_keyed_each_table.each, CliKeyedEachCfg, .keyed = &s_keyed, .each = listing_append, .context = &short_line);
         TEST_ASSERT_FALSE(mmgr_line_ok(&short_line));
     }
@@ -51,43 +51,43 @@ void tearDown(void)
 
 void test_an_empty_store_lists_nothing(void)
 {
-    assert_listing_size(0ull);
+    assert_listing_size(0ULL);
 }
 
 void test_keys_and_side_values_count_with_their_terminators_and_values_do_not(void)
 {
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "beside", .text = "text", .size_value = 4ull);
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "three", .adjacent_value = "", .text = "", .size_value = 0ull);
-    assert_listing_size(18ull);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "beside", .text = "text", .size_value = 4ULL);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "three", .adjacent_value = "", .text = "", .size_value = 0ULL);
+    assert_listing_size(18ULL);
 }
 
 void test_replacing_an_entry_counts_the_new_side_value(void)
 {
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "beside", .text = "text", .size_value = 4ull);
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "three", .adjacent_value = "", .text = "", .size_value = 0ull);
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "b", .text = "a longer text than it was", .size_value = 25ull);
-    assert_listing_size(13ull);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "beside", .text = "text", .size_value = 4ULL);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "three", .adjacent_value = "", .text = "", .size_value = 0ULL);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "b", .text = "a longer text than it was", .size_value = 25ULL);
+    assert_listing_size(13ULL);
 }
 
 void test_a_removed_entry_no_longer_counts(void)
 {
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "b", .text = "text", .size_value = 4ull);
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "three", .adjacent_value = "", .text = "", .size_value = 0ull);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "b", .text = "text", .size_value = 4ULL);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "three", .adjacent_value = "", .text = "", .size_value = 0ULL);
     EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "three");
-    assert_listing_size(6ull);
+    assert_listing_size(6ULL);
 }
 
 void test_clearing_lists_nothing(void)
 {
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "b", .text = "text", .size_value = 4ull);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "b", .text = "text", .size_value = 4ULL);
     EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &s_keyed);
-    assert_listing_size(0ull);
+    assert_listing_size(0ULL);
 }
 
 void test_a_key_is_found_by_its_hash_and_the_entry_at_a_place_is_taken_out(void)
 {
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "b", .text = "text", .size_value = 4ull);
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "two", .adjacent_value = "", .text = "more", .size_value = 4ull);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "one", .adjacent_value = "b", .text = "text", .size_value = 4ULL);
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_keyed, .key = "two", .adjacent_value = "", .text = "more", .size_value = 4ULL);
     const unsigned int hash = EMBED_CALL(cli_keyed_key_adjacent.hash, CliKeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "one");
     const unsigned int at = EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "one");
     TEST_ASSERT_NOT_EQUAL(CLI_KEYED_NONE, at);
@@ -97,5 +97,5 @@ void test_a_key_is_found_by_its_hash_and_the_entry_at_a_place_is_taken_out(void)
     EMBED_CALL(cli_keyed_table.remove_at, CliKeyedCfg, .keyed_out = &s_keyed, .at = at);
     TEST_ASSERT_EQUAL_UINT(CLI_KEYED_NONE, EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "one"));
     TEST_ASSERT_NOT_EQUAL(CLI_KEYED_NONE, EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &s_keyed, .key = "two"));
-    assert_listing_size(5ull);
+    assert_listing_size(5ULL);
 }

@@ -6,7 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "record_coherence_test_internal.h"
 
-static unsigned long long s_coherence_state = 0x2AD1C0DE5EED0001ull;
+static unsigned long long s_coherence_state = 0x2AD1C0DE5EED0001ULL;
 
 unsigned int coherence_random(void)
 {
@@ -18,10 +18,10 @@ unsigned int coherence_random(void)
 
 void coherence_check(CoherenceResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -90,7 +90,7 @@ void coherence_run(CoherenceLoaded *loaded, const unsigned int *atoms, unsigned 
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count,
+    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
                                          host_out,        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     unsigned int *device_atoms = NULL;
@@ -103,7 +103,7 @@ void coherence_run(CoherenceLoaded *loaded, const unsigned int *atoms, unsigned 
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count, device_record,
+            loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok &&
@@ -117,15 +117,15 @@ void coherence_run(CoherenceLoaded *loaded, const unsigned int *atoms, unsigned 
 // an output of at max 64 bits, read back as two's complement
 long long coherence_take(const unsigned int *record, const DeviceRecordStep *step)
 {
-    unsigned long long low = 0ull;
+    unsigned long long low = 0ULL;
     for (unsigned int bit = 0u; bit < step->out_bits; bit += 1u)
     {
         const unsigned int from = step->out_offset + bit;
         low |= (unsigned long long)((record[from / 32u] >> (from % 32u)) & 1u) << bit;
     }
-    if ((step->out_bits < 64u) && (((low >> (step->out_bits - 1u)) & 1ull) != 0ull))
+    if ((step->out_bits < 64u) && (((low >> (step->out_bits - 1u)) & 1ULL) != 0ULL))
     {
-        low |= ~0ull << step->out_bits;
+        low |= ~0ULL << step->out_bits;
     }
     // a two's complement word read back as signed: the bit pattern is the value
     return (long long)low;
@@ -134,11 +134,11 @@ long long coherence_take(const unsigned int *record, const DeviceRecordStep *ste
 // a native 64-bit two's complement word reduced to w bits and read back signed, as ENGINE_RECORD_WRAP reads it
 long long coherence_reduce(unsigned long long word, unsigned int bits)
 {
-    const unsigned long long low = word & ((1ull << bits) - 1ull);
-    const unsigned long long top = 1ull << (bits - 1u);
+    const unsigned long long low = word & ((1ULL << bits) - 1ULL);
+    const unsigned long long top = 1ULL << (bits - 1u);
     // a set top retained bit means 2^bits comes off: low - top - top, taken apart so neither half leaves the signed
     // range
-    return ((low & top) != 0ull) ? ((long long)(low - top) - (long long)top) : (long long)low;
+    return ((low & top) != 0ULL) ? ((long long)(low - top) - (long long)top) : (long long)low;
 }
 
 static unsigned long long coherence_native(EngineRecordOperation operation, unsigned long long left,
@@ -272,8 +272,8 @@ void coherence_programs(CoherenceResults *results)
     }
     unsigned int loaded_all = 1u;
     unsigned int words_all = 1u;
-    unsigned long long agreements = 0ull;
-    unsigned long long comparisons = 0ull;
+    unsigned long long agreements = 0ULL;
+    unsigned long long comparisons = 0ULL;
     unsigned int widest = 0u;
     for (unsigned int drawn = 0u; drawn < COHERENCE_TEST_PROGRAMS; drawn += 1u)
     {
@@ -331,8 +331,8 @@ void coherence_programs(CoherenceResults *results)
                     coherence_take(record, &loaded.layout.step_table[program->outputs[2u * width]]);
                 const long long stepped =
                     coherence_take(record, &loaded.layout.step_table[program->outputs[(2u * width) + 1u]]);
-                comparisons += 1ull;
-                agreements += ((projected == expected) && (stepped == expected)) ? 1ull : 0ull;
+                comparisons += 1ULL;
+                agreements += ((projected == expected) && (stepped == expected)) ? 1ULL : 0ULL;
             }
         }
         platform_cell_released(host_out, platform_place_g_program_owner);
@@ -352,7 +352,7 @@ void coherence_programs(CoherenceResults *results)
     mmgr_line_put(&results->line, " lane-widths agree three ways\n");
     coherence_check(results, loaded_all, "every random program encodes, arranges and loads");
     coherence_check(results, words_all, "every program's device records equal the host's word for word");
-    coherence_check(results, (comparisons != 0ull) && (agreements == comparisons),
+    coherence_check(results, (comparisons != 0ULL) && (agreements == comparisons),
                     "wrapping the exact run, running wrapped at every step and native 64-bit two's complement agree at "
                     "every width on every lane");
     platform_cell_released(atoms, platform_place_g_program_owner);

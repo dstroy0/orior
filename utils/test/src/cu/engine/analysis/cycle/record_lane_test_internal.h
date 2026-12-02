@@ -24,27 +24,27 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define LANE_TEST_LINE 8192ull
+#define LANE_TEST_LINE 8192ULL
 
 #define LANE_TEST_STEPS 32u
 
 #define LANE_TEST_OUTPUTS 4u
 
 // the enumerated lanes, run three ways
-#define LANE_TEST_LANES 65536ull
+#define LANE_TEST_LANES 65536ULL
 
 // the lanes the latch reads on the device alone
-#define LANE_TEST_SCALE_LANES (1ull << 24u)
+#define LANE_TEST_SCALE_LANES (1ULL << 24u)
 
 // the threshold of the scale run, 2^32 / 2^22: a lane hits with chance 2^-22
-#define LANE_TEST_SCALE_THRESHOLD (1ull << 10u)
+#define LANE_TEST_SCALE_THRESHOLD (1ULL << 10u)
 
 // the scale run's base: its low word stays under 2^32 across all 2^24 lanes. No lane's low word is 0, whose hash is
 // 0 and hits every threshold above it
-#define LANE_TEST_SCALE_BASE 0x0000ABCD12345678ull
+#define LANE_TEST_SCALE_BASE 0x0000ABCD12345678ULL
 
 // the latch's edge records, two limbs each
-#define LANE_TEST_EDGE_LANES (1ull << 20u)
+#define LANE_TEST_EDGE_LANES (1ULL << 20u)
 
 #define LANE_TEST_EDGE_LIMBS 2u
 
@@ -62,7 +62,7 @@
 
 // base's low word lies 2^15 under 2^32. X = base + l carries into its high word at l = 32768, where x's low word is
 // 0 and so is its hash: lane 32768 hits every threshold above 0
-#define LANE_TEST_BASE 0x00001234FFFF8000ull
+#define LANE_TEST_BASE 0x00001234FFFF8000ULL
 
 // the hash's two odd multipliers
 #define LANE_TEST_FIRST_MULTIPLIER 0x9E3779B1u
@@ -74,7 +74,7 @@
 // the small allocations beside the records, each on its own page of the device's allocator: a shared record, the
 // latch's word, and each loaded program's steps, error count, block and counters. The first run's peak passed the
 // records alone by one 2 MiB page
-#define LANE_TEST_SMALL_BYTES (8ull << 20u)
+#define LANE_TEST_SMALL_BYTES (8ULL << 20u)
 
 // the max the test puts on the device at once: the scale run's records, a limb a lane, with the edge records and the
 // small allocations beside

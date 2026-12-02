@@ -193,7 +193,7 @@ static int qasm_test_matches_dense(const QasmTestCircuit *circuit, const QasmNum
     const unsigned int amplitudes = 1u << circuit->qubits;
     QasmDense dense = {0u, NULL};
     int agree = (qasm_dense_alloc(&dense, circuit->qubits, error) == 0L);
-    for (unsigned long long lane = 0ull; agree && (lane < lanes); lane += 1ull)
+    for (unsigned long long lane = 0ULL; agree && (lane < lanes); lane += 1ULL)
     {
         for (unsigned int amplitude = 0u; amplitude < amplitudes; amplitude += 1u)
         {
@@ -249,7 +249,7 @@ static int qasm_test_run(const QasmTestCircuit *circuit, const QasmNumber *input
 // the host against the dense port; the widest run's device bytes, which the job declares
 static unsigned long long qasm_test_host(QasmResults *results)
 {
-    unsigned long long widest = 0ull;
+    unsigned long long widest = 0ULL;
     char claim[256];
     for (unsigned int which = 0u; which < QASM_TEST_CIRCUITS; which += 1u)
     {
@@ -265,7 +265,7 @@ static unsigned long long qasm_test_host(QasmResults *results)
         QasmSelfMeasurement measurement;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
         const int basis = (outputs != NULL) && (general != NULL) &&
-                          qasm_test_run(circuit, NULL, amplitudes, 1, outputs, NULL, 0ull, &measurement) &&
+                          qasm_test_run(circuit, NULL, amplitudes, 1, outputs, NULL, 0ULL, &measurement) &&
                           qasm_test_matches_dense(circuit, NULL, amplitudes, outputs, &error);
         {
             VerbaLinea buffer_line = mmgr_line_over(claim, sizeof(claim));
@@ -305,7 +305,7 @@ static unsigned long long qasm_test_host(QasmResults *results)
         }
         const int moved =
             (outputs != NULL) && (general != NULL) && qasm_test_general(circuit->qubits, general, &error) &&
-            qasm_test_run(circuit, general, QASM_TEST_GENERAL_LANES, 1, outputs, NULL, 0ull, &measurement) &&
+            qasm_test_run(circuit, general, QASM_TEST_GENERAL_LANES, 1, outputs, NULL, 0ULL, &measurement) &&
             qasm_test_matches_dense(circuit, general, QASM_TEST_GENERAL_LANES, outputs, &error);
         {
             VerbaLinea buffer_line = mmgr_line_over(claim, sizeof(claim));
@@ -340,7 +340,7 @@ static void qasm_test_agree(QasmResults *results, const QasmTestCircuit *circuit
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &host, .bytes = sizeof(host), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
     int agree = (host_outputs != NULL) && (device_outputs != NULL) &&
-                qasm_test_run(circuit, inputs, lanes, 1, host_outputs, NULL, 0ull, &host);
+                qasm_test_run(circuit, inputs, lanes, 1, host_outputs, NULL, 0ULL, &host);
     // widening: the out limbs are an unsigned int
     const unsigned long long capacity = lanes * (unsigned long long)host.out_limbs;
     // at max 2^5 records of a layout the host just arranged, represented by a size_t
@@ -423,13 +423,13 @@ static void qasm_test_errors(QasmResults *results)
     unsigned int records[1];
     QasmSelfMeasurement measurement;
     const QasmExactGate over_limit = {QASM_EXACT_GATE_H, 2u, 0u, NULL};
-    const QasmSelfRequest none = {0u, qasm_test_bell, 2u, NULL, 1ull, 1, outputs, NULL, 0ull, NULL};
+    const QasmSelfRequest none = {0u, qasm_test_bell, 2u, NULL, 1ULL, 1, outputs, NULL, 0ULL, NULL};
     const QasmSelfRequest cases[5] = {
-        {0u, qasm_test_bell, 2u, NULL, 1ull, 1, outputs, NULL, 0ull, NULL},
-        {QASM_SELF_QUBITS_MAX + 1u, qasm_test_bell, 2u, NULL, 1ull, 1, outputs, NULL, 0ull, NULL},
-        {2u, qasm_test_bell, 2u, NULL, 3ull, 1, outputs, NULL, 0ull, NULL},
-        {2u, &over_limit, 1u, NULL, 4ull, 1, outputs, NULL, 0ull, NULL},
-        {2u, qasm_test_bell, 2u, NULL, 4ull, 1, outputs, records, 1ull, NULL}};
+        {0u, qasm_test_bell, 2u, NULL, 1ULL, 1, outputs, NULL, 0ULL, NULL},
+        {QASM_SELF_QUBITS_MAX + 1u, qasm_test_bell, 2u, NULL, 1ULL, 1, outputs, NULL, 0ULL, NULL},
+        {2u, qasm_test_bell, 2u, NULL, 3ULL, 1, outputs, NULL, 0ULL, NULL},
+        {2u, &over_limit, 1u, NULL, 4ULL, 1, outputs, NULL, 0ULL, NULL},
+        {2u, qasm_test_bell, 2u, NULL, 4ULL, 1, outputs, records, 1ULL, NULL}};
     static const char *const claims[5] = {
         "self: no qubits errors, a request error from qasm",
         "self: qubits past QASM_SELF_QUBITS_MAX error, a request error from qasm",
@@ -468,11 +468,11 @@ static void qasm_test_errors(QasmResults *results)
                                          qasm_test_ghz5,
                                          QASM_TEST_GATES(qasm_test_ghz5),
                                          wide,
-                                         1ull,
+                                         1ULL,
                                          1,
                                          landed,
                                          NULL,
-                                         0ull,
+                                         0ULL,
                                          &error};
         errored = (qasm_self_run(&request, &measurement) == QASM_ERROR) && (error.type == ENGINE_ERROR_REQUEST) &&
                   (error.module == ENGINE_MODULE_KEY_SCHEDULE);
@@ -496,7 +496,7 @@ int program_main(int argc, char **argv)
     qasm_test_errors(&results);
     QasmJob *job = NULL;
     static const unsigned char named[] = "qasm_self_test";
-    if (qasm_job_submit(named, sizeof(named) - 1u, (widest != 0ull) ? widest : 1ull, &job, &error) == QASM_ERROR)
+    if (qasm_job_submit(named, sizeof(named) - 1u, (widest != 0ULL) ? widest : 1ULL, &job, &error) == QASM_ERROR)
     {
         {
             VerbaLinea *const output_line = platform_line_out();

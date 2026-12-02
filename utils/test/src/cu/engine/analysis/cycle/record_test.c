@@ -98,7 +98,7 @@ static int host_run(HostResults *results, const HostProgram *program, int reuse,
         mmgr_line_put(output_line, ", records ");
         mmgr_line_hex(output_line,
                       (ran == (long)HOST_TEST_LANES) ? host_digest(out, (unsigned long long)HOST_TEST_LANES * out_limbs)
-                                                     : 0ull,
+                                                     : 0ULL,
                       16u);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -228,7 +228,7 @@ int program_main(int argc, char **argv)
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  index ");
         mmgr_line_hex(output_line,
-                      (index != NULL) ? host_digest(index, (unsigned long long)HOST_TEST_LANES * 2u) : 0ull, 16u);
+                      (index != NULL) ? host_digest(index, (unsigned long long)HOST_TEST_LANES * 2u) : 0ULL, 16u);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }

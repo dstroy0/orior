@@ -119,7 +119,7 @@ void boundary_floors(BoundaryResults *results)
     for (unsigned int floor = 0u; floor < BOUNDARY_TEST_FLOORS; floor += 1u)
     {
         counts[floor] = boundary_floor_registers(tower, back, floor, registers[floor]);
-        ring[floor] = 0ull;
+        ring[floor] = 0ULL;
         for (unsigned int at = 0u; at < counts[floor]; at += 1u)
         {
             ring[floor] += (unsigned long long)loaded.key.term[registers[floor][at]].bits;
@@ -135,13 +135,13 @@ void boundary_floors(BoundaryResults *results)
         int fits = 1;
         for (unsigned int floor = 0u; floor < BOUNDARY_TEST_FLOORS; floor += 1u)
         {
-            lane_heap[floor] = 0ull;
-            unsigned long long nonzero = 0ull;
+            lane_heap[floor] = 0ULL;
+            unsigned long long nonzero = 0ULL;
             for (unsigned int at = 0u; at < counts[floor]; at += 1u)
             {
                 const long long value = boundary_read(record, &loaded.layout.step_table[registers[floor][at]]);
                 lane_heap[floor] += boundary_heap(value);
-                nonzero += (value != 0ll) ? 1ull : 0ull;
+                nonzero += (value != 0LL) ? 1ULL : 0ULL;
             }
             fits = fits && (lane_heap[floor] <= (ring[floor] + nonzero));
             heap[lane / BOUNDARY_TEST_CLASS_LANES][floor] += lane_heap[floor];
@@ -168,7 +168,7 @@ void boundary_floors(BoundaryResults *results)
     {
         // the first level widens every register by 2 bits and each after it by 1: ring_0 + n + 2(n - n / 2^l)
         const unsigned long long integer = (unsigned long long)n;
-        const unsigned long long grown = (level == 0u) ? 0ull : (integer + (2ull * (integer - (integer >> level))));
+        const unsigned long long grown = (level == 0u) ? 0ULL : (integer + (2ULL * (integer - (integer >> level))));
         ring_forward = ring_forward && (ring[level] == (ring[0] + grown));
         ring_widest = ring_widest && (ring[level] <= ring[BOUNDARY_TEST_LEVELS]);
         if (level < BOUNDARY_TEST_LEVELS)
@@ -253,12 +253,12 @@ void boundary_top(BoundaryResults *results)
     const unsigned int shifts[BOUNDARY_TEST_TOP_SETTINGS] = {3u, 7u, 5u};
     const unsigned int divisors[BOUNDARY_TEST_TOP_SETTINGS] = {3u, 5u, 12345u};
     const unsigned int lanes = BOUNDARY_TEST_TOP_LANES;
-    unsigned long long commuted = 0ull;
-    unsigned long long retained = 0ull;
-    unsigned long long tied = 0ull;
-    unsigned long long near = 0ull;
-    unsigned long long carried = 0ull;
-    unsigned long long reversed = 0ull;
+    unsigned long long commuted = 0ULL;
+    unsigned long long retained = 0ULL;
+    unsigned long long tied = 0ULL;
+    unsigned long long near = 0ULL;
+    unsigned long long carried = 0ULL;
+    unsigned long long reversed = 0ULL;
     int ran_all = 1;
     for (unsigned int setting = 0u; setting < BOUNDARY_TEST_TOP_SETTINGS; setting += 1u)
     {
@@ -320,13 +320,13 @@ void boundary_top(BoundaryResults *results)
             {
                 value[at] = boundary_read(record, &loaded.layout.step_table[outputs[at]]);
             }
-            commuted += (value[0] == value[1]) ? 1ull : 0ull;
-            retained += ((value[3] == 0ll) || (value[3] == value[2])) ? 1ull : 0ull;
-            tied += ((value[3] == 0ll) && (value[2] != 0ll)) ? 1ull : 0ull;
+            commuted += (value[0] == value[1]) ? 1ULL : 0ULL;
+            retained += ((value[3] == 0LL) || (value[3] == value[2])) ? 1ULL : 0ULL;
+            tied += ((value[3] == 0LL) && (value[2] != 0LL)) ? 1ULL : 0ULL;
             const long long off = value[4] - value[5];
-            near += ((off >= -1ll) && (off <= 1ll)) ? 1ull : 0ull;
-            carried += (off != 0ll) ? 1ull : 0ull;
-            reversed += ((value[6] != 0ll) && (value[6] == -value[2])) ? 1ull : 0ull;
+            near += ((off >= -1LL) && (off <= 1LL)) ? 1ULL : 0ULL;
+            carried += (off != 0LL) ? 1ULL : 0ULL;
+            reversed += ((value[6] != 0LL) && (value[6] == -value[2])) ? 1ULL : 0ULL;
         }
         platform_cell_released(atoms, platform_place_g_program_owner);
         platform_cell_released(host_out, platform_place_g_program_owner);
@@ -354,7 +354,7 @@ void boundary_top(BoundaryResults *results)
     boundary_check(results, commuted == total,
                    "the quotient by c passes through the top projection: (x / 2^k) / c = (x / c) / 2^k");
     boundary_check(results, retained == total, "the top projection never reverses a comparison, it only ties");
-    boundary_check(results, (near == total) && (carried != 0ull),
+    boundary_check(results, (near == total) && (carried != 0ULL),
                    "a sum through the top projection is off by the carry from below, at max one");
-    boundary_check(results, reversed != 0ull, "the 8-bit wrap reverses comparisons the top projection preserves");
+    boundary_check(results, reversed != 0ULL, "the 8-bit wrap reverses comparisons the top projection preserves");
 }

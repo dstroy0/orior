@@ -36,7 +36,7 @@ static const char *run_numbers(const char *folder)
     static char s_paths[64][QUERY_PATH_MAX_LEN];
     static char s_out[256];
     const unsigned int count = EMBED_CALL(query_folder_number_internal.runs_each, QueryFolderNumberCtx, .folder = folder, .number = s_numbers, .path_callback = s_paths, .capacity_u32 = 64u);
-    VerbaLinea line = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea line = {s_out, sizeof(s_out), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "," : "");
@@ -55,7 +55,7 @@ static void runs_numbered(char *folder)
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = s_names[at], .joined = path);
-        (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ull);
+        (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ULL);
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "query7-20260101T000001", .joined = path);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
@@ -71,7 +71,7 @@ static void runs_pruned(char *folder)
     for (unsigned int number = 1u; number <= 5u; number += 1u)
     {
         char name[64];
-        VerbaLinea line = {name, sizeof(name), 0ull};
+        VerbaLinea line = {name, sizeof(name), 0ULL};
         mmgr_line_put(&line, "query");
         mmgr_line_decimal(&line, number, 1u);
         mmgr_line_put(&line, "-20260101T00000");
@@ -79,7 +79,7 @@ static void runs_pruned(char *folder)
         mmgr_line_put(&line, ".qry");
         (void)mmgr_line_finish(&line);
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
-        (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ull);
+        (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ULL);
     }
     EMBED_CALL(query_folder_max_internal.runs_prune, QueryFolderMaxCtx, .folder = folder, .max = 2u);
 }
@@ -89,7 +89,7 @@ static void compiler_required(void)
 {
     char compiler[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context, .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
@@ -101,7 +101,7 @@ static int run_started(QueryRun *run, const char *under)
 {
     char folder[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = under, .joined = folder);
     return EMBED_CALL(query_folder_context_internal.run_start, QueryFolderContextCtx, .run = run, .root = s_root, .folder = folder, .programs = &s_programs, .context = &s_context, .err_msg = &err_msg);
 }
@@ -110,7 +110,7 @@ static int run_started(QueryRun *run, const char *under)
 static void run_ended(QueryRun *run)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(query_context_err_msg_run_internal.run_end, QueryContextErrMsgRunCtx, .run = run, .leave = QUERY_LEAVE_ALL, .prompter = query_terminal(), .context = &s_context, .err_msg = &err_msg);
 }
 
@@ -118,7 +118,7 @@ static void run_ended(QueryRun *run)
 static int latest_is(const QueryRun *run, const char *name, const char *text)
 {
     const unsigned char *bytes = NULL;
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     return EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer, .name = name, .bytes_u8s = &bytes, .size_pointer = &size) && (size == CLI_UNITY_LENGTH(text)) && (memor.cmp(&(MemoriaCfg){.src = bytes, .other = text, .bytes = size}) == 0);
 }
 
@@ -126,7 +126,7 @@ static int latest_is(const QueryRun *run, const char *name, const char *text)
 static void run_stopped(QueryRun *run)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(query_context_err_msg_run_internal.run_stop, QueryContextErrMsgRunCtx, .run = run, .err_msg = &err_msg);
 }
 
@@ -134,7 +134,7 @@ static void run_stopped(QueryRun *run)
 static void step_joined(char *folder)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     folder_emptied("build/query_test/joining", folder);
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/joining/qry"));
     TEST_ASSERT_TRUE(EMBED_CALL(query_err_msg_root_internal.run_joining, QueryErrMsgRootCtx, .run = &s_step, .root = s_root, .qry = s_run.writer.qry, .programs = &s_programs, .err_msg = &err_msg));
@@ -204,7 +204,7 @@ void test_a_folders_runs_are_counted_to_the_query_while_in_use(void)
     char path[QUERY_PATH_MAX_LEN];
     folder_emptied("build/query_test/cells", folder);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "query1-20260101T000000.qry", .joined = path);
-    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ull);
+    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ULL);
     const unsigned long long before = mmgr_owner_in_use(g_query_owner);
     QueryRuns runs;
     const int list_entries = EMBED_CALL(query_folder_runs_internal.runs_alloc, QueryFolderRunsCtx, .folder = folder, .runs = &runs);
@@ -239,7 +239,7 @@ void test_the_crystals_program_is_found_where_it_is_built(void)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = engine);
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "qry_crystal", .binary = name, .capacity = sizeof(name));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = engine, .relative = name, .joined = program);
-    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = program, .bytes = "", .size = 0ull);
+    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = program, .bytes = "", .size = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_root_internal.crystal, QueryCapacityRootCtx, .root = root, .program = found, .capacity = sizeof(found)));
     TEST_ASSERT_EQUAL_STRING(program, found);
 }
@@ -315,12 +315,12 @@ void test_a_steps_end_leaves_the_writer_running_with_its_line(void)
     char folder[QUERY_PATH_MAX_LEN];
     char why[1024];
     char line[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     compiler_required();
     step_joined(folder);
-    (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_step.writer, .name = "step.console", .bytes = "a step's line\n", .size = 14ull, .priority = QRY_ORDINARY, .err_msg = &err_msg);
+    (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_step.writer, .name = "step.console", .bytes = "a step's line\n", .size = 14ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg);
     run_stopped(&s_step);
-    VerbaLinea joined = {line, sizeof(line), 0ull};
+    VerbaLinea joined = {line, sizeof(line), 0ULL};
     const int running = EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &s_run.writer);
     const int read = EMBED_CALL(query_count_name_internal.writer_read, QueryCountNameCtx, .writer = &s_run.writer, .name = "step.console", .joined = &joined);
     run_stopped(&s_run);
@@ -333,7 +333,7 @@ void test_no_step_joins_a_run_whose_writer_has_stopped(void)
 {
     char folder[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/joining", folder);
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/joining/qry"));
@@ -350,27 +350,27 @@ void test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_fr
     char files[3][QUERY_PATH_MAX_LEN];
     char why[1024];
     const char *paths[3];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/carried", base);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "qry", .joined = folder);
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/carried/qry"));
-    (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_run.writer, .name = "carried_check_forms.txt", .bytes = "from the run before\n", .size = 20ull, .priority = QRY_ORDINARY, .err_msg = &err_msg);
+    (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_run.writer, .name = "carried_check_forms.txt", .bytes = "from the run before\n", .size = 20ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg);
     run_ended(&s_run);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "carried_check_faulted.txt", .joined = faulted);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = faulted, .bytes = "from the disk\n", .size = 14ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = faulted, .bytes = "from the disk\n", .size = 14ULL));
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/carried/qry"));
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = s_names[at], .joined = files[at]);
         paths[at] = files[at];
     }
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     const int carried = EMBED_CALL(query_count_folder_internal.run_output_relay, QueryCountFolderCtx, .run = &s_run, .folder = folder, .files = paths, .count = 3u, .crystal = NULL, .err_msg = &err_msg);
     const int from_run = latest_is(&s_run, "carried_check_forms.txt", "from the run before\n");
     const int from_disk = latest_is(&s_run, "carried_check_faulted.txt", "from the disk\n");
     const unsigned char *bytes = NULL;
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     const int from_nowhere = EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_run.writer, .name = "carried_check_nowhere.txt", .bytes_u8s = &bytes, .size_pointer = &size);
     run_ended(&s_run);
     TEST_ASSERT_TRUE(carried);
@@ -385,12 +385,12 @@ void test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf(void)
     char file[QUERY_PATH_MAX_LEN];
     char absent[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/read", base);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "sm_86.khw", .joined = file);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "absent.khw", .joined = absent);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "forms\n", .size = 6ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "forms\n", .size = 6ULL));
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/read/qry"));
     const char *const read[2] = {file, absent};
     const int was_read = EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = read, .count = 2u, .err_msg = &err_msg);
@@ -432,18 +432,18 @@ void test_a_later_step_reads_the_runs_own_not_the_disks_older_copy(void)
     char base[QUERY_PATH_MAX_LEN];
     char file[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/read", base);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "sm_86.khw", .joined = file);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "forms\n", .size = 6ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "forms\n", .size = 6ULL));
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/read/qry"));
     const char *const read[1] = {file};
     (void)EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = read, .count = 1u, .err_msg = &err_msg);
-    err_msg.at = 0ull;
-    (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_run.writer, .name = "build/query_test/read/sm_86.khw", .bytes = "forms an earlier step wrote\n", .size = 28ull, .priority = QRY_ORDINARY, .err_msg = &err_msg);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "forms on the disk\n", .size = 18ull));
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
+    (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_run.writer, .name = "build/query_test/read/sm_86.khw", .bytes = "forms an earlier step wrote\n", .size = 28ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "forms on the disk\n", .size = 18ULL));
+    err_msg.at = 0ULL;
     const int was_read = EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = read, .count = 1u, .err_msg = &err_msg);
     const int run_own = latest_is(&s_run, "build/query_test/read/sm_86.khw", "forms an earlier step wrote\n");
     run_ended(&s_run);
@@ -456,12 +456,12 @@ void test_a_runs_end_releases_the_cells_of_its_leaves(void)
     char base[QUERY_PATH_MAX_LEN];
     char file[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     compiler_required();
     const unsigned long long before = mmgr_owner_in_use(g_query_owner);
     folder_emptied("build/query_test/read", base);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "sm_86.khw", .joined = file);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "forms\n", .size = 6ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = "forms\n", .size = 6ULL));
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/read/qry"));
     const char *const read[1] = {file};
     (void)EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = read, .count = 1u, .err_msg = &err_msg);

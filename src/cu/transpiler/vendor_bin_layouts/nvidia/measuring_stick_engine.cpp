@@ -724,6 +724,12 @@ static void stick_parameter_bits(const Ruleset *sass, unsigned int form, unsigne
     const unsigned int count = sass->schema->forms[form].parameters;
     StickWord markers[STICK_PLACEHOLDERS_MAX];
     const char *arguments[STICK_PLACEHOLDERS_MAX];
+    // Each width starts as a register's, and thus a stand-in past the form's parameters has a width too. The call
+    // returns early for a form of too many parameters, and the widths stay those of registers there
+    for (unsigned int parameter = 0u; parameter < STICK_PLACEHOLDERS_MAX; parameter += 1u)
+    {
+        bits[parameter] = STICK_REGISTER_BITS;
+    }
     for (unsigned int parameter = 0u; (parameter < count) && (parameter < STICK_PLACEHOLDERS_MAX); parameter += 1u)
     {
         markers[parameter].text[0] = '\x01';

@@ -206,10 +206,10 @@ PLATFORM_DEVICE_KERNEL(look_for_the_trap, const embed_u32 *midstate, const embed
             while (bits != 0u)
             {
                 const unsigned bit = (unsigned)__ffs((int)bits) - 1u;
-                atomicAdd(&tally_all[(slot * 32u) + bit], 1ull);
+                atomicAdd(&tally_all[(slot * 32u) + bit], 1ULL);
                 if (is_winner != 0)
                 {
-                    atomicAdd(&tally_win[(slot * 32u) + bit], 1ull);
+                    atomicAdd(&tally_win[(slot * 32u) + bit], 1ULL);
                 }
                 bits &= bits - 1u;
             }
@@ -349,13 +349,13 @@ PLATFORM_DEVICE_KERNEL(which_nonces_win, const embed_u32 *midstate, const embed_
             continue;
         }
 
-        atomicAdd(winners, 1ull);
-        atomicAdd(&by_weight[__popc(index)], 1ull);
+        atomicAdd(winners, 1ULL);
+        atomicAdd(&by_weight[__popc(index)], 1ULL);
         embed_u32 bits = index;
         while (bits != 0u)
         {
             const unsigned bit = (unsigned)__ffs((int)bits) - 1u;
-            atomicAdd(&by_bit[bit], 1ull);
+            atomicAdd(&by_bit[bit], 1ULL);
             bits &= bits - 1u;
         }
     }

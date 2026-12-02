@@ -18,7 +18,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define DOUBLE_FIELDS_TEST_LINE 4096ull
+#define DOUBLE_FIELDS_TEST_LINE 4096ULL
 #define DOUBLE_FIELDS_TEST_DRAWN 4096u
 #define DOUBLE_FIELDS_TEST_EDGES 14u
 #define DOUBLE_FIELDS_TEST_LANES (DOUBLE_FIELDS_TEST_EDGES + DOUBLE_FIELDS_TEST_DRAWN)
@@ -32,10 +32,10 @@ typedef struct
 
 static void double_fields_test_check(DoubleFieldsTestResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -47,7 +47,7 @@ static void double_fields_test_check(DoubleFieldsTestResults *results, int passe
 static unsigned long long double_fields_test_take(const unsigned int *record, unsigned int offset, unsigned int bits,
                                                   int *above)
 {
-    unsigned long long word = 0ull;
+    unsigned long long word = 0ULL;
     *above = 0;
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
@@ -94,11 +94,11 @@ static void double_fields_test_reference(unsigned long long bits, unsigned long 
 int program_main(int count, char **arguments)
 {
     DoubleFieldsTestResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = DOUBLE_FIELDS_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)DOUBLE_FIELDS_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -143,14 +143,14 @@ int program_main(int count, char **arguments)
     ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
     double_fields_test_check(&results, ok, "the program loads");
     ok = ok && (sim_job_submit(&job, "double_fields_test", count, arguments,
-                               (unsigned long long)DOUBLE_FIELDS_TEST_LANES * 6ull * sizeof(unsigned int)) != 0);
+                               (unsigned long long)DOUBLE_FIELDS_TEST_LANES * 6ULL * sizeof(unsigned int)) != 0);
 
     // the lanes: member 0 a double's low and high words, member 1 a merge's sign, exponent and mantissa words
     static const unsigned long long s_edges[DOUBLE_FIELDS_TEST_EDGES] = {
-        0x0000000000000000ull, 0x8000000000000000ull, 0x3FF0000000000000ull, 0xC004000000000000ull,
-        0x7FF0000000000000ull, 0xFFF0000000000000ull, 0x7FF8000000000000ull, 0x7FF0000000000001ull,
-        0x0000000000000001ull, 0x000FFFFFFFFFFFFFull, 0x0010000000000000ull, 0x7FEFFFFFFFFFFFFFull,
-        0xFFFFFFFFFFFFFFFFull, 0x00000000FFFFFFFFull};
+        0x0000000000000000ULL, 0x8000000000000000ULL, 0x3FF0000000000000ULL, 0xC004000000000000ULL,
+        0x7FF0000000000000ULL, 0xFFF0000000000000ULL, 0x7FF8000000000000ULL, 0x7FF0000000000001ULL,
+        0x0000000000000001ULL, 0x000FFFFFFFFFFFFFULL, 0x0010000000000000ULL, 0x7FEFFFFFFFFFFFFFULL,
+        0xFFFFFFFFFFFFFFFFULL, 0x00000000FFFFFFFFULL};
     const unsigned int out_limbs = layout.out_limbs;
     unsigned int *const bits = (unsigned int *)platform_cell_cleared(
         (size_t)DOUBLE_FIELDS_TEST_LANES * 2u, sizeof(unsigned int), platform_place_g_program_owner, 0);
@@ -166,7 +166,7 @@ int program_main(int count, char **arguments)
         (size_t)DOUBLE_FIELDS_TEST_LANES * 4u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
     ok = ok && (bits != NULL) && (merges != NULL) && (index != NULL) && (host_out != NULL) && (device_answer != NULL) &&
          (words != NULL);
-    unsigned long long state = 0x9E3779B97F4A7C15ull;
+    unsigned long long state = 0x9E3779B97F4A7C15ULL;
     for (unsigned int lane = 0u; ok && (lane < DOUBLE_FIELDS_TEST_LANES); lane += 1u)
     {
         const unsigned long long value =
@@ -174,18 +174,18 @@ int program_main(int count, char **arguments)
         const unsigned long long sign =
             (lane < DOUBLE_FIELDS_TEST_EDGES) ? (unsigned long long)lane : (double_fields_test_draw(&state) >> 32u);
         const unsigned long long exp =
-            (lane < DOUBLE_FIELDS_TEST_EDGES) ? (0x7FEull + lane) : (double_fields_test_draw(&state) >> 32u);
+            (lane < DOUBLE_FIELDS_TEST_EDGES) ? (0x7FEULL + lane) : (double_fields_test_draw(&state) >> 32u);
         const unsigned long long mant =
             (lane < DOUBLE_FIELDS_TEST_EDGES) ? ~s_edges[lane] : double_fields_test_draw(&state);
         words[lane * 4u] = value;
         words[lane * 4u + 1u] = sign;
         words[lane * 4u + 2u] = exp;
         words[lane * 4u + 3u] = mant;
-        bits[lane * 2u] = (unsigned int)(value & 0xFFFFFFFFull);
+        bits[lane * 2u] = (unsigned int)(value & 0xFFFFFFFFULL);
         bits[lane * 2u + 1u] = (unsigned int)(value >> 32u);
         merges[lane * 4u] = (unsigned int)sign;
         merges[lane * 4u + 1u] = (unsigned int)exp;
-        merges[lane * 4u + 2u] = (unsigned int)(mant & 0xFFFFFFFFull);
+        merges[lane * 4u + 2u] = (unsigned int)(mant & 0xFFFFFFFFULL);
         merges[lane * 4u + 3u] = (unsigned int)(mant >> 32u);
         index[lane * 2u] = lane;
         index[lane * 2u + 1u] = lane;
@@ -214,7 +214,7 @@ int program_main(int count, char **arguments)
     {
         const CycleRecordRunRequest run = {record,
                                            {device_bits, device_merges, NULL},
-                                           {DOUBLE_FIELDS_TEST_LANES, DOUBLE_FIELDS_TEST_LANES, 0ull},
+                                           {DOUBLE_FIELDS_TEST_LANES, DOUBLE_FIELDS_TEST_LANES, 0ULL},
                                            device_index,
                                            DOUBLE_FIELDS_TEST_LANES,
                                            device_out,
@@ -224,7 +224,7 @@ int program_main(int count, char **arguments)
     }
     double_fields_test_check(&results, ok, "the ribosome sweeps on the device");
     const CycleRecordHostRequest host = {
-        &layout, {bits, merges, NULL},     {DOUBLE_FIELDS_TEST_LANES, DOUBLE_FIELDS_TEST_LANES, 0ull},
+        &layout, {bits, merges, NULL},     {DOUBLE_FIELDS_TEST_LANES, DOUBLE_FIELDS_TEST_LANES, 0ULL},
         index,   DOUBLE_FIELDS_TEST_LANES, host_out,
         &error};
     const int host_ran = ok && (cycle_record_run_host(&host) == (long)DOUBLE_FIELDS_TEST_LANES);
@@ -236,7 +236,7 @@ int program_main(int count, char **arguments)
 
     static const char *const s_names[DOUBLE_FIELDS_RECORD_OUTPUTS] = {"double_fields_sign", "double_fields_exp",
                                                                       "double_fields_mant", "double_fields_merge"};
-    unsigned long long wrong[DOUBLE_FIELDS_RECORD_OUTPUTS] = {0ull, 0ull, 0ull, 0ull};
+    unsigned long long wrong[DOUBLE_FIELDS_RECORD_OUTPUTS] = {0ULL, 0ULL, 0ULL, 0ULL};
     for (unsigned int lane = 0u; host_ran && (lane < DOUBLE_FIELDS_TEST_LANES); lane += 1u)
     {
         unsigned long long answer[DOUBLE_FIELDS_RECORD_OUTPUTS];
@@ -249,7 +249,7 @@ int program_main(int count, char **arguments)
                                                                         out_offset[output], out_bits[output], &above);
             if ((ribosome != answer[output]) || (above != 0))
             {
-                wrong[output] += 1ull;
+                wrong[output] += 1ULL;
             }
         }
     }
@@ -264,7 +264,7 @@ int program_main(int count, char **arguments)
             mmgr_line_put(&buffer_line, " wrong)");
             (void)mmgr_line_finish(&buffer_line);
         }
-        double_fields_test_check(&results, host_ran && (wrong[output] == 0ull), what);
+        double_fields_test_check(&results, host_ran && (wrong[output] == 0ULL), what);
     }
 
     platform_device_given(device_bits, platform_place_g_program_owner);
@@ -284,7 +284,7 @@ int program_main(int count, char **arguments)
     key_schedule_record_release(&layout);
     sim_job_release(&job);
     sim_flush(&job);
-    double_fields_test_check(&results, (job.checks == 2ull) && (job.failures == 0ull),
+    double_fields_test_check(&results, (job.checks == 2ULL) && (job.failures == 0ULL),
                              "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  double fields test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -294,5 +294,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

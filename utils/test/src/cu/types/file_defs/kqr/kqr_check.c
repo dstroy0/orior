@@ -86,7 +86,7 @@ static int room_fits(unsigned int room, size_t bytes)
 static char *file_read(const char *path, size_t *size, unsigned int room)
 {
     const unsigned char *blob = NULL;
-    unsigned long long length = 0ull;
+    unsigned long long length = 0ULL;
     if (!qry_member_file_blob(path, &blob, &length) || !room_fits(room, (size_t)length + 1u))
     {
         return NULL;
@@ -101,7 +101,7 @@ static char *file_read(const char *path, size_t *size, unsigned int room)
 // the text fits: the room, or NULL where there was no memory for it
 static char *rendered(const KqrRecord *record, size_t *size, unsigned int room)
 {
-    size_t bytes = QRY_WRITER_RING_BYTES / 2ull;
+    size_t bytes = QRY_WRITER_RING_BYTES / 2ULL;
     while (room_fits(room, bytes))
     {
         const size_t at = kqr_text_rendered(record, s_room[room], s_room_bytes[room], 0u, 0);
@@ -154,7 +154,7 @@ static int files_same(const KrepFile *one, const KrepFile *other)
 }
 
 // the run's table of links, gathered
-static unsigned char s_links[QRY_WRITER_RING_BYTES / 2ull];
+static unsigned char s_links[QRY_WRITER_RING_BYTES / 2ULL];
 
 // 1 where the run's table of links contains a link from the latest record of the file at `path`, by its time, to the
 // head row `key`, the file's bytes written from the rows of its table
@@ -172,7 +172,7 @@ static int written_from(const char *path, unsigned long long key)
     // a link's row: the who's two words, the key it is from, the key it is to and its code
     unsigned long long row[5];
     int found = 0;
-    for (unsigned long long at = 0ull; !found && ((at + sizeof(row)) <= size); at += sizeof(row))
+    for (unsigned long long at = 0ULL; !found && ((at + sizeof(row)) <= size); at += sizeof(row))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = bytes + at, .bytes = sizeof(row));
         found = (row[2] == sequence) && (row[3] == key) && (row[4] == TABLE_LINK_WRITTEN_FROM);
@@ -325,7 +325,7 @@ int program_main(int count, char **words)
     }
     if (qry_member_filed(
             path, s_written,
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ull)
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_written, .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -366,7 +366,7 @@ int program_main(int count, char **words)
 
     KqrIdentity identity = identity_of("00000000000000aa 12 0 0 0 3 00000000000000bb");
     check_that(kqr_find(&s_record, &identity, &s_found) == 1, "a query stored is found by its identity's numbers");
-    check_that((s_found.answer == KQR_ANSWERS) && (s_found.words == 3u) && (s_found.word[2] == 0xffffffffull),
+    check_that((s_found.answer == KQR_ANSWERS) && (s_found.words == 3u) && (s_found.word[2] == 0xffffffffULL),
                "with the word of every case");
     identity = identity_of("00000000000000ac 12 0 0 0 2 00000000000000bb");
     check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.answer == KQR_ILLEGAL) &&
@@ -379,7 +379,7 @@ int program_main(int count, char **words)
     identity = identity_of("00000000000000ff 12 0 0 0 2 00000000000000bb");
     check_that(kqr_find(&s_record, &identity, &s_found) == 0, "a query not stored is none");
     static KqrSample s_sample;
-    check_that(kqr_sample_read(&s_record, 0u, &s_sample) && (s_sample.nanoseconds == 1800000ull) && !s_sample.launched,
+    check_that(kqr_sample_read(&s_record, 0u, &s_sample) && (s_sample.nanoseconds == 1800000ULL) && !s_sample.launched,
                "a sample is read back with the time its launches took");
     static KqrPath s_path;
     check_that(kqr_path_read(&s_record, 0u, &s_path) &&
@@ -387,7 +387,7 @@ int program_main(int count, char **words)
                                .other = "word_add", .ci = EMBED_FALSE)) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_path.second, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "word_sub", .ci = EMBED_FALSE)) &&
-                   s_path.read && (s_path.reads == 0x0123456789abcdefull) &&
+                   s_path.read && (s_path.reads == 0x0123456789abcdefULL) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_path.verdict, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "closed 1006:0040 1,1,0->2", .ci = EMBED_FALSE)),
                "a pair is read back with its forms, the hash of its reads and its verdict");
@@ -406,8 +406,8 @@ int program_main(int count, char **words)
     static KqrQuery s_resolved;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_resolved, .bytes = sizeof(s_resolved), .val = 0);
     s_resolved.answer = KQR_ANSWERS;
-    s_resolved.word[0] = 7ull;
-    s_resolved.word[1] = 9ull;
+    s_resolved.word[0] = 7ULL;
+    s_resolved.word[1] = 9ULL;
     s_resolved.words = 2u;
     s_resolved.identity = identity_of("00000000000000ad 12 0 0 0 2 00000000000000bb");
     kqr_store(&s_record, &s_resolved);
@@ -419,13 +419,13 @@ int program_main(int count, char **words)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = sizeof(s_sample), .val = 0);
     s_sample.identity = identity_of("00000000000000f1 12 256 4096 100 648 00000000000000bb");
     s_sample.answer = KQR_ANSWERS;
-    s_sample.nanoseconds = 42ull;
+    s_sample.nanoseconds = 42ULL;
     kqr_sample_by(&s_record, &s_sample, put);
     s_sample.identity = identity_of("00000000000000f2 12 256 4096 100 648 00000000000000bb");
-    s_sample.nanoseconds = 300ull;
+    s_sample.nanoseconds = 300ULL;
     s_sample.launched = 1;
-    s_sample.least = 2ull;
-    s_sample.max = 5ull;
+    s_sample.least = 2ULL;
+    s_sample.max = 5ULL;
     kqr_sample_by(&s_record, &s_sample, put);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sample, .bytes = sizeof(s_sample), .val = 0);
     s_sample.identity = identity_of("00000000000000f3 12 256 4096 100 648 00000000000000bb");
@@ -443,9 +443,9 @@ int program_main(int count, char **words)
     check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.words == 3u),
                "a query stored that did not time out retains its answer");
     identity = identity_of("00000000000000f0 12 0 0 0 2 00000000000000bb");
-    check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.word[1] == 9ull), "a new query is stored");
-    check_that(kqr_sample_read(&s_record, 2u, &s_sample) && s_sample.launched && (s_sample.least == 2ull) &&
-                   (s_sample.max == 5ull),
+    check_that(kqr_find(&s_record, &identity, &s_found) && (s_found.word[1] == 9ULL), "a new query is stored");
+    check_that(kqr_sample_read(&s_record, 2u, &s_sample) && s_sample.launched && (s_sample.least == 2ULL) &&
+                   (s_sample.max == 5ULL),
                "a sample is read back with its launches' least and max");
     check_that(kqr_sample_read(&s_record, 3u, &s_sample) &&
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_sample.refusal, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -535,7 +535,7 @@ int program_main(int count, char **words)
                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "word_sub",
                                              .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) == NULL),
                "the pairs before them gone");
-    static char s_named_bytes[QRY_WRITER_RING_BYTES / 2ull];
+    static char s_named_bytes[QRY_WRITER_RING_BYTES / 2ULL];
     const size_t named = kqr_text_rendered(&s_record, s_named_bytes, sizeof(s_named_bytes), 0u, 1);
     check_that(verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_named_bytes), .at = named}) &&
                    (verba_finis.finish(
@@ -554,7 +554,7 @@ int program_main(int count, char **words)
     const char *const unknown = "kqr part\nquery 00000000000000aa 12 0 0 0 3 00000000000000bb answers\nwhat\n";
     check_that(qry_member_filed(
                    path, unknown,
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = unknown, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ull,
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = unknown, .cap = PLATFORM_TEXT_TO_TERMINATOR)) != 0ULL,
                "a record with a line of no type is written");
     check_that(kqr_read(&s_record, path, "part", error, sizeof(error)) == 0, "a line of no type is refused");
     check_that(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = error, .cap = PLATFORM_TEXT_TO_TERMINATOR,

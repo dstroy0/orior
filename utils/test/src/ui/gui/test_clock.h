@@ -5,7 +5,7 @@
 #ifndef GUI_TEST_CLOCK_H
 #define GUI_TEST_CLOCK_H
 
-#define GUI_TEST_CLOCK_MACHINE (~0ull)
+#define GUI_TEST_CLOCK_MACHINE (~0ULL)
 
 extern unsigned long long g_test_clock_ms;
 

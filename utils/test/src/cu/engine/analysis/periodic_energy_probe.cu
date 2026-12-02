@@ -53,7 +53,7 @@ typedef struct
 } ProbeRecord;
 
 // one byte past the results' capacity stores the end of its text
-static char s_results_text[SIM_LINE_CAPACITY + 1ull];
+static char s_results_text[SIM_LINE_CAPACITY + 1ULL];
 
 // the fixed fields of the record in the order of the file. 0 at the end of the file, -1 where they break the format
 static int probe_header(PlatformFile *file, ProbeRecord *record)
@@ -71,7 +71,7 @@ static int probe_header(PlatformFile *file, ProbeRecord *record)
 
 static unsigned long long probe_pages(unsigned long long bytes)
 {
-    return (bytes + DEVICE_POOL_PAGE_BYTES - 1ull) / DEVICE_POOL_PAGE_BYTES;
+    return (bytes + DEVICE_POOL_PAGE_BYTES - 1ULL) / DEVICE_POOL_PAGE_BYTES;
 }
 
 // The bytes that the job declares. That is the max that any one call places on the device, with each of its cells
@@ -80,7 +80,7 @@ static unsigned long long probe_pages(unsigned long long bytes)
 // record breaks the format.
 static unsigned long long probe_declared(PlatformFile *file)
 {
-    unsigned long long pages_max = 1ull;
+    unsigned long long pages_max = 1ULL;
     for (;;)
     {
         ProbeRecord record;
@@ -91,30 +91,30 @@ static unsigned long long probe_declared(PlatformFile *file)
         }
         if (read < 0)
         {
-            return 0ull;
+            return 0ULL;
         }
-        const unsigned long long sequences = (record.has_target != 0u) ? 2ull : 1ull;
-        for (unsigned long long at = 0ull; at < (record.length * sequences); at += 1ull)
+        const unsigned long long sequences = (record.has_target != 0u) ? 2ULL : 1ULL;
+        for (unsigned long long at = 0ULL; at < (record.length * sequences); at += 1ULL)
         {
-            long long value = 0ll;
+            long long value = 0LL;
             if (platform_file_read_items(&value, sizeof(value), 1u, file) != 1u)
             {
-                return 0ull;
+                return 0ULL;
             }
         }
         const unsigned long long value_pages = probe_pages(record.length * sizeof(long long));
         // energy_recover's own bound: a range below 2 or fewer than 4 values never reaches the device
-        if ((record.length >= 4ull) && (record.reach >= 2ull))
+        if ((record.length >= 4ULL) && (record.reach >= 2ULL))
         {
             const unsigned long long top =
-                (record.reach < (record.length - 1ull)) ? record.reach : (record.length - 1ull);
-            const unsigned long long phase_count = energy_phase_base(top + 1ull);
+                (record.reach < (record.length - 1ULL)) ? record.reach : (record.length - 1ULL);
+            const unsigned long long phase_count = energy_phase_base(top + 1ULL);
             const unsigned long long pages = value_pages + probe_pages(phase_count * sizeof(long long));
             pages_max = (pages > pages_max) ? pages : pages_max;
         }
-        if ((record.period != 0ull) && (record.length != 0ull))
+        if ((record.period != 0ULL) && (record.length != 0ULL))
         {
-            const unsigned long long pages = value_pages + (2ull * probe_pages(record.period * sizeof(long long)));
+            const unsigned long long pages = value_pages + (2ULL * probe_pages(record.period * sizeof(long long)));
             pages_max = (pages > pages_max) ? pages : pages_max;
         }
     }
@@ -187,7 +187,7 @@ static void probe_measurement(const char *name, int status, const EnergyMeasurem
         VerbaLinea line;
         line.out = text;
         line.capacity = sizeof(text) - 1u;
-        line.at = 0ull;
+        line.at = 0ULL;
         energy_print(&line, measurement);
         text[line.at] = '\0';
         {
@@ -196,7 +196,7 @@ static void probe_measurement(const char *name, int status, const EnergyMeasurem
             mmgr_line_put(output_line, text);
             platform_line_out_ended();
         }
-        line.at = 0ull;
+        line.at = 0ULL;
         sim_ratio_print(&line, &measurement->numerator, &measurement->denominator, places);
         text[line.at] = '\0';
         {
@@ -241,7 +241,7 @@ static void probe_results(SimResults *results)
         }
         at = end + 1;
     }
-    results->line.at = 0ull;
+    results->line.at = 0ULL;
 }
 
 static void probe_run(SimResults *results, const ProbeRecord *record, const long long *values, const long long *target,
@@ -264,13 +264,13 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
         platform_line_out_ended();
     }
     const unsigned long long top =
-        (length >= 1ull) ? ((record->reach < (length - 1ull)) ? record->reach : (length - 1ull)) : 0ull;
-    const unsigned long long phase_count = (top >= 2ull) ? energy_phase_base(top + 1ull) : 1ull;
+        (length >= 1ULL) ? ((record->reach < (length - 1ULL)) ? record->reach : (length - 1ULL)) : 0ULL;
+    const unsigned long long phase_count = (top >= 2ULL) ? energy_phase_base(top + 1ULL) : 1ULL;
     long long *const sums =
         (long long *)platform_cell_cleared((size_t)phase_count, sizeof(long long), platform_place_g_program_owner, 0);
-    long long *const shuffled = (long long *)platform_cell_cleared((size_t)(length + 1ull), sizeof(long long),
+    long long *const shuffled = (long long *)platform_cell_cleared((size_t)(length + 1ULL), sizeof(long long),
                                                                    platform_place_g_program_owner, 0);
-    const unsigned long long phases = (record->period != 0ull) ? record->period : 1ull;
+    const unsigned long long phases = (record->period != 0ULL) ? record->period : 1ULL;
     long long *const welford_numerator =
         (long long *)platform_cell_cleared((size_t)phases, sizeof(long long), platform_place_g_program_owner, 0);
     unsigned long long *const welford_denominator = (unsigned long long *)platform_cell_cleared(
@@ -298,7 +298,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
     probe_measurement("recover", recovered, &live, places);
     probe_results(results);
 
-    for (unsigned long long period = 2ull; (recovered != 0) && (period <= top); period += 1ull)
+    for (unsigned long long period = 2ULL; (recovered != 0) && (period <= top); period += 1ULL)
     {
         OriorExactInteger numerator;
         OriorExactInteger denominator;
@@ -326,7 +326,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
         }
     }
 
-    if ((record->has_target != 0u) && (recovered != 0) && (record->period >= 2ull) && (record->period <= top))
+    if ((record->has_target != 0u) && (recovered != 0) && (record->period >= 2ULL) && (record->period <= top))
     {
         OriorExactInteger numerator;
         OriorExactInteger denominator;
@@ -347,7 +347,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
         }
     }
 
-    if ((record->period != 0ull) && (length != 0ull))
+    if ((record->period != 0ULL) && (length != 0ULL))
     {
         (void)platform_device_waited();
         const int averaged =
@@ -358,7 +358,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
             mmgr_line_decimal_signed(output_line, averaged);
             platform_line_out_ended();
         }
-        for (unsigned long long phase = 0ull; (averaged != 0) && (phase < record->period); phase += 1ull)
+        for (unsigned long long phase = 0ULL; (averaged != 0) && (phase < record->period); phase += 1ULL)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, " ");
@@ -375,7 +375,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
         probe_results(results);
     }
 
-    if (length != 0ull)
+    if (length != 0ULL)
     {
         energy_shuffle(values, shuffled, length, record->key);
         {
@@ -383,7 +383,7 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
             mmgr_line_put(output_line, "shuffle");
             platform_line_out_ended();
         }
-        for (unsigned long long at = 0ull; at < length; at += 1ull)
+        for (unsigned long long at = 0ULL; at < length; at += 1ULL)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, " ");
@@ -398,14 +398,14 @@ static void probe_run(SimResults *results, const ProbeRecord *record, const long
 
         EnergyMeasurement band;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &band, .bytes = sizeof(band), .val = 0);
-        unsigned long long reached = 0ull;
+        unsigned long long reached = 0ULL;
         (void)platform_device_waited();
         const int banded = energy_band_top(results, values, length, record->reach, record->draws, record->key, shuffled,
                                            sums, &band, &reached);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "reached ");
-            mmgr_line_decimal(output_line, (banded != 0) ? reached : 0ull, 1u);
+            mmgr_line_decimal(output_line, (banded != 0) ? reached : 0ULL, 1u);
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -459,7 +459,7 @@ int program_main(int count, char **arguments)
     }
     const unsigned long long declared = probe_declared(file);
     (void)platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START);
-    if (declared == 0ull)
+    if (declared == 0ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -480,7 +480,7 @@ int program_main(int count, char **arguments)
         return sim_close(&results, "periodic energy probe");
     }
     int ok = 1;
-    unsigned long long number = 0ull;
+    unsigned long long number = 0ULL;
     for (;;)
     {
         ProbeRecord record;
@@ -490,11 +490,11 @@ int program_main(int count, char **arguments)
             break;
         }
         long long *const values =
-            (header > 0) ? (long long *)platform_cell_cleared((size_t)(record.length + 1ull), sizeof(long long),
+            (header > 0) ? (long long *)platform_cell_cleared((size_t)(record.length + 1ULL), sizeof(long long),
                                                               platform_place_g_program_owner, 0)
                          : NULL;
         long long *const target =
-            (header > 0) ? (long long *)platform_cell_cleared((size_t)(record.length + 1ull), sizeof(long long),
+            (header > 0) ? (long long *)platform_cell_cleared((size_t)(record.length + 1ULL), sizeof(long long),
                                                               platform_place_g_program_owner, 0)
                          : NULL;
         const int body =
@@ -521,7 +521,7 @@ int program_main(int count, char **arguments)
         probe_run(&results, &record, values, target, number);
         platform_cell_released(values, platform_place_g_program_owner);
         platform_cell_released(target, platform_place_g_program_owner);
-        number += 1ull;
+        number += 1ULL;
         platform_line_flushed();
     }
     platform_file_close(file);

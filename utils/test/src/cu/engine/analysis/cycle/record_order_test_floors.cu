@@ -6,7 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "record_order_test_internal.h"
 
-static unsigned long long s_order_state = 0x0DE7C0DE5EEDF00Dull;
+static unsigned long long s_order_state = 0x0DE7C0DE5EEDF00DULL;
 
 unsigned int order_random(void)
 {
@@ -18,10 +18,10 @@ unsigned int order_random(void)
 
 void order_check(OrderResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -84,7 +84,7 @@ void order_run(OrderLoaded *loaded, const unsigned int *atoms, unsigned int coun
 {
     const unsigned int in_limbs = loaded->layout.in_limbs[0];
     const unsigned int out_limbs = loaded->layout.out_limbs;
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count,
+    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count,
                                          host_out,        &loaded->error};
     *host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     unsigned int *device_atoms = NULL;
@@ -97,7 +97,7 @@ void order_run(OrderLoaded *loaded, const unsigned int *atoms, unsigned int coun
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count, device_record,
+            loaded->record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_record,
             &loaded->error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok &&
@@ -112,15 +112,15 @@ void order_run(OrderLoaded *loaded, const unsigned int *atoms, unsigned int coun
 // 33 bits. It fits a long long
 static long long order_read(const unsigned int *record, unsigned int offset, unsigned int bits)
 {
-    unsigned long long raw = 0ull;
+    unsigned long long raw = 0ULL;
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int from = offset + bit;
         raw |= (unsigned long long)((record[from / 32u] >> (from % 32u)) & 1u) << bit;
     }
-    if (((raw >> (bits - 1u)) & 1ull) != 0ull)
+    if (((raw >> (bits - 1u)) & 1ULL) != 0ULL)
     {
-        raw |= ~0ull << bits;
+        raw |= ~0ULL << bits;
     }
     // the 64-bit pattern read back as two's complement: the value fits. The reinterpretation is exact
     return (long long)raw;
@@ -135,12 +135,12 @@ long long order_output(const OrderLoaded *loaded, const unsigned int *record, un
 // a value's low `bits` read back signed, on the CPU's own two's complement
 static long long order_wrap(long long value, unsigned int bits)
 {
-    const unsigned long long mask = (bits >= 64u) ? ~0ull : ((1ull << bits) - 1ull);
+    const unsigned long long mask = (bits >= 64u) ? ~0ULL : ((1ULL << bits) - 1ULL);
     const unsigned long long low = (unsigned long long)value & mask;
-    const unsigned long long top = 1ull << (bits - 1u);
+    const unsigned long long top = 1ULL << (bits - 1u);
     // a set top retained bit means 2^bits comes off: low - top - top, taken apart so neither half leaves the signed
     // range
-    return ((low & top) != 0ull) ? ((long long)(low - top) - (long long)top) : (long long)low;
+    return ((low & top) != 0ULL) ? ((long long)(low - top) - (long long)top) : (long long)low;
 }
 
 // G on the CPU: a by b times d, b by the xor of a + n, d by a and b, and the counter by one, each wrapped to 32 bits.
@@ -151,14 +151,14 @@ static void order_forward_cpu(OrderState *state)
     word[0] = order_wrap(word[0] + (word[1] * word[2]), 32u);
     word[1] = order_wrap(word[1] ^ order_wrap(word[0] + word[3], 32u), 32u);
     word[2] = order_wrap(word[2] + (word[0] & word[1]), 32u);
-    word[3] = order_wrap(word[3] + 1ll, 32u);
+    word[3] = order_wrap(word[3] + 1LL, 32u);
 }
 
 // G^-1 on the CPU: the same shears taken off in reverse order, each reading the words its forward shear read
 static void order_inverse_cpu(OrderState *state)
 {
     long long *const word = state->word;
-    word[3] = order_wrap(word[3] - 1ll, 32u);
+    word[3] = order_wrap(word[3] - 1LL, 32u);
     word[2] = order_wrap(word[2] - (word[0] & word[1]), 32u);
     word[1] = order_wrap(word[1] ^ order_wrap(word[0] + word[3], 32u), 32u);
     word[0] = order_wrap(word[0] - (word[1] * word[2]), 32u);
@@ -199,7 +199,7 @@ static unsigned int order_edge_word(void)
 // a 32-bit field's two's complement read signed: 2^32 comes off where its top bit is set
 static long long order_signed_word(unsigned int raw)
 {
-    return ((raw & 0x80000000u) != 0u) ? ((long long)raw - 4294967296ll) : (long long)raw;
+    return ((raw & 0x80000000u) != 0u) ? ((long long)raw - 4294967296LL) : (long long)raw;
 }
 
 // the orders 0 -> K -> -K -> 0 in one program, every floor's four words an output

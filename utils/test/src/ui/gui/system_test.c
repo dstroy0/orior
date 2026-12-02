@@ -50,14 +50,14 @@ static void transferred_input(const GuiEachInputCfg *args)
     else if (args->input->type == GUI_INPUT_KEY)
     {
         transferred->keys += 1u;
-        VerbaLinea line = {transferred->key, sizeof(transferred->key), 0ull};
+        VerbaLinea line = {transferred->key, sizeof(transferred->key), 0ULL};
         mmgr_line_put(&line, args->input->name);
         (void)mmgr_line_finish(&line);
     }
     else if (args->input->type == GUI_INPUT_TEXT)
     {
         transferred->texts += 1u;
-        VerbaLinea line = {transferred->text, sizeof(transferred->text), 0ull};
+        VerbaLinea line = {transferred->text, sizeof(transferred->text), 0ULL};
         mmgr_line_put_n(&line, args->input->text, args->input->size);
         (void)mmgr_line_finish(&line);
     }
@@ -113,7 +113,7 @@ static void transferred_closing(void *context)
 
 static int same(const char *one, const char *other)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = 64ull});
+    return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = 64ULL});
 }
 
 // a key posted down and up with the modifiers `modifiers` posted down before and up after, as the harness posts them
@@ -137,7 +137,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ull};
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     static Transferred transferred;
     static const GuiSystemEvents s_events = {transferred_sized,   transferred_input, transferred_nothing,
                                              transferred_closing, transferred_hit,   transferred_displayed,
@@ -296,7 +296,7 @@ int program_main(int word_count, char **words)
                   "an event of its goes to its own context");
         cli_check(transferred.pointers == owner_pointers, "and not to the owner's");
         const GuiColor pixels[4] = {GUI_RGB(1u, 2u, 3u), GUI_RGB(1u, 2u, 3u), GUI_RGB(1u, 2u, 3u), GUI_RGB(1u, 2u, 3u)};
-        const GuiRaster small_raster = {2u, 2u, (GuiColor *)pixels, NULL, 0ull, 0ull};
+        const GuiRaster small_raster = {2u, 2u, (GuiColor *)pixels, NULL, 0ULL, 0ULL};
         EMBED_CALL(gui_system_raster.present, GuiSystemRasterCfg, .system = owner, .raster = &small_raster);
         cli_check(EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = owner) >= 100,
                   "it reads its own monitor's scale");

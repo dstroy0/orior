@@ -40,10 +40,10 @@ static void check_that(int passed, const char *what)
 // the 64-bit FNV-1a hash of the text `text`
 static unsigned long long check_hash(const char *text)
 {
-    unsigned long long hash = 0xcbf29ce484222325ull;
+    unsigned long long hash = 0xcbf29ce484222325ULL;
     for (const char *at = text; *at != '\0'; at += 1)
     {
-        hash = (hash ^ (unsigned char)*at) * 0x100000001b3ull;
+        hash = (hash ^ (unsigned char)*at) * 0x100000001b3ULL;
     }
     return hash;
 }
@@ -71,17 +71,17 @@ int program_main(int argc, char **argv)
     check_that(table_text(text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
                                            .cap = PLATFORM_TEXT_TO_TERMINATOR)) == number,
                "texts: numbered again, it has the same number");
-    check_that(table_text(text, 0ull) == 0ull, "texts: an empty text has no number");
+    check_that(table_text(text, 0ULL) == 0ULL, "texts: an empty text has no number");
     // the table's rows walked, each its opening and its bytes filled out to a whole word, and this text's counted
     unsigned int rows = 0u;
     int whole = 1;
     int filled = 1;
-    static unsigned char s_texts[QRY_WRITER_RING_BYTES / 2ull];
+    static unsigned char s_texts[QRY_WRITER_RING_BYTES / 2ULL];
     const unsigned char *const bytes = s_texts;
     qry_member_settled();
     const unsigned long long size = qry_member_gathered(TABLE_TEXTS, s_texts, sizeof(s_texts));
     const int joined = (size != QRY_MEMBER_UNREAD);
-    for (unsigned long long at = 0ull; joined && whole && (at < size);)
+    for (unsigned long long at = 0ULL; joined && whole && (at < size);)
     {
         unsigned long long opening[4];
         whole = ((size - at) >= sizeof(opening));
@@ -90,18 +90,18 @@ int program_main(int argc, char **argv)
             break;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opening, .src = bytes + at, .bytes = sizeof(opening));
-        const unsigned long long padded = ((opening[3] + 7ull) / 8ull) * 8ull;
+        const unsigned long long padded = ((opening[3] + 7ULL) / 8ULL) * 8ULL;
         whole = ((size - at - sizeof(opening)) >= padded);
         if (whole && (opening[2] == number))
         {
             rows += 1u;
-            whole = (opening[0] == 0ull) && (opening[1] == 0ull) &&
+            whole = (opening[0] == 0ULL) && (opening[1] == 0ULL) &&
                     (opening[3] ==
                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + at + sizeof(opening), .other = text,
                                 .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR)) == 0);
-            for (unsigned long long place = opening[3]; whole && (place < padded); place += 1ull)
+            for (unsigned long long place = opening[3]; whole && (place < padded); place += 1ULL)
             {
                 filled = filled && (bytes[at + sizeof(opening) + place] == 0u);
             }
@@ -113,8 +113,8 @@ int program_main(int argc, char **argv)
     check_that(filled, "texts: and the bytes filled out to a whole word with zeros");
 
     // bare
-    const unsigned long long row[3] = {1ull, 2ull, 3ull};
-    check_that(qry_member_append("check_rows", row, sizeof(row), QRY_ORDINARY) != 0ull,
+    const unsigned long long row[3] = {1ULL, 2ULL, 3ULL};
+    check_that(qry_member_append("check_rows", row, sizeof(row), QRY_ORDINARY) != 0ULL,
                "bare: a row of a table with no oracle and no head is passed to the run");
 
     {

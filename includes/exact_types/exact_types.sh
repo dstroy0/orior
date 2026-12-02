@@ -54,8 +54,9 @@ esac
 # what one command of the compiler adds to the sources of a program of the platform. It holds the flags of MMgr and
 # of the platform, the line of MMgr, the platform and the cellblock. The libraries of the system come last in it, and
 # so it goes after every source of the command. It goes with FILE_DEFS_FORMATS, as FILE_DEFS holds a second copy of
-# MMgr
-EXACT_TYPES_PLATFORM_PROGRAM=("${FILE_DEFS_MMGR_FLAGS[@]}" -I "$PLATFORM_TOP" "${FILE_DEFS_LINEA[@]}"
+# MMgr. On Linux it also holds the words of a program with no C library. One command compiles every source with
+# them, and so no atomic of the command calls into libgcc
+EXACT_TYPES_PLATFORM_PROGRAM=("${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$PLATFORM_TOP" "${FILE_DEFS_LINEA[@]}"
     "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" "${EXACT_TYPES_LIBRARIES[@]}")
 
 source "$EXACT_TYPES_REPO/utils/maint/engine/shared_objects.sh"

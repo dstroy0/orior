@@ -71,11 +71,11 @@ static unsigned long long s_wide_total;
 static unsigned long long integer_member(const CliJson *json, unsigned int node, const char *name)
 {
     const unsigned int number = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = node, .name = name);
-    unsigned long long value = 0ull;
-    for (unsigned long long at = 0ull; EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = number, .type = CFG_JSON_NUMBER) && (at < json->node[number].length); at += 1ull)
+    unsigned long long value = 0ULL;
+    for (unsigned long long at = 0ULL; EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = number, .type = CFG_JSON_NUMBER) && (at < json->node[number].length); at += 1ULL)
     {
         // a digit's value is below 10
-        value = value * 10ull + (unsigned long long)(json->text[json->node[number].text + at] - '0');
+        value = value * 10ULL + (unsigned long long)(json->text[json->node[number].text + at] - '0');
     }
     return value;
 }
@@ -92,12 +92,12 @@ static PagesShape shape_of(unsigned long long size)
 // the shape of `key` once its index is whole, waited for up to five seconds
 static PagesShape shape_indexed(const char *key)
 {
-    const unsigned long long until = cli_clock_milliseconds() + 5000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
     for (;;)
     {
         char why[256];
-        VerbaLinea err_msg = {why, sizeof(why), 0ull};
-        VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
         (void)EMBED_CALL(cli_pages_path.shape, CliPagesPathCfg, .key = key, .out = &out, .err_msg = &err_msg);
         const PagesShape shape = shape_of(out.at);
         if (shape.indexed || (cli_clock_milliseconds() > until))
@@ -118,9 +118,9 @@ static void file_written(const char *name, const char *text, unsigned long long 
 static void lines_file_opened(const char *key)
 {
     char path[CLI_PATH_MAX_LEN];
-    VerbaLinea text = {s_text, sizeof(s_text), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     for (unsigned int number = 0u; number < 5000u; number += 1u)
     {
         mmgr_line_put(&text, "line ");
@@ -138,14 +138,14 @@ static void long_file_written(char *path)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "long.txt", .joined = path);
     if (!s_long_written)
     {
-        VerbaLinea text = {s_long, sizeof(s_long), 0ull};
+        VerbaLinea text = {s_long, sizeof(s_long), 0ULL};
         s_long_written = 1;
         for (unsigned int number = 0u; number < 400u; number += 1u)
         {
             const unsigned long long begun = text.at;
             mmgr_line_put(&text, "long ");
             mmgr_line_decimal(&text, number, 1u);
-            while ((text.at - begun) < 1000ull)
+            while ((text.at - begun) < 1000ULL)
             {
                 mmgr_line_ch(&text, 'x');
             }
@@ -159,8 +159,8 @@ static void long_file_written(char *path)
 static void long_file_opened(const char *key)
 {
     char path[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     long_file_written(path);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = key, .path = path, .out = &out, .err_msg = &err_msg));
     (void)shape_indexed(key);
@@ -169,20 +169,20 @@ static void long_file_opened(const char *key)
 // a view that wraps its lines at 100 characters reported through its movements, each step's result recorded, once for the process
 static void wrapped_run_result(void)
 {
-    CliPagesView view = {100ull, 20ull, 0ull, 90ull, 130ull, 0ull, 0ull, 0ull, 100ull};
-    CliPagesPositioned positioned = {0ull, 0ull, 0ull, 0ull, 0ull};
+    CliPagesView view = {100ULL, 20ULL, 0ULL, 90ULL, 130ULL, 0ULL, 0ULL, 0ULL, 100ULL};
+    CliPagesPositioned positioned = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
     if (s_wrapped_run_result)
     {
         return;
     }
     s_wrapped_run_result = 1;
     long_file_opened("wrapped");
-    s_wrapped[0] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "wrapped", .view = &view, .positioned = &positioned) && (positioned.from == 99ull) && (positioned.to == 103ull);
+    s_wrapped[0] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "wrapped", .view = &view, .positioned = &positioned) && (positioned.from == 99ULL) && (positioned.to == 103ULL);
     view.cached_from = positioned.from;
     view.cached_to = positioned.to;
-    s_wrapped[1] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "wrapped", .view = &view, .positioned = &positioned) && (positioned.from == 103ull) && (positioned.to > positioned.from);
-    view.top = 200ull;
-    s_wrapped[2] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "wrapped", .view = &view, .positioned = &positioned) && (positioned.from >= 290ull) && (positioned.from <= 299ull) && (positioned.to >= 302ull) && (positioned.to <= 310ull);
+    s_wrapped[1] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "wrapped", .view = &view, .positioned = &positioned) && (positioned.from == 103ULL) && (positioned.to > positioned.from);
+    view.top = 200ULL;
+    s_wrapped[2] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "wrapped", .view = &view, .positioned = &positioned) && (positioned.from >= 290ULL) && (positioned.from <= 299ULL) && (positioned.to >= 302ULL) && (positioned.to <= 310ULL);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "wrapped");
 }
 
@@ -190,11 +190,11 @@ static void wrapped_run_result(void)
 static void mixed_run_result(void)
 {
     char path[CLI_PATH_MAX_LEN];
-    CliPagesView view = {1980ull, 20ull, 0ull, 1960ull, 2050ull, 1972ull, 2008ull, 0ull};
-    CliPagesPositioned positioned = {0ull, 0ull, 0ull, 0ull, 0ull};
-    VerbaLinea text = {s_mixed, sizeof(s_mixed), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    CliPagesView view = {1980ULL, 20ULL, 0ULL, 1960ULL, 2050ULL, 1972ULL, 2008ULL, 0ULL};
+    CliPagesPositioned positioned = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
+    VerbaLinea text = {s_mixed, sizeof(s_mixed), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     if (s_mixed_run_result)
     {
         return;
@@ -217,14 +217,14 @@ static void mixed_run_result(void)
     file_written("mixed.txt", s_mixed, text.at, path);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "mixed", .path = path, .out = &out, .err_msg = &err_msg));
     (void)shape_indexed("mixed");
-    s_mixed_steps[0] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "mixed", .view = &view, .positioned = &positioned) && (positioned.from == 2008ull) && ((positioned.to - positioned.from) >= 1ull) && ((positioned.to - positioned.from) <= 7ull);
-    view.top = 2010ull;
-    view.map_from = 2000ull;
-    view.map_to = 2040ull;
-    view.cached_from = 0ull;
-    view.cached_to = 0ull;
+    s_mixed_steps[0] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "mixed", .view = &view, .positioned = &positioned) && (positioned.from == 2008ULL) && ((positioned.to - positioned.from) >= 1ULL) && ((positioned.to - positioned.from) <= 7ULL);
+    view.top = 2010ULL;
+    view.map_from = 2000ULL;
+    view.map_to = 2040ULL;
+    view.cached_from = 0ULL;
+    view.cached_to = 0ULL;
     (void)EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "mixed", .view = &view, .positioned = &positioned);
-    s_mixed_steps[1] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "mixed", .view = &view, .positioned = &positioned) && (positioned.from == 2002ull) && ((positioned.to - positioned.from) >= 1ull) && ((positioned.to - positioned.from) <= 7ull);
+    s_mixed_steps[1] = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "mixed", .view = &view, .positioned = &positioned) && (positioned.from == 2002ULL) && ((positioned.to - positioned.from) >= 1ULL) && ((positioned.to - positioned.from) <= 7ULL);
     view.cached_from = positioned.from;
     view.cached_to = positioned.to;
     const unsigned long long full_to = positioned.to;
@@ -235,7 +235,7 @@ static void mixed_run_result(void)
 // `text` copied into `out`, which is sized for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text, unsigned long long size)
 {
-    VerbaLinea line = {out, capacity, 0ull};
+    VerbaLinea line = {out, capacity, 0ULL};
     mmgr_line_put_n(&line, text, size);
     (void)mmgr_line_finish(&line);
 }
@@ -246,8 +246,8 @@ static void wide_run_result(void)
     static char s_wide[32u * 8192u];
     static const char s_last[] = "the last line\n";
     char path[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     if (s_wide_run_result)
     {
         return;
@@ -259,23 +259,23 @@ static void wide_run_result(void)
         s_wide[(line * 8192u) - 1u] = '\n';
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "wide.txt", .joined = path);
-    int written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = "", .size = 0ull, .fresh = 1);
+    int written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = "", .size = 0ULL, .fresh = 1);
     for (unsigned int part = 0u; written && (part < 282u); part += 1u)
     {
         written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = s_wide, .size = sizeof(s_wide), .fresh = 0);
     }
     written = written && EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = s_last, .size = sizeof(s_last) - 1u, .fresh = 0);
-    s_wide_total = (282ull * sizeof(s_wide)) + sizeof(s_last) - 1u;
+    s_wide_total = (282ULL * sizeof(s_wide)) + sizeof(s_last) - 1u;
     s_wide_opened = written && EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "wide", .path = path, .out = &out, .err_msg = &err_msg);
     s_wide_lines = shape_indexed("wide").lines;
     const CliDocNeedle needle = {"the last", 0, 1, 0};
-    out.at = 0ull;
-    err_msg.at = 0ull;
-    (void)EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = "wide", .needle = &needle, .max = 10ull, .out = &out, .err_msg = &err_msg);
+    out.at = 0ULL;
+    err_msg.at = 0ULL;
+    (void)EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = "wide", .needle = &needle, .max = 10ULL, .out = &out, .err_msg = &err_msg);
     text_stored(s_wide_found, sizeof(s_wide_found), s_out, out.at);
     text_stored(s_wide_find_error, sizeof(s_wide_find_error), s_error, err_msg.at);
-    out.at = 0ull;
-    err_msg.at = 0ull;
+    out.at = 0ULL;
+    err_msg.at = 0ULL;
     s_wide_saved = EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = "wide", .out = &out, .err_msg = &err_msg);
     text_stored(s_wide_save_error, sizeof(s_wide_save_error), s_error, err_msg.at);
     s_wide_sized = EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &s_wide_size);
@@ -301,16 +301,16 @@ void test_a_file_ending_in_a_newline_has_an_empty_line_last(void)
     lines_file_opened("read");
     const unsigned long long lines = shape_indexed("read").lines;
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "read");
-    TEST_ASSERT_EQUAL_UINT64(5001ull, lines);
+    TEST_ASSERT_EQUAL_UINT64(5001ULL, lines);
 }
 
 void test_find_reaches_the_first_line_of_a_block_of_characters_of_one_byte_each(void)
 {
     const CliDocNeedle needle = {"line 0", 0, 1, 0};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     lines_file_opened("read");
-    (void)EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = "read", .needle = &needle, .max = 10ull, .out = &out, .err_msg = &err_msg);
+    (void)EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = "read", .needle = &needle, .max = 10ULL, .out = &out, .err_msg = &err_msg);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "read");
     CLI_TEST_ASSERT_TEXT("[[0,0,6]]", s_out, out.at);
 }
@@ -320,7 +320,7 @@ void test_a_file_of_long_lines_has_its_lines_counted(void)
     long_file_opened("long");
     const unsigned long long lines = shape_indexed("long").lines;
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "long");
-    TEST_ASSERT_EQUAL_UINT64(401ull, lines);
+    TEST_ASSERT_EQUAL_UINT64(401ULL, lines);
 }
 
 void test_a_wrapping_view_at_remainder_is_positioned_the_lines_its_rows_need(void)
@@ -362,11 +362,11 @@ void test_a_view_whose_long_lines_are_complete_is_positioned_the_rows_after_them
 void test_a_view_moving_far_through_short_lines_is_positioned_no_more_than_a_step_each_side(void)
 {
     char path[CLI_PATH_MAX_LEN];
-    CliPagesView view = {19000ull, 20ull, 64ull, 19000ull, 19020ull, 0ull, 0ull, 0ull};
-    CliPagesPositioned positioned = {0ull, 0ull, 0ull, 0ull, 0ull};
-    VerbaLinea text = {s_rows, sizeof(s_rows), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    CliPagesView view = {19000ULL, 20ULL, 64ULL, 19000ULL, 19020ULL, 0ULL, 0ULL, 0ULL};
+    CliPagesPositioned positioned = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
+    VerbaLinea text = {s_rows, sizeof(s_rows), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     for (unsigned int number = 0u; number < 20000u; number += 1u)
     {
         mmgr_line_put(&text, "row ");
@@ -377,20 +377,20 @@ void test_a_view_moving_far_through_short_lines_is_positioned_no_more_than_a_ste
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "rows", .path = path, .out = &out, .err_msg = &err_msg));
     (void)shape_indexed("rows");
     (void)EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "rows", .view = &view, .positioned = &positioned);
-    view.top = 14000ull;
+    view.top = 14000ULL;
     const int positioned_ok = EMBED_CALL(cli_pages_view.view, CliPagesViewCfg, .key = "rows", .view = &view, .positioned = &positioned);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "rows");
     TEST_ASSERT_TRUE(positioned_ok);
-    TEST_ASSERT_LESS_OR_EQUAL_UINT64(7992ull, positioned.from);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(10028ull, positioned.to);
-    TEST_ASSERT_LESS_OR_EQUAL_UINT64(2036ull, positioned.to - positioned.from);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT64(7992ULL, positioned.from);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(10028ULL, positioned.to);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT64(2036ULL, positioned.to - positioned.from);
 }
 
 void test_a_file_of_wide_lines_opens_and_is_indexed_complete(void)
 {
     wide_run_result();
     TEST_ASSERT_TRUE(s_wide_opened);
-    TEST_ASSERT_EQUAL_UINT64(9026ull, s_wide_lines);
+    TEST_ASSERT_EQUAL_UINT64(9026ULL, s_wide_lines);
 }
 
 void test_find_reaches_the_line_end_a_block_wider_than_a_read_state(void)

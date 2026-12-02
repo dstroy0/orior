@@ -46,7 +46,7 @@ static size_t regions_depth(void)
 // a path with each `\` a `/` into `out`, CLI_PATH_MAX_LEN bytes
 static void forward_slashed(const char *path, char *out)
 {
-    memor.cpy(&(MemoriaCfg){.dst = out, .src = path, .bytes = CLI_UNITY_LENGTH(path) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = path, .bytes = CLI_UNITY_LENGTH(path) + 1ULL});
     for (char *at = out; at[0] != '\0'; at += 1)
     {
         at[0] = (at[0] == '\\') ? '/' : at[0];
@@ -70,7 +70,7 @@ static int words_contain(const char *word)
 static void entry_written(VerbaLinea *line, const char *built, const char *source, const char *name, const char *const *flags, unsigned int count)
 {
     char file[CLI_PATH_MAX_LEN];
-    VerbaLinea named = {file, sizeof(file), 0ull};
+    VerbaLinea named = {file, sizeof(file), 0ULL};
     mmgr_line_put(&named, source);
     mmgr_line_put(&named, "/src/");
     mmgr_line_put(&named, name);
@@ -117,7 +117,7 @@ static void cmake_refreshed(void)
     forward_slashed(s_cmake_dir, s_source);
     forward_slashed(build, s_built);
     cli_unity_file(reply, "index-2026-01-01T00-00-00-0000.json", s_index);
-    VerbaLinea line = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_put(&line, "{\"paths\": {\"source\": ");
     EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line, .text = s_source, .length = CLI_UNITY_LENGTH(s_source));
     mmgr_line_put(&line, ", \"build\": ");
@@ -173,7 +173,7 @@ static void flags_written(void)
     // slashes as JSON takes them
     char slashed[CLI_PATH_MAX_LEN];
     forward_slashed(s_flags_dir, slashed);
-    VerbaLinea database = {s_listed, sizeof(s_listed), 0ull};
+    VerbaLinea database = {s_listed, sizeof(s_listed), 0ULL};
     mmgr_line_put(&database, "[{\"directory\": \"");
     mmgr_line_put(&database, slashed);
     mmgr_line_put(&database, "\", \"file\": \"");
@@ -183,7 +183,7 @@ static void flags_written(void)
     mmgr_line_put(&database, "\", \"file\": \"");
     mmgr_line_put(&database, slashed);
     mmgr_line_put(&database, "/src/b.c\", \"command\": \"gcc -DALPHA=1 -Iother -c src/b.c\"}]");
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&database));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&database));
     cli_unity_file(out, "compile_commands.json", s_listed);
 }
 
@@ -207,7 +207,7 @@ static void include_recorded(const CliEachPathTypeCfg *args)
 static void word_recorded(const CliEachWordSizeCfg *args)
 {
     VerbaLinea *const line = args->context;
-    mmgr_line_put(line, (line->at > 0ull) ? "|" : "");
+    mmgr_line_put(line, (line->at > 0ULL) ? "|" : "");
     mmgr_line_put_n(line, args->word_text, args->size);
 }
 
@@ -225,8 +225,8 @@ void tearDown(void)
 void test_a_look_stores_only_the_files_it_read_and_a_second_look_stores_no_more(void)
 {
     cmake_refreshed();
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_compile_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, s_in_use_after_first);
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_compile_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, s_in_use_after_first);
     TEST_ASSERT_EQUAL_UINT64(s_in_use_after_first, s_in_use_after_second);
 }
 
@@ -235,7 +235,7 @@ void test_a_cmake_reply_releases_each_source_the_debug_configurations_command(vo
     static const char *const s_c[7] = {"/usr/bin/gcc", "-g", "-std=gnu11", "-I/x/include", "-isystem/x/sys", "-DNEEDED=1", "-c"};
     static const char *const s_cxx[5] = {"C:/VS/bin/cl.exe", "/W3", "/IC:/x/include", "/DWIN", "/c"};
     cmake_refreshed();
-    VerbaLinea line = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_ch(&line, '[');
     entry_written(&line, s_built, s_source, "main.c", s_c, 7u);
     mmgr_line_ch(&line, ',');
@@ -244,7 +244,7 @@ void test_a_cmake_reply_releases_each_source_the_debug_configurations_command(vo
     CliJson required;
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &required, .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_tree_text, .text_max = sizeof(s_tree_text));
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int requested_root = EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &required, .text = s_text, .size = line.at, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .err_msg = &err_msg);
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_cmake_dir, .relative = CLI_COMPILE_WRITTEN, .joined = path);
@@ -329,28 +329,28 @@ void test_a_compiler_named_cl_is_msvcs_and_another_is_not(void)
 void test_a_files_defines_come_from_its_entry_and_its_folders(void)
 {
     flags_written();
-    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ull};
+    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ULL};
     EMBED_CALL(cli_compile_db_root.defines_get, CliCompileDbRootCfg, .root = s_flags_dir, .path = "src/a.c", .each_define_each = define_recorded, .context = NULL);
     (void)mmgr_line_finish(&s_listing);
     CLI_TEST_ASSERT_CONTAINS("ALPHA=1\n", s_listed);
     CLI_TEST_ASSERT_CONTAINS("BETA=", s_listed);
-    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ull};
+    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ULL};
     EMBED_CALL(cli_compile_db_root.defines_get, CliCompileDbRootCfg, .root = s_flags_dir, .path = "src/b.c", .each_define_each = define_recorded, .context = NULL);
     (void)mmgr_line_finish(&s_listing);
     CLI_TEST_ASSERT_CONTAINS("ALPHA=1\n", s_listed);
-    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_listed, .other = "BETA", .cap = sizeof(s_listed), .other_cap = 5ull}));
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_listed, .other = "BETA", .cap = sizeof(s_listed), .other_cap = 5ULL}));
 }
 
 void test_a_files_includes_are_its_entrys_and_the_trees_are_every_entrys_once(void)
 {
     flags_written();
-    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ull};
+    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ULL};
     EMBED_CALL(cli_compile_db_root_path.includes_get, CliCompileDbRootPathCfg, .root = s_flags_dir, .path = "src/a.c", .each = include_recorded, .context = NULL);
     (void)mmgr_line_finish(&s_listing);
     CLI_TEST_ASSERT_CONTAINS("inc\n", s_listed);
     CLI_TEST_ASSERT_CONTAINS("pre.h\n", s_listed);
-    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_listed, .other = "other", .cap = sizeof(s_listed), .other_cap = 6ull}));
-    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ull};
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_listed, .other = "other", .cap = sizeof(s_listed), .other_cap = 6ULL}));
+    s_listing = (VerbaLinea){s_listed, sizeof(s_listed), 0ULL};
     EMBED_CALL(cli_compile_db_root_path.includes_all, CliCompileDbRootPathCfg, .root = s_flags_dir, .each = include_recorded, .context = NULL);
     (void)mmgr_line_finish(&s_listing);
     CLI_TEST_ASSERT_CONTAINS("inc\n", s_listed);
@@ -361,7 +361,7 @@ void test_a_files_includes_are_its_entrys_and_the_trees_are_every_entrys_once(vo
 void test_a_command_lines_quoted_words_stay_complete(void)
 {
     static const char s_line[] = "\"C:/Program Files/LLVM/bin/clang.exe\" -I \"a b\" -c x.c";
-    VerbaLinea words = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea words = {s_text, sizeof(s_text), 0ULL};
     EMBED_CALL(cli_compile_db_text_internal.compile_words_each, CliCompileDbTextCtx, .text = s_line, .length = sizeof(s_line) - 1u, .each = word_recorded, .context = &words);
     CLI_TEST_ASSERT_TEXT("C:/Program Files/LLVM/bin/clang.exe|-I|a b|-c|x.c", s_text, words.at);
 }

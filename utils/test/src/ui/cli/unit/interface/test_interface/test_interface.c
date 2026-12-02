@@ -24,7 +24,7 @@ typedef struct
 } InterfaceReceived;
 
 static char s_address[CLI_PATH_MAX_LEN];
-static InterfaceReceived s_received = {"", "", "", 0ull, 0u};
+static InterfaceReceived s_received = {"", "", "", 0ULL, 0u};
 static char s_big[CLI_IPC_MAX + (CLI_IPC_MAX / 5u) + 16u];
 static char s_next[CLI_IPC_MAX + (CLI_IPC_MAX / 5u) + 16u];
 static char s_view[1u << 16u];
@@ -131,7 +131,7 @@ static void part_registered(const char *name, int has_process, unsigned int proc
                             unsigned int listens, const char *const *send_grant, unsigned int send_grants, char *key)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = name,
                                         .has_process = has_process, .process = process, .listen = listen,
                                         .listens = listens, .send_grant = send_grant, .send_grants = send_grants,
@@ -142,7 +142,7 @@ static void part_registered(const char *name, int has_process, unsigned int proc
 // the interface joined with `key`: the client, NULL with why into `why`, which is sized for 256
 static CliIpcClient *ipc_joined(const char *key, char *why)
 {
-    VerbaLinea err_msg = {why, 256u, 0ull};
+    VerbaLinea err_msg = {why, 256u, 0ULL};
     CliIpcClient *const client = EMBED_CALL(cli_ipc_err_msg_address.join, CliIpcErrMsgAddressCfg,
                                             .address_read = s_address, .key = key, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -152,7 +152,7 @@ static CliIpcClient *ipc_joined(const char *key, char *why)
 // `text` copied into `out`, which is sized for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text)
 {
-    VerbaLinea line = {out, capacity, 0ull};
+    VerbaLinea line = {out, capacity, 0ULL};
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
 }
@@ -167,7 +167,7 @@ static void channels_run_result(void)
     char why[256];
     char channel[CLI_NAME_MAX_LEN];
     char from[CLI_NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (s_channels_run_result)
     {
         return;
@@ -189,10 +189,10 @@ static void channels_run_result(void)
     s_tracker_listened =
         EMBED_CALL(cli_ipc_err_msg.listen, CliIpcErrMsgCfg, .client = client, .channel = "runs/*", .err_msg = &err_msg);
     (void)EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = runner, .channel = "runs/7",
-                     .body = "{\"state\":\"live\"}", .size = 16ull, .delivered = &s_channel_delivered,
+                     .body = "{\"state\":\"live\"}", .size = 16ULL, .delivered = &s_channel_delivered,
                      .err_msg = &err_msg);
-    VerbaLinea body = {s_next, sizeof(s_next), 0ull};
-    s_next_read = EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = 5000ull,
+    VerbaLinea body = {s_next, sizeof(s_next), 0ULL};
+    s_next_read = EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = 5000ULL,
                              .channel_out = s_next_channel, .from = s_next_from, .body_verba_linea_pointer = &body);
     s_next_size = body.at;
     memor.cpy(&(MemoriaCfg){
@@ -200,18 +200,18 @@ static void channels_run_result(void)
     // the tracker listens on runs/*, and so receives its own note beside the runner
     const unsigned int before = received_count();
     s_note_sent = EMBED_CALL(cli_ipc_err_msg.send, CliIpcErrMsgCfg, .client = client, .channel = "runs/notes",
-                             .body = "\"seen\"", .size = 6ull, .delivered = &s_note_delivered, .err_msg = &err_msg);
-    (void)received_end(before, 5000ull);
+                             .body = "\"seen\"", .size = 6ULL, .delivered = &s_note_delivered, .err_msg = &err_msg);
+    (void)received_end(before, 5000ULL);
     text_stored(s_note_from, sizeof(s_note_from), s_received.from);
-    body.at = 0ull;
-    s_note_read = EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = 5000ull,
+    body.at = 0ULL;
+    s_note_read = EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = 5000ULL,
                              .channel_out = channel, .from = from, .body_verba_linea_pointer = &body);
     text_stored(s_note_channel, sizeof(s_note_channel), channel);
-    VerbaLinea send_error = {s_send_error, sizeof(s_send_error), 0ull};
+    VerbaLinea send_error = {s_send_error, sizeof(s_send_error), 0ULL};
     s_send_refused = !EMBED_CALL(cli_ipc_err_msg.send, CliIpcErrMsgCfg, .client = client, .channel = "runs/7",
-                                 .body = "null", .size = 4ull, .delivered = &s_note_delivered, .err_msg = &send_error);
+                                 .body = "null", .size = 4ULL, .delivered = &s_note_delivered, .err_msg = &send_error);
     (void)mmgr_line_finish(&send_error);
-    VerbaLinea listen_error = {s_listen_error, sizeof(s_listen_error), 0ull};
+    VerbaLinea listen_error = {s_listen_error, sizeof(s_listen_error), 0ULL};
     s_listen_refused = !EMBED_CALL(cli_ipc_err_msg.listen, CliIpcErrMsgCfg, .client = client, .channel = "lsp/rust",
                                    .err_msg = &listen_error);
     (void)mmgr_line_finish(&listen_error);
@@ -247,7 +247,7 @@ static void persistent_run_result(void)
     char why[256];
     char channel[CLI_NAME_MAX_LEN];
     char from[CLI_NAME_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (s_persistent_run_result)
     {
         return;
@@ -273,14 +273,14 @@ static void persistent_run_result(void)
     const unsigned int before = received_count();
     s_persistent_sent =
         EMBED_CALL(cli_ipc_err_msg.send, CliIpcErrMsgCfg, .client = client, .channel = "command",
-                   .body = "{\"id\":\"1\"}", .size = 10ull, .delivered = &s_persistent_delivered, .err_msg = &err_msg);
-    (void)received_end(before, 5000ull);
+                   .body = "{\"id\":\"1\"}", .size = 10ULL, .delivered = &s_persistent_delivered, .err_msg = &err_msg);
+    (void)received_end(before, 5000ULL);
     text_stored(s_persistent_received, sizeof(s_persistent_received), s_received.body);
-    unsigned long long delivered = 0ull;
+    unsigned long long delivered = 0ULL;
     (void)EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = window, .channel = "answer/1",
-                     .body = "{\"done\":true}", .size = 13ull, .delivered = &delivered, .err_msg = &err_msg);
-    VerbaLinea body = {s_next, sizeof(s_next), 0ull};
-    s_persistent_answered = EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = 5000ull,
+                     .body = "{\"done\":true}", .size = 13ULL, .delivered = &delivered, .err_msg = &err_msg);
+    VerbaLinea body = {s_next, sizeof(s_next), 0ULL};
+    s_persistent_answered = EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = 5000ULL,
                                        .channel_out = channel, .from = from, .body_verba_linea_pointer = &body);
     s_persistent_answer_size = body.at;
     memor.cpy(&(MemoriaCfg){.dst = s_persistent_answer,
@@ -288,7 +288,7 @@ static void persistent_run_result(void)
                             .bytes = (body.at < sizeof(s_persistent_answer)) ? body.at : sizeof(s_persistent_answer)});
     s_persistent_refused_send =
         !EMBED_CALL(cli_ipc_err_msg.send, CliIpcErrMsgCfg, .client = client, .channel = "runs/1", .body = "{}",
-                    .size = 2ull, .delivered = &delivered, .err_msg = &err_msg);
+                    .size = 2ULL, .delivered = &delivered, .err_msg = &err_msg);
     part_registered("other", 0, 0u, NULL, 0u, s_command, 1u, other);
     s_other_joined = ipc_joined(other, why) != NULL;
     EMBED_CALL(cli_ipc_client.leave, CliIpcClientCfg, .client = client);
@@ -299,7 +299,7 @@ static void end_accepted(void *context)
 {
     CliIpcListener *const listener = context;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     int has_peer = 0;
     unsigned int peer = 0u;
     // the answer, 0 or 1, widened into the atomic word
@@ -314,7 +314,7 @@ static void ends_joined(CliIpcListener *listener, CliThread *thread, CliIpcEnd *
 {
     char address[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     memor.set(&(MemoriaCfg){.dst = client, .val = 0, .bytes = sizeof(*client)});
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &s_accepted, .value = 0u);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_ipc_listener_address_internal.listening, CliIpcListenerAddressCtx,
@@ -322,7 +322,7 @@ static void ends_joined(CliIpcListener *listener, CliThread *thread, CliIpcEnd *
     (void)EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = thread);
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_ipc_internal.connect, CliIpcCtx, .address_read = address, .end = client, .err_msg = &err_msg));
-    const unsigned long long until = cli_clock_milliseconds() + 5000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
     while ((EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_accepted) == 0u) &&
            (cli_clock_milliseconds() < until))
     {
@@ -333,7 +333,7 @@ static void ends_joined(CliIpcListener *listener, CliThread *thread, CliIpcEnd *
 void setUp(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_begun();
     if (!s_ipc_open)
     {
@@ -362,7 +362,7 @@ void test_a_process_listens_on_its_channels(void)
 void test_a_message_on_its_channel_reaches_it(void)
 {
     channels_run_result();
-    TEST_ASSERT_EQUAL_UINT64(1ull, s_channel_delivered);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, s_channel_delivered);
 }
 
 void test_a_message_is_received_with_its_speaker(void)
@@ -371,7 +371,7 @@ void test_a_message_is_received_with_its_speaker(void)
     TEST_ASSERT_TRUE(s_next_read);
     TEST_ASSERT_EQUAL_STRING("runs/7", s_next_channel);
     TEST_ASSERT_EQUAL_STRING("runner", s_next_from);
-    TEST_ASSERT_EQUAL_UINT64(16ull, s_next_size);
+    TEST_ASSERT_EQUAL_UINT64(16ULL, s_next_size);
     TEST_ASSERT_EQUAL_MEMORY("{\"state\":\"live\"}", s_next_body, 16u);
 }
 
@@ -431,7 +431,7 @@ void test_a_persistent_key_sends_on_its_own_channel(void)
 {
     persistent_run_result();
     TEST_ASSERT_TRUE(s_persistent_sent);
-    TEST_ASSERT_EQUAL_UINT64(1ull, s_persistent_delivered);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, s_persistent_delivered);
     TEST_ASSERT_EQUAL_STRING("{\"id\":\"1\"}", s_persistent_received);
 }
 
@@ -439,7 +439,7 @@ void test_a_persistent_key_receives_its_answer(void)
 {
     persistent_run_result();
     TEST_ASSERT_TRUE(s_persistent_answered);
-    TEST_ASSERT_EQUAL_UINT64(13ull, s_persistent_answer_size);
+    TEST_ASSERT_EQUAL_UINT64(13ULL, s_persistent_answer_size);
     TEST_ASSERT_EQUAL_MEMORY("{\"done\":true}", s_persistent_answer, 13u);
 }
 
@@ -486,7 +486,7 @@ void test_a_frame_end_the_max_a_frame_accepts_is_not_read(void)
     char why[256];
     unsigned char head[6];
     CliIpcEnd client;
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     ends_joined(&s_listener, &s_thread, &client);
     const unsigned long long max = CLI_IPC_MAX + 1u;
     for (unsigned int at = 0u; at < 4u; at += 1u)
@@ -497,7 +497,7 @@ void test_a_frame_end_the_max_a_frame_accepts_is_not_read(void)
     memor.cpy(&(MemoriaCfg){.dst = head + 4, .src = "{}", .bytes = 2u});
     (void)EMBED_CALL(cli_ipc_end_size_internal.write, CliIpcEndSizeCtx, .end = &client, .bytes_read = head,
                      .size = sizeof(head), .region = NULL);
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     const int read =
         EMBED_CALL(cli_ipc_err_msg_end_internal.frame_read, CliIpcErrMsgEndCtx, .end = &s_server, .frame = s_frame,
                    .capacity = sizeof(s_frame), .size_pointer = &size, .err_msg = &err_msg);
@@ -510,10 +510,10 @@ void test_every_position_is_released_once_its_process_is_removed(void)
 {
     channels_run_result();
     // a place's threads end after its process does; its cell is therefore waited for up to five seconds
-    for (unsigned int waited = 0u; (mmgr_owner_in_use(g_cli_ipc_owner) != 0ull) && (waited < 250u); waited += 1u)
+    for (unsigned int waited = 0u; (mmgr_owner_in_use(g_cli_ipc_owner) != 0ULL) && (waited < 250u); waited += 1u)
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
     }
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_ipc_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_ipc_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_ipc_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_ipc_owner));
 }

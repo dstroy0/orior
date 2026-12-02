@@ -4,7 +4,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "record_lane_test_internal.h"
 
-static unsigned long long s_lane_state = 0x1A7E1A7C4E5EED01ull;
+static unsigned long long s_lane_state = 0x1A7E1A7C4E5EED01ULL;
 
 unsigned long long lane_random(void)
 {
@@ -16,10 +16,10 @@ unsigned long long lane_random(void)
 
 void lane_check(LaneResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -144,7 +144,7 @@ void lane_put(unsigned int *record, unsigned int offset, unsigned int bits, unsi
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int to = offset + bit;
-        const unsigned int bit_value = (unsigned int)((value >> bit) & 1ull);
+        const unsigned int bit_value = (unsigned int)((value >> bit) & 1ULL);
         record[to / 32u] = (record[to / 32u] & ~(1u << (to % 32u))) | (bit_value << (to % 32u));
     }
 }
@@ -160,7 +160,7 @@ void lane_shared(unsigned int *record, unsigned long long base, unsigned long lo
 // an output's low 64 bits, and whether every bit above them is 0: a never-negative output below 2^64 read whole
 unsigned long long lane_take(const unsigned int *record, const DeviceRecordStep *step, int *fits)
 {
-    unsigned long long low = 0ull;
+    unsigned long long low = 0ULL;
     unsigned int high = 0u;
     for (unsigned int bit = 0u; bit < step->out_bits; bit += 1u)
     {
@@ -193,7 +193,7 @@ unsigned int lane_hash(unsigned long long value)
 // none
 unsigned long long lane_native_first(unsigned long long base, unsigned long long threshold, unsigned long long lanes)
 {
-    for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
+    for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
     {
         if ((unsigned long long)lane_hash(base + lane) < threshold)
         {
@@ -208,7 +208,7 @@ int lane_sweep(LaneLoaded *loaded, const unsigned int *device_shared, unsigned l
                unsigned int *device_out)
 {
     const CycleRecordRunRequest run = {
-        loaded->record, {device_shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes, device_out, &loaded->error};
+        loaded->record, {device_shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, lanes, device_out, &loaded->error};
     return cycle_record_run(&run) != CYCLE_ERROR;
 }
 

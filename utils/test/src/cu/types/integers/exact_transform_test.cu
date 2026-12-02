@@ -12,7 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-#define LADDER_KEY 0x4C4144ull
+#define LADDER_KEY 0x4C4144ULL
 #define LADDER_TRIALS 3u
 
 static int s_checks = 0;
@@ -45,18 +45,18 @@ static void check(const char *name, int ok)
 static unsigned long long ladder_mix(unsigned long long value)
 {
     value ^= value >> 33u;
-    value *= 0xFF51AFD7ED558CCDull;
+    value *= 0xFF51AFD7ED558CCDULL;
     value ^= value >> 33u;
-    value *= 0xC4CEB9FE1A85EC53ull;
+    value *= 0xC4CEB9FE1A85EC53ULL;
     value ^= value >> 33u;
     return value;
 }
 
-static unsigned long long s_counter = 0ull;
+static unsigned long long s_counter = 0ULL;
 
 static unsigned int ladder_draw(void)
 {
-    s_counter += 1ull;
+    s_counter += 1ULL;
     // the low word of the mixed counter
     return (unsigned int)ladder_mix(LADDER_KEY ^ ladder_mix(s_counter));
 }
@@ -115,7 +115,7 @@ static int ladder_matches(const OriorExactInteger *left, const OriorExactInteger
     }
     for (size_t low = 0u; low < left_used; low++)
     {
-        unsigned long long carry = 0ull;
+        unsigned long long carry = 0ULL;
         for (size_t high = 0u; high < right_used; high++)
         {
             const unsigned long long total =
@@ -194,7 +194,7 @@ static OriorExactStatus ladder_long(const OriorExactInteger *left, const OriorEx
     EMBED_CALL(memor.set, MemoriaCfg, .dst = result->limb, .bytes = sizeof(result->limb), .val = 0);
     for (size_t low = 0u; low < left_used; low++)
     {
-        unsigned long long carry = 0ull;
+        unsigned long long carry = 0ULL;
         for (size_t high = 0u; high < right_used; high++)
         {
             const unsigned long long total =

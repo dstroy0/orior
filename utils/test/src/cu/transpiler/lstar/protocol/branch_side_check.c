@@ -70,13 +70,13 @@ static void check_branch(Query *link, unsigned int side, unsigned long long extr
         // a pointer widened to the 64-bit integer a query carries, which host_entry.h narrows back to the same pointer
         query.address = (unsigned long long)&s_owned[((side * CHECK_LINKS) + number) * 16u];
         query.qualifier = QUERY_ADVANCES;
-        query.turns = extra + (64ull * number);
+        query.turns = extra + (64ULL * number);
         link[number] = query;
     }
 }
 
 // the reads the clock is found inside, and the max one wait for its turn takes
-#define CHECK_CLOCK_TURNS (1ull << 26)
+#define CHECK_CLOCK_TURNS (1ULL << 26)
 
 // `link` put through the known order on `clock`, one pass of `repeat` puts, solved exactly
 static void check_solve(const Query *link, unsigned long long clock, unsigned long long repeat, CheckReading *reading)
@@ -109,23 +109,23 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
 #if defined(_WIN32)
-    const unsigned long long page = 0x7ffe0000ull;
-    unsigned long long clock = 0ull;
-    for (unsigned long long word = 0ull; (word < 16ull) && (clock == 0ull); word += 1ull)
+    const unsigned long long page = 0x7ffe0000ULL;
+    unsigned long long clock = 0ULL;
+    for (unsigned long long word = 0ULL; (word < 16ULL) && (clock == 0ULL); word += 1ULL)
     {
         Query counts = {0};
-        counts.address = page + (word * 4ull);
+        counts.address = page + (word * 4ULL);
         counts.qualifier = QUERY_ADVANCES;
         counts.turns = CHECK_CLOCK_TURNS;
-        clock = (query_put(&counts) == 1u) ? counts.address : 0ull;
+        clock = (query_put(&counts) == 1u) ? counts.address : 0ULL;
     }
-    check_that(clock != 0ull, "a word of the shared page advances, and it is the clock");
+    check_that(clock != 0ULL, "a word of the shared page advances, and it is the clock");
 
     static Query s_left[CHECK_LINKS];
     static Query s_right[CHECK_LINKS];
     static CheckReading s_first;
     static CheckReading s_second;
-    check_branch(s_left, 0u, 0ull);
+    check_branch(s_left, 0u, 0ULL);
     QueryOrder sized = {0};
     sized.link = s_left;
     sized.links = CHECK_LINKS;
@@ -137,7 +137,7 @@ int program_main(int argc, char **argv)
 
     // the asserted claim: the sign follows the cost from either side, a bit for every trial at every link, 1 where the
     // cheaper branch reads cheaper
-    check_branch(s_right, 1u, 512ull);
+    check_branch(s_right, 1u, 512ULL);
     unsigned int cheaper[CHECK_LINKS] = {0u};
     unsigned int trials = 0u;
     unsigned int located = CHECK_LINKS;
@@ -184,7 +184,7 @@ int program_main(int argc, char **argv)
     check_that(followed == CHECK_LINKS, "the cheaper branch reads cheaper at every link past twice the spread");
 
     // the experiment: two branches doing the same work, read on its whole record
-    check_branch(s_right, 1u, 0ull);
+    check_branch(s_right, 1u, 0ULL);
     unsigned int first_dearer = 0u;
     unsigned int link_first_dearer[CHECK_LINKS] = {0u};
     for (unsigned int trial = 0u; trial < CHECK_TRIALS_MAX; trial += 1u)

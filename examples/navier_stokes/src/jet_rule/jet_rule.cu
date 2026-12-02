@@ -56,7 +56,7 @@ static unsigned int s_jet_rule_function_count;
 static int s_jet_rule_wide = 0;
 
 // an exponent past this is taken as past a word
-static const long long s_jet_rule_exponent_max = 1ll << 40;
+static const long long s_jet_rule_exponent_max = 1LL << 40;
 
 // the factors of a product before it is tidy: two products' and the factors that the rewrite of eta^2 puts after them
 typedef struct
@@ -67,21 +67,21 @@ typedef struct
 
 static long long jet_rule_gcd(long long left, long long right)
 {
-    left = (left < 0ll) ? -left : left;
-    right = (right < 0ll) ? -right : right;
-    while (right != 0ll)
+    left = (left < 0LL) ? -left : left;
+    right = (right < 0LL) ? -right : right;
+    while (right != 0LL)
     {
         const long long rest = left % right;
         left = right;
         right = rest;
     }
-    return (left == 0ll) ? 1ll : left;
+    return (left == 0LL) ? 1LL : left;
 }
 
 // numerator / denominator in lowest terms, the denominator positive
 static void jet_rule_settle(long long *numerator, long long *denominator)
 {
-    if (*denominator < 0ll)
+    if (*denominator < 0LL)
     {
         *numerator = -*numerator;
         *denominator = -*denominator;
@@ -207,22 +207,22 @@ static void jet_rule_tidy(JetRuleWork *work, JetRuleMonomial *tidy, SimRational 
         {
             // the whole part of a, floor, into the coefficient
             long long whole = factor.a_numerator / factor.a_denominator;
-            if ((factor.a_numerator % factor.a_denominator != 0ll) && (factor.a_numerator < 0ll))
+            if ((factor.a_numerator % factor.a_denominator != 0LL) && (factor.a_numerator < 0LL))
             {
-                whole -= 1ll;
+                whole -= 1LL;
             }
             factor.a_numerator -= whole * factor.a_denominator;
-            const long long size = (whole < 0ll) ? -whole : whole;
-            if (size > 4096ll)
+            const long long size = (whole < 0LL) ? -whole : whole;
+            if (size > 4096LL)
             {
                 s_jet_rule_wide = 1;
             }
-            for (long long step = 0ll; (step < size) && (step <= 4096ll); step += 1ll)
+            for (long long step = 0LL; (step < size) && (step <= 4096LL); step += 1LL)
             {
-                *coefficient = sim_rational_product(*coefficient, (whole > 0ll) ? sim_rational(2ll, 1ll) : sim_rational(1ll, 2ll));
+                *coefficient = sim_rational_product(*coefficient, (whole > 0LL) ? sim_rational(2LL, 1LL) : sim_rational(1LL, 2LL));
             }
         }
-        if ((factor.a_numerator != 0ll) || (factor.b_numerator != 0ll))
+        if ((factor.a_numerator != 0LL) || (factor.b_numerator != 0LL))
         {
             if (tidy->count >= JET_RULE_FACTORS)
             {
@@ -245,7 +245,7 @@ static long long jet_rule_eta_power(const JetRuleMonomial *monomial)
             return monomial->factor[index].a_numerator;
         }
     }
-    return 0ll;
+    return 0LL;
 }
 
 void jet_rule_released(JetRule *rule)
@@ -290,14 +290,14 @@ static void jet_rule_add(JetRule *made, JetRuleWork *work, SimRational coefficie
     }
     JetRuleMonomial tidy;
     jet_rule_tidy(work, &tidy, &coefficient);
-    if (jet_rule_eta_power(&tidy) >= 2ll)
+    if (jet_rule_eta_power(&tidy) >= 2LL)
     {
         JetRuleWork lower;
         jet_rule_work_of(&tidy, &lower);
-        jet_rule_work_pushed(&lower, jet_rule_factor(JET_RULE_ETA, -2ll, 1ll, 0ll, 1ll));
+        jet_rule_work_pushed(&lower, jet_rule_factor(JET_RULE_ETA, -2LL, 1LL, 0LL, 1LL));
         JetRuleWork again = lower;
         jet_rule_add(made, &again, coefficient);
-        jet_rule_work_pushed(&lower, jet_rule_factor(JET_RULE_D, 1ll, 1ll, 0ll, 1ll));
+        jet_rule_work_pushed(&lower, jet_rule_factor(JET_RULE_D, 1LL, 1LL, 0LL, 1LL));
         jet_rule_add(made, &lower, sim_rational_negative(coefficient));
         return;
     }
@@ -356,7 +356,7 @@ static void jet_rule_single(JetRuleFactor factor, JetRule *out)
     JetRuleWork work;
     work.count = 0u;
     jet_rule_work_pushed(&work, factor);
-    jet_rule_add(&made, &work, sim_rational(1ll, 1ll));
+    jet_rule_add(&made, &work, sim_rational(1LL, 1LL));
     jet_rule_settled(&made, out);
 }
 
@@ -377,17 +377,17 @@ void jet_rule_number(long long numerator, long long denominator, JetRule *out)
 
 void jet_rule_eta(JetRule *out)
 {
-    jet_rule_single(jet_rule_factor(JET_RULE_ETA, 1ll, 1ll, 0ll, 1ll), out);
+    jet_rule_single(jet_rule_factor(JET_RULE_ETA, 1LL, 1LL, 0LL, 1LL), out);
 }
 
 void jet_rule_h(JetRule *out)
 {
-    jet_rule_single(jet_rule_factor(JET_RULE_ANISOTROPY, 1ll, 1ll, 0ll, 1ll), out);
+    jet_rule_single(jet_rule_factor(JET_RULE_ANISOTROPY, 1LL, 1LL, 0LL, 1LL), out);
 }
 
 void jet_rule_over_l(JetRule *out)
 {
-    jet_rule_single(jet_rule_factor(JET_RULE_L, 1ll, 1ll, 0ll, 1ll), out);
+    jet_rule_single(jet_rule_factor(JET_RULE_L, 1LL, 1LL, 0LL, 1LL), out);
 }
 
 void jet_rule_power(JetRuleBase base, long long a_numerator, long long a_denominator, long long b_numerator,
@@ -429,12 +429,12 @@ static unsigned int jet_rule_place(const char *name, int constant, unsigned int 
 void jet_rule_constant(const char *name, JetRule *out)
 {
     char named[JET_RULE_NAME];
-    VerbaLinea line = {named, sizeof(named), 0ull};
+    VerbaLinea line = {named, sizeof(named), 0ULL};
     mmgr_line_ch(&line, '#');
     mmgr_line_put(&line, name);
     s_jet_rule_wide |= mmgr_line_ok(&line) ? 0 : 1;
     (void)mmgr_line_finish(&line);
-    jet_rule_single(jet_rule_factor(jet_rule_place(named, 1, 0u, 0u, 0u), 1ll, 1ll, 0ll, 1ll), out);
+    jet_rule_single(jet_rule_factor(jet_rule_place(named, 1, 0u, 0u, 0u), 1LL, 1LL, 0LL, 1LL), out);
 }
 
 unsigned int jet_rule_function(const char *name)
@@ -503,7 +503,7 @@ void jet_rule_slope(unsigned int function, unsigned int a, unsigned int b, JetRu
         return;
     }
     char name[JET_RULE_NAME];
-    VerbaLinea line = {name, sizeof(name), 0ull};
+    VerbaLinea line = {name, sizeof(name), 0ULL};
     mmgr_line_put(&line, stored->name);
     mmgr_line_ch(&line, '_');
     mmgr_line_decimal(&line, a, 1u);
@@ -511,7 +511,7 @@ void jet_rule_slope(unsigned int function, unsigned int a, unsigned int b, JetRu
     mmgr_line_decimal(&line, b, 1u);
     s_jet_rule_wide |= mmgr_line_ok(&line) ? 0 : 1;
     (void)mmgr_line_finish(&line);
-    jet_rule_single(jet_rule_factor(jet_rule_place(name, 0, function, a, b), 1ll, 1ll, 0ll, 1ll), out);
+    jet_rule_single(jet_rule_factor(jet_rule_place(name, 0, function, a, b), 1LL, 1LL, 0LL, 1LL), out);
 }
 
 void jet_rule_sum(const JetRule *left, const JetRule *right, JetRule *out)
@@ -547,7 +547,7 @@ void jet_rule_scaled(const JetRule *rule, SimRational factor, JetRule *out)
 void jet_rule_difference(const JetRule *left, const JetRule *right, JetRule *out)
 {
     JetRule turned = JET_RULE_NONE;
-    jet_rule_scaled(right, sim_rational(-1ll, 1ll), &turned);
+    jet_rule_scaled(right, sim_rational(-1LL, 1LL), &turned);
     jet_rule_sum(left, &turned, out);
     jet_rule_released(&turned);
 }
@@ -580,13 +580,13 @@ static void jet_rule_lowered(const JetRuleMonomial *monomial, unsigned int index
     jet_rule_taken(&made, 2u * JET_RULE_SPREAD, 1);
     JetRuleWork rest;
     jet_rule_work_of(monomial, &rest);
-    jet_rule_work_pushed(&rest, jet_rule_factor(factor.place, -1ll, 1ll, 0ll, 1ll));
+    jet_rule_work_pushed(&rest, jet_rule_factor(factor.place, -1LL, 1LL, 0LL, 1LL));
     JetRuleWork lowered = rest;
     jet_rule_add(&made, &lowered,
                  sim_rational_product(coefficient, sim_rational(factor.a_numerator, factor.a_denominator)));
-    if (factor.b_numerator != 0ll)
+    if (factor.b_numerator != 0LL)
     {
-        jet_rule_work_pushed(&rest, jet_rule_factor(JET_RULE_ANISOTROPY, 1ll, 1ll, 0ll, 1ll));
+        jet_rule_work_pushed(&rest, jet_rule_factor(JET_RULE_ANISOTROPY, 1LL, 1LL, 0LL, 1LL));
         jet_rule_add(&made, &rest,
                      sim_rational_product(coefficient, sim_rational(factor.b_numerator, factor.b_denominator)));
     }
@@ -610,7 +610,7 @@ static void jet_rule_base_slope(unsigned int place, int along_x, JetRule *out)
     {
         if (along_x)
         {
-            jet_rule_number(1ll, 1ll, out);
+            jet_rule_number(1LL, 1LL, out);
         }
         else
         {
@@ -626,7 +626,7 @@ static void jet_rule_base_slope(unsigned int place, int along_x, JetRule *out)
         }
         else
         {
-            jet_rule_number(1ll, 1ll, out);
+            jet_rule_number(1LL, 1LL, out);
         }
         return;
     }
@@ -636,7 +636,7 @@ static void jet_rule_base_slope(unsigned int place, int along_x, JetRule *out)
         if (!along_x)
         {
             jet_rule_eta(out);
-            jet_rule_scaled(out, sim_rational(-2ll, 1ll), out);
+            jet_rule_scaled(out, sim_rational(-2LL, 1LL), out);
         }
         return;
     }
@@ -656,7 +656,7 @@ static void jet_rule_base_slope(unsigned int place, int along_x, JetRule *out)
             jet_rule_product(&over_l, &over_l, &part);
             jet_rule_product(&eta, &part, &part);
             jet_rule_product(&h, &part, &part);
-            jet_rule_scaled(&part, sim_rational(4ll, 1ll), out);
+            jet_rule_scaled(&part, sim_rational(4LL, 1LL), out);
             JetRule *const done[4] = {&h, &eta, &over_l, &part};
             for (unsigned int each = 0u; each < 4u; each += 1u)
             {
@@ -673,18 +673,18 @@ static void jet_rule_base_slope(unsigned int place, int along_x, JetRule *out)
         jet_rule_w(place - JET_RULE_W + 1u, &next);
         if (along_x)
         {
-            jet_rule_power(JET_RULE_BASE_D, -1ll, 1ll, 0ll, 1ll, &power);
+            jet_rule_power(JET_RULE_BASE_D, -1LL, 1LL, 0LL, 1LL, &power);
             jet_rule_product(&next, &power, out);
-            jet_rule_scaled(out, sim_rational(1ll, 2ll), out);
+            jet_rule_scaled(out, sim_rational(1LL, 2LL), out);
         }
         else
         {
             JetRule x = JET_RULE_NONE;
             JetRule eta = JET_RULE_NONE;
             JetRule part = JET_RULE_NONE;
-            jet_rule_power(JET_RULE_BASE_X, 1ll, 1ll, 0ll, 1ll, &x);
+            jet_rule_power(JET_RULE_BASE_X, 1LL, 1LL, 0LL, 1LL, &x);
             jet_rule_eta(&eta);
-            jet_rule_power(JET_RULE_BASE_D, -2ll, 1ll, 0ll, 1ll, &power);
+            jet_rule_power(JET_RULE_BASE_D, -2LL, 1LL, 0LL, 1LL, &power);
             jet_rule_product(&eta, &power, &part);
             jet_rule_product(&x, &part, &part);
             jet_rule_product(&next, &part, out);
@@ -758,11 +758,11 @@ void jet_rule_w(unsigned int n, JetRule *out)
 {
     if (n < 2u)
     {
-        jet_rule_single(jet_rule_factor(JET_RULE_W + n, 1ll, 1ll, 0ll, 1ll), out);
+        jet_rule_single(jet_rule_factor(JET_RULE_W + n, 1LL, 1LL, 0LL, 1LL), out);
         return;
     }
     JetRule d = JET_RULE_NONE;
-    jet_rule_power(JET_RULE_BASE_D, 1ll, 1ll, 0ll, 1ll, &d);
+    jet_rule_power(JET_RULE_BASE_D, 1LL, 1LL, 0LL, 1LL, &d);
     if (n == 2u)
     {
         JetRule over = JET_RULE_NONE;
@@ -770,20 +770,20 @@ void jet_rule_w(unsigned int n, JetRule *out)
         JetRule value = JET_RULE_NONE;
         JetRule part = JET_RULE_NONE;
         JetRule other = JET_RULE_NONE;
-        jet_rule_power(JET_RULE_BASE_X, -1ll, 1ll, 0ll, 1ll, &x);
+        jet_rule_power(JET_RULE_BASE_X, -1LL, 1LL, 0LL, 1LL, &x);
         jet_rule_product(&d, &x, &over);
         jet_rule_w(1u, &value);
         jet_rule_w(1u, &part);
         jet_rule_product(&over, &part, &part);
-        jet_rule_scaled(&part, sim_rational(4ll, 1ll), &part);
+        jet_rule_scaled(&part, sim_rational(4LL, 1LL), &part);
         jet_rule_difference(&value, &part, &value);
-        jet_rule_number(1ll, 1ll, &part);
+        jet_rule_number(1LL, 1LL, &part);
         jet_rule_h(&other);
         jet_rule_sum(&part, &other, &part);
         jet_rule_w(0u, &other);
         jet_rule_product(&over, &other, &other);
         jet_rule_product(&part, &other, &part);
-        jet_rule_scaled(&part, sim_rational(2ll, 1ll), &part);
+        jet_rule_scaled(&part, sim_rational(2LL, 1LL), &part);
         jet_rule_sum(&value, &part, out);
         JetRule *const done[6] = {&d, &over, &x, &value, &part, &other};
         for (unsigned int each = 0u; each < 6u; each += 1u)
@@ -796,14 +796,14 @@ void jet_rule_w(unsigned int n, JetRule *out)
     jet_rule_w(n - 1u, &before);
     jet_rule_x(&before, &before);
     jet_rule_product(&d, &before, &before);
-    jet_rule_scaled(&before, sim_rational(2ll, 1ll), out);
+    jet_rule_scaled(&before, sim_rational(2LL, 1LL), out);
     jet_rule_released(&d);
     jet_rule_released(&before);
 }
 
 int jet_rule_zero(const JetRule *rule)
 {
-    long long max = 0ll;
+    long long max = 0LL;
     for (unsigned int at = 0u; at < rule->count; at += 1u)
     {
         for (unsigned int index = 0u; index < rule->term[at].monomial.count; index += 1u)
@@ -819,21 +819,21 @@ int jet_rule_zero(const JetRule *rule)
     JetRule l = JET_RULE_NONE;
     JetRule part = JET_RULE_NONE;
     JetRule other = JET_RULE_NONE;
-    jet_rule_number(1ll, 1ll, &l);
+    jet_rule_number(1LL, 1LL, &l);
     jet_rule_h(&part);
-    jet_rule_scaled(&part, sim_rational(2ll, 1ll), &part);
+    jet_rule_scaled(&part, sim_rational(2LL, 1LL), &part);
     jet_rule_difference(&l, &part, &l);
     jet_rule_h(&part);
-    jet_rule_power(JET_RULE_BASE_D, 1ll, 1ll, 0ll, 1ll, &other);
+    jet_rule_power(JET_RULE_BASE_D, 1LL, 1LL, 0LL, 1LL, &other);
     jet_rule_product(&part, &other, &part);
-    jet_rule_scaled(&part, sim_rational(2ll, 1ll), &part);
+    jet_rule_scaled(&part, sim_rational(2LL, 1LL), &part);
     jet_rule_sum(&l, &part, &l);
     JetRule cleared = JET_RULE_NONE;
     for (unsigned int at = 0u; at < rule->count; at += 1u)
     {
         JetRuleWork rest;
         rest.count = 0u;
-        long long power = 0ll;
+        long long power = 0LL;
         for (unsigned int index = 0u; index < rule->term[at].monomial.count; index += 1u)
         {
             const JetRuleFactor *const factor = &rule->term[at].monomial.factor[index];
@@ -850,7 +850,7 @@ int jet_rule_zero(const JetRule *rule)
         jet_rule_taken(&made, JET_RULE_SPREAD, 1);
         jet_rule_add(&made, &rest, rule->term[at].value);
         jet_rule_settled(&made, &part);
-        for (long long step = power; step < max; step += 1ll)
+        for (long long step = power; step < max; step += 1LL)
         {
             jet_rule_product(&part, &l, &part);
         }
@@ -868,20 +868,20 @@ int jet_rule_zero(const JetRule *rule)
 // a + b h, as the text writes an exponent, after the bytes of `line`
 static void jet_rule_exponent_text(const JetRuleFactor *factor, VerbaLinea *line)
 {
-    if (factor->a_numerator != 0ll)
+    if (factor->a_numerator != 0LL)
     {
         mmgr_line_decimal_signed(line, factor->a_numerator);
-        if (factor->a_denominator != 1ll)
+        if (factor->a_denominator != 1LL)
         {
             mmgr_line_ch(line, '/');
             mmgr_line_decimal_signed(line, factor->a_denominator);
         }
     }
-    if (factor->b_numerator != 0ll)
+    if (factor->b_numerator != 0LL)
     {
-        mmgr_line_put(line, (factor->a_numerator == 0ll) ? "" : " + ");
+        mmgr_line_put(line, (factor->a_numerator == 0LL) ? "" : " + ");
         mmgr_line_decimal_signed(line, factor->b_numerator);
-        if (factor->b_denominator != 1ll)
+        if (factor->b_denominator != 1LL)
         {
             mmgr_line_ch(line, '/');
             mmgr_line_decimal_signed(line, factor->b_denominator);
@@ -944,7 +944,7 @@ void jet_rule_text(const JetRule *rule, VerbaLinea *line)
                 }
             }
             const int whole_one =
-                (factor->a_numerator == 1ll) && (factor->a_denominator == 1ll) && (factor->b_numerator == 0ll);
+                (factor->a_numerator == 1LL) && (factor->a_denominator == 1LL) && (factor->b_numerator == 0LL);
             if (!whole_one)
             {
                 mmgr_line_put(line, "^(");

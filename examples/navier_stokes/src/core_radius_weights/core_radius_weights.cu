@@ -104,8 +104,8 @@ static void core_radius_sum_into(CoreRadiusWeights *into, CoreRadiusWeights *add
 
 SimRational core_radius_norm(const CoreRadiusWeights *weights, SimRational rho)
 {
-    SimRational sum = core_radius_number(0ll, 1ll);
-    SimRational power = core_radius_number(1ll, 1ll);
+    SimRational sum = core_radius_number(0LL, 1LL);
+    SimRational power = core_radius_number(1LL, 1LL);
     for (unsigned int m = 0u; m < weights->count; m += 1u)
     {
         sum = core_radius_plus(sum, core_radius_times(sim_rational_absolute(weights->value[m]), power));
@@ -123,7 +123,7 @@ void core_radius_add(CoreRadiusWeights *into, unsigned int m, SimRational value)
     }
     while (into->count <= m)
     {
-        into->value[into->count] = core_radius_number(0ll, 1ll);
+        into->value[into->count] = core_radius_number(0LL, 1LL);
         into->count += 1u;
     }
     into->value[m] = core_radius_plus(into->value[m], value);
@@ -155,7 +155,7 @@ void core_radius_scaled(const CoreRadiusWeights *weights, SimRational factor, Co
 
 void core_radius_eta(const CoreRadiusWeights *weights, CoreRadiusWeights *out)
 {
-    const SimRational half = core_radius_number(1ll, 2ll);
+    const SimRational half = core_radius_number(1LL, 2LL);
     core_radius_taken(out, (weights->count != 0u) ? (weights->count + 1u) : 0u, 1);
     for (unsigned int m = 0u; m < weights->count; m += 1u)
     {
@@ -173,7 +173,7 @@ void core_radius_eta(const CoreRadiusWeights *weights, CoreRadiusWeights *out)
 
 void core_radius_second(const CoreRadiusWeights *weights, CoreRadiusWeights *out)
 {
-    const SimRational half = core_radius_number(1ll, 2ll);
+    const SimRational half = core_radius_number(1LL, 2LL);
     core_radius_taken(out, (weights->count != 0u) ? (weights->count + 2u) : 0u, 1);
     for (unsigned int m = 0u; m < weights->count; m += 1u)
     {
@@ -184,7 +184,7 @@ void core_radius_second(const CoreRadiusWeights *weights, CoreRadiusWeights *out
 
 SimRational core_radius_half_square(const CoreRadiusScale *scale)
 {
-    return core_radius_times(core_radius_times(scale->cut, scale->cut), core_radius_number(1ll, 2ll));
+    return core_radius_times(core_radius_times(scale->cut, scale->cut), core_radius_number(1LL, 2LL));
 }
 
 // `weights` times `constant` and its second times `second_factor`, summed: the shape of L and d
@@ -207,7 +207,7 @@ void core_radius_l(const CoreRadiusWeights *weights, const CoreRadiusScale *scal
                    CoreRadiusWeights *out)
 {
     const SimRational h_square = core_radius_times(core_radius_times(scale->h, scale->cut), scale->cut);
-    core_radius_two_terms(weights, sim_rational_difference(core_radius_number(1ll, 1ll), h_square),
+    core_radius_two_terms(weights, sim_rational_difference(core_radius_number(1LL, 1LL), h_square),
                           core_radius_times(s, h_square), out);
 }
 
@@ -215,7 +215,7 @@ void core_radius_d(const CoreRadiusWeights *weights, const CoreRadiusScale *scal
                    CoreRadiusWeights *out)
 {
     const SimRational half_square = core_radius_half_square(scale);
-    core_radius_two_terms(weights, sim_rational_difference(core_radius_number(1ll, 1ll), half_square),
+    core_radius_two_terms(weights, sim_rational_difference(core_radius_number(1LL, 1LL), half_square),
                           core_radius_times(s, half_square), out);
 }
 
@@ -239,16 +239,16 @@ void core_radius_slope(const CoreRadiusWeights *weights, CoreRadiusWeights *out)
     }
     for (unsigned int j = 0u; j < out->room; j += 1u)
     {
-        out->value[j] = core_radius_number(0ll, 1ll);
+        out->value[j] = core_radius_number(0LL, 1LL);
     }
     out->count = out->room;
-    SimRational running[2] = {core_radius_number(0ll, 1ll), core_radius_number(0ll, 1ll)};
+    SimRational running[2] = {core_radius_number(0LL, 1LL), core_radius_number(0LL, 1LL)};
     for (unsigned int m = weights->count - 1u; m >= 1u; m -= 1u)
     {
         running[m & 1u] = core_radius_plus(
-            running[m & 1u], core_radius_times(core_radius_number(2ll * (long long)m, 1ll), weights->value[m]));
+            running[m & 1u], core_radius_times(core_radius_number(2LL * (long long)m, 1LL), weights->value[m]));
         const unsigned int j = m - 1u;
-        out->value[j] = (j == 0u) ? core_radius_times(core_radius_number(1ll, 2ll), running[m & 1u]) : running[m & 1u];
+        out->value[j] = (j == 0u) ? core_radius_times(core_radius_number(1LL, 2LL), running[m & 1u]) : running[m & 1u];
     }
 }
 
@@ -257,7 +257,7 @@ void core_radius_feet_slope(const CoreRadiusWeights *weights, SimRational s, Cor
     core_radius_taken(out, (weights->count >= 2u) ? (weights->count + 1u) : 0u, 1);
     for (unsigned int m = 1u; m < weights->count; m += 1u)
     {
-        const SimRational half = core_radius_times(core_radius_number((long long)m, 2ll), weights->value[m]);
+        const SimRational half = core_radius_times(core_radius_number((long long)m, 2LL), weights->value[m]);
         core_radius_add(out, m - 1u, half);
         core_radius_add(out, m + 1u, core_radius_times(s, half));
     }
@@ -265,7 +265,7 @@ void core_radius_feet_slope(const CoreRadiusWeights *weights, SimRational s, Cor
 
 void core_radius_product(const CoreRadiusWeights *left, const CoreRadiusWeights *right, CoreRadiusWeights *out)
 {
-    const SimRational half = core_radius_number(1ll, 2ll);
+    const SimRational half = core_radius_number(1LL, 2LL);
     core_radius_taken(out, ((left->count != 0u) && (right->count != 0u)) ? (left->count + right->count - 1u) : 0u, 1);
     for (unsigned int m = 0u; m < left->count; m += 1u)
     {
@@ -288,7 +288,7 @@ void core_radius_d_slope(const CoreRadiusWeights *weights, const CoreRadiusScale
     CoreRadiusWeights slope;
     core_radius_feet_slope(weights, s, &slope);
     const SimRational rest =
-        sim_rational_difference(core_radius_number(1ll, 1ll), core_radius_times(scale->cut, scale->cut));
+        sim_rational_difference(core_radius_number(1LL, 1LL), core_radius_times(scale->cut, scale->cut));
     if (sim_rational_sign(rest) != 0)
     {
         CoreRadiusWeights plain;
@@ -298,7 +298,7 @@ void core_radius_d_slope(const CoreRadiusWeights *weights, const CoreRadiusScale
         core_radius_slope(weights, &plain);
         core_radius_second(&plain, &second);
         core_radius_sum(&plain, &second, &both);
-        core_radius_scaled(&both, core_radius_times(rest, core_radius_number(1ll, 2ll)), &rest_part);
+        core_radius_scaled(&both, core_radius_times(rest, core_radius_number(1LL, 2LL)), &rest_part);
         core_radius_sum_into(&slope, &rest_part);
         core_radius_released(&plain);
         core_radius_released(&second);
@@ -314,8 +314,8 @@ void core_radius_cut_weights(const CoreRadiusWeights *weights, SimRational cut, 
     CoreRadiusWeights before = {NULL, 0u, 0u};
     CoreRadiusWeights current;
     core_radius_taken(&current, 1u, 1);
-    core_radius_pushed(&current, core_radius_number(1ll, 1ll));
-    const SimRational twice = core_radius_times(core_radius_number(2ll, 1ll), cut);
+    core_radius_pushed(&current, core_radius_number(1LL, 1LL));
+    const SimRational twice = core_radius_times(core_radius_number(2LL, 1LL), cut);
     for (unsigned int m = 0u; m < weights->count; m += 1u)
     {
         CoreRadiusWeights term;
@@ -333,7 +333,7 @@ void core_radius_cut_weights(const CoreRadiusWeights *weights, SimRational cut, 
             CoreRadiusWeights eta_twice;
             CoreRadiusWeights before_turned;
             core_radius_scaled(&eta, twice, &eta_twice);
-            core_radius_scaled(&before, core_radius_number(-1ll, 1ll), &before_turned);
+            core_radius_scaled(&before, core_radius_number(-1LL, 1LL), &before_turned);
             core_radius_sum(&eta_twice, &before_turned, &next);
             core_radius_released(&eta_twice);
             core_radius_released(&before_turned);
@@ -349,9 +349,9 @@ void core_radius_cut_weights(const CoreRadiusWeights *weights, SimRational cut, 
 void core_radius_turned_weights(const CoreRadiusWeights *g, SimRational c, unsigned int j, const CoreRadiusScale *scale,
                                 SimRational s, CoreRadiusWeights *out)
 {
-    const SimRational order_j = core_radius_number((long long)j, 1ll);
+    const SimRational order_j = core_radius_number((long long)j, 1LL);
     const SimRational eta_turn =
-        core_radius_times(s, core_radius_plus(c, core_radius_times(core_radius_number(2ll, 1ll), order_j)));
+        core_radius_times(s, core_radius_plus(c, core_radius_times(core_radius_number(2LL, 1LL), order_j)));
     CoreRadiusWeights l;
     CoreRadiusWeights l_eta;
     core_radius_l(g, scale, s, &l);
@@ -365,7 +365,7 @@ void core_radius_turned_weights(const CoreRadiusWeights *g, SimRational c, unsig
     core_radius_l(&d_slope, scale, s, &l_d_slope);
     core_radius_sum_into(out, &l_d_slope);
     core_radius_released(&d_slope);
-    const SimRational eight_h_j = core_radius_times(core_radius_times(core_radius_number(8ll, 1ll), scale->h), order_j);
+    const SimRational eight_h_j = core_radius_times(core_radius_times(core_radius_number(8LL, 1LL), scale->h), order_j);
     CoreRadiusWeights d;
     CoreRadiusWeights d_eta;
     CoreRadiusWeights d_part;
@@ -416,8 +416,8 @@ SimRational core_radius_up(SimRational value, const OriorExactInteger *unit)
     OriorExactInteger remainder;
     OriorExactInteger zero;
     OriorExactInteger one;
-    sim_exact_unsigned(&zero, 0ull);
-    sim_exact_unsigned(&one, 1ull);
+    sim_exact_unsigned(&zero, 0ULL);
+    sim_exact_unsigned(&one, 1ULL);
     sim_rational_status_check(
         (orior_exact_multiply(&value.numerator, unit, &scaled) == ORIOR_EXACT_OK) &&
         (orior_exact_divide(&scaled, &value.denominator, &quotient, &remainder) == ORIOR_EXACT_OK));
@@ -461,7 +461,7 @@ __device__ static unsigned long long core_radius_device_pair(const embed_u32 *x,
                                                              const embed_u32 *y, unsigned int y_length, unsigned int n,
                                                              unsigned long long p)
 {
-    unsigned long long total = 0ull;
+    unsigned long long total = 0ULL;
     if ((x_length == 0u) || (y_length == 0u))
     {
         return total;
@@ -510,21 +510,21 @@ PLATFORM_DEVICE_KERNEL(core_radius_device_kernel, const embed_u32 *residues, con
         return;
     }
     const unsigned long long p = primes[t];
-    unsigned long long total = 0ull;
+    unsigned long long total = 0ULL;
     for (unsigned int i = 0u; i <= k; i += 1u)
     {
         const unsigned int j = k - i;
         unsigned int left_type[2] = {CORE_RADIUS_SPIN_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS};
         unsigned int right_type[2] = {CORE_RADIUS_SPIN_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS};
-        unsigned long long weight[2] = {1ull, 0ull};
+        unsigned long long weight[2] = {1ULL, 0ULL};
         if (sum == 0u)
         {
             left_type[0] = CORE_RADIUS_INFLOW_WEIGHTS;
             right_type[0] = CORE_RADIUS_SPIN_WEIGHTS;
-            weight[0] = (unsigned long long)j + 1ull;
+            weight[0] = (unsigned long long)j + 1ULL;
             left_type[1] = CORE_RADIUS_ALONG_WEIGHTS;
             right_type[1] = CORE_RADIUS_ANGULAR_TURNED;
-            weight[1] = 1ull;
+            weight[1] = 1ULL;
         }
         else if (sum == 1u)
         {
@@ -533,11 +533,11 @@ PLATFORM_DEVICE_KERNEL(core_radius_device_kernel, const embed_u32 *residues, con
             weight[0] = (unsigned long long)j;
             left_type[1] = CORE_RADIUS_ALONG_WEIGHTS;
             right_type[1] = CORE_RADIUS_ALONG_TURNED;
-            weight[1] = 1ull;
+            weight[1] = 1ULL;
         }
         for (unsigned int part = 0u; part < 2u; part += 1u)
         {
-            if (weight[part] == 0ull)
+            if (weight[part] == 0ULL)
             {
                 continue;
             }
@@ -555,11 +555,11 @@ PLATFORM_DEVICE_KERNEL(core_radius_device_kernel, const embed_u32 *residues, con
 
 static unsigned long long core_radius_power_mod(unsigned long long base, unsigned long long power, unsigned long long p)
 {
-    unsigned long long result = 1ull;
+    unsigned long long result = 1ULL;
     base %= p;
-    while (power > 0ull)
+    while (power > 0ULL)
     {
-        if ((power & 1ull) != 0ull)
+        if ((power & 1ULL) != 0ULL)
         {
             result = (result * base) % p;
         }
@@ -573,18 +573,18 @@ static unsigned long long core_radius_power_mod(unsigned long long base, unsigne
 static unsigned int core_radius_bits(const OriorExactInteger *value)
 {
     const unsigned long long used = sim_exact_limbs_used(value);
-    if (used == 0ull)
+    if (used == 0ULL)
     {
         return 0u;
     }
     unsigned int top = 0u;
-    embed_u32 limb = value->limb[used - 1ull];
+    embed_u32 limb = value->limb[used - 1ULL];
     while (limb != 0u)
     {
         top += 1u;
         limb >>= 1u;
     }
-    return (unsigned int)(32ull * (used - 1ull)) + top;
+    return (unsigned int)(32ULL * (used - 1ULL)) + top;
 }
 
 void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsigned int modes,
@@ -633,7 +633,7 @@ void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsi
         {
             // Fermat: p_s^(p_t - 2) mod p_t
             device->inverse[(size_t)t * primes_count + s] = (embed_u32)core_radius_power_mod(
-                device->primes[s], (unsigned long long)device->primes[t] - 2ull, device->primes[t]);
+                device->primes[s], (unsigned long long)device->primes[t] - 2ULL, device->primes[t]);
         }
     }
     int count = 0;
@@ -695,7 +695,7 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
         OriorExactInteger whole;
         OriorExactInteger remainder;
         OriorExactInteger zero;
-        sim_exact_unsigned(&zero, 0ull);
+        sim_exact_unsigned(&zero, 0ULL);
         // c 2^bits, whole where c is a multiple of 2^-bits and at least 0
         const int read =
             (orior_exact_multiply(&weights->value[m].numerator, unit, &scaled) == ORIOR_EXACT_OK) &&
@@ -713,10 +713,10 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
         for (unsigned int t = 0u; t < device->primes_count; t += 1u)
         {
             const unsigned long long p = device->primes[t];
-            unsigned long long residue = 0ull;
-            for (unsigned long long index = used; index > 0ull; index -= 1ull)
+            unsigned long long residue = 0ULL;
+            for (unsigned long long index = used; index > 0ULL; index -= 1ULL)
             {
-                residue = ((residue << 32u) | whole.limb[index - 1ull]) % p;
+                residue = ((residue << 32u) | whole.limb[index - 1ULL]) % p;
             }
             // a residue modulo a prime below 2^31 fits a limb
             residues[(size_t)t * device->modes + m] = (embed_u32)residue;
@@ -744,7 +744,7 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
         return;
     }
     // every sum is at max (k + 2) times the count of its products times 2^(2 widest); the lengths bound the count
-    unsigned long long count = 0ull;
+    unsigned long long count = 0ULL;
     unsigned int modes = 0u;
     const unsigned int pairs[CORE_RADIUS_SUMS][2][2] = {
         {{CORE_RADIUS_INFLOW_WEIGHTS, CORE_RADIUS_SPIN_WEIGHTS},
@@ -760,7 +760,7 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
             {
                 const unsigned int left = device->lengths[(size_t)pairs[sum][part][0] * device->orders + i];
                 const unsigned int right = device->lengths[(size_t)pairs[sum][part][1] * device->orders + (k - i)];
-                count += 2ull * left * right;
+                count += 2ULL * left * right;
                 if ((left > 0u) && (right > 0u))
                 {
                     modes = (left + right - 1u > modes) ? (left + right - 1u) : modes;
@@ -769,7 +769,7 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
         }
     }
     unsigned int count_bits = 0u;
-    for (unsigned long long scale = count * ((unsigned long long)k + 2ull); scale != 0ull; scale >>= 1u)
+    for (unsigned long long scale = count * ((unsigned long long)k + 2ULL); scale != 0ULL; scale >>= 1u)
     {
         count_bits += 1u;
     }
@@ -804,7 +804,7 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
     OriorExactInteger square;
     OriorExactInteger scale;
     sim_rational_status_check((orior_exact_multiply(unit, unit, &square) == ORIOR_EXACT_OK) &&
-                              sim_exact_scaled(&square, 2ull, &scale));
+                              sim_exact_scaled(&square, 2ULL, &scale));
     for (unsigned int sum = 0u; sum < CORE_RADIUS_SUMS; sum += 1u)
     {
         core_radius_taken(&sums[sum], modes, 1);
@@ -905,12 +905,12 @@ static void core_radius_product_into(CoreRadiusWeights *into, const CoreRadiusWe
 void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned int order, const OriorExactInteger *unit,
                         CoreRadiusDevice *device, CoreRadiusOrders *orders)
 {
-    const SimRational one = core_radius_number(1ll, 1ll);
-    const SimRational two = core_radius_number(2ll, 1ll);
-    const SimRational eight_h = core_radius_times(core_radius_number(8ll, 1ll), scale->h);
+    const SimRational one = core_radius_number(1LL, 1LL);
+    const SimRational two = core_radius_number(2LL, 1LL);
+    const SimRational eight_h = core_radius_times(core_radius_number(8LL, 1LL), scale->h);
     const SimRational angular_c = core_radius_plus(two, core_radius_times(two, scale->h));
     const SimRational along_c = core_radius_times(two, scale->a);
-    const SimRational pressure_c = core_radius_times(core_radius_number(4ll, 1ll), scale->a);
+    const SimRational pressure_c = core_radius_times(core_radius_number(4LL, 1LL), scale->a);
     CoreRadiusWeights *const f = orders->f;
     CoreRadiusWeights *const g = orders->g;
     CoreRadiusWeights *const q = orders->q;
@@ -922,16 +922,16 @@ void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned in
     orders->inflow_count = 0u;
     // the Z parts of each order to `order`, in cells of the temporary tier that the call gives back before it returns
     CoreRadiusWeights *const angular_turned = (CoreRadiusWeights *)platform_cell_cleared(
-        (unsigned long long)order + 1ull, sizeof(CoreRadiusWeights), platform_place_g_program_owner, 1);
+        (unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner, 1);
     CoreRadiusWeights *const along_turned = (CoreRadiusWeights *)platform_cell_cleared(
-        (unsigned long long)order + 1ull, sizeof(CoreRadiusWeights), platform_place_g_program_owner, 1);
+        (unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner, 1);
     // the orders hold order + 2 orders of each field, and the inflow order + 1
     const int room =
         (angular_turned != NULL) && (along_turned != NULL) && (orders->room >= order + 2u) && (orders->count != 0u);
     s_core_radius_unmet |= room ? 0 : 1;
     for (unsigned int k = 0u; room && (k <= order); k += 1u)
     {
-        const SimRational order_k = core_radius_number((long long)k, 1ll);
+        const SimRational order_k = core_radius_number((long long)k, 1LL);
         const SimRational next = core_radius_plus(order_k, one);
         core_radius_turned_weights(&g[k], along_c, k, scale, s, &along_turned[k]);
         CoreRadiusWeights inflow_made;
@@ -980,7 +980,7 @@ void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned in
             for (unsigned int i = 0u; i <= k; i += 1u)
             {
                 const unsigned int j = k - i;
-                const SimRational rest = core_radius_number((long long)j, 1ll);
+                const SimRational rest = core_radius_number((long long)j, 1LL);
                 core_radius_product_into(&spin, &inflow[i], &f[j], 1, core_radius_plus(rest, one));
                 core_radius_product_into(&spin, &g[i], &angular_turned[j], 0, one);
                 core_radius_product_into(&along, &inflow[i], &g[j], 1, rest);
@@ -1034,8 +1034,8 @@ int core_radius_same(const CoreRadiusWeights *left, const CoreRadiusWeights *rig
     const unsigned int length = (left->count > right->count) ? left->count : right->count;
     for (unsigned int m = 0u; m < length; m += 1u)
     {
-        const SimRational one = (m < left->count) ? left->value[m] : core_radius_number(0ll, 1ll);
-        const SimRational other = (m < right->count) ? right->value[m] : core_radius_number(0ll, 1ll);
+        const SimRational one = (m < left->count) ? left->value[m] : core_radius_number(0LL, 1LL);
+        const SimRational other = (m < right->count) ? right->value[m] : core_radius_number(0LL, 1LL);
         if (sim_rational_sign(sim_rational_difference(one, other)) != 0)
         {
             return 0;
@@ -1046,9 +1046,9 @@ int core_radius_same(const CoreRadiusWeights *left, const CoreRadiusWeights *rig
 
 SimRational core_radius_value(const CoreRadiusWeights *weights, SimRational xi)
 {
-    SimRational after = core_radius_number(0ll, 1ll);
-    SimRational later = core_radius_number(0ll, 1ll);
-    const SimRational twice = core_radius_times(core_radius_number(2ll, 1ll), xi);
+    SimRational after = core_radius_number(0LL, 1LL);
+    SimRational later = core_radius_number(0LL, 1LL);
+    const SimRational twice = core_radius_times(core_radius_number(2LL, 1LL), xi);
     for (unsigned int m = weights->count; m > 1u; m -= 1u)
     {
         const SimRational current =
@@ -1056,7 +1056,7 @@ SimRational core_radius_value(const CoreRadiusWeights *weights, SimRational xi)
         later = after;
         after = current;
     }
-    const SimRational first = (weights->count == 0u) ? core_radius_number(0ll, 1ll) : weights->value[0];
+    const SimRational first = (weights->count == 0u) ? core_radius_number(0LL, 1LL) : weights->value[0];
     return sim_rational_difference(core_radius_plus(first, core_radius_times(xi, after)), later);
 }
 
@@ -1106,5 +1106,5 @@ void core_radius_continued(const CoreRadiusScale *scale, const CoreRadiusOrders 
         core_radius_round_up(&continued->q[k], unit);
     }
     continued->count = given ? (order + 1u) : 0u;
-    core_radius_extend(scale, core_radius_number(1ll, 1ll), last, unit, device, continued);
+    core_radius_extend(scale, core_radius_number(1LL, 1LL), last, unit, device, continued);
 }

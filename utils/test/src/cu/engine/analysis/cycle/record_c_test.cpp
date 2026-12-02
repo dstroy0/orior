@@ -340,7 +340,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     const EngineRecordLayout *const layout = &loaded.layout;
     program.layout = layout;
     program.record_words = (unsigned long long)HOST_TEST_LANES * layout->out_limbs;
-    const unsigned long long room = (program.record_words != 0ull) ? program.record_words : 1ull;
+    const unsigned long long room = (program.record_words != 0ULL) ? program.record_words : 1ULL;
     program.host_records =
         (unsigned int *)platform_cell_cleared(room, sizeof(unsigned int), platform_place_g_program_owner, 0);
     unsigned int *const records =
@@ -372,7 +372,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
         inputs ^= host_digest(atoms[member], bodies[member] * layout->in_limbs[member]);
     }
     CodeGenerator &generator = code_generator("c.krs");
-    const TargetInfo target = {0ull, 0, 0, 0, 0, ""};
+    const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     unsigned int live = 0u;
     PlatformText lane;
     platform_text_begun(&lane, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, 0);
@@ -404,7 +404,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     }
     RecordImage image;
     unsigned int error = 0u;
-    unsigned long long clocks = 0ull;
+    unsigned long long clocks = 0ULL;
     long status = -1L;
     const int read = record_image(layout, atoms, bodies, index, HOST_TEST_LANES, &image) &&
                      c_lane_run(results, &lane, program.places, &image, &error, records, &clocks, &status);
@@ -427,10 +427,10 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
         c_log_shown(c_path(results->work, "run.log", run_log, sizeof(run_log)));
     }
     const int host_ran = ran == (long)HOST_TEST_LANES;
-    unsigned long long lines = 0ull;
-    for (unsigned long long at = 0ull; at < platform_text_size(&lane); at += 1ull)
+    unsigned long long lines = 0ULL;
+    for (unsigned long long at = 0ULL; at < platform_text_size(&lane); at += 1ULL)
     {
-        lines += (lane.cell[at] == '\n') ? 1ull : 0ull;
+        lines += (lane.cell[at] == '\n') ? 1ULL : 0ULL;
     }
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -447,9 +447,9 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
         mmgr_line_put(output_line, " places, inputs ");
         mmgr_line_hex(output_line, inputs, 16u);
         mmgr_line_put(output_line, ", records ");
-        mmgr_line_hex(output_line, read ? host_digest(records, program.record_words) : 0ull, 16u);
+        mmgr_line_hex(output_line, read ? host_digest(records, program.record_words) : 0ULL, 16u);
         mmgr_line_put(output_line, " as C, ");
-        mmgr_line_hex(output_line, host_ran ? host_digest(program.host_records, program.record_words) : 0ull, 16u);
+        mmgr_line_hex(output_line, host_ran ? host_digest(program.host_records, program.record_words) : 0ULL, 16u);
         mmgr_line_put(output_line, " on the host, ");
         mmgr_line_decimal(output_line, error, 1u);
         mmgr_line_put(output_line, " lanes errored as C");

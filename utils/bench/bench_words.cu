@@ -53,10 +53,10 @@ __constant__ embed_u32 d_constant[64] = {
 #if defined(__CUDACC__)
 __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 {
-    state += 0x9e3779b97f4a7c15ull;
+    state += 0x9e3779b97f4a7c15ULL;
     embed_u64 mixed = state;
-    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
     return mixed ^ (mixed >> 31);
 }
 #endif
@@ -134,7 +134,7 @@ PLATFORM_DEVICE_KERNEL(wide_walk, embed_u64 trials, embed_u64 seed, unsigned cou
 
     for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < trials; at += stride)
     {
-        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dULL);
 
         embed_u32 words[32];
         for (unsigned slot = 0u; slot < 32u; slot += 1u)
@@ -245,7 +245,7 @@ int program_main(int argc, char **argv)
         {
             (void)platform_device_filled(device_sums, (unsigned char)(0), MOST_WORDS * sizeof(unsigned long long));
             (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-            PLATFORM_DEVICE_LAUNCH(wide_walk, 4096, 128, 0u, trials, 20260909ull + (rounds * 7919ull) + count, count,
+            PLATFORM_DEVICE_LAUNCH(wide_walk, 4096, 128, 0u, trials, 20260909ULL + (rounds * 7919ULL) + count, count,
                                    rounds, device_sums, device_counted);
             (void)platform_device_waited();
 
@@ -371,7 +371,7 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_sums, (unsigned char)(0), MOST_WORDS * sizeof(unsigned long long));
                 (void)platform_device_filled(device_counted, (unsigned char)(0), sizeof(unsigned long long));
-                PLATFORM_DEVICE_LAUNCH(wide_walk, 4096, 128, 0u, trials, 20260909ull + (rounds * 7919ull) + count,
+                PLATFORM_DEVICE_LAUNCH(wide_walk, 4096, 128, 0u, trials, 20260909ULL + (rounds * 7919ULL) + count,
                                        count, rounds, device_sums, device_counted);
                 (void)platform_device_waited();
 

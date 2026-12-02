@@ -25,18 +25,18 @@
 #include "../../../../../../../includes/platform/posix/posix_kernel.h"
 #endif
 
-#define JOB_TEST_DECLARED (64ull << 20u)
-#define JOB_TEST_BYTES (256ull << 20u)
+#define JOB_TEST_DECLARED (64ULL << 20u)
+#define JOB_TEST_BYTES (256ULL << 20u)
 
-static unsigned long long s_job_checks = 0ull;
-static unsigned long long s_job_failed = 0ull;
+static unsigned long long s_job_checks = 0ULL;
+static unsigned long long s_job_failed = 0ULL;
 
 static void job_check(int passed, const char *what)
 {
-    s_job_checks += 1ull;
+    s_job_checks += 1ULL;
     if (!passed)
     {
-        s_job_failed += 1ull;
+        s_job_failed += 1ULL;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  FAILED: ");
@@ -60,7 +60,7 @@ static unsigned long long job_wall(void)
 
 static unsigned char *job_file_read(const char *path, unsigned long long *length)
 {
-    *length = 0ull;
+    *length = 0ULL;
     PlatformFile *const file = platform_file_open(path, "rb");
     if (file == NULL)
     {
@@ -77,7 +77,7 @@ static unsigned char *job_file_read(const char *path, unsigned long long *length
         }
     }
     platform_file_close(file);
-    if (*length == 0ull)
+    if (*length == 0ULL)
     {
         platform_cell_released(bytes, platform_place_g_program_owner);
         return NULL;
@@ -99,13 +99,13 @@ static int job_ticket_sealed(const char *lost_path)
     mmgr_line_put(&formed_line_1, "ticket");
     (void)mmgr_line_finish(&formed_line_1);
     const int named = (int)formed_line_1.at;
-    unsigned long long length = 0ull;
+    unsigned long long length = 0ULL;
     // a non-negative length is compared whole against the capacity
     unsigned char *const text = ((named > 0) && ((size_t)named < sizeof(path))) ? job_file_read(path, &length) : NULL;
-    const unsigned long long line = 5ull + (2ull * OBSIGNATIO_SIGNUM_BYTES) + 1ull;
+    const unsigned long long line = 5ULL + (2ULL * OBSIGNATIO_SIGNUM_BYTES) + 1ULL;
     int passed = (text != NULL) && (length > line) &&
                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + (length - line), .other = "seal ", .bytes = 5u) == 0);
-    const unsigned long long body = passed ? (length - line) : 0ull;
+    const unsigned long long body = passed ? (length - line) : 0ULL;
     unsigned char signum[OBSIGNATIO_SIGNUM_BYTES];
     for (unsigned int byte = 0u; passed && (byte < OBSIGNATIO_SIGNUM_BYTES); byte += 1u)
     {
@@ -155,7 +155,7 @@ int program_main(int count, char **arguments)
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
-    unsigned long long luid = 0ull;
+    unsigned long long luid = 0ULL;
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &luid, .src = properties.luid, .bytes = sizeof(luid));
 #endif
@@ -167,9 +167,9 @@ int program_main(int count, char **arguments)
         submit.signum.bytes[at] = (unsigned char)((made >> (8u * (at % 8u))) ^ (0xA5u + at));
     }
     submit.declared = JOB_TEST_DECLARED;
-    submit.grace_microseconds = 400000ull;
-    submit.sweep_microseconds = 20000ull;
-    submit.idle_microseconds = 2000000ull;
+    submit.grace_microseconds = 400000ULL;
+    submit.sweep_microseconds = 20000ULL;
+    submit.idle_microseconds = 2000000ULL;
     submit.daemon_path = arguments[1];
     submit.error = &error;
 
@@ -212,12 +212,12 @@ int program_main(int count, char **arguments)
     }
 
     // 2: over its signum's peak it is prompted, and the override admits it
-    submit.declared = 4ull * peak;
+    submit.declared = 4ULL * peak;
     answer = tessera_job_submit(&submit, &client, &ticket);
     job_check((answer == 0L) && (ticket.over_budget != 0u), "declaring four times the recorded peak is prompted");
     job_check((answer == 0L) && (ticket.last_peak == peak), "the prompt names the recorded peak");
     answer = (answer == 0L) ? tessera_job_override(client, &ticket, &error) : -1L;
-    job_check((answer == 0L) && (ticket.over_budget == 0u) && (ticket.granted == (ticket.located + (4ull * peak))),
+    job_check((answer == 0L) && (ticket.over_budget == 0u) && (ticket.granted == (ticket.located + (4ULL * peak))),
               "the override admits it on its declaration over what its process occupied");
     job_check((answer == 0L) && (ticket.located >= JOB_TEST_BYTES),
               "the memory its process retained from the first job is measured as located");
@@ -241,7 +241,7 @@ int program_main(int count, char **arguments)
     job_check(answer == 0L, "that job releases");
 
     // 4: over it with no answer, reserved past its grace time and lost, then released by the precalc saved
-    submit.declared = 4ull * peak;
+    submit.declared = 4ULL * peak;
     answer = tessera_job_submit(&submit, &client, &ticket);
     job_check((answer == 0L) && (ticket.over_budget != 0u), "over the peak again is prompted");
     answer = (answer == 0L) ? tessera_job_wait(client, &ticket, &error) : -1L;
@@ -270,5 +270,5 @@ int program_main(int count, char **arguments)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    return (s_job_failed == 0ull) ? 0 : 1;
+    return (s_job_failed == 0ULL) ? 0 : 1;
 }

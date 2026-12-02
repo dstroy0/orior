@@ -4,7 +4,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "record_boundary_test_internal.h"
 
-#define BOUNDARY_TEST_SEED 0xB0DA7C0FFEE5EEDull
+#define BOUNDARY_TEST_SEED 0xB0DA7C0FFEE5EEDULL
 
 static unsigned long long s_boundary_state = BOUNDARY_TEST_SEED;
 
@@ -29,10 +29,10 @@ unsigned int boundary_random(void)
 
 void boundary_check(BoundaryResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -42,10 +42,10 @@ void boundary_check(BoundaryResults *results, int passed, const char *what)
 // a ratio in hundredths, as whole.fraction
 void boundary_hundredths(VerbaLinea *line, unsigned long long top, unsigned long long bottom)
 {
-    const unsigned long long hundredths = (bottom == 0ull) ? 0ull : (((100ull * top) + (bottom / 2ull)) / bottom);
-    mmgr_line_decimal(line, hundredths / 100ull, 1u);
+    const unsigned long long hundredths = (bottom == 0ULL) ? 0ULL : (((100ULL * top) + (bottom / 2ULL)) / bottom);
+    mmgr_line_decimal(line, hundredths / 100ULL, 1u);
     mmgr_line_ch(line, '.');
-    mmgr_line_decimal(line, hundredths % 100ull, 2u);
+    mmgr_line_decimal(line, hundredths % 100ULL, 2u);
 }
 
 unsigned int boundary_append(BoundaryProgram *program, EngineRecordOperation operation, unsigned int left,
@@ -179,7 +179,7 @@ void boundary_inverse(BoundaryProgram *program, const unsigned int *crystal, con
 // the tower's own floor shift, as tower_*.cu computes it on the device
 static long long boundary_tower_shift(long long value, unsigned int shift)
 {
-    return (value >= 0ll) ? (value >> shift) : -(((-value) + (1ll << shift) - 1ll) >> shift);
+    return (value >= 0LL) ? (value >> shift) : -(((-value) + (1LL << shift) - 1LL) >> shift);
 }
 
 // the host's T on long long, the oracle for the record floors
@@ -203,7 +203,7 @@ void boundary_host_forward(const long long *samples, long long *crystal)
         {
             const long long before = (i > 0u) ? high[i - 1u] : high[0];
             const long long after = (i < highs) ? high[i] : before;
-            band[i] = band[2u * i] + boundary_tower_shift(before + after + 2ll, 2u);
+            band[i] = band[2u * i] + boundary_tower_shift(before + after + 2LL, 2u);
         }
         count = lows;
     }
@@ -223,7 +223,7 @@ void boundary_host_inverse(const long long *crystal, long long *samples)
         for (unsigned int i = 0u; i < count; i += 1u)
         {
             const long long before = (i > 0u) ? high[i - 1u] : high[0];
-            even[i] = band[i] - boundary_tower_shift(before + high[i] + 2ll, 2u);
+            even[i] = band[i] - boundary_tower_shift(before + high[i] + 2LL, 2u);
         }
         for (unsigned int j = 0u; j < count; j += 1u)
         {
@@ -246,7 +246,7 @@ void boundary_matrices(void)
         long long forward[BOUNDARY_TEST_SAMPLES];
         long long inverse[BOUNDARY_TEST_SAMPLES];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = unit, .bytes = sizeof(unit), .val = 0);
-        unit[input] = 1ll << BOUNDARY_TEST_RANGE;
+        unit[input] = 1LL << BOUNDARY_TEST_RANGE;
         boundary_host_forward(unit, forward);
         boundary_host_inverse(unit, inverse);
         for (unsigned int output = 0u; output < BOUNDARY_TEST_SAMPLES; output += 1u)
@@ -263,7 +263,7 @@ int boundary_valuation(long long value)
     // the magnitude's low bits are the value's. The two's complement word is read as is
     unsigned long long word = (unsigned long long)value;
     int valuation = 0;
-    while ((word & 1ull) == 0ull)
+    while ((word & 1ULL) == 0ULL)
     {
         word >>= 1u;
         valuation += 1;
@@ -278,7 +278,7 @@ int boundary_row_range(const long long (*matrix)[BOUNDARY_TEST_SAMPLES], unsigne
     for (unsigned int input = 0u; input < BOUNDARY_TEST_SAMPLES; input += 1u)
     {
         const long long entry = matrix[output][input];
-        const int here = (entry == 0ll) ? -1000 : ((int)BOUNDARY_TEST_RANGE - boundary_valuation(entry));
+        const int here = (entry == 0LL) ? -1000 : ((int)BOUNDARY_TEST_RANGE - boundary_valuation(entry));
         range = (here > range) ? here : range;
     }
     return range;

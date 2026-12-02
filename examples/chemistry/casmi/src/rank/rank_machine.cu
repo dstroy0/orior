@@ -111,7 +111,7 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
                const unsigned long long *bodies, const unsigned int *index, unsigned long long lanes, unsigned int *out,
                unsigned long long *microseconds)
 {
-    if (lanes == 0ull)
+    if (lanes == 0ULL)
     {
         return 1;
     }
@@ -136,19 +136,19 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
     const unsigned long long lane_bytes =
         (unsigned long long)(((index != NULL) ? count : 0u) + out_limbs) * sizeof(unsigned int);
     unsigned long long whole_bytes = lanes * lane_bytes;
-    unsigned long long one_bytes = 0ull;
+    unsigned long long one_bytes = 0ULL;
     unsigned long long own_bytes = lane_bytes;
     for (unsigned int member = 0u; member < count; member += 1u)
     {
         const unsigned long long record_bytes =
-            (same[member] == member) ? (machine->limbs[member] * sizeof(unsigned int)) : 0ull;
+            (same[member] == member) ? (machine->limbs[member] * sizeof(unsigned int)) : 0ULL;
         whole_bytes += bodies[member] * record_bytes;
-        one_bytes += (bodies[member] == 1ull) ? record_bytes : 0ull;
-        own_bytes += (bodies[member] == 1ull) ? 0ull : record_bytes;
+        one_bytes += (bodies[member] == 1ULL) ? record_bytes : 0ULL;
+        own_bytes += (bodies[member] == 1ULL) ? 0ULL : record_bytes;
     }
     const int whole = (index != NULL) && (whole_bytes <= RANK_SWEEP_BYTES);
     const unsigned long long own_lanes =
-        (one_bytes < RANK_SWEEP_BYTES) ? ((RANK_SWEEP_BYTES - one_bytes) / own_bytes) : 0ull;
+        (one_bytes < RANK_SWEEP_BYTES) ? ((RANK_SWEEP_BYTES - one_bytes) / own_bytes) : 0ULL;
     unsigned int *device_in[ENGINE_RECORD_MEMBERS_MAX] = {NULL, NULL, NULL};
     size_t in_room[ENGINE_RECORD_MEMBERS_MAX] = {0u, 0u, 0u};
     unsigned int *device_index = NULL;
@@ -158,12 +158,12 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
     // A piece's index where every record does not fit at once, a cell of the temporary tier that the sweep gives back.
     // A piece passes RANK_SWEEP_BYTES only where it is one lane, and a lane takes lane_bytes of it, which holds the
     // lane's index, and so a piece holds RANK_SWEEP_BYTES / lane_bytes + 1 lanes at max
-    const unsigned long long piece_room = ((index != NULL) && !whole) ? ((RANK_SWEEP_BYTES / lane_bytes) + 1ull) : 0ull;
+    const unsigned long long piece_room = ((index != NULL) && !whole) ? ((RANK_SWEEP_BYTES / lane_bytes) + 1ULL) : 0ULL;
     unsigned int *const piece_index =
-        (piece_room != 0ull)
+        (piece_room != 0ULL)
             ? (unsigned int *)rank_cell(((piece_room < lanes) ? piece_room : lanes) * count, sizeof(unsigned int), 1)
             : NULL;
-    if ((piece_room != 0ull) && (piece_index == NULL))
+    if ((piece_room != 0ULL) && (piece_index == NULL))
     {
         return 0;
     }
@@ -171,21 +171,21 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const unsigned long long started = engine_clock_microseconds();
     int ok = 1;
-    unsigned long long start = 0ull;
+    unsigned long long start = 0ULL;
     while (ok && (start < lanes))
     {
-        unsigned long long least[ENGINE_RECORD_MEMBERS_MAX] = {~0ull, ~0ull, ~0ull};
-        unsigned long long max[ENGINE_RECORD_MEMBERS_MAX] = {0ull, 0ull, 0ull};
-        unsigned long long piece = 0ull;
+        unsigned long long least[ENGINE_RECORD_MEMBERS_MAX] = {~0ULL, ~0ULL, ~0ULL};
+        unsigned long long max[ENGINE_RECORD_MEMBERS_MAX] = {0ULL, 0ULL, 0ULL};
+        unsigned long long piece = 0ULL;
         if ((index == NULL) || whole)
         {
             piece = (index == NULL) ? (lanes - start) : lanes;
-            piece = ((index == NULL) && (own_lanes < piece)) ? ((own_lanes == 0ull) ? 1ull : own_lanes) : piece;
+            piece = ((index == NULL) && (own_lanes < piece)) ? ((own_lanes == 0ULL) ? 1ULL : own_lanes) : piece;
             for (unsigned int member = 0u; member < count; member += 1u)
             {
-                const int own = (index == NULL) && (bodies[member] != 1ull);
-                least[member] = own ? start : 0ull;
-                max[member] = own ? (start + piece - 1ull) : (bodies[member] - 1ull);
+                const int own = (index == NULL) && (bodies[member] != 1ULL);
+                least[member] = own ? start : 0ULL;
+                max[member] = own ? (start + piece - 1ULL) : (bodies[member] - 1ULL);
             }
         }
         while ((index != NULL) && !whole && ((start + piece) < lanes))
@@ -199,27 +199,27 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
                 low[same_member] = (record < low[same_member]) ? record : low[same_member];
                 high[same_member] = (record > high[same_member]) ? record : high[same_member];
             }
-            unsigned long long bytes = (piece + 1ull) * lane_bytes;
+            unsigned long long bytes = (piece + 1ULL) * lane_bytes;
             for (unsigned int member = 0u; member < count; member += 1u)
             {
                 bytes += (same[member] == member)
-                             ? ((high[member] - low[member] + 1ull) * machine->limbs[member] * sizeof(unsigned int))
-                             : 0ull;
+                             ? ((high[member] - low[member] + 1ULL) * machine->limbs[member] * sizeof(unsigned int))
+                             : 0ULL;
             }
-            if ((piece != 0ull) && (bytes > RANK_SWEEP_BYTES))
+            if ((piece != 0ULL) && (bytes > RANK_SWEEP_BYTES))
             {
                 break;
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = least, .src = low, .bytes = sizeof(least));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = max, .src = high, .bytes = sizeof(max));
-            piece += 1ull;
+            piece += 1ULL;
         }
         const unsigned int *run_in[ENGINE_RECORD_MEMBERS_MAX] = {NULL, NULL, NULL};
-        unsigned long long piece_bodies[ENGINE_RECORD_MEMBERS_MAX] = {0ull, 0ull, 0ull};
+        unsigned long long piece_bodies[ENGINE_RECORD_MEMBERS_MAX] = {0ULL, 0ULL, 0ULL};
         for (unsigned int member = 0u; ok && (member < count); member += 1u)
         {
             const unsigned int same_member = same[member];
-            piece_bodies[member] = max[same_member] - least[same_member] + 1ull;
+            piece_bodies[member] = max[same_member] - least[same_member] + 1ULL;
             if (same_member == member)
             {
                 const size_t bytes = (size_t)(piece_bodies[member] * machine->limbs[member]) * sizeof(unsigned int);
@@ -237,7 +237,7 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
         }
         if (ok && (index != NULL) && !whole)
         {
-            for (unsigned long long lane = 0ull; lane < piece; lane += 1ull)
+            for (unsigned long long lane = 0ULL; lane < piece; lane += 1ULL)
             {
                 for (unsigned int member = 0u; member < count; member += 1u)
                 {
@@ -385,7 +385,7 @@ void rank_field_put(unsigned int *record, unsigned int offset, unsigned int bits
 void rank_put_unsigned(unsigned int *record, unsigned int offset, unsigned int bits, unsigned long long value)
 {
     // into a record whose field is 0, a value below 2^bits
-    const unsigned int limbs[2] = {(unsigned int)(value & 0xFFFFFFFFull), (unsigned int)(value >> 32u)};
+    const unsigned int limbs[2] = {(unsigned int)(value & 0xFFFFFFFFULL), (unsigned int)(value >> 32u)};
     rank_bits_copy(record, offset, limbs, (bits < 64u) ? bits : 64u);
 }
 
@@ -404,7 +404,7 @@ unsigned int rank_bits(const OriorExactInteger *value)
 void rank_exact_of(unsigned long long value, OriorExactInteger *out)
 {
     orior_exact_zero(out);
-    out->limb[0] = (unsigned int)(value & 0xFFFFFFFFull);
+    out->limb[0] = (unsigned int)(value & 0xFFFFFFFFULL);
     out->limb[1] = (unsigned int)(value >> 32u);
-    out->sign = (value != 0ull) ? 1 : 0;
+    out->sign = (value != 0ULL) ? 1 : 0;
 }

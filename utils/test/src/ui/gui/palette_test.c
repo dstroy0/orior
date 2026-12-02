@@ -177,19 +177,19 @@ int program_main(int word_count, char **words)
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "#12a4ef33", .cap = sizeof(value)}),
               "a translucent one in eight");
     GuiColor read_color = 0u;
-    cli_check(EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12A4ef", .length = 7ull,
+    cli_check(EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12A4ef", .length = 7ULL,
                          .current = GUI_RGBA(0u, 0u, 0u, 0x40u), .color_pointer = &read_color) &&
                   (read_color == GUI_RGBA(0x12u, 0xa4u, 0xefu, 0x40u)),
               "six digits are read under the alpha retained");
-    cli_check(EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "12a4ef33", .length = 8ull,
+    cli_check(EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "12a4ef33", .length = 8ULL,
                          .current = 0u, .color_pointer = &read_color) &&
                   (read_color == GUI_RGBA(0x12u, 0xa4u, 0xefu, 0x33u)),
               "eight with their own, with or without the mark");
-    cli_check(!EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12a4e", .length = 6ull,
+    cli_check(!EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12a4e", .length = 6ULL,
                           .current = 0u, .color_pointer = &read_color) &&
-                  !EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12a4eg", .length = 7ull,
+                  !EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12a4eg", .length = 7ULL,
                               .current = 0u, .color_pointer = &read_color) &&
-                  !EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "", .length = 0ull,
+                  !EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "", .length = 0ULL,
                               .current = 0u, .color_pointer = &read_color),
               "and what is no color is refused");
     // contrast in whole tenths of a ratio, rounded down, as WCAG 2 measures it
@@ -281,7 +281,7 @@ int program_main(int word_count, char **words)
               "a fuse's colors are the stylesheet's --fuse-ash, --fuse-burn and --fuse-fire");
     // the tokens are the plugin's: the scheme itself colors none
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = dark, .name_read = "keyword",
-                         .length = 7ull) == dark->editor_text,
+                         .length = 7ULL) == dark->editor_text,
               "the scheme has no tokens of its own");
     EMBED_CALL(gui_palette_own.tokens_clear, GuiPaletteOwnCfg, .own = &own);
     EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &own, .name = "keyword",
@@ -292,28 +292,28 @@ int program_main(int word_count, char **words)
                .color = GUI_RGB(0xf2u, 0x9bu, 0xb0u));
     const GuiPalette *const tokens = &own.colors;
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "keyword",
-                         .length = 7ull) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
+                         .length = 7ULL) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
               "keyword finds the plugin's keyword");
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "comment",
-                         .length = 7ull) == GUI_RGB(0x6eu, 0x6bu, 0x99u),
+                         .length = 7ULL) == GUI_RGB(0x6eu, 0x6bu, 0x99u),
               "comment finds the plugin's comment");
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens,
-                         .name_read = "operator.memory", .length = 15ull) == GUI_RGB(0xf2u, 0x9bu, 0xb0u),
+                         .name_read = "operator.memory", .length = 15ULL) == GUI_RGB(0xf2u, 0x9bu, 0xb0u),
               "a dotted name the plugin colors finds its own color");
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "keyword.bold",
-                         .length = 12ull) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
+                         .length = 12ULL) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
               "a dotted name takes its head's color");
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens,
-                         .name_read = "keyword.foreground.1", .length = 20ull) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
+                         .name_read = "keyword.foreground.1", .length = 20ULL) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
               "and through every dot to the head the plugin colors");
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "nothing.known",
-                         .length = 13ull) == dark->editor_text,
+                         .length = 13ULL) == dark->editor_text,
               "a dotted name with no head the plugin colors is the editor's text");
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "keywords",
-                         .length = 8ull) == dark->editor_text,
+                         .length = 8ULL) == dark->editor_text,
               "a name no token has is the editor's text");
     cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "",
-                         .length = 0ull) == dark->editor_text,
+                         .length = 0ULL) == dark->editor_text,
               "an empty name is the editor's text");
     cli_check(GUI_ALPHA_OF(dark->line) < 0xffu, "the line color is translucent");
     cli_check((dark->lattice[0] == GUI_RGB(0x6fu, 0xdcu, 0xb4u)) && (dark->lattice[2] == GUI_RGB(0xb4u, 0x9cu, 0xffu)),

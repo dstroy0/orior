@@ -28,7 +28,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 #define PROBE_MAGIC 0x31445250u
-#define PROBE_BAND_MAX (1ull << 24u)
+#define PROBE_BAND_MAX (1ULL << 24u)
 
 typedef struct
 {
@@ -77,7 +77,7 @@ static int probe_record(PlatformFile *file, ProbeRecord *record)
 static int probe_skip(PlatformFile *file, unsigned long long bytes)
 {
     unsigned char discard[4096];
-    while (bytes != 0ull)
+    while (bytes != 0ULL)
     {
         const size_t step = (bytes < sizeof(discard)) ? (size_t)bytes : sizeof(discard);
         if (!probe_take(file, discard, step))
@@ -95,8 +95,8 @@ static int probe_skip(PlatformFile *file, unsigned long long bytes)
 static unsigned long long probe_declared(PlatformFile *file)
 {
     unsigned long long lane_bytes_max = sizeof(unsigned short);
-    unsigned long long voxels_max = 0ull;
-    unsigned long long entries_max = 0ull;
+    unsigned long long voxels_max = 0ULL;
+    unsigned long long entries_max = 0ULL;
     for (;;)
     {
         ProbeRecord record;
@@ -108,25 +108,25 @@ static unsigned long long probe_declared(PlatformFile *file)
         const unsigned long long lane_bytes = record.lane_count * sizeof(unsigned short);
         if ((read < 0) || !probe_skip(file, lane_bytes))
         {
-            return 0ull;
+            return 0ULL;
         }
         lane_bytes_max = (lane_bytes > lane_bytes_max) ? lane_bytes : lane_bytes_max;
         const unsigned int bounded_rank = (record.rank < ENGINE_ARRAY_RANK) ? record.rank : ENGINE_ARRAY_RANK;
-        unsigned long long voxels = (bounded_rank != 0u) ? 1ull : 0ull;
+        unsigned long long voxels = (bounded_rank != 0u) ? 1ULL : 0ULL;
         for (unsigned int axis = 0u; axis < bounded_rank; axis += 1u)
         {
             const unsigned long long extent = record.extent[axis];
             // saturates at 2^64 - 1, which period_reserve_bytes takes as more voxels than the calls cover
-            voxels = ((extent != 0ull) && (voxels > (~0ull / extent))) ? ~0ull : (voxels * extent);
+            voxels = ((extent != 0ULL) && (voxels > (~0ULL / extent))) ? ~0ULL : (voxels * extent);
         }
         const unsigned long long entries = period_agreement_entries(bounded_rank, record.extent);
-        if (period_reserve_bytes(voxels, entries) != 0ull)
+        if (period_reserve_bytes(voxels, entries) != 0ULL)
         {
             voxels_max = (voxels > voxels_max) ? voxels : voxels_max;
             entries_max = (entries > entries_max) ? entries : entries_max;
         }
     }
-    const unsigned long long lane_pages = (lane_bytes_max + DEVICE_POOL_PAGE_BYTES - 1ull) / DEVICE_POOL_PAGE_BYTES;
+    const unsigned long long lane_pages = (lane_bytes_max + DEVICE_POOL_PAGE_BYTES - 1ULL) / DEVICE_POOL_PAGE_BYTES;
     return (lane_pages * DEVICE_POOL_PAGE_BYTES) + period_reserve_bytes(voxels_max, entries_max);
 }
 
@@ -206,7 +206,7 @@ static void probe_measurement(const PeriodMeasurement *measurement, const unsign
         mmgr_line_decimal(output_line, entries, 1u);
         platform_line_out_ended();
     }
-    for (unsigned long long entry = 0ull; entry < entries; entry += 1ull)
+    for (unsigned long long entry = 0ULL; entry < entries; entry += 1ULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, " ");
@@ -219,7 +219,7 @@ static void probe_measurement(const PeriodMeasurement *measurement, const unsign
         mmgr_line_decimal(output_line, band_entries, 1u);
         platform_line_out_ended();
     }
-    for (unsigned long long entry = 0ull; entry < band_entries; entry += 1ull)
+    for (unsigned long long entry = 0ULL; entry < band_entries; entry += 1ULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, " ");
@@ -237,7 +237,7 @@ static void probe_measurement(const PeriodMeasurement *measurement, const unsign
 
 static int probe_run(const ProbeRecord *record, const unsigned short *lanes, unsigned long long number)
 {
-    const unsigned long long device_lane_count = (record->lane_count != 0ull) ? record->lane_count : 1ull;
+    const unsigned long long device_lane_count = (record->lane_count != 0ULL) ? record->lane_count : 1ULL;
     unsigned short *device_lanes = NULL;
     if (!platform_device_room_taken((size_t)device_lane_count * sizeof(unsigned short), platform_place_g_program_owner,
                                     1, (void **)&device_lanes))
@@ -254,7 +254,7 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
     }
     int ok =
         platform_device_filled(device_lanes, (unsigned char)(0), (size_t)device_lane_count * sizeof(unsigned short));
-    if (ok && (record->lane_count != 0ull))
+    if (ok && (record->lane_count != 0ULL))
     {
         ok = platform_device_crossed_into(device_lanes, lanes, (size_t)record->lane_count * sizeof(unsigned short));
     }
@@ -262,11 +262,11 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
     const unsigned long long entries = period_agreement_entries(bounded_rank, record->extent);
     const unsigned long long band_entries = record->draws * bounded_rank;
     unsigned long long *const agreement = (unsigned long long *)platform_cell_cleared(
-        (size_t)(entries + 1ull), sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (size_t)(entries + 1ULL), sizeof(unsigned long long), platform_place_g_program_owner, 0);
     // a band past the max this probe supports is passed as none, which only a request in error requests
     PeriodMargin *const band =
         (band_entries <= PROBE_BAND_MAX)
-            ? (PeriodMargin *)platform_cell_cleared((size_t)(band_entries + 1ull), sizeof(PeriodMargin),
+            ? (PeriodMargin *)platform_cell_cleared((size_t)(band_entries + 1ULL), sizeof(PeriodMargin),
                                                     platform_place_g_program_owner, 0)
             : NULL;
     PeriodMargin heights[ENGINE_ARRAY_RANK];
@@ -280,14 +280,14 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
     request.device_lanes = device_lanes;
     request.rank = record->rank;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.extent, .src = record->extent, .bytes = sizeof(request.extent));
-    request.draws = (record->mode == 0u) ? record->draws : 0ull;
+    request.draws = (record->mode == 0u) ? record->draws : 0ULL;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.content.bytes, .src = record->content,
                .bytes = sizeof(request.content.bytes));
     request.null_top = (record->has_null_top != 0u) ? record->null_top : NULL;
     request.agreement = agreement;
     request.agreement_capacity = entries;
     request.band = band;
-    request.band_capacity = (band != NULL) ? band_entries : 0ull;
+    request.band_capacity = (band != NULL) ? band_entries : 0ULL;
     request.measurement = &measurement;
     request.error = &error;
     long status = -2L;
@@ -308,7 +308,7 @@ static int probe_run(const ProbeRecord *record, const unsigned short *lanes, uns
     }
     if ((status == 0L) && (record->mode == 0u))
     {
-        probe_measurement(&measurement, agreement, entries, band, (band != NULL) ? band_entries : 0ull);
+        probe_measurement(&measurement, agreement, entries, band, (band != NULL) ? band_entries : 0ULL);
     }
     else if (status == 0L)
     {
@@ -386,7 +386,7 @@ int program_main(int count, char **arguments)
     }
     const unsigned long long declared = probe_declared(file);
     (void)platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START);
-    if (declared == 0ull)
+    if (declared == 0ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -408,7 +408,7 @@ int program_main(int count, char **arguments)
         return sim_close(&results, "period probe");
     }
     int ok = 1;
-    unsigned long long number = 0ull;
+    unsigned long long number = 0ULL;
     for (;;)
     {
         ProbeRecord record;
@@ -418,7 +418,7 @@ int program_main(int count, char **arguments)
             break;
         }
         unsigned short *const lanes = (unsigned short *)platform_cell_taken(
-            (size_t)(record.lane_count + 1ull) * sizeof(unsigned short), platform_place_g_program_owner, 0);
+            (size_t)(record.lane_count + 1ULL) * sizeof(unsigned short), platform_place_g_program_owner, 0);
         if ((read < 0) || (lanes == NULL) ||
             !probe_take(file, lanes, (size_t)record.lane_count * sizeof(unsigned short)))
         {
@@ -436,7 +436,7 @@ int program_main(int count, char **arguments)
         }
         ok = probe_run(&record, lanes, number) && ok;
         platform_cell_released(lanes, platform_place_g_program_owner);
-        number += 1ull;
+        number += 1ULL;
         platform_line_flushed();
     }
     platform_file_close(file);

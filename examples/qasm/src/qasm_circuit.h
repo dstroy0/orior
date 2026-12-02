@@ -178,9 +178,9 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
     // lane i's records: which amplitude each state member reads, and which gate record
     QASM_BOTH void qasm_lane_index(const QasmGate *gate, unsigned long long lane, unsigned int *index)
     {
-        const unsigned long long target = 1ull << gate->target;
+        const unsigned long long target = 1ULL << gate->target;
         const unsigned int on = ((lane & gate->controls) == gate->controls) ? 1u : 0u;
-        const unsigned int bit = ((lane & target) != 0ull) ? 1u : 0u;
+        const unsigned int bit = ((lane & target) != 0ULL) ? 1u : 0u;
         if (gate->type == QASM_GATE_PAIR)
         {
             index[0] = (unsigned int)(lane & ~target);
@@ -191,7 +191,7 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
         }
         if (gate->type == QASM_GATE_DIAGONAL)
         {
-            const unsigned int second = (unsigned int)((lane >> gate->second) & 1ull);
+            const unsigned int second = (unsigned int)((lane >> gate->second) & 1ULL);
             index[0] = (unsigned int)lane;
             // entries 0 and 1 are the gate's, entry 2 is 1
             index[1] = (on == 0u) ? 2u : ((gate->pattern == QASM_DIAGONAL_PARITY) ? (bit ^ second) : bit);
@@ -211,8 +211,8 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
         }
         if ((on != 0u) && (gate->pattern == QASM_PERMUTE_SWAP))
         {
-            const unsigned long long other = 1ull << gate->second;
-            const unsigned int other_bit = ((lane & other) != 0ull) ? 1u : 0u;
+            const unsigned long long other = 1ULL << gate->second;
+            const unsigned int other_bit = ((lane & other) != 0ULL) ? 1u : 0u;
             source = (bit != other_bit) ? (lane ^ target ^ other) : lane;
         }
         index[0] = (unsigned int)source;
@@ -223,7 +223,7 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
     // value does not fit 64 bits.
     QASM_BOTH int qasm_output_read(const unsigned int *record, unsigned int offset, unsigned int bits, long long *value)
     {
-        unsigned long long low = 0ull;
+        unsigned long long low = 0ULL;
         const unsigned int width_used = (bits < 64u) ? bits : 64u;
         for (unsigned int at = 0u; at < width_used; at += 1u)
         {
@@ -243,7 +243,7 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
         }
         if ((bits < 64u) && (sign != 0u))
         {
-            low |= ~0ull << bits;
+            low |= ~0ULL << bits;
         }
         *value = (long long)low;
         return 1;

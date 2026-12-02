@@ -59,7 +59,7 @@ static inline size_t bench_chain_read(const char *path, BenchChainBlock *blocks)
 {
     // the bytes of the file, one more than the records at max, so that a longer file shows
     static embed_u8 bytes[(BENCH_CHAIN_BLOCKS_MAX * BENCH_CHAIN_RECORD_BYTES) + 1u];
-    unsigned long long read = 0ull;
+    unsigned long long read = 0ULL;
     if (platform_file_read(path, bytes, sizeof(bytes), &read) == 0)
     {
         return 0u;

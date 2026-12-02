@@ -25,7 +25,7 @@ static void assert_hits(const char *required, const char *query, const char *tex
                                 .score = &score, .hits = s_hits, .count_pointer = &count,
                                 .owner = g_cli_files_views_owner));
     char hits[256];
-    VerbaLinea line = {hits, sizeof(hits), 0ull};
+    VerbaLinea line = {hits, sizeof(hits), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "," : "");
@@ -59,7 +59,7 @@ static void assert_no_fuzzy_match(const char *query, const char *text, unsigned 
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -68,33 +68,33 @@ void tearDown(void)
 
 void test_a_typed_name_matches_its_characters_in_the_name(void)
 {
-    assert_hits("11,12,13,14", "edit", "src/ui/src/edit.js", 11ull);
+    assert_hits("11,12,13,14", "edit", "src/ui/src/edit.js", 11ULL);
 }
 
 void test_a_name_without_the_characters_does_not_match(void)
 {
-    assert_no_fuzzy_match("xyz", "src/ui/src/edit.js", 11ull);
+    assert_no_fuzzy_match("xyz", "src/ui/src/edit.js", 11ULL);
 }
 
 void test_an_empty_query_matches_with_no_hits(void)
 {
-    assert_hits("", "", "a.rs", 0ull);
+    assert_hits("", "", "a.rs", 0ULL);
 }
 
 void test_each_score_is_the_palettes_own(void)
 {
-    assert_score(42.2, "view", "src/ui/src/editor/view.js", 18ull);
-    assert_score(42.34, "edit", "src/ui/src/edit.js", 11ull);
+    assert_score(42.2, "view", "src/ui/src/editor/view.js", 18ULL);
+    assert_score(42.34, "edit", "src/ui/src/edit.js", 11ULL);
 }
 
 void test_a_match_too_torn_is_no_match(void)
 {
-    assert_no_fuzzy_match("view", "src/vendor/item/eventwatch.js", 21ull);
+    assert_no_fuzzy_match("view", "src/vendor/item/eventwatch.js", 21ULL);
 }
 
 void test_a_query_torn_into_too_many_pieces_is_no_match(void)
 {
-    assert_no_fuzzy_match("abcd", "a/x/b/x/c/x/d", 12ull);
+    assert_no_fuzzy_match("abcd", "a/x/b/x/c/x/d", 12ULL);
 }
 
 // the max rows and places of a row the test reads off a find's answer

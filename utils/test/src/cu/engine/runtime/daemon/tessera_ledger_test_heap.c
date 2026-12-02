@@ -5,7 +5,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tessera_ledger_test_internal.h"
 
-static unsigned long long test_state = 0x9E3779B97F4A7C15ull;
+static unsigned long long test_state = 0x9E3779B97F4A7C15ULL;
 
 static unsigned long long test_random(void)
 {
@@ -22,8 +22,8 @@ unsigned long long test_below(unsigned long long bound)
 
 void test_check(TestResults *results, int passed)
 {
-    results->cases += 1ull;
-    results->failed += passed ? 0ull : 1ull;
+    results->cases += 1ULL;
+    results->failed += passed ? 0ULL : 1ULL;
 }
 
 void test_report(const TestResults *results)
@@ -58,17 +58,17 @@ TesseraJobRequest test_request(unsigned long long seed, unsigned long long decla
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
     request.signum = test_signum(seed);
     request.declared = declared;
-    request.grace_microseconds = 1000ull;
-    request.sweep_microseconds = 100ull;
-    request.idle_microseconds = 5000ull;
+    request.grace_microseconds = 1000ULL;
+    request.sweep_microseconds = 100ULL;
+    request.idle_microseconds = 5000ULL;
     return request;
 }
 
 static long long test_headroom_direct(const TesseraLedger *ledger)
 {
-    long long used = 0ll;
-    long long blocked = 0ll;
-    for (unsigned long long at = 0ull; at < ledger->job_count; at += 1ull)
+    long long used = 0LL;
+    long long blocked = 0LL;
+    for (unsigned long long at = 0ULL; at < ledger->job_count; at += 1ULL)
     {
         const TesseraJob *const job = &ledger->jobs[at];
         if (job->state == TESSERA_JOB_RUNNING)
@@ -91,30 +91,30 @@ void test_headroom(TestResults *results)
     {
         TesseraLedger ledger;
         tessera_ledger_open(&ledger);
-        const unsigned long long capacity = 1000000ull + test_below(1000000ull);
-        tessera_ledger_device(&ledger, 0u, capacity, 0ull);
+        const unsigned long long capacity = 1000000ULL + test_below(1000000ULL);
+        tessera_ledger_device(&ledger, 0u, capacity, 0ULL);
         const unsigned int jobs = 1u + (unsigned int)test_below(8u);
         TesseraEvent events[TEST_EVENTS];
         for (unsigned int job = 0u; job < jobs; job += 1u)
         {
-            unsigned long long identity = 0ull;
+            unsigned long long identity = 0ULL;
             TesseraEvent event;
-            const TesseraJobRequest request = test_request(round * 64ull + job, 1ull + test_below(capacity / jobs));
-            tessera_ledger_submit(&ledger, &request, 0ull, &identity, &event);
+            const TesseraJobRequest request = test_request(round * 64ULL + job, 1ULL + test_below(capacity / jobs));
+            tessera_ledger_submit(&ledger, &request, 0ULL, &identity, &event);
         }
-        tessera_ledger_admit(&ledger, 0ull, events, TEST_EVENTS);
-        unsigned long long used_total = 0ull;
-        for (unsigned long long at = 0ull; at < ledger.job_count; at += 1ull)
+        tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS);
+        unsigned long long used_total = 0ULL;
+        for (unsigned long long at = 0ULL; at < ledger.job_count; at += 1ULL)
         {
             if (ledger.jobs[at].state == TESSERA_JOB_RUNNING)
             {
                 TesseraEvent event;
-                const unsigned long long used = test_below(2ull * ledger.jobs[at].reservation + 1ull);
+                const unsigned long long used = test_below(2ULL * ledger.jobs[at].reservation + 1ULL);
                 tessera_ledger_measure(&ledger, ledger.jobs[at].identity, used, &event);
                 used_total += used;
             }
         }
-        tessera_ledger_device(&ledger, 0u, capacity, used_total + test_below(capacity / 4ull));
+        tessera_ledger_device(&ledger, 0u, capacity, used_total + test_below(capacity / 4ULL));
         test_check(results, tessera_ledger_headroom(&ledger, 0u) == test_headroom_direct(&ledger));
         tessera_ledger_close(&ledger);
     }
@@ -126,35 +126,35 @@ void test_heap_order(TestResults *results)
     {
         TesseraLedger ledger;
         tessera_ledger_open(&ledger);
-        tessera_ledger_device(&ledger, 0u, 1ull << 40u, 0ull);
+        tessera_ledger_device(&ledger, 0u, 1ULL << 40u, 0ULL);
         const unsigned int jobs = 1u + (unsigned int)test_below(300u);
         for (unsigned int job = 0u; job < jobs; job += 1u)
         {
-            unsigned long long identity = 0ull;
+            unsigned long long identity = 0ULL;
             TesseraEvent event;
-            TesseraJobRequest request = test_request(job, 1ull);
-            request.sweep_microseconds = 1ull + test_below(100000ull);
-            tessera_ledger_submit(&ledger, &request, 0ull, &identity, &event);
+            TesseraJobRequest request = test_request(job, 1ULL);
+            request.sweep_microseconds = 1ULL + test_below(100000ULL);
+            tessera_ledger_submit(&ledger, &request, 0ULL, &identity, &event);
         }
         TesseraEvent events[TEST_EVENTS];
-        while (tessera_ledger_admit(&ledger, 0ull, events, TEST_EVENTS) != 0ull)
+        while (tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS) != 0ULL)
         {
         }
-        unsigned long long last = 0ull;
-        unsigned long long fired = 0ull;
+        unsigned long long last = 0ULL;
+        unsigned long long fired = 0ULL;
         int ordered = 1;
         TesseraDeadline root;
-        while ((fired < 3000ull) && tessera_ledger_next(&ledger, &root))
+        while ((fired < 3000ULL) && tessera_ledger_next(&ledger, &root))
         {
             TesseraEvent event;
             if (tessera_ledger_fire(&ledger, root.when, &event))
             {
                 ordered = ordered && (root.when >= last) && (event.type == TESSERA_EVENT_SWEEP);
                 last = root.when;
-                fired += 1ull;
+                fired += 1ULL;
             }
         }
-        test_check(results, ordered && (fired == 3000ull));
+        test_check(results, ordered && (fired == 3000ULL));
         tessera_ledger_close(&ledger);
     }
 }
@@ -163,73 +163,73 @@ void test_budget(TestResults *results)
 {
     TesseraLedger ledger;
     tessera_ledger_open(&ledger);
-    tessera_ledger_device(&ledger, 0u, 1000ull, 0ull);
-    unsigned long long first = 0ull;
+    tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
+    unsigned long long first = 0ULL;
     TesseraEvent event;
     TesseraEvent events[TEST_EVENTS];
-    const TesseraJobRequest request = test_request(7ull, 400ull);
+    const TesseraJobRequest request = test_request(7ULL, 400ULL);
     test_check(results,
-               tessera_ledger_submit(&ledger, &request, 0ull, &first, &event) && (event.type == TESSERA_EVENT_NONE));
-    test_check(results, (tessera_ledger_admit(&ledger, 0ull, events, TEST_EVENTS) == 1ull) &&
+               tessera_ledger_submit(&ledger, &request, 0ULL, &first, &event) && (event.type == TESSERA_EVENT_NONE));
+    test_check(results, (tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS) == 1ULL) &&
                             (events[0].type == TESSERA_EVENT_ADMITTED));
-    test_check(results, tessera_ledger_measure(&ledger, first, 250ull, &event) && (event.type == TESSERA_EVENT_NONE));
-    test_check(results, tessera_ledger_measure(&ledger, first, 450ull, &event) && (event.type == TESSERA_EVENT_GREW) &&
-                            (tessera_ledger_job(&ledger, first)->reservation == 450ull) && (event.measured == 450ull));
-    test_check(results, tessera_ledger_measure(&ledger, first, 300ull, &event) &&
-                            (tessera_ledger_job(&ledger, first)->reservation == 450ull));
-    test_check(results, tessera_ledger_release(&ledger, first, 90ull, 1));
+    test_check(results, tessera_ledger_measure(&ledger, first, 250ULL, &event) && (event.type == TESSERA_EVENT_NONE));
+    test_check(results, tessera_ledger_measure(&ledger, first, 450ULL, &event) && (event.type == TESSERA_EVENT_GREW) &&
+                            (tessera_ledger_job(&ledger, first)->reservation == 450ULL) && (event.measured == 450ULL));
+    test_check(results, tessera_ledger_measure(&ledger, first, 300ULL, &event) &&
+                            (tessera_ledger_job(&ledger, first)->reservation == 450ULL));
+    test_check(results, tessera_ledger_release(&ledger, first, 90ULL, 1));
     const TesseraHistory *const previous = tessera_ledger_history(&ledger, &request.signum);
-    test_check(results, (previous != NULL) && (previous->peak == 450ull) && (previous->duration == 90ull));
+    test_check(results, (previous != NULL) && (previous->peak == 450ULL) && (previous->duration == 90ULL));
 
-    unsigned long long second = 0ull;
-    const TesseraJobRequest greedy = test_request(7ull, 600ull);
-    test_check(results, tessera_ledger_submit(&ledger, &greedy, 100ull, &second, &event) &&
-                            (event.type == TESSERA_EVENT_OVER_BUDGET) && (event.measured == 450ull) &&
+    unsigned long long second = 0ULL;
+    const TesseraJobRequest greedy = test_request(7ULL, 600ULL);
+    test_check(results, tessera_ledger_submit(&ledger, &greedy, 100ULL, &second, &event) &&
+                            (event.type == TESSERA_EVENT_OVER_BUDGET) && (event.measured == 450ULL) &&
                             (tessera_ledger_job(&ledger, second)->state == TESSERA_JOB_OVER_BUDGET));
-    test_check(results, tessera_ledger_admit(&ledger, 100ull, events, TEST_EVENTS) == 0ull);
-    test_check(results, !tessera_ledger_fire(&ledger, 100ull + 999ull, &event));
-    test_check(results, tessera_ledger_fire(&ledger, 100ull + 1000ull, &event) && (event.type == TESSERA_EVENT_LOST) &&
+    test_check(results, tessera_ledger_admit(&ledger, 100ULL, events, TEST_EVENTS) == 0ULL);
+    test_check(results, !tessera_ledger_fire(&ledger, 100ULL + 999ULL, &event));
+    test_check(results, tessera_ledger_fire(&ledger, 100ULL + 1000ULL, &event) && (event.type == TESSERA_EVENT_LOST) &&
                             (event.identity == second) && (tessera_ledger_job(&ledger, second) == NULL));
 
-    unsigned long long third = 0ull;
-    test_check(results, tessera_ledger_submit(&ledger, &greedy, 2000ull, &third, &event) &&
+    unsigned long long third = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &greedy, 2000ULL, &third, &event) &&
                             (event.type == TESSERA_EVENT_OVER_BUDGET));
-    test_check(results, tessera_ledger_override(&ledger, third, 2500ull) &&
+    test_check(results, tessera_ledger_override(&ledger, third, 2500ULL) &&
                             (tessera_ledger_job(&ledger, third)->state == TESSERA_JOB_WAITING));
     test_check(results,
-               (tessera_ledger_admit(&ledger, 2500ull, events, TEST_EVENTS) == 1ull) && (events[0].bytes == 600ull));
+               (tessera_ledger_admit(&ledger, 2500ULL, events, TEST_EVENTS) == 1ULL) && (events[0].bytes == 600ULL));
     int lost_after_override = 0;
-    while (tessera_ledger_fire(&ledger, 3000ull, &event))
+    while (tessera_ledger_fire(&ledger, 3000ULL, &event))
     {
         lost_after_override = lost_after_override || (event.type == TESSERA_EVENT_LOST);
     }
     test_check(results, lost_after_override == 0);
-    test_check(results, tessera_ledger_release(&ledger, third, 3100ull, 0) &&
-                            (tessera_ledger_history(&ledger, &greedy.signum)->peak == 450ull));
+    test_check(results, tessera_ledger_release(&ledger, third, 3100ULL, 0) &&
+                            (tessera_ledger_history(&ledger, &greedy.signum)->peak == 450ULL));
 
-    unsigned long long late = 0ull;
-    test_check(results, tessera_ledger_submit(&ledger, &greedy, 4000ull, &late, &event) &&
-                            !tessera_ledger_override(&ledger, late, 5001ull));
-    const TesseraJobRequest empty = test_request(9ull, 0ull);
-    unsigned long long error = 0ull;
-    test_check(results, !tessera_ledger_submit(&ledger, &empty, 6000ull, &error, &event));
+    unsigned long long late = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &greedy, 4000ULL, &late, &event) &&
+                            !tessera_ledger_override(&ledger, late, 5001ULL));
+    const TesseraJobRequest empty = test_request(9ULL, 0ULL);
+    unsigned long long error = 0ULL;
+    test_check(results, !tessera_ledger_submit(&ledger, &empty, 6000ULL, &error, &event));
     tessera_ledger_close(&ledger);
 
     // declaring under its recorded peak, a job is reserved the peak: with room for its declaration but not its peak it
     // waits, and once the peak fits it is admitted with the peak reserved
     TesseraLedger saved;
     tessera_ledger_open(&saved);
-    tessera_ledger_device(&saved, 0u, 1000ull, 700ull);
-    const TesseraHistory remembered = {request.signum, 450ull, 90ull};
+    tessera_ledger_device(&saved, 0u, 1000ULL, 700ULL);
+    const TesseraHistory remembered = {request.signum, 450ULL, 90ULL};
     test_check(results, tessera_ledger_remember(&saved, &remembered));
-    unsigned long long modest = 0ull;
-    const TesseraJobRequest under = test_request(7ull, 100ull);
-    test_check(results, tessera_ledger_submit(&saved, &under, 7000ull, &modest, &event) &&
+    unsigned long long modest = 0ULL;
+    const TesseraJobRequest under = test_request(7ULL, 100ULL);
+    test_check(results, tessera_ledger_submit(&saved, &under, 7000ULL, &modest, &event) &&
                             (event.type == TESSERA_EVENT_NONE) &&
-                            (tessera_ledger_wants(&saved, tessera_ledger_job(&saved, modest)) == 450ull));
-    test_check(results, tessera_ledger_admit(&saved, 7000ull, events, TEST_EVENTS) == 0ull);
-    tessera_ledger_device(&saved, 0u, 1000ull, 500ull);
-    test_check(results, (tessera_ledger_admit(&saved, 7100ull, events, TEST_EVENTS) == 1ull) &&
-                            (events[0].bytes == 450ull) && (tessera_ledger_job(&saved, modest)->reservation == 450ull));
+                            (tessera_ledger_wants(&saved, tessera_ledger_job(&saved, modest)) == 450ULL));
+    test_check(results, tessera_ledger_admit(&saved, 7000ULL, events, TEST_EVENTS) == 0ULL);
+    tessera_ledger_device(&saved, 0u, 1000ULL, 500ULL);
+    test_check(results, (tessera_ledger_admit(&saved, 7100ULL, events, TEST_EVENTS) == 1ULL) &&
+                            (events[0].bytes == 450ULL) && (tessera_ledger_job(&saved, modest)->reservation == 450ULL));
     tessera_ledger_close(&saved);
 }

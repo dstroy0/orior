@@ -19,7 +19,7 @@ static void qasm_gate_controls(QasmGate *gate, const unsigned int *qubits, unsig
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        gate->controls |= 1ull << qubits[at];
+        gate->controls |= 1ULL << qubits[at];
     }
     gate->control_count = count;
 }
@@ -30,7 +30,7 @@ static int qasm_entry(QasmParser *parser, const OriorExactInteger *radius, const
 {
     OriorExactInteger c;
     OriorExactInteger s;
-    unsigned long long phase_slack = 0ull;
+    unsigned long long phase_slack = 0ULL;
     if (!qasm_cos_sin(parser, phase, &c, &s, &phase_slack))
     {
         return 0;
@@ -43,7 +43,7 @@ static int qasm_entry(QasmParser *parser, const OriorExactInteger *radius, const
     }
     // |radius|, |cos|, |sin| <= 1 within a few units: the product's error is the two errors, their product's
     // share below one unit, and one unit truncated
-    const unsigned long long counted = *slack + phase_slack + 2ull;
+    const unsigned long long counted = *slack + phase_slack + 2ULL;
     if (counted >= QASM_SLACK_MAX)
     {
         qasm_error(parser, &parser->tokens[parser->at], "an entry's counted error passed its capacity");
@@ -64,7 +64,7 @@ static int qasm_u3_entries(QasmParser *parser, const QasmAngle *theta, const Qas
     QasmAngle half;
     OriorExactInteger c;
     OriorExactInteger s;
-    unsigned long long slack = 0ull;
+    unsigned long long slack = 0ULL;
     if (!qasm_angle_scale(parser, theta, 1, 2, &half) || !qasm_cos_sin(parser, &half, &c, &s, &slack))
     {
         return 0;
@@ -87,7 +87,7 @@ static int qasm_u3_entries(QasmParser *parser, const QasmAngle *theta, const Qas
 // diag(e^{i zero}, e^{i one})
 static int qasm_diagonal_entries(QasmParser *parser, const QasmAngle *zero, const QasmAngle *one, QasmGate *gate)
 {
-    unsigned long long slack = 0ull;
+    unsigned long long slack = 0ULL;
     return qasm_entry(parser, &parser->one_fixed, zero, 0, &gate->entries[0], &gate->entries[1], &slack) &&
            qasm_entry(parser, &parser->one_fixed, one, 0, &gate->entries[2], &gate->entries[3], &slack);
 }
@@ -107,7 +107,7 @@ static int qasm_quarter_turns(QasmParser *parser, const QasmAngle *angle)
         return -1;
     }
     OriorExactInteger one;
-    qasm_exact_set(&one, 1ull, 0);
+    qasm_exact_set(&one, 1ULL, 0);
     if (!orior_exact_equal(&twice.den, &one))
     {
         return -1;
@@ -115,7 +115,7 @@ static int qasm_quarter_turns(QasmParser *parser, const QasmAngle *angle)
     OriorExactInteger four;
     OriorExactInteger turns;
     OriorExactInteger remainder;
-    qasm_exact_set(&four, 4ull, 0);
+    qasm_exact_set(&four, 4ULL, 0);
     if (orior_exact_divide(&twice.num, &four, &turns, &remainder) != ORIOR_EXACT_OK)
     {
         return -1;
@@ -199,7 +199,7 @@ static int qasm_lower_sx(QasmParser *parser, int dagger, const unsigned int *con
     qasm_gate_start(&gate, QASM_GATE_PAIR, 0u, token);
     gate.target = target;
     qasm_gate_controls(&gate, controls, control_count);
-    const long long half = 1ll << (QASM_FRACTION_BITS - 1u);
+    const long long half = 1LL << (QASM_FRACTION_BITS - 1u);
     const long long sign = (dagger != 0) ? -1 : 1;
     const long long entries[8] = {half, sign * half, half, -sign * half, half, -sign * half, half, sign * half};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gate.entries, .src = entries, .bytes = sizeof(entries));

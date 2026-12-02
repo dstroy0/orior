@@ -188,8 +188,8 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
         size_t padded_total = 1u;
         for (unsigned int axis = 0u; axis < 3u; axis += 1u)
         {
-            unsigned long long power = 1ull;
-            while (power < (2ull * (unsigned long long)motion.extents[axis]) - 1ull)
+            unsigned long long power = 1ULL;
+            while (power < (2ULL * (unsigned long long)motion.extents[axis]) - 1ULL)
             {
                 power <<= 1u;
             }
@@ -462,20 +462,20 @@ unsigned long long leaf_disagreement(const TreeFrame *earlier, unsigned int leaf
         const long long mine = (came != NULL) ? (-(long long)came[axis] * ahead) : ((long long)lag[axis] * behind);
         const long long theirs =
             (onward != NULL) ? (-(long long)onward[axis] * ahead) : ((long long)other_lag[axis] * onwards);
-        lead[axis] = (int)((mine + ((mine >= 0ll) ? behind : -behind) / 2ll) / behind);
-        other_lead[axis] = (int)((theirs + ((theirs >= 0ll) ? onwards : -onwards) / 2ll) / onwards);
+        lead[axis] = (int)((mine + ((mine >= 0LL) ? behind : -behind) / 2LL) / behind);
+        other_lead[axis] = (int)((theirs + ((theirs >= 0LL) ? onwards : -onwards) / 2LL) / onwards);
     }
-    unsigned long long shortest = 0xFFFFFFFFFFFFFFFFull;
+    unsigned long long shortest = 0xFFFFFFFFFFFFFFFFULL;
     for (unsigned int pairing = 0u; pairing < 4u; pairing += 1u)
     {
         const int *const mine = ((pairing & 1u) == 0u) ? lag : lead;
         const int *const theirs = ((pairing & 2u) == 0u) ? other_lag : other_lead;
-        unsigned long long magnitude = 0ull;
-        unsigned long long widest = 0ull;
+        unsigned long long magnitude = 0ULL;
+        unsigned long long widest = 0ULL;
         for (unsigned int axis = 0u; axis < 3u; axis += 1u)
         {
             const long long apart = (long long)mine[axis] + (long long)theirs[axis];
-            const unsigned long long spread = (unsigned long long)((apart < 0ll) ? -apart : apart);
+            const unsigned long long spread = (unsigned long long)((apart < 0LL) ? -apart : apart);
             const unsigned int shift = (band != NULL) ? band[axis] : 0u;
             magnitude += ((unsigned long long)(apart * apart) * (unsigned long long)AXIS_WEIGHTS[axis]) >> shift;
             widest = (spread > widest) ? spread : widest;
@@ -483,7 +483,7 @@ unsigned long long leaf_disagreement(const TreeFrame *earlier, unsigned int leaf
         unsigned int step = 0u;
         for (unsigned int sweep = 0u; sweep < LINK_SWEEP_STEPS; sweep += 1u)
         {
-            step += (unsigned int)((1ull << step) < widest);
+            step += (unsigned int)((1ULL << step) < widest);
         }
         const unsigned long long swept =
             ((unsigned long long)step << LINK_MAGNITUDE_BITS) | (magnitude & LINK_MAGNITUDE_MASK);
@@ -549,7 +549,7 @@ static int cast_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeFr
             const long long z = (long long)(voxel / plane) + (long long)lag[0];
             const long long y = (long long)(rest / buffers->width) + (long long)lag[1];
             const long long x = (long long)(rest % buffers->width) + (long long)lag[2];
-            const int inside = (z >= 0ll) && (z < depth) && (y >= 0ll) && (y < height) && (x >= 0ll) && (x < width);
+            const int inside = (z >= 0LL) && (z < depth) && (y >= 0LL) && (y < height) && (x >= 0LL) && (x < width);
             const unsigned int landed = (unsigned int)(((z * height) + y) * width + x);
             const int other = (inside != 0) ? leaf_at_peak[labels[landed]] : -1;
             if (other < 0)
@@ -632,8 +632,8 @@ static int cast_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeFr
 
 static void object_center(const TreeFrame *frame, unsigned int object, long long *center)
 {
-    unsigned long long voxels = 0ull;
-    unsigned long long sums[3] = {0ull, 0ull, 0ull};
+    unsigned long long voxels = 0ULL;
+    unsigned long long sums[3] = {0ULL, 0ULL, 0ULL};
     for (unsigned int member = frame->member_start[object]; member < frame->member_start[object + 1u]; member += 1u)
     {
         const unsigned int leaf = frame->members[member];
@@ -645,7 +645,7 @@ static void object_center(const TreeFrame *frame, unsigned int object, long long
     }
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
-        center[axis] = (long long)(((sums[axis] * 2ull) + voxels) / (voxels * 2ull));
+        center[axis] = (long long)(((sums[axis] * 2ULL) + voxels) / (voxels * 2ULL));
     }
 }
 
@@ -657,9 +657,9 @@ unsigned long long track_bend(const TreeFrame *before, const TreeFrame *earlier,
     long long there[3];
     object_center(earlier, object, here);
     object_center(later, candidate, there);
-    unsigned long long bend = 0ull;
+    unsigned long long bend = 0ULL;
     unsigned int came_from = 0xFFFFFFFFu;
-    unsigned long long widest = 0ull;
+    unsigned long long widest = 0ULL;
     for (unsigned int member = earlier->member_start[object];
          (before != NULL) && (earlier->backward != NULL) && (member < earlier->member_start[object + 1u]); member += 1u)
     {
@@ -680,7 +680,7 @@ unsigned long long track_bend(const TreeFrame *before, const TreeFrame *earlier,
         }
     }
     unsigned int goes_to = 0xFFFFFFFFu;
-    widest = 0ull;
+    widest = 0ULL;
     for (unsigned int member = later->member_start[candidate];
          (after != NULL) && (later->forward != NULL) && (member < later->member_start[candidate + 1u]); member += 1u)
     {
@@ -733,8 +733,8 @@ static int still_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeF
             {
                 const unsigned long long mine = earlier->sums[(3u * (size_t)leaf) + axis];
                 const unsigned long long theirs = later->sums[(3u * (size_t)other) + axis];
-                const long long from = (long long)(((mine * 2ull) + own_voxels) / (own_voxels * 2ull));
-                const long long to = (long long)(((theirs * 2ull) + other_voxels) / (other_voxels * 2ull));
+                const long long from = (long long)(((mine * 2ULL) + own_voxels) / (own_voxels * 2ULL));
+                const long long to = (long long)(((theirs * 2ULL) + other_voxels) / (other_voxels * 2ULL));
                 step[axis] = to - from;
             }
             unsigned int still = 0u;
@@ -745,7 +745,7 @@ static int still_triples(EngineBuffers *buffers, TreeFrame *earlier, const TreeF
                 const long long z = (long long)(voxel / plane) + step[0];
                 const long long y = (long long)(rest / buffers->width) + step[1];
                 const long long x = (long long)(rest % buffers->width) + step[2];
-                const int inside = (z >= 0ll) && (z < depth) && (y >= 0ll) && (y < height) && (x >= 0ll) && (x < width);
+                const int inside = (z >= 0LL) && (z < depth) && (y >= 0LL) && (y < height) && (x >= 0LL) && (x < width);
                 const unsigned int moved = (unsigned int)(((z * height) + y) * width + x);
                 const int met = (inside != 0) ? leaf_at_peak[labels[moved]] : -1;
                 still += (unsigned int)(met == (int)other);

@@ -28,9 +28,9 @@ static void match_recorded(const CliShapeEachCfg *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = s_with + s_used,
                             .src = args->found->has_with ? args->found->with : "",
-                            .bytes = args->found->has_with ? args->found->with_size : 0ull});
+                            .bytes = args->found->has_with ? args->found->with_size : 0ULL});
     s_edits[s_count] = (CliTextEdit){args->found->from, args->found->to, s_with + s_used,
-                                     args->found->has_with ? args->found->with_size : 0ull};
+                                     args->found->has_with ? args->found->with_size : 0ULL};
     // the recorded texts stay below the buffer's size, which an unsigned int represents
     s_used += (unsigned int)s_edits[s_count].size;
     s_count += 1u;
@@ -52,7 +52,7 @@ static void assert_replaced(const char *required, const char *language, const ch
                             const char *template_text)
 {
     (void)matches_of(language, src, pattern, template_text);
-    VerbaLinea after = {s_after, sizeof(s_after), 0ull};
+    VerbaLinea after = {s_after, sizeof(s_after), 0ULL};
     (void)EMBED_CALL(cli_edits_out.text_apply, CliEditsOutCfg, .text = src, .size = CLI_UNITY_LENGTH(src),
                      .edits = s_edits, .count = s_count, .out = &after);
     CLI_TEST_ASSERT_TEXT(required, s_after, after.at);
@@ -121,7 +121,7 @@ void test_a_string_is_one_token(void)
 void test_a_search_sizes_its_memory_to_its_text_and_releases_it(void)
 {
     (void)matches_of("python", s_total, "a + b", NULL);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_shape_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_shape_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(1ull << 16u, mmgr_owner_hw(g_cli_shape_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_shape_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_shape_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(1ULL << 16u, mmgr_owner_hw(g_cli_shape_owner));
 }

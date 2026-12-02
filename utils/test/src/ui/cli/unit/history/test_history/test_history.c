@@ -30,17 +30,17 @@ void tearDown(void)
 // `size` bytes of `text` stored as a.txt's newest snapshot, `before` ahead of the first: whether it was
 static int snapshot_saved(const char *before, const char *text)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     return EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = s_root, .path = "a.txt", .before = before,
-                      .before_size = (before != NULL) ? CLI_UNITY_LENGTH(before) : 0ull, .text = text,
+                      .before_size = (before != NULL) ? CLI_UNITY_LENGTH(before) : 0ULL, .text = text,
                       .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg);
 }
 
 // the snapshot at `stamp` read into s_out
 static const char *snapshot_read(unsigned long long stamp)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_history.read, CliHistoryCfg, .root = s_root, .path = "a.txt", .at = stamp,
                                 .out = &out, .err_msg = &err_msg));
     (void)mmgr_line_finish(&out);
@@ -74,10 +74,10 @@ void test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_b
 
 void test_a_snapshot_no_file_has_is_refused_with_why(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     cli_unity_folder("history_none", s_root);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_history.read, CliHistoryCfg, .root = s_root, .path = "b.txt", .at = 1ull,
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_history.read, CliHistoryCfg, .root = s_root, .path = "b.txt", .at = 1ULL,
                                  .out = &out, .err_msg = &err_msg));
-    TEST_ASSERT_NOT_EQUAL(0ull, err_msg.at);
+    TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }

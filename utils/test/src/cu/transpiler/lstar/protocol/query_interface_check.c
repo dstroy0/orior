@@ -52,12 +52,12 @@ int program_main(int count_of_words, char **words)
     QueryWalk nothing = {0};
     nothing.program = words[1];
     nothing.qualifier = QUERY_EQUALS;
-    nothing.from = 0ull;
-    nothing.count = 3ull;
-    nothing.stride = 4ull;
-    nothing.limit_microseconds = 10000000ull;
+    nothing.from = 0ULL;
+    nothing.count = 3ULL;
+    nothing.stride = 4ULL;
+    nothing.limit_microseconds = 10000000ULL;
     const unsigned long long nothing_children = query_interface_walk(&nothing, s_answers, &error);
-    check_that(nothing_children == 3ull, "three addresses that end the asker take three probes");
+    check_that(nothing_children == 3ULL, "three addresses that end the asker take three probes");
     unsigned int nothing_ended = 0u;
     for (unsigned int number = 0u; number < 3u; number += 1u)
     {
@@ -67,26 +67,26 @@ int program_main(int count_of_words, char **words)
     check_that(nothing_ended == 3u, "a read at address 0 and the words after it ends the asker on an address fault");
 
 #if defined(_WIN32)
-    const unsigned long long page = 0x7ffe0000ull;
+    const unsigned long long page = 0x7ffe0000ULL;
 
     // the page reads in one probe: no read there ends the asker
     QueryWalk reads = nothing;
     reads.qualifier = QUERY_EQUALS;
     reads.from = page;
-    reads.count = 64ull;
+    reads.count = 64ULL;
     const unsigned long long reads_children = query_interface_walk(&reads, s_answers, &error);
     unsigned int reads_answered = 0u;
     for (unsigned int number = 0u; number < 64u; number += 1u)
     {
         reads_answered += (s_answers[number].type != QUERY_ENDED) ? 1u : 0u;
     }
-    check_that((reads_children == 1ull) && (reads_answered == 64u), "the shared page answers 64 reads in one probe");
+    check_that((reads_children == 1ULL) && (reads_answered == 64u), "the shared page answers 64 reads in one probe");
 
     // a put there ends the asker, each address in its own probe
     QueryWalk puts = nothing;
     puts.qualifier = QUERY_RETAINS;
     puts.from = page;
-    puts.count = 4ull;
+    puts.count = 4ULL;
     const unsigned long long puts_children = query_interface_walk(&puts, s_answers, &error);
     unsigned int puts_ended = 0u;
     for (unsigned int number = 0u; number < 4u; number += 1u)
@@ -94,18 +94,18 @@ int program_main(int count_of_words, char **words)
         const Query *const answer = &s_answers[number];
         puts_ended += ((answer->type == QUERY_ENDED) && (answer->fault == INTERFACE_FAULT_ADDRESS)) ? 1u : 0u;
     }
-    check_that((puts_children == 4ull) && (puts_ended == 4u), "a put on the shared page ends the asker at each word");
+    check_that((puts_children == 4ULL) && (puts_ended == 4u), "a put on the shared page ends the asker at each word");
 
     // which words of the page's head advance, queried for every one; a word is put until it advances or its turns run
     // out, and the turns outlast a clock interrupt
     QueryWalk counts = nothing;
     counts.qualifier = QUERY_ADVANCES;
     counts.from = page;
-    counts.count = 16ull;
-    counts.turns = 0x2000000ull;
-    counts.limit_microseconds = 60000000ull;
+    counts.count = 16ULL;
+    counts.turns = 0x2000000ULL;
+    counts.limit_microseconds = 60000000ULL;
     const unsigned long long counts_children = query_interface_walk(&counts, s_answers, &error);
-    check_that(counts_children == 1ull, "querying whether the page's words advance ends no asker");
+    check_that(counts_children == 1ULL, "querying whether the page's words advance ends no asker");
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the shared page's head, words that advance:");

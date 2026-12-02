@@ -5,7 +5,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "period_test_internal.h"
 
-static unsigned long long s_test_state = 0x9E3779B97F4A7C15ull;
+static unsigned long long s_test_state = 0x9E3779B97F4A7C15ULL;
 
 unsigned long long test_next(void)
 {
@@ -40,34 +40,34 @@ static int test_wide_above(TestWide one, TestWide other, int or_equal)
 unsigned long long test_reference_counts(const unsigned short *volume, unsigned int rank,
                                          const unsigned long long *extent, unsigned long long *counts)
 {
-    unsigned long long voxels = 1ull;
+    unsigned long long voxels = 1ULL;
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
     {
         voxels *= extent[axis];
     }
-    unsigned long long entry = 0ull;
+    unsigned long long entry = 0ULL;
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
     {
-        unsigned long long stride = 1ull;
+        unsigned long long stride = 1ULL;
         for (unsigned int later = axis + 1u; later < rank; later += 1u)
         {
             stride *= extent[later];
         }
-        const unsigned long long lags = extent[axis] / 2ull;
+        const unsigned long long lags = extent[axis] / 2ULL;
         const unsigned long long usable = extent[axis] - lags;
-        for (unsigned long long lag = 1ull; lag <= lags; lag += 1ull)
+        for (unsigned long long lag = 1ULL; lag <= lags; lag += 1ULL)
         {
-            unsigned long long same = 0ull;
-            for (unsigned long long voxel = 0ull; voxel < voxels; voxel += 1ull)
+            unsigned long long same = 0ULL;
+            for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
             {
                 const unsigned long long along = (voxel / stride) % extent[axis];
                 if (along < usable)
                 {
-                    same += (volume[voxel] == volume[voxel + (lag * stride)]) ? 1ull : 0ull;
+                    same += (volume[voxel] == volume[voxel + (lag * stride)]) ? 1ULL : 0ULL;
                 }
             }
             counts[entry] = same;
-            entry += 1ull;
+            entry += 1ULL;
         }
     }
     return entry;
@@ -78,23 +78,23 @@ static int test_margin_above(const PeriodMargin *one, const PeriodMargin *other,
 static int test_reference_peak(const unsigned long long *same, unsigned long long candidate, unsigned long long lags,
                                unsigned long long *height)
 {
-    if (((2ull * candidate) + 1ull) > lags)
+    if (((2ULL * candidate) + 1ULL) > lags)
     {
         return 0;
     }
-    unsigned long long least = 0ull;
-    for (unsigned long long multiple = 1ull; multiple <= 2ull; multiple += 1ull)
+    unsigned long long least = 0ULL;
+    for (unsigned long long multiple = 1ULL; multiple <= 2ULL; multiple += 1ULL)
     {
         const unsigned long long lag = multiple * candidate;
-        const unsigned long long here = same[lag - 1ull];
-        const unsigned long long left = same[lag - 2ull];
+        const unsigned long long here = same[lag - 1ULL];
+        const unsigned long long left = same[lag - 2ULL];
         const unsigned long long right = same[lag];
         if ((here <= left) || (here <= right))
         {
             return 0;
         }
         const unsigned long long rise = here - ((left > right) ? left : right);
-        least = (multiple == 1ull) ? rise : ((rise < least) ? rise : least);
+        least = (multiple == 1ULL) ? rise : ((rise < least) ? rise : least);
     }
     *height = least;
     return 1;
@@ -106,11 +106,11 @@ unsigned long long test_reference_select(const unsigned long long *same, unsigne
                                          unsigned long long pairs, const PeriodMargin *top,
                                          unsigned long long *candidate_out, PeriodMargin *margin)
 {
-    unsigned long long strongest = 0ull;
-    unsigned long long strongest_height = 0ull;
-    for (unsigned long long candidate = 2ull; ((2ull * candidate) + 1ull) <= lags; candidate += 1ull)
+    unsigned long long strongest = 0ULL;
+    unsigned long long strongest_height = 0ULL;
+    for (unsigned long long candidate = 2ULL; ((2ULL * candidate) + 1ULL) <= lags; candidate += 1ULL)
     {
-        unsigned long long height = 0ull;
+        unsigned long long height = 0ULL;
         if (test_reference_peak(same, candidate, lags, &height) == 0)
         {
             continue;
@@ -123,27 +123,27 @@ unsigned long long test_reference_select(const unsigned long long *same, unsigne
             margin->denominator = pairs;
             return candidate;
         }
-        if ((strongest == 0ull) || (height > strongest_height))
+        if ((strongest == 0ULL) || (height > strongest_height))
         {
             strongest = candidate;
             strongest_height = height;
         }
     }
     *candidate_out = strongest;
-    margin->numerator = (strongest != 0ull) ? strongest_height : 0ull;
-    margin->denominator = (strongest != 0ull) ? pairs : 0ull;
-    return 0ull;
+    margin->numerator = (strongest != 0ULL) ? strongest_height : 0ULL;
+    margin->denominator = (strongest != 0ULL) ? pairs : 0ULL;
+    return 0ULL;
 }
 
 static EngineSignum test_content(const unsigned short *volume, unsigned long long voxels)
 {
     EngineSignum content;
-    unsigned long long running = 0xCBF29CE484222325ull;
+    unsigned long long running = 0xCBF29CE484222325ULL;
     for (unsigned int byte = 0u; byte < ENGINE_SIGNUM_BYTES; byte += 1u)
     {
         for (unsigned long long voxel = byte; voxel < voxels; voxel += ENGINE_SIGNUM_BYTES)
         {
-            running = (running ^ volume[voxel]) * 0x100000001B3ull;
+            running = (running ^ volume[voxel]) * 0x100000001B3ULL;
         }
         // the byte is the top 8 bits of the running hash
         content.bytes[byte] = (unsigned char)(running >> 56u);
@@ -155,7 +155,7 @@ int test_read(const unsigned short *volume, unsigned int rank, const unsigned lo
               PeriodMeasurement *measurement, unsigned long long *counts, unsigned long long capacity,
               PeriodMargin *band, EngineError *error)
 {
-    unsigned long long voxels = 1ull;
+    unsigned long long voxels = 1ULL;
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
     {
         voxels *= extent[axis];
@@ -177,7 +177,7 @@ int test_read(const unsigned short *volume, unsigned int rank, const unsigned lo
     request.agreement = counts;
     request.agreement_capacity = capacity;
     request.band = band;
-    request.band_capacity = (band != NULL) ? (TEST_DRAWS * rank) : 0ull;
+    request.band_capacity = (band != NULL) ? (TEST_DRAWS * rank) : 0ULL;
     request.measurement = measurement;
     request.error = error;
     ok = ok && (period_read(&request) == 0L);
@@ -194,15 +194,15 @@ static int test_margin_above(const PeriodMargin *one, const PeriodMargin *other,
 int test_band_valid(const PeriodAxis *axis, const PeriodMargin *band)
 {
     int ok = axis->band_count <= TEST_DRAWS;
-    for (unsigned long long at = 1ull; ok && (at < axis->band_count); at += 1ull)
+    for (unsigned long long at = 1ULL; ok && (at < axis->band_count); at += 1ULL)
     {
-        ok = test_margin_above(&band[at], &band[at - 1ull], 1);
+        ok = test_margin_above(&band[at], &band[at - 1ULL], 1);
     }
-    if (ok && (axis->band_count != 0ull))
+    if (ok && (axis->band_count != 0ULL))
     {
         ok = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &axis->band_bottom, .other = &band[0],
                          .bytes = sizeof(PeriodMargin)) == 0) &&
-             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &axis->band_top, .other = &band[axis->band_count - 1ull],
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &axis->band_top, .other = &band[axis->band_count - 1ULL],
                          .bytes = sizeof(PeriodMargin)) == 0);
     }
     return ok;
@@ -218,7 +218,7 @@ static int test_margin_before(const void *one, const void *other)
 int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, const unsigned long long *extent,
                              const PeriodMeasurement *measurement, const PeriodMargin *band)
 {
-    unsigned long long voxels = 1ull;
+    unsigned long long voxels = 1ULL;
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
     {
         voxels *= extent[axis];
@@ -240,17 +240,17 @@ int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, co
     request.content = test_content(volume, voxels);
     request.error = &error;
     PeriodMargin drawn[TEST_DRAWS * ENGINE_ARRAY_RANK];
-    unsigned long long drawn_counts[ENGINE_ARRAY_RANK] = {0ull};
-    for (unsigned long long draw = 0ull; ok && (draw < TEST_DRAWS); draw += 1ull)
+    unsigned long long drawn_counts[ENGINE_ARRAY_RANK] = {0ULL};
+    for (unsigned long long draw = 0ULL; ok && (draw < TEST_DRAWS); draw += 1ULL)
     {
         PeriodMargin heights[ENGINE_ARRAY_RANK];
         ok = period_draw(&request, draw, heights) == 0L;
         for (unsigned int axis = 0u; ok && (axis < rank); axis += 1u)
         {
-            if (heights[axis].numerator != 0ull)
+            if (heights[axis].numerator != 0ULL)
             {
                 drawn[(axis * TEST_DRAWS) + drawn_counts[axis]] = heights[axis];
-                drawn_counts[axis] += 1ull;
+                drawn_counts[axis] += 1ULL;
             }
         }
     }
@@ -272,11 +272,11 @@ int test_draws_and_given_top(const unsigned short *volume, unsigned int rank, co
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
         ok = (drawn_counts[axis] == measurement->axis[axis].band_count) &&
-             ((drawn_counts[axis] == 0ull) ||
+             ((drawn_counts[axis] == 0ULL) ||
               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &drawn[axis * TEST_DRAWS], .other = &band[axis * TEST_DRAWS],
                           .bytes = (size_t)drawn_counts[axis] * sizeof(PeriodMargin)) == 0));
-        tops[axis] = (drawn_counts[axis] != 0ull) ? measurement->axis[axis].band_top : drawn[axis * TEST_DRAWS];
-        tops[axis].numerator = (drawn_counts[axis] != 0ull) ? tops[axis].numerator : 0ull;
+        tops[axis] = (drawn_counts[axis] != 0ULL) ? measurement->axis[axis].band_top : drawn[axis * TEST_DRAWS];
+        tops[axis].numerator = (drawn_counts[axis] != 0ULL) ? tops[axis].numerator : 0ULL;
         tops[axis].denominator = measurement->axis[axis].pairs_per_lag;
     }
     PeriodMeasurement judged;

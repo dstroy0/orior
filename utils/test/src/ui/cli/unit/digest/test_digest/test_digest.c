@@ -11,12 +11,12 @@ static unsigned char s_million[1000000u];
 static const char *hex_of(const unsigned char *bytes, unsigned long long size)
 {
     static const char s_digits[] = "0123456789abcdef";
-    for (unsigned long long at = 0ull; at < size; at += 1ull)
+    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
     {
-        s_hex[at * 2ull] = s_digits[bytes[at] >> 4u];
-        s_hex[(at * 2ull) + 1ull] = s_digits[bytes[at] & 0x0fu];
+        s_hex[at * 2ULL] = s_digits[bytes[at] >> 4u];
+        s_hex[(at * 2ULL) + 1ULL] = s_digits[bytes[at] & 0x0fu];
     }
-    s_hex[size * 2ull] = '\0';
+    s_hex[size * 2ULL] = '\0';
     return s_hex;
 }
 
@@ -29,21 +29,21 @@ static void assert_sha1(const char *required, const char *text)
 
 static void assert_md5(const char *required, const char *text)
 {
-    VerbaLinea line = {s_hex, sizeof(s_hex), 0ull};
+    VerbaLinea line = {s_hex, sizeof(s_hex), 0ULL};
     EMBED_CALL(cli_digest_bytes.md5_text, CliDigestBytesCfg, .bytes = text, .size = CLI_UNITY_LENGTH(text), .text = &line);
     CLI_TEST_ASSERT_TEXT(required, s_hex, line.at);
 }
 
 static void assert_hmac(const char *required, const void *key, unsigned long long key_size, const char *message)
 {
-    VerbaLinea line = {s_hex, sizeof(s_hex), 0ull};
+    VerbaLinea line = {s_hex, sizeof(s_hex), 0ULL};
     EMBED_CALL(cli_digest_text.hmac_sha256_text, CliDigestTextCfg, .key = key, .key_size = key_size, .message = message, .message_size = CLI_UNITY_LENGTH(message), .text = &line);
     CLI_TEST_ASSERT_TEXT(required, s_hex, line.at);
 }
 
 static void assert_sha256(const char *required, const void *bytes, unsigned long long size)
 {
-    VerbaLinea line = {s_hex, sizeof(s_hex), 0ull};
+    VerbaLinea line = {s_hex, sizeof(s_hex), 0ULL};
     EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &line);
     CLI_TEST_ASSERT_TEXT(required, s_hex, line.at);
 }
@@ -95,14 +95,14 @@ void test_md5_of_eighty_digits(void)
 void test_pbkdf2_with_one_round(void)
 {
     unsigned char derived[32];
-    EMBED_CALL(cli_digest_password.pbkdf2_sha256, CliDigestPasswordCfg, .password = "passwd", .password_size = 6ull, .salt = "salt", .salt_size = 4ull, .rounds = 1u, .derived = derived);
+    EMBED_CALL(cli_digest_password.pbkdf2_sha256, CliDigestPasswordCfg, .password = "passwd", .password_size = 6ULL, .salt = "salt", .salt_size = 4ULL, .rounds = 1u, .derived = derived);
     TEST_ASSERT_EQUAL_STRING("55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc", hex_of(derived, sizeof(derived)));
 }
 
 void test_pbkdf2_with_many_rounds(void)
 {
     unsigned char derived[32];
-    EMBED_CALL(cli_digest_password.pbkdf2_sha256, CliDigestPasswordCfg, .password = "Password", .password_size = 8ull, .salt = "NaCl", .salt_size = 4ull, .rounds = 80000u, .derived = derived);
+    EMBED_CALL(cli_digest_password.pbkdf2_sha256, CliDigestPasswordCfg, .password = "Password", .password_size = 8ULL, .salt = "NaCl", .salt_size = 4ULL, .rounds = 80000u, .derived = derived);
     TEST_ASSERT_EQUAL_STRING("4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56", hex_of(derived, sizeof(derived)));
 }
 
@@ -115,7 +115,7 @@ void test_rfc4231_case_1(void)
 
 void test_rfc4231_case_2(void)
 {
-    assert_hmac("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "Jefe", 4ull, "what do ya want for nothing?");
+    assert_hmac("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "Jefe", 4ULL, "what do ya want for nothing?");
 }
 
 void test_rfc4231_key_larger_than_a_block(void)
@@ -127,17 +127,17 @@ void test_rfc4231_key_larger_than_a_block(void)
 
 void test_sha256_of_the_empty_string(void)
 {
-    assert_sha256("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "", 0ull);
+    assert_sha256("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "", 0ULL);
 }
 
 void test_sha256_of_abc(void)
 {
-    assert_sha256("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "abc", 3ull);
+    assert_sha256("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "abc", 3ULL);
 }
 
 void test_sha256_of_two_blocks(void)
 {
-    assert_sha256("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1", "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", 56ull);
+    assert_sha256("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1", "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", 56ULL);
 }
 
 void test_sha256_of_a_million_a(void)
@@ -153,9 +153,9 @@ void test_sha256_fed_in_pieces_across_the_blocks_is_the_whole_messages(void)
     CliSha256 sha;
     unsigned char digest[32];
     EMBED_CALL(cli_digest.sha256_begin, CliDigestCfg, .sha = &sha);
-    for (unsigned long long at = 0ull; at < sizeof(s_million); at += 4099ull)
+    for (unsigned long long at = 0ULL; at < sizeof(s_million); at += 4099ULL)
     {
-        const unsigned long long piece = ((sizeof(s_million) - at) < 4099ull) ? (sizeof(s_million) - at) : 4099ull;
+        const unsigned long long piece = ((sizeof(s_million) - at) < 4099ULL) ? (sizeof(s_million) - at) : 4099ULL;
         EMBED_CALL(cli_digest_sha.sha256_alloc, CliDigestShaCfg, .sha = &sha, .bytes = s_million + at, .size = piece);
     }
     EMBED_CALL(cli_digest.sha256_end, CliDigestCfg, .sha = &sha, .digest = digest);
@@ -165,8 +165,8 @@ void test_sha256_fed_in_pieces_across_the_blocks_is_the_whole_messages(void)
 void test_the_digest_bytes_are_the_hex_digits_bytes(void)
 {
     unsigned char digest[32];
-    EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = "abc", .size = 3ull, .digest = digest);
+    EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = "abc", .size = 3ULL, .digest = digest);
     TEST_ASSERT_EQUAL_STRING("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", hex_of(digest, sizeof(digest)));
-    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = "Jefe", .key_size = 4ull, .message = "what do ya want for nothing?", .message_size = 28ull, .signed_digest = digest);
+    EMBED_CALL(cli_digest_key.hmac_sha256_bytes, CliDigestKeyCfg, .key = "Jefe", .key_size = 4ULL, .message = "what do ya want for nothing?", .message_size = 28ULL, .signed_digest = digest);
     TEST_ASSERT_EQUAL_STRING("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", hex_of(digest, sizeof(digest)));
 }

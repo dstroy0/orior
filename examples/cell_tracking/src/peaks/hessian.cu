@@ -30,7 +30,7 @@ __device__ static void hessian_add(unsigned int *sum, const unsigned int *term, 
         const unsigned int word = ((limb < limbs) ? term[limb] : extension) ^ flip;
         const unsigned long long sum_word = (unsigned long long)sum[limb] + word + carry;
         // the low half of the sum is the limb
-        sum[limb] = (unsigned int)(sum_word & 0xFFFFFFFFull);
+        sum[limb] = (unsigned int)(sum_word & 0xFFFFFFFFULL);
         // the high half is the carry, 0 or 1
         carry = (unsigned int)(sum_word >> 32u);
     }
@@ -137,25 +137,25 @@ extern "C" long hessian_find(const HessianRequest *request)
         return HESSIAN_ERROR;
     }
     const unsigned long long plane = (unsigned long long)request->height * request->width;
-    const int sized = (plane <= 0x7FFFFFFFull) && ((unsigned long long)request->depth <= (0x7FFFFFFFull / plane));
-    const unsigned long long voxels = sized ? ((unsigned long long)request->depth * plane) : 0ull;
-    const unsigned long long wide = (unsigned long long)request->limbs + 1ull;
+    const int sized = (plane <= 0x7FFFFFFFULL) && ((unsigned long long)request->depth <= (0x7FFFFFFFULL / plane));
+    const unsigned long long voxels = sized ? ((unsigned long long)request->depth * plane) : 0ULL;
+    const unsigned long long wide = (unsigned long long)request->limbs + 1ULL;
     const unsigned long long count = request->count;
     const int placed =
-        (count == 0ull) || ((request->voxels != NULL) && (request->faces != NULL) && (request->differences != NULL));
+        (count == 0ULL) || ((request->voxels != NULL) && (request->faces != NULL) && (request->differences != NULL));
     if ((sized == 0) || (count > voxels) || (placed == 0) ||
-        ((count != 0ull) && (wide > ((0xFFFFFFFFFFFFFFFFull / sizeof(unsigned int)) / (HESSIAN_ENTRIES * count)))))
+        ((count != 0ULL) && (wide > ((0xFFFFFFFFFFFFFFFFULL / sizeof(unsigned int)) / (HESSIAN_ENTRIES * count)))))
     {
         return HESSIAN_ERROR;
     }
-    for (unsigned long long point = 0ull; point < count; point += 1ull)
+    for (unsigned long long point = 0ULL; point < count; point += 1ULL)
     {
         if (request->voxels[point] >= voxels)
         {
             return HESSIAN_ERROR;
         }
     }
-    if (count == 0ull)
+    if (count == 0ULL)
     {
         return 0L;
     }
@@ -165,7 +165,7 @@ extern "C" long hessian_find(const HessianRequest *request)
              (platform_device_crossed_into(resident->voxels, request->voxels, (size_t)count * sizeof(unsigned int)));
     const unsigned long long threads = count * HESSIAN_ENTRIES;
     // the count is below 2^31. Its threads are below 6 * 2^31 and its blocks below 2^26, fitting unsigned int
-    const unsigned int blocks = (unsigned int)((threads + HESSIAN_THREADS - 1ull) / HESSIAN_THREADS);
+    const unsigned int blocks = (unsigned int)((threads + HESSIAN_THREADS - 1ULL) / HESSIAN_THREADS);
     if (ok != 0)
     {
         // the count is at max the frame's voxels, below 2^31. It narrows to unsigned int exactly

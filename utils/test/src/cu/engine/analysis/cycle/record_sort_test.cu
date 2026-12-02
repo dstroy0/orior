@@ -23,10 +23,10 @@
 
 #include "../../../../../../../includes/platform/platform_device.h"
 
-#define SORT_TEST_LINE 8192ull
+#define SORT_TEST_LINE 8192ULL
 
 // three times 2^14, so that runs of 3 divide them and a run of every record passes the shared memory
-#define SORT_TEST_RECORDS (3ull * (1ull << 14u))
+#define SORT_TEST_RECORDS (3ULL * (1ULL << 14u))
 
 #define SORT_TEST_RECORD_LIMBS 9u
 
@@ -37,7 +37,7 @@
 // the max the test puts on the device at once: the records, the order, the swept records, and room beside for the
 // sort's spare order and counts and the index program's compiled module
 #define SORT_TEST_DECLARED                                                                                             \
-    ((SORT_TEST_RECORDS * (SORT_TEST_RECORD_LIMBS + 4ull) * sizeof(unsigned int)) + (96ull << 20u))
+    ((SORT_TEST_RECORDS * (SORT_TEST_RECORD_LIMBS + 4ULL) * sizeof(unsigned int)) + (96ULL << 20u))
 
 typedef struct
 {
@@ -46,7 +46,7 @@ typedef struct
     VerbaLinea line;
 } SortResults;
 
-static unsigned long long s_sort_state = 0x5EED5027C0FFEE11ull;
+static unsigned long long s_sort_state = 0x5EED5027C0FFEE11ULL;
 
 static unsigned long long sort_random(void)
 {
@@ -58,10 +58,10 @@ static unsigned long long sort_random(void)
 
 static void sort_check(SortResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -103,7 +103,7 @@ static int sort_ordered(const unsigned int *records, const unsigned int *order, 
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seen, .bytes = (size_t)count, .val = 0);
     int ok = 1;
-    for (unsigned long long at = 0ull; (ok != 0) && (at < count); at += 1ull)
+    for (unsigned long long at = 0ULL; (ok != 0) && (at < count); at += 1ULL)
     {
         const unsigned long long run = at / group;
         const unsigned int lane = order[at];
@@ -112,9 +112,9 @@ static int sort_ordered(const unsigned int *records, const unsigned int *order, 
         {
             seen[lane] = 1u;
         }
-        if ((ok != 0) && ((at % group) != 0ull))
+        if ((ok != 0) && ((at % group) != 0ULL))
         {
-            const unsigned int before = order[at - 1ull];
+            const unsigned int before = order[at - 1ULL];
             const int compared = sort_field_order(records, out_limbs, offset, bits, before, lane);
             ok = (compared < 0) || ((compared == 0) && (before < lane));
         }
@@ -139,7 +139,7 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
     sort_check(results, ok, "the orders are allocated on the host and the device");
     const unsigned int offsets[SORT_TEST_FIELDS] = {0u, 30u, 32u, 7u, 7u, 0u};
     const unsigned int bits[SORT_TEST_FIELDS] = {1u, 4u, 32u, 37u, 200u, 32u * SORT_TEST_RECORD_LIMBS};
-    const unsigned long long groups[SORT_TEST_GROUPS] = {1ull, 3ull, 1024ull, 16384ull, SORT_TEST_RECORDS};
+    const unsigned long long groups[SORT_TEST_GROUPS] = {1ULL, 3ULL, 1024ULL, 16384ULL, SORT_TEST_RECORDS};
     for (unsigned int field = 0u; (ok != 0) && (field < SORT_TEST_FIELDS); field += 1u)
     {
         for (size_t word = 0u; word < words; word += 1u)
@@ -197,12 +197,12 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
         const unsigned int *const source = (device != 0) ? device_records : records;
         unsigned int *const target = (device != 0) ? order_on_device : host_order;
         sort_check(results,
-                   sort_run(device, source, SORT_TEST_RECORDS, 1000ull, SORT_TEST_RECORD_LIMBS, 0u, 32u, target,
+                   sort_run(device, source, SORT_TEST_RECORDS, 1000ULL, SORT_TEST_RECORD_LIMBS, 0u, 32u, target,
                             &error) == CYCLE_ERROR,
                    (device != 0) ? "the device refuses a count that is not a whole number of runs"
                                  : "the host refuses a count that is not a whole number of runs");
         sort_check(results,
-                   sort_run(device, source, (1ull << 32u) + 1ull, (1ull << 32u) + 1ull, SORT_TEST_RECORD_LIMBS, 0u, 32u,
+                   sort_run(device, source, (1ULL << 32u) + 1ULL, (1ULL << 32u) + 1ULL, SORT_TEST_RECORD_LIMBS, 0u, 32u,
                             target, &error) == CYCLE_ERROR,
                    (device != 0) ? "the device refuses a count past 2^32 records"
                                  : "the host refuses a count past 2^32 records");
@@ -222,7 +222,7 @@ static void sort_records(SortResults *results, unsigned int *records, unsigned i
 // Each run's outputs must rise, and equal the records' fields in the order's sequence
 static void sort_index(SortResults *results, unsigned int *records, unsigned int *device_records)
 {
-    const unsigned long long group = 1024ull;
+    const unsigned long long group = 1024ULL;
     const size_t words = (size_t)SORT_TEST_RECORDS * SORT_TEST_RECORD_LIMBS;
     for (size_t word = 0u; word < words; word += 1u)
     {
@@ -277,21 +277,21 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
     int rising = ok;
     int matching = ok;
     const DeviceRecordStep *const step = &layout.step_table[0];
-    for (unsigned long long at = 0ull; (ok != 0) && (at < SORT_TEST_RECORDS); at += 1ull)
+    for (unsigned long long at = 0ULL; (ok != 0) && (at < SORT_TEST_RECORDS); at += 1ULL)
     {
         // the output is the 32-bit field, positioned at its offset in 33 bits; a field below 2^32 fills its low 32
         const unsigned int *const written = &out[at * out_limbs];
-        unsigned long long value = 0ull;
+        unsigned long long value = 0ULL;
         for (unsigned int bit = 0u; bit < 32u; bit += 1u)
         {
             const unsigned int from = step->out_offset + bit;
             value |= (unsigned long long)((written[from / 32u] >> (from % 32u)) & 1u) << bit;
         }
         matching = matching && (value == records[((unsigned long long)order[at] * SORT_TEST_RECORD_LIMBS) + 1u]);
-        if ((at % group) != 0ull)
+        if ((at % group) != 0ULL)
         {
-            const unsigned int *const before = &out[(at - 1ull) * out_limbs];
-            unsigned long long previous = 0ull;
+            const unsigned int *const before = &out[(at - 1ULL) * out_limbs];
+            unsigned long long previous = 0ULL;
             for (unsigned int bit = 0u; bit < 32u; bit += 1u)
             {
                 const unsigned int from = step->out_offset + bit;
@@ -317,11 +317,11 @@ static void sort_index(SortResults *results, unsigned int *records, unsigned int
 int program_main(int count, char **arguments)
 {
     SortResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = SORT_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)SORT_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -350,7 +350,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    sort_check(&results, (admitted != 0) && (job.failures == 0ull),
+    sort_check(&results, (admitted != 0) && (job.failures == 0ULL),
                "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record sort test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -360,5 +360,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

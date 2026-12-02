@@ -27,8 +27,8 @@ static char s_findings_text[4096];
 // the findings `out` contains, read as the checker `reads` writes them, each written as `file line:col sN code message`, `|` between
 static const char *findings_written(const char *reads, const char *out, const char *root, const char *path)
 {
-    EMBED_CALL(cli_checkers_name_internal.read, CliCheckersNameCtx, .name = reads, .reads = reads, .out = out, .out_size = CLI_UNITY_LENGTH(out), .err = "", .err_size = 0ull, .root = root, .path = path, .findings = &s_findings);
-    VerbaLinea line = {s_findings_text, sizeof(s_findings_text), 0ull};
+    EMBED_CALL(cli_checkers_name_internal.read, CliCheckersNameCtx, .name = reads, .reads = reads, .out = out, .out_size = CLI_UNITY_LENGTH(out), .err = "", .err_size = 0ULL, .root = root, .path = path, .findings = &s_findings);
+    VerbaLinea line = {s_findings_text, sizeof(s_findings_text), 0ULL};
     for (unsigned int at = 0u; at < s_findings.findings; at += 1u)
     {
         const char *const file = s_findings.path[s_findings.file_of[at]];
@@ -94,7 +94,7 @@ void test_ruffs_fix_edits_are_read(void)
     const CliJson *const json = cli_unity_parsed(s_findings.text + s_findings.start[0], s_findings.length[0], &item);
     const unsigned int fix = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json, .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = item, .name = "data"), .name = "orior"), .index = 0u);
     char edit[256];
-    VerbaLinea line = {edit, sizeof(edit), 0ull};
+    VerbaLinea line = {edit, sizeof(edit), 0ULL};
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json, .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = fix, .name = "edits"), .index = 0u), .out = &line, .indent = 0u, .sorted = 0);
     CLI_TEST_ASSERT_TEXT("{\"from\":{\"line\":0,\"col\":0},\"to\":{\"line\":1,\"col\":0},\"text\":\"\"}", edit, line.at);
 }

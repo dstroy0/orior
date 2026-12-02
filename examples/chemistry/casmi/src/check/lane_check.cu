@@ -34,30 +34,30 @@
 #define LANE_CHECK_MANTISSA_BITS 52u
 #define LANE_CHECK_EXPONENT_BITS 11u
 #define LANE_CHECK_SIGN_OFFSET 63u
-#define LANE_CHECK_EXPONENT_ALL 0x7FFull
+#define LANE_CHECK_EXPONENT_ALL 0x7FFULL
 
 // the decimal places tried, 0 to 21, each one floor of the places program, and the unit's exponent: on 2^(E - 1077) a
 // double is 4M with its preimage's ends whole
 #define LANE_CHECK_PLACES 22u
-#define LANE_CHECK_PLACES_LIFT 1077ull
+#define LANE_CHECK_PLACES_LIFT 1077ULL
 
 // the powers of ten below 2^64, 10^0 to 10^19, and the greatest of them
 #define LANE_CHECK_TENS 20u
-#define LANE_CHECK_TEN_MAX 10000000000000000000ull
+#define LANE_CHECK_TEN_MAX 10000000000000000000ULL
 
 static unsigned long long lane_ten(unsigned int power)
 {
-    unsigned long long ten = 1ull;
+    unsigned long long ten = 1ULL;
     for (unsigned int each = 0u; each < power; each += 1u)
     {
-        ten *= 10ull;
+        ten *= 10ULL;
     }
     return ten;
 }
 
 // a base B from 1 to 2^53: its biased exponent 1023 to 1075, and the 0 to 52 low mantissa bits a whole B leaves 0
-#define LANE_CHECK_BASE_BIASED_LEAST 1023ull
-#define LANE_CHECK_BASE_BIASED_MAX 1075ull
+#define LANE_CHECK_BASE_BIASED_LEAST 1023ULL
+#define LANE_CHECK_BASE_BIASED_MAX 1075ULL
 #define LANE_CHECK_BASE_DROP_BITS 7u
 
 // a plane's lanes as a tower edge's index: every 16-bit lane is one entry
@@ -65,7 +65,7 @@ static unsigned long long lane_ten(unsigned int power)
 #define LANE_CHECK_EDGE_ENTRIES (1u << LANE_CHECK_EDGE_BITS)
 
 // lanes and limbs of one double
-#define LANE_CHECK_LANES_PER_VALUE 4ull
+#define LANE_CHECK_LANES_PER_VALUE 4ULL
 #define LANE_CHECK_LIMBS_PER_VALUE 2u
 
 // the limbs Σx is stored in: x is below 2^(53 + 2^11) at the very max, and the count of values is below 2^40
@@ -79,7 +79,7 @@ static const char *const LANE_CHECK_LAYOUT_NAME[LANE_CHECK_LAYOUTS] = {"one line
 static CasmiParquetFooter s_footer;
 
 // the leading records the host reference runs and is checked against, 0 for every one
-static unsigned long long s_host_lanes = 0ull;
+static unsigned long long s_host_lanes = 0ULL;
 
 // the column run, LANE_CHECK_COLUMNS for every one
 static unsigned int s_column = LANE_CHECK_COLUMNS;
@@ -128,18 +128,18 @@ static int lane_column_read(const char *path, const char *leaf_path, LaneColumn 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
     const CasmiParquetLeafFind find = {&s_footer, leaf_path};
     const long long leaf = casmi_parquet_leaf_find(&find);
-    if ((leaf < 0ll) || (s_footer.leaf[leaf].physical != CASMI_PARQUET_DOUBLE))
+    if ((leaf < 0LL) || (s_footer.leaf[leaf].physical != CASMI_PARQUET_DOUBLE))
     {
         return 0;
     }
-    unsigned long long room = 0ull;
+    unsigned long long room = 0ULL;
     for (unsigned int group = 0u; group < s_footer.row_group_count; group += 1u)
     {
         room += s_footer.row_group[group].chunk[leaf].level_count;
     }
-    out->bytes = (unsigned char *)platform_cell_taken((size_t)(room * 8ull) + 8u, platform_place_g_program_owner, 0);
+    out->bytes = (unsigned char *)platform_cell_taken((size_t)(room * 8ULL) + 8u, platform_place_g_program_owner, 0);
     out->row_start =
-        (unsigned long long *)platform_cell_taken((size_t)(room * 8ull) + 8u, platform_place_g_program_owner, 0);
+        (unsigned long long *)platform_cell_taken((size_t)(room * 8ULL) + 8u, platform_place_g_program_owner, 0);
     int ok = (out->bytes != NULL) && (out->row_start != NULL);
     for (unsigned int group = 0u; ok && (group < s_footer.row_group_count); group += 1u)
     {
@@ -147,32 +147,32 @@ static int lane_column_read(const char *path, const char *leaf_path, LaneColumn 
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &column, .bytes = sizeof(column), .val = 0);
         // the leaf is below CASMI_PARQUET_LEAVES_MAX
         const CasmiParquetColumnRead read = {path, &s_footer, group, (unsigned int)leaf, &column};
-        ok = casmi_parquet_column_bound(&read) >= 0ll;
-        column.row_start = ok ? (unsigned long long *)platform_cell_taken((size_t)(column.row_start_room * 8ull) + 8u,
+        ok = casmi_parquet_column_bound(&read) >= 0LL;
+        column.row_start = ok ? (unsigned long long *)platform_cell_taken((size_t)(column.row_start_room * 8ULL) + 8u,
                                                                           platform_place_g_program_owner, 0)
                               : NULL;
         column.value_bytes = ok ? (unsigned char *)platform_cell_taken((size_t)column.value_bytes_room + 8u,
                                                                        platform_place_g_program_owner, 0)
                                 : NULL;
         column.value_offset =
-            ok ? (unsigned long long *)platform_cell_taken((size_t)(column.value_offset_room * 8ull) + 8u,
+            ok ? (unsigned long long *)platform_cell_taken((size_t)(column.value_offset_room * 8ULL) + 8u,
                                                            platform_place_g_program_owner, 0)
                : NULL;
         column.value_length =
-            ok ? (unsigned long long *)platform_cell_taken((size_t)(column.value_offset_room * 8ull) + 8u,
+            ok ? (unsigned long long *)platform_cell_taken((size_t)(column.value_offset_room * 8ULL) + 8u,
                                                            platform_place_g_program_owner, 0)
                : NULL;
         column.scratch = ok ? (unsigned char *)platform_cell_taken((size_t)column.scratch_room + 8u,
                                                                    platform_place_g_program_owner, 0)
                             : NULL;
         ok = ok && (column.row_start != NULL) && (column.value_bytes != NULL) && (column.value_offset != NULL) &&
-             (column.value_length != NULL) && (column.scratch != NULL) && (casmi_parquet_column_read(&read) >= 0ll) &&
+             (column.value_length != NULL) && (column.scratch != NULL) && (casmi_parquet_column_read(&read) >= 0LL) &&
              ((out->values + column.values) <= room) && ((out->rows + column.rows) <= room);
         if (ok)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->bytes + (out->values * 8ull), .src = column.value_bytes,
-                       .bytes = (size_t)(column.values * 8ull));
-            for (unsigned long long row = 0ull; row < column.rows; row += 1ull)
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->bytes + (out->values * 8ULL), .src = column.value_bytes,
+                       .bytes = (size_t)(column.values * 8ULL));
+            for (unsigned long long row = 0ULL; row < column.rows; row += 1ULL)
             {
                 out->row_start[out->rows + row] = out->values + column.row_start[row];
             }
@@ -250,8 +250,8 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     decode.error = &error;
     ok = ok && (compression_decode(&decode) == 0L);
     unsigned short *const rebuilt =
-        (unsigned short *)platform_cell_taken((size_t)(lanes * 2ull) + 2u, platform_place_g_program_owner, 0);
-    unsigned long long mismatches = ~0ull;
+        (unsigned short *)platform_cell_taken((size_t)(lanes * 2ULL) + 2u, platform_place_g_program_owner, 0);
+    unsigned long long mismatches = ~0ULL;
     TowerLowerRequest lower;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
     lower.device_lanes = device_lanes;
@@ -271,19 +271,19 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
         return 0;
     }
     const int same =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = rebuilt, .other = host_lanes, .bytes = (size_t)(lanes * 2ull)) == 0;
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = rebuilt, .other = host_lanes, .bytes = (size_t)(lanes * 2ULL)) == 0;
     platform_cell_released(rebuilt, platform_place_g_program_owner);
     *bits = stream.bits;
-    sim_check(results, (mismatches == 0ull) && same, "the lowered lanes are the stored lanes");
+    sim_check(results, (mismatches == 0ULL) && same, "the lowered lanes are the stored lanes");
     if (quiet != 0)
     {
-        return (mismatches == 0ull) && same;
+        return (mismatches == 0ULL) && same;
     }
     lane_line_decimal(results, "    floors ", (unsigned long long)floors);
     lane_line_decimal(results, ", chunks ", stream.chunks);
     lane_line_decimal(results, ", coded bits ", stream.bits);
-    lane_line_decimal(results, " of raw ", lanes * 16ull);
-    lane_line_decimal(results, ", that is ", (stream.bits * 1000ull) / (lanes * 16ull));
+    lane_line_decimal(results, " of raw ", lanes * 16ULL);
+    lane_line_decimal(results, ", that is ", (stream.bits * 1000ULL) / (lanes * 16ULL));
     mmgr_line_put(&results->line, " per mille, floored");
     lane_line_decimal(results, "; lift and code ", coded - lift_start);
     lane_line_decimal(results, " us, decode and lower ", lowered - coded);
@@ -337,27 +337,27 @@ static void lane_exponents(const LaneColumn *column, unsigned long long *least, 
                            unsigned long long *zero, unsigned long long *unfinite)
 {
     *least = LANE_CHECK_EXPONENT_ALL;
-    *max = 0ull;
-    *zero = 0ull;
-    *unfinite = 0ull;
-    for (unsigned long long value = 0ull; value < column->values; value += 1ull)
+    *max = 0ULL;
+    *zero = 0ULL;
+    *unfinite = 0ULL;
+    for (unsigned long long value = 0ULL; value < column->values; value += 1ULL)
     {
-        unsigned long long word = 0ull;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &word, .src = column->bytes + (value * 8ull), .bytes = 8u);
+        unsigned long long word = 0ULL;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &word, .src = column->bytes + (value * 8ULL), .bytes = 8u);
         const unsigned long long biased = (word >> LANE_CHECK_MANTISSA_BITS) & LANE_CHECK_EXPONENT_ALL;
-        const unsigned long long fraction = word & ((1ull << LANE_CHECK_MANTISSA_BITS) - 1ull);
+        const unsigned long long fraction = word & ((1ULL << LANE_CHECK_MANTISSA_BITS) - 1ULL);
         if (biased == LANE_CHECK_EXPONENT_ALL)
         {
-            *unfinite += 1ull;
+            *unfinite += 1ULL;
             continue;
         }
-        if ((biased == 0ull) && (fraction == 0ull))
+        if ((biased == 0ULL) && (fraction == 0ULL))
         {
-            *zero += 1ull;
+            *zero += 1ULL;
             continue;
         }
         // a subnormal's place is that of biased exponent 1
-        const unsigned long long placed = (biased == 0ull) ? 1ull : biased;
+        const unsigned long long placed = (biased == 0ULL) ? 1ULL : biased;
         *least = (placed < *least) ? placed : *least;
         *max = (placed > *max) ? placed : *max;
     }
@@ -369,24 +369,24 @@ static int lane_reading(SimResults *results, const LaneColumn *column)
 {
     const unsigned long long values = column->values;
     unsigned long long *const words =
-        (unsigned long long *)platform_cell_taken((size_t)(values * 8ull) + 8u, platform_place_g_program_owner, 0);
+        (unsigned long long *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
     unsigned long long *const tally = (unsigned long long *)platform_cell_cleared(65536u, sizeof(unsigned long long),
                                                                                   platform_place_g_program_owner, 0);
-    if ((words == NULL) || (tally == NULL) || (values == 0ull))
+    if ((words == NULL) || (tally == NULL) || (values == 0ULL))
     {
         platform_cell_released(words, platform_place_g_program_owner);
         platform_cell_released(tally, platform_place_g_program_owner);
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = words, .src = column->bytes, .bytes = (size_t)(values * 8ull));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = words, .src = column->bytes, .bytes = (size_t)(values * 8ULL));
     const int sorted = radix_sort_keys(words, (size_t)values);
-    unsigned long long distinct = (sorted != 0) ? 1ull : 0ull;
-    unsigned long long run = 1ull;
-    unsigned long long longest = 1ull;
-    for (unsigned long long at = 1ull; (sorted != 0) && (at < values); at += 1ull)
+    unsigned long long distinct = (sorted != 0) ? 1ULL : 0ULL;
+    unsigned long long run = 1ULL;
+    unsigned long long longest = 1ULL;
+    for (unsigned long long at = 1ULL; (sorted != 0) && (at < values); at += 1ULL)
     {
-        run = (words[at] == words[at - 1ull]) ? (run + 1ull) : 1ull;
-        distinct += (words[at] != words[at - 1ull]) ? 1ull : 0ull;
+        run = (words[at] == words[at - 1ULL]) ? (run + 1ULL) : 1ULL;
+        distinct += (words[at] != words[at - 1ULL]) ? 1ULL : 0ULL;
         longest = (run > longest) ? run : longest;
     }
     lane_line_decimal(results, "    distinct values ", distinct);
@@ -395,18 +395,18 @@ static int lane_reading(SimResults *results, const LaneColumn *column)
     mmgr_line_put(&results->line, " times");
     lane_line_end(results);
     const unsigned short *const lanes = (const unsigned short *)column->bytes;
-    for (unsigned long long plane = 0ull; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ull)
+    for (unsigned long long plane = 0ULL; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = 65536u * sizeof(unsigned long long), .val = 0);
-        for (unsigned long long value = 0ull; value < values; value += 1ull)
+        for (unsigned long long value = 0ULL; value < values; value += 1ULL)
         {
-            tally[lanes[(value * LANE_CHECK_LANES_PER_VALUE) + plane]] += 1ull;
+            tally[lanes[(value * LANE_CHECK_LANES_PER_VALUE) + plane]] += 1ULL;
         }
-        unsigned long long reading_value = 0ull;
-        unsigned long long max = 0ull;
+        unsigned long long reading_value = 0ULL;
+        unsigned long long max = 0ULL;
         for (unsigned int lane = 0u; lane < 65536u; lane += 1u)
         {
-            reading_value += (tally[lane] != 0ull) ? 1ull : 0ull;
+            reading_value += (tally[lane] != 0ULL) ? 1ULL : 0ULL;
             max = (tally[lane] > max) ? tally[lane] : max;
         }
         lane_line_decimal(results, "    plane ", plane);
@@ -430,14 +430,14 @@ static int lane_rank_edge(const unsigned short *plane, unsigned long long values
     {
         return 0;
     }
-    for (unsigned long long value = 0ull; value < values; value += 1ull)
+    for (unsigned long long value = 0ULL; value < values; value += 1ULL)
     {
-        keys[plane[value]] += 1ull;
+        keys[plane[value]] += 1ULL;
     }
     // the key: the count's complement below 2^40 above the lane; the order is the usual first, then the lane
     for (unsigned int lane = 0u; lane < LANE_CHECK_EDGE_ENTRIES; lane += 1u)
     {
-        keys[lane] = ((((1ull << 40u) - 1ull) - keys[lane]) << LANE_CHECK_EDGE_BITS) | (unsigned long long)lane;
+        keys[lane] = ((((1ULL << 40u) - 1ULL) - keys[lane]) << LANE_CHECK_EDGE_BITS) | (unsigned long long)lane;
     }
     const int sorted = radix_sort_keys(keys, LANE_CHECK_EDGE_ENTRIES);
     for (unsigned int rank = 0u; (sorted != 0) && (rank < LANE_CHECK_EDGE_ENTRIES); rank += 1u)
@@ -459,8 +459,8 @@ static unsigned int lane_program(ExactRecordProgram *program, unsigned long long
     const unsigned int fraction = exact_record_read_unsigned(program, fraction_field, 0u);
     const unsigned int biased = exact_record_read_unsigned(program, exponent_field, 0u);
     const unsigned int sign = exact_record_read_unsigned(program, sign_field, 0u);
-    const unsigned int zero = exact_record_constant(program, 0ull);
-    const unsigned int one = exact_record_constant(program, 1ull);
+    const unsigned int zero = exact_record_constant(program, 0ULL);
+    const unsigned int one = exact_record_constant(program, 1ULL);
     const unsigned int normal = exact_record_above(program, biased, zero);
     const unsigned int mantissa = exact_record_sum(
         program, fraction,
@@ -472,7 +472,7 @@ static unsigned int lane_program(ExactRecordProgram *program, unsigned long long
     const unsigned int lifted =
         exact_record_product(program, mantissa, exact_record_two_to(program, shift, shift_bits));
     const unsigned int signed_one = exact_record_difference(
-        program, one, exact_record_product(program, exact_record_constant(program, 2ull), sign));
+        program, one, exact_record_product(program, exact_record_constant(program, 2ULL), sign));
     return exact_record_product(program, lifted, signed_one);
 }
 
@@ -485,10 +485,10 @@ static unsigned long long lane_bits(const OriorExactInteger *value)
     {
         if (value->limb[limb - 1u] != 0u)
         {
-            return (32ull * (limb - 1u)) + exact_record_bits_of(value->limb[limb - 1u]);
+            return (32ULL * (limb - 1u)) + exact_record_bits_of(value->limb[limb - 1u]);
         }
     }
-    return 0ull;
+    return 0ULL;
 }
 
 // a double's preimage on the unit 2^(E - 1077): its ends `low` and `high`, `odd_low` and `odd_high` 1 where each end is
@@ -507,9 +507,9 @@ typedef struct
 static void lane_double_read(ExactRecordProgram *program, unsigned int fraction, unsigned int biased,
                              unsigned int *mantissa, unsigned int *placed, unsigned int *gap)
 {
-    const unsigned int zero = exact_record_constant(program, 0ull);
-    const unsigned int one = exact_record_constant(program, 1ull);
-    const unsigned int two = exact_record_constant(program, 2ull);
+    const unsigned int zero = exact_record_constant(program, 0ULL);
+    const unsigned int one = exact_record_constant(program, 1ULL);
+    const unsigned int two = exact_record_constant(program, 2ULL);
     const unsigned int normal = exact_record_above(program, biased, zero);
     *mantissa = exact_record_sum(
         program, fraction,
@@ -523,7 +523,7 @@ static void lane_double_read(ExactRecordProgram *program, unsigned int fraction,
 // 1 where an integer is odd: v - 2 floor(v / 2)
 static unsigned int lane_odd(ExactRecordProgram *program, unsigned int value)
 {
-    const unsigned int two = exact_record_constant(program, 2ull);
+    const unsigned int two = exact_record_constant(program, 2ULL);
     return exact_record_difference(program, value,
                                    exact_record_product(program, two, exact_record_quotient(program, value, two)));
 }
@@ -531,8 +531,8 @@ static unsigned int lane_odd(ExactRecordProgram *program, unsigned int value)
 static void lane_preimage(ExactRecordProgram *program, unsigned int fraction, unsigned int biased,
                           unsigned long long max_placed, unsigned int shift_bits, LanePreimage *preimage)
 {
-    const unsigned int two = exact_record_constant(program, 2ull);
-    const unsigned int four = exact_record_constant(program, 4ull);
+    const unsigned int two = exact_record_constant(program, 2ULL);
+    const unsigned int four = exact_record_constant(program, 4ULL);
     unsigned int mantissa = 0u;
     unsigned int placed = 0u;
     unsigned int gap = 0u;
@@ -553,7 +553,7 @@ static void lane_preimage(ExactRecordProgram *program, unsigned int fraction, un
 static void lane_preimage_integer(ExactRecordProgram *program, const LanePreimage *preimage, unsigned int scale,
                                   unsigned int *least, unsigned int *fit)
 {
-    const unsigned int one = exact_record_constant(program, 1ull);
+    const unsigned int one = exact_record_constant(program, 1ULL);
     unsigned int low_floor = 0u;
     unsigned int low_ceiling = 0u;
     unsigned int high_floor = 0u;
@@ -574,12 +574,12 @@ static void lane_preimage_integer(ExactRecordProgram *program, const LanePreimag
 static void lane_places_search(ExactRecordProgram *program, const LanePreimage *preimage, unsigned int *least,
                                unsigned int *chosen)
 {
-    const unsigned int zero = exact_record_constant(program, 0ull);
-    const unsigned int one = exact_record_constant(program, 1ull);
+    const unsigned int zero = exact_record_constant(program, 0ULL);
+    const unsigned int one = exact_record_constant(program, 1ULL);
     unsigned int none = one;
     unsigned int counted = zero;
     unsigned int picked = zero;
-    unsigned long long power = 1ull;
+    unsigned long long power = 1ULL;
     for (unsigned int place = 0u; place < LANE_CHECK_PLACES; place += 1u)
     {
         // 10^p as one constant below 2^64, and past it as 10^19 times the rest
@@ -595,7 +595,7 @@ static void lane_places_search(ExactRecordProgram *program, const LanePreimage *
         picked = exact_record_sum(program, picked, exact_record_product(program, first, k_least));
         none = exact_record_product(program, none, exact_record_difference(program, one, fit_count));
         counted = exact_record_sum(program, counted, none);
-        power = (place + 1u < LANE_CHECK_TENS) ? (power * 10ull) : power;
+        power = (place + 1u < LANE_CHECK_TENS) ? (power * 10ULL) : power;
     }
     *least = counted;
     *chosen = picked;
@@ -625,8 +625,8 @@ static void lane_places_program(ExactRecordProgram *program, unsigned long long 
 static void lane_double_at(ExactRecordProgram *program, unsigned int value, unsigned int bits_least, int above,
                            unsigned int open, unsigned int *mantissa, unsigned int *shift)
 {
-    const unsigned int one = exact_record_constant(program, 1ull);
-    const unsigned int two = exact_record_constant(program, 2ull);
+    const unsigned int one = exact_record_constant(program, 1ULL);
+    const unsigned int two = exact_record_constant(program, 2ULL);
     const unsigned int least_mantissa = exact_record_power_two(program, LANE_CHECK_MANTISSA_BITS);
     const unsigned int width = LANE_CHECK_MANTISSA_BITS + 1u;
     // s = bits(value) - 53
@@ -676,9 +676,9 @@ static void lane_divided_program(ExactRecordProgram *program, unsigned long long
         exact_record_member_field(program, LANE_CHECK_EXPONENT_BITS, LANE_CHECK_MANTISSA_BITS);
     const unsigned int fraction = exact_record_read_unsigned(program, fraction_field, 0u);
     const unsigned int biased = exact_record_read_unsigned(program, exponent_field, 0u);
-    const unsigned int one = exact_record_constant(program, 1ull);
-    const unsigned int two = exact_record_constant(program, 2ull);
-    const unsigned int four = exact_record_constant(program, 4ull);
+    const unsigned int one = exact_record_constant(program, 1ULL);
+    const unsigned int two = exact_record_constant(program, 2ULL);
+    const unsigned int four = exact_record_constant(program, 4ULL);
     LanePreimage x;
     lane_preimage(program, fraction, biased, max_placed, shift_bits, &x);
     const unsigned int scale = exact_record_constant(program, base);
@@ -725,12 +725,12 @@ static void lane_divided_program(ExactRecordProgram *program, unsigned long long
 static int lane_places(SimResults *results, const LaneColumn *column, const unsigned short *device_rebuilt,
                        unsigned long long base, unsigned char *places_of, unsigned long long *k_of)
 {
-    unsigned long long least_placed = 0ull;
-    unsigned long long max_placed = 0ull;
-    unsigned long long zero = 0ull;
-    unsigned long long unfinite = 0ull;
+    unsigned long long least_placed = 0ULL;
+    unsigned long long max_placed = 0ULL;
+    unsigned long long zero = 0ULL;
+    unsigned long long unfinite = 0ULL;
     lane_exponents(column, &least_placed, &max_placed, &zero, &unfinite);
-    if ((unfinite != 0ull) || (zero != 0ull) || (max_placed >= LANE_CHECK_PLACES_LIFT))
+    if ((unfinite != 0ULL) || (zero != 0ULL) || (max_placed >= LANE_CHECK_PLACES_LIFT))
     {
         sim_check(results, 0, "the column contains no zero, no value past 2^53 and none that is not finite");
         return 0;
@@ -740,7 +740,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     exact_record_open(&program);
     unsigned int outputs[2] = {0u, 0u};
     unsigned int exists = 0u;
-    if (base == 0ull)
+    if (base == 0ULL)
     {
         lane_places_program(&program, max_placed, shift_bits, &outputs[0], &outputs[1]);
     }
@@ -760,7 +760,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     const DeviceRecordStep least_place = loaded.layout.step_table[outputs[0]];
     const DeviceRecordStep k_place = loaded.layout.step_table[outputs[1]];
     const unsigned long long values = column->values;
-    const unsigned long long checked = ((s_host_lanes != 0ull) && (s_host_lanes < values)) ? s_host_lanes : values;
+    const unsigned long long checked = ((s_host_lanes != 0ULL) && (s_host_lanes < values)) ? s_host_lanes : values;
     const size_t words = (size_t)(values * out_limbs);
     unsigned int *device_out = NULL;
     unsigned int *const device =
@@ -776,7 +776,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     {
         const CycleRecordRunRequest run = {loaded.record,
                                            {(const unsigned int *)device_rebuilt, NULL, NULL},
-                                           {values, 0ull, 0ull},
+                                           {values, 0ULL, 0ULL},
                                            NULL,
                                            values,
                                            device_out,
@@ -789,12 +789,12 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     {
         const CycleRecordHostRequest run = {&loaded.layout,
                                             {(const unsigned int *)column->bytes, NULL, NULL},
-                                            {values, 0ull, 0ull},
+                                            {values, 0ULL, 0ULL},
                                             NULL,
                                             checked,
                                             host,
                                             &error,
-                                            0ull};
+                                            0ULL};
         ok = cycle_record_run_host(&run) != CYCLE_ERROR;
     }
     if (!ok)
@@ -806,27 +806,27 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     // the readings: the least places the column needs over every value, the values no p below LANE_CHECK_PLACES
     // represents, the bits of k summed, and the bits of k at the column's max places, the place every value can be
     // read at
-    unsigned long long max = 0ull;
-    unsigned long long unfit = 0ull;
-    unsigned long long k_bits = 0ull;
-    unsigned long long apart = 0ull;
+    unsigned long long max = 0ULL;
+    unsigned long long unfit = 0ULL;
+    unsigned long long k_bits = 0ULL;
+    unsigned long long apart = 0ULL;
     unsigned long long at_places[LANE_CHECK_PLACES + 1u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = at_places, .bytes = sizeof(at_places), .val = 0);
-    unsigned long long wide = 0ull;
-    for (unsigned long long value = 0ull; ok && (value < values); value += 1ull)
+    unsigned long long wide = 0ULL;
+    for (unsigned long long value = 0ULL; ok && (value < values); value += 1ULL)
     {
         OriorExactInteger read;
         lane_field(&device[value * out_limbs], k_place.out_offset, k_place.out_bits, &read);
         const unsigned long long k = ((unsigned long long)read.limb[1] << 32u) | read.limb[0];
-        const int narrow_k = lane_bits(&read) <= 64ull;
-        wide += narrow_k ? 0ull : 1ull;
+        const int narrow_k = lane_bits(&read) <= 64ULL;
+        wide += narrow_k ? 0ULL : 1ULL;
         lane_field(&device[value * out_limbs], least_place.out_offset, least_place.out_bits, &read);
         const unsigned long long places = narrow_k ? read.limb[0] : LANE_CHECK_PLACES;
         max = ((places < LANE_CHECK_PLACES) && (places > max)) ? places : max;
-        unfit += (places >= LANE_CHECK_PLACES) ? 1ull : 0ull;
-        at_places[(places < LANE_CHECK_PLACES) ? places : LANE_CHECK_PLACES] += 1ull;
+        unfit += (places >= LANE_CHECK_PLACES) ? 1ULL : 0ULL;
+        at_places[(places < LANE_CHECK_PLACES) ? places : LANE_CHECK_PLACES] += 1ULL;
         places_of[value] = (unsigned char)((places < LANE_CHECK_PLACES) ? places : LANE_CHECK_PLACES);
-        k_of[value] = (places < LANE_CHECK_PLACES) ? k : 0ull;
+        k_of[value] = (places < LANE_CHECK_PLACES) ? k : 0ULL;
         // strtod, correctly rounded, reads "k e-p" back, and over the base binary64 divides it, to the stored bits
         if (places < LANE_CHECK_PLACES)
         {
@@ -840,14 +840,14 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
                 (void)mmgr_line_finish(&buffer_line);
             }
             double read_back = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = text, .end = NULL);
-            read_back = (base == 0ull) ? read_back : (read_back / (double)base);
-            apart += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &read_back, .other = column->bytes + (value * 8ull),
+            read_back = (base == 0ULL) ? read_back : (read_back / (double)base);
+            apart += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &read_back, .other = column->bytes + (value * 8ULL),
                                  .bytes = 8u) == 0)
-                         ? 0ull
-                         : 1ull;
+                         ? 0ULL
+                         : 1ULL;
         }
     }
-    lane_line_decimal(results, "    places over ", (base == 0ull) ? 1ull : base);
+    lane_line_decimal(results, "    places over ", (base == 0ULL) ? 1ULL : base);
     lane_line_decimal(results, ": ", program.count);
     lane_line_decimal(results, " steps, record ", (unsigned long long)loaded.layout.out_bits);
     lane_line_decimal(results, " bits; device ", run_end - run_start);
@@ -860,8 +860,8 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     lane_line_decimal(results, "; values no place below ", (unsigned long long)LANE_CHECK_PLACES);
     lane_line_decimal(results, " represents ", unfit);
     lane_line_decimal(results, "; bits of k over the column ", k_bits);
-    lane_line_decimal(results, " of raw ", values * 64ull);
-    lane_line_decimal(results, ", that is ", (k_bits * 1000ull) / (values * 64ull));
+    lane_line_decimal(results, " of raw ", values * 64ULL);
+    lane_line_decimal(results, ", that is ", (k_bits * 1000ULL) / (values * 64ULL));
     mmgr_line_put(&results->line, " per mille, floored");
     lane_line_decimal(results, "; strtod of k e-p unlike the stored bits ", apart);
     lane_line_end(results);
@@ -873,7 +873,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     lane_line_decimal(results, "; k past 64 bits, read as none ", wide);
     lane_line_end(results);
     sim_check(results, same, "the places records equal the host reference's word for word");
-    sim_check(results, ok && (apart == 0ull),
+    sim_check(results, ok && (apart == 0ULL),
               "every represented k e-p reads back, correctly rounded, to the stored double");
     platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(device, platform_place_g_program_owner);
@@ -901,7 +901,7 @@ static void lane_field(const unsigned int *record, unsigned int offset, unsigned
         {
             value->limb[limbs - 1u] |= ~0u << (bits % 32u);
         }
-        unsigned long long carry = 1ull;
+        unsigned long long carry = 1ULL;
         for (unsigned int at = 0u; at < limbs; at += 1u)
         {
             carry += (unsigned long long)(unsigned int)~value->limb[at];
@@ -922,37 +922,37 @@ static void lane_expected(unsigned long long word, unsigned long long least, Ori
 {
     orior_exact_zero(value);
     const unsigned long long biased = (word >> LANE_CHECK_MANTISSA_BITS) & LANE_CHECK_EXPONENT_ALL;
-    const unsigned long long fraction = word & ((1ull << LANE_CHECK_MANTISSA_BITS) - 1ull);
-    const unsigned long long mantissa = fraction | ((biased != 0ull) ? (1ull << LANE_CHECK_MANTISSA_BITS) : 0ull);
-    if (mantissa == 0ull)
+    const unsigned long long fraction = word & ((1ULL << LANE_CHECK_MANTISSA_BITS) - 1ULL);
+    const unsigned long long mantissa = fraction | ((biased != 0ULL) ? (1ULL << LANE_CHECK_MANTISSA_BITS) : 0ULL);
+    if (mantissa == 0ULL)
     {
         return;
     }
-    const unsigned long long shift = ((biased == 0ull) ? 1ull : biased) - least;
+    const unsigned long long shift = ((biased == 0ULL) ? 1ULL : biased) - least;
     for (unsigned int bit = 0u; bit <= LANE_CHECK_MANTISSA_BITS; bit += 1u)
     {
-        if (((mantissa >> bit) & 1ull) != 0ull)
+        if (((mantissa >> bit) & 1ULL) != 0ULL)
         {
             const unsigned long long to = bit + shift;
             value->limb[to / 32u] |= 1u << (to % 32u);
         }
     }
-    value->sign = ((word >> LANE_CHECK_SIGN_OFFSET) != 0ull) ? -1 : 1;
+    value->sign = ((word >> LANE_CHECK_SIGN_OFFSET) != 0ULL) ? -1 : 1;
 }
 
 static int lane_records(SimResults *results, const LaneColumn *column, const unsigned short *device_rebuilt)
 {
-    unsigned long long least = 0ull;
-    unsigned long long max = 0ull;
-    unsigned long long zero = 0ull;
-    unsigned long long unfinite = 0ull;
+    unsigned long long least = 0ULL;
+    unsigned long long max = 0ULL;
+    unsigned long long zero = 0ULL;
+    unsigned long long unfinite = 0ULL;
     lane_exponents(column, &least, &max, &zero, &unfinite);
     lane_line_decimal(results, "    biased exponents ", least);
     lane_line_decimal(results, " to ", max);
     lane_line_decimal(results, ", zero values ", zero);
     lane_line_decimal(results, ", values not finite ", unfinite);
     lane_line_end(results);
-    if ((unfinite != 0ull) || (max < least))
+    if ((unfinite != 0ULL) || (max < least))
     {
         sim_check(results, 0, "every value of the column is finite, and one is nonzero");
         return 0;
@@ -989,7 +989,7 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
     {
         const CycleRecordRunRequest run = {loaded.record,
                                            {(const unsigned int *)device_rebuilt, NULL, NULL},
-                                           {values, 0ull, 0ull},
+                                           {values, 0ULL, 0ULL},
                                            NULL,
                                            values,
                                            device_out,
@@ -999,7 +999,7 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
     const unsigned long long run_end = engine_clock_microseconds();
     // the host reference runs the leading `checked` records, and the device's sum over the same records is checked
     // against the host's. The device also sums every record
-    const unsigned long long checked = ((s_host_lanes != 0ull) && (s_host_lanes < values)) ? s_host_lanes : values;
+    const unsigned long long checked = ((s_host_lanes != 0ULL) && (s_host_lanes < values)) ? s_host_lanes : values;
     unsigned int device_sum[LANE_CHECK_SUM_LIMBS];
     unsigned int checked_sum[LANE_CHECK_SUM_LIMBS];
     unsigned int host_sum[LANE_CHECK_SUM_LIMBS];
@@ -1019,12 +1019,12 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
     {
         const CycleRecordHostRequest run = {&loaded.layout,
                                             {(const unsigned int *)column->bytes, NULL, NULL},
-                                            {values, 0ull, 0ull},
+                                            {values, 0ULL, 0ULL},
                                             NULL,
                                             checked,
                                             host,
                                             &error,
-                                            0ull};
+                                            0ULL};
         ok = cycle_record_run_host(&run) != CYCLE_ERROR;
     }
     const unsigned long long host_end = engine_clock_microseconds();
@@ -1042,16 +1042,16 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
                                        .bytes = (size_t)(checked * out_limbs) * sizeof(unsigned int)) == 0);
     const int sums_same = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = checked_sum, .other = host_sum,
                                             .bytes = sum_limbs * sizeof(unsigned int)) == 0);
-    unsigned long long apart = 0ull;
-    for (unsigned long long value = 0ull; ok && (value < values); value += 1ull)
+    unsigned long long apart = 0ULL;
+    for (unsigned long long value = 0ULL; ok && (value < values); value += 1ULL)
     {
-        unsigned long long word = 0ull;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &word, .src = column->bytes + (value * 8ull), .bytes = 8u);
+        unsigned long long word = 0ULL;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &word, .src = column->bytes + (value * 8ULL), .bytes = 8u);
         OriorExactInteger read;
         OriorExactInteger wanted;
         lane_field(&device[value * out_limbs], out_offset, out_bits, &read);
         lane_expected(word, least, &wanted);
-        apart += (orior_exact_equal(&read, &wanted) != 0) ? 0ull : 1ull;
+        apart += (orior_exact_equal(&read, &wanted) != 0) ? 0ULL : 1ULL;
     }
     lane_line_decimal(results, "    x: ", program.count);
     lane_line_decimal(results, " steps, record ", out_bits);
@@ -1074,7 +1074,7 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
     lane_line_end(results);
     sim_check(results, same, "the device's x records equal the host reference's word for word");
     sim_check(results, sums_same, "the device's sum of x equals the host's");
-    sim_check(results, ok && (apart == 0ull), "every x equals M 2^(E - E_min) worked out from the stored bits");
+    sim_check(results, ok && (apart == 0ULL), "every x equals M 2^(E - E_min) worked out from the stored bits");
     platform_device_given(device_out, platform_place_g_program_owner);
     platform_cell_released(device, platform_place_g_program_owner);
     platform_cell_released(host, platform_place_g_program_owner);
@@ -1096,7 +1096,7 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
 // the bases a decimal is divided by in binary64 before it is stored, as the libraries that write percentages and
 // per-mille scales divide
 #define LANE_CHECK_DIVISORS 2u
-static const unsigned long long LANE_CHECK_DIVISOR[LANE_CHECK_DIVISORS] = {100ull, 999ull};
+static const unsigned long long LANE_CHECK_DIVISOR[LANE_CHECK_DIVISORS] = {100ULL, 999ULL};
 
 // the column each intensity's row base is read from, and the intensities' column
 #define LANE_CHECK_BASE_PATH "base_peak_intensity"
@@ -1110,61 +1110,61 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
                           const unsigned char *forms, unsigned long long *coded)
 {
     const unsigned long long values = column->values;
-    const unsigned long long raw = values * 64ull;
+    const unsigned long long raw = values * 64ULL;
     unsigned short *const plane =
-        (unsigned short *)platform_cell_taken((size_t)(values * 2ull) + 2u, platform_place_g_program_owner, 0);
+        (unsigned short *)platform_cell_taken((size_t)(values * 2ULL) + 2u, platform_place_g_program_owner, 0);
     unsigned short *const codes =
-        (unsigned short *)platform_cell_taken((size_t)(values * 8ull) + 8u, platform_place_g_program_owner, 0);
+        (unsigned short *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
     unsigned short *device = NULL;
     int ok = (plane != NULL) && (codes != NULL) &&
-             (platform_device_room_taken((size_t)(values * 8ull), platform_place_g_program_owner, 1, (void **)&device));
-    unsigned long long coded_values = 0ull;
-    unsigned long long widest = 0ull;
+             (platform_device_room_taken((size_t)(values * 8ULL), platform_place_g_program_owner, 1, (void **)&device));
+    unsigned long long coded_values = 0ULL;
+    unsigned long long widest = 0ULL;
     unsigned int formed = 0u;
-    for (unsigned long long value = 0ull; ok && (value < values); value += 1ull)
+    for (unsigned long long value = 0ULL; ok && (value < values); value += 1ULL)
     {
         widest |= unit[value];
         formed |= forms[value];
         if (forms[value] == LANE_CHECK_FORM_RETAINED)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = codes + (coded_values * LANE_CHECK_LANES_PER_VALUE),
-                       .src = column->bytes + (value * 8ull), .bytes = 8u);
-            coded_values += 1ull;
+                       .src = column->bytes + (value * 8ULL), .bytes = 8u);
+            coded_values += 1ULL;
         }
     }
-    const unsigned int plane_count = (widest == 0ull) ? 1u : ((exact_record_bits_of(widest) + 15u) / 16u);
-    const unsigned long long line[4] = {1ull, 1ull, 1ull, values};
-    unsigned long long plane_bits[4] = {0ull, 0ull, 0ull, 0ull};
-    *coded = 0ull;
+    const unsigned int plane_count = (widest == 0ULL) ? 1u : ((exact_record_bits_of(widest) + 15u) / 16u);
+    const unsigned long long line[4] = {1ULL, 1ULL, 1ULL, values};
+    unsigned long long plane_bits[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+    *coded = 0ULL;
     for (unsigned int each = 0u; ok && (each < plane_count); each += 1u)
     {
-        for (unsigned long long value = 0ull; value < values; value += 1ull)
+        for (unsigned long long value = 0ULL; value < values; value += 1ULL)
         {
             plane[value] = (unsigned short)(unit[value] >> (16u * each));
         }
         const unsigned short *rebuilt = NULL;
-        ok = (platform_device_crossed_into(device, plane, (size_t)(values * 2ull))) &&
+        ok = (platform_device_crossed_into(device, plane, (size_t)(values * 2ULL))) &&
              lane_round_trip(results, device, plane, line, &plane_bits[each], &rebuilt, NULL, 0u, 1);
         *coded += plane_bits[each];
     }
-    unsigned long long flag_bits = 0ull;
-    unsigned long long coded_bits = 0ull;
+    unsigned long long flag_bits = 0ULL;
+    unsigned long long coded_bits = 0ULL;
     if (ok && (formed != 0u))
     {
-        for (unsigned long long value = 0ull; value < values; value += 1ull)
+        for (unsigned long long value = 0ULL; value < values; value += 1ULL)
         {
             plane[value] = forms[value];
         }
         const unsigned short *rebuilt = NULL;
-        ok = (platform_device_crossed_into(device, plane, (size_t)(values * 2ull))) &&
+        ok = (platform_device_crossed_into(device, plane, (size_t)(values * 2ULL))) &&
              lane_round_trip(results, device, plane, line, &flag_bits, &rebuilt, NULL, 0u, 1);
         *coded += flag_bits;
     }
-    if (ok && (coded_values != 0ull))
+    if (ok && (coded_values != 0ULL))
     {
         const unsigned short *rebuilt = NULL;
-        const unsigned long long rows[4] = {1ull, 1ull, coded_values, LANE_CHECK_LANES_PER_VALUE};
-        ok = (platform_device_crossed_into(device, codes, (size_t)(coded_values * 8ull))) &&
+        const unsigned long long rows[4] = {1ULL, 1ULL, coded_values, LANE_CHECK_LANES_PER_VALUE};
+        ok = (platform_device_crossed_into(device, codes, (size_t)(coded_values * 8ULL))) &&
              lane_round_trip(results, device, codes, rows, &coded_bits, &rebuilt, NULL, 0u, 1);
         *coded += coded_bits;
     }
@@ -1181,7 +1181,7 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
         lane_line_decimal(results, " bits, retained lanes coded ", coded_bits);
         lane_line_decimal(results, " bits; all ", *coded);
         lane_line_decimal(results, " of raw ", raw);
-        lane_line_decimal(results, ", that is ", (*coded * 1000ull) / raw);
+        lane_line_decimal(results, ", that is ", (*coded * 1000ULL) / raw);
         mmgr_line_put(&results->line, " per mille, floored");
         lane_line_end(results);
     }
@@ -1197,50 +1197,50 @@ static int lane_decimal_trips(SimResults *results, const LaneColumn *column, con
                               const unsigned long long *k_of)
 {
     unsigned long long ten[LANE_CHECK_TENS];
-    ten[0] = 1ull;
+    ten[0] = 1ULL;
     for (unsigned int power = 1u; power < LANE_CHECK_TENS; power += 1u)
     {
-        ten[power] = ten[power - 1u] * 10ull;
+        ten[power] = ten[power - 1u] * 10ULL;
     }
     const unsigned long long values = column->values;
     unsigned long long *const unit =
-        (unsigned long long *)platform_cell_taken((size_t)(values * 8ull) + 8u, platform_place_g_program_owner, 0);
+        (unsigned long long *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
     unsigned char *const forms =
         (unsigned char *)platform_cell_taken((size_t)values + 1u, platform_place_g_program_owner, 0);
     int ok = (unit != NULL) && (forms != NULL);
     unsigned int max = 0u;
-    for (unsigned long long value = 0ull; value < values; value += 1ull)
+    for (unsigned long long value = 0ULL; value < values; value += 1ULL)
     {
         max = ((places_of[value] < LANE_CHECK_PLACES) && (places_of[value] > max)) ? places_of[value] : max;
     }
-    unsigned long long fewest = ~0ull;
+    unsigned long long fewest = ~0ULL;
     unsigned int fewest_unit = 0u;
     for (unsigned int unit_places = 0u; ok && (unit_places <= max) && (unit_places < LANE_CHECK_TENS);
          unit_places += 1u)
     {
         int fits = 1;
-        for (unsigned long long value = 0ull; fits && (value < values); value += 1ull)
+        for (unsigned long long value = 0ULL; fits && (value < values); value += 1ULL)
         {
             const unsigned int places = places_of[value];
             forms[value] = (places > unit_places) ? LANE_CHECK_FORM_RETAINED : LANE_CHECK_FORM_UNIT;
             if (places <= unit_places)
             {
                 const unsigned long long scale = ten[unit_places - places];
-                fits = k_of[value] <= (~0ull / scale);
+                fits = k_of[value] <= (~0ULL / scale);
                 unit[value] = k_of[value] * scale;
             }
             else if (places < LANE_CHECK_PLACES)
             {
                 const unsigned int down = places - unit_places;
-                unit[value] = (down < LANE_CHECK_TENS) ? (k_of[value] / ten[down]) : 0ull;
+                unit[value] = (down < LANE_CHECK_TENS) ? (k_of[value] / ten[down]) : 0ULL;
             }
             else
             {
                 double x = 0.0;
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &x, .src = column->bytes + (value * 8ull), .bytes = 8u);
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &x, .src = column->bytes + (value * 8ULL), .bytes = 8u);
                 const double on_unit = x * (double)ten[unit_places];
                 fits = (on_unit >= 0.0) && (on_unit < 1.8e19);
-                unit[value] = fits ? (unsigned long long)on_unit : 0ull;
+                unit[value] = fits ? (unsigned long long)on_unit : 0ULL;
             }
         }
         if (!fits)
@@ -1249,7 +1249,7 @@ static int lane_decimal_trips(SimResults *results, const LaneColumn *column, con
         }
         lane_line_decimal(results, "    on 10^-", unit_places);
         mmgr_line_ch(&results->line, ':');
-        unsigned long long coded = 0ull;
+        unsigned long long coded = 0ULL;
         ok = lane_unit_code(results, column, unit, forms, &coded);
         if (ok && (coded < fewest))
         {
@@ -1257,27 +1257,27 @@ static int lane_decimal_trips(SimResults *results, const LaneColumn *column, con
             fewest_unit = unit_places;
         }
     }
-    if (fewest != ~0ull)
+    if (fewest != ~0ULL)
     {
         lane_line_decimal(results, "    the fewest bits on one unit: 10^-", fewest_unit);
         lane_line_decimal(results, ", ", fewest);
-        lane_line_decimal(results, " bits, that is ", (fewest * 1000ull) / (values * 64ull));
+        lane_line_decimal(results, " bits, that is ", (fewest * 1000ULL) / (values * 64ULL));
         mmgr_line_put(&results->line, " per mille of raw, floored");
         lane_line_end(results);
     }
     // each value on its own places: k at its own p, and p beside the form in the form plane
-    for (unsigned long long value = 0ull; ok && (value < values); value += 1ull)
+    for (unsigned long long value = 0ULL; ok && (value < values); value += 1ULL)
     {
         const unsigned int places = places_of[value];
         const int places_fit = places < LANE_CHECK_PLACES;
-        unit[value] = places_fit ? k_of[value] : 0ull;
+        unit[value] = places_fit ? k_of[value] : 0ULL;
         forms[value] =
             places_fit ? (unsigned char)(LANE_CHECK_FORM_UNIT + (LANE_CHECK_FORMS * places)) : LANE_CHECK_FORM_RETAINED;
     }
     if (ok)
     {
         mmgr_line_put(&results->line, "    on each value's own places:");
-        unsigned long long own = 0ull;
+        unsigned long long own = 0ULL;
         ok = lane_unit_code(results, column, unit, forms, &own);
     }
     sim_check(results, ok, "every unit's planes, flags and retained lanes lift, code, decode and lower");
@@ -1299,12 +1299,12 @@ static void lane_counts_program(ExactRecordProgram *program, unsigned long long 
     const unsigned int biased = exact_record_read_unsigned(program, exponent_field, 0u);
     const unsigned int base_fraction = exact_record_read_unsigned(program, fraction_field, 1u);
     const unsigned int base_biased = exact_record_read_unsigned(program, exponent_field, 1u);
-    const unsigned int zero = exact_record_constant(program, 0ull);
-    const unsigned int one = exact_record_constant(program, 1ull);
+    const unsigned int zero = exact_record_constant(program, 0ULL);
+    const unsigned int one = exact_record_constant(program, 1ULL);
     LanePreimage preimage;
     lane_preimage(program, fraction, biased, max_placed, shift_bits, &preimage);
     // B is 1 to 2^53 where its biased exponent is 1023 to 1075, and whole where 2^(1075 - E) divides its mantissa
-    const unsigned int base_least = exact_record_constant(program, LANE_CHECK_BASE_BIASED_LEAST - 1ull);
+    const unsigned int base_least = exact_record_constant(program, LANE_CHECK_BASE_BIASED_LEAST - 1ULL);
     const unsigned int base_max = exact_record_constant(program, LANE_CHECK_BASE_BIASED_MAX);
     const unsigned int in_range =
         exact_record_product(program, exact_record_above(program, base_biased, base_least),
@@ -1337,10 +1337,10 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         sim_check(results, 0, "the base column has the intensities' rows");
         return 0;
     }
-    unsigned long long least_placed = 0ull;
-    unsigned long long max_placed = 0ull;
-    unsigned long long zero = 0ull;
-    unsigned long long unfinite = 0ull;
+    unsigned long long least_placed = 0ULL;
+    unsigned long long max_placed = 0ULL;
+    unsigned long long zero = 0ULL;
+    unsigned long long unfinite = 0ULL;
     lane_exponents(column, &least_placed, &max_placed, &zero, &unfinite);
     const unsigned int shift_bits = exact_record_bits_of(LANE_CHECK_PLACES_LIFT - least_placed) + 1u;
     ExactRecordProgram program;
@@ -1359,12 +1359,12 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     const DeviceRecordStep output_place = loaded.layout.step_table[outputs[0]];
     const DeviceRecordStep count_place = loaded.layout.step_table[outputs[1]];
     const unsigned long long values = column->values;
-    const unsigned long long checked = ((s_host_lanes != 0ull) && (s_host_lanes < values)) ? s_host_lanes : values;
+    const unsigned long long checked = ((s_host_lanes != 0ULL) && (s_host_lanes < values)) ? s_host_lanes : values;
     // the bases, and a 0 past them for a row with none; each value's index pair, its own record and its row's base
-    const unsigned long long base_records = bases->values + 1ull;
+    const unsigned long long base_records = bases->values + 1ULL;
     unsigned char *const base_bytes =
-        (unsigned char *)platform_cell_cleared((size_t)(base_records * 8ull), 1u, platform_place_g_program_owner, 0);
-    unsigned int *const index = (unsigned int *)platform_cell_taken((size_t)(values * 2ull) * sizeof(unsigned int) + 8u,
+        (unsigned char *)platform_cell_cleared((size_t)(base_records * 8ULL), 1u, platform_place_g_program_owner, 0);
+    unsigned int *const index = (unsigned int *)platform_cell_taken((size_t)(values * 2ULL) * sizeof(unsigned int) + 8u,
                                                                     platform_place_g_program_owner, 0);
     const size_t words = (size_t)(values * out_limbs);
     unsigned int *const device =
@@ -1378,35 +1378,35 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     if (ok)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = base_bytes, .src = bases->bytes,
-                   .bytes = (size_t)(bases->values * 8ull));
-        for (unsigned long long row = 0ull; row < column->rows; row += 1ull)
+                   .bytes = (size_t)(bases->values * 8ULL));
+        for (unsigned long long row = 0ULL; row < column->rows; row += 1ULL)
         {
-            const int present = bases->row_start[row + 1ull] > bases->row_start[row];
+            const int present = bases->row_start[row + 1ULL] > bases->row_start[row];
             const unsigned int base_record = (unsigned int)(present ? bases->row_start[row] : bases->values);
-            for (unsigned long long value = column->row_start[row]; value < column->row_start[row + 1ull];
-                 value += 1ull)
+            for (unsigned long long value = column->row_start[row]; value < column->row_start[row + 1ULL];
+                 value += 1ULL)
             {
-                index[value * 2ull] = (unsigned int)value;
-                index[(value * 2ull) + 1ull] = base_record;
+                index[value * 2ULL] = (unsigned int)value;
+                index[(value * 2ULL) + 1ULL] = base_record;
             }
         }
     }
     ok = ok &&
          (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_out)) &&
-         (platform_device_room_taken((size_t)(base_records * 8ull), platform_place_g_program_owner, 1,
+         (platform_device_room_taken((size_t)(base_records * 8ULL), platform_place_g_program_owner, 1,
                                      (void **)&device_bases)) &&
-         (platform_device_room_taken((size_t)(values * 2ull) * sizeof(unsigned int), platform_place_g_program_owner, 1,
+         (platform_device_room_taken((size_t)(values * 2ULL) * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                      (void **)&device_index)) &&
-         (platform_device_crossed_into(device_bases, base_bytes, (size_t)(base_records * 8ull))) &&
-         (platform_device_crossed_into(device_index, index, (size_t)(values * 2ull) * sizeof(unsigned int)));
+         (platform_device_crossed_into(device_bases, base_bytes, (size_t)(base_records * 8ULL))) &&
+         (platform_device_crossed_into(device_index, index, (size_t)(values * 2ULL) * sizeof(unsigned int)));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const unsigned long long run_start = engine_clock_microseconds();
     if (ok)
     {
         const CycleRecordRunRequest run = {loaded.record,
                                            {(const unsigned int *)device_rebuilt, device_bases, NULL},
-                                           {values, base_records, 0ull},
+                                           {values, base_records, 0ULL},
                                            device_index,
                                            values,
                                            device_out,
@@ -1420,12 +1420,12 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         const CycleRecordHostRequest run = {
             &loaded.layout,
             {(const unsigned int *)column->bytes, (const unsigned int *)base_bytes, NULL},
-            {values, base_records, 0ull},
+            {values, base_records, 0ULL},
             index,
             checked,
             host,
             &error,
-            0ull};
+            0ULL};
         ok = cycle_record_run_host(&run) != CYCLE_ERROR;
     }
     if (!ok)
@@ -1435,15 +1435,15 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     const int same = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device, .other = host,
                                        .bytes = (size_t)(checked * out_limbs) * sizeof(unsigned int)) == 0);
     unsigned long long *const unit =
-        (unsigned long long *)platform_cell_taken((size_t)(values * 8ull) + 8u, platform_place_g_program_owner, 0);
+        (unsigned long long *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
     unsigned char *const forms =
         (unsigned char *)platform_cell_taken((size_t)values + 1u, platform_place_g_program_owner, 0);
     ok = ok && (unit != NULL) && (forms != NULL);
-    unsigned long long count = 0ull;
-    unsigned long long apart = 0ull;
-    unsigned long long count_bits = 0ull;
-    unsigned long long widest = 0ull;
-    for (unsigned long long value = 0ull; ok && (value < values); value += 1ull)
+    unsigned long long count = 0ULL;
+    unsigned long long apart = 0ULL;
+    unsigned long long count_bits = 0ULL;
+    unsigned long long widest = 0ULL;
+    for (unsigned long long value = 0ULL; ok && (value < values); value += 1ULL)
     {
         OriorExactInteger read;
         lane_field(&device[value * out_limbs], output_place.out_offset, output_place.out_bits, &read);
@@ -1454,17 +1454,17 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         forms[value] = nonzero ? LANE_CHECK_FORM_UNIT : LANE_CHECK_FORM_RETAINED;
         if (nonzero)
         {
-            count += 1ull;
+            count += 1ULL;
             count_bits += lane_bits(&read);
             widest = (c > widest) ? c : widest;
             double x = 0.0;
             double base = 0.0;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &x, .src = column->bytes + (value * 8ull), .bytes = 8u);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &x, .src = column->bytes + (value * 8ULL), .bytes = 8u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &base,
-                       .src = base_bytes + ((unsigned long long)index[(value * 2ull) + 1ull] * 8ull), .bytes = 8u);
+                       .src = base_bytes + ((unsigned long long)index[(value * 2ULL) + 1ULL] * 8ULL), .bytes = 8u);
             const double read_back = (double)c / base;
             apart +=
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &read_back, .other = &x, .bytes = 8u) == 0) ? 0ull : 1ull;
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &read_back, .other = &x, .bytes = 8u) == 0) ? 0ULL : 1ULL;
         }
     }
     lane_line_decimal(results, "    counts: ", program.count);
@@ -1484,8 +1484,8 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     lane_line_decimal(results, "; c / B unlike the stored double ", apart);
     lane_line_end(results);
     sim_check(results, same, "the counts records equal the host reference's word for word");
-    sim_check(results, ok && (apart == 0ull), "every represented c over its base reads back to the stored double");
-    unsigned long long coded = 0ull;
+    sim_check(results, ok && (apart == 0ULL), "every represented c over its base reads back to the stored double");
+    unsigned long long coded = 0ULL;
     if (ok)
     {
         mmgr_line_put(&results->line, "    on each row's 1 / B:");
@@ -1494,33 +1494,33 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     }
     if (ok)
     {
-        const unsigned long long base_raw = bases->values * 64ull;
+        const unsigned long long base_raw = bases->values * 64ULL;
         lane_line_decimal(results, "    with the bases at their raw ", base_raw);
         lane_line_decimal(results, " bits: ", coded + base_raw);
-        lane_line_decimal(results, ", that is ", ((coded + base_raw) * 1000ull) / (values * 64ull));
+        lane_line_decimal(results, ", that is ", ((coded + base_raw) * 1000ULL) / (values * 64ULL));
         mmgr_line_put(&results->line, " per mille of the intensities' raw, floored");
         lane_line_end(results);
     }
     // a value no whole c over a base represents, read on 10^-P where P places represent it
     unsigned long long ten[LANE_CHECK_TENS];
-    ten[0] = 1ull;
+    ten[0] = 1ULL;
     for (unsigned int power = 1u; power < LANE_CHECK_TENS; power += 1u)
     {
-        ten[power] = ten[power - 1u] * 10ull;
+        ten[power] = ten[power - 1u] * 10ULL;
     }
     unsigned long long *const second =
-        (unsigned long long *)platform_cell_taken((size_t)(values * 8ull) + 8u, platform_place_g_program_owner, 0);
+        (unsigned long long *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
     unsigned char *const form =
         (unsigned char *)platform_cell_taken((size_t)values + 1u, platform_place_g_program_owner, 0);
     ok = ok && (second != NULL) && (form != NULL);
-    unsigned long long fewest = ~0ull;
+    unsigned long long fewest = ~0ULL;
     unsigned int fewest_unit = 0u;
     for (unsigned int unit_places = 0u; ok && (unit_places < LANE_CHECK_TENS); unit_places += 1u)
     {
         // the value itself as a decimal first, then the decimal it is over each divisor in turn
         unsigned long long taken[1u + LANE_CHECK_DIVISORS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = sizeof(taken), .val = 0);
-        for (unsigned long long value = 0ull; value < values; value += 1ull)
+        for (unsigned long long value = 0ULL; value < values; value += 1ULL)
         {
             second[value] = unit[value];
             form[value] = forms[value];
@@ -1528,11 +1528,11 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
                  each += 1u)
             {
                 const unsigned int places = places_of[each][value];
-                if ((places <= unit_places) && (k_of[each][value] <= (~0ull / ten[unit_places - places])))
+                if ((places <= unit_places) && (k_of[each][value] <= (~0ULL / ten[unit_places - places])))
                 {
                     second[value] = k_of[each][value] * ten[unit_places - places];
                     form[value] = (each == 0u) ? LANE_CHECK_FORM_DECIMAL : (LANE_CHECK_FORM_DIVIDED + each - 1u);
-                    taken[each] += 1ull;
+                    taken[each] += 1ULL;
                 }
             }
         }
@@ -1544,7 +1544,7 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
             lane_line_decimal(results, " for ", taken[1u + each]);
         }
         mmgr_line_put(&results->line, ":");
-        unsigned long long both = 0ull;
+        unsigned long long both = 0ULL;
         ok = lane_unit_code(results, column, second, form, &both);
         if (ok && (both < fewest))
         {
@@ -1552,18 +1552,18 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
             fewest_unit = unit_places;
         }
     }
-    if (ok && (fewest != ~0ull))
+    if (ok && (fewest != ~0ULL))
     {
-        const unsigned long long base_raw = bases->values * 64ull;
+        const unsigned long long base_raw = bases->values * 64ULL;
         lane_line_decimal(results, "    the fewest: on 1 / B, else 10^-", fewest_unit);
         lane_line_decimal(results, ", with the bases at their raw: ", fewest + base_raw);
-        lane_line_decimal(results, " bits, that is ", ((fewest + base_raw) * 1000ull) / (values * 64ull));
+        lane_line_decimal(results, " bits, that is ", ((fewest + base_raw) * 1000ULL) / (values * 64ULL));
         mmgr_line_put(&results->line, " per mille of the intensities' raw, floored");
         lane_line_end(results);
     }
     // each value on its own places: c over its base, else the first decimal form that represents it at its own p, and p
     // beside the form in the form plane
-    for (unsigned long long value = 0ull; ok && (value < values); value += 1ull)
+    for (unsigned long long value = 0ULL; ok && (value < values); value += 1ULL)
     {
         second[value] = unit[value];
         form[value] = forms[value];
@@ -1583,11 +1583,11 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     if (ok)
     {
         mmgr_line_put(&results->line, "    on 1 / B, else each value's own places:");
-        unsigned long long own = 0ull;
+        unsigned long long own = 0ULL;
         ok = lane_unit_code(results, column, second, form, &own);
-        const unsigned long long base_raw = bases->values * 64ull;
+        const unsigned long long base_raw = bases->values * 64ULL;
         lane_line_decimal(results, "    on its own places, with the bases at their raw: ", own + base_raw);
-        lane_line_decimal(results, " bits, that is ", ((own + base_raw) * 1000ull) / (values * 64ull));
+        lane_line_decimal(results, " bits, that is ", ((own + base_raw) * 1000ULL) / (values * 64ULL));
         mmgr_line_put(&results->line, " per mille of the intensities' raw, floored");
         lane_line_end(results);
     }
@@ -1625,19 +1625,19 @@ int program_main(int count, char **arguments)
     }
     s_host_lanes = (count > 2) ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2],
                                                                 .end = NULL, .base = 10)
-                               : 0ull;
+                               : 0ULL;
     s_column = (count > 3) ? (unsigned int)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
                                                                      .src = arguments[3], .end = NULL, .base = 10)
                            : LANE_CHECK_COLUMNS;
     const CasmiParquetFooterRead footer = {arguments[1], &s_footer};
-    if (casmi_parquet_footer_read(&footer) < 0ll)
+    if (casmi_parquet_footer_read(&footer) < 0LL)
     {
         mmgr_line_put(&results.line, "  the parquet footer did not read\n");
         sim_flush(&results);
         return 1;
     }
     LaneColumn columns[LANE_CHECK_COLUMNS];
-    unsigned long long widest = 0ull;
+    unsigned long long widest = 0ULL;
     for (unsigned int each = 0u; each < LANE_CHECK_COLUMNS; each += 1u)
     {
         if (lane_column_read(arguments[1], LANE_CHECK_COLUMN_PATH[each], &columns[each]) == 0)
@@ -1657,9 +1657,9 @@ int program_main(int count, char **arguments)
         return 1;
     }
     const unsigned long long widest_lanes = widest * LANE_CHECK_LANES_PER_VALUE;
-    const unsigned long long declared = (2ull * widest_lanes * sizeof(unsigned short)) +
+    const unsigned long long declared = (2ULL * widest_lanes * sizeof(unsigned short)) +
                                         tower_reserve_bytes(widest_lanes) + compression_reserve_bytes(widest_lanes) +
-                                        (widest * 4ull * sizeof(unsigned int));
+                                        (widest * 4ULL * sizeof(unsigned int));
     if (sim_job_submit(&results, "lane_check", count, arguments, declared) == 0)
     {
         return sim_close(&results, "lane check");
@@ -1682,9 +1682,9 @@ int program_main(int count, char **arguments)
         lane_line_end(&results);
         sim_check(&results, lane_reading(&results, column), "the column's values sort");
         unsigned short *device_lanes = NULL;
-        const int placed = (platform_device_room_taken((size_t)(lanes * 2ull), platform_place_g_program_owner, 1,
+        const int placed = (platform_device_room_taken((size_t)(lanes * 2ULL), platform_place_g_program_owner, 1,
                                                        (void **)&device_lanes)) &&
-                           (platform_device_crossed_into(device_lanes, column->bytes, (size_t)(lanes * 2ull)));
+                           (platform_device_crossed_into(device_lanes, column->bytes, (size_t)(lanes * 2ULL)));
         sim_check(&results, placed, "the stored lanes reach the device");
         // the places of each value itself, then, for the intensities, of the decimal it is over each divisor
         unsigned char *places_of[1u + LANE_CHECK_DIVISORS];
@@ -1694,20 +1694,20 @@ int program_main(int count, char **arguments)
         {
             places_of[form] =
                 (unsigned char *)platform_cell_taken((size_t)column->values + 1u, platform_place_g_program_owner, 0);
-            k_of[form] = (unsigned long long *)platform_cell_taken((size_t)(column->values * 8ull) + 8u,
+            k_of[form] = (unsigned long long *)platform_cell_taken((size_t)(column->values * 8ULL) + 8u,
                                                                    platform_place_g_program_owner, 0);
             allocated = allocated && (places_of[form] != NULL) && (k_of[form] != NULL);
         }
         int places_read = 0;
         for (unsigned int layout = 0u; placed && (layout < LANE_CHECK_LAYOUTS); layout += 1u)
         {
-            const unsigned long long line[4] = {1ull, 1ull, 1ull, lanes};
-            const unsigned long long rows[4] = {1ull, 1ull, column->values, LANE_CHECK_LANES_PER_VALUE};
+            const unsigned long long line[4] = {1ULL, 1ULL, 1ULL, lanes};
+            const unsigned long long rows[4] = {1ULL, 1ULL, column->values, LANE_CHECK_LANES_PER_VALUE};
             const unsigned long long *const extent = (layout == 0u) ? line : rows;
             mmgr_line_put(&results.line, "   ");
             mmgr_line_put(&results.line, LANE_CHECK_LAYOUT_NAME[layout]);
             lane_line_end(&results);
-            unsigned long long bits = 0ull;
+            unsigned long long bits = 0ULL;
             const unsigned short *device_rebuilt = NULL;
             const int tripped = lane_round_trip(&results, device_lanes, (const unsigned short *)column->bytes, extent,
                                                 &bits, &device_rebuilt, NULL, 0u, 0);
@@ -1715,7 +1715,7 @@ int program_main(int count, char **arguments)
             if (tripped && (layout == (LANE_CHECK_LAYOUTS - 1u)))
             {
                 (void)lane_records(&results, column, device_rebuilt);
-                places_read = allocated && lane_places(&results, column, device_rebuilt, 0ull, places_of[0], k_of[0]);
+                places_read = allocated && lane_places(&results, column, device_rebuilt, 0ULL, places_of[0], k_of[0]);
                 if (places_read && (each == LANE_CHECK_INTENSITIES))
                 {
                     for (unsigned int divisor = 0u; places_read && (divisor < LANE_CHECK_DIVISORS); divisor += 1u)
@@ -1743,48 +1743,48 @@ int program_main(int count, char **arguments)
         // the same lanes as planes: plane j contains lane j of every value, in value order. Each significance lies
         // beside its own type; positioned once as four rows and once as four lattices of their own
         unsigned short *const planes =
-            (unsigned short *)platform_cell_taken((size_t)(lanes * 2ull) + 2u, platform_place_g_program_owner, 0);
+            (unsigned short *)platform_cell_taken((size_t)(lanes * 2ULL) + 2u, platform_place_g_program_owner, 0);
         unsigned short *device_planes = NULL;
         int planar = placed && (planes != NULL) &&
-                     (platform_device_room_taken((size_t)(lanes * 2ull), platform_place_g_program_owner, 1,
+                     (platform_device_room_taken((size_t)(lanes * 2ULL), platform_place_g_program_owner, 1,
                                                  (void **)&device_planes));
         const unsigned short *const stored = (const unsigned short *)column->bytes;
-        for (unsigned long long value = 0ull; planar && (value < column->values); value += 1ull)
+        for (unsigned long long value = 0ULL; planar && (value < column->values); value += 1ULL)
         {
-            for (unsigned long long plane = 0ull; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ull)
+            for (unsigned long long plane = 0ULL; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ULL)
             {
                 planes[(plane * column->values) + value] = stored[(value * LANE_CHECK_LANES_PER_VALUE) + plane];
             }
         }
-        planar = planar && (platform_device_crossed_into(device_planes, planes, (size_t)(lanes * 2ull)));
+        planar = planar && (platform_device_crossed_into(device_planes, planes, (size_t)(lanes * 2ULL)));
         if (planar)
         {
-            const unsigned long long four_rows[4] = {1ull, 1ull, LANE_CHECK_LANES_PER_VALUE, column->values};
+            const unsigned long long four_rows[4] = {1ULL, 1ULL, LANE_CHECK_LANES_PER_VALUE, column->values};
             mmgr_line_put(&results.line, "   planes as four rows");
             lane_line_end(&results);
-            unsigned long long bits = 0ull;
+            unsigned long long bits = 0ULL;
             const unsigned short *device_rebuilt = NULL;
             sim_check(&results,
                       lane_round_trip(&results, device_planes, planes, four_rows, &bits, &device_rebuilt, NULL, 0u, 0),
                       "the planes lift, code, decode and lower");
-            unsigned long long plane_bits = 0ull;
-            unsigned long long better_bits = 0ull;
+            unsigned long long plane_bits = 0ULL;
+            unsigned long long better_bits = 0ULL;
             unsigned int *const forward = (unsigned int *)platform_cell_taken(
                 LANE_CHECK_EDGE_ENTRIES * sizeof(unsigned int), platform_place_g_program_owner, 0);
-            for (unsigned long long plane = 0ull; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ull)
+            for (unsigned long long plane = 0ULL; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ULL)
             {
-                const unsigned long long alone[4] = {1ull, 1ull, 1ull, column->values};
+                const unsigned long long alone[4] = {1ULL, 1ULL, 1ULL, column->values};
                 lane_line_decimal(&results, "   plane ", plane);
                 mmgr_line_put(&results.line, " alone");
                 lane_line_end(&results);
-                bits = 0ull;
+                bits = 0ULL;
                 sim_check(&results,
                           lane_round_trip(&results, device_planes + (plane * column->values),
                                           planes + (plane * column->values), alone, &bits, &device_rebuilt, NULL, 0u,
                                           0),
                           "a plane alone lifts, codes, decodes and lowers");
                 plane_bits += bits;
-                unsigned long long ranked_bits = ~0ull;
+                unsigned long long ranked_bits = ~0ULL;
                 if ((forward != NULL) && lane_rank_edge(planes + (plane * column->values), column->values, forward))
                 {
                     const TowerEdge edge = {0u, LANE_CHECK_EDGE_BITS, forward};
@@ -1793,7 +1793,7 @@ int program_main(int count, char **arguments)
                     mmgr_line_decimal(&results.line, LANE_CHECK_EDGE_ENTRIES * LANE_CHECK_EDGE_BITS, 1u);
                     mmgr_line_put(&results.line, " bits charged to it");
                     lane_line_end(&results);
-                    unsigned long long edged = 0ull;
+                    unsigned long long edged = 0ULL;
                     sim_check(&results,
                               lane_round_trip(&results, device_planes + (plane * column->values),
                                               planes + (plane * column->values), alone, &edged, &device_rebuilt, &edge,
@@ -1805,12 +1805,12 @@ int program_main(int count, char **arguments)
             }
             platform_cell_released(forward, platform_place_g_program_owner);
             lane_line_decimal(&results, "   the four planes alone: coded bits ", plane_bits);
-            lane_line_decimal(&results, " of raw ", lanes * 16ull);
-            lane_line_decimal(&results, ", that is ", (plane_bits * 1000ull) / (lanes * 16ull));
+            lane_line_decimal(&results, " of raw ", lanes * 16ULL);
+            lane_line_decimal(&results, ", that is ", (plane_bits * 1000ULL) / (lanes * 16ULL));
             mmgr_line_put(&results.line, " per mille, floored");
             lane_line_end(&results);
             lane_line_decimal(&results, "   each plane at the fewer bits of the two: coded bits ", better_bits);
-            lane_line_decimal(&results, ", that is ", (better_bits * 1000ull) / (lanes * 16ull));
+            lane_line_decimal(&results, ", that is ", (better_bits * 1000ULL) / (lanes * 16ULL));
             mmgr_line_put(&results.line, " per mille, floored");
             lane_line_end(&results);
         }

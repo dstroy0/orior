@@ -221,14 +221,14 @@ void known_answers(void)
         }
         QasmOutcome device;
         QasmOutcome host;
-        const unsigned long long lanes = 1ull << circuit.qubits;
+        const unsigned long long lanes = 1ULL << circuit.qubits;
         unsigned int *const device_state = (unsigned int *)platform_cell_cleared(
             (size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int), platform_place_g_program_owner, 0);
         unsigned int *const host_state = (unsigned int *)platform_cell_cleared(
             (size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int), platform_place_g_program_owner, 0);
         const int ran = run(&circuit, 0, &device, device_state) && run(&circuit, 1, &host, host_state);
         char bitstring[QASM_CLBITS_MAX + 1u];
-        qasm_bitstring(&circuit, ran ? device.peak : 0ull, bitstring, sizeof(bitstring));
+        qasm_bitstring(&circuit, ran ? device.peak : 0ULL, bitstring, sizeof(bitstring));
         {
             char formed[1024];
             VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
@@ -350,8 +350,8 @@ void ties(void)
             read_text("tie.qasm", text, &circuit, reason, sizeof(reason)) && run(&circuit, 0, &outcome, NULL);
         char peak[QASM_CLBITS_MAX + 1u];
         char second[QASM_CLBITS_MAX + 1u];
-        qasm_bitstring(&circuit, ran ? outcome.peak : 0ull, peak, sizeof(peak));
-        qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ull, second, sizeof(second));
+        qasm_bitstring(&circuit, ran ? outcome.peak : 0ULL, peak, sizeof(peak));
+        qasm_bitstring(&circuit, ran ? outcome.runner_up : 0ULL, second, sizeof(second));
         const int pair = ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = peak, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                       .other = TIES[at].one, .ci = EMBED_FALSE)) &&
                           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = second, .cap = PLATFORM_TEXT_TO_TERMINATOR,

@@ -39,7 +39,7 @@
 // 25. Every drawn component is
 #define SORT_TEST_ENUMERATED_MAX 25u
 
-#define SORT_TEST_DRAWN_MAX 5ull
+#define SORT_TEST_DRAWN_MAX 5ULL
 
 #define SORT_TEST_SMALL_DRAWS 400u
 
@@ -157,12 +157,12 @@ static void sort_test_pair_release(SortTestPair *pair)
 // the weighted squared length, as the gate defines it
 static unsigned long long sort_test_length(const int *one, const int *other, const unsigned int weights[ENGINE_AXES])
 {
-    unsigned long long length = 0ull;
+    unsigned long long length = 0ULL;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
         const long long difference = (long long)one[axis] - (long long)other[axis];
         // a difference of two 32-bit places is below 2^32 in size. It re-signs to unsigned long long exactly
-        const unsigned long long size = (unsigned long long)((difference < 0ll) ? -difference : difference);
+        const unsigned long long size = (unsigned long long)((difference < 0LL) ? -difference : difference);
         length += (unsigned long long)weights[axis] * size * size;
     }
     return length;
@@ -292,11 +292,11 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     int ok = (chosen >= 0L) && (forward != NULL) && (backward != NULL);
     for (unsigned int source = 0u; ok && (source < sources); source += 1u)
     {
-        forward[source] = ~0ull;
+        forward[source] = ~0ULL;
     }
     for (unsigned int target = 0u; ok && (target < targets); target += 1u)
     {
-        backward[target] = ~0ull;
+        backward[target] = ~0ULL;
     }
     for (unsigned int source = 0u; ok && (source < sources); source += 1u)
     {
@@ -327,9 +327,9 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
                  (links->cost[at] == length) &&
                  ((links->flags[at] & (SORT_GATE_FORWARD | SORT_GATE_BACKWARD)) == flags) &&
                  ((links->flags[at] & ~(SORT_GATE_CHOSEN | SORT_GATE_FORWARD | SORT_GATE_BACKWARD)) == 0u);
-            sums->forward += (flags == SORT_GATE_FORWARD) ? 1ull : 0ull;
-            sums->backward += (flags == SORT_GATE_BACKWARD) ? 1ull : 0ull;
-            sums->both += (flags == (SORT_GATE_FORWARD | SORT_GATE_BACKWARD)) ? 1ull : 0ull;
+            sums->forward += (flags == SORT_GATE_FORWARD) ? 1ULL : 0ULL;
+            sums->backward += (flags == SORT_GATE_BACKWARD) ? 1ULL : 0ULL;
+            sums->both += (flags == (SORT_GATE_FORWARD | SORT_GATE_BACKWARD)) ? 1ULL : 0ULL;
             at += 1u;
         }
     }
@@ -409,7 +409,7 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     ok = ok && (need != NULL);
     for (unsigned int component = 0u; ok && (component < components); component += 1u)
     {
-        need[component] = 1ull;
+        need[component] = 1ULL;
     }
     for (unsigned int pair_at = 0u; ok && (pair_at < links->pairs); pair_at += 1u)
     {
@@ -419,7 +419,7 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     for (unsigned int pair_at = 0u; ok && (pair_at < links->pairs); pair_at += 1u)
     {
         const unsigned long long weight = need[links->component[pair_at]] - links->cost[pair_at];
-        ok = (need[links->component[pair_at]] <= 0xFFFFFFFFull) && (weight >= 1ull) &&
+        ok = (need[links->component[pair_at]] <= 0xFFFFFFFFULL) && (weight >= 1ULL) &&
              (links->weight[pair_at] == weight);
     }
     // the chosen links: one to one, as many as the sort reports, and as many as any matching of the gate admits
@@ -464,15 +464,15 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = source_used, .bytes = (size_t)sources + 1u, .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = target_used, .bytes = (size_t)targets + 1u, .val = 0);
-    unsigned long long retained = 0ull;
-    unsigned long long level = 0ull;
-    unsigned long long crossed = 0ull;
+    unsigned long long retained = 0ULL;
+    unsigned long long level = 0ULL;
+    unsigned long long crossed = 0ULL;
     for (unsigned int component = 0u; ok && (component < components); component += 1u)
     {
         const unsigned int first = group_start[component];
         const unsigned int end = group_start[component + 1u];
         unsigned int chosen_links = 0u;
-        unsigned long long chosen_cost = 0ull;
+        unsigned long long chosen_cost = 0ULL;
         for (unsigned int one = first; one < end; one += 1u)
         {
             const unsigned int a = group[one];
@@ -489,7 +489,7 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
                 {
                     continue;
                 }
-                long long dot = 0ll;
+                long long dot = 0LL;
                 for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
                 {
                     const long long before =
@@ -500,17 +500,17 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
                         (long long)pair->target_places[(ENGINE_AXES * (size_t)links->target[b]) + axis];
                     dot += (long long)pair->weights[axis] * before * after;
                 }
-                retained += (dot > 0ll) ? 1ull : 0ull;
-                level += (dot == 0ll) ? 1ull : 0ull;
-                crossed += (dot < 0ll) ? 1ull : 0ull;
+                retained += (dot > 0LL) ? 1ULL : 0ULL;
+                level += (dot == 0LL) ? 1ULL : 0ULL;
+                crossed += (dot < 0LL) ? 1ULL : 0ULL;
             }
         }
         if ((end - first) <= SORT_TEST_ENUMERATED_MAX)
         {
-            SortTestEnumeration enumeration = {links, &group[first], end - first, source_used, target_used, 0u, 0ull};
-            sort_test_enumerate(&enumeration, 0u, 0u, 0ull);
+            SortTestEnumeration enumeration = {links, &group[first], end - first, source_used, target_used, 0u, 0ULL};
+            sort_test_enumerate(&enumeration, 0u, 0u, 0ULL);
             ok = (enumeration.best_links == chosen_links) && (enumeration.best_cost == chosen_cost);
-            sums->enumerated += 1ull;
+            sums->enumerated += 1ULL;
         }
     }
     ok = ok && (retained == links->retained) && (level == links->level) && (crossed == links->crossed);
@@ -524,8 +524,8 @@ static int sort_test_prove(const SortTestPair *pair, SortLinks *links, SortTestS
     platform_cell_released(target_used, platform_place_g_program_owner);
     platform_cell_released(group_start, platform_place_g_program_owner);
     platform_cell_released(group, platform_place_g_program_owner);
-    sums->cases += 1ull;
-    sums->agreed += (ok != 0) ? 1ull : 0ull;
+    sums->cases += 1ULL;
+    sums->agreed += (ok != 0) ? 1ULL : 0ULL;
     sums->gate += links->pairs;
     sums->components += links->components;
     sums->chosen += links->chosen;
@@ -595,16 +595,16 @@ static void sort_test_small_frames(SimResults *results, SortLinks *links)
             sort_test_pair_release(&pair);
             continue;
         }
-        const long long low[3] = {0ll, 0ll, 0ll};
-        const long long span[3] = {4ll, 9ll, 9ll};
+        const long long low[3] = {0LL, 0LL, 0LL};
+        const long long span[3] = {4LL, 9LL, 9LL};
         for (unsigned int source = 0u; source < pair.sources; source += 1u)
         {
-            sort_test_place(&pair.source_places[ENGINE_AXES * source], 0x50E7ull, source, low, span);
-            sort_test_place(&pair.predictions[ENGINE_AXES * source], 0x50E8ull, source, low, span);
+            sort_test_place(&pair.source_places[ENGINE_AXES * source], 0x50E7ULL, source, low, span);
+            sort_test_place(&pair.predictions[ENGINE_AXES * source], 0x50E8ULL, source, low, span);
         }
         for (unsigned int target = 0u; target < pair.targets; target += 1u)
         {
-            sort_test_place(&pair.target_places[ENGINE_AXES * target], 0x50E9ull, target, low, span);
+            sort_test_place(&pair.target_places[ENGINE_AXES * target], 0x50E9ULL, target, low, span);
         }
         ok = sort_test_prove(&pair, links, &sums) && ok;
         ok = ok && (links->pairs == ((extent == 2u) ? 1u : 0u));
@@ -677,28 +677,28 @@ static void sort_test_outside(SimResults *results, SortLinks *links)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &sums, .bytes = sizeof(sums), .val = 0);
     SortTestPair pair;
     int ok = sort_test_pair_reserve(&pair, 200u, 180u, weights);
-    const long long view_low[3] = {0ll, 0ll, 0ll};
-    const long long view_span[3] = {8ll, 40ll, 40ll};
-    const long long wide_low[3] = {-6ll, -20ll, -20ll};
-    const long long wide_span[3] = {20ll, 80ll, 80ll};
-    unsigned long long outside = 0ull;
+    const long long view_low[3] = {0LL, 0LL, 0LL};
+    const long long view_span[3] = {8LL, 40LL, 40LL};
+    const long long wide_low[3] = {-6LL, -20LL, -20LL};
+    const long long wide_span[3] = {20LL, 80LL, 80LL};
+    unsigned long long outside = 0ULL;
     for (unsigned int source = 0u; ok && (source < pair.sources); source += 1u)
     {
-        sort_test_place(&pair.source_places[ENGINE_AXES * source], 0x0875ull, source, view_low, view_span);
-        sort_test_place(&pair.predictions[ENGINE_AXES * source], 0x0876ull, source, wide_low, wide_span);
+        sort_test_place(&pair.source_places[ENGINE_AXES * source], 0x0875ULL, source, view_low, view_span);
+        sort_test_place(&pair.predictions[ENGINE_AXES * source], 0x0876ULL, source, wide_low, wide_span);
         const int *const predicted = &pair.predictions[ENGINE_AXES * source];
         outside += ((predicted[0] < 0) || (predicted[0] >= 8) || (predicted[1] < 0) || (predicted[1] >= 40) ||
                     (predicted[2] < 0) || (predicted[2] >= 40))
-                       ? 1ull
-                       : 0ull;
+                       ? 1ULL
+                       : 0ULL;
     }
     for (unsigned int target = 0u; ok && (target < pair.targets); target += 1u)
     {
-        sort_test_place(&pair.target_places[ENGINE_AXES * target], 0x0877ull, target, view_low, view_span);
+        sort_test_place(&pair.target_places[ENGINE_AXES * target], 0x0877ULL, target, view_low, view_span);
     }
     ok = ok && sort_test_prove(&pair, links, &sums);
     sort_test_pair_release(&pair);
-    sim_check(results, ok && (outside != 0ull), "predictions outside the view are gated as the host gates them");
+    sim_check(results, ok && (outside != 0ULL), "predictions outside the view are gated as the host gates them");
     mmgr_line_put(&results->line, "  ");
     mmgr_line_decimal(&results->line, outside, 1u);
     mmgr_line_put(&results->line, " of 200 predictions outside the view\n");
@@ -748,10 +748,10 @@ static void sort_test_small_draws(SimResults *results, SortLinks *links)
     int ok = 1;
     for (unsigned int draw = 0u; draw < SORT_TEST_SMALL_DRAWS; draw += 1u)
     {
-        const unsigned long long key = 0x5A11ull + draw;
+        const unsigned long long key = 0x5A11ULL + draw;
         // draws below 5, plus one, fit unsigned int
-        const unsigned int sources = 1u + (unsigned int)sim_draw_below(key, 0ull, SORT_TEST_DRAWN_MAX);
-        const unsigned int targets = 1u + (unsigned int)sim_draw_below(key, 1ull, SORT_TEST_DRAWN_MAX);
+        const unsigned int sources = 1u + (unsigned int)sim_draw_below(key, 0ULL, SORT_TEST_DRAWN_MAX);
+        const unsigned int targets = 1u + (unsigned int)sim_draw_below(key, 1ULL, SORT_TEST_DRAWN_MAX);
         SortTestPair pair;
         if (sort_test_pair_reserve(&pair, sources, targets, weight_sets[draw % 2u]) == 0)
         {
@@ -759,18 +759,18 @@ static void sort_test_small_draws(SimResults *results, SortLinks *links)
             sort_test_pair_release(&pair);
             continue;
         }
-        const long long view_low[3] = {0ll, 0ll, 0ll};
-        const long long view_span[3] = {3ll, 5ll, 5ll};
-        const long long wide_low[3] = {-1ll, -1ll, -1ll};
-        const long long wide_span[3] = {5ll, 7ll, 7ll};
+        const long long view_low[3] = {0LL, 0LL, 0LL};
+        const long long view_span[3] = {3LL, 5LL, 5LL};
+        const long long wide_low[3] = {-1LL, -1LL, -1LL};
+        const long long wide_span[3] = {5LL, 7LL, 7LL};
         for (unsigned int source = 0u; source < sources; source += 1u)
         {
-            sort_test_place(&pair.source_places[ENGINE_AXES * source], key ^ 0x100ull, source, view_low, view_span);
-            sort_test_place(&pair.predictions[ENGINE_AXES * source], key ^ 0x200ull, source, wide_low, wide_span);
+            sort_test_place(&pair.source_places[ENGINE_AXES * source], key ^ 0x100ULL, source, view_low, view_span);
+            sort_test_place(&pair.predictions[ENGINE_AXES * source], key ^ 0x200ULL, source, wide_low, wide_span);
         }
         for (unsigned int target = 0u; target < targets; target += 1u)
         {
-            sort_test_place(&pair.target_places[ENGINE_AXES * target], key ^ 0x300ull, target, view_low, view_span);
+            sort_test_place(&pair.target_places[ENGINE_AXES * target], key ^ 0x300ULL, target, view_low, view_span);
         }
         ok = sort_test_prove(&pair, links, &sums) && ok;
         sort_test_pair_release(&pair);
@@ -786,10 +786,10 @@ static void sort_test_small_draws(SimResults *results, SortLinks *links)
 static void sort_test_large(SimResults *results, SortLinks *links)
 {
     const unsigned int weight_sets[2][3] = {{16u, 1u, 1u}, {1u, 1u, 1u}};
-    const long long view_low[3] = {0ll, 0ll, 0ll};
-    const long long view_span[3] = {64ll, 256ll, 256ll};
-    const long long noise_low[3] = {-2ll, -2ll, -2ll};
-    const long long noise_span[3] = {5ll, 5ll, 5ll};
+    const long long view_low[3] = {0LL, 0LL, 0LL};
+    const long long view_span[3] = {64LL, 256LL, 256LL};
+    const long long noise_low[3] = {-2LL, -2LL, -2LL};
+    const long long noise_span[3] = {5LL, 5LL, 5LL};
     const int drift[3] = {1, -3, 2};
     for (unsigned int set = 0u; set < 2u; set += 1u)
     {
@@ -800,8 +800,8 @@ static void sort_test_large(SimResults *results, SortLinks *links)
         for (unsigned int source = 0u; ok && (source < pair.sources); source += 1u)
         {
             int noise[3];
-            sort_test_place(&pair.source_places[ENGINE_AXES * source], 0x1A7Eull, source, view_low, view_span);
-            sort_test_place(noise, 0x1A7Full, source, noise_low, noise_span);
+            sort_test_place(&pair.source_places[ENGINE_AXES * source], 0x1A7EULL, source, view_low, view_span);
+            sort_test_place(noise, 0x1A7FULL, source, noise_low, noise_span);
             for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
             {
                 pair.predictions[(ENGINE_AXES * source) + axis] =
@@ -811,8 +811,8 @@ static void sort_test_large(SimResults *results, SortLinks *links)
         for (unsigned int target = 0u; ok && (target < pair.targets); target += 1u)
         {
             int noise[3];
-            sort_test_place(noise, 0x1A80ull, target, noise_low, noise_span);
-            const int near = sim_draw_below(0x1A81ull, target, 10ull) != 0ull;
+            sort_test_place(noise, 0x1A80ULL, target, noise_low, noise_span);
+            const int near = sim_draw_below(0x1A81ULL, target, 10ULL) != 0ULL;
             if (near)
             {
                 for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
@@ -823,7 +823,7 @@ static void sort_test_large(SimResults *results, SortLinks *links)
             }
             else
             {
-                sort_test_place(&pair.target_places[ENGINE_AXES * target], 0x1A82ull, target, view_low, view_span);
+                sort_test_place(&pair.target_places[ENGINE_AXES * target], 0x1A82ULL, target, view_low, view_span);
             }
         }
         ok = ok && sort_test_prove(&pair, links, &sums);
@@ -868,7 +868,7 @@ static void sort_test_errors(SimResults *results, SortLinks *links)
     const long wide = sort_test_explicit(links, ones, 1u, far_source, 1u, near_target);
     sim_check(results,
               (wide == SORT_ERROR) && (links->why == SORT_WHY_WIDE) && (links->wide_component == 0u) &&
-                  (links->needs == 9223372030926249002ull) && (links->needs_past_64 == 0),
+                  (links->needs == 9223372030926249002ULL) && (links->needs_past_64 == 0),
               "a cost of 9223372030926249001 needs K = 9223372030926249002, named, past 32 bits");
     mmgr_line_put(&results->line, "  one link across 3037000499 needs K = ");
     mmgr_line_decimal(&results->line, links->needs, 1u);
@@ -881,11 +881,11 @@ static void sort_test_errors(SimResults *results, SortLinks *links)
     const int edge_source[3] = {0, 0, 0};
     const int edge_target[3] = {5, 362, 65535};
     const long fits = sort_test_explicit(links, ones, 1u, edge_source, 1u, edge_target);
-    sim_check(results, (fits == 1L) && (links->weight[0] == 1u) && (links->cost[0] == 4294967294ull),
+    sim_check(results, (fits == 1L) && (links->weight[0] == 1u) && (links->cost[0] == 4294967294ULL),
               "a cost of 4294967294 gives K = 4294967295, the widest that fits, and the weight 1");
     const int edge_sources[6] = {0, 0, 0, 5, 362, 65534};
     const long over = sort_test_explicit(links, ones, 2u, edge_sources, 1u, edge_target);
-    sim_check(results, (over == SORT_ERROR) && (links->why == SORT_WHY_WIDE) && (links->needs == 4294967296ull),
+    sim_check(results, (over == SORT_ERROR) && (links->why == SORT_WHY_WIDE) && (links->needs == 4294967296ULL),
               "costs of 4294967294 and 1 in one component need K = 4294967296 and error");
     mmgr_line_put(&results->line, "  costs 4294967294 and 1 need K = ");
     mmgr_line_decimal(&results->line, links->needs, 1u);
@@ -899,10 +899,10 @@ static void sort_test_errors(SimResults *results, SortLinks *links)
 static void sort_test_reserve_bytes(SimResults *results)
 {
     const unsigned long long max = sort_reserve_bytes(SORT_TEST_POINTS_MAX);
-    sim_check(results, (max != 0ull) && ((max % DEVICE_POOL_PAGE_BYTES) == 0ull),
+    sim_check(results, (max != 0ULL) && ((max % DEVICE_POOL_PAGE_BYTES) == 0ULL),
               "the gate's pool for 6031 points is whole pages");
-    sim_check(results, sort_reserve_bytes(0u) == 0ull, "no points reserve nothing");
-    sim_check(results, sort_reserve_bytes(SORT_COUNT_MAX + 1u) == 0ull,
+    sim_check(results, sort_reserve_bytes(0u) == 0ULL, "no points reserve nothing");
+    sim_check(results, sort_reserve_bytes(SORT_COUNT_MAX + 1u) == 0ULL,
               "points past the matching's bound reserve nothing");
     mmgr_line_put(&results->line, "  the gate reserves ");
     mmgr_line_decimal(&results->line, max, 1u);
@@ -1133,9 +1133,9 @@ static int sort_test_chain_read(SimResults *results, const unsigned int *links, 
         ok =
             ok && (record[0] == SORT_TEST_BODIES) && (record[1] == SORT_TEST_BODIES) && (record[4] == SORT_TEST_BODIES);
         const unsigned int pairs = ok ? record[2] : 0u;
-        const unsigned long long counted[3] = {ok ? (record[5] | ((unsigned long long)record[6] << 32u)) : 0ull,
-                                               ok ? (record[7] | ((unsigned long long)record[8] << 32u)) : 0ull,
-                                               ok ? (record[9] | ((unsigned long long)record[10] << 32u)) : 0ull};
+        const unsigned long long counted[3] = {ok ? (record[5] | ((unsigned long long)record[6] << 32u)) : 0ULL,
+                                               ok ? (record[7] | ((unsigned long long)record[8] << 32u)) : 0ULL,
+                                               ok ? (record[9] | ((unsigned long long)record[10] << 32u)) : 0ULL};
         at += SORT_PAIR_WORDS;
         ok = ok && ((at + (SORT_SOURCE_WORDS * SORT_TEST_BODIES) + (SORT_GATE_WORDS * (size_t)pairs)) <= count);
         int source_places[SORT_TEST_BODIES][3];
@@ -1162,9 +1162,9 @@ static int sort_test_chain_read(SimResults *results, const unsigned int *links, 
             carried += ((flags & SORT_SOURCE_CARRIED) != 0u) ? 1u : 0u;
         }
         at += SORT_SOURCE_WORDS * SORT_TEST_BODIES;
-        unsigned long long retained = 0ull;
-        unsigned long long level = 0ull;
-        unsigned long long crossed = 0ull;
+        unsigned long long retained = 0ULL;
+        unsigned long long level = 0ULL;
+        unsigned long long crossed = 0ULL;
         for (unsigned int one = 0u; ok && (one < pairs); one += 1u)
         {
             const unsigned int *const gate = &links[at + (SORT_GATE_WORDS * one)];
@@ -1180,7 +1180,7 @@ static int sort_test_chain_read(SimResults *results, const unsigned int *links, 
             ok = ok && (gate[1] == ((gate[0] + SORT_TEST_BODIES - 1u) % SORT_TEST_BODIES)) &&
                  (cost == sort_test_length(predicted_place, target_places[gate[1]], weights));
             followed += ok ? 1u : 0u;
-            zero_cost += (ok && (cost == 0ull)) ? 1u : 0u;
+            zero_cost += (ok && (cost == 0ULL)) ? 1u : 0u;
             for (unsigned int other = one + 1u; ok && (other < pairs); other += 1u)
             {
                 const unsigned int *const next = &links[at + (SORT_GATE_WORDS * other)];
@@ -1188,16 +1188,16 @@ static int sort_test_chain_read(SimResults *results, const unsigned int *links, 
                 {
                     continue;
                 }
-                long long dot = 0ll;
+                long long dot = 0LL;
                 for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
                 {
                     dot += (long long)weights[axis] *
                            (long long)(source_places[gate[0]][axis] - source_places[next[0]][axis]) *
                            (long long)(target_places[gate[1]][axis] - target_places[next[1]][axis]);
                 }
-                retained += (dot > 0ll) ? 1ull : 0ull;
-                level += (dot == 0ll) ? 1ull : 0ull;
-                crossed += (dot < 0ll) ? 1ull : 0ull;
+                retained += (dot > 0LL) ? 1ULL : 0ULL;
+                level += (dot == 0LL) ? 1ULL : 0ULL;
+                crossed += (dot < 0LL) ? 1ULL : 0ULL;
             }
         }
         ok = ok && (retained == counted[0]) && (level == counted[1]) && (crossed == counted[2]);
@@ -1270,7 +1270,7 @@ static void sort_test_walk(SimResults *results, const char *set)
     sim_flush(results);
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const unsigned long long voxel_pm[3] = {1625000ull, 406250ull, 406250ull};
+    const unsigned long long voxel_pm[3] = {1625000ULL, 406250ULL, 406250ULL};
     SortRequest request;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
     request.set = set;
@@ -1315,30 +1315,30 @@ static void sort_test_levels(const SortFirstCount *counts, unsigned int count, u
     unsigned long long pairs[SORT_TEST_DISTANCES_MAX];
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        firsts[at] = 0ull;
-        pairs[at] = 0ull;
+        firsts[at] = 0ULL;
+        pairs[at] = 0ULL;
         for (unsigned int start = 0u; start <= at; start += 1u)
         {
-            unsigned long long max_firsts = 0ull;
-            unsigned long long max_pairs = 0ull;
-            unsigned long long summed_firsts = 0ull;
-            unsigned long long summed_pairs = 0ull;
+            unsigned long long max_firsts = 0ULL;
+            unsigned long long max_pairs = 0ULL;
+            unsigned long long summed_firsts = 0ULL;
+            unsigned long long summed_pairs = 0ULL;
             for (unsigned int end = start; end < count; end += 1u)
             {
                 summed_firsts += counts[end].firsts;
                 summed_pairs += counts[end].pairs;
-                const int above = (max_pairs == 0ull) || ((summed_firsts * max_pairs) > (max_firsts * summed_pairs));
+                const int above = (max_pairs == 0ULL) || ((summed_firsts * max_pairs) > (max_firsts * summed_pairs));
                 max_firsts = ((end >= at) && above) ? summed_firsts : max_firsts;
                 max_pairs = ((end >= at) && above) ? summed_pairs : max_pairs;
             }
-            const int below = (pairs[at] == 0ull) || ((max_firsts * pairs[at]) < (firsts[at] * max_pairs));
+            const int below = (pairs[at] == 0ULL) || ((max_firsts * pairs[at]) < (firsts[at] * max_pairs));
             firsts[at] = below ? max_firsts : firsts[at];
             pairs[at] = below ? max_pairs : pairs[at];
         }
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        levels[at] = 0ull;
+        levels[at] = 0ULL;
         for (unsigned int other = 0u; other < count; other += 1u)
         {
             if ((firsts[other] * pairs[at]) <= (firsts[at] * pairs[other]))
@@ -1351,7 +1351,7 @@ static void sort_test_levels(const SortFirstCount *counts, unsigned int count, u
             {
                 earlier = earlier || ((firsts[before] * pairs[other]) == (firsts[other] * pairs[before]));
             }
-            levels[at] += (earlier == 0) ? 1ull : 0ull;
+            levels[at] += (earlier == 0) ? 1ULL : 0ULL;
         }
     }
 }
@@ -1360,13 +1360,13 @@ static void sort_test_levels(const SortFirstCount *counts, unsigned int count, u
 // against the host's min-max levels
 static void sort_test_first_pool(SimResults *results)
 {
-    SortFirstCount hand[8] = {{0ull, 5ull, 5ull, 99ull}, {1ull, 3ull, 4ull, 99ull}, {2ull, 4ull, 4ull, 99ull},
-                              {3ull, 0ull, 1ull, 99ull}, {5ull, 1ull, 2ull, 99ull}, {7ull, 1ull, 1ull, 99ull},
-                              {9ull, 1ull, 2ull, 99ull}, {11ull, 0ull, 3ull, 99ull}};
-    const unsigned long long hand_levels[8] = {0ull, 1ull, 1ull, 2ull, 2ull, 2ull, 2ull, 3ull};
-    unsigned long long blocks = 0ull;
-    unsigned long long levels = 0ull;
-    int ok = sort_first_pool(hand, 8ull, &blocks, &levels) && (blocks == 5ull) && (levels == 4ull);
+    SortFirstCount hand[8] = {{0ULL, 5ULL, 5ULL, 99ULL}, {1ULL, 3ULL, 4ULL, 99ULL}, {2ULL, 4ULL, 4ULL, 99ULL},
+                              {3ULL, 0ULL, 1ULL, 99ULL}, {5ULL, 1ULL, 2ULL, 99ULL}, {7ULL, 1ULL, 1ULL, 99ULL},
+                              {9ULL, 1ULL, 2ULL, 99ULL}, {11ULL, 0ULL, 3ULL, 99ULL}};
+    const unsigned long long hand_levels[8] = {0ULL, 1ULL, 1ULL, 2ULL, 2ULL, 2ULL, 2ULL, 3ULL};
+    unsigned long long blocks = 0ULL;
+    unsigned long long levels = 0ULL;
+    int ok = sort_first_pool(hand, 8ULL, &blocks, &levels) && (blocks == 5ULL) && (levels == 4ULL);
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         ok = ok && (hand[at].level == hand_levels[at]);
@@ -1376,66 +1376,66 @@ static void sort_test_first_pool(SimResults *results)
               " shares their level: 5 blocks at 4 levels");
     // 411991917161190546 / 910402092372200759 is above 839884193750092557 / 2185629813747135544, and the two pool;
     // taken mod 2^64 the cross products point the other way
-    SortFirstCount above[2] = {{4ull, 839884193750092557ull, 2185629813747135544ull, 99ull},
-                               {9ull, 411991917161190546ull, 910402092372200759ull, 99ull}};
-    ok = sort_first_pool(above, 2ull, &blocks, &levels) && (blocks == 1ull) && (levels == 1ull) &&
-         (above[0].level == 0ull) && (above[1].level == 0ull);
+    SortFirstCount above[2] = {{4ULL, 839884193750092557ULL, 2185629813747135544ULL, 99ULL},
+                               {9ULL, 411991917161190546ULL, 910402092372200759ULL, 99ULL}};
+    ok = sort_first_pool(above, 2ULL, &blocks, &levels) && (blocks == 1ULL) && (levels == 1ULL) &&
+         (above[0].level == 0ULL) && (above[1].level == 0ULL);
     sim_check(results, ok, "a share above the one before it by cross products past 64 bits pools with it");
     // 219052283299494059 / 554932194672511887 is below 956727707341997303 / 964240444945033050, a level of its own;
     // taken mod 2^64 the cross products point the other way
-    SortFirstCount below[2] = {{4ull, 956727707341997303ull, 964240444945033050ull, 99ull},
-                               {9ull, 219052283299494059ull, 554932194672511887ull, 99ull}};
-    ok = sort_first_pool(below, 2ull, &blocks, &levels) && (blocks == 2ull) && (levels == 2ull) &&
-         (below[0].level == 0ull) && (below[1].level == 1ull);
+    SortFirstCount below[2] = {{4ULL, 956727707341997303ULL, 964240444945033050ULL, 99ULL},
+                               {9ULL, 219052283299494059ULL, 554932194672511887ULL, 99ULL}};
+    ok = sort_first_pool(below, 2ULL, &blocks, &levels) && (blocks == 2ULL) && (levels == 2ULL) &&
+         (below[0].level == 0ULL) && (below[1].level == 1ULL);
     sim_check(results, ok, "a share below the one before it by cross products past 64 bits opens a level");
-    SortFirstCount none[1] = {{0ull, 0ull, 0ull, 99ull}};
-    SortFirstCount over[1] = {{0ull, 3ull, 2ull, 99ull}};
-    SortFirstCount same[2] = {{4ull, 1ull, 1ull, 99ull}, {4ull, 1ull, 2ull, 99ull}};
-    SortFirstCount down[2] = {{5ull, 1ull, 1ull, 99ull}, {4ull, 1ull, 1ull, 99ull}};
-    SortFirstCount over_limit[2] = {{0ull, 1ull, 0x8000000000000000ull, 99ull},
-                                    {1ull, 1ull, 0x8000000000000000ull, 99ull}};
-    sim_check(results, sort_first_pool(none, 1ull, &blocks, &levels) == 0, "a distance with no pairs errors");
-    sim_check(results, sort_first_pool(over, 1ull, &blocks, &levels) == 0, "more firsts than pairs error");
-    sim_check(results, sort_first_pool(same, 2ull, &blocks, &levels) == 0, "a distance given twice errors");
-    sim_check(results, sort_first_pool(down, 2ull, &blocks, &levels) == 0, "distances out of order error");
+    SortFirstCount none[1] = {{0ULL, 0ULL, 0ULL, 99ULL}};
+    SortFirstCount over[1] = {{0ULL, 3ULL, 2ULL, 99ULL}};
+    SortFirstCount same[2] = {{4ULL, 1ULL, 1ULL, 99ULL}, {4ULL, 1ULL, 2ULL, 99ULL}};
+    SortFirstCount down[2] = {{5ULL, 1ULL, 1ULL, 99ULL}, {4ULL, 1ULL, 1ULL, 99ULL}};
+    SortFirstCount over_limit[2] = {{0ULL, 1ULL, 0x8000000000000000ULL, 99ULL},
+                                    {1ULL, 1ULL, 0x8000000000000000ULL, 99ULL}};
+    sim_check(results, sort_first_pool(none, 1ULL, &blocks, &levels) == 0, "a distance with no pairs errors");
+    sim_check(results, sort_first_pool(over, 1ULL, &blocks, &levels) == 0, "more firsts than pairs error");
+    sim_check(results, sort_first_pool(same, 2ULL, &blocks, &levels) == 0, "a distance given twice errors");
+    sim_check(results, sort_first_pool(down, 2ULL, &blocks, &levels) == 0, "distances out of order error");
     sim_check(results,
-              (sort_first_pool(over_limit, 2ull, &blocks, &levels) == 0) && (over_limit[0].level == 99ull) &&
-                  (over_limit[1].level == 99ull),
+              (sort_first_pool(over_limit, 2ULL, &blocks, &levels) == 0) && (over_limit[0].level == 99ULL) &&
+                  (over_limit[1].level == 99ULL),
               "pairs summing to 2^64 error and set no level");
-    sim_check(results, sort_first_pool(hand, 8ull, NULL, &levels) == 0, "nowhere to write the blocks errors");
-    blocks = 7ull;
-    levels = 7ull;
-    sim_check(results, (sort_first_pool(NULL, 0ull, &blocks, &levels) == 1) && (blocks == 0ull) && (levels == 0ull),
+    sim_check(results, sort_first_pool(hand, 8ULL, NULL, &levels) == 0, "nowhere to write the blocks errors");
+    blocks = 7ULL;
+    levels = 7ULL;
+    sim_check(results, (sort_first_pool(NULL, 0ULL, &blocks, &levels) == 1) && (blocks == 0ULL) && (levels == 0ULL),
               "no distances pool into no blocks at no levels");
     SortFirstCount drawn[SORT_TEST_POOL_DRAWN_MAX];
     unsigned long long host[SORT_TEST_POOL_DRAWN_MAX];
-    unsigned long long distances = 0ull;
-    unsigned long long all_blocks = 0ull;
-    unsigned long long all_levels = 0ull;
+    unsigned long long distances = 0ULL;
+    unsigned long long all_blocks = 0ULL;
+    unsigned long long all_levels = 0ULL;
     ok = 1;
     for (unsigned int draw = 0u; draw < SORT_TEST_POOL_DRAWS; draw += 1u)
     {
-        const unsigned long long key = 0x9001ull + draw;
+        const unsigned long long key = 0x9001ULL + draw;
         // a draw below 30, plus one, fits unsigned int
-        const unsigned int count = 1u + (unsigned int)sim_draw_below(key, 0ull, SORT_TEST_POOL_DRAWN_MAX);
-        unsigned long long length = 0ull;
+        const unsigned int count = 1u + (unsigned int)sim_draw_below(key, 0ULL, SORT_TEST_POOL_DRAWN_MAX);
+        unsigned long long length = 0ULL;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            length += 1ull + sim_draw_below(key, 1ull + (3ull * at), 5ull);
+            length += 1ULL + sim_draw_below(key, 1ULL + (3ULL * at), 5ULL);
             drawn[at].length = length;
-            drawn[at].pairs = 1ull + sim_draw_below(key, 2ull + (3ull * at), 9ull);
-            drawn[at].firsts = sim_draw_below(key, 3ull + (3ull * at), drawn[at].pairs + 1ull);
-            drawn[at].level = 99ull;
+            drawn[at].pairs = 1ULL + sim_draw_below(key, 2ULL + (3ULL * at), 9ULL);
+            drawn[at].firsts = sim_draw_below(key, 3ULL + (3ULL * at), drawn[at].pairs + 1ULL);
+            drawn[at].level = 99ULL;
         }
         sort_test_levels(drawn, count, host);
         const int pooled = sort_first_pool(drawn, count, &blocks, &levels);
-        unsigned long long max = 0ull;
+        unsigned long long max = 0ULL;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             ok = ok && pooled && (drawn[at].level == host[at]);
             max = (host[at] > max) ? host[at] : max;
         }
-        ok = ok && (levels == (max + 1ull)) && (blocks >= levels) && (blocks <= count);
+        ok = ok && (levels == (max + 1ULL)) && (blocks >= levels) && (blocks <= count);
         distances += count;
         all_blocks += blocks;
         all_levels += levels;
@@ -1465,15 +1465,15 @@ typedef struct
 static void sort_test_first_draw(SortTestDrawn *drawn)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = drawn, .bytes = sizeof(*drawn), .val = 0);
-    const unsigned long long key = 0xF1257ull;
-    unsigned long long counter = 0ull;
+    const unsigned long long key = 0xF1257ULL;
+    unsigned long long counter = 0ULL;
     for (unsigned int frame = 0u; frame < SORT_TEST_FIRST_FRAMES; frame += 1u)
     {
         // a draw below 5, plus one, fits unsigned int
         const unsigned int count = (frame == SORT_TEST_FIRST_EMPTY)
                                        ? 0u
                                        : (1u + (unsigned int)sim_draw_below(key, counter, SORT_TEST_FIRST_POINTS));
-        counter += 1ull;
+        counter += 1ULL;
         unsigned char taken[SORT_TEST_FIRST_VOXELS];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = sizeof(taken), .val = 0);
         for (unsigned int point = 0u; point < count; point += 1u)
@@ -1483,7 +1483,7 @@ static void sort_test_first_draw(SortTestDrawn *drawn)
             {
                 // a draw below the view's 128 voxels fits unsigned int
                 voxel = (unsigned int)sim_draw_below(key, counter, SORT_TEST_FIRST_VOXELS);
-                counter += 1ull;
+                counter += 1ULL;
             }
             taken[voxel] = 1u;
             const unsigned int plane = SORT_TEST_FIRST_SIDE * SORT_TEST_FIRST_SIDE;
@@ -1493,8 +1493,8 @@ static void sort_test_first_draw(SortTestDrawn *drawn)
         }
         for (unsigned int axis = 0u; (frame != 0u) && (axis < ENGINE_AXES); axis += 1u)
         {
-            drawn->lags[frame][axis] = (int)sim_draw_below(key, counter, 3ull) - 1;
-            counter += 1ull;
+            drawn->lags[frame][axis] = (int)sim_draw_below(key, counter, 3ULL) - 1;
+            counter += 1ULL;
         }
         drawn->counts[frame] = count;
     }
@@ -1591,13 +1591,13 @@ static unsigned int sort_test_first_count(const unsigned int *links, unsigned in
                     counts[moved] = counts[moved - 1u];
                 }
                 counts[place].length = length;
-                counts[place].firsts = 0ull;
-                counts[place].pairs = 0ull;
-                counts[place].level = 0ull;
+                counts[place].firsts = 0ULL;
+                counts[place].pairs = 0ULL;
+                counts[place].level = 0ULL;
                 distinct += 1u;
             }
-            counts[place].firsts += ((gate[6] & SORT_GATE_FORWARD) != 0u) ? 1ull : 0ull;
-            counts[place].pairs += 1ull;
+            counts[place].firsts += ((gate[6] & SORT_GATE_FORWARD) != 0u) ? 1ULL : 0ULL;
+            counts[place].pairs += 1ULL;
         }
         at += SORT_GATE_WORDS * pairs;
     }
@@ -1641,7 +1641,7 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
     unsigned long long need[SORT_TEST_FIRST_PAIRS_MAX];
     for (unsigned int pair = 0u; pair < SORT_TEST_FIRST_PAIRS_MAX; pair += 1u)
     {
-        need[pair] = 1ull;
+        need[pair] = 1ULL;
     }
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
@@ -1660,8 +1660,8 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
         ok = (now[0] == was[0]) && (now[1] == was[1]) && (now[0] < sources) && (now[1] < targets) &&
              (now[5] == was[5]) && (now[5] < components) && (((now[6] ^ was[6]) & ~SORT_GATE_CHOSEN) == 0u) &&
              (place < distinct) && (cost[pair] == levels[place]);
-        need[ok ? now[5] : 0u] += ok ? cost[pair] : 0ull;
-        sums->changed += (((now[6] ^ was[6]) & SORT_GATE_CHOSEN) != 0u) ? 1ull : 0ull;
+        need[ok ? now[5] : 0u] += ok ? cost[pair] : 0ULL;
+        sums->changed += (((now[6] ^ was[6]) & SORT_GATE_CHOSEN) != 0u) ? 1ULL : 0ULL;
     }
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
@@ -1692,13 +1692,13 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
     links.cost = cost;
     links.flags = flags;
     ok = ok && (pooled[4] == chosen) && (sort_test_max_links(&links, sources, targets) == chosen);
-    unsigned long long counted[3] = {0ull, 0ull, 0ull};
+    unsigned long long counted[3] = {0ULL, 0ULL, 0ULL};
     for (unsigned int component = 0u; ok && (component < components); component += 1u)
     {
         unsigned int members[SORT_TEST_FIRST_PAIRS_MAX];
         unsigned int count = 0u;
         unsigned int chosen_links = 0u;
-        unsigned long long chosen_cost = 0ull;
+        unsigned long long chosen_cost = 0ULL;
         for (unsigned int pair = 0u; pair < pairs; pair += 1u)
         {
             if (gate[(SORT_GATE_WORDS * pair) + 5u] != component)
@@ -1708,12 +1708,12 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
             members[count] = pair;
             count += 1u;
             chosen_links += ((flags[pair] & SORT_GATE_CHOSEN) != 0u) ? 1u : 0u;
-            chosen_cost += ((flags[pair] & SORT_GATE_CHOSEN) != 0u) ? cost[pair] : 0ull;
+            chosen_cost += ((flags[pair] & SORT_GATE_CHOSEN) != 0u) ? cost[pair] : 0ULL;
         }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = source_used, .bytes = sizeof(source_used), .val = 0);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = target_used, .bytes = sizeof(target_used), .val = 0);
-        SortTestEnumeration enumeration = {&links, members, count, source_used, target_used, 0u, 0ull};
-        sort_test_enumerate(&enumeration, 0u, 0u, 0ull);
+        SortTestEnumeration enumeration = {&links, members, count, source_used, target_used, 0u, 0ULL};
+        sort_test_enumerate(&enumeration, 0u, 0u, 0ULL);
         ok = (count != 0u) && (enumeration.best_links == chosen_links) && (enumeration.best_cost == chosen_cost);
         for (unsigned int one = 0u; ok && (one < count); one += 1u)
         {
@@ -1729,19 +1729,19 @@ static int sort_test_first_pair(const SortTestDrawn *drawn, unsigned int frame, 
                 const int *const source_b = drawn->places[frame][source[b]];
                 const int *const target_a = drawn->places[frame + 1u][target[a]];
                 const int *const target_b = drawn->places[frame + 1u][target[b]];
-                const long long dot = (16ll * (source_a[0] - source_b[0]) * (target_a[0] - target_b[0])) +
+                const long long dot = (16LL * (source_a[0] - source_b[0]) * (target_a[0] - target_b[0])) +
                                       ((long long)(source_a[1] - source_b[1]) * (target_a[1] - target_b[1])) +
                                       ((long long)(source_a[2] - source_b[2]) * (target_a[2] - target_b[2]));
-                counted[(dot > 0ll) ? 0 : ((dot == 0ll) ? 1 : 2)] += 1ull;
+                counted[(dot > 0LL) ? 0 : ((dot == 0LL) ? 1 : 2)] += 1ULL;
             }
         }
-        sums->enumerated += ok ? 1ull : 0ull;
+        sums->enumerated += ok ? 1ULL : 0ULL;
     }
     for (unsigned int at = 0u; ok && (at < 3u); at += 1u)
     {
         ok = (pooled[5u + (2u * at)] | ((unsigned long long)pooled[6u + (2u * at)] << 32u)) == counted[at];
     }
-    sums->pairs += 1ull;
+    sums->pairs += 1ULL;
     sums->gate += pairs;
     sums->components += components;
     sums->chosen += chosen;
@@ -1779,7 +1779,7 @@ static void sort_test_first_walk(SimResults *results, const char *set)
     sim_check(results, ok, "O7's drawn sample is written twice, as plain and as pooled");
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const unsigned long long voxel_pm[3] = {1625000ull, 406250ull, 406250ull};
+    const unsigned long long voxel_pm[3] = {1625000ULL, 406250ULL, 406250ULL};
     char *const plain_name[1] = {(char *)"plain"};
     char *const pooled_name[1] = {(char *)"pooled"};
     char *const wide_name[1] = {(char *)"wide"};
@@ -1825,8 +1825,8 @@ static void sort_test_first_walk(SimResults *results, const char *set)
               "every pooled frame pair is the host's: the plain pair's gate and source records, each cost"
               " its distance's level, K - cost, and the chosen links the max links at the least cost");
     sim_check(results, ok && (sums.enumerated == sums.components), "every drawn component is enumerated");
-    sim_check(results, sums.changed != 0ull, "O7 changes chosen links of the drawn sample's first pass");
-    unsigned long long max = 0ull;
+    sim_check(results, sums.changed != 0ULL, "O7 changes chosen links of the drawn sample's first pass");
+    unsigned long long max = 0ULL;
     for (unsigned int one = 0u; ok && (one < distinct); one += 1u)
     {
         max = (levels[one] > max) ? levels[one] : max;
@@ -1838,7 +1838,7 @@ static void sort_test_first_walk(SimResults *results, const char *set)
     mmgr_line_put(&results->line, " gate pairs at ");
     mmgr_line_decimal(&results->line, ok ? distinct : 0u, 1u);
     mmgr_line_put(&results->line, " distances pooled to ");
-    mmgr_line_decimal(&results->line, ok ? (max + 1ull) : 0ull, 1u);
+    mmgr_line_decimal(&results->line, ok ? (max + 1ULL) : 0ULL, 1u);
     mmgr_line_put(&results->line, " levels; ");
     mmgr_line_decimal(&results->line, sums.components, 1u);
     mmgr_line_put(&results->line, " components, all enumerated; ");

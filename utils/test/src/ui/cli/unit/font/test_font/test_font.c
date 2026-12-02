@@ -67,8 +67,8 @@ void test_a_square_of_four_draws_five_by_four(void)
 {
     FontMask mask;
     square_rasterized(0.0f, 0.0f, 4.0f, 4.0f, &mask);
-    TEST_ASSERT_EQUAL_UINT64(5ull, mask.width);
-    TEST_ASSERT_EQUAL_UINT64(4ull, mask.height);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, mask.width);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, mask.height);
 }
 
 void test_a_pixel_inside_is_fully_covered(void)
@@ -111,7 +111,7 @@ void test_a_slope_across_two_cells_of_a_row_covers_each_by_its_area(void)
 {
     FontMask mask;
     triangle_rasterized(&mask);
-    TEST_ASSERT_EQUAL_UINT64(2ull, mask.height);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, mask.height);
     TEST_ASSERT_FLOAT_WITHIN(1e-3f, 1.0f, mask.cover[(1u * mask.width) + 1u]);
     TEST_ASSERT_FLOAT_WITHIN(1e-3f, 0.75f, mask.cover[(1u * mask.width) + 2u]);
     TEST_ASSERT_FLOAT_WITHIN(1e-3f, 0.25f, mask.cover[(1u * mask.width) + 3u]);
@@ -146,12 +146,12 @@ void test_h_draws_ink_and_not_everywhere(void)
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1u, s_contours.contours);
     FontMask mask;
     EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = &s_contours, .mask_bits = &mask, .cover = s_cover, .capacity = sizeof(s_cover) / sizeof(s_cover[0]), .scratch = s_scratch, .scratch_bytes = sizeof(s_scratch));
-    unsigned long long painted = 0ull;
-    for (unsigned long long at = 0ull; at < mask.width * mask.height; at += 1ull)
+    unsigned long long painted = 0ULL;
+    for (unsigned long long at = 0ULL; at < mask.width * mask.height; at += 1ULL)
     {
-        painted += (mask.cover[at] > 0.5f) ? 1ull : 0ull;
+        painted += (mask.cover[at] > 0.5f) ? 1ULL : 0ULL;
     }
-    TEST_ASSERT_GREATER_THAN_UINT64(20ull, painted);
+    TEST_ASSERT_GREATER_THAN_UINT64(20ULL, painted);
     TEST_ASSERT_LESS_THAN_UINT64(mask.width * mask.height, painted);
 }
 

@@ -38,12 +38,12 @@
 
 #define ODD_TEST_VOXELS_MAX (5u * 9u * 11u)
 
-#define ODD_TEST_TYPES 4ull
+#define ODD_TEST_TYPES 4ULL
 
 // the max the test puts on the device at once: the volume, the key's lanes, the sweep's lanes, the sweep's narrow and
 // wide planes and the key's scratch, each at max ENGINE_RESIDUAL_LIMBS a voxel
 #define ODD_TEST_DECLARED                                                                                              \
-    ((unsigned long long)ODD_TEST_VOXELS_MAX * ((6ull * ENGINE_RESIDUAL_LIMBS) + 1ull) * sizeof(unsigned int))
+    ((unsigned long long)ODD_TEST_VOXELS_MAX * ((6ULL * ENGINE_RESIDUAL_LIMBS) + 1ULL) * sizeof(unsigned int))
 
 static const unsigned int ODD_TEST_EXTENT[ODD_TEST_EXTENTS][ENGINE_AXES] = {
     {1u, 1u, 1u}, {3u, 1u, 7u}, {5u, 9u, 11u}, {4u, 6u, 5u}, {2u, 8u, 3u}};
@@ -140,17 +140,17 @@ typedef struct
 // the input position a tap reads, reflected at the edges as the key's fold table reflects it
 static unsigned int odd_test_reflect(long long position, long long length)
 {
-    const long long period = 2ll * length;
+    const long long period = 2LL * length;
     long long folded = position % period;
-    folded += (folded < 0ll) ? period : 0ll;
-    folded = (folded >= length) ? (period - 1ll - folded) : folded;
+    folded += (folded < 0LL) ? period : 0LL;
+    folded = (folded >= length) ? (period - 1LL - folded) : folded;
     // folded lies in [0, length), and length is an extent of at max 11
     return (unsigned int)folded;
 }
 
 static unsigned long long odd_test_binomial(unsigned int order, unsigned int tap)
 {
-    unsigned long long value = 1ull;
+    unsigned long long value = 1ULL;
     for (unsigned int step = 0u; step < tap; step += 1u)
     {
         value = (value * (unsigned long long)(order - step)) / (unsigned long long)(step + 1u);
@@ -167,10 +167,10 @@ static unsigned int odd_test_row(unsigned int order, unsigned int comb, const un
     unsigned int taps = order + ones;
     for (unsigned int tap = 0u; tap < taps; tap += 1u)
     {
-        row[tap] = 0ull;
+        row[tap] = 0ULL;
         for (unsigned int one = 0u; one < ones; one += 1u)
         {
-            row[tap] += ((one <= tap) && ((tap - one) <= order)) ? odd_test_binomial(order, tap - one) : 0ull;
+            row[tap] += ((one <= tap) && ((tap - one) <= order)) ? odd_test_binomial(order, tap - one) : 0ULL;
         }
     }
     for (unsigned int spacing = 0u; spacing < ODD_TEST_SPACINGS; spacing += 1u)
@@ -183,9 +183,9 @@ static unsigned int odd_test_row(unsigned int order, unsigned int comb, const un
             for (unsigned int tap = 0u; tap < wider; tap += 1u)
             {
                 paired[tap] =
-                    ((tap < taps) ? row[tap] : 0ull) +
-                    (((tap >= apart) && ((tap - apart) < taps)) ? (2ull * row[tap - apart]) : 0ull) +
-                    (((tap >= (2u * apart)) && ((tap - (2u * apart)) < taps)) ? row[tap - (2u * apart)] : 0ull);
+                    ((tap < taps) ? row[tap] : 0ULL) +
+                    (((tap >= apart) && ((tap - apart) < taps)) ? (2ULL * row[tap - apart]) : 0ULL) +
+                    (((tap >= (2u * apart)) && ((tap - (2u * apart)) < taps)) ? row[tap - (2u * apart)] : 0ULL);
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = paired,
                        .bytes = (size_t)wider * sizeof(unsigned long long));
@@ -210,7 +210,7 @@ static void odd_test_axis(const unsigned int *extent, unsigned int axis, unsigne
     {
         const unsigned int coordinate = (voxel / stride) % extent[axis];
         const unsigned int line = voxel - (coordinate * stride);
-        unsigned long long sum = 0ull;
+        unsigned long long sum = 0ULL;
         for (unsigned int tap = 0u; tap < taps; tap += 1u)
         {
             const unsigned int read =
@@ -274,20 +274,20 @@ static void odd_test_expect(const unsigned int *extent, const OddTestOrders *ord
 // the lanes read back against the expected residual in ENGINE_RESIDUAL_LIMBS limbs of two's complement
 static unsigned long long odd_test_differ(const OddTestHost *host, unsigned int voxels)
 {
-    unsigned long long differ = 0ull;
+    unsigned long long differ = 0ULL;
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
         // the expected value's 64-bit two's complement
         const unsigned long long bits = (unsigned long long)host->expected[voxel];
         const unsigned int *const limbs = &host->lanes[(size_t)voxel * ENGINE_RESIDUAL_LIMBS];
-        const unsigned int extension = (host->expected[voxel] < 0ll) ? 0xFFFFFFFFu : 0u;
+        const unsigned int extension = (host->expected[voxel] < 0LL) ? 0xFFFFFFFFu : 0u;
         // the low and high halves of the 64-bit pattern
-        int same = (limbs[0] == (unsigned int)(bits & 0xFFFFFFFFull)) && (limbs[1] == (unsigned int)(bits >> 32u));
+        int same = (limbs[0] == (unsigned int)(bits & 0xFFFFFFFFULL)) && (limbs[1] == (unsigned int)(bits >> 32u));
         for (unsigned int limb = 2u; limb < ENGINE_RESIDUAL_LIMBS; limb += 1u)
         {
             same = same && (limbs[limb] == extension);
         }
-        differ += (same != 0) ? 0ull : 1ull;
+        differ += (same != 0) ? 0ULL : 1ULL;
     }
     return differ;
 }
@@ -347,7 +347,7 @@ static int odd_test_key(const unsigned int *extent, const OddTestOrders *orders,
     atom.depth = extent[0];
     atom.height = extent[1];
     atom.width = extent[2];
-    const CycleRunRequest run = {key, &atom, 1ull, ENGINE_RESIDUAL_LIMBS, device->key_out, &error};
+    const CycleRunRequest run = {key, &atom, 1ULL, ENGINE_RESIDUAL_LIMBS, device->key_out, &error};
     ok = ok && (cycle_run(&run) == 1L) && odd_test_read(device->key_out, extent[0] * extent[1] * extent[2], host);
     cycle_key_release(key);
     return ok;
@@ -390,14 +390,14 @@ static void odd_test_case(SimResults *results, const unsigned int *extent, unsig
         const unsigned int type = (unsigned int)(draw % ODD_TEST_TYPES);
         // the draw's bits past the type, masked to 16, fit unsigned int
         const unsigned int value =
-            (type == 0u) ? 0u : ((type == 1u) ? 0xFFFFu : (unsigned int)((draw >> 8u) & 0xFFFFull));
+            (type == 0u) ? 0u : ((type == 1u) ? 0xFFFFu : (unsigned int)((draw >> 8u) & 0xFFFFULL));
         // a value of at max 16 bits narrows to unsigned short exactly
         host->volume[voxel] = (unsigned short)value;
     }
     odd_test_expect(extent, &set, host);
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
-        counts->nonzero += (host->expected[voxel] != 0ll) ? 1ull : 0ull;
+        counts->nonzero += (host->expected[voxel] != 0LL) ? 1ULL : 0ULL;
     }
     counts->lanes += voxels;
     const int placed =
@@ -405,11 +405,11 @@ static void odd_test_case(SimResults *results, const unsigned int *extent, unsig
     const int keyed = placed && odd_test_key(extent, &set, device, host);
     sim_check(results, keyed, "the key is encoded from the residual's program and run");
     const unsigned long long key_differ = keyed ? odd_test_differ(host, voxels) : voxels;
-    sim_check(results, key_differ == 0ull, "every lane of the key's residual is the residual's definition");
+    sim_check(results, key_differ == 0ULL, "every lane of the key's residual is the residual's definition");
     const int swept = placed && odd_test_sweep(extent, &set, device, host);
     sim_check(results, swept, "the unit sweeps run on the same orders");
     const unsigned long long sweep_differ = swept ? odd_test_differ(host, voxels) : voxels;
-    sim_check(results, sweep_differ == 0ull, "every lane of the unit sweeps' residual is the residual's definition");
+    sim_check(results, sweep_differ == 0ULL, "every lane of the unit sweeps' residual is the residual's definition");
     counts->key_differ += key_differ;
     counts->sweep_differ += sweep_differ;
 }
@@ -445,14 +445,14 @@ static void odd_test_report(SimResults *results, unsigned int orders, const OddT
                 mmgr_line_put(&results->line, " s");
                 mmgr_line_decimal(&results->line, axis, 1u);
                 mmgr_line_ch(&results->line, ':');
-                mmgr_line_decimal(&results->line, 1ull << spacing, 1u);
+                mmgr_line_decimal(&results->line, 1ULL << spacing, 1u);
             }
             for (unsigned int pair = 0u; pair < ODD_TEST_BACKGROUND_SPACED[orders][axis][spacing]; pair += 1u)
             {
                 mmgr_line_put(&results->line, " b");
                 mmgr_line_decimal(&results->line, axis, 1u);
                 mmgr_line_ch(&results->line, ':');
-                mmgr_line_decimal(&results->line, 1ull << spacing, 1u);
+                mmgr_line_decimal(&results->line, 1ULL << spacing, 1u);
             }
         }
     }
@@ -471,7 +471,7 @@ static void odd_test_report(SimResults *results, unsigned int orders, const OddT
 // the lanes read back that are zero in every limb, over the voxels whose window of `taps` along the line lies inside it
 static unsigned long long odd_test_inside_nonzero(const OddTestHost *host, unsigned int length, unsigned int taps)
 {
-    unsigned long long nonzero = 0ull;
+    unsigned long long nonzero = 0ULL;
     const unsigned int start = taps / 2u;
     for (unsigned int voxel = start; (voxel + taps) <= (length + start); voxel += 1u)
     {
@@ -480,7 +480,7 @@ static unsigned long long odd_test_inside_nonzero(const OddTestHost *host, unsig
         {
             bits |= host->lanes[((size_t)voxel * ENGINE_RESIDUAL_LIMBS) + limb];
         }
-        nonzero += (bits != 0u) ? 1ull : 0ull;
+        nonzero += (bits != 0u) ? 1ULL : 0ULL;
     }
     return nonzero;
 }
@@ -508,15 +508,15 @@ static void odd_test_period(SimResults *results, const OddTestDevice *device, Od
         const OddTestOrders with_comb = {smooth, background, combed, ODD_TEST_NONE_SPACED, ODD_TEST_NONE_SPACED};
         const OddTestOrders without = {smooth, background, bare, ODD_TEST_NONE_SPACED, ODD_TEST_NONE_SPACED};
         const int key_combed = placed && odd_test_key(extent, &with_comb, device, host);
-        const unsigned long long key_left = key_combed ? odd_test_inside_nonzero(host, extent[2], taps) : 1ull;
+        const unsigned long long key_left = key_combed ? odd_test_inside_nonzero(host, extent[2], taps) : 1ULL;
         const int sweep_combed = placed && odd_test_sweep(extent, &with_comb, device, host);
-        const unsigned long long sweep_left = sweep_combed ? odd_test_inside_nonzero(host, extent[2], taps) : 1ull;
+        const unsigned long long sweep_left = sweep_combed ? odd_test_inside_nonzero(host, extent[2], taps) : 1ULL;
         const int key_bare = placed && odd_test_key(extent, &without, device, host);
         const unsigned long long bare_left =
-            key_bare ? odd_test_inside_nonzero(host, extent[2], background[2] + 1u) : 0ull;
-        sim_check(results, (key_left == 0ull) && (sweep_left == 0ull),
+            key_bare ? odd_test_inside_nonzero(host, extent[2], background[2] + 1u) : 0ULL;
+        sim_check(results, (key_left == 0ULL) && (sweep_left == 0ULL),
                   "a comb of n sends a period of n to zero on every lane inside the line, key and unit sweeps alike");
-        sim_check(results, bare_left != 0ull, "without the comb the same lanes are not all zero");
+        sim_check(results, bare_left != 0ULL, "without the comb the same lanes are not all zero");
         mmgr_line_put(&results->line, "  a period of ");
         mmgr_line_decimal(&results->line, period, 1u);
         mmgr_line_put(&results->line, " along 41 voxels: with its comb, ");
@@ -619,10 +619,10 @@ int program_main(int count, char **arguments)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
         for (unsigned int extent = 0u; extent < ODD_TEST_EXTENTS; extent += 1u)
         {
-            const unsigned long long key = 0x0DD5ull + ((unsigned long long)orders * ODD_TEST_EXTENTS) + extent;
+            const unsigned long long key = 0x0DD5ULL + ((unsigned long long)orders * ODD_TEST_EXTENTS) + extent;
             odd_test_case(&results, ODD_TEST_EXTENT[extent], orders, key, &device, host, &counts);
         }
-        sim_check(&results, counts.nonzero != 0ull, "the residuals compared are not all zero");
+        sim_check(&results, counts.nonzero != 0ULL, "the residuals compared are not all zero");
         odd_test_report(&results, orders, &counts);
     }
     if (passed)

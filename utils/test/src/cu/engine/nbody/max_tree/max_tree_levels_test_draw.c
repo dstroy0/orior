@@ -28,10 +28,10 @@ void levels_check(LevelsResults *results, int passed, const char *what, unsigned
 
 unsigned long long levels_draw(unsigned long long *state)
 {
-    *state += 0x9E3779B97F4A7C15ull;
+    *state += 0x9E3779B97F4A7C15ULL;
     unsigned long long mixed = *state;
-    mixed = (mixed ^ (mixed >> 30u)) * 0xBF58476D1CE4E5B9ull;
-    mixed = (mixed ^ (mixed >> 27u)) * 0x94D049BB133111EBull;
+    mixed = (mixed ^ (mixed >> 30u)) * 0xBF58476D1CE4E5B9ULL;
+    mixed = (mixed ^ (mixed >> 27u)) * 0x94D049BB133111EBULL;
     return mixed ^ (mixed >> 31u);
 }
 
@@ -44,12 +44,12 @@ static void levels_volume_fill(LevelsVolume *volume)
         const unsigned long long bits = (unsigned long long)volume->value[voxel];
         unsigned int *const limbs = &volume->residual[voxel * ENGINE_RESIDUAL_LIMBS];
         // the low half of the 64-bit pattern
-        limbs[0] = (unsigned int)(bits & 0xFFFFFFFFull);
+        limbs[0] = (unsigned int)(bits & 0xFFFFFFFFULL);
         // the high half of the 64-bit pattern
         limbs[1] = (unsigned int)(bits >> 32u);
         for (unsigned int limb = 2u; limb < ENGINE_RESIDUAL_LIMBS; limb += 1u)
         {
-            limbs[limb] = (volume->value[voxel] < 0ll) ? 0xFFFFFFFFu : 0u;
+            limbs[limb] = (volume->value[voxel] < 0LL) ? 0xFFFFFFFFu : 0u;
         }
     }
 }
@@ -61,16 +61,16 @@ static void levels_rank(LevelsVolume *volume)
     for (unsigned int voxel = 0u; voxel < volume->voxels; voxel += 1u)
     {
         unsigned int below = 0u;
-        for (unsigned int other = 0u; (volume->value[voxel] > 0ll) && (other < volume->voxels); other += 1u)
+        for (unsigned int other = 0u; (volume->value[voxel] > 0LL) && (other < volume->voxels); other += 1u)
         {
-            int lower = (volume->value[other] > 0ll) && (volume->value[other] < volume->value[voxel]);
+            int lower = (volume->value[other] > 0LL) && (volume->value[other] < volume->value[voxel]);
             for (unsigned int earlier = 0u; (lower != 0) && (earlier < other); earlier += 1u)
             {
                 lower = (volume->value[earlier] != volume->value[other]) ? lower : 0;
             }
             below += (lower != 0) ? 1u : 0u;
         }
-        volume->rank[voxel] = (volume->value[voxel] > 0ll) ? (below + 1u) : 0u;
+        volume->rank[voxel] = (volume->value[voxel] > 0LL) ? (below + 1u) : 0u;
         volume->levels = (volume->rank[voxel] > volume->levels) ? volume->rank[voxel] : volume->levels;
     }
 }
@@ -83,7 +83,7 @@ void levels_fill(LevelsVolume *volume, unsigned long long *state, unsigned int d
     volume->width = width;
     volume->voxels = depth * height * width;
     // the span of values is small and positive, and fits the draw's modulus
-    const unsigned long long span = (unsigned long long)(max - least) + 1ull;
+    const unsigned long long span = (unsigned long long)(max - least) + 1ULL;
     for (unsigned int voxel = 0u; voxel < volume->voxels; voxel += 1u)
     {
         // a draw below the span is below 2^63
@@ -91,7 +91,7 @@ void levels_fill(LevelsVolume *volume, unsigned long long *state, unsigned int d
         if (wide != 0)
         {
             // a small high part moves the value across the limb boundary; the sum stays far inside 64 bits
-            value += ((long long)(levels_draw(state) % 5ull) - 2ll) * 4294967296ll;
+            value += ((long long)(levels_draw(state) % 5ULL) - 2LL) * 4294967296LL;
         }
         volume->value[voxel] = value;
     }

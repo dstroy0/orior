@@ -33,7 +33,7 @@ static const char *parsed_text(CliRequestsText text)
 static const char *request_key(const CliRequest *request)
 {
     static char s_key[256];
-    VerbaLinea line = {s_key, sizeof(s_key), 0ull};
+    VerbaLinea line = {s_key, sizeof(s_key), 0ULL};
     EMBED_CALL(cli_requests_parsed_internal.key, CliRequestsParsedCtx, .parsed_read = &s_parsed, .request = request, .out = &line);
     (void)mmgr_line_finish(&line);
     return s_key;
@@ -86,7 +86,7 @@ static void values_released(void)
 // a tree with a shared environment file and a .gitignore, and the private file made
 static void private_created(VerbaLinea *out)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     root_created("requests_private");
     cli_unity_file(s_root, "api/" CLI_REQUESTS_PUBLIC, "{\"local\": {}, \"stage\": {}}");
     cli_unity_file(s_root, ".gitignore", "target");
@@ -99,7 +99,7 @@ static unsigned long long body_read(const char *name)
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_body, sizeof(s_body));
-    return (size != QRY_MEMBER_UNREAD) ? size : 0ull;
+    return (size != QRY_MEMBER_UNREAD) ? size : 0ULL;
 }
 
 // the request `line` sends, written as a request of a file, into s_out: 1, or 0 where it is no curl line
@@ -107,8 +107,8 @@ static int curl_read(const char *line)
 {
     char written[4096];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea out = {written, sizeof(written), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {written, sizeof(written), 0ULL};
     if (!EMBED_CALL(cli_requests_table.from_curl, CliRequestsCfg, .line_text = line, .size = CLI_UNITY_LENGTH(line), .out = &out, .err_msg = &err_msg))
     {
         return 0;
@@ -126,14 +126,14 @@ static void curl_write(char *back)
 {
     char written[4096];
     memor.set(&(MemoriaCfg){.dst = &s_sent, .val = 0, .bytes = sizeof(s_sent)});
-    memor.cpy(&(MemoriaCfg){.dst = s_sent.method, .src = "PUT", .bytes = 4ull});
-    memor.cpy(&(MemoriaCfg){.dst = s_sent.url, .src = "http://h/x", .bytes = 11ull});
-    memor.cpy(&(MemoriaCfg){.dst = s_sent.header_name[0], .src = "A", .bytes = 2ull});
-    memor.cpy(&(MemoriaCfg){.dst = s_sent.header_value[0], .src = "it's", .bytes = 5ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_sent.method, .src = "PUT", .bytes = 4ULL});
+    memor.cpy(&(MemoriaCfg){.dst = s_sent.url, .src = "http://h/x", .bytes = 11ULL});
+    memor.cpy(&(MemoriaCfg){.dst = s_sent.header_name[0], .src = "A", .bytes = 2ULL});
+    memor.cpy(&(MemoriaCfg){.dst = s_sent.header_value[0], .src = "it's", .bytes = 5ULL});
     s_sent.headers = 1u;
     s_sent.body = "{}";
-    s_sent.body_size = 2ull;
-    VerbaLinea out = {written, sizeof(written), 0ull};
+    s_sent.body_size = 2ULL;
+    VerbaLinea out = {written, sizeof(written), 0ULL};
     EMBED_CALL(cli_requests_out_internal.curl_write, CliRequestsOutCtx, .sent = &s_sent, .out = &out);
     unsigned int read = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(written, out.at, &read);
@@ -148,8 +148,8 @@ static unsigned int answers_read(unsigned long long line)
     static const char s_calls[] = "### make\nGET http://h/a\n\n### other\nGET http://h/b\n\n### none\nGET "
                                   "http://h/c\n\n### big\nGET http://h/d\n";
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_requests_text_table.answers, CliRequestsTextCfg, .root = s_root, .path = "calls.http", .text = s_calls, .size = sizeof(s_calls) - 1u, .line = line, .out = &out, .err_msg = &err_msg);
     unsigned int read = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &read);
@@ -160,7 +160,7 @@ static unsigned int answers_read(unsigned long long line)
 static int answer_stored(const char *key, unsigned long long at, const char *body, unsigned long long size)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_answer.at = at;
     s_answer.status = 200u;
     s_answer.body = (const unsigned char *)body;
@@ -173,7 +173,7 @@ static void history_begun(void)
 {
     cli_unity_folder("requests_stored", s_root);
     memor.set(&(MemoriaCfg){.dst = &s_sent, .val = 0, .bytes = sizeof(s_sent)});
-    memor.cpy(&(MemoriaCfg){.dst = s_sent.method, .src = "GET", .bytes = 4ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_sent.method, .src = "GET", .bytes = 4ULL});
     s_sent.body = "";
 }
 
@@ -191,9 +191,9 @@ static void answers_stored(void)
     memor.set(&(MemoriaCfg){.dst = s_big, .val = 'x', .bytes = sizeof(s_big)});
     for (unsigned int at = 0u; at < (CLI_REQUESTS_HISTORY_MAX + 2u); at += 1u)
     {
-        TEST_ASSERT_TRUE(answer_stored("make", at, s_big, (at == 0u) ? sizeof(s_big) : 0ull));
+        TEST_ASSERT_TRUE(answer_stored("make", at, s_big, (at == 0u) ? sizeof(s_big) : 0ULL));
     }
-    TEST_ASSERT_TRUE(answer_stored("other", 99ull, "", 0ull));
+    TEST_ASSERT_TRUE(answer_stored("other", 99ULL, "", 0ULL));
 }
 
 void setUp(void)
@@ -242,7 +242,7 @@ void test_a_requests_name_method_continued_address_and_line_are_read(void)
     TEST_ASSERT_EQUAL_STRING("List them", parsed_text(list->name));
     TEST_ASSERT_EQUAL_STRING("GET", parsed_text(list->method));
     TEST_ASSERT_EQUAL_STRING("{{base}}/items?page=2", parsed_text(list->url));
-    TEST_ASSERT_EQUAL_UINT64(3ull, list->line);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, list->line);
 }
 
 void test_a_requests_headers_are_read_and_it_has_no_body(void)
@@ -277,13 +277,13 @@ void test_a_body_read_from_a_file_names_it(void)
 void test_a_line_names_the_request_it_is_in(void)
 {
     text_parsed(s_file, sizeof(s_file) - 1u);
-    TEST_ASSERT_EQUAL_PTR(&s_parsed.requests[1], EMBED_CALL(cli_requests_internal.at, CliRequestsCtx, .parsed_read = &s_parsed, .line_u64 = 14ull));
+    TEST_ASSERT_EQUAL_PTR(&s_parsed.requests[1], EMBED_CALL(cli_requests_internal.at, CliRequestsCtx, .parsed_read = &s_parsed, .line_u64 = 14ULL));
 }
 
 void test_a_line_above_the_first_names_the_first(void)
 {
     text_parsed(s_file, sizeof(s_file) - 1u);
-    TEST_ASSERT_EQUAL_PTR(&s_parsed.requests[0], EMBED_CALL(cli_requests_internal.at, CliRequestsCtx, .parsed_read = &s_parsed, .line_u64 = 0ull));
+    TEST_ASSERT_EQUAL_PTR(&s_parsed.requests[0], EMBED_CALL(cli_requests_internal.at, CliRequestsCtx, .parsed_read = &s_parsed, .line_u64 = 0ULL));
 }
 
 void test_a_requests_key_is_its_name_from_its_at_name_or_its_hash_line(void)
@@ -310,8 +310,8 @@ void test_a_files_read_is_sized_to_its_parts_and_twice_its_bytes(void)
 
 void test_the_environments_names_and_files_are_read(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     environments_written();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.environments, CliRequestsTextCfg, .root = s_root, .path = "api/v1/calls.http", .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT("{\"names\":[\"dev\",\"prod\"],\"shared\":\"api/" CLI_REQUESTS_PUBLIC "\",\"private\":\"" CLI_REQUESTS_PRIVATE "\"}", s_out, out.at);
@@ -319,7 +319,7 @@ void test_the_environments_names_and_files_are_read(void)
 
 void test_the_private_values_are_over_the_shared_and_shared_reaches_every_environment(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     environments_written();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_err_msg_root_internal.values, CliRequestsErrMsgRootCtx, .root = s_root, .path = "api/v1/calls.http", .env = "dev", .values = &s_values, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("localhost:1", value_of("host"));
@@ -330,12 +330,12 @@ void test_the_private_values_are_over_the_shared_and_shared_reaches_every_enviro
 
 void test_the_environments_and_their_values_are_read_in_cells_each_released(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     environments_written();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_err_msg_root_internal.values, CliRequestsErrMsgRootCtx, .root = s_root, .path = "api/v1/calls.http", .env = "dev", .values = &s_values, .err_msg = &err_msg));
     values_released();
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_requests_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_requests_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_requests_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_requests_owner));
 }
 
 void test_a_certificate_is_checked_unless_the_environment_specifies_not_to(void)
@@ -350,12 +350,12 @@ void test_a_certificate_is_checked_unless_the_environment_specifies_not_to(void)
 void test_a_request_created_ready_has_its_key_address_and_body_filled_in(void)
 {
     char key[256];
-    VerbaLinea key_line = {key, sizeof(key), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea key_line = {key, sizeof(key), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     environments_written();
-    char *const body_cell = g_platform_guard->temporary_buf_alloc(4096ull, g_checks_owner);
-    VerbaLinea body = {body_cell, 4096ull, 0ull};
-    const int ready = EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = s_root, .path = "api/v1/calls.http", .text = s_file, .size = sizeof(s_file) - 1u, .line_u64 = 14ull, .env = "dev", .sent_out = &s_sent, .body = &body, .key = &key_line, .err_msg = &err_msg);
+    char *const body_cell = g_platform_guard->temporary_buf_alloc(4096ULL, g_checks_owner);
+    VerbaLinea body = {body_cell, 4096ULL, 0ULL};
+    const int ready = EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = s_root, .path = "api/v1/calls.http", .text = s_file, .size = sizeof(s_file) - 1u, .line_u64 = 14ULL, .env = "dev", .sent_out = &s_sent, .body = &body, .key = &key_line, .err_msg = &err_msg);
     TEST_ASSERT_TRUE(ready);
     CLI_TEST_ASSERT_TEXT("make", key, key_line.at);
     TEST_ASSERT_EQUAL_STRING("http://localhost:1/v1/items", s_sent.url);
@@ -365,11 +365,11 @@ void test_a_request_created_ready_has_its_key_address_and_body_filled_in(void)
 
 void test_no_environment_leaves_no_host_and_the_request_is_refused(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     environments_written();
-    char *const body_cell = g_platform_guard->temporary_buf_alloc(4096ull, g_checks_owner);
-    VerbaLinea body = {body_cell, 4096ull, 0ull};
-    const int ready = EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = s_root, .path = "api/v1/calls.http", .text = s_file, .size = sizeof(s_file) - 1u, .line_u64 = 14ull, .env = NULL, .sent_out = &s_sent, .body = &body, .key = NULL, .err_msg = &err_msg);
+    char *const body_cell = g_platform_guard->temporary_buf_alloc(4096ULL, g_checks_owner);
+    VerbaLinea body = {body_cell, 4096ULL, 0ULL};
+    const int ready = EMBED_CALL(cli_requests_text_internal.ready, CliRequestsTextCtx, .root = s_root, .path = "api/v1/calls.http", .text = s_file, .size = sizeof(s_file) - 1u, .line_u64 = 14ULL, .env = NULL, .sent_out = &s_sent, .body = &body, .key = NULL, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     g_platform_guard->persistent_buf_release(body.out, g_checks_owner);
     TEST_ASSERT_FALSE(ready);
@@ -380,49 +380,49 @@ void test_a_uuid_is_of_version_4_adjacent_a_timestamp(void)
 {
     static CliRequestsValues s_none;
     static const char s_dynamic[] = "{{$uuid}} {{$timestamp}}";
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_size_internal.fill, CliRequestsTextSizeCtx, .text = s_dynamic, .size = sizeof(s_dynamic) - 1u, .values_read = &s_none, .out = &out, .err_msg = &err_msg));
-    TEST_ASSERT_GREATER_THAN_UINT64(40ull, out.at);
+    TEST_ASSERT_GREATER_THAN_UINT64(40ULL, out.at);
     TEST_ASSERT_EQUAL_CHAR('4', s_out[14]);
 }
 
 void test_time_zero_is_written_in_iso_form(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    EMBED_CALL(cli_requests_out_seconds_internal.iso, CliRequestsOutSecondsCtx, .seconds = 0ull, .out = &out);
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    EMBED_CALL(cli_requests_out_seconds_internal.iso, CliRequestsOutSecondsCtx, .seconds = 0ULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("1970-01-01T00:00:00Z", s_out, out.at);
 }
 
 void test_a_later_time_is_written_in_iso_form(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    EMBED_CALL(cli_requests_out_seconds_internal.iso, CliRequestsOutSecondsCtx, .seconds = 1760000000ull, .out = &out);
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    EMBED_CALL(cli_requests_out_seconds_internal.iso, CliRequestsOutSecondsCtx, .seconds = 1760000000ULL, .out = &out);
     CLI_TEST_ASSERT_TEXT("2025-10-09T08:53:20Z", s_out, out.at);
 }
 
 void test_the_private_file_is_created_adjacent_the_file(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     private_created(&out);
     CLI_TEST_ASSERT_TEXT("\"api/" CLI_REQUESTS_PRIVATE "\"", s_out, out.at);
 }
 
 void test_the_private_file_has_the_shared_files_environments(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     unsigned int read = CLI_JSON_NONE;
     private_created(&out);
     const unsigned long long size = body_read("api/" CLI_REQUESTS_PRIVATE);
     const CliJson *const json = cli_unity_parsed(s_body, size, &read);
-    out.at = 0ull;
+    out.at = 0ULL;
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = read, .out = &out, .indent = 0u, .sorted = 0);
     CLI_TEST_ASSERT_TEXT("{\"local\":{},\"stage\":{}}", s_out, out.at);
 }
 
 void test_the_private_file_is_named_in_the_gitignore(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     private_created(&out);
     const unsigned long long size = body_read(".gitignore");
     CLI_TEST_ASSERT_TEXT("target\n" CLI_REQUESTS_PRIVATE "\n", s_body, size);
@@ -430,10 +430,10 @@ void test_the_private_file_is_named_in_the_gitignore(void)
 
 void test_the_private_file_created_again_stores_the_one_there_and_is_named_once(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     private_created(&out);
-    out.at = 0ull;
+    out.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.private_init, CliRequestsTextCfg, .root = s_root, .path = "api/calls.http", .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT("\"api/" CLI_REQUESTS_PRIVATE "\"", s_out, out.at);
     const unsigned long long size = body_read(".gitignore");
@@ -512,13 +512,13 @@ void test_a_curl_line_written_reads_back_as_the_request(void)
 void test_a_request_stores_its_last_answers_the_last_first(void)
 {
     answers_stored();
-    const unsigned int make = answers_read(1ull);
+    const unsigned int make = answers_read(1ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json, .node = make, .type = CFG_JSON_ARRAY));
     TEST_ASSERT_EQUAL_UINT(CLI_REQUESTS_HISTORY_MAX, s_json->node[make].count);
     for (unsigned int at = 0u; at < CLI_REQUESTS_HISTORY_MAX; at += 1u)
     {
         char required[16];
-        VerbaLinea line = {required, sizeof(required), 0ull};
+        VerbaLinea line = {required, sizeof(required), 0ULL};
         const unsigned int when = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = make, .index = at), .name = "at");
         mmgr_line_decimal(&line, CLI_REQUESTS_HISTORY_MAX + 1u - at, 1u);
         TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, when);
@@ -529,14 +529,14 @@ void test_a_request_stores_its_last_answers_the_last_first(void)
 void test_each_request_stores_its_own_answers(void)
 {
     answers_stored();
-    const unsigned int other = answers_read(4ull);
+    const unsigned int other = answers_read(4ULL);
     TEST_ASSERT_EQUAL_UINT(1u, s_json->node[other].count);
 }
 
 void test_a_request_with_no_answers_stored_lists_none(void)
 {
     answers_stored();
-    const unsigned int none = answers_read(7ull);
+    const unsigned int none = answers_read(7ULL);
     TEST_ASSERT_EQUAL_UINT(0u, s_json->node[none].count);
 }
 
@@ -544,8 +544,8 @@ void test_a_large_answers_body_is_stored_cut(void)
 {
     history_begun();
     memor.set(&(MemoriaCfg){.dst = s_big, .val = 'y', .bytes = sizeof(s_big)});
-    TEST_ASSERT_TRUE(answer_stored("big", 0ull, s_big, sizeof(s_big)));
-    const unsigned int answers = answers_read(10ull);
+    TEST_ASSERT_TRUE(answer_stored("big", 0ULL, s_big, sizeof(s_big)));
+    const unsigned int answers = answers_read(10ULL);
     const unsigned int big = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = answers, .index = 0u);
     const unsigned int body = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = big, .name = "body");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json, .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = big, .name = "cut"), .type = CFG_JSON_TRUE));
@@ -556,14 +556,14 @@ void test_a_requests_key_is_its_name_or_its_method_and_address(void)
 {
     static const char s_calls[] = "### make\nGET http://h/a\n\n### other\nGET http://h/b\n\n###\nPOST http://h/c\n";
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls, .size = sizeof(s_calls) - 1u, .line = 1ull, .out = &out, .err_msg = &err_msg));
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls, .size = sizeof(s_calls) - 1u, .line = 1ULL, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT("make", s_out, out.at);
-    out.at = 0ull;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls, .size = sizeof(s_calls) - 1u, .line = 4ull, .out = &out, .err_msg = &err_msg));
+    out.at = 0ULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls, .size = sizeof(s_calls) - 1u, .line = 4ULL, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT("other", s_out, out.at);
-    out.at = 0ull;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls, .size = sizeof(s_calls) - 1u, .line = 7ull, .out = &out, .err_msg = &err_msg));
+    out.at = 0ULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_text_table.key_at, CliRequestsTextCfg, .text = s_calls, .size = sizeof(s_calls) - 1u, .line = 7ULL, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT("POST http://h/c", s_out, out.at);
 }

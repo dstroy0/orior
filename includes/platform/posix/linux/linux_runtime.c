@@ -74,10 +74,11 @@ size_t linux_storage_bytes(void)
 void *linux_storage_laid(void *area)
 {
     const size_t align = g_linux_start.template_align;
-    const size_t storage = (g_linux_start.template_memory + align - 1u) & ~(align - 1u);
     // Explicit cast reads the address of the area as a number, to round it up to the alignment
     const uintptr_t first = ((uintptr_t)area + align - 1u) & ~(uintptr_t)(align - 1u);
 #if defined(__x86_64__)
+    // the storage lies below the block of the thread on x86-64 alone
+    const size_t storage = (g_linux_start.template_memory + align - 1u) & ~(align - 1u);
     // Explicit casts step through the area as bytes, and write the self pointer of the block of the thread
     unsigned char *const block = (unsigned char *)first + storage;
     unsigned char *const data = block - storage;
@@ -108,15 +109,15 @@ void linux_thread_pointer_set(void *pointer)
 }
 
 // The start of the process, from the stack that the kernel laid. The stack holds the count of the words, the words,
-// the environment and the vector of the kernel. The thread storage of the first thread comes from the template, in pages of its own
+// the environment and the vector of the kernel. The thread storage of the first thread comes from the template, in
+// pages of its own
 #if defined(__aarch64__)
 // The value of the kind `kind` in the vector of the kernel, or 0 where the vector holds none. The helpers of the
 // compiler for atomics ask it for the features of the processor as the initializers run
 unsigned long __getauxval(unsigned long kind);
 unsigned long __getauxval(unsigned long kind)
 {
-    for (const unsigned long *entry = g_linux_start.vector; (entry != NULL) && (entry[0] != LINUX_AUX_END);
-         entry += 2)
+    for (const unsigned long *entry = g_linux_start.vector; (entry != NULL) && (entry[0] != LINUX_AUX_END); entry += 2)
     {
         if (entry[0] == kind)
         {
@@ -225,27 +226,32 @@ __attribute__((noreturn, used)) void linux_started(long *stack)
 }
 
 // The entry of the image. The kernel enters with the stack of the start. The entry passes it to linux_started on a
-// stack aligned to 16 bytes, with no frame before it
+// stack aligned to 16 bytes, with no frame before it. The entry is assembly at file scope. GCC ignores the naked
+// attribute on aarch64 and may give a C function a prologue. That would move the stack before the entry reads it
 #if defined(__x86_64__)
-__attribute__((naked, noreturn)) void _start(void)
-{
-    __asm__ volatile("xorl %ebp, %ebp\n"
-                     "movq %rsp, %rdi\n"
-                     "andq $-16, %rsp\n"
-                     "callq linux_started\n"
-                     "hlt\n");
-}
+__asm__(".text\n"
+        ".global _start\n"
+        ".type _start, @function\n"
+        "_start:\n"
+        "    xorl %ebp, %ebp\n"
+        "    movq %rsp, %rdi\n"
+        "    andq $-16, %rsp\n"
+        "    callq linux_started\n"
+        "    hlt\n"
+        ".size _start, . - _start\n");
 #else
-__attribute__((naked, noreturn)) void _start(void)
-{
-    __asm__ volatile("mov x29, #0\n"
-                     "mov x30, #0\n"
-                     "mov x0, sp\n"
-                     "and x1, x0, #-16\n"
-                     "mov sp, x1\n"
-                     "bl linux_started\n"
-                     "brk #0\n");
-}
+__asm__(".text\n"
+        ".global _start\n"
+        ".type _start, %function\n"
+        "_start:\n"
+        "    mov x29, #0\n"
+        "    mov x30, #0\n"
+        "    mov x0, sp\n"
+        "    and x1, x0, #-16\n"
+        "    mov sp, x1\n"
+        "    bl linux_started\n"
+        "    brk #0\n"
+        ".size _start, . - _start\n");
 #endif
 
 #endif

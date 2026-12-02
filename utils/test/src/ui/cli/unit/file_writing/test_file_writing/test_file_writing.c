@@ -42,7 +42,7 @@ static void assert_file(const char *path, const char *text)
 static int seal_holds_root_of(const char *path, const char *text)
 {
     char sealed[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {sealed, sizeof(sealed), 0ull};
+    VerbaLinea line = {sealed, sizeof(sealed), 0ULL};
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, KSG_SUFFIX);
     (void)mmgr_line_finish(&line);
@@ -59,7 +59,7 @@ void setUp(void)
     cli_unity_begun();
     cli_unity_folder("file_writing", s_root);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "rel.gsm", .joined = s_gsm);
-    const CliFilePiece first[2] = {{"1,1->2\n", 7ull}, {"3,5->8\n", 7ull}};
+    const CliFilePiece first[2] = {{"1,1->2\n", 7ULL}, {"3,5->8\n", 7ULL}};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = s_gsm, .pieces = first, .count = 2u));
 }
 
@@ -82,7 +82,7 @@ void test_a_markdown_file_is_written_with_no_seal(void)
     char md[CLI_PATH_MAX_LEN];
     char seal[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "notes.md", .joined = md);
-    const CliFilePiece notes[1] = {{"# notes\n", 8ull}};
+    const CliFilePiece notes[1] = {{"# notes\n", 8ULL}};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = md, .pieces = notes, .count = 1u));
     assert_file(md, "# notes\n");
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "notes.md" KSG_SUFFIX, .joined = seal);

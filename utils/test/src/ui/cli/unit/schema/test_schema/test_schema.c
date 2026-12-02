@@ -39,7 +39,7 @@ static unsigned int findings_of(const char *root, const char *name, const char *
 {
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_schema.check, CliSchemaCfg, .root = root, .path = path, .text = text, .size = CLI_UNITY_LENGTH(text), .out = &out);
     unsigned int found = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
@@ -96,7 +96,7 @@ static int offers(const CliCompletions *items, const char *label, const char *in
 static void assert_labels(const char *required, const CliCompletions *items)
 {
     char text[256];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     for (unsigned int at = 0u; at < items->count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -155,7 +155,7 @@ void test_json_reads_with_its_positions(void)
     const CliSchemaNode *const root = &s_read.node[s_read.root];
     TEST_ASSERT_EQUAL_INT(CLI_SCHEMA_OBJECT, root->type);
     TEST_ASSERT_EQUAL_UINT(3u, root->count);
-    TEST_ASSERT_EQUAL_UINT64(4ull, s_read.member[root->first].from);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, s_read.member[root->first].from);
     g_platform_guard->persistent_buf_release(s_read.node, g_cli_schema_owner);
     s_read.node = NULL;
     s_read.member = NULL;
@@ -168,7 +168,7 @@ void test_json_reads_with_its_positions(void)
 void test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell(void)
 {
     static char s_many[1u << 15u];
-    VerbaLinea many = {s_many, sizeof(s_many), 0ull};
+    VerbaLinea many = {s_many, sizeof(s_many), 0ULL};
     mmgr_line_ch(&many, '[');
     for (unsigned int item = 0u; item < 3000u; item += 1u)
     {
@@ -315,13 +315,13 @@ void test_a_schema_completes_from_its_own_schema(void)
 void test_every_schemas_text_and_tokens_are_released(void)
 {
     (void)file_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_schema_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_schema_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_schema_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_schema_owner));
 }
 
 void test_a_files_findings_and_indexed_lines_are_released(void)
 {
     (void)file_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_build_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_build_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_build_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_build_owner));
 }

@@ -43,8 +43,8 @@ int program_main(int word_count, char **words)
                          .height = frame.height),
               "a raster for the window is taken");
     CliViewFrame view = {0};
-    view.lines = 200ull;
-    view.cursor.line = 100ull;
+    view.lines = 200ULL;
+    view.cursor.line = 100ULL;
     GuiEditor painter = {0};
     painter.frame = &view;
     GuiMinimap map = {0};
@@ -64,7 +64,7 @@ int program_main(int word_count, char **words)
     cli_check(all_colored(&raster, past, MINIMAP_TEST_UNDER),
               "nothing of the map is drawn past the editor's right edge");
     cli_check(!all_colored(&raster, frame.map, MINIMAP_TEST_UNDER), "the map shows within its column");
-    unsigned long long top = 0ull;
+    unsigned long long top = 0ULL;
     cli_check(!EMBED_CALL(gui_minimap_position_scale.press, GuiMinimapPositionScaleCfg, .map = &map,
                           .place = frame.map_whole, .clip = frame.map, .scale = 100, .editor = &painter,
                           .on_screen = 40.0f, .x = past.x + 2, .y = frame.map.y + 100, .top = &top),

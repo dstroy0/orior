@@ -20,8 +20,8 @@ static CliDbOpen *s_open;
 // `statement` run on `open`, its answer read into the shared tree: its node, CLI_JSON_NONE where it failed
 static unsigned int statement_run(CliDbOpen *open, const char *statement, int answered)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    if (!EMBED_CALL(cli_db_out_failure.run, CliDbOutFailureCfg, .open = open, .statement = statement, .size = CLI_UNITY_LENGTH(statement), .answered = answered, .page = 10ull, .out = &out, .failure = &s_failure))
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    if (!EMBED_CALL(cli_db_out_failure.run, CliDbOutFailureCfg, .open = open, .statement = statement, .size = CLI_UNITY_LENGTH(statement), .answered = answered, .page = 10ULL, .out = &out, .failure = &s_failure))
     {
         return CLI_JSON_NONE;
     }
@@ -33,11 +33,11 @@ static unsigned int statement_run(CliDbOpen *open, const char *statement, int an
 // the schema's level under `count` names, `type label detail` of each joined by `|` into s_text
 static const char *children_of(const char *const *path, unsigned int count)
 {
-    VerbaLinea read = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea read = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_db_out_count.children, CliDbOutCountCfg, .open = s_open, .path_pointer = path, .count = count, .out = &read, .failure = &s_failure);
     unsigned int found = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, read.at, &found);
-    VerbaLinea line = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = found, .index = at) != CLI_JSON_NONE; at += 1u)
     {
         const unsigned int part = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json, .array = found, .index = at);
@@ -56,11 +56,11 @@ static const char *children_of(const char *const *path, unsigned int count)
 static void connection_named(const char *name, const char *type, const char *server, unsigned int port, const char *user, const char *database)
 {
     memor.set(&(MemoriaCfg){.dst = &s_connection, .val = 0, .bytes = sizeof(s_connection)});
-    memor.cpy(&(MemoriaCfg){.dst = s_connection.name, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ull});
-    memor.cpy(&(MemoriaCfg){.dst = s_connection.type, .src = type, .bytes = CLI_UNITY_LENGTH(type) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_connection.name, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ULL});
+    memor.cpy(&(MemoriaCfg){.dst = s_connection.type, .src = type, .bytes = CLI_UNITY_LENGTH(type) + 1ULL});
     cli_unity_server(server, port, s_connection.host, &s_connection.port);
-    memor.cpy(&(MemoriaCfg){.dst = s_connection.user, .src = user, .bytes = CLI_UNITY_LENGTH(user) + 1ull});
-    memor.cpy(&(MemoriaCfg){.dst = s_connection.database, .src = database, .bytes = CLI_UNITY_LENGTH(database) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_connection.user, .src = user, .bytes = CLI_UNITY_LENGTH(user) + 1ULL});
+    memor.cpy(&(MemoriaCfg){.dst = s_connection.database, .src = database, .bytes = CLI_UNITY_LENGTH(database) + 1ULL});
 }
 
 // PostgreSQL connected with a table of 42 rows, s_open the connection; the test ignored where no password is named or no server answers
@@ -89,7 +89,7 @@ static void postgres_guarded(const char *guard)
     EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = s_open);
     s_open = NULL;
     s_connection.matters = 1;
-    memor.cpy(&(MemoriaCfg){.dst = s_connection.guard, .src = guard, .bytes = CLI_UNITY_LENGTH(guard) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_connection.guard, .src = guard, .bytes = CLI_UNITY_LENGTH(guard) + 1ULL});
     s_open = EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = s_root, .config = &s_connection, .password = s_password, .failure = &s_failure);
     TEST_ASSERT_NOT_NULL(s_open);
 }
@@ -140,9 +140,9 @@ void tearDown(void)
 void test_postgres_reads_the_sessions_zone(void)
 {
     postgres_connected();
-    VerbaLinea zone = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea zone = {s_text, sizeof(s_text), 0ULL};
     EMBED_CALL(cli_db_out_count.zone, CliDbOutCountCfg, .open = s_open, .out = &zone);
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, zone.at);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, zone.at);
 }
 
 void test_postgres_reads_the_schemas(void)
@@ -209,10 +209,10 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
     unsigned int port = 0u;
     cli_unity_server("PG", 5432u, host, &port);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_host_internal.tunnel_open, CliDbHostCtx, .tunnel = &s_tunnel, .through = through, .host = to, .port = port, .failure = &s_failure));
-    CliPg *const pg = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = "127.0.0.1", .port = s_tunnel.port, .user = "postgres", .password = s_password, .database = "postgres", .wait = 5000ull, .failure = &s_failure);
+    CliPg *const pg = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = "127.0.0.1", .port = s_tunnel.port, .user = "postgres", .password = s_password, .database = "postgres", .wait = 5000ULL, .failure = &s_failure);
     TEST_ASSERT_NOT_NULL(pg);
     char value[64];
-    VerbaLinea line = {value, sizeof(value), 0ull};
+    VerbaLinea line = {value, sizeof(value), 0ULL};
     static const char s_through[] = "select 'through ssh'";
     const int answered = EMBED_CALL(cli_pg_failure_sql.all, CliPgFailureSqlCfg, .pg = pg, .sql = s_through, .size = sizeof(s_through) - 1u, .each_row = first_value_recorded, .context = &line, .failure = &s_failure);
     EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = pg);
@@ -224,7 +224,7 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
     TEST_ASSERT_FALSE(EMBED_CALL(cli_db_host_internal.tunnel_alive, CliDbHostCtx, .tunnel = &s_tunnel));
     EMBED_CALL(cli_db_host_internal.tunnel_close, CliDbHostCtx, .tunnel = &s_tunnel);
     char nobody[CLI_NAME_MAX_LEN + 8u];
-    VerbaLinea named = {nobody, sizeof(nobody), 0ull};
+    VerbaLinea named = {nobody, sizeof(nobody), 0ULL};
     mmgr_line_put(&named, "nobody@");
     mmgr_line_put(&named, through);
     (void)mmgr_line_finish(&named);
@@ -235,9 +235,9 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
 void test_mysql_reads_the_sessions_zone(void)
 {
     mysql_connected();
-    VerbaLinea zone = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea zone = {s_text, sizeof(s_text), 0ULL};
     EMBED_CALL(cli_db_out_count.zone, CliDbOutCountCfg, .open = s_open, .out = &zone);
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, zone.at);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, zone.at);
     (void)statement_run(s_open, "DROP DATABASE orior_schema", 1);
 }
 

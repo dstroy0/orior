@@ -9,7 +9,7 @@
 static const CliPrintListing *listing_of(unsigned int count, const char *(*lines)(const CliAtCfg *args))
 {
     static char s_text[1u << 16u];
-    VerbaLinea text = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_put(&text, "{\"title\":\"t\",\"lines\":[");
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -23,7 +23,7 @@ static const CliPrintListing *listing_of(unsigned int count, const char *(*lines
     unsigned int read = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(s_text, text.at, &read);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliPrintListing *listing = NULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read, .listing_pointer = &listing, .err_msg = &err_msg));
     return listing;
@@ -42,7 +42,7 @@ static const char *three_lines(const CliAtCfg *args)
 static const char *numbered_lines(const CliAtCfg *args)
 {
     static char s_number[16];
-    VerbaLinea line = {s_number, sizeof(s_number), 0ull};
+    VerbaLinea line = {s_number, sizeof(s_number), 0ULL};
     mmgr_line_decimal(&line, args->at, 1u);
     (void)mmgr_line_finish(&line);
     return s_number;
@@ -85,9 +85,9 @@ void test_a_long_lines_second_row_has_no_number(void)
     const CliPrintLaid *const positioned = EMBED_CALL(cli_print_layout_listing_out.position_out, CliPrintLayoutListingOutCfg, .listing = listing_of(3u, three_lines), .layout = &layout);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(4u, positioned->rows);
     TEST_ASSERT_TRUE(positioned->row[0].numbered);
-    TEST_ASSERT_EQUAL_UINT64(1ull, positioned->row[0].number);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, positioned->row[0].number);
     TEST_ASSERT_TRUE(positioned->row[1].numbered);
-    TEST_ASSERT_EQUAL_UINT64(2ull, positioned->row[1].number);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, positioned->row[1].number);
     TEST_ASSERT_FALSE(positioned->row[2].numbered);
 }
 
@@ -95,13 +95,13 @@ void test_a_long_lines_first_row_is_cut_to_the_page(void)
 {
     const CliPrintLayout layout = a4_layout(0);
     const CliPrintLaid *const positioned = EMBED_CALL(cli_print_layout_listing_out.position_out, CliPrintLayoutListingOutCfg, .listing = listing_of(3u, three_lines), .layout = &layout);
-    unsigned long long width = 0ull;
+    unsigned long long width = 0ULL;
     for (unsigned int piece = 0u; piece < positioned->row[1].pieces; piece += 1u)
     {
         width += positioned->piece[positioned->row[1].first + piece].length;
     }
-    TEST_ASSERT_LESS_THAN_UINT64(200ull, width);
-    TEST_ASSERT_GREATER_THAN_UINT64(60ull, width);
+    TEST_ASSERT_LESS_THAN_UINT64(200ULL, width);
+    TEST_ASSERT_GREATER_THAN_UINT64(60ULL, width);
 }
 
 void test_a_tab_is_four_spaces_wide(void)
@@ -129,14 +129,14 @@ void test_a_landscape_page_fits_fewer_rows(void)
 void test_the_named_pages_print(void)
 {
     const CliPrintLayout layout = ranged_layout();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_print_table.prints, CliPrintCfg, .layout = &layout, .page_u64 = 2ull));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_print_table.prints, CliPrintCfg, .layout = &layout, .page_u64 = 5ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_print_table.prints, CliPrintCfg, .layout = &layout, .page_u64 = 2ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_print_table.prints, CliPrintCfg, .layout = &layout, .page_u64 = 5ULL));
 }
 
 void test_a_page_not_named_does_not_print(void)
 {
     const CliPrintLayout layout = ranged_layout();
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_print_table.prints, CliPrintCfg, .layout = &layout, .page_u64 = 4ull));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_print_table.prints, CliPrintCfg, .layout = &layout, .page_u64 = 4ULL));
 }
 
 void test_the_page_ranges_read_as_written(void)
@@ -154,7 +154,7 @@ void test_the_page_ranges_read_as_written(void)
 void test_a_color_turns_gray_by_its_lightness(void)
 {
     unsigned char rgb[3];
-    EMBED_CALL(cli_print_text.color, CliPrintTextCfg, .text = "#ff0000", .length = 7ull, .gray = 1, .rgb = rgb);
+    EMBED_CALL(cli_print_text.color, CliPrintTextCfg, .text = "#ff0000", .length = 7ULL, .gray = 1, .rgb = rgb);
     TEST_ASSERT_EQUAL_UINT8(54u, rgb[0]);
     TEST_ASSERT_EQUAL_UINT8(54u, rgb[1]);
     TEST_ASSERT_EQUAL_UINT8(54u, rgb[2]);
@@ -163,7 +163,7 @@ void test_a_color_turns_gray_by_its_lightness(void)
 void test_a_color_reads_as_written(void)
 {
     unsigned char rgb[3];
-    EMBED_CALL(cli_print_text.color, CliPrintTextCfg, .text = "#0a0b0c", .length = 7ull, .gray = 0, .rgb = rgb);
+    EMBED_CALL(cli_print_text.color, CliPrintTextCfg, .text = "#0a0b0c", .length = 7ULL, .gray = 0, .rgb = rgb);
     TEST_ASSERT_EQUAL_UINT8(10u, rgb[0]);
     TEST_ASSERT_EQUAL_UINT8(11u, rgb[1]);
     TEST_ASSERT_EQUAL_UINT8(12u, rgb[2]);

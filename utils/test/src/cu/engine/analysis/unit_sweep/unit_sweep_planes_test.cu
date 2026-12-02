@@ -32,13 +32,13 @@
 
 #define PLANES_TEST_VOXELS_MAX (8u * 24u * 20u)
 
-#define PLANES_TEST_TYPES 4ull
+#define PLANES_TEST_TYPES 4ULL
 
 // the max the test puts on the device at once: the sweep's narrow and wide planes, the residual, the input planes
 // and the 16-bit volume
 #define PLANES_TEST_DECLARED                                                                                           \
     ((unsigned long long)PLANES_TEST_VOXELS_MAX *                                                                      \
-     ((3ull * PLANES_TEST_LIMBS_MAX) + PLANES_TEST_INPUT_LIMBS_MAX + 1ull) * sizeof(unsigned int))
+     ((3ULL * PLANES_TEST_LIMBS_MAX) + PLANES_TEST_INPUT_LIMBS_MAX + 1ULL) * sizeof(unsigned int))
 
 typedef struct
 {
@@ -144,7 +144,7 @@ static void planes_test_shift_add(const unsigned int *residual, unsigned int shi
 {
     const unsigned int limb_shift = shift / 32u;
     const unsigned int place = shift % 32u;
-    unsigned long long carry = 0ull;
+    unsigned long long carry = 0ULL;
     for (unsigned int limb = 0u; limb < limbs; limb += 1u)
     {
         unsigned int shifted = 0u;
@@ -157,7 +157,7 @@ static void planes_test_shift_add(const unsigned int *residual, unsigned int shi
             shifted |= residual[limb - limb_shift - 1u] >> (32u - place);
         }
         const unsigned long long total = (unsigned long long)sum[limb] + shifted + carry;
-        sum[limb] = (unsigned int)(total & 0xFFFFFFFFull);
+        sum[limb] = (unsigned int)(total & 0xFFFFFFFFULL);
         carry = total >> 32u;
     }
 }
@@ -197,13 +197,13 @@ static void planes_test_parts(const PlanesTestCase *test_case, const PlanesTestW
 static unsigned long long planes_test_differ(const unsigned int *one, const unsigned int *other, unsigned int voxels,
                                              unsigned int limbs)
 {
-    unsigned long long differ = 0ull;
+    unsigned long long differ = 0ULL;
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
         differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &one[(size_t)voxel * limbs],
                               .other = &other[(size_t)voxel * limbs], .bytes = limbs * sizeof(unsigned int)) != 0)
-                      ? 1ull
-                      : 0ull;
+                      ? 1ULL
+                      : 0ULL;
     }
     return differ;
 }
@@ -235,7 +235,7 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
     sim_check(results, ok, "the planes are swept at their declared width");
     const unsigned long long against_parts =
         ok ? planes_test_differ(host->residual, host->expected, voxels, limbs) : voxels;
-    sim_check(results, against_parts == 0ull, "every lane is the sum of its parts' residuals, shifted");
+    sim_check(results, against_parts == 0ULL, "every lane is the sum of its parts' residuals, shifted");
     for (unsigned int voxel = 0u; ok && (voxel < voxels); voxel += 1u)
     {
         unsigned int any = 0u;
@@ -243,7 +243,7 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
         {
             any |= host->residual[((size_t)voxel * limbs) + limb];
         }
-        counts->nonzero += (any != 0u) ? 1ull : 0ull;
+        counts->nonzero += (any != 0u) ? 1ULL : 0ULL;
     }
     counts->lanes += voxels;
     counts->against_parts += against_parts;
@@ -264,7 +264,7 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
                                                      host->raised_residual, &error) == 0L);
     const unsigned long long against_constant =
         raised ? planes_test_differ(host->cleared_residual, host->raised_residual, voxels, limbs) : voxels;
-    sim_check(results, raised && (against_constant == 0ull), "the top bit added to every reading changes no lane");
+    sim_check(results, raised && (against_constant == 0ULL), "the top bit added to every reading changes no lane");
     counts->against_constant += against_constant;
     if ((test_case->input_bits % 32u) == 0u)
     {
@@ -279,12 +279,12 @@ static void planes_test_case(SimResults *results, const PlanesTestCase *test_cas
     const int errored = (over_limit == UNIT_SWEEP_ERROR) && (error.type == ENGINE_ERROR_REQUEST) &&
                         (error.module == ENGINE_MODULE_UNIT_SWEEP);
     sim_check(results, errored, "a bit past the declared width errors as a request error from the unit sweep");
-    counts->over_width_requested += 1ull;
-    counts->error += errored ? 1ull : 0ull;
+    counts->over_width_requested += 1ULL;
+    counts->error += errored ? 1ULL : 0ULL;
     const int swept = (planes_test_sweep(test_case, device, NULL, host->planes, host->repeat_residual, &error) == 0L);
     const unsigned long long after_error =
         swept ? planes_test_differ(host->repeat_residual, host->residual, voxels, limbs) : voxels;
-    sim_check(results, swept && (after_error == 0ull), "after the error the same planes give the same lanes");
+    sim_check(results, swept && (after_error == 0ULL), "after the error the same planes give the same lanes");
     counts->after_error += after_error;
 }
 
@@ -415,14 +415,14 @@ static void planes_test_widths(SimResults *results, const PlanesTestDevice *devi
                                  (test_case.limbs <= PLANES_TEST_LIMBS_MAX);
                 sim_check(results, fits, "the case fits the test's buffers");
                 const unsigned long long key =
-                    0x9A7E5ull + ((((unsigned long long)orders * PLANES_TEST_WIDTHS) + width) * PLANES_TEST_EXTENTS) +
+                    0x9A7E5ULL + ((((unsigned long long)orders * PLANES_TEST_WIDTHS) + width) * PLANES_TEST_EXTENTS) +
                     extent;
                 if (fits)
                 {
                     planes_test_case(results, &test_case, &PLANES_TEST_WIDTH[width], key, device, host, &counts);
                 }
             }
-            sim_check(results, counts.nonzero != 0ull, "the residuals compared are not all zero");
+            sim_check(results, counts.nonzero != 0ULL, "the residuals compared are not all zero");
             planes_test_report(results, &test_case, &counts);
         }
     }

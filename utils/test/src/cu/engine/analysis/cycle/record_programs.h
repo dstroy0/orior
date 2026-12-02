@@ -29,9 +29,9 @@
 
 #define HOST_TEST_SECOND_BODIES 777u
 
-#define HOST_TEST_FNV_BASIS 0xCBF29CE484222325ull
+#define HOST_TEST_FNV_BASIS 0xCBF29CE484222325ULL
 
-#define HOST_TEST_FNV_PRIME 0x100000001B3ull
+#define HOST_TEST_FNV_PRIME 0x100000001B3ULL
 
 typedef struct
 {
@@ -56,7 +56,7 @@ typedef struct
     EngineError error;
 } HostLoaded;
 
-static unsigned long long s_host_state = 0x5EED0C0FFEE5ull;
+static unsigned long long s_host_state = 0x5EED0C0FFEE5ULL;
 
 static unsigned int host_random(void)
 {
@@ -70,7 +70,7 @@ static unsigned int host_random(void)
 static unsigned long long host_digest(const unsigned int *words, unsigned long long count)
 {
     unsigned long long hash = HOST_TEST_FNV_BASIS;
-    for (unsigned long long at = 0ull; at < count; at += 1ull)
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         for (unsigned int byte = 0u; byte < 4u; byte += 1u)
         {
@@ -134,7 +134,7 @@ static unsigned int *host_atoms(unsigned int limbs, unsigned int bodies)
 {
     unsigned int *const atoms = (unsigned int *)platform_cell_taken((size_t)limbs * bodies * sizeof(unsigned int),
                                                                     platform_place_g_program_owner, 0);
-    for (unsigned long long at = 0ull; (atoms != NULL) && (at < ((unsigned long long)limbs * bodies)); at += 1ull)
+    for (unsigned long long at = 0ULL; (atoms != NULL) && (at < ((unsigned long long)limbs * bodies)); at += 1ULL)
     {
         atoms[at] = host_random();
     }

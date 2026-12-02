@@ -52,7 +52,7 @@ static int process_alive(unsigned int id)
 #if defined(__linux__)
     char path[64];
     char stat[512];
-    VerbaLinea line = {path, sizeof(path), 0ull};
+    VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, "/proc/");
     mmgr_line_decimal(&line, id, 1u);
     mmgr_line_put(&line, "/stat");
@@ -69,7 +69,7 @@ static int process_alive(unsigned int id)
 // the process `id` waited for to end, up to five seconds: whether it still runs
 static int process_still(unsigned int id)
 {
-    const unsigned long long until = cli_clock_milliseconds() + 5000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
     while (process_alive(id) && (cli_clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
@@ -80,13 +80,13 @@ static int process_still(unsigned int id)
 // what a started process writes to its output read whole into s_output, until its end
 static unsigned long long output_read(PlatformProgram *spawned)
 {
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     for (;;)
     {
         const unsigned long long piece =
             EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
                        .pipe_handle = spawned->out, .piece = s_output + size, .capacity = sizeof(s_output) - 1u - size);
-        if (piece == 0ull)
+        if (piece == 0ULL)
         {
             break;
         }
@@ -112,7 +112,7 @@ static unsigned int head_run_result(const char *variable, unsigned int *ids)
 {
     char program[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                      .capacity_bytes = sizeof(program));
     const char *const words[2] = {program, NULL};
@@ -129,7 +129,7 @@ static unsigned int head_run_result(const char *variable, unsigned int *ids)
     const char *at = cellul.find(
         &(CatenaFinitaCfg){.src = s_output, .cap = CLI_POOL_BYTES, .other = "ids ", .other_cap = CLI_POOL_BYTES});
     unsigned int count = 0u;
-    if ((code != 0ll) || (at == NULL))
+    if ((code != 0LL) || (at == NULL))
     {
         return 0u;
     }
@@ -153,7 +153,7 @@ static unsigned int head_run_result(const char *variable, unsigned int *ids)
 static void ids_written(const unsigned int *ids, unsigned int count)
 {
     char text[64];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "ids");
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -169,7 +169,7 @@ static void ids_written(const unsigned int *ids, unsigned int count)
 static int head_code(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!cli_container_init())
     {
         return 1;
@@ -235,7 +235,7 @@ void setUp(void)
         platform_process_ended(head_code());
     }
     EMBED_CALL(cli_container_restarts.restarts_init, CliContainerRestartsCfg, .restarts = &s_restarts, .max = 3u,
-               .within = 60000ull);
+               .within = 60000ULL);
 }
 
 void tearDown(void)
@@ -247,12 +247,12 @@ void test_windows_a_process_started_in_a_group_has_its_own_job_and_runs(void)
 #if defined(_WIN32)
     static const char *const s_ran[4] = {"cmd", "/c", "echo ran", NULL};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     PlatformProgram spawned;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = &spawned,
                                 .words = s_ran, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
                                 .err_msg = &err_msg));
-    TEST_ASSERT_NOT_EQUAL(0ull, spawned.group);
+    TEST_ASSERT_NOT_EQUAL(0ULL, spawned.group);
     (void)output_read(&spawned);
     (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
@@ -267,7 +267,7 @@ void test_windows_a_groups_end_ends_every_process_and_their_output(void)
 #if defined(_WIN32)
     static const char *const s_late[4] = {"cmd", "/c", "cmd /c ping -n 30 127.0.0.1 >nul & echo late", NULL};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     PlatformProgram spawned;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = &spawned,
                                 .words = s_late, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
@@ -278,7 +278,7 @@ void test_windows_a_groups_end_ends_every_process_and_their_output(void)
     (void)output_read(&spawned);
     (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
-    TEST_ASSERT_LESS_THAN_UINT64(5000ull, cli_clock_milliseconds() - ended);
+    TEST_ASSERT_LESS_THAN_UINT64(5000ULL, cli_clock_milliseconds() - ended);
     CLI_TEST_ASSERT_NOT_CONTAINS("late", s_output);
 #else
     TEST_IGNORE_MESSAGE("a job object is Windows's");
@@ -290,7 +290,7 @@ void test_windows_a_group_released_as_orior_ends_ends_every_process_in_it(void)
 #if defined(_WIN32)
     static const char *const s_late[4] = {"cmd", "/c", "cmd /c ping -n 30 127.0.0.1 >nul & echo late", NULL};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     PlatformProgram spawned;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = &spawned,
                                 .words = s_late, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
@@ -310,7 +310,7 @@ void test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher
 #if defined(_WIN32)
     char bash[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_runner_name.bash, CliRunnerNameCfg, .path = bash, .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no bash on this machine");
@@ -321,14 +321,14 @@ void test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher
                                 .words = script, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
                                 .err_msg = &err_msg));
     char first[8] = "";
-    unsigned long long size = 0ull;
-    while (size < 5ull)
+    unsigned long long size = 0ULL;
+    while (size < 5ULL)
     {
         const unsigned long long piece =
             EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
-                       .pipe_handle = spawned.out, .piece = first + size, .capacity = 5ull - size);
+                       .pipe_handle = spawned.out, .piece = first + size, .capacity = 5ULL - size);
         size += piece;
-        if (piece == 0ull)
+        if (piece == 0ULL)
         {
             break;
         }
@@ -339,7 +339,7 @@ void test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher
     (void)output_read(&spawned);
     (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
-    TEST_ASSERT_LESS_THAN_UINT64(5000ull, cli_clock_milliseconds() - ended);
+    TEST_ASSERT_LESS_THAN_UINT64(5000ULL, cli_clock_milliseconds() - ended);
     CLI_TEST_ASSERT_NOT_CONTAINS("late", s_output);
 #else
     TEST_IGNORE_MESSAGE("git's bash launcher is Windows's");
@@ -353,20 +353,20 @@ void test_posix_a_tree_end_ends_a_detached_groups_processes_and_their_output(voi
 #else
     static const char *const s_late[4] = {"sh", "-c", "echo began; sleep 20; echo late", NULL};
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     PlatformProgram spawned;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = &spawned,
                                 .words = s_late, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
                                 .err_msg = &err_msg));
     char first[8] = "";
-    unsigned long long size = 0ull;
-    while (size < 5ull)
+    unsigned long long size = 0ULL;
+    while (size < 5ULL)
     {
         const unsigned long long piece =
             EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
-                       .pipe_handle = spawned.out, .piece = first + size, .capacity = 5ull - size);
+                       .pipe_handle = spawned.out, .piece = first + size, .capacity = 5ULL - size);
         size += piece;
-        if (piece == 0ull)
+        if (piece == 0ULL)
         {
             break;
         }
@@ -377,7 +377,7 @@ void test_posix_a_tree_end_ends_a_detached_groups_processes_and_their_output(voi
     (void)output_read(&spawned);
     (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
-    TEST_ASSERT_LESS_THAN_UINT64(5000ull, cli_clock_milliseconds() - ended);
+    TEST_ASSERT_LESS_THAN_UINT64(5000ULL, cli_clock_milliseconds() - ended);
     CLI_TEST_ASSERT_NOT_CONTAINS("late", s_output);
 #endif
 }
@@ -457,9 +457,9 @@ void test_a_process_may_die_three_times_a_minute(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
                                 .restarts = &s_restarts, .at = start));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
-                                .restarts = &s_restarts, .at = start + 1000ull));
+                                .restarts = &s_restarts, .at = start + 1000ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
-                                .restarts = &s_restarts, .at = start + 2000ull));
+                                .restarts = &s_restarts, .at = start + 2000ULL));
 }
 
 void test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted(void)
@@ -468,13 +468,13 @@ void test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted(void)
     (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start);
     (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
-                     .at = start + 1000ull);
+                     .at = start + 1000ULL);
     (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
-                     .at = start + 2000ull);
+                     .at = start + 2000ULL);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
-                                 .restarts = &s_restarts, .at = start + 3000ull));
+                                 .restarts = &s_restarts, .at = start + 3000ULL));
     TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(cli_container_at.restarts_count, CliContainerAtCfg,
-                                          .restarts_read = &s_restarts, .at = start + 3000ull));
+                                          .restarts_read = &s_restarts, .at = start + 3000ULL));
 }
 
 void test_deaths_long_end_are_not_counted(void)
@@ -483,15 +483,15 @@ void test_deaths_long_end_are_not_counted(void)
     (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start);
     (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
-                     .at = start + 1000ull);
+                     .at = start + 1000ULL);
     (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
-                     .at = start + 2000ull);
+                     .at = start + 2000ULL);
     (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
-                     .at = start + 3000ull);
+                     .at = start + 3000ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
-                                .restarts = &s_restarts, .at = start + 200000ull));
+                                .restarts = &s_restarts, .at = start + 200000ULL));
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(cli_container_at.restarts_count, CliContainerAtCfg,
-                                          .restarts_read = &s_restarts, .at = start + 200000ull));
+                                          .restarts_read = &s_restarts, .at = start + 200000ULL));
 }
 
 void test_the_head_starts_a_member_and_one_outside(void)

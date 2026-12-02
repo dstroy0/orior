@@ -20,7 +20,7 @@ int program_main(int word_count, char **words)
     cli_check(grain == gui_grain(), "the grain is made once");
     unsigned int max = 0u;
     unsigned int min = 255u;
-    unsigned long long summed = 0ull;
+    unsigned long long summed = 0ULL;
     for (unsigned int at = 0u; at < GUI_GRAIN_TILE * GUI_GRAIN_TILE; at += 1u)
     {
         max = (grain[at] > max) ? grain[at] : max;
@@ -29,7 +29,7 @@ int program_main(int word_count, char **words)
     }
     cli_check(max <= (unsigned int)(GUI_GRAIN_ALPHA * 255.0 + 0.5),
               "no pixel of the grain is more than the grain's share of white");
-    cli_check((max > min) && (summed > 0ull), "the grain varies across the tile");
+    cli_check((max > min) && (summed > 0ULL), "the grain varies across the tile");
 
     const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
     GuiRaster raster;

@@ -79,7 +79,7 @@ static void core_rule_in_k(const SeriesRulePolynomial *whole, long long part, Se
 {
     SeriesRulePolynomial number = SERIES_RULE_NONE;
     SeriesRulePolynomial k = SERIES_RULE_NONE;
-    core_rule_number(part, 1ll, &number);
+    core_rule_number(part, 1LL, &number);
     series_rule_variable(SERIES_RULE_K, &k);
     series_rule_polynomial_product(&number, &k, &k);
     series_rule_polynomial_sum(whole, &k, out);
@@ -110,7 +110,7 @@ static void core_rule_end(SeriesRulePolynomial *out)
 {
     SeriesRulePolynomial one = SERIES_RULE_NONE;
     SeriesRulePolynomial eta = SERIES_RULE_NONE;
-    core_rule_number(1ll, 1ll, &one);
+    core_rule_number(1LL, 1LL, &one);
     series_rule_variable(SERIES_RULE_ETA, &eta);
     series_rule_polynomial_product(&eta, &eta, &eta);
     series_rule_polynomial_difference(&one, &eta, out);
@@ -121,7 +121,7 @@ static void core_rule_end(SeriesRulePolynomial *out)
 // D = 1/2 - h
 static void core_rule_d(SeriesRulePolynomial *out)
 {
-    core_rule_in_h(sim_rational(1ll, 2ll), sim_rational(-1ll, 1ll), out);
+    core_rule_in_h(sim_rational(1LL, 2LL), sim_rational(-1LL, 1LL), out);
 }
 
 // D eta
@@ -135,7 +135,7 @@ static void core_rule_d_eta(SeriesRulePolynomial *out)
 static void core_rule_over_l(const SeriesRule *rule, SeriesRule *out)
 {
     SeriesRulePolynomial one = SERIES_RULE_NONE;
-    core_rule_number(1ll, 1ll, &one);
+    core_rule_number(1LL, 1LL, &one);
     series_rule_scaled(rule, &one, 1u, out);
     series_rule_polynomial_released(&one);
 }
@@ -177,7 +177,7 @@ static void core_rule_z(const SeriesRule *field, const SeriesRulePolynomial *two
     series_rule_scaled(field, &factor, 0u, &inner);
     core_rule_end(&factor);
     core_rule_sum_into(&inner, field, series_rule_slope_eta, &factor);
-    core_rule_number_eta(-2ll, 1ll, &factor);
+    core_rule_number_eta(-2LL, 1LL, &factor);
     core_rule_sum_into(&inner, field, series_rule_euler, &factor);
     core_rule_over_l(&inner, out);
     series_rule_released(&inner);
@@ -203,7 +203,7 @@ static void core_rule_z_sum(unsigned int field, const SeriesRulePolynomial *two_
     SeriesRulePolynomial two = SERIES_RULE_NONE;
     SeriesRulePolynomial factor = SERIES_RULE_NONE;
     core_rule_order(&order);
-    core_rule_number(2ll, 1ll, &two);
+    core_rule_number(2LL, 1LL, &two);
     series_rule_polynomial_product(&two, &order, &factor);
     series_rule_polynomial_difference(two_b, &factor, &factor);
     core_rule_eta_times(&factor, &factor);
@@ -398,7 +398,7 @@ int program_main(int count, char **arguments)
     series_rule_slope_eta(first, part);
     core_rule_over_l(part, part);
     series_rule_difference(rule, part, rule);
-    core_rule_number_eta(4ll, 1ll, factor);
+    core_rule_number_eta(4LL, 1LL, factor);
     series_rule_polynomial_product(factor, h, factor);
     series_rule_scaled(first, factor, 2u, part);
     series_rule_difference(rule, part, rule);
@@ -413,11 +413,11 @@ int program_main(int count, char **arguments)
     SeriesRulePolynomial *const theta_b = &s_polynomial[THETA_B];
     SeriesRulePolynomial *const axial_b = &s_polynomial[AXIAL_B];
     SeriesRulePolynomial *const pressure_b = &s_polynomial[PRESSURE_B];
-    core_rule_in_h(sim_rational(1ll, 1ll), sim_rational(1ll, 1ll), one_h);
-    core_rule_in_h(sim_rational(1ll, 2ll), sim_rational(1ll, 1ll), a);
-    core_rule_in_h(sim_rational(-2ll, 1ll), sim_rational(-2ll, 1ll), theta_b);
-    core_rule_in_h(sim_rational(-1ll, 1ll), sim_rational(-2ll, 1ll), axial_b);
-    core_rule_in_h(sim_rational(-2ll, 1ll), sim_rational(-4ll, 1ll), pressure_b);
+    core_rule_in_h(sim_rational(1LL, 1LL), sim_rational(1LL, 1LL), one_h);
+    core_rule_in_h(sim_rational(1LL, 2LL), sim_rational(1LL, 1LL), a);
+    core_rule_in_h(sim_rational(-2LL, 1LL), sim_rational(-2LL, 1LL), theta_b);
+    core_rule_in_h(sim_rational(-1LL, 1LL), sim_rational(-2LL, 1LL), axial_b);
+    core_rule_in_h(sim_rational(-2LL, 1LL), sim_rational(-4LL, 1LL), pressure_b);
     SeriesRule *const theta = &s_rule[THETA];
     core_rule_t(angular, one_h, theta);
     series_rule_euler(angular, part);
@@ -430,7 +430,7 @@ int program_main(int count, char **arguments)
     series_rule_times_x(angular, part);
     series_rule_slope_x(part, part);
     series_rule_slope_x(part, part);
-    core_rule_number(2ll, 1ll, factor);
+    core_rule_number(2LL, 1LL, factor);
     series_rule_scaled(part, factor, 0u, part);
     series_rule_difference(theta, part, theta);
     SeriesRule *const along = &s_rule[ALONG];
@@ -456,7 +456,7 @@ int program_main(int count, char **arguments)
     series_rule_scaled(part, second_factor, 0u, part);
     series_rule_difference(flow, part, flow);
     series_rule_euler(axial, part);
-    core_rule_number_eta(2ll, 1ll, second_factor);
+    core_rule_number_eta(2LL, 1LL, second_factor);
     series_rule_scaled(part, second_factor, 0u, part);
     series_rule_sum(flow, part, flow);
     core_rule_over_l(flow, other);
@@ -472,22 +472,22 @@ int program_main(int count, char **arguments)
     SeriesRulePolynomial *const order = &s_polynomial[ORDER];
     core_rule_order(order);
     SeriesRule *const theta_right = &s_rule[THETA_RIGHT];
-    core_rule_in_k(one_h, 1ll, factor);
+    core_rule_in_k(one_h, 1LL, factor);
     series_rule_part(factor, 1u, CORE_RULE_ANGULAR, 0, 0u, theta_right);
     core_rule_d_eta(factor);
     core_rule_part_into(theta_right, 1, factor, 1u, CORE_RULE_ANGULAR, 0, 1u);
-    core_rule_in_k(order, 0ll, factor);
+    core_rule_in_k(order, 0LL, factor);
     core_rule_cauchy_into(theta_right, factor, 0u, CORE_RULE_INFLOW, 0u, CORE_RULE_ANGULAR, 0u, 0);
-    core_rule_number(1ll, 1ll, factor);
+    core_rule_number(1LL, 1LL, factor);
     core_rule_cauchy_into(theta_right, factor, 0u, CORE_RULE_INFLOW, 0u, CORE_RULE_ANGULAR, 0u, 0);
     core_rule_z_sum(CORE_RULE_ANGULAR, theta_b, part);
     series_rule_sum(theta_right, part, theta_right);
-    core_rule_number(1ll, 1ll, factor);
-    core_rule_in_k(factor, 1ll, factor);
-    core_rule_number(2ll, 1ll, second_factor);
-    core_rule_in_k(second_factor, 1ll, second_factor);
+    core_rule_number(1LL, 1LL, factor);
+    core_rule_in_k(factor, 1LL, factor);
+    core_rule_number(2LL, 1LL, second_factor);
+    core_rule_in_k(second_factor, 1LL, second_factor);
     series_rule_polynomial_product(factor, second_factor, factor);
-    core_rule_number(2ll, 1ll, second_factor);
+    core_rule_number(2LL, 1LL, second_factor);
     series_rule_polynomial_product(second_factor, factor, factor);
     SeriesRule *const theta_rule = &s_rule[THETA_RULE];
     series_rule_part(factor, 0u, CORE_RULE_ANGULAR, 1, 0u, part);
@@ -502,42 +502,42 @@ int program_main(int count, char **arguments)
     core_rule_z_sum(CORE_RULE_AXIAL, axial_b, part);
     series_rule_sum(along_right, part, along_right);
     // (Z_{-2A} Pi)_k = L^-1 ((2 b - 2 k) eta P_k + d P_k')
-    core_rule_number(2ll, 1ll, factor);
+    core_rule_number(2LL, 1LL, factor);
     series_rule_polynomial_product(factor, k, factor);
     series_rule_polynomial_difference(pressure_b, factor, factor);
     core_rule_eta_times(factor, factor);
     core_rule_part_into(along_right, 1, factor, 1u, CORE_RULE_PRESSURE, 0, 0u);
     core_rule_end(factor);
     core_rule_part_into(along_right, 1, factor, 1u, CORE_RULE_PRESSURE, 0, 1u);
-    core_rule_number(1ll, 1ll, factor);
-    core_rule_in_k(factor, 1ll, factor);
+    core_rule_number(1LL, 1LL, factor);
+    core_rule_in_k(factor, 1LL, factor);
     series_rule_polynomial_product(factor, factor, factor);
-    core_rule_number(2ll, 1ll, second_factor);
+    core_rule_number(2LL, 1LL, second_factor);
     series_rule_polynomial_product(second_factor, factor, factor);
     SeriesRule *const along_rule = &s_rule[ALONG_RULE];
     series_rule_part(factor, 0u, CORE_RULE_AXIAL, 1, 0u, part);
     series_rule_difference(part, along_right, along_rule);
 
     SeriesRule *const flow_right = &s_rule[FLOW_RIGHT];
-    core_rule_number(2ll, 1ll, factor);
+    core_rule_number(2LL, 1LL, factor);
     series_rule_polynomial_product(factor, a, factor);
     core_rule_eta_times(factor, factor);
     series_rule_part(factor, 1u, CORE_RULE_AXIAL, 0, 0u, flow_right);
     core_rule_end(factor);
     core_rule_part_into(flow_right, -1, factor, 1u, CORE_RULE_AXIAL, 0, 1u);
-    core_rule_number(2ll, 1ll, factor);
+    core_rule_number(2LL, 1LL, factor);
     series_rule_polynomial_product(factor, k, factor);
     core_rule_eta_times(factor, factor);
     core_rule_part_into(flow_right, 1, factor, 1u, CORE_RULE_AXIAL, 0, 0u);
     SeriesRule *const flow_rule = &s_rule[FLOW_RULE];
-    core_rule_number(1ll, 1ll, factor);
-    core_rule_in_k(factor, 1ll, factor);
+    core_rule_number(1LL, 1LL, factor);
+    core_rule_in_k(factor, 1LL, factor);
     series_rule_part(factor, 0u, CORE_RULE_INFLOW, 0, 0u, part);
     series_rule_difference(part, flow_right, flow_rule);
 
     // k P_k = sum_(i+j=k-1) F_i F_j, against the system's entry at k - 1
     SeriesRule *const rise_right = &s_rule[RISE_RIGHT];
-    core_rule_number(1ll, 1ll, factor);
+    core_rule_number(1LL, 1LL, factor);
     series_rule_cauchy(factor, 0u, CORE_RULE_ANGULAR, 0u, CORE_RULE_ANGULAR, 0u, -1, rise_right);
     SeriesRule *const rise_rule = &s_rule[RISE_RULE];
     series_rule_part(k, 0u, CORE_RULE_PRESSURE, 0, 0u, part);

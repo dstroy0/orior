@@ -71,13 +71,13 @@ struct Cone
     /** @brief Puts input bit `at` in the cone. */
     void set(unsigned at)
     {
-        word[at / 64u] |= 1ull << (at % 64u);
+        word[at / 64u] |= 1ULL << (at % 64u);
     }
 
     /** @brief Returns whether input bit `at` is in the cone. */
     bool test(unsigned at) const
     {
-        return ((word[at / 64u] >> (at % 64u)) & 1ull) != 0u;
+        return ((word[at / 64u] >> (at % 64u)) & 1ULL) != 0u;
     }
 
     /** @brief Returns the count of input bits in the cone. */

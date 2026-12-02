@@ -23,10 +23,10 @@ typedef struct
     int utf8;
 } ArchiveEntry;
 
-static const ArchiveEntry s_zip_entries[4] = {{"docs/read.me", "hello from a zip\n", 17ull, 1, 1},
-                                              {"docs/", "", 0ull, 0, 1},
-                                              {"top.txt", "top", 3ull, 0, 1},
-                                              {"caf\x82.txt", "dos", 3ull, 0, 0}};
+static const ArchiveEntry s_zip_entries[4] = {{"docs/read.me", "hello from a zip\n", 17ULL, 1, 1},
+                                              {"docs/", "", 0ULL, 0, 1},
+                                              {"top.txt", "top", 3ULL, 0, 1},
+                                              {"caf\x82.txt", "dos", 3ULL, 0, 0}};
 
 static unsigned char s_text[200000];
 static unsigned char s_packed[1u << 20u];
@@ -60,15 +60,15 @@ static void head_written(unsigned char *out, unsigned long long *at, const Archi
 {
     const unsigned long long name_size = CLI_UNITY_LENGTH(entry->name);
     const unsigned long long data_size = entry->size;
-    le_written(out, at, central ? 0x02014b50ull : 0x04034b50ull, 4u);
+    le_written(out, at, central ? 0x02014b50ULL : 0x04034b50ULL, 4u);
     if (central)
     {
-        le_written(out, at, 20ull, 2u);
+        le_written(out, at, 20ULL, 2u);
     }
-    le_written(out, at, 20ull, 2u);
-    le_written(out, at, entry->utf8 ? (1ull << 11u) : 0ull, 2u);
-    le_written(out, at, entry->deflated ? 8ull : 0ull, 2u);
-    le_written(out, at, 0ull, 4u);
+    le_written(out, at, 20ULL, 2u);
+    le_written(out, at, entry->utf8 ? (1ULL << 11u) : 0ULL, 2u);
+    le_written(out, at, entry->deflated ? 8ULL : 0ULL, 2u);
+    le_written(out, at, 0ULL, 4u);
     le_written(out, at,
                EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg,
                           .bytes = (const unsigned char *)entry->data, .size = data_size),
@@ -76,13 +76,13 @@ static void head_written(unsigned char *out, unsigned long long *at, const Archi
     le_written(out, at, body, 4u);
     le_written(out, at, data_size, 4u);
     le_written(out, at, name_size, 2u);
-    le_written(out, at, 0ull, 2u);
+    le_written(out, at, 0ULL, 2u);
     if (central)
     {
         // the comment's length, the disk, and the inner and outer attributes
-        le_written(out, at, 0ull, 4u);
-        le_written(out, at, 0ull, 2u);
-        le_written(out, at, 0ull, 4u);
+        le_written(out, at, 0ULL, 4u);
+        le_written(out, at, 0ULL, 2u);
+        le_written(out, at, 0ULL, 4u);
         le_written(out, at, offset, 4u);
     }
     memor.cpy(&(MemoriaCfg){.dst = out + *at, .src = entry->name, .bytes = name_size});
@@ -93,8 +93,8 @@ static void head_written(unsigned char *out, unsigned long long *at, const Archi
 static unsigned long long zip_written(const ArchiveEntry *entries, unsigned int count)
 {
     static const unsigned int s_widths[7] = {4u, 4u, 2u, 2u, 4u, 4u, 2u};
-    unsigned long long at = 0ull;
-    unsigned long long directory = 0ull;
+    unsigned long long at = 0ULL;
+    unsigned long long directory = 0ULL;
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         const ArchiveEntry *const entry = &entries[index];
@@ -115,7 +115,7 @@ static unsigned long long zip_written(const ArchiveEntry *entries, unsigned int 
     const unsigned long long start = at;
     memor.cpy(&(MemoriaCfg){.dst = s_zip + at, .src = s_directory, .bytes = directory});
     at += directory;
-    const unsigned long long tail[7] = {0x06054b50ull, 0ull, count, count, directory, start, 0ull};
+    const unsigned long long tail[7] = {0x06054b50ULL, 0ULL, count, count, directory, start, 0ULL};
     for (unsigned int field = 0u; field < 7u; field += 1u)
     {
         le_written(s_zip, &at, tail[field], s_widths[field]);
@@ -129,7 +129,7 @@ static void octal_written(unsigned char *out, unsigned long long value, unsigned
     for (unsigned int place = digits; place > 0u; place -= 1u)
     {
         // an octal digit's character
-        out[place - 1u] = (unsigned char)('0' + (value & 7ull));
+        out[place - 1u] = (unsigned char)('0' + (value & 7ULL));
         value >>= 3u;
     }
     out[digits] = 0u;
@@ -138,22 +138,22 @@ static void octal_written(unsigned char *out, unsigned long long value, unsigned
 // a tar of `count` entries, each a name and its text, into s_tar: its size
 static unsigned long long tar_written(const char *const (*entries)[2], unsigned int count)
 {
-    unsigned long long at = 0ull;
+    unsigned long long at = 0ULL;
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         const char *const name = entries[index][0];
         const unsigned long long name_size = CLI_UNITY_LENGTH(name);
         const unsigned long long data_size = CLI_UNITY_LENGTH(entries[index][1]);
-        const unsigned long long padded = ((data_size + 511ull) / 512ull) * 512ull;
+        const unsigned long long padded = ((data_size + 511ULL) / 512ULL) * 512ULL;
         unsigned char *const header = s_tar + at;
-        memor.set(&(MemoriaCfg){.dst = header, .val = 0, .bytes = 512ull + padded});
+        memor.set(&(MemoriaCfg){.dst = header, .val = 0, .bytes = 512ULL + padded});
         memor.cpy(&(MemoriaCfg){.dst = header, .src = name, .bytes = name_size});
         memor.cpy(&(MemoriaCfg){.dst = header + 100u, .src = "0000644", .bytes = 8u});
         octal_written(header + 124u, data_size, 11u);
         header[156] = (unsigned char)((name[name_size - 1u] == '/') ? '5' : '0');
         memor.cpy(&(MemoriaCfg){.dst = header + 257u, .src = "ustar", .bytes = 6u});
         memor.set(&(MemoriaCfg){.dst = header + 148u, .val = ' ', .bytes = 8u});
-        unsigned long long sum = 0ull;
+        unsigned long long sum = 0ULL;
         for (unsigned int byte = 0u; byte < 512u; byte += 1u)
         {
             sum += header[byte];
@@ -161,10 +161,10 @@ static unsigned long long tar_written(const char *const (*entries)[2], unsigned 
         octal_written(header + 148u, sum, 6u);
         header[155] = ' ';
         memor.cpy(&(MemoriaCfg){.dst = header + 512u, .src = entries[index][1], .bytes = data_size});
-        at += 512ull + padded;
+        at += 512ULL + padded;
     }
     memor.set(&(MemoriaCfg){.dst = s_tar + at, .val = 0, .bytes = 1024u});
-    return at + 1024ull;
+    return at + 1024ULL;
 }
 
 // a record of `name` that contains `blob`, written at `time`, ordinary, written after the `at` bytes of s_run: the
@@ -174,18 +174,18 @@ static unsigned long long record_written(unsigned long long at, const char *name
 {
     const unsigned long long name_size = CLI_UNITY_LENGTH(name);
     const unsigned long long blob_size = CLI_UNITY_LENGTH(blob);
-    const unsigned long long whole = ((24ull + name_size + blob_size + 7ull) & ~7ull) + 8ull;
+    const unsigned long long whole = ((24ULL + name_size + blob_size + 7ULL) & ~7ULL) + 8ULL;
     unsigned char *const bytes = s_run + at;
     memor.set(&(MemoriaCfg){.dst = bytes, .val = 0, .bytes = whole});
-    unsigned long long place = 0ull;
+    unsigned long long place = 0ULL;
     le_written(bytes, &place, time, 8u);
     le_written(bytes, &place, blob_size, 8u);
     le_written(bytes, &place, name_size, 4u);
     le_written(bytes, &place, QRY_ORDINARY, 4u);
     memor.cpy(&(MemoriaCfg){.dst = bytes + 24u, .src = name, .bytes = name_size});
     memor.cpy(&(MemoriaCfg){.dst = bytes + 24u + name_size, .src = blob, .bytes = blob_size});
-    place = whole - 8ull;
-    le_written(bytes, &place, qry_record_crc(bytes, whole - 8ull), 8u);
+    place = whole - 8ULL;
+    le_written(bytes, &place, qry_record_crc(bytes, whole - 8ULL), 8u);
     return at + whole;
 }
 
@@ -204,8 +204,8 @@ static void bytes_written(const char *name, const void *bytes, unsigned long lon
 static int folder_listing(const char *path)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea line = {s_list_result, sizeof(s_list_result), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea line = {s_list_result, sizeof(s_list_result), 0ULL};
     const int list_entries = EMBED_CALL(cli_archive_err_msg_root.list, CliArchiveErrMsgRootCfg, .root = s_dir,
                                         .path = path, .found = &s_children, .err_msg = &err_msg);
     for (unsigned int at = 0u; list_entries && (at < s_children.count); at += 1u)
@@ -249,7 +249,7 @@ static void archive_read_held(const CliArchiveEachCfg *args)
 static void assert_file_reads(const char *path, const char *required)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     ArchiveRead read = {required, 0u, 0, 0};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_archive_err_msg.each, CliArchiveErrMsgCfg, .root = s_dir, .path = path,
                                         .each = archive_read_held, .context = &read, .err_msg = &err_msg),
@@ -262,7 +262,7 @@ static void assert_file_reads(const char *path, const char *required)
 // `text` saved as the file `path` of s_dir: 1, or 0 with why in s_error
 static int text_saved(const char *path, const char *text)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const int saved =
         EMBED_CALL(cli_archive_size_data.write, CliArchiveSizeDataCfg, .root = s_dir, .path = path,
                    .data = (const unsigned char *)text, .size = CLI_UNITY_LENGTH(text), .err_msg = &err_msg);
@@ -274,15 +274,15 @@ static int text_saved(const char *path, const char *text)
 static int deflated_and_back(const unsigned char *data, unsigned long long size)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    unsigned long long back = 0ull;
-    unsigned long long used = 0ull;
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long back = 0ULL;
+    unsigned long long used = 0ULL;
     const unsigned long long packed = EMBED_CALL(cli_archive_size.deflate, CliArchiveSizeCfg, .data = data,
                                                  .size = size, .out = s_packed, .capacity = sizeof(s_packed));
     return EMBED_CALL(cli_archive_size.inflate, CliArchiveSizeCfg, .data = s_packed, .size = packed, .out = s_back,
                       .capacity = sizeof(s_back), .out_size = &back, .used = &used, .err_msg = &err_msg) &&
            (back == size) &&
-           ((size == 0ull) || (memor.cmp(&(MemoriaCfg){.src = s_back, .other = data, .bytes = size}) == 0));
+           ((size == 0ULL) || (memor.cmp(&(MemoriaCfg){.src = s_back, .other = data, .bytes = size}) == 0));
 }
 
 // the long text of words that repeat, written in s_text
@@ -307,10 +307,10 @@ static void jar_written(void)
 static void run_written(void)
 {
     cli_unity_folder("archive_qry", s_dir);
-    unsigned long long size = record_written(0ull, "bench/sqlite3.c", "int main(void)\n", 1ull);
-    size = record_written(size, "window.trace", "paint 0.000 0.400\n", 2ull);
-    size = record_written(size, "questions.txt", "why\n", 3ull);
-    s_run_size = record_written(size, "window.trace", "paint 6.900 0.380\n", 4ull);
+    unsigned long long size = record_written(0ULL, "bench/sqlite3.c", "int main(void)\n", 1ULL);
+    size = record_written(size, "window.trace", "paint 0.000 0.400\n", 2ULL);
+    size = record_written(size, "questions.txt", "why\n", 3ULL);
+    s_run_size = record_written(size, "window.trace", "paint 6.900 0.380\n", 4ULL);
     bytes_written("query1-x.qry", s_run, s_run_size);
 }
 
@@ -349,7 +349,7 @@ static void gzipped_written(void)
                              .capacity = sizeof(s_back)));
     bytes_written("big.log.gz", s_back,
                   EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = (const unsigned char *)"line\n",
-                             .size = 5ull, .out = s_back, .capacity = sizeof(s_back)));
+                             .size = 5ULL, .out = s_back, .capacity = sizeof(s_back)));
 }
 
 // what Python wrote out, its lines joined by `|`, into `out`, which has capacity for `capacity` bytes: 1, or 0 where it
@@ -358,16 +358,16 @@ static int python_run_result(const char *code, char *out, unsigned long long cap
 {
     const char *const words[5] = {s_python, "-c", code, s_dir, NULL};
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliRunResult *const run_result = cli_run_result_alloc();
     const int whole = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL,
                                  .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
-                      (run_result->code == 0ll);
-    VerbaLinea line = {out, capacity, 0ull};
-    for (unsigned long long at = 0ull; whole && (at < run_result->out_size); at += 1ull)
+                      (run_result->code == 0LL);
+    VerbaLinea line = {out, capacity, 0ULL};
+    for (unsigned long long at = 0ULL; whole && (at < run_result->out_size); at += 1ULL)
     {
         const char character = run_result->out[at];
-        if ((character == '\n') && (at + 1ull < run_result->out_size))
+        if ((character == '\n') && (at + 1ULL < run_result->out_size))
         {
             mmgr_line_ch(&line, '|');
         }
@@ -411,13 +411,13 @@ static void path_slashed(const char *path, char *out)
 // a folder with a zip and a plain file in lib written in a fresh folder
 static void split_tree_written(void)
 {
-    static const ArchiveEntry s_entry = {"x", "x", 1ull, 0, 1};
+    static const ArchiveEntry s_entry = {"x", "x", 1ULL, 0, 1};
     char lib[CLI_PATH_MAX_LEN];
     cli_unity_folder("archive_split", s_dir);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "lib", .joined = lib);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = lib);
     bytes_written("lib/a.zip", s_zip, zip_written(&s_entry, 1u));
-    bytes_written("lib/plain.txt", "", 0ull);
+    bytes_written("lib/plain.txt", "", 0ULL);
 }
 
 void setUp(void)
@@ -433,8 +433,8 @@ void test_deflate_and_inflate_restore_every_byte(void)
 {
     static const char s_runs[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     text_of_words();
-    TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)"", 0ull));
-    TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)"a", 1ull));
+    TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)"", 0ULL));
+    TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)"a", 1ULL));
     TEST_ASSERT_TRUE(deflated_and_back((const unsigned char *)s_runs, sizeof(s_runs) - 1u));
     TEST_ASSERT_TRUE(deflated_and_back(s_text, sizeof(s_text)));
 }
@@ -450,8 +450,8 @@ void test_deflate_compresses_runs_to_lengths_and_distances(void)
 void test_gzip_and_gunzip_restore_every_byte(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    unsigned long long back = 0ull;
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long back = 0ULL;
     text_of_words();
     const unsigned long long zipped = EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = s_text,
                                                  .size = sizeof(s_text), .out = s_packed, .capacity = sizeof(s_packed));
@@ -464,16 +464,16 @@ void test_gzip_and_gunzip_restore_every_byte(void)
 void test_a_crc_is_what_zip_and_gzip_compute(void)
 {
     TEST_ASSERT_EQUAL_HEX32(0xCBF43926u, EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg,
-                                                    .bytes = (const unsigned char *)"123456789", .size = 9ull));
+                                                    .bytes = (const unsigned char *)"123456789", .size = 9ULL));
     TEST_ASSERT_EQUAL_HEX32(0u, EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg,
-                                           .bytes = (const unsigned char *)"", .size = 0ull));
+                                           .bytes = (const unsigned char *)"", .size = 0ULL));
 }
 
 void test_the_dos_page_has_a_character_for_each_high_byte(void)
 {
     unsigned char high[128];
     char out[512];
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     for (unsigned int at = 0u; at < 128u; at += 1u)
     {
         // a high byte fits a byte
@@ -482,7 +482,7 @@ void test_the_dos_page_has_a_character_for_each_high_byte(void)
     EMBED_CALL(cli_archive_bytes_size.dos, CliArchiveBytesSizeCfg, .bytes = high, .size = sizeof(high),
                .out_verba_linea_pointer = &line);
     unsigned int characters = 0u;
-    for (unsigned long long at = 0ull; at < line.at; at += 1ull)
+    for (unsigned long long at = 0ULL; at < line.at; at += 1ULL)
     {
         // a character's bits, as a byte
         characters += ((((unsigned char)out[at]) & 0xc0u) != 0x80u) ? 1u : 0u;
@@ -494,7 +494,7 @@ void test_the_dos_page_reads_as_the_page_defines_it(void)
 {
     static const unsigned char s_some[4] = {'a', 0x81u, 0x9cu, 0xe1u};
     char out[512];
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     EMBED_CALL(cli_archive_bytes_size.dos, CliArchiveBytesSizeCfg, .bytes = s_some, .size = sizeof(s_some),
                .out_verba_linea_pointer = &line);
     CLI_TEST_ASSERT_TEXT("a\xC3\xBC\xC2\xA3\xC3\x9F", out, line.at);
@@ -541,7 +541,7 @@ static void stored_text_held(const CliEachTextLengthCfg *args)
 void test_a_file_in_a_zip_opens_whole_as_its_text(void)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     jar_written();
     TEST_ASSERT_EQUAL_UINT(CLI_FILES_OPEN_WHOLE,
                            EMBED_CALL(cli_files_opening.open, CliFilesOpenCfg, .root = s_dir,
@@ -726,7 +726,7 @@ void test_a_folder_is_no_archive(void)
 void test_a_file_an_archive_does_not_contain_does_not_read(void)
 {
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     ArchiveRead read = {"", 0u, 0, 0};
     split_tree_written();
     TEST_ASSERT_FALSE(EMBED_CALL(cli_archive_err_msg.each, CliArchiveErrMsgCfg, .root = s_dir,

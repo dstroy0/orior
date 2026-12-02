@@ -47,8 +47,8 @@ static int git_run_result(const char *root, const char *one, const char *two, co
         count += 1u;
     }
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     const int run_result = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root, .request = words, .count = count, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
     return run_result;
@@ -85,7 +85,7 @@ static int touched_contains(const char *required)
     {
         const CliTouched *const one = &s_touched.item[at];
         char joined[CLI_PATH_MAX_LEN * 2u];
-        VerbaLinea line = {joined, sizeof(joined), 0ull};
+        VerbaLinea line = {joined, sizeof(joined), 0ULL};
         mmgr_line_put(&line, EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &s_touched.text, .at = one->path));
         mmgr_line_ch(&line, ' ');
         mmgr_line_ch(&line, one->state);
@@ -106,7 +106,7 @@ static int touched_contains(const char *required)
 // `text` copied into `out`, which is sized for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text)
 {
-    VerbaLinea line = {out, capacity, 0ull};
+    VerbaLinea line = {out, capacity, 0ULL};
     mmgr_line_put(&line, text);
     (void)mmgr_line_finish(&line);
 }
@@ -173,7 +173,7 @@ static void lines_created(void)
 static void line_history_read(void)
 {
     static const char s_text[] = "one\nsecond\nnew\n";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     lines_created();
     g_platform_guard->persistent_buf_release(s_lines.text.bytes, g_cli_git_owner);
     s_lines.text.bytes = NULL;
@@ -208,8 +208,8 @@ static void repositories_created(void)
     static const char *const s_paths[2] = {"a.txt", "libs/inner/b.txt"};
     char libs[CLI_PATH_MAX_LEN];
     char out[1024];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     if (s_repos_created)
     {
         return;
@@ -254,8 +254,8 @@ static int stash_acted(const char *act, const char *name, const char *message)
 {
     char why[1024];
     char out[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     return EMBED_CALL(cli_git_root_out_message.stash_act, CliGitRootOutMessageCfg, .root = s_root, .act = act, .name_read = name, .message = message, .out = &line, .err_msg = &err_msg);
 }
 
@@ -304,7 +304,7 @@ void tearDown(void)
 
 void test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     graph_created();
     g_platform_guard->persistent_buf_release(s_touched.text.bytes, g_cli_git_owner);
     s_touched.text.bytes = NULL;
@@ -319,7 +319,7 @@ void test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had(void
 
 void test_the_first_commit_lists_the_files_it_added(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     graph_created();
     g_platform_guard->persistent_buf_release(s_touched.text.bytes, g_cli_git_owner);
     s_touched.text.bytes = NULL;
@@ -331,7 +331,7 @@ void test_the_first_commit_lists_the_files_it_added(void)
 
 void test_an_id_that_is_not_hex_is_refused(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     graph_created();
     g_platform_guard->persistent_buf_release(s_touched.text.bytes, g_cli_git_owner);
     s_touched.text.bytes = NULL;
@@ -405,19 +405,19 @@ void test_a_lines_commit_has_its_author_path_and_parent(void)
 
 void test_a_file_git_does_not_have_is_refused(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     lines_created();
     g_platform_guard->persistent_buf_release(s_lines.text.bytes, g_cli_git_owner);
     s_lines.text.bytes = NULL;
     s_lines.text.used = 0ULL;
     s_lines.text.capacity = 0ULL;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = s_lines_sub, .file = "missing.txt", .text_text = "", .length = 0ull, .found_line_history_pointer = &s_lines, .err_msg = &err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = s_lines_sub, .file = "missing.txt", .text_text = "", .length = 0ULL, .found_line_history_pointer = &s_lines, .err_msg = &err_msg));
 }
 
 void test_a_trees_repositories_are_listing_with_their_branches(void)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     repositories_created();
     for (unsigned int at = 0u; at < s_repos.count; at += 1u)
     {
@@ -449,7 +449,7 @@ void test_a_commit_across_repositories_commits_to_each_and_leaves_nothing_change
 void test_a_files_last_committed_text_is_read_from_its_own_repository(void)
 {
     char out[1024];
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     repositories_created();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_file_stage.head_text, CliGitRootFileStageCfg, .root = s_repos_root, .file = "libs/inner/b.txt", .out = &line));
     CLI_TEST_ASSERT_TEXT("two more\n", out, line.at);
@@ -458,8 +458,8 @@ void test_a_files_last_committed_text_is_read_from_its_own_repository(void)
 void test_the_commits_that_touched_a_file_and_its_text_at_the_first_are_read(void)
 {
     char out[1024];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     repositories_created();
     g_platform_guard->persistent_buf_release(s_commits.text.bytes, g_cli_git_owner);
     s_commits.text.bytes = NULL;
@@ -473,13 +473,13 @@ void test_the_commits_that_touched_a_file_and_its_text_at_the_first_are_read(voi
 
 void test_a_files_lines_commits_have_its_path_in_the_tree(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     repositories_created();
     g_platform_guard->persistent_buf_release(s_lines.text.bytes, g_cli_git_owner);
     s_lines.text.bytes = NULL;
     s_lines.text.used = 0ULL;
     s_lines.text.capacity = 0ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = s_repos_root, .file = "libs/inner/b.txt", .text_text = "two more\n", .length = 9ull, .found_line_history_pointer = &s_lines, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_git_length.line_history, CliGitLengthCfg, .root = s_repos_root, .file = "libs/inner/b.txt", .text_text = "two more\n", .length = 9ULL, .found_line_history_pointer = &s_lines, .err_msg = &err_msg));
     TEST_ASSERT_GREATER_THAN_UINT(0u, s_lines.commits);
     TEST_ASSERT_TRUE(s_lines.commit[0].has_path);
     TEST_ASSERT_EQUAL_STRING("libs/inner/b.txt", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &s_lines.text, .at = s_lines.commit[0].path));
@@ -488,8 +488,8 @@ void test_a_files_lines_commits_have_its_path_in_the_tree(void)
 void test_a_new_inner_repository_accepts_its_own_files_first_commit(void)
 {
     char out[1024];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     cli_unity_folder("git_fresh", s_root);
     repository_started(s_root, "main", "t", "a.txt", "one\n");
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "inner", .joined = s_inner);
@@ -518,7 +518,7 @@ void test_a_stash_is_listing_with_its_message(void)
     TEST_ASSERT_EQUAL_STRING("stash@{0}", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &s_stashes.text, .at = s_stashes.item[0].name));
     const char *const subject = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &s_stashes.text, .at = s_stashes.item[0].subject);
     const unsigned long long length = CLI_UNITY_LENGTH(subject);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(9ull, length);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(9ULL, length);
     TEST_ASSERT_EQUAL_STRING("half done", subject + length - 9u);
 }
 
@@ -529,7 +529,7 @@ void test_a_stash_applied_restores_its_changes_and_new_files_and_stays(void)
     TEST_ASSERT_TRUE(stash_acted("apply", "stash@{0}", ""));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "a.txt", .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, sizeof(s_out) - 1u);
-    CLI_TEST_ASSERT_TEXT("changed\n", s_out, (size != QRY_MEMBER_UNREAD) ? size : 0ull);
+    CLI_TEST_ASSERT_TEXT("changed\n", s_out, (size != QRY_MEMBER_UNREAD) ? size : 0ULL);
     TEST_ASSERT_TRUE(file_there(s_root, "b.txt"));
     stashes_read();
     TEST_ASSERT_EQUAL_UINT(1u, s_stashes.count);
@@ -575,8 +575,8 @@ void test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere(
 {
     char picked[CLI_NAME_MAX_LEN];
     char out[1024];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     topic_committed(picked);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_file.cherry_pick, CliGitRootFileCfg, .root = s_root, .id = picked, .out = &line, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(file_there(s_root, "c.txt"));
@@ -594,8 +594,8 @@ void test_a_word_that_is_no_commit_is_refused(void)
 {
     char picked[CLI_NAME_MAX_LEN];
     char out[1024];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     topic_committed(picked);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_git_root_file.cherry_pick, CliGitRootFileCfg, .root = s_root, .id = "--abort", .out = &line, .err_msg = &err_msg));
 }
@@ -631,6 +631,6 @@ void test_each_lists_texts_are_in_a_cell_grown_as_they_are_added_and_released(vo
     s_stashes.text.bytes = NULL;
     s_stashes.text.used = 0ULL;
     s_stashes.text.capacity = 0ULL;
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_git_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_git_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_git_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_git_owner));
 }

@@ -14,7 +14,7 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
         OriorExactInteger turns;
         OriorExactInteger remainder;
         OriorExactInteger two;
-        qasm_exact_set(&two, 2ull, 0);
+        qasm_exact_set(&two, 2ULL, 0);
         if (!qasm_exact_ok(parser, orior_exact_multiply(&b.den, &two, &twice_den)) ||
             !qasm_exact_ok(parser, orior_exact_divide(&b.num, &twice_den, &turns, &remainder)))
         {
@@ -43,7 +43,7 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
     {
         return 0;
     }
-    unsigned long long error = 6ull;
+    unsigned long long error = 6ULL;
     // into [-pi, pi] by whole turns: each turn taken carries 2P's error, two units
     OriorExactInteger turn;
     OriorExactInteger turns;
@@ -54,12 +54,12 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
         return 0;
     }
     const unsigned long long turns_count = qasm_exact_small(&turns);
-    if ((turns_count == ~0ull) || (turns_count > (1ull << 40u)))
+    if ((turns_count == ~0ULL) || (turns_count > (1ULL << 40u)))
     {
         qasm_error(parser, &parser->tokens[parser->at], "an angle past 2^40 turns is not read");
         return 0;
     }
-    error += 2ull * (turns_count + 1ull);
+    error += 2ULL * (turns_count + 1ULL);
     x = remainder;
     // remainder is in (-2pi, 2pi) with x's sign: one more turn brings it to [-pi, pi]
     if (orior_exact_compare(&x, &parser->pi_fixed) > 0)
@@ -78,15 +78,15 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
             return 0;
         }
     }
-    error += 2ull;
+    error += 2ULL;
     // a quarter turn h = P / 2, within one unit and a half; x = k h + r with |r| <= pi/4 and k in -2..2
     OriorExactInteger quarter;
-    if (!qasm_fixed_divide_small(parser, &parser->pi_fixed, 2ull, &quarter))
+    if (!qasm_fixed_divide_small(parser, &parser->pi_fixed, 2ULL, &quarter))
     {
         return 0;
     }
     OriorExactInteger eighth;
-    if (!qasm_fixed_divide_small(parser, &parser->pi_fixed, 4ull, &eighth))
+    if (!qasm_fixed_divide_small(parser, &parser->pi_fixed, 4ULL, &eighth))
     {
         return 0;
     }
@@ -113,7 +113,7 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
             k -= 1;
         }
     }
-    error += 2ull * 3ull;
+    error += 2ULL * 3ULL;
     const unsigned long long error_r = error;
     // r^2 at G: with |r| < 0.8, r's error at max doubles, and one unit is lost
     OriorExactInteger r2;
@@ -121,7 +121,7 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
     {
         return 0;
     }
-    const unsigned long long error_r2 = (2ull * error_r) + 1ull;
+    const unsigned long long error_r2 = (2ULL * error_r) + 1ULL;
     // The series, term by term: t_k = t_(k-1) r^2 / ((2k - 1) 2k) for cos, / (2k (2k + 1)) for sin. With |t| <= 1
     // and |r^2| < 0.62, a term's error is at max the last term's plus r^2's, over a divisor of at least 2, plus two
     // units lost: e_k <= e_(k-1) + e_r2 + 2. The tail past QASM_SERIES_TERMS is below one unit.
@@ -129,32 +129,32 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
     OriorExactInteger cos_sum = parser->one_fixed;
     OriorExactInteger sin_term = r;
     OriorExactInteger sin_sum = r;
-    unsigned long long error_cos_term = 0ull;
-    unsigned long long error_cos = 0ull;
+    unsigned long long error_cos_term = 0ULL;
+    unsigned long long error_cos = 0ULL;
     unsigned long long error_sin_term = error_r;
     unsigned long long error_sin = error_r;
     for (unsigned int k2 = 1u; k2 <= QASM_SERIES_TERMS; k2 += 1u)
     {
         OriorExactInteger product;
         if (!qasm_fixed_multiply(parser, &term, &r2, &product) ||
-            !qasm_fixed_divide_small(parser, &product, (unsigned long long)((2u * k2) - 1u) * (2ull * k2), &term))
+            !qasm_fixed_divide_small(parser, &product, (unsigned long long)((2u * k2) - 1u) * (2ULL * k2), &term))
         {
             return 0;
         }
         term.sign = (term.sign == 0) ? 0 : -term.sign;
-        error_cos_term += error_r2 + 2ull;
+        error_cos_term += error_r2 + 2ULL;
         error_cos += error_cos_term;
         if (!qasm_exact_ok(parser, orior_exact_add(&cos_sum, &term, &cos_sum)))
         {
             return 0;
         }
         if (!qasm_fixed_multiply(parser, &sin_term, &r2, &product) ||
-            !qasm_fixed_divide_small(parser, &product, (2ull * k2) * ((2ull * k2) + 1ull), &sin_term))
+            !qasm_fixed_divide_small(parser, &product, (2ULL * k2) * ((2ULL * k2) + 1ULL), &sin_term))
         {
             return 0;
         }
         sin_term.sign = (sin_term.sign == 0) ? 0 : -sin_term.sign;
-        error_sin_term += error_r2 + 2ull;
+        error_sin_term += error_r2 + 2ULL;
         error_sin += error_sin_term;
         if (!qasm_exact_ok(parser, orior_exact_add(&sin_sum, &sin_term, &sin_sum)))
         {
@@ -162,8 +162,8 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
         }
     }
     // the tail
-    error_cos += 1ull;
-    error_sin += 1ull;
+    error_cos += 1ULL;
+    error_sin += 1ULL;
     // cos r, sin r to the angle: quarter turns k mod 4
     const int quadrant = ((k % 4) + 4) % 4;
     OriorExactInteger c = cos_sum;
@@ -214,9 +214,9 @@ int qasm_fixed_round(QasmParser *parser, const OriorExactInteger *value, long lo
     twice.sign = (twice.sign < 0) ? 1 : twice.sign;
     if (orior_exact_compare(&twice, &scale) >= 0)
     {
-        magnitude += 1ull;
+        magnitude += 1ULL;
     }
-    if (magnitude > ((1ull << QASM_FRACTION_BITS) + 1ull))
+    if (magnitude > ((1ULL << QASM_FRACTION_BITS) + 1ULL))
     {
         qasm_error(parser, &parser->tokens[parser->at], "an entry left the unit disc");
         return 0;

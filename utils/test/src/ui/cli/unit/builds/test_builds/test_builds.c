@@ -16,7 +16,7 @@ static const CliCompletions *completed(const char *typed)
     EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = &s_items, .token = typed, .token_size = CLI_UNITY_LENGTH(typed), .value = s_values[at], .value_size = CLI_UNITY_LENGTH(s_values[at]), .type = "property", .detail = "", .detail_size = 0ull);
+        EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = &s_items, .token = typed, .token_size = CLI_UNITY_LENGTH(typed), .value = s_values[at], .value_size = CLI_UNITY_LENGTH(s_values[at]), .type = "property", .detail = "", .detail_size = 0ULL);
     }
     return &s_items;
 }
@@ -37,7 +37,7 @@ static const char *adjacent_names(const char *name, unsigned int count, char *ou
     {
         EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent, .one = s_known[at], .size = CLI_UNITY_LENGTH(s_known[at]));
     }
-    VerbaLinea line = {out, 256u, 0ull};
+    VerbaLinea line = {out, 256u, 0ULL};
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -129,15 +129,15 @@ void test_a_far_name_is_not_offered(void)
 
 void test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_known(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(3ull, EMBED_CALL(cli_builds_a.build_distance, CliBuildsACfg, .a = "kitten", .a_size = 6ull, .b = "sitting", .b_size = 7ull));
-    TEST_ASSERT_EQUAL_UINT64(0ull, EMBED_CALL(cli_builds_a.build_distance, CliBuildsACfg, .a = "same", .a_size = 4ull, .b = "same", .b_size = 4ull));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, EMBED_CALL(cli_builds_a.build_distance, CliBuildsACfg, .a = "kitten", .a_size = 6ULL, .b = "sitting", .b_size = 7ULL));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_builds_a.build_distance, CliBuildsACfg, .a = "same", .a_size = 4ULL, .b = "same", .b_size = 4ULL));
     char inside[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = "D:/trees/root", .folder = "D:/trees/root\\sub\\deep", .out_capacity = inside);
     TEST_ASSERT_EQUAL_STRING("sub/deep", inside);
     EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = "D:/trees/root", .folder = "D:/trees/root", .out_capacity = inside);
     TEST_ASSERT_EQUAL_STRING("", inside);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_size_version.build_snapshot, CliBuildsSizeVersionCfg, .version = " 1.0-SNAPSHOT ", .size = 14ull));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_builds_size_version.build_snapshot, CliBuildsSizeVersionCfg, .version = "1.0", .size = 3ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_size_version.build_snapshot, CliBuildsSizeVersionCfg, .version = " 1.0-SNAPSHOT ", .size = 14ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_builds_size_version.build_snapshot, CliBuildsSizeVersionCfg, .version = "1.0", .size = 3ULL));
 }
 
 void test_a_words_characters_and_the_run_of_them_before_a_place(void)
@@ -148,8 +148,8 @@ void test_a_words_characters_and_the_run_of_them_before_a_place(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg, .character = '-'));
     // the run of word characters that ends at the bracket is `bar_9`, from byte 6; one that ends at byte 1 is `x`
     const char text[] = "x foo.bar_9(";
-    TEST_ASSERT_EQUAL_UINT64(6ull, EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = text, .at = 11ull, .of = cli_build_word_character));
-    TEST_ASSERT_EQUAL_UINT64(0ull, EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = text, .at = 1ull, .of = cli_build_word_character));
+    TEST_ASSERT_EQUAL_UINT64(6ULL, EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = text, .at = 11ULL, .of = cli_build_word_character));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = text, .at = 1ULL, .of = cli_build_word_character));
 }
 
 void test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found(void)
@@ -159,9 +159,9 @@ void test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found(void
     unsigned int *const starts = EMBED_CALL(cli_builds_text_size.build_lines_alloc, CliBuildsTextSizeCfg, .text = text, .size = sizeof(text) - 1u, .lines_out = &lines);
     TEST_ASSERT_NOT_NULL(starts);
     TEST_ASSERT_EQUAL_UINT(4u, lines.count);
-    TEST_ASSERT_EQUAL_UINT64(3ull, EMBED_CALL(cli_builds_line.build_line_start, CliBuildsLineCfg, .lines = &lines, .line = 1u));
-    TEST_ASSERT_EQUAL_UINT64(6ull, EMBED_CALL(cli_builds_line.build_line_start, CliBuildsLineCfg, .lines = &lines, .line = 2u));
-    TEST_ASSERT_EQUAL_UINT64(7ull, EMBED_CALL(cli_builds_line.build_line_start, CliBuildsLineCfg, .lines = &lines, .line = 3u));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, EMBED_CALL(cli_builds_line.build_line_start, CliBuildsLineCfg, .lines = &lines, .line = 1u));
+    TEST_ASSERT_EQUAL_UINT64(6ULL, EMBED_CALL(cli_builds_line.build_line_start, CliBuildsLineCfg, .lines = &lines, .line = 2u));
+    TEST_ASSERT_EQUAL_UINT64(7ULL, EMBED_CALL(cli_builds_line.build_line_start, CliBuildsLineCfg, .lines = &lines, .line = 3u));
     g_platform_guard->persistent_buf_release(starts, mmgr_owner_of_buf(platform_pool_series(), starts));
 }
 
@@ -176,17 +176,17 @@ void test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics(void
     TEST_ASSERT_NOT_NULL(found.finding);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &found);
     mmgr_line_put(&msg, "snapshot here");
-    const unsigned int finding = EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = &found, .message = &msg, .lines = &lines, .from = 4ull, .to = 5ull, .severity = CLI_BUILD_NOTE, .code = "snapshot");
+    const unsigned int finding = EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = &found, .message = &msg, .lines = &lines, .from = 4ULL, .to = 5ULL, .severity = CLI_BUILD_NOTE, .code = "snapshot");
     TEST_ASSERT_EQUAL_UINT(0u, finding);
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &found);
     mmgr_line_put(&title, "Fix it");
-    EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = &found, .finding = finding, .title = &title, .lines = &lines, .text = "x", .size = 1ull, .from = 4ull, .to = 5ull);
+    EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = &found, .finding = finding, .title = &title, .lines = &lines, .text = "x", .size = 1ULL, .from = 4ULL, .to = 5ULL);
     VerbaLinea run = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &found);
     mmgr_line_put(&run, "Run it");
-    EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = &found, .finding = finding, .title = &run, .folder = "sub", .folder_size = 3ull, .line_text = "mvn -U", .line_size = 6ull);
+    EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = &found, .finding = finding, .title = &run, .folder = "sub", .folder_size = 3ULL, .line_text = "mvn -U", .line_size = 6ULL);
     VerbaLinea twice = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &found);
     mmgr_line_put(&twice, "Both");
-    EMBED_CALL(cli_builds_text.build_edit_fix_twice, CliBuildsTextCfg, .found = &found, .finding = finding, .title = &twice, .lines = &lines, .text = "yy", .size = 2ull, .from = 4ull, .to = 5ull, .also_from = 14ull, .also_to = 15ull);
+    EMBED_CALL(cli_builds_text.build_edit_fix_twice, CliBuildsTextCfg, .found = &found, .finding = finding, .title = &twice, .lines = &lines, .text = "yy", .size = 2ULL, .from = 4ULL, .to = 5ULL, .also_from = 14ULL, .also_to = 15ULL);
     TEST_ASSERT_EQUAL_UINT(3u, found.fixes);
     static char s_written[2048];
     VerbaLinea out = mmgr_line_over(s_written, sizeof(s_written));
@@ -216,7 +216,7 @@ void test_the_snapshots_line_is_mavens_at_a_pom_and_none_where_no_build_is(void)
     char folder[CLI_PATH_MAX_LEN];
     char line[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("builds_snapshots", root);
     cli_unity_file(root, "pom.xml", "<project/>");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_path_root.build_snapshots_line, CliBuildsPathRootCfg, .path = NULL, .root = root, .folder_out = folder, .line_capacity = line, .err_msg = &err_msg));
@@ -224,5 +224,5 @@ void test_the_snapshots_line_is_mavens_at_a_pom_and_none_where_no_build_is(void)
     TEST_ASSERT_EQUAL_STRING("", folder);
     cli_unity_folder("builds_no_snapshots", root);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_builds_path_root.build_snapshots_line, CliBuildsPathRootCfg, .path = NULL, .root = root, .folder_out = folder, .line_capacity = line, .err_msg = &err_msg));
-    TEST_ASSERT_NOT_EQUAL(0ull, err_msg.at);
+    TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }

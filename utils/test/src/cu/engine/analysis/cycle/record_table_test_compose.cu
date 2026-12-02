@@ -257,11 +257,11 @@ static void table_errors(TableResults *results)
 int program_main(int count, char **arguments)
 {
     TableResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = TABLE_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)TABLE_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -300,7 +300,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    table_check(&results, (admitted != 0) && (job.failures == 0ull),
+    table_check(&results, (admitted != 0) && (job.failures == 0ULL),
                 "tessera: the device's daemon admits the test's job and it releases");
 
     mmgr_line_put(&results.line, "  record table test: ");
@@ -311,5 +311,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

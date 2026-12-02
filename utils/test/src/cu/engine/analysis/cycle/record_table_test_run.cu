@@ -6,22 +6,22 @@
 #include "memoria_operor/memoria_operor.h"
 #include "record_table_test_internal.h"
 
-static unsigned long long s_table_state = 0xD1CE5EEDF00DCAFEull;
+static unsigned long long s_table_state = 0xD1CE5EEDF00DCAFEULL;
 
 unsigned int table_random(void)
 {
     s_table_state ^= s_table_state << 13u;
     s_table_state ^= s_table_state >> 7u;
     s_table_state ^= s_table_state << 17u;
-    return (unsigned int)(s_table_state & 0xFFFFull);
+    return (unsigned int)(s_table_state & 0xFFFFULL);
 }
 
 void table_check(TableResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -105,7 +105,7 @@ int table_run_host(TableProgram *program, const unsigned int *atoms, unsigned lo
         return 0;
     }
     *out_limbs = layout.out_limbs;
-    const CycleRecordHostRequest request = {&layout, {atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count, out,
+    const CycleRecordHostRequest request = {&layout, {atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, out,
                                             &error};
     const int ok = cycle_record_run_host(&request) != CYCLE_ERROR;
     table_free(&key, &layout, record);
@@ -135,7 +135,7 @@ int table_run_device(TableProgram *program, const unsigned int *atoms, unsigned 
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
-            record, {device_atoms, NULL, NULL}, {count, 0ull, 0ull}, NULL, count, device_out, &error};
+            record, {device_atoms, NULL, NULL}, {count, 0ULL, 0ULL}, NULL, count, device_out, &error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
         ok = ok && platform_device_crossed_out(out, device_out, (size_t)count * (*out_limbs) * sizeof(unsigned int));
     }

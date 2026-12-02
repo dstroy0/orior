@@ -64,7 +64,7 @@ void boundary_counted(BoundaryResults *results, unsigned int inverse)
             for (unsigned int shifted = 0u; shifted < 2u; shifted += 1u)
             {
                 // representatives from [0, 2^(w+3)) or from [-2^(w+2), 2^(w+2))
-                const long long window = (shifted == 0u) ? 0ll : -(1ll << (digit - 1u));
+                const long long window = (shifted == 0u) ? 0LL : -(1LL << (digit - 1u));
                 unsigned int *const atoms = (unsigned int *)platform_cell_cleared(
                     (size_t)lanes * samples, sizeof(unsigned int), platform_place_g_program_owner, 0);
                 unsigned int *const host_out = (unsigned int *)platform_cell_cleared(
@@ -93,7 +93,7 @@ void boundary_counted(BoundaryResults *results, unsigned int inverse)
                                                               &loaded.layout.step_table[program->outputs[at]]);
                         // the value's low w bits of two's complement are its quantum at level w
                         const unsigned int quantum =
-                            (unsigned int)((unsigned long long)value & ((1ull << width) - 1ull));
+                            (unsigned int)((unsigned long long)value & ((1ULL << width) - 1ULL));
                         bucket |= quantum << (at * width);
                     }
                     tallied[bucket] += 1u;
@@ -133,11 +133,11 @@ void boundary_counted(BoundaryResults *results, unsigned int inverse)
 static unsigned long long boundary_power_mod(unsigned long long base, unsigned long long exponent,
                                              unsigned long long modulus)
 {
-    unsigned long long result = 1ull % modulus;
+    unsigned long long result = 1ULL % modulus;
     unsigned long long square = base % modulus;
-    while (exponent != 0ull)
+    while (exponent != 0ULL)
     {
-        if ((exponent & 1ull) != 0ull)
+        if ((exponent & 1ULL) != 0ULL)
         {
             result = (result * square) % modulus;
         }
@@ -150,19 +150,19 @@ static unsigned long long boundary_power_mod(unsigned long long base, unsigned l
 // the greatest prime below `above`, by trial division
 unsigned long long boundary_prime_below(unsigned long long above)
 {
-    for (unsigned long long candidate = above - 1ull; candidate > 2ull; candidate -= 1ull)
+    for (unsigned long long candidate = above - 1ULL; candidate > 2ULL; candidate -= 1ULL)
     {
-        int prime = (candidate & 1ull) != 0ull;
-        for (unsigned long long divisor = 3ull; (prime != 0) && ((divisor * divisor) <= candidate); divisor += 2ull)
+        int prime = (candidate & 1ULL) != 0ULL;
+        for (unsigned long long divisor = 3ULL; (prime != 0) && ((divisor * divisor) <= candidate); divisor += 2ULL)
         {
-            prime = (candidate % divisor) != 0ull;
+            prime = (candidate % divisor) != 0ULL;
         }
         if (prime != 0)
         {
             return candidate;
         }
     }
-    return 2ull;
+    return 2ULL;
 }
 
 // a matrix's determinant modulo a prime below 2^31, by elimination over Z/p
@@ -177,20 +177,20 @@ static unsigned long long boundary_determinant_mod(const long long (*matrix)[BOU
         {
             // the residue in [0, p): a prime below 2^31 fits a long long's range as is
             const long long residue = matrix[row][column] % (long long)prime;
-            s_work[row][column] = (unsigned long long)((residue < 0ll) ? (residue + (long long)prime) : residue);
+            s_work[row][column] = (unsigned long long)((residue < 0LL) ? (residue + (long long)prime) : residue);
         }
     }
-    unsigned long long determinant = 1ull;
+    unsigned long long determinant = 1ULL;
     for (unsigned int column = 0u; column < n; column += 1u)
     {
         unsigned int pivot = column;
-        while ((pivot < n) && (s_work[pivot][column] == 0ull))
+        while ((pivot < n) && (s_work[pivot][column] == 0ULL))
         {
             pivot += 1u;
         }
         if (pivot == n)
         {
-            return 0ull;
+            return 0ULL;
         }
         if (pivot != column)
         {
@@ -203,7 +203,7 @@ static unsigned long long boundary_determinant_mod(const long long (*matrix)[BOU
             determinant = (prime - determinant) % prime;
         }
         determinant = (determinant * s_work[column][column]) % prime;
-        const unsigned long long inverse = boundary_power_mod(s_work[column][column], prime - 2ull, prime);
+        const unsigned long long inverse = boundary_power_mod(s_work[column][column], prime - 2ULL, prime);
         for (unsigned int row = column + 1u; row < n; row += 1u)
         {
             const unsigned long long factor = (s_work[row][column] * inverse) % prime;
@@ -238,12 +238,12 @@ static int boundary_unimodular(const long long (*matrix)[BOUNDARY_TEST_SAMPLES],
     unsigned int plus = 0u;
     unsigned int minus = 0u;
     unsigned int primes = 0u;
-    unsigned long long prime = 1ull << 31u;
+    unsigned long long prime = 1ULL << 31u;
     while (product_bits <= needed)
     {
         prime = boundary_prime_below(prime);
         const unsigned long long determinant = boundary_determinant_mod(matrix, prime);
-        const unsigned long long scale = boundary_power_mod(2ull, (unsigned long long)BOUNDARY_TEST_RANGE * n, prime);
+        const unsigned long long scale = boundary_power_mod(2ULL, (unsigned long long)BOUNDARY_TEST_RANGE * n, prime);
         plus += (determinant == scale) ? 1u : 0u;
         minus += (determinant == ((prime - scale) % prime)) ? 1u : 0u;
         primes += 1u;
@@ -267,12 +267,12 @@ void boundary_volume(BoundaryResults *results)
     {
         for (unsigned int column = 0u; column < BOUNDARY_TEST_SAMPLES; column += 1u)
         {
-            long long entry = 0ll;
+            long long entry = 0LL;
             for (unsigned int at = 0u; at < BOUNDARY_TEST_SAMPLES; at += 1u)
             {
                 entry += g_boundary_forward_matrix[row][at] * g_boundary_inverse_matrix[at][column];
             }
-            identity = identity && (entry == ((row == column) ? (1ll << (2u * BOUNDARY_TEST_RANGE)) : 0ll));
+            identity = identity && (entry == ((row == column) ? (1LL << (2u * BOUNDARY_TEST_RANGE)) : 0LL));
         }
     }
     mmgr_line_put(&results->line, "  volume: det M = ");
@@ -315,7 +315,7 @@ unsigned int boundary_code_garner(BoundaryProgram *program, const unsigned int *
         for (unsigned int i = 0u; i < j; i += 1u)
         {
             const unsigned long long inverse =
-                boundary_power_mod(s_boundary_moduli[chosen[i]] % modulus, modulus - 2ull, modulus);
+                boundary_power_mod(s_boundary_moduli[chosen[i]] % modulus, modulus - 2ULL, modulus);
             // the inverse is below the modulus, below 2^12
             const unsigned int inverse_register =
                 boundary_append(program, ENGINE_RECORD_CONSTANT, (unsigned int)inverse, 0u);

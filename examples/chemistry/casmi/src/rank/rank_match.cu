@@ -38,9 +38,9 @@ PLATFORM_DEVICE_KERNEL(rank_match_index_kernel, const unsigned long long *lane_f
         }
     }
     const unsigned long long local = lane - lane_first[low];
-    index[3ull * lane] = (unsigned int)(local / peaks[low]);
-    index[(3ull * lane) + 1ull] = atom_first[low] + (unsigned int)(local % peaks[low]);
-    index[(3ull * lane) + 2ull] = mode;
+    index[3ULL * lane] = (unsigned int)(local / peaks[low]);
+    index[(3ULL * lane) + 1ULL] = atom_first[low] + (unsigned int)(local % peaks[low]);
+    index[(3ULL * lane) + 2ULL] = mode;
 }
 #endif
 
@@ -61,7 +61,7 @@ PLATFORM_DEVICE_KERNEL(rank_match_gather_kernel, const unsigned int *records, un
 
 static unsigned int rank_match_blocks(unsigned long long threads)
 {
-    return (unsigned int)((threads + RANK_MATCH_THREADS - 1ull) / RANK_MATCH_THREADS);
+    return (unsigned int)((threads + RANK_MATCH_THREADS - 1ULL) / RANK_MATCH_THREADS);
 }
 
 int rank_match_open(RankMatchDevice *device, const unsigned int *envelope, size_t envelope_limbs)
@@ -110,7 +110,7 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
                          (spectra + 1u) * sizeof(unsigned long long)) &&
         rank_device_room((void **)&device->atom_first, &device->atom_first_room, spectra * sizeof(unsigned int)) &&
         rank_device_room((void **)&device->peaks, &device->peaks_room, spectra * sizeof(unsigned int)) &&
-        rank_device_room((void **)&device->index, &device->index_room, (size_t)(3ull * lanes) * sizeof(unsigned int)) &&
+        rank_device_room((void **)&device->index, &device->index_room, (size_t)(3ULL * lanes) * sizeof(unsigned int)) &&
         rank_device_room((void **)&device->out, &device->out_room,
                          (size_t)(lanes * out_limbs) * sizeof(unsigned int)) &&
         rank_device_room((void **)&device->order, &device->order_room, (size_t)lanes * sizeof(unsigned int)) &&
@@ -149,11 +149,11 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
                                              chunk->matched.bits, 2u,    sums,  &error};
         ok = cycle_record_sum(&count) != CYCLE_ERROR;
     }
-    const unsigned long long retained = ok ? (((unsigned long long)sums[1] << 32u) | sums[0]) : 0ull;
+    const unsigned long long retained = ok ? (((unsigned long long)sums[1] << 32u) | sums[0]) : 0ULL;
     *matched_count = retained;
-    ok = ok && rank_host_room((void **)matched_lanes, lanes_room, retained, 0ull, sizeof(unsigned int)) &&
-         rank_host_room((void **)matched_records, records_room, retained * out_limbs, 0ull, sizeof(unsigned int));
-    if (ok && (retained != 0ull))
+    ok = ok && rank_host_room((void **)matched_lanes, lanes_room, retained, 0ULL, sizeof(unsigned int)) &&
+         rank_host_room((void **)matched_records, records_room, retained * out_limbs, 0ULL, sizeof(unsigned int));
+    if (ok && (retained != 0ULL))
     {
         const CycleRecordSortRequest sort = {
             device->out, lanes, lanes, out_limbs, chunk->matched.offset, chunk->matched.bits, device->order, &error};

@@ -5,7 +5,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "record_gaussian_test_internal.h"
 
-static unsigned long long s_gaussian_state = 0x6A09E667F3BCC908ull;
+static unsigned long long s_gaussian_state = 0x6A09E667F3BCC908ULL;
 
 unsigned int gaussian_random(void)
 {
@@ -19,22 +19,22 @@ unsigned int gaussian_random(void)
 // a signed 24-bit field value of the given type: an edge, or a drawn word's low 24 bits read back signed
 long long gaussian_value(unsigned int type)
 {
-    const long long max = 1ll << (GAUSSIAN_TEST_FIELD_BITS - 1u);
-    const long long edges[GAUSSIAN_TEST_EDGES] = {0ll, -1ll, 1ll, -max, max - 1ll};
+    const long long max = 1LL << (GAUSSIAN_TEST_FIELD_BITS - 1u);
+    const long long edges[GAUSSIAN_TEST_EDGES] = {0LL, -1LL, 1LL, -max, max - 1LL};
     if (type < GAUSSIAN_TEST_EDGES)
     {
         return edges[type];
     }
     // the masked word is below 2^24. It widens to long long exactly
     const long long drawn = (long long)(gaussian_random() & ((1u << GAUSSIAN_TEST_FIELD_BITS) - 1u));
-    return (drawn >= max) ? (drawn - (2ll * max)) : drawn;
+    return (drawn >= max) ? (drawn - (2LL * max)) : drawn;
 }
 
 // a field's word: the value's low 24 bits of two's complement
 unsigned int gaussian_word(long long value)
 {
     // the mask retains the low 24 bits, the field's whole content
-    return (unsigned int)((unsigned long long)value & ((1ull << GAUSSIAN_TEST_FIELD_BITS) - 1ull));
+    return (unsigned int)((unsigned long long)value & ((1ULL << GAUSSIAN_TEST_FIELD_BITS) - 1ULL));
 }
 
 // the inverse programs' fields: floor 8's registers are 28 bits signed, and the chosen pairs' below 32
@@ -96,7 +96,7 @@ int gaussian_inverse_run(const GaussianLoaded *loaded, const unsigned int *atoms
 {
     const size_t out_bytes = (size_t)lanes * loaded->layout.out_limbs * sizeof(unsigned int);
     const CycleRecordHostRequest host = {
-        &loaded->layout, {atoms, NULL, NULL}, {lanes, 0ull, 0ull}, NULL, lanes, host_out, error};
+        &loaded->layout, {atoms, NULL, NULL}, {lanes, 0ULL, 0ULL}, NULL, lanes, host_out, error};
     const int host_ran = cycle_record_run_host(&host) == (long)lanes;
     unsigned int *device_atoms = NULL;
     unsigned int *device_record = NULL;
@@ -109,7 +109,7 @@ int gaussian_inverse_run(const GaussianLoaded *loaded, const unsigned int *atoms
     if (placed != 0)
     {
         const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {lanes, 0ull, 0ull}, NULL, lanes, device_record, error};
+            loaded->record, {device_atoms, NULL, NULL}, {lanes, 0ULL, 0ULL}, NULL, lanes, device_record, error};
         device_ran = (cycle_record_run(&run) == (long)lanes) &&
                      (platform_device_crossed_out(device_out, device_record, out_bytes));
     }
@@ -130,29 +130,29 @@ int gaussian_inverse_run(const GaussianLoaded *loaded, const unsigned int *atoms
 unsigned int gaussian_valuation(long long real_part, long long imaginary_part, unsigned int max)
 {
     unsigned int valuation = 0u;
-    while ((valuation < max) && ((real_part != 0ll) || (imaginary_part != 0ll)) &&
-           (((real_part - imaginary_part) % 2ll) == 0ll))
+    while ((valuation < max) && ((real_part != 0LL) || (imaginary_part != 0LL)) &&
+           (((real_part - imaginary_part) % 2LL) == 0LL))
     {
-        const long long next_real = (real_part + imaginary_part) / 2ll;
-        imaginary_part = (imaginary_part - real_part) / 2ll;
+        const long long next_real = (real_part + imaginary_part) / 2LL;
+        imaginary_part = (imaginary_part - real_part) / 2LL;
         real_part = next_real;
         valuation += 1u;
     }
-    return ((real_part == 0ll) && (imaginary_part == 0ll)) ? max : valuation;
+    return ((real_part == 0LL) && (imaginary_part == 0LL)) ? max : valuation;
 }
 
 // `bits` of a record at `offset` as two's complement
 long long gaussian_take(const unsigned int *record, unsigned int offset, unsigned int bits)
 {
-    unsigned long long word = 0ull;
+    unsigned long long word = 0ULL;
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int from = offset + bit;
         word |= (unsigned long long)((record[from / 32u] >> (from % 32u)) & 1u) << bit;
     }
-    if (((word >> (bits - 1u)) & 1ull) != 0ull)
+    if (((word >> (bits - 1u)) & 1ULL) != 0ULL)
     {
-        word |= ~0ull << bits;
+        word |= ~0ULL << bits;
     }
     // the word is the value's two's complement. The conversion reads it back signed
     return (long long)word;

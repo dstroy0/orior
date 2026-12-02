@@ -20,7 +20,7 @@ static char s_out[1024];
 // a line printed, recorded
 static void line_recorded(const CliEachLineSizeCfg *args)
 {
-    VerbaLinea line = {s_printed, sizeof(s_printed), 0ull};
+    VerbaLinea line = {s_printed, sizeof(s_printed), 0ULL};
     mmgr_line_put_n(&line, args->line, args->size);
     s_printed_size = mmgr_line_finish(&line);
 }
@@ -53,7 +53,7 @@ static void table_written(const char *root, const char *const *files, unsigned i
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = table, .relative = files[at], .joined = path);
-        (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ull);
+        (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ULL);
     }
 }
 
@@ -64,7 +64,7 @@ static const char *joined_names(const char *root, const char *const *types, unsi
     static const char *s_named[64];
     static char s_joined[512];
     const unsigned int named = EMBED_CALL(query_loops_root_types.whole, QueryLoopsRootTypesCfg, .root = root, .types = types, .type_count = count, .names = s_names, .named = s_named);
-    VerbaLinea line = {s_joined, sizeof(s_joined), 0ull};
+    VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
     for (unsigned int at = 0u; at < named; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "," : "");
@@ -100,7 +100,7 @@ static int read_state_of(const char *text, const char **mode)
             at += 1;
         }
     }
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     *mode = NULL;
     return EMBED_CALL(query_loops_err_msg_words_count_mode.read_state, QueryLoopsErrMsgWordsCountModeCfg, .words = s_words, .count = count, .mode = mode, .err_msg = &err_msg);
 }
@@ -122,11 +122,11 @@ static int query_words_read(const char *const *words, unsigned int count)
     const char *names[3] = {NULL, NULL, NULL};
     unsigned int named = 0u;
     int dry = 0;
-    VerbaLinea out_line = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out_line = {s_out, sizeof(s_out), 0ULL};
     const int read = EMBED_CALL(query_loops_err_msg_context_words.query_words, QueryLoopsErrMsgContextWordsCfg, .context_read = &context, .words = words, .count = count, .names_characters = names, .named_u32s = &named, .dry_pointer = &dry, .err_msg = &out_line);
     if (read)
     {
-        out_line.at = 0ull;
+        out_line.at = 0ULL;
         for (unsigned int at = 0u; at < named; at += 1u)
         {
             mmgr_line_put(&out_line, (at > 0u) ? "," : "");
@@ -166,7 +166,7 @@ void test_the_list_names_every_loop_once(void)
 {
     const QueryCommand *commands = NULL;
     char ids[256];
-    VerbaLinea line = {ids, sizeof(ids), 0ull};
+    VerbaLinea line = {ids, sizeof(ids), 0ULL};
     const unsigned int count = EMBED_CALL(query_table.commands, QueryCfg, .root = ".", .commands = &commands);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -182,7 +182,7 @@ void test_leave_is_read_off_the_words(void)
     unsigned int left = 5u;
     int sent = 0;
     QueryLeave leave = QUERY_LEAVE_ALL;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words_count_input.leave_alloc, QueryLoopsErrMsgWordsCountInputCfg, .words_read = words, .count_pointer = &left, .supplied = &sent, .leave = &leave, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(sent);
     TEST_ASSERT_EQUAL_INT(QUERY_LEAVE_NONE, leave);
@@ -198,7 +198,7 @@ void test_an_unknown_leave_is_refused(void)
     unsigned int left = 2u;
     int sent = 0;
     QueryLeave leave = QUERY_LEAVE_ALL;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(query_loops_err_msg_words_count_input.leave_alloc, QueryLoopsErrMsgWordsCountInputCfg, .words_read = bad, .count_pointer = &left, .supplied = &sent, .leave = &leave, .err_msg = &err_msg));
 }
 
@@ -208,7 +208,7 @@ void test_no_leave_sent_is_none(void)
     unsigned int left = 1u;
     int sent = 0;
     QueryLeave leave = QUERY_LEAVE_ALL;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words_count_input.leave_alloc, QueryLoopsErrMsgWordsCountInputCfg, .words_read = none, .count_pointer = &left, .supplied = &sent, .leave = &leave, .err_msg = &err_msg));
     TEST_ASSERT_FALSE(sent);
 }
@@ -223,7 +223,7 @@ void test_a_loop_missing_a_program_reports_it_and_starts_no_run(void)
     const unsigned int before = EMBED_CALL(query_folder_number_internal.runs_each, QueryFolderNumberCtx, .folder = folder, .number = s_numbers, .path_callback = s_paths, .capacity_u32 = QUERY_RUNS_MAX);
     const QueryPrograms nothing = {nothing_found, empty_path, NULL};
     const QuerySink sink = {line_recorded, NULL};
-    s_printed_size = 0ull;
+    s_printed_size = 0ULL;
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_table.run, QueryCfg, .root = s_root, .programs = &nothing, .words = s_learn, .count = 2u, .sink = sink));
     const int not_found = cellul.find(&(CatenaFinitaCfg){.src = s_printed, .cap = CLI_POOL_BYTES, .other = "is not found", .other_cap = CLI_POOL_BYTES}) != NULL;
     const int no_disassembler = cellul.find(&(CatenaFinitaCfg){.src = s_printed, .cap = CLI_POOL_BYTES, .other = "no nvdisasm", .other_cap = CLI_POOL_BYTES}) != NULL;
@@ -236,7 +236,7 @@ void test_an_unknown_command_is_refused_with_the_list(void)
     static const char *const s_dance[1] = {"dance"};
     const QueryPrograms on_path = query_on_path();
     const QuerySink sink = {line_recorded, NULL};
-    s_printed_size = 0ull;
+    s_printed_size = 0ULL;
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_table.run, QueryCfg, .root = ".", .programs = &on_path, .words = s_dance, .count = 1u, .sink = sink));
     CLI_TEST_ASSERT_CONTAINS("learn", s_printed);
     CLI_TEST_ASSERT_CONTAINS("sweep", s_printed);
@@ -246,7 +246,7 @@ void test_no_command_is_refused_with_the_list(void)
 {
     const QueryPrograms on_path = query_on_path();
     const QuerySink sink = {line_recorded, NULL};
-    s_printed_size = 0ull;
+    s_printed_size = 0ULL;
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_table.run, QueryCfg, .root = ".", .programs = &on_path, .words = NULL, .count = 0u, .sink = sink));
     CLI_TEST_ASSERT_CONTAINS("learn", s_printed);
 }
@@ -266,7 +266,7 @@ void test_the_tables_complete_names_are_those_with_every_type(void)
 void test_the_steps_run_the_protocol_in_order(void)
 {
     char names[512];
-    VerbaLinea line = {names, sizeof(names), 0ull};
+    VerbaLinea line = {names, sizeof(names), 0ULL};
     EMBED_CALL(cli_loops.names_join, QueryLoopsCfg, .line = &line);
     CLI_TEST_ASSERT_TEXT("vendor tables, discover, turns, registers, write krs, stick engine, pairs stick, pairs past, costs, "
                          "write krs",
@@ -276,7 +276,7 @@ void test_the_steps_run_the_protocol_in_order(void)
 void test_the_course_starts_at_the_first_step_where_none_is_named(void)
 {
     unsigned int first = 9u;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words_count.course_from, QueryLoopsErrMsgWordsCountCfg, .words = NULL, .count = 0u, .first = &first, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_UINT(0u, first);
 }
@@ -285,7 +285,7 @@ void test_the_course_starts_at_a_step_by_its_name(void)
 {
     static const char *const s_costs[2] = {"--from", "costs"};
     unsigned int first = 9u;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words_count.course_from, QueryLoopsErrMsgWordsCountCfg, .words = s_costs, .count = 2u, .first = &first, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_UINT(8u, first);
 }
@@ -294,7 +294,7 @@ void test_a_name_two_steps_share_names_the_first(void)
 {
     static const char *const s_krs[2] = {"--from", "write krs"};
     unsigned int first = 9u;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words_count.course_from, QueryLoopsErrMsgWordsCountCfg, .words = s_krs, .count = 2u, .first = &first, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_UINT(4u, first);
 }
@@ -303,7 +303,7 @@ void test_a_from_flag_with_no_name_is_refused(void)
 {
     static const char *const s_bare[1] = {"--from"};
     unsigned int first = 9u;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(query_loops_err_msg_words_count.course_from, QueryLoopsErrMsgWordsCountCfg, .words = s_bare, .count = 1u, .first = &first, .err_msg = &err_msg));
 }
 
@@ -311,7 +311,7 @@ void test_a_from_name_no_step_has_is_refused(void)
 {
     static const char *const s_fly[2] = {"--from", "fly"};
     unsigned int first = 9u;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(query_loops_err_msg_words_count.course_from, QueryLoopsErrMsgWordsCountCfg, .words = s_fly, .count = 2u, .first = &first, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS("no step of the course is fly", s_error);
@@ -320,7 +320,7 @@ void test_a_from_name_no_step_has_is_refused(void)
 void test_the_cross_has_no_base_where_none_is_named(void)
 {
     const char *base = "x";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = NULL, .count = 0u, .base_pointer = &base, .err_msg = &err_msg));
     TEST_ASSERT_NULL(base);
 }
@@ -329,7 +329,7 @@ void test_the_cross_reads_its_base(void)
 {
     static const char *const s_base[2] = {"--base", "a.cu"};
     const char *base = "x";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = s_base, .count = 2u, .base_pointer = &base, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("a.cu", base);
 }
@@ -339,7 +339,7 @@ void test_a_base_not_written_as_the_cross_reads_it_is_refused(void)
     static const char *const s_base[2] = {"--base", "a.cu"};
     static const char *const s_word[1] = {"a.cu"};
     const char *base = "x";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = s_word, .count = 1u, .base_pointer = &base, .err_msg = &err_msg));
     TEST_ASSERT_FALSE(EMBED_CALL(query_loops_err_msg_words.base_get, QueryLoopsErrMsgWordsCfg, .words = s_base, .count = 1u, .base_pointer = &base, .err_msg = &err_msg));
 }
@@ -380,7 +380,7 @@ void test_the_version_is_read_off_nvcc(void)
 void test_no_version_is_read_off_nothing(void)
 {
     char version[64];
-    TEST_ASSERT_FALSE(EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx, .output = (const unsigned char *)"nothing", .size = 7ull, .version = version, .capacity = sizeof(version)));
+    TEST_ASSERT_FALSE(EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx, .output = (const unsigned char *)"nothing", .size = 7ULL, .version = version, .capacity = sizeof(version)));
 }
 
 void test_the_architectures_are_read_off_nvcc(void)
@@ -476,7 +476,7 @@ void test_a_languages_files_not_there_are_reported(void)
 void test_the_bridges_writer_is_over_the_rulesets_named_or_all(void)
 {
     static const char *const s_bridge[3] = {"bridge", "cu.krs", "c.krs"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_EQUAL_INT(QUERY_WRITE_BRIDGE, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg, .words = s_bridge, .count = 1u, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_INT(QUERY_WRITE_BRIDGE, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg, .words = s_bridge, .count = 3u, .err_msg = &err_msg));
 }
@@ -485,7 +485,7 @@ void test_the_rulesets_and_the_machine_files_writers_are_read(void)
 {
     static const char *const s_krs[2] = {"krs", "more"};
     static const char *const s_gsm[1] = {"gsm"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_EQUAL_INT(QUERY_WRITE_KRS, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg, .words = s_krs, .count = 1u, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_INT(QUERY_WRITE_GSM, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg, .words = s_gsm, .count = 1u, .err_msg = &err_msg));
 }
@@ -494,7 +494,7 @@ void test_no_other_writer_is_read(void)
 {
     static const char *const s_krs[2] = {"krs", "more"};
     static const char *const s_kdm[1] = {"kdm"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg, .words = s_krs, .count = 2u, .err_msg = &err_msg));
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg, .words = s_kdm, .count = 1u, .err_msg = &err_msg));
     TEST_ASSERT_LESS_THAN_INT(0, EMBED_CALL(query_loops_err_msg_words.write_words, QueryLoopsErrMsgWordsCfg, .words = NULL, .count = 0u, .err_msg = &err_msg));

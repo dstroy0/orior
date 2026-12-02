@@ -11,7 +11,7 @@ static char s_target[CLI_NAME_MAX_LEN];
 // `text` parsed into `address`: whether it is an address
 static int parsed(const char *text, CliLinkAddress *address)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     return EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = text, .address_out = address, .err_msg = &err_msg);
 }
 
@@ -38,7 +38,7 @@ void test_an_ssh_address_names_its_host_as_the_machine(void)
     CliLinkAddress address;
     TEST_ASSERT_TRUE(parsed("me@box.lan:/home/me/tree", &address));
     char machine[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {machine, sizeof(machine), 0ull};
+    VerbaLinea line = {machine, sizeof(machine), 0ULL};
     EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = &address, .out = &line);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING("box.lan", machine);
@@ -50,7 +50,7 @@ void test_a_written_address_parses_back_to_itself(void)
     CliLinkAddress again;
     TEST_ASSERT_TRUE(parsed("me@box.lan:/home/me/tree", &address));
     char text[CLI_PATH_MAX_LEN * 2u];
-    VerbaLinea written = {text, sizeof(text), 0ull};
+    VerbaLinea written = {text, sizeof(text), 0ULL};
     EMBED_CALL(cli_link_out.address_text, CliLinkOutCfg, .address = &address, .out = &written);
     (void)mmgr_line_finish(&written);
     TEST_ASSERT_TRUE(parsed(text, &again));
@@ -87,8 +87,8 @@ void test_an_address_with_no_folder_is_refused(void)
 void test_a_quote_in_a_word_is_escaped(void)
 {
     char quoted[64];
-    VerbaLinea line = {quoted, sizeof(quoted), 0ull};
-    EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = "it's", .size = 4ull, .out = &line);
+    VerbaLinea line = {quoted, sizeof(quoted), 0ULL};
+    EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = "it's", .size = 4ULL, .out = &line);
     CLI_TEST_ASSERT_TEXT("'it'\\''s'", quoted, line.at);
 }
 

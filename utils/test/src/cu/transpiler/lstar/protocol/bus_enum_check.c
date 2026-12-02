@@ -32,9 +32,9 @@ static void check_that(int passed, const char *what)
 static int find(const unsigned int *types, unsigned long long count, unsigned long long *base,
                 unsigned long long *stride, unsigned long long *records)
 {
-    *base = 0ull;
-    *stride = 0ull;
-    *records = 0ull;
+    *base = 0ULL;
+    *stride = 0ULL;
+    *records = 0ULL;
     return bus_enum_find(types, count, base, stride, records);
 }
 
@@ -58,11 +58,11 @@ int program_main(int count_of_words, char **words)
     const unsigned int clean[14] = {HOST_RETAINS, HOST_RETAINS, HOST_FIXED,   HOST_LIVE,    HOST_RETAINS,
                                     HOST_RETAINS, HOST_FIXED,   HOST_LIVE,    HOST_RETAINS, HOST_RETAINS,
                                     HOST_FIXED,   HOST_LIVE,    HOST_RETAINS, HOST_RETAINS};
-    unsigned long long base = 0ull;
-    unsigned long long stride = 0ull;
-    unsigned long long records = 0ull;
-    check_that(find(clean, 14ull, &base, &stride, &records) == 1, "a region of three records is found");
-    check_that((base == 2ull) && (stride == 4ull) && (records == 3ull),
+    unsigned long long base = 0ULL;
+    unsigned long long stride = 0ULL;
+    unsigned long long records = 0ULL;
+    check_that(find(clean, 14ULL, &base, &stride, &records) == 1, "a region of three records is found");
+    check_that((base == 2ULL) && (stride == 4ULL) && (records == 3ULL),
                "the region begins at sample 2, strides by 4, and contains 3 records");
 
     // an empty position at sample 10: records at 2, 6, 14; the gaps 4 and 8 leave the stride at 4
@@ -70,30 +70,30 @@ int program_main(int count_of_words, char **words)
                                      HOST_RETAINS, HOST_FIXED,   HOST_LIVE,    HOST_RETAINS, HOST_RETAINS,
                                      HOST_NOTHING, HOST_NOTHING, HOST_RETAINS, HOST_RETAINS, HOST_FIXED,
                                      HOST_LIVE,    HOST_RETAINS, HOST_RETAINS};
-    check_that(find(gapped, 18ull, &base, &stride, &records) == 1, "a region with an empty position is found");
-    check_that((base == 2ull) && (stride == 4ull) && (records == 3ull),
+    check_that(find(gapped, 18ULL, &base, &stride, &records) == 1, "a region with an empty position is found");
+    check_that((base == 2ULL) && (stride == 4ULL) && (records == 3ULL),
                "an empty position leaves the stride at 4 over its three present records");
 
     // flat memory is no region
     const unsigned int flat[6] = {HOST_RETAINS, HOST_RETAINS, HOST_RETAINS, HOST_RETAINS, HOST_RETAINS, HOST_RETAINS};
-    check_that(find(flat, 6ull, &base, &stride, &records) == 0, "flat memory is no enumeration region");
+    check_that(find(flat, 6ULL, &base, &stride, &records) == 0, "flat memory is no enumeration region");
 
     // a FIXED with no LIVE next to it is no record
     const unsigned int lonely[6] = {HOST_RETAINS, HOST_FIXED, HOST_RETAINS, HOST_RETAINS, HOST_FIXED, HOST_RETAINS};
-    check_that(find(lonely, 6ull, &base, &stride, &records) == 0,
+    check_that(find(lonely, 6ULL, &base, &stride, &records) == 0,
                "a fixed identifier with no sizing register beside it is no record");
 
     // one record alone is no region
     const unsigned int alone[4] = {HOST_RETAINS, HOST_FIXED, HOST_LIVE, HOST_RETAINS};
-    check_that(find(alone, 4ull, &base, &stride, &records) == 0, "one record alone is no region");
+    check_that(find(alone, 4ULL, &base, &stride, &records) == 0, "one record alone is no region");
 
     // the records read out of a region: each FIXED identifier, and each LIVE sizing register's width from its mask
     const unsigned int list_values[14] = {0u,          0u, 0x0000aa01u, 0xfffff000u, 0u,          0u, 0x0000aa02u,
                                           0xffff0000u, 0u, 0u,          0x0000aa03u, 0xffffff00u, 0u, 0u};
     BusRecord out[4] = {{0}, {0}, {0}, {0}};
-    const unsigned long long listed = bus_enum_list(clean, list_values, 14ull, out, 4ull);
-    check_that(listed == 3ull, "three records are read out of the region");
-    check_that((out[0].sample == 2ull) && (out[0].identifier == 0x0000aa01u) && (out[0].width == 12u),
+    const unsigned long long listed = bus_enum_list(clean, list_values, 14ULL, out, 4ULL);
+    check_that(listed == 3ULL, "three records are read out of the region");
+    check_that((out[0].sample == 2ULL) && (out[0].identifier == 0x0000aa01u) && (out[0].width == 12u),
                "the first record's identifier and its sizing register's width of 12 are read");
     check_that((out[1].identifier == 0x0000aa02u) && (out[1].width == 16u), "the second record names width 16");
     check_that((out[2].identifier == 0x0000aa03u) && (out[2].width == 8u), "the third record names width 8");
@@ -103,18 +103,18 @@ int program_main(int count_of_words, char **words)
                                          0x0000bb02u, 0xffff0000u, 0u,          0u,          0u, 0u,
                                          0u,          0u,          0x0000bb03u, 0xfff00000u, 0u, 0u};
     BusRecord gap_out[4] = {{0}, {0}, {0}, {0}};
-    const unsigned long long gap_listed = bus_enum_list(gapped, gap_values, 18ull, gap_out, 4ull);
-    check_that(gap_listed == 3ull, "a region with an empty position reads out its three present records");
-    check_that((gap_out[2].sample == 14ull) && (gap_out[2].identifier == 0x0000bb03u) && (gap_out[2].width == 20u),
+    const unsigned long long gap_listed = bus_enum_list(gapped, gap_values, 18ULL, gap_out, 4ULL);
+    check_that(gap_listed == 3ULL, "a region with an empty position reads out its three present records");
+    check_that((gap_out[2].sample == 14ULL) && (gap_out[2].identifier == 0x0000bb03u) && (gap_out[2].width == 20u),
                "the third present record sits at sample 14 with width 20");
 
     // room for fewer records than the region contains caps what is read out
     BusRecord two_out[2] = {{0}, {0}};
-    check_that(bus_enum_list(clean, list_values, 14ull, two_out, 2ull) == 2ull, "room for two caps the read at two");
+    check_that(bus_enum_list(clean, list_values, 14ULL, two_out, 2ULL) == 2ULL, "room for two caps the read at two");
 
     // flat memory reads out no records
     BusRecord none_out[1] = {{0}};
-    check_that(bus_enum_list(flat, flat, 6ull, none_out, 1ull) == 0ull, "flat memory reads out no records");
+    check_that(bus_enum_list(flat, flat, 6ULL, none_out, 1ULL) == 0ULL, "flat memory reads out no records");
 
     // the classify walk driven over low addresses nothing maps: each ends its probe and reads as nothing
     if (count_of_words == 2)
@@ -122,13 +122,13 @@ int program_main(int count_of_words, char **words)
         static unsigned int types[4] = {0u, 0u, 0u, 0u};
         QueryWalk walk = {0};
         walk.program = words[1];
-        walk.from = 0ull;
-        walk.count = 4ull;
-        walk.stride = 0x1000ull;
-        walk.limit_microseconds = 2000000ull;
-        unsigned long long walk_base = 0ull;
-        unsigned long long walk_stride = 0ull;
-        unsigned long long walk_records = 0ull;
+        walk.from = 0ULL;
+        walk.count = 4ULL;
+        walk.stride = 0x1000ULL;
+        walk.limit_microseconds = 2000000ULL;
+        unsigned long long walk_base = 0ULL;
+        unsigned long long walk_stride = 0ULL;
+        unsigned long long walk_records = 0ULL;
         EngineError error = {0};
         const int region = bus_enum_walk(&walk, types, &walk_base, &walk_stride, &walk_records, &error);
         check_that(region == 0, "low addresses nothing maps are no enumeration region");

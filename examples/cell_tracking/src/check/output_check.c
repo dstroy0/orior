@@ -131,7 +131,7 @@
 #define OUTPUT_CHECK_STATE_LEFT 0x20u
 
 // CRC-64/XZ's polynomial, reflected
-#define OUTPUT_CHECK_POLYNOMIAL 0xC96C5795D7870F42ull
+#define OUTPUT_CHECK_POLYNOMIAL 0xC96C5795D7870F42ULL
 
 #define OUTPUT_CHECK_PATH 4096u
 
@@ -239,14 +239,14 @@ static int output_check_next(OutputCheckText *text)
             text->ended = text->ended || (text->size == 0u);
             if (text->size == 0u)
             {
-                text->lines += any ? 1ull : 0ull;
+                text->lines += any ? 1ULL : 0ULL;
                 return any;
             }
             text->bytes += text->size;
             for (size_t at = 0u; at < text->size; at += 1u)
             {
-                text->feeds += (text->chunk[at] == '\n') ? 1ull : 0ull;
-                text->returns += (text->chunk[at] == '\r') ? 1ull : 0ull;
+                text->feeds += (text->chunk[at] == '\n') ? 1ULL : 0ULL;
+                text->returns += (text->chunk[at] == '\r') ? 1ULL : 0ULL;
             }
         }
         const unsigned char *const start = &text->chunk[text->at];
@@ -281,7 +281,7 @@ static int output_check_next(OutputCheckText *text)
         text->at += taken + ((feed != NULL) ? 1u : 0u);
         if (feed != NULL)
         {
-            text->lines += 1ull;
+            text->lines += 1ULL;
             return 1;
         }
     }
@@ -316,15 +316,15 @@ static void output_check_row(OutputCheckText *text, const char *expected, size_t
 {
     if (output_check_next(text) == 0)
     {
-        text->missing += 1ull;
+        text->missing += 1ULL;
         return;
     }
-    text->compared += 1ull;
+    text->compared += 1ULL;
     const int same = (text->length == length) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text->line, .other = expected, .bytes = length) == 0);
     if (same == 0)
     {
-        text->differing += 1ull;
+        text->differing += 1ULL;
         if (text->differing <= OUTPUT_CHECK_DISPLAYED)
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -402,7 +402,7 @@ static int output_check_reserve(OutputCheckGraph *graph, unsigned long long poin
 // a fault in the graph, named and counted
 static void output_check_fault(OutputCheckGraph *graph, const char *sample, const char *what, unsigned int frame)
 {
-    graph->faults += 1ull;
+    graph->faults += 1ULL;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -420,7 +420,7 @@ static void output_check_fault(OutputCheckGraph *graph, const char *sample, cons
 // past the extent the high, bit 2 << 2 axis
 static unsigned int output_check_crossed(unsigned int axis, long long place, long long extent)
 {
-    return ((place < 0ll) ? (1u << (2u * axis)) : 0u) | ((place >= extent) ? (2u << (2u * axis)) : 0u);
+    return ((place < 0LL) ? (1u << (2u * axis)) : 0u) | ((place >= extent) ? (2u << (2u * axis)) : 0u);
 }
 
 // the sample's .points: its head and each frame's voxels, the levels passed over
@@ -437,8 +437,8 @@ static int output_check_points(const char *set, const char *sample, OutputCheckG
              output_check_read(file, skipped, (1u + OUTPUT_CHECK_READINGS) * sizeof(unsigned long long));
     platform_cell_released(skipped, platform_place_g_program_owner);
     const unsigned long long view = (unsigned long long)graph->head[1] * graph->head[2] * graph->head[3];
-    graph->points = 0ull;
-    ok = ok && output_check_reserve(graph, 0ull, graph->head[0]);
+    graph->points = 0ULL;
+    ok = ok && output_check_reserve(graph, 0ULL, graph->head[0]);
     unsigned int *levels = NULL;
     size_t level_capacity = 0u;
     for (unsigned int frame = 0u; ok && (frame < graph->head[0]); frame += 1u)
@@ -468,7 +468,7 @@ static int output_check_points(const char *set, const char *sample, OutputCheckG
             graph->forward[at] = OUTPUT_CHECK_NONE;
             graph->second[at] = OUTPUT_CHECK_NONE;
             graph->backward[at] = OUTPUT_CHECK_NONE;
-            graph->cost[at] = 0ull;
+            graph->cost[at] = 0ULL;
             graph->ahead[at] = 0u;
             graph->outside[at] = 0u;
             graph->faces[at] = 0u;
@@ -495,7 +495,7 @@ static int output_check_points(const char *set, const char *sample, OutputCheckG
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        graph->faults += 1ull;
+        graph->faults += 1ULL;
     }
     return ok;
 }
@@ -588,7 +588,7 @@ static int output_check_links(const char *set, const char *sample, OutputCheckGr
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        graph->faults += 1ull;
+        graph->faults += 1ULL;
     }
     return ok;
 }
@@ -605,18 +605,18 @@ static int output_check_crc(const char *path, unsigned long long *crc)
         unsigned long long value = byte;
         for (unsigned int bit = 0u; bit < 8u; bit += 1u)
         {
-            value = ((value & 1ull) != 0ull) ? ((value >> 1u) ^ OUTPUT_CHECK_POLYNOMIAL) : (value >> 1u);
+            value = ((value & 1ULL) != 0ULL) ? ((value >> 1u) ^ OUTPUT_CHECK_POLYNOMIAL) : (value >> 1u);
         }
         table[byte] = value;
     }
-    unsigned long long running = ~0ull;
+    unsigned long long running = ~0ULL;
     size_t read = 0u;
     do
     {
         read = ((file != NULL) && (chunk != NULL)) ? platform_file_read_items(chunk, 1u, OUTPUT_CHECK_CHUNK, file) : 0u;
         for (size_t at = 0u; at < read; at += 1u)
         {
-            running = table[(running ^ chunk[at]) & 0xFFull] ^ (running >> 8u);
+            running = table[(running ^ chunk[at]) & 0xFFULL] ^ (running >> 8u);
         }
     } while (read == OUTPUT_CHECK_CHUNK);
     const int complete =
@@ -646,7 +646,7 @@ static int output_check_links_crc(const char *set, const char *sample, OutputChe
 // `bytes` of the file read and passed over through `chunk`, which contains OUTPUT_CHECK_CHUNK bytes
 static int output_check_pass(PlatformFile *file, unsigned long long bytes, unsigned char *chunk)
 {
-    while (bytes > 0ull)
+    while (bytes > 0ULL)
     {
         const size_t taken = (bytes < OUTPUT_CHECK_CHUNK) ? (size_t)bytes : OUTPUT_CHECK_CHUNK;
         if (platform_file_read_items(chunk, 1u, taken, file) != taken)
@@ -715,7 +715,7 @@ static int output_check_hessian(const char *set, const char *sample, OutputCheck
     if (ok &&
         ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = graph->head, .bytes = 4u * sizeof(unsigned int)) !=
           0) ||
-         (head[4] != graph->head[4]) || ((unsigned long long)head[5] != ((unsigned long long)graph->head[4] + 1ull))))
+         (head[4] != graph->head[4]) || ((unsigned long long)head[5] != ((unsigned long long)graph->head[4] + 1ULL))))
     {
         output_check_fault(graph, sample, "the .shape's frames, view or limbs are not the .points'", 0u);
         ok = 0;
@@ -733,10 +733,10 @@ static int output_check_hessian(const char *set, const char *sample, OutputCheck
             output_check_fault(graph, sample, "the .shape's count is not the frame's points", frame);
             ok = 0;
         }
-        const int fits = (count == 0u) || (differences <= ((0x7FFFFFFFFFFFFFFFull / 4ull) / count));
+        const int fits = (count == 0u) || (differences <= ((0x7FFFFFFFFFFFFFFFULL / 4ULL) / count));
         ok = ok && fits && output_check_read(file, &graph->faces[now], (size_t)count * sizeof(unsigned int)) &&
-             output_check_pass(file, (unsigned long long)count * differences * 4ull, chunk);
-        for (unsigned long long point = now; ok && (point < (now + count)); point += 1ull)
+             output_check_pass(file, (unsigned long long)count * differences * 4ULL, chunk);
+        for (unsigned long long point = now; ok && (point < (now + count)); point += 1ULL)
         {
             if ((graph->faces[point] & ~OUTPUT_CHECK_SIX) != 0u)
             {
@@ -775,14 +775,14 @@ static int output_check_rebuild(const char *sample, OutputCheckGraph *graph, con
     for (unsigned int frame = 0u; frame < graph->head[0]; frame += 1u)
     {
         const int later = (frame + 1u) < graph->head[0];
-        for (unsigned long long point = graph->first[frame]; point < graph->first[frame + 1u]; point += 1ull)
+        for (unsigned long long point = graph->first[frame]; point < graph->first[frame + 1u]; point += 1ULL)
         {
             const unsigned long long voxel = graph->voxels[point];
             const long long place[OUTPUT_CHECK_AXES] = {
                 (long long)(voxel / plane), (long long)((voxel % plane) / width), (long long)(voxel % width)};
             const unsigned int onto = graph->forward[point];
             const int carried = (frame != 0u) && later && (onto != OUTPUT_CHECK_NONE);
-            long long target[OUTPUT_CHECK_AXES] = {0ll, 0ll, 0ll};
+            long long target[OUTPUT_CHECK_AXES] = {0LL, 0LL, 0LL};
             if (carried)
             {
                 const unsigned long long reached = graph->voxels[graph->first[frame + 1u] + onto];
@@ -804,7 +804,7 @@ static int output_check_rebuild(const char *sample, OutputCheckGraph *graph, con
                     // the link's motion less the drift onto its target's frame
                     backward -= target[axis] - place[axis] - lags[(OUTPUT_CHECK_AXES * ((size_t)frame + 1u)) + axis];
                 }
-                if ((backward < -0x80000000ll) || (backward > 0x7FFFFFFFll))
+                if ((backward < -0x80000000LL) || (backward > 0x7FFFFFFFLL))
                 {
                     output_check_fault(graph, sample, "a point's back-prediction passes 32 bits", frame);
                     return 0;
@@ -884,7 +884,7 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
             output_check_fault(graph, sample, "the .faces' count is not the frame's points", frame);
             ok = 0;
         }
-        for (unsigned long long point = now; ok && (point < (now + count)); point += 1ull)
+        for (unsigned long long point = now; ok && (point < (now + count)); point += 1ULL)
         {
             unsigned int words[OUTPUT_CHECK_FACES_WORDS];
             ok = output_check_read(file, words, sizeof(words));
@@ -969,7 +969,7 @@ static int output_check_faces(const char *set, const char *sample, OutputCheckGr
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        graph->faults += 1ull;
+        graph->faults += 1ULL;
     }
     return ok;
 }
@@ -981,8 +981,8 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
     char path[OUTPUT_CHECK_PATH];
     PlatformFile *const file =
         output_check_path(path, sizeof(path), set, sample, ".divide") ? platform_file_open(path, "rb") : NULL;
-    graph->divisions = 0ull;
-    graph->moved = 0ull;
+    graph->divisions = 0ULL;
+    graph->moved = 0ULL;
     if (file == NULL)
     {
         return 1;
@@ -1009,7 +1009,7 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
         const unsigned long long targets = graph->first[frame + 2u] - next;
         unsigned int count = 0u;
         ok = output_check_read(file, &count, sizeof(count)) && ((unsigned long long)count <= sources);
-        long long previous = -1ll;
+        long long previous = -1LL;
         for (unsigned int at = 0u; ok && (at < count); at += 1u)
         {
             unsigned int words[OUTPUT_CHECK_DIVISION_WORDS];
@@ -1052,12 +1052,12 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
             if (left != OUTPUT_CHECK_NONE)
             {
                 graph->forward[now + left] = OUTPUT_CHECK_NONE;
-                graph->cost[now + left] = 0ull;
-                graph->moved += 1ull;
+                graph->cost[now + left] = 0ULL;
+                graph->moved += 1ULL;
             }
             graph->second[now + parent] = two;
             graph->backward[next + two] = parent;
-            graph->divisions += 1ull;
+            graph->divisions += 1ULL;
             previous = (long long)parent;
         }
     }
@@ -1074,7 +1074,7 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        graph->faults += 1ull;
+        graph->faults += 1ULL;
     }
     return ok;
 }
@@ -1096,22 +1096,22 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
             const unsigned long long x = voxel % width;
             const unsigned long long leaf = point - graph->first[frame];
             const long long forward =
-                (graph->forward[point] != OUTPUT_CHECK_NONE) ? (long long)graph->forward[point] : -1ll;
+                (graph->forward[point] != OUTPUT_CHECK_NONE) ? (long long)graph->forward[point] : -1LL;
             const long long backward =
-                (graph->backward[point] != OUTPUT_CHECK_NONE) ? (long long)graph->backward[point] : -1ll;
-            const int links = ((forward >= 0ll) ? 1 : 0) + ((graph->second[point] != OUTPUT_CHECK_NONE) ? 1 : 0);
-            long long split_from = -1ll;
-            if ((frame > 0u) && (backward >= 0ll) &&
+                (graph->backward[point] != OUTPUT_CHECK_NONE) ? (long long)graph->backward[point] : -1LL;
+            const int links = ((forward >= 0LL) ? 1 : 0) + ((graph->second[point] != OUTPUT_CHECK_NONE) ? 1 : 0);
+            long long split_from = -1LL;
+            if ((frame > 0u) && (backward >= 0LL) &&
                 (graph->second[graph->first[frame - 1u] + (unsigned long long)backward] == (unsigned int)leaf))
             {
                 split_from = backward;
             }
             // a start and an end are the graph's as it is, after any .divide
-            const int start = (frame != 0u) && (backward < 0ll);
-            const int end = ((frame + 1u) < graph->head[0]) && (forward < 0ll);
+            const int start = (frame != 0u) && (backward < 0LL);
+            const int end = ((frame + 1u) < graph->head[0]) && (forward < 0LL);
             const unsigned int faces = graph->faces[point];
             const unsigned int state =
-                ((split_from >= 0ll) ? OUTPUT_CHECK_STATE_SPLIT : 0u) |
+                ((split_from >= 0LL) ? OUTPUT_CHECK_STATE_SPLIT : 0u) |
                 ((start && (((faces >> OUTPUT_CHECK_BACK_SHIFT) & OUTPUT_CHECK_SIX) != 0u)) ? OUTPUT_CHECK_STATE_ENTERED
                                                                                             : 0u) |
                 ((end && (((faces >> OUTPUT_CHECK_AHEAD_SHIFT) & OUTPUT_CHECK_SIX) != 0u)) ? OUTPUT_CHECK_STATE_LEFT
@@ -1141,7 +1141,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
             mmgr_line_put(&formed_line_2, "\t0\t0\t0\t-1\t0\t");
             mmgr_line_decimal_signed(&formed_line_2, backward);
             mmgr_line_put(&formed_line_2, "\t");
-            mmgr_line_decimal(&formed_line_2, point + 1ull, 1u);
+            mmgr_line_decimal(&formed_line_2, point + 1ULL, 1u);
             mmgr_line_put(&formed_line_2, "\t");
             mmgr_line_decimal(&formed_line_2, state, 1u);
             mmgr_line_put(&formed_line_2, "\t-1\t0\t");
@@ -1154,7 +1154,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
             mmgr_line_put(&formed_line_3, ",");
             mmgr_line_put(&formed_line_3, sample);
             mmgr_line_put(&formed_line_3, ",node,");
-            mmgr_line_decimal(&formed_line_3, point + 1ull, 1u);
+            mmgr_line_decimal(&formed_line_3, point + 1ULL, 1u);
             mmgr_line_put(&formed_line_3, ",");
             mmgr_line_decimal(&formed_line_3, frame, 1u);
             mmgr_line_put(&formed_line_3, ",");
@@ -1167,7 +1167,7 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
             (void)mmgr_line_finish(&formed_line_3);
             length = (int)formed_line_3.at;
             output_check_row(submission, expected, (length > 0) ? (size_t)length : 0u);
-            *row += 1ull;
+            *row += 1ULL;
         }
     }
     for (unsigned int frame = 0u; (frame + 1u) < graph->head[0]; frame += 1u)
@@ -1186,13 +1186,13 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
                 mmgr_line_put(&formed_line_4, ",");
                 mmgr_line_put(&formed_line_4, sample);
                 mmgr_line_put(&formed_line_4, ",edge,-1,-1,-1,-1,-1,");
-                mmgr_line_decimal(&formed_line_4, point + 1ull, 1u);
+                mmgr_line_decimal(&formed_line_4, point + 1ULL, 1u);
                 mmgr_line_put(&formed_line_4, ",");
-                mmgr_line_decimal(&formed_line_4, graph->first[frame + 1u] + targets[at] + 1ull, 1u);
+                mmgr_line_decimal(&formed_line_4, graph->first[frame + 1u] + targets[at] + 1ULL, 1u);
                 (void)mmgr_line_finish(&formed_line_4);
                 const int length = (int)formed_line_4.at;
                 output_check_row(submission, expected, (length > 0) ? (size_t)length : 0u);
-                *row += 1ull;
+                *row += 1ULL;
             }
         }
     }
@@ -1200,10 +1200,10 @@ static void output_check_rows(const char *sample, const OutputCheckGraph *graph,
 
 static void output_check_report(OutputCheckText *text)
 {
-    unsigned long long extra = 0ull;
+    unsigned long long extra = 0ULL;
     while (output_check_next(text))
     {
-        extra += 1ull;
+        extra += 1ULL;
     }
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -1279,17 +1279,17 @@ int program_main(int count, char **arguments)
     output_check_row(&submission, OUTPUT_CHECK_SUBMISSION_HEADER, sizeof(OUTPUT_CHECK_SUBMISSION_HEADER) - 1u);
     OutputCheckGraph graph;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &graph, .bytes = sizeof(graph), .val = 0);
-    unsigned long long row = 0ull;
-    unsigned long long frames = 0ull;
-    unsigned long long points = 0ull;
-    unsigned long long edges = 0ull;
-    unsigned long long divisions = 0ull;
-    unsigned long long moved = 0ull;
-    unsigned long long faults = 0ull;
+    unsigned long long row = 0ULL;
+    unsigned long long frames = 0ULL;
+    unsigned long long points = 0ULL;
+    unsigned long long edges = 0ULL;
+    unsigned long long divisions = 0ULL;
+    unsigned long long moved = 0ULL;
+    unsigned long long faults = 0ULL;
     unsigned int read = 0u;
     // the samples with a .faces, and on the graphs as they are their starts and ends and those crossing a face
     unsigned int faced = 0u;
-    unsigned long long totals[4] = {0ull, 0ull, 0ull, 0ull};
+    unsigned long long totals[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -1308,32 +1308,32 @@ int program_main(int count, char **arguments)
     for (int at = 4; at < count; at += 1)
     {
         const char *const sample = arguments[at];
-        graph.faults = 0ull;
-        graph.divisions = 0ull;
-        graph.moved = 0ull;
+        graph.faults = 0ULL;
+        graph.divisions = 0ULL;
+        graph.moved = 0ULL;
         graph.summed = 0;
         graph.faced = 0;
         const int complete = output_check_points(set, sample, &graph) && output_check_links(set, sample, &graph) &&
                              output_check_faces(set, sample, &graph) && output_check_divide(set, sample, &graph);
-        unsigned long long linked = 0ull;
+        unsigned long long linked = 0ULL;
         // starts, those entering the view, ends, those leaving it
-        unsigned long long crossed[4] = {0ull, 0ull, 0ull, 0ull};
+        unsigned long long crossed[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         for (unsigned int frame = 0u; complete && (frame < graph.head[0]); frame += 1u)
         {
-            for (unsigned long long point = graph.first[frame]; point < graph.first[frame + 1u]; point += 1ull)
+            for (unsigned long long point = graph.first[frame]; point < graph.first[frame + 1u]; point += 1ULL)
             {
-                linked += (graph.forward[point] != OUTPUT_CHECK_NONE) ? 1ull : 0ull;
-                linked += (graph.second[point] != OUTPUT_CHECK_NONE) ? 1ull : 0ull;
+                linked += (graph.forward[point] != OUTPUT_CHECK_NONE) ? 1ULL : 0ULL;
+                linked += (graph.second[point] != OUTPUT_CHECK_NONE) ? 1ULL : 0ULL;
                 const unsigned long long start =
-                    ((frame != 0u) && (graph.backward[point] == OUTPUT_CHECK_NONE)) ? 1ull : 0ull;
+                    ((frame != 0u) && (graph.backward[point] == OUTPUT_CHECK_NONE)) ? 1ULL : 0ULL;
                 const unsigned long long end =
-                    (((frame + 1u) < graph.head[0]) && (graph.forward[point] == OUTPUT_CHECK_NONE)) ? 1ull : 0ull;
+                    (((frame + 1u) < graph.head[0]) && (graph.forward[point] == OUTPUT_CHECK_NONE)) ? 1ULL : 0ULL;
                 crossed[0] += start;
                 crossed[1] +=
-                    (((graph.faces[point] >> OUTPUT_CHECK_BACK_SHIFT) & OUTPUT_CHECK_SIX) != 0u) ? start : 0ull;
+                    (((graph.faces[point] >> OUTPUT_CHECK_BACK_SHIFT) & OUTPUT_CHECK_SIX) != 0u) ? start : 0ULL;
                 crossed[2] += end;
                 crossed[3] +=
-                    (((graph.faces[point] >> OUTPUT_CHECK_AHEAD_SHIFT) & OUTPUT_CHECK_SIX) != 0u) ? end : 0ull;
+                    (((graph.faces[point] >> OUTPUT_CHECK_AHEAD_SHIFT) & OUTPUT_CHECK_SIX) != 0u) ? end : 0ULL;
             }
         }
         {
@@ -1459,5 +1459,5 @@ int program_main(int count, char **arguments)
     platform_cell_released(graph.ahead, platform_place_g_program_owner);
     platform_cell_released(graph.outside, platform_place_g_program_owner);
     platform_cell_released(graph.faces, platform_place_g_program_owner);
-    return (problems == 0ull) ? 0 : 1;
+    return (problems == 0ULL) ? 0 : 1;
 }

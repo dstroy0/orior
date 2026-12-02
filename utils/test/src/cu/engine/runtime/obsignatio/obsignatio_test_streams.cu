@@ -25,7 +25,7 @@ static int test_lanes_host(const unsigned char *lane_bytes, const unsigned long 
         }
     }
     const unsigned long long counts[OBSIGNATIO_EXTENT_AXES] = {extent[0] * extent[1] * extent[2], extent[0] * extent[1],
-                                                               extent[0], 1ull};
+                                                               extent[0], 1ULL};
     const unsigned long long lengths[OBSIGNATIO_EXTENT_AXES] = {
         extent[3] * sizeof(unsigned short), extent[2] * OBSIGNATIO_SIGNUM_BYTES, extent[1] * OBSIGNATIO_SIGNUM_BYTES,
         extent[0] * OBSIGNATIO_SIGNUM_BYTES};
@@ -33,7 +33,7 @@ static int test_lanes_host(const unsigned char *lane_bytes, const unsigned long 
     unsigned char *to = nodes;
     for (unsigned int level = 0u; level < OBSIGNATIO_EXTENT_AXES; level += 1u)
     {
-        for (unsigned long long node = 0ull; node < counts[level]; node += 1ull)
+        for (unsigned long long node = 0ULL; node < counts[level]; node += 1ULL)
         {
             if (test_signum(&from[node * lengths[level]], lengths[level], keys[level], OBSIGNATIO_MODE_KEYED,
                             &to[node * OBSIGNATIO_SIGNUM_BYTES], OBSIGNATIO_SIGNUM_BYTES) != 0L)
@@ -59,9 +59,9 @@ static long test_lanes_device(const unsigned short *device_lanes, const unsigned
 void test_lanes_reference(TestResults *results)
 {
     const unsigned long long extents[][OBSIGNATIO_EXTENT_AXES] = {
-        {1ull, 1ull, 1ull, 1ull},    {1ull, 1ull, 1ull, 512ull},   {2ull, 3ull, 5ull, 511ull},
-        {3ull, 2ull, 33ull, 513ull}, {2ull, 33ull, 3ull, 1025ull}, {33ull, 1ull, 2ull, 7ull},
-        {1ull, 65ull, 1ull, 3ull}};
+        {1ULL, 1ULL, 1ULL, 1ULL},    {1ULL, 1ULL, 1ULL, 512ULL},   {2ULL, 3ULL, 5ULL, 511ULL},
+        {3ULL, 2ULL, 33ULL, 513ULL}, {2ULL, 33ULL, 3ULL, 1025ULL}, {33ULL, 1ULL, 2ULL, 7ULL},
+        {1ULL, 65ULL, 1ULL, 3ULL}};
     for (unsigned int extent_index = 0u; extent_index < (unsigned int)(sizeof(extents) / sizeof(extents[0]));
          extent_index += 1u)
     {
@@ -78,8 +78,8 @@ void test_lanes_reference(TestResults *results)
             (unsigned char *)platform_cell_taken((size_t)node_bytes, platform_place_g_program_owner, 0);
         unsigned short *device_lanes = NULL;
         unsigned char *device_nodes = NULL;
-        int ready = (lane_bytes != NULL) && (host != NULL) && (device != NULL) && (nodes != 0ull);
-        for (unsigned long long byte = 0ull; ready && (byte < bytes); byte += 1ull)
+        int ready = (lane_bytes != NULL) && (host != NULL) && (device != NULL) && (nodes != 0ULL);
+        for (unsigned long long byte = 0ULL; ready && (byte < bytes); byte += 1ULL)
         {
             // a byte index taken modulo 251 lies below 256
             lane_bytes[byte] = (unsigned char)(byte % TEST_PATTERN_PERIOD);
@@ -105,7 +105,7 @@ void test_lanes_reference(TestResults *results)
 
 void test_lanes_locality(TestResults *results)
 {
-    const unsigned long long extent[OBSIGNATIO_EXTENT_AXES] = {2ull, 3ull, 3ull, 513ull};
+    const unsigned long long extent[OBSIGNATIO_EXTENT_AXES] = {2ULL, 3ULL, 3ULL, 513ULL};
     const unsigned long long lanes = extent[0] * extent[1] * extent[2] * extent[3];
     const unsigned long long rows = extent[0] * extent[1] * extent[2];
     const unsigned long long planes = extent[0] * extent[1];
@@ -118,10 +118,10 @@ void test_lanes_locality(TestResults *results)
     unsigned short *device_lanes = NULL;
     unsigned char *device_nodes = NULL;
     int ready = (host_lanes != NULL) && (base != NULL) && (flipped != NULL);
-    for (unsigned long long lane = 0ull; ready && (lane < lanes); lane += 1ull)
+    for (unsigned long long lane = 0ULL; ready && (lane < lanes); lane += 1ULL)
     {
         // a value taken modulo 65536 fits an unsigned short
-        host_lanes[lane] = (unsigned short)((lane * TEST_PATTERN_PERIOD) % 65536ull);
+        host_lanes[lane] = (unsigned short)((lane * TEST_PATTERN_PERIOD) % 65536ULL);
     }
     ready = ready &&
             (platform_device_room_taken((size_t)lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
@@ -130,10 +130,10 @@ void test_lanes_locality(TestResults *results)
             (platform_device_crossed_into(device_lanes, host_lanes, (size_t)lanes * sizeof(unsigned short))) &&
             (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
             (platform_device_crossed_out(base, device_nodes, node_bytes));
-    for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
+    for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
     {
         // a bit index below 16 selects one bit of a lane, and the XOR stays below 65536
-        const unsigned short changed = (unsigned short)(host_lanes[lane] ^ (1u << (unsigned int)(lane % 16ull)));
+        const unsigned short changed = (unsigned short)(host_lanes[lane] ^ (1u << (unsigned int)(lane % 16ULL)));
         const int ran = ready && (platform_device_crossed_into(&device_lanes[lane], &changed, sizeof(changed))) &&
                         (test_lanes_device(device_lanes, extent, device_nodes) == 0L) &&
                         (platform_device_crossed_out(flipped, device_nodes, node_bytes)) &&
@@ -142,9 +142,9 @@ void test_lanes_locality(TestResults *results)
         const unsigned long long plane = row / extent[2];
         const unsigned long long volume = plane / extent[1];
         const unsigned long long path[OBSIGNATIO_EXTENT_AXES] = {row, rows + plane, rows + planes + volume,
-                                                                 nodes - 1ull};
+                                                                 nodes - 1ULL};
         int local = ran;
-        for (unsigned long long node = 0ull; ran && (node < nodes); node += 1ull)
+        for (unsigned long long node = 0ULL; ran && (node < nodes); node += 1ULL)
         {
             const int on_path = (node == path[0]) || (node == path[1]) || (node == path[2]) || (node == path[3]);
             const int differs =
@@ -163,9 +163,9 @@ void test_lanes_locality(TestResults *results)
 
 void test_lanes_closed(TestResults *results)
 {
-    const unsigned long long extent[OBSIGNATIO_EXTENT_AXES] = {1ull, 1ull, 1ull, 2ull};
+    const unsigned long long extent[OBSIGNATIO_EXTENT_AXES] = {1ULL, 1ULL, 1ULL, 2ULL};
     const unsigned long long zero_axes[OBSIGNATIO_EXTENT_AXES][OBSIGNATIO_EXTENT_AXES] = {
-        {0ull, 1ull, 1ull, 2ull}, {1ull, 0ull, 1ull, 2ull}, {1ull, 1ull, 0ull, 2ull}, {1ull, 1ull, 1ull, 0ull}};
+        {0ULL, 1ULL, 1ULL, 2ULL}, {1ULL, 0ULL, 1ULL, 2ULL}, {1ULL, 1ULL, 0ULL, 2ULL}, {1ULL, 1ULL, 1ULL, 0ULL}};
     unsigned short *device_lanes = NULL;
     unsigned char *device_nodes = NULL;
     unsigned char before[OBSIGNATIO_SIGNUM_BYTES];
@@ -198,15 +198,15 @@ void test_lanes_closed(TestResults *results)
     const ObsignatioLanesRequest unfinished = {device_lanes, extent, device_nodes, NULL};
     test_count(results, obsignatio_lanes(&unfinished) == OBSIGNATIO_ERROR);
     test_count(results, obsignatio_lanes(NULL) == OBSIGNATIO_ERROR);
-    test_count(results, (obsignatio_lanes_nodes(NULL) == 0ull) && (obsignatio_lanes_nodes(zero_axes[3]) == 0ull) &&
-                            (obsignatio_lanes_nodes(extent) == 4ull));
+    test_count(results, (obsignatio_lanes_nodes(NULL) == 0ULL) && (obsignatio_lanes_nodes(zero_axes[3]) == 0ULL) &&
+                            (obsignatio_lanes_nodes(extent) == 4ULL));
     platform_device_given(device_nodes, platform_place_g_program_owner);
     platform_device_given(device_lanes, platform_place_g_program_owner);
 }
 
-#define TEST_LENGTH_BYTES 8ull
+#define TEST_LENGTH_BYTES 8ULL
 
-#define TEST_CHUNK_BITS ((1024ull - TEST_LENGTH_BYTES) * 8ull)
+#define TEST_CHUNK_BITS ((1024ULL - TEST_LENGTH_BYTES) * 8ULL)
 
 static void test_bit_stream_release(TestBitStream *stream)
 {
@@ -217,32 +217,32 @@ static void test_bit_stream_release(TestBitStream *stream)
 
 static int test_bit_stream_make(TestBitStream *stream)
 {
-    const unsigned long long lengths[] = {0ull,
-                                          1ull,
-                                          7ull,
-                                          8ull,
-                                          9ull,
-                                          31ull,
-                                          32ull,
-                                          33ull,
-                                          63ull,
-                                          64ull,
-                                          65ull,
-                                          TEST_CHUNK_BITS - 1ull,
+    const unsigned long long lengths[] = {0ULL,
+                                          1ULL,
+                                          7ULL,
+                                          8ULL,
+                                          9ULL,
+                                          31ULL,
+                                          32ULL,
+                                          33ULL,
+                                          63ULL,
+                                          64ULL,
+                                          65ULL,
+                                          TEST_CHUNK_BITS - 1ULL,
                                           TEST_CHUNK_BITS,
-                                          TEST_CHUNK_BITS + 1ull,
-                                          2ull * TEST_CHUNK_BITS,
-                                          (2ull * TEST_CHUNK_BITS) + 1ull};
+                                          TEST_CHUNK_BITS + 1ULL,
+                                          2ULL * TEST_CHUNK_BITS,
+                                          (2ULL * TEST_CHUNK_BITS) + 1ULL};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
     stream->messages = (unsigned long long)(sizeof(lengths) / sizeof(lengths[0]));
-    const unsigned long long first = 5ull;
+    const unsigned long long first = 5ULL;
     unsigned long long end = first;
-    for (unsigned long long message = 0ull; message < stream->messages; message += 1ull)
+    for (unsigned long long message = 0ULL; message < stream->messages; message += 1ULL)
     {
         end += lengths[message];
     }
     stream->bits = end;
-    stream->limb_count = (end + 31ull) / 32ull;
+    stream->limb_count = (end + 31ULL) / 32ULL;
     stream->limbs = (unsigned int *)platform_cell_cleared((size_t)stream->limb_count, sizeof(unsigned int),
                                                           platform_place_g_program_owner, 0);
     stream->offsets = (unsigned long long *)platform_cell_cleared((size_t)stream->messages, sizeof(unsigned long long),
@@ -253,15 +253,15 @@ static int test_bit_stream_make(TestBitStream *stream)
         return 0;
     }
     unsigned long long at = first;
-    for (unsigned long long message = 0ull; message < stream->messages; message += 1ull)
+    for (unsigned long long message = 0ULL; message < stream->messages; message += 1ULL)
     {
         stream->offsets[message] = at;
         at += lengths[message];
     }
-    for (unsigned long long limb = 0ull; limb < stream->limb_count; limb += 1ull)
+    for (unsigned long long limb = 0ULL; limb < stream->limb_count; limb += 1ULL)
     {
         // a value taken modulo 2^32 fits an unsigned int
-        stream->limbs[limb] = (unsigned int)((limb * 2654435761ull) % 4294967296ull);
+        stream->limbs[limb] = (unsigned int)((limb * 2654435761ULL) % 4294967296ULL);
     }
     return 1;
 }
@@ -269,29 +269,29 @@ static int test_bit_stream_make(TestBitStream *stream)
 static int test_bits_host(const TestBitStream *stream, const unsigned char *key, unsigned int mode,
                           unsigned char *signa)
 {
-    for (unsigned long long message = 0ull; message < stream->messages; message += 1ull)
+    for (unsigned long long message = 0ULL; message < stream->messages; message += 1ULL)
     {
         const unsigned long long end =
-            ((message + 1ull) < stream->messages) ? stream->offsets[message + 1ull] : stream->bits;
+            ((message + 1ULL) < stream->messages) ? stream->offsets[message + 1ULL] : stream->bits;
         const unsigned long long length = end - stream->offsets[message];
-        const unsigned long long count = TEST_LENGTH_BYTES + ((length + 7ull) / 8ull);
+        const unsigned long long count = TEST_LENGTH_BYTES + ((length + 7ULL) / 8ULL);
         unsigned char *const bytes =
             (unsigned char *)platform_cell_cleared((size_t)count + 1u, 1u, platform_place_g_program_owner, 0);
         if (bytes == NULL)
         {
             return 0;
         }
-        for (unsigned long long byte = 0ull; byte < TEST_LENGTH_BYTES; byte += 1ull)
+        for (unsigned long long byte = 0ULL; byte < TEST_LENGTH_BYTES; byte += 1ULL)
         {
             // one byte of the length, shifted down and masked, fits an unsigned char
-            bytes[byte] = (unsigned char)((length >> (8ull * byte)) & 0xFFull);
+            bytes[byte] = (unsigned char)((length >> (8ULL * byte)) & 0xFFULL);
         }
-        for (unsigned long long bit = 0ull; bit < length; bit += 1ull)
+        for (unsigned long long bit = 0ULL; bit < length; bit += 1ULL)
         {
             const unsigned long long place = stream->offsets[message] + bit;
-            const unsigned int value = (stream->limbs[place / 32ull] >> (place % 32ull)) & 1u;
+            const unsigned int value = (stream->limbs[place / 32ULL] >> (place % 32ULL)) & 1u;
             // a single bit shifted below 8 fits an unsigned char
-            bytes[TEST_LENGTH_BYTES + (bit / 8ull)] |= (unsigned char)(value << (bit % 8ull));
+            bytes[TEST_LENGTH_BYTES + (bit / 8ULL)] |= (unsigned char)(value << (bit % 8ULL));
         }
         const long hashed =
             test_signum(bytes, count, key, mode, &signa[message * OBSIGNATIO_SIGNUM_BYTES], OBSIGNATIO_SIGNUM_BYTES);
@@ -357,7 +357,7 @@ void test_bits_reference(const TestVectors *vectors, TestResults *results)
             ready && test_bits_host(&stream, key, modes[mode], host) &&
             (test_bits_device(device.limbs, device.offsets, &stream, key, modes[mode], device.signa) == 0L) &&
             (platform_device_crossed_out(read, device.signa, signa_bytes));
-        for (unsigned long long message = 0ull; message < stream.messages; message += 1ull)
+        for (unsigned long long message = 0ULL; message < stream.messages; message += 1ULL)
         {
             test_count(results,
                        ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &host[message * OBSIGNATIO_SIGNUM_BYTES],
@@ -384,19 +384,19 @@ void test_bits_locality(TestResults *results)
     ready = ready && (base != NULL) && (flipped != NULL) &&
             (test_bits_device(device.limbs, device.offsets, &stream, NULL, OBSIGNATIO_MODE_HASH, device.signa) == 0L) &&
             (platform_device_crossed_out(base, device.signa, signa_bytes));
-    for (unsigned long long bit = 0ull; bit < (stream.limb_count * 32ull); bit += 1ull)
+    for (unsigned long long bit = 0ULL; bit < (stream.limb_count * 32ULL); bit += 1ULL)
     {
-        const unsigned int changed = stream.limbs[bit / 32ull] ^ (1u << (bit % 32ull));
+        const unsigned int changed = stream.limbs[bit / 32ULL] ^ (1u << (bit % 32ULL));
         const int ran =
-            ready && (platform_device_crossed_into(&device.limbs[bit / 32ull], &changed, sizeof(changed))) &&
+            ready && (platform_device_crossed_into(&device.limbs[bit / 32ULL], &changed, sizeof(changed))) &&
             (test_bits_device(device.limbs, device.offsets, &stream, NULL, OBSIGNATIO_MODE_HASH, device.signa) == 0L) &&
             (platform_device_crossed_out(flipped, device.signa, signa_bytes)) &&
-            (platform_device_crossed_into(&device.limbs[bit / 32ull], &stream.limbs[bit / 32ull], sizeof(changed)));
+            (platform_device_crossed_into(&device.limbs[bit / 32ULL], &stream.limbs[bit / 32ULL], sizeof(changed)));
         int local = ran;
-        for (unsigned long long message = 0ull; ran && (message < stream.messages); message += 1ull)
+        for (unsigned long long message = 0ULL; ran && (message < stream.messages); message += 1ULL)
         {
             const unsigned long long end =
-                ((message + 1ull) < stream.messages) ? stream.offsets[message + 1ull] : stream.bits;
+                ((message + 1ULL) < stream.messages) ? stream.offsets[message + 1ULL] : stream.bits;
             const int inside = (bit >= stream.offsets[message]) && (bit < end);
             const int differs =
                 EMBED_CALL(memor.cmp, MemoriaCfg, .src = &base[message * OBSIGNATIO_SIGNUM_BYTES],
@@ -440,7 +440,7 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = before, .bytes = signa_bytes, .val = 0xA5);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = backward, .src = stream.offsets,
                    .bytes = (size_t)stream.messages * sizeof(unsigned long long));
-        backward[2] = backward[3] + 1ull;
+        backward[2] = backward[3] + 1ULL;
         ready = (platform_device_crossed_into(device.signa, before, signa_bytes)) &&
                 (platform_device_room_taken((size_t)stream.messages * sizeof(unsigned long long),
                                             platform_place_g_program_owner, 1, (void **)&device_backward)) &&
@@ -450,7 +450,7 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
     EngineError error;
     const ObsignatioBitsRequest cases[] = {
         {device.limbs, device_backward, stream.messages, stream.bits, NULL, OBSIGNATIO_MODE_HASH, device.signa, &error},
-        {device.limbs, device.offsets, stream.messages, stream.offsets[stream.messages - 1ull] - 1ull, NULL,
+        {device.limbs, device.offsets, stream.messages, stream.offsets[stream.messages - 1ULL] - 1ULL, NULL,
          OBSIGNATIO_MODE_HASH, device.signa, &error},
         {device.limbs, NULL, stream.messages, stream.bits, NULL, OBSIGNATIO_MODE_HASH, device.signa, &error},
         {device.limbs, device.offsets, stream.messages, stream.bits, NULL, OBSIGNATIO_MODE_HASH, NULL, &error},
@@ -474,7 +474,7 @@ void test_bits_closed(const TestVectors *vectors, TestResults *results)
     test_count(results, obsignatio_bits(&unfinished) == OBSIGNATIO_ERROR);
     test_count(results, obsignatio_bits(NULL) == OBSIGNATIO_ERROR);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioBitsRequest nothing = {NULL, NULL, 0ull, 0ull, NULL, OBSIGNATIO_MODE_HASH, NULL, &error};
+    const ObsignatioBitsRequest nothing = {NULL, NULL, 0ULL, 0ULL, NULL, OBSIGNATIO_MODE_HASH, NULL, &error};
     test_count(results, (obsignatio_bits(&nothing) == 0L) && (error.type == ENGINE_ERROR_NONE));
     platform_device_given(device_backward, platform_place_g_program_owner);
     platform_cell_released(backward, platform_place_g_program_owner);

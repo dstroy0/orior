@@ -63,9 +63,9 @@ static void tower_test_affine(unsigned int *table, unsigned int multiplier, unsi
 static void tower_test_lanes(unsigned short *lanes, unsigned long long count, unsigned long long seed)
 {
     unsigned long long state = seed;
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
-        state = (state * 6364136223846793005ull) + 1442695040888963407ull;
+        state = (state * 6364136223846793005ULL) + 1442695040888963407ULL;
         lanes[index] = (unsigned short)((state >> 33) & 0xFFFFu);
     }
 }
@@ -148,7 +148,7 @@ static long tower_test_trip(const TowerRig *rig, const TowerEdge *edges, unsigne
     unsigned short *const rebuilt = (unsigned short *)platform_cell_taken((size_t)rig->lanes * sizeof(unsigned short),
                                                                           platform_place_g_program_owner, 0);
     const unsigned short *device_rebuilt = NULL;
-    unsigned long long miss = 1ull;
+    unsigned long long miss = 1ULL;
     TowerLowerRequest lower;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
     lower.device_lanes = rig->device_lanes;
@@ -167,7 +167,7 @@ static long tower_test_trip(const TowerRig *rig, const TowerEdge *edges, unsigne
     }
     *mismatches = miss;
     int same = 1;
-    for (unsigned long long index = 0ull; index < rig->lanes; index += 1ull)
+    for (unsigned long long index = 0ULL; index < rig->lanes; index += 1ULL)
     {
         if (rebuilt[index] != rig->host[index])
         {
@@ -185,14 +185,14 @@ int program_main(int word_count, char **words)
     (void)words;
     TowerRig rig;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &rig, .bytes = sizeof(rig), .val = 0);
-    rig.extent[0] = 1ull;
-    rig.extent[1] = 8ull;
-    rig.extent[2] = 8ull;
-    rig.extent[3] = 8ull;
+    rig.extent[0] = 1ULL;
+    rig.extent[1] = 8ULL;
+    rig.extent[2] = 8ULL;
+    rig.extent[3] = 8ULL;
     rig.lanes = rig.extent[0] * rig.extent[1] * rig.extent[2] * rig.extent[3];
     rig.host = (unsigned short *)platform_cell_taken((size_t)rig.lanes * sizeof(unsigned short),
                                                      platform_place_g_program_owner, 0);
-    tower_test_lanes(rig.host, rig.lanes, 0x0123456789ABCDEFull);
+    tower_test_lanes(rig.host, rig.lanes, 0x0123456789ABCDEFULL);
     if (!platform_device_room_taken((size_t)rig.lanes * sizeof(unsigned short), platform_place_g_program_owner, 1,
                                     (void **)&rig.device_lanes))
     {
@@ -213,13 +213,13 @@ int program_main(int word_count, char **words)
     tower_test_affine(affine_b, 11u, 5u);
     tower_test_affine(affine_c, 5u, 1u);
 
-    unsigned long long mismatches = 1ull;
+    unsigned long long mismatches = 1ULL;
     int rebuilt_ok = 0;
 
     // the plain tower still round-trips with no edges at all
     long trip = tower_test_trip(&rig, NULL, 0u, &mismatches, &rebuilt_ok, NULL);
     check("baseline lift/lower returns", trip == 0L);
-    check("baseline no mismatches", mismatches == 0ull);
+    check("baseline no mismatches", mismatches == 0ULL);
     check("baseline rebuilt matches lanes", rebuilt_ok != 0);
 
     // one non-involution edge on the second floor round-trips only if lower replays its inverse
@@ -229,7 +229,7 @@ int program_main(int word_count, char **words)
     one.forward = affine_a;
     trip = tower_test_trip(&rig, &one, 1u, &mismatches, &rebuilt_ok, NULL);
     check("single edge lift/lower returns", trip == 0L);
-    check("single edge no mismatches", mismatches == 0ull);
+    check("single edge no mismatches", mismatches == 0ULL);
     check("single edge rebuilt matches lanes", rebuilt_ok != 0);
 
     // the edge must actually change the collapsed crystal, or it is doing nothing
@@ -238,7 +238,7 @@ int program_main(int word_count, char **words)
     tower_test_trip(&rig, NULL, 0u, &mismatches, &rebuilt_ok, plain);
     tower_test_trip(&rig, &one, 1u, &mismatches, &rebuilt_ok, edged);
     int differ = 0;
-    for (unsigned long long index = 0ull; index < rig.lanes; index += 1ull)
+    for (unsigned long long index = 0ULL; index < rig.lanes; index += 1ULL)
     {
         if (plain[index] != edged[index])
         {
@@ -262,7 +262,7 @@ int program_main(int word_count, char **words)
     stack[2].forward = affine_b;
     trip = tower_test_trip(&rig, stack, 3u, &mismatches, &rebuilt_ok, NULL);
     check("stacked edges lift/lower returns", trip == 0L);
-    check("stacked edges no mismatches", mismatches == 0ull);
+    check("stacked edges no mismatches", mismatches == 0ULL);
     check("stacked edges rebuilt matches lanes", rebuilt_ok != 0);
 
     // edges on every floor, including the fully collapsed floor place
@@ -275,7 +275,7 @@ int program_main(int word_count, char **words)
     }
     trip = tower_test_trip(&rig, spread, 4u, &mismatches, &rebuilt_ok, NULL);
     check("every floor lift/lower returns", trip == 0L);
-    check("every floor no mismatches", mismatches == 0ull);
+    check("every floor no mismatches", mismatches == 0ULL);
     check("every floor rebuilt matches lanes", rebuilt_ok != 0);
 
     // a table that repeats a value is not a permutation and errors, changing no state
@@ -315,7 +315,7 @@ int program_main(int word_count, char **words)
     // after all the errors, a clean edge still round-trips: the errors left no state behind
     trip = tower_test_trip(&rig, &one, 1u, &mismatches, &rebuilt_ok, NULL);
     check("clean edge after errors returns", trip == 0L);
-    check("clean edge after errors no mismatches", mismatches == 0ull);
+    check("clean edge after errors no mismatches", mismatches == 0ULL);
     check("clean edge after errors rebuilt matches lanes", rebuilt_ok != 0);
 
     // Bennett edges: a lossy function carried as a permutation of the widened pair (x, y) -> (x, y xor f(x))
@@ -336,7 +336,7 @@ int program_main(int word_count, char **words)
     unsigned int untouched = 0u;
     for (unsigned int trial = 0u; trial < BENNETT_TRIALS; trial += 1u)
     {
-        tower_test_lanes(rig.host, rig.lanes, 0x0123456789ABCDEFull + (0x9E3779B97F4A7C15ull * (trial + 1u)));
+        tower_test_lanes(rig.host, rig.lanes, 0x0123456789ABCDEFULL + (0x9E3779B97F4A7C15ULL * (trial + 1u)));
         (void)platform_device_crossed_into(rig.device_lanes, rig.host, (size_t)rig.lanes * sizeof(unsigned short));
         unsigned int (*const function)(unsigned int) = ((trial & 1u) != 0u) ? tower_test_compare : tower_test_absolute;
         TowerEdge top;
@@ -346,11 +346,11 @@ int program_main(int word_count, char **words)
         const long plain_trip = tower_test_trip(&rig, NULL, 0u, &mismatches, &rebuilt_ok, plain_crystal);
         const long edged_trip = tower_test_trip(&rig, &top, 1u, &mismatches, &rebuilt_ok, edged_crystal);
         exact_trips +=
-            ((plain_trip == 0L) && (edged_trip == 0L) && (mismatches == 0ull) && (rebuilt_ok != 0)) ? 1u : 0u;
+            ((plain_trip == 0L) && (edged_trip == 0L) && (mismatches == 0ULL) && (rebuilt_ok != 0)) ? 1u : 0u;
         readouts += tower_test_readout(plain_crystal[0], edged_crystal[0], function) ? 1u : 0u;
         // the collapsed floor is one coefficient: every other coefficient is the plain crystal's
         untouched += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &plain_crystal[1], .other = &edged_crystal[1],
-                                 .bytes = (size_t)(rig.lanes - 1ull) * sizeof(int)) == 0)
+                                 .bytes = (size_t)(rig.lanes - 1ULL) * sizeof(int)) == 0)
                          ? 1u
                          : 0u;
     }
@@ -367,7 +367,7 @@ int program_main(int word_count, char **words)
     inside[1].index_bits = BENNETT_BITS;
     inside[1].forward = compare;
     trip = tower_test_trip(&rig, inside, 2u, &mismatches, &rebuilt_ok, NULL);
-    check("bennett edges mid-tower round-trip", (trip == 0L) && (mismatches == 0ull) && (rebuilt_ok != 0));
+    check("bennett edges mid-tower round-trip", (trip == 0L) && (mismatches == 0ULL) && (rebuilt_ok != 0));
 
     // |x| applied bare on the 16-bit field without embedding: x and -x collide. It is no permutation and errors
     for (unsigned int index = 0u; index < BENNETT_SIZE; index += 1u)

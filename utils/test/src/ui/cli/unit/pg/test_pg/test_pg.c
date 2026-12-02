@@ -45,7 +45,7 @@ static int row_recorded(const CliDbRowCfg *args)
     for (unsigned int at = 0u; (s_rows < PG_ROWS) && (at < args->count) && (at < PG_VALUES); at += 1u)
     {
         s_null[s_rows][at] = args->values[at].null;
-        const unsigned long long size = args->values[at].null ? 0ull : args->values[at].size;
+        const unsigned long long size = args->values[at].null ? 0ULL : args->values[at].size;
         const unsigned long long copied = (size < PG_VALUE - 1u) ? size : PG_VALUE - 1u;
         memor.cpy(&(MemoriaCfg){.dst = s_value[s_rows][at], .src = args->values[at].null ? "" : args->values[at].text, .bytes = copied});
         s_value[s_rows][at][copied] = '\0';
@@ -62,7 +62,7 @@ static void server_required(void)
         TEST_IGNORE_MESSAGE("ORIOR_PG_PASSWORD names no password");
     }
     cli_unity_server("PG", 5432u, s_host, &s_port);
-    s_pg = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = "postgres", .password = s_password, .database = "postgres", .wait = 5000ull, .failure = &s_failure);
+    s_pg = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = "postgres", .password = s_password, .database = "postgres", .wait = 5000ULL, .failure = &s_failure);
     if (s_pg == NULL)
     {
         TEST_IGNORE_MESSAGE("no PostgreSQL answers");
@@ -91,7 +91,7 @@ static void query_started(void)
 static void page_read(void)
 {
     s_rows = 0u;
-    (void)EMBED_CALL(cli_pg_failure.rows, CliPgFailureCfg, .pg = s_pg, .count = 1000ull, .each_row = row_recorded, .context = NULL, .done = &s_done, .tag = s_tag, .failure = &s_failure);
+    (void)EMBED_CALL(cli_pg_failure.rows, CliPgFailureCfg, .pg = s_pg, .count = 1000ULL, .each_row = row_recorded, .context = NULL, .done = &s_done, .tag = s_tag, .failure = &s_failure);
 }
 
 // the cancel sent after 400 milliseconds
@@ -100,7 +100,7 @@ static void cancel_sent(void *context)
     PgStopper *const cancel_thread = context;
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 400u);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int sent = EMBED_CALL(cli_pg.cancel_send, CliPgCfg, .cancel_read = &cancel_thread->cancel, .err_msg = &err_msg);
     cancel_thread->sent = sent ? 1 : -1;
 }
@@ -122,10 +122,10 @@ static void roles_created(void)
 static void assert_signs_in(const char *user, const char *password)
 {
     roles_created();
-    CliPg *const signed_in = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = user, .password = password, .database = "postgres", .wait = 5000ull, .failure = &s_failure);
+    CliPg *const signed_in = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = user, .password = password, .database = "postgres", .wait = 5000ULL, .failure = &s_failure);
     TEST_ASSERT_NOT_NULL(signed_in);
     EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = signed_in);
-    CliPg *const wrong = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = user, .password = "not it", .database = "postgres", .wait = 5000ull, .failure = &s_failure);
+    CliPg *const wrong = EMBED_CALL(cli_pg_host.connect, CliPgHostCfg, .host = s_host, .port = s_port, .user = user, .password = "not it", .database = "postgres", .wait = 5000ULL, .failure = &s_failure);
     if (wrong != NULL)
     {
         EMBED_CALL(cli_pg_failure_sql.close, CliPgFailureSqlCfg, .pg = wrong);
@@ -230,14 +230,14 @@ void test_the_last_page_ends_with_the_statements_tag(void)
 void test_a_failure_releases_the_servers_code(void)
 {
     server_required();
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "select 1/0", .size = 10ull, .failure = &s_failure));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "select 1/0", .size = 10ULL, .failure = &s_failure));
     TEST_ASSERT_EQUAL_STRING("22012", s_failure.code);
 }
 
 void test_an_open_transaction_is_reported(void)
 {
     server_required();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "begin", .size = 5ull, .failure = &s_failure));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "begin", .size = 5ULL, .failure = &s_failure));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_pg_cancel.head, CliPgCancelCfg, .pg_read = s_pg)->rows);
     TEST_ASSERT_EQUAL_CHAR('T', EMBED_CALL(cli_pg_cancel.status, CliPgCancelCfg, .pg_read = s_pg));
 }
@@ -245,8 +245,8 @@ void test_an_open_transaction_is_reported(void)
 void test_a_closed_transaction_is_reported(void)
 {
     server_required();
-    (void)EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "begin", .size = 5ull, .failure = &s_failure);
-    (void)EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "rollback", .size = 8ull, .failure = &s_failure);
+    (void)EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "begin", .size = 5ULL, .failure = &s_failure);
+    (void)EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "rollback", .size = 8ULL, .failure = &s_failure);
     TEST_ASSERT_EQUAL_CHAR('I', EMBED_CALL(cli_pg_cancel.status, CliPgCancelCfg, .pg_read = s_pg));
 }
 
@@ -256,10 +256,10 @@ void test_a_cancel_stops_a_statement_and_the_connection_answers_after_it(void)
     server_required();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pg_cancel.canceller, CliPgCancelCfg, .pg_read = s_pg, .cancel = &s_cancel_thread.cancel));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread));
-    (void)EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "select pg_sleep(30)", .size = 19ull, .failure = &s_failure);
+    (void)EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "select pg_sleep(30)", .size = 19ULL, .failure = &s_failure);
     const int rows = EMBED_CALL(cli_pg_cancel.head, CliPgCancelCfg, .pg_read = s_pg)->rows;
-    const int stopped = rows && !EMBED_CALL(cli_pg_failure.rows, CliPgFailureCfg, .pg = s_pg, .count = 10ull, .each_row = row_recorded, .context = NULL, .done = &s_done, .tag = s_tag, .failure = &s_failure);
-    const unsigned long long until = cli_clock_milliseconds() + 10000ull;
+    const int stopped = rows && !EMBED_CALL(cli_pg_failure.rows, CliPgFailureCfg, .pg = s_pg, .count = 10ULL, .each_row = row_recorded, .context = NULL, .done = &s_done, .tag = s_tag, .failure = &s_failure);
+    const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
     int sent = 0;
     while ((sent == 0) && (cli_clock_milliseconds() < until))
     {
@@ -270,7 +270,7 @@ void test_a_cancel_stops_a_statement_and_the_connection_answers_after_it(void)
     TEST_ASSERT_EQUAL_INT(1, sent);
     TEST_ASSERT_EQUAL_STRING("57014", s_failure.code);
     s_rows = 0u;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_pg_failure_sql.all, CliPgFailureSqlCfg, .pg = s_pg, .sql = "select 'it''s'", .size = 14ull, .each_row = row_recorded, .context = NULL, .failure = &s_failure));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pg_failure_sql.all, CliPgFailureSqlCfg, .pg = s_pg, .sql = "select 'it''s'", .size = 14ULL, .each_row = row_recorded, .context = NULL, .failure = &s_failure));
     TEST_ASSERT_EQUAL_UINT(1u, s_rows);
     TEST_ASSERT_EQUAL_STRING("it's", s_value[0][0]);
 }

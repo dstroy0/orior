@@ -304,7 +304,7 @@ static __device__ void scan_nonces(CudaScanParameters parameters, embed_u32 nonc
         // the anchor. That is a different quantity, and the device would seem to find no survivors.
         if (anchor_survivors != nullptr)
         {
-            atomicAdd(anchor_survivors, 1ull);
+            atomicAdd(anchor_survivors, 1ULL);
         }
     }
 
@@ -542,9 +542,9 @@ PLATFORM_DEVICE_KERNEL(survey_nonces, CudaScanParameters parameters, embed_u32 n
     // of all zeros. From outside, it looks exactly like a complete run. A survey of 4294967295
     // nonces in thirty-two bits returns every counter at zero, while 2147483648 returns correct
     // counts.
-    const embed_u64 iterations = (((embed_u64)nonce_count + (embed_u64)stride) - 1ull) / stride;
+    const embed_u64 iterations = (((embed_u64)nonce_count + (embed_u64)stride) - 1ULL) / stride;
 
-    for (embed_u64 step = 0ull; step < iterations; step += 1ull)
+    for (embed_u64 step = 0ULL; step < iterations; step += 1ULL)
     {
         const embed_u64 reach = ((embed_u64)start) + (step * (embed_u64)stride);
         const bool active = (reach < (embed_u64)nonce_count);
@@ -662,9 +662,9 @@ PLATFORM_DEVICE_KERNEL(keyhole_scan, CudaScanParameters parameters, embed_u32 no
     // of all zeros. From outside, it looks exactly like a complete run. A survey of 4294967295
     // nonces in thirty-two bits returns every counter at zero, while 2147483648 returns correct
     // counts.
-    const embed_u64 iterations = (((embed_u64)nonce_count + (embed_u64)stride) - 1ull) / stride;
+    const embed_u64 iterations = (((embed_u64)nonce_count + (embed_u64)stride) - 1ULL) / stride;
 
-    for (embed_u64 step = 0ull; step < iterations; step += 1ull)
+    for (embed_u64 step = 0ULL; step < iterations; step += 1ULL)
     {
         const embed_u64 reach = ((embed_u64)start) + (step * (embed_u64)stride);
         const bool active = (reach < (embed_u64)nonce_count);
@@ -865,7 +865,7 @@ void cuda_miner_destroy(CudaMinerContext *context)
 
 unsigned long long cuda_miner_anchor_survivors(const CudaMinerContext *context)
 {
-    return (context != nullptr) ? context->last_anchor_survivors : 0ull;
+    return (context != nullptr) ? context->last_anchor_survivors : 0ULL;
 }
 
 /**
@@ -1044,7 +1044,7 @@ static int accumulate_counters(unsigned counter_count, unsigned long long *desti
         return 0;
     }
 
-    unsigned long long host_counters[MINER_COUNTERS_MAX] = {0ull};
+    unsigned long long host_counters[MINER_COUNTERS_MAX] = {0ULL};
     if (!platform_device_crossed_out(host_counters, device_counters, counter_count * sizeof(unsigned long long)))
     {
         platform_device_given(device_counters, platform_place_g_program_owner);

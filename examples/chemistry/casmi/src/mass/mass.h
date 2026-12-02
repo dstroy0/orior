@@ -37,22 +37,22 @@ typedef struct
 } CasmiIsotope;
 
 /** CODATA 2018 electron mass, 5.48579909065 x 10^-4 Da, in femtodaltons. */
-#define CASMI_ELECTRON_MASS 548579909065ll
+#define CASMI_ELECTRON_MASS 548579909065LL
 
 /**
  * CODATA 2022 electron mass, 5.485799090441(97) x 10^-4 Da, in 10^-16 Da. It is written past the
  * femtodalton; it is stored one place finer, exactly.
  */
-#define CASMI_ELECTRON_MASS_2022 5485799090441ll
+#define CASMI_ELECTRON_MASS_2022 5485799090441LL
 
 /** Its one standard uncertainty, 97 x 10^-16 Da. */
-#define CASMI_ELECTRON_UNCERTAINTY_2022 97ll
+#define CASMI_ELECTRON_UNCERTAINTY_2022 97LL
 
 /** 10^-16 Da in one femtodalton: a NIST mass in femtodaltons, times this, is exact in 10^-16 Da. */
-#define CASMI_TENTHS_PER_FEMTODALTON 10ll
+#define CASMI_TENTHS_PER_FEMTODALTON 10LL
 
 /** Femtodaltons in one dalton. */
-#define CASMI_FEMTODALTONS 1000000000000000ll
+#define CASMI_FEMTODALTONS 1000000000000000LL
 
 /** Max distinct elements one formula names. */
 #define CASMI_FORMULA_ELEMENTS_MAX 32u

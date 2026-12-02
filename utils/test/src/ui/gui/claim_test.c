@@ -26,66 +26,66 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(gui_autohide_share.ease, GuiAutohideShareCfg, .share = GUI_FIXED_ONE / 2) <
                    (9 * GUI_FIXED_ONE / 10)),
               "the ease curve is past the middle halfway along");
-    GuiSlide slide = {0, 0, 0ull};
-    g_test_clock_ms = 1000ull;
+    GuiSlide slide = {0, 0, 0ULL};
+    g_test_clock_ms = 1000ULL;
     EMBED_CALL(gui_autohide_target.slide_to, GuiAutohideTargetCfg, .slide_out = &slide, .to = GUI_FIXED_ONE,
-               .delay_ms = 0ull, .time_ms = cli_clock_milliseconds());
+               .delay_ms = 0ULL, .time_ms = cli_clock_milliseconds());
     cli_check(
-        adjacent(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1000ull), 0),
+        adjacent(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1000ULL), 0),
         "a slide begun is at its start");
-    cli_check(EMBED_CALL(gui_autohide_slide.slide_running, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1100ull) &&
-                  (EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1100ull) >
+    cli_check(EMBED_CALL(gui_autohide_slide.slide_running, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1100ULL) &&
+                  (EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1100ULL) >
                    (GUI_FIXED_ONE / 5)) &&
-                  (EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1100ull) <
+                  (EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1100ULL) <
                    (4 * GUI_FIXED_ONE / 5)),
               "a third of the way through, a slide is between its ends");
     cli_check(
-        adjacent(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1300ull),
+        adjacent(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1300ULL),
                  GUI_FIXED_ONE) &&
-            !EMBED_CALL(gui_autohide_slide.slide_running, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1300ull),
+            !EMBED_CALL(gui_autohide_slide.slide_running, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1300ULL),
         "a slide ends at its end");
-    g_test_clock_ms = 1150ull;
-    EMBED_CALL(gui_autohide_target.slide_to, GuiAutohideTargetCfg, .slide_out = &slide, .to = 0, .delay_ms = 0ull,
+    g_test_clock_ms = 1150ULL;
+    EMBED_CALL(gui_autohide_target.slide_to, GuiAutohideTargetCfg, .slide_out = &slide, .to = 0, .delay_ms = 0ULL,
                .time_ms = cli_clock_milliseconds());
-    cli_check(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1150ull) >
+    cli_check(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 1150ULL) >
                   (3 * GUI_FIXED_ONE / 10),
               "a slide sent back begins where it is");
-    g_test_clock_ms = 2000ull;
+    g_test_clock_ms = 2000ULL;
     EMBED_CALL(gui_autohide_target.slide_to, GuiAutohideTargetCfg, .slide_out = &slide, .to = GUI_FIXED_ONE,
                .delay_ms = GUI_AUTOHIDE_ANIMATION_MS, .time_ms = cli_clock_milliseconds());
     cli_check(
-        adjacent(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 2200ull),
+        adjacent(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 2200ULL),
                  0) &&
-            EMBED_CALL(gui_autohide_slide.slide_running, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 2200ull),
+            EMBED_CALL(gui_autohide_slide.slide_running, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 2200ULL),
         "a slide delayed waits before it runs");
     cli_check(
-        adjacent(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 2600ull),
+        adjacent(EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &slide, .time_ms = 2600ULL),
                  GUI_FIXED_ONE),
         "a slide delayed ends a delay and a slide after it begins");
 
     GuiAutohide claim;
     EMBED_CALL(gui_autohide_still_table.init, GuiAutohideStillCfg, .claim = &claim, .now_ms = cli_clock_milliseconds());
     GuiAutohideNumbers numbers;
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 0ull, .numbers = &numbers);
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 0ULL, .numbers = &numbers);
     cli_check(!claim.autohidden && adjacent(numbers.claim, 0) && adjacent(numbers.grown_top, GUI_FIXED_ONE) &&
                   adjacent(numbers.controls_alpha, GUI_FIXED_ONE),
               "a claim made does not hold, its slats whole and the controls whole");
-    g_test_clock_ms = 0ull;
+    g_test_clock_ms = 0ULL;
     cli_check(EMBED_CALL(gui_autohide.next_deadline_ms, GuiAutohideCfg, .autohide_read = &claim,
-                         .time_ms = cli_clock_milliseconds()) == 0ull,
+                         .time_ms = cli_clock_milliseconds()) == 0ULL,
               "a claim at rest wants no clock");
-    g_test_clock_ms = 1000ull;
+    g_test_clock_ms = 1000ULL;
     EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &claim, .on = 1, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 1100ull;
+    g_test_clock_ms = 1100ULL;
     cli_check(claim.autohidden &&
-                  EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 1100ull) &&
+                  EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 1100ULL) &&
                   (EMBED_CALL(gui_autohide.next_deadline_ms, GuiAutohideCfg, .autohide_read = &claim,
-                              .time_ms = cli_clock_milliseconds()) != 0ull),
+                              .time_ms = cli_clock_milliseconds()) != 0ULL),
               "the claim made slides and wants the clock");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 1300ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 1300ULL,
                .numbers = &numbers);
     cli_check(adjacent(numbers.claim, GUI_FIXED_ONE) &&
-                  !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 1300ull),
+                  !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 1300ULL),
               "a slide later the claim holds whole");
 
     // the zones of a 1000 by 800 window at scale 1 with controls 106 wide: the band is three gaps, thirty-six
@@ -109,27 +109,27 @@ int program_main(int word_count, char **words)
               "the middle is no edge's");
 
     // a rest in the top band reveals the bar; a pass through does not
-    g_test_clock_ms = 2000ull;
+    g_test_clock_ms = 2000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 10,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    cli_check((claim.show_deadline_ms == 2000ull + GUI_AUTOHIDE_SHOW_DELAY_MS) && (claim.show_zone == GUI_AUTOHIDE_TOP),
+    cli_check((claim.show_deadline_ms == 2000ULL + GUI_AUTOHIDE_SHOW_DELAY_MS) && (claim.show_zone == GUI_AUTOHIDE_TOP),
               "a pointer in the top band begins its rest");
-    g_test_clock_ms = 2100ull;
+    g_test_clock_ms = 2100ULL;
     cli_check(!EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                           .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_NONE),
               "before the rest is up nothing shows");
-    g_test_clock_ms = 2300ull;
+    g_test_clock_ms = 2300ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_TOP),
               "the rest up reveals the top");
     cli_check(claim.pulled_top == 500, "the top's slat is pulled from where the pointer rested");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2300ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2300ULL,
                .numbers = &numbers);
     cli_check(adjacent(numbers.reveal_top, 0) && adjacent(numbers.grown_top, 0),
               "the reveal begins at 0 and the slat ungrown");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2450ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2450ULL,
                .numbers = &numbers);
     cli_check((numbers.reveal_top > (3 * GUI_FIXED_ONE / 10)) && adjacent(numbers.grown_top, numbers.reveal_top) &&
                   (numbers.inset_top == numbers.reveal_top) && (numbers.reveal_tabs == 0),
@@ -137,27 +137,27 @@ int program_main(int word_count, char **words)
               "claim of its own, stays away");
     // the lag: the reveal read again the lag behind trails it mid-slide. Past the slide's end the slide runs the lag
     // out, then the lagged number is the reveal's
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2450ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2450ULL,
                .numbers = &numbers);
     cli_check((numbers.lag_top < numbers.reveal_top) && (numbers.lag_top >= 0),
               "mid-slide the lagged reveal trails the reveal");
     cli_check(numbers.lag_top == EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg,
-                                            .slide = &claim.reveal_top, .time_ms = 2450ull - GUI_AUTOHIDE_LAG_MS),
+                                            .slide = &claim.reveal_top, .time_ms = 2450ULL - GUI_AUTOHIDE_LAG_MS),
               "the lagged number is the slide's number the lag behind");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2320ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2320ULL,
                .numbers = &numbers);
     cli_check(numbers.lag_top == 0, "within the lag of the slide's start the lagged number is the start's");
-    cli_check(EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 2620ull) &&
+    cli_check(EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 2620ULL) &&
                   !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim,
-                              .time_ms = 2300ull + GUI_AUTOHIDE_ANIMATION_MS + GUI_AUTOHIDE_LAG_MS),
+                              .time_ms = 2300ULL + GUI_AUTOHIDE_ANIMATION_MS + GUI_AUTOHIDE_LAG_MS),
               "a bead's slide runs the lag past its end and no longer");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2620ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2620ULL,
                .numbers = &numbers);
     cli_check((numbers.reveal_top == GUI_FIXED_ONE) &&
                   (numbers.lag_top == EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg,
-                                                 .slide = &claim.reveal_top, .time_ms = 2620ull - GUI_AUTOHIDE_LAG_MS)),
+                                                 .slide = &claim.reveal_top, .time_ms = 2620ULL - GUI_AUTOHIDE_LAG_MS)),
               "in the lag past the end the reveal is whole, its lagged number catching up");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2900ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 2900ULL,
                .numbers = &numbers);
     cli_check(adjacent(numbers.reveal_top, GUI_FIXED_ONE) && adjacent(numbers.inset_top, GUI_FIXED_ONE) &&
                   adjacent(numbers.reveal_down, GUI_FIXED_ONE) && adjacent(numbers.reveal_tabs, 0),
@@ -166,67 +166,67 @@ int program_main(int word_count, char **words)
               "at rest the lagged numbers are the reveals'");
 
     // the pointer leaves the part: a linger, then the part goes
-    g_test_clock_ms = 3000ull;
+    g_test_clock_ms = 3000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 400,
                .zone = GUI_AUTOHIDE_NONE, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    cli_check(claim.hide_deadline_ms == 3000ull + GUI_AUTOHIDE_HIDE_DELAY_MS,
+    cli_check(claim.hide_deadline_ms == 3000ULL + GUI_AUTOHIDE_HIDE_DELAY_MS,
               "the pointer off the part begins the linger");
-    g_test_clock_ms = 3100ull;
+    g_test_clock_ms = 3100ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 30,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 1, .now_ms = cli_clock_milliseconds());
-    cli_check(claim.hide_deadline_ms == 0ull, "the pointer back over the part ends the linger");
-    g_test_clock_ms = 3200ull;
+    cli_check(claim.hide_deadline_ms == 0ULL, "the pointer back over the part ends the linger");
+    g_test_clock_ms = 3200ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 400,
                .zone = GUI_AUTOHIDE_NONE, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 3700ull;
+    g_test_clock_ms = 3700ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_NONE),
               "the linger up takes the part back");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 3700ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 3700ULL,
                .numbers = &numbers);
     cli_check(adjacent(numbers.grown_top, GUI_FIXED_ONE) && (numbers.reveal_top > (9 * GUI_FIXED_ONE / 10)),
               "a part going goes as it grew");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 4100ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 4100ULL,
                .numbers = &numbers);
     cli_check(adjacent(numbers.reveal_top, 0) && adjacent(numbers.grown_top, 0), "a slide later the part is away");
 
     // a pass through the band: the pointer moves fast across it
-    g_test_clock_ms = 5000ull;
+    g_test_clock_ms = 5000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 60,
                .zone = GUI_AUTOHIDE_NONE, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 5010ull;
+    g_test_clock_ms = 5010ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 20,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 5020ull;
+    g_test_clock_ms = 5020ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 2,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    cli_check(claim.show_deadline_ms == 5020ull + GUI_AUTOHIDE_SHOW_DELAY_MS,
+    cli_check(claim.show_deadline_ms == 5020ULL + GUI_AUTOHIDE_SHOW_DELAY_MS,
               "a pointer passing fast has its rest begun again at each move");
-    g_test_clock_ms = 5030ull;
+    g_test_clock_ms = 5030ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 1,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 5100ull;
+    g_test_clock_ms = 5100ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 1,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    cli_check(claim.show_deadline_ms == 5030ull + GUI_AUTOHIDE_SHOW_DELAY_MS,
+    cli_check(claim.show_deadline_ms == 5030ULL + GUI_AUTOHIDE_SHOW_DELAY_MS,
               "a pointer slowed retains its rest from the move it slowed at");
 
     // another edge's part waits for the displayed one to go
-    g_test_clock_ms = 5400ull;
+    g_test_clock_ms = 5400ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_TOP),
               "the rest up reveals the top again");
-    g_test_clock_ms = 6000ull;
+    g_test_clock_ms = 6000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 790,
                .zone = GUI_AUTOHIDE_BOTTOM, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 6300ull;
+    g_test_clock_ms = 6300ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_NONE) && (claim.waiting == GUI_AUTOHIDE_BOTTOM),
               "a rest at the foot sends the top away and waits");
-    g_test_clock_ms = 6300ull + GUI_AUTOHIDE_ANIMATION_MS;
+    g_test_clock_ms = 6300ULL + GUI_AUTOHIDE_ANIMATION_MS;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_BOTTOM),
@@ -234,64 +234,64 @@ int program_main(int word_count, char **words)
     cli_check(claim.pulled_bottom == 500, "the foot's slat is pulled from the rest");
 
     // the controls come the whole way down as the pointer slows in their corner
-    g_test_clock_ms = 7000ull;
+    g_test_clock_ms = 7000ULL;
     EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &claim, .on = 0, .now_ms = cli_clock_milliseconds());
     cli_check(!claim.autohidden && (claim.displayed == GUI_AUTOHIDE_NONE), "the claim let go takes every part back");
-    g_test_clock_ms = 7000ull;
+    g_test_clock_ms = 7000ULL;
     EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &claim, .on = 1, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 7900ull;
+    g_test_clock_ms = 7900ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 600, .y = 300,
                .zone = GUI_AUTOHIDE_NONE, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 8000ull;
+    g_test_clock_ms = 8000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 950, .y = 10,
                .zone = GUI_AUTOHIDE_CONTROLS, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    cli_check((claim.preview_deadline_ms == 8000ull + (2ull * GUI_AUTOHIDE_TRAIL_WINDOW_MS)),
+    cli_check((claim.preview_deadline_ms == 8000ULL + (2ULL * GUI_AUTOHIDE_TRAIL_WINDOW_MS)),
               "a pointer come fast into the controls' corner waits to settle");
-    g_test_clock_ms = 8020ull;
+    g_test_clock_ms = 8020ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 950, .y = 10,
                .zone = GUI_AUTOHIDE_CONTROLS, .over_parts = 0, .now_ms = cli_clock_milliseconds());
     cli_check((claim.displayed == GUI_AUTOHIDE_CONTROLS),
               "a pointer slow in the controls' corner brings the controls at once, with no ghost");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 8120ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 8120ULL,
                .numbers = &numbers);
     cli_check((numbers.reveal_down > 0) && (numbers.reveal_down < GUI_FIXED_ONE),
               "the controls slide down in one motion");
     EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim,
-               .time_ms = 8020ull + GUI_AUTOHIDE_ANIMATION_MS, .numbers = &numbers);
+               .time_ms = 8020ULL + GUI_AUTOHIDE_ANIMATION_MS, .numbers = &numbers);
     cli_check(adjacent(numbers.reveal_down, GUI_FIXED_ONE) && adjacent(numbers.controls_alpha, GUI_FIXED_ONE) &&
                   adjacent(numbers.reveal_top, 0),
               "the controls come the whole way down alone, the bar staying away");
-    g_test_clock_ms = 9000ull;
+    g_test_clock_ms = 9000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 10,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 9300ull;
+    g_test_clock_ms = 9300ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_TOP),
               "the bar comes under the controls without waiting for them to go");
     EMBED_CALL(gui_autohide_still_table.leave, GuiAutohideStillCfg, .claim = &claim,
                .now_ms = cli_clock_milliseconds());
-    cli_check((claim.show_deadline_ms == 0ull) && (claim.zone_now == GUI_AUTOHIDE_NONE),
+    cli_check((claim.show_deadline_ms == 0ULL) && (claim.zone_now == GUI_AUTOHIDE_NONE),
               "the pointer gone out of the window leaves nothing waiting on its rest");
-    g_test_clock_ms = 10000ull;
+    g_test_clock_ms = 10000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 2, .y = 300,
                .zone = GUI_AUTOHIDE_LEFT, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 10016ull;
+    g_test_clock_ms = 10016ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 4, .y = 301,
                .zone = GUI_AUTOHIDE_LEFT, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    cli_check(claim.show_deadline_ms == 10000ull + GUI_AUTOHIDE_SHOW_DELAY_MS,
+    cli_check(claim.show_deadline_ms == 10000ULL + GUI_AUTOHIDE_SHOW_DELAY_MS,
               "a resting hand's tremor in the band retains the rest going");
     EMBED_CALL(gui_autohide_still_table.leave, GuiAutohideStillCfg, .claim = &claim,
                .now_ms = cli_clock_milliseconds());
-    cli_check((claim.show_deadline_ms == 10000ull + GUI_AUTOHIDE_SHOW_DELAY_MS) &&
+    cli_check((claim.show_deadline_ms == 10000ULL + GUI_AUTOHIDE_SHOW_DELAY_MS) &&
                   (claim.show_zone == GUI_AUTOHIDE_LEFT),
               "a pointer gone out of the window through an edge's band retains that edge's rest");
-    g_test_clock_ms = 10300ull;
+    g_test_clock_ms = 10300ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.waiting == GUI_AUTOHIDE_LEFT),
               "the rest retained past the edge sends the bar away first");
-    g_test_clock_ms = 10300ull + GUI_AUTOHIDE_ANIMATION_MS;
+    g_test_clock_ms = 10300ULL + GUI_AUTOHIDE_ANIMATION_MS;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_LEFT),
@@ -301,70 +301,70 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_autohide_still_table.init, GuiAutohideStillCfg, .claim = &claim, .now_ms = cli_clock_milliseconds());
     EMBED_CALL(gui_autohide_still_table.still, GuiAutohideStillCfg, .claim = &claim, .still = 1,
                .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 10000ull;
+    g_test_clock_ms = 10000ULL;
     EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &claim, .on = 1, .now_ms = cli_clock_milliseconds());
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 10000ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 10000ULL,
                .numbers = &numbers);
     cli_check((numbers.claim == GUI_FIXED_ONE) &&
-                  !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 10000ull),
+                  !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 10000ULL),
               "less motion asked for, the claim is whole at once");
-    g_test_clock_ms = 10100ull;
+    g_test_clock_ms = 10100ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 10,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 10100ull + GUI_AUTOHIDE_SHOW_DELAY_MS;
+    g_test_clock_ms = 10100ULL + GUI_AUTOHIDE_SHOW_DELAY_MS;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_TOP),
               "the pointer's rest still reveals the bar");
     EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim,
-               .time_ms = 10100ull + GUI_AUTOHIDE_SHOW_DELAY_MS, .numbers = &numbers);
+               .time_ms = 10100ULL + GUI_AUTOHIDE_SHOW_DELAY_MS, .numbers = &numbers);
     cli_check((numbers.reveal_top == GUI_FIXED_ONE) && (numbers.inset_top == GUI_FIXED_ONE) &&
                   !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim,
-                              .time_ms = 10100ull + GUI_AUTOHIDE_SHOW_DELAY_MS),
+                              .time_ms = 10100ULL + GUI_AUTOHIDE_SHOW_DELAY_MS),
               "and the bar and its capacity are there at once");
     cli_check((numbers.lag_top == numbers.reveal_top), "less motion asked for, no lag");
-    g_test_clock_ms = 11000ull;
+    g_test_clock_ms = 11000ULL;
     EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &claim, .on = 0, .now_ms = cli_clock_milliseconds());
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 11000ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 11000ULL,
                .numbers = &numbers);
     cli_check((numbers.claim == 0) && (numbers.reveal_top == 0) &&
-                  !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 11000ull),
+                  !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 11000ULL),
               "let go, every part is back at once");
     EMBED_CALL(gui_autohide_still_table.still, GuiAutohideStillCfg, .claim = &claim, .still = 0,
                .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 12000ull;
+    g_test_clock_ms = 12000ULL;
     EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &claim, .on = 1, .now_ms = cli_clock_milliseconds());
-    cli_check(EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 12100ull),
+    cli_check(EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 12100ULL),
               "no longer asked for, the slides run");
     EMBED_CALL(gui_autohide_still_table.still, GuiAutohideStillCfg, .claim = &claim, .still = 1,
                .now_ms = cli_clock_milliseconds());
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 12100ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 12100ULL,
                .numbers = &numbers);
     cli_check((numbers.claim == GUI_FIXED_ONE) &&
-                  !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 12100ull),
+                  !EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &claim, .time_ms = 12100ULL),
               "asked for while a slide runs, it ends where it was bound");
 
     // a menu open holds the claim: the part displayed is while the pointer works in the menu, and no part comes
-    g_test_clock_ms = 13000ull;
+    g_test_clock_ms = 13000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 10,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 13400ull;
+    g_test_clock_ms = 13400ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_TOP),
               "the rest up reveals the top before the menu");
-    g_test_clock_ms = 13500ull;
+    g_test_clock_ms = 13500ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 400,
                .zone = GUI_AUTOHIDE_NONE, .over_parts = 0, .menu_open = 1, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 14100ull;
+    g_test_clock_ms = 14100ULL;
     cli_check(!EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim, .menu_open = 1,
                           .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_TOP),
               "the linger up with a menu open leaves the part located");
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 790,
                .zone = GUI_AUTOHIDE_BOTTOM, .over_parts = 0, .menu_open = 1, .now_ms = cli_clock_milliseconds());
-    cli_check(claim.show_deadline_ms == 0ull, "a rest in a band with a menu open brings no part");
-    g_test_clock_ms = 14700ull;
+    cli_check(claim.show_deadline_ms == 0ULL, "a rest in a band with a menu open brings no part");
+    g_test_clock_ms = 14700ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_NONE),
@@ -384,15 +384,15 @@ int program_main(int word_count, char **words)
             (EMBED_CALL(gui_autohide_width.zone, GuiAutohideWidthCfg, .width = 1000u, .height = 800u, .scale = 100,
                         .controls_width = 106, .x = 500, .y = 40, .work_top = 70) == GUI_AUTOHIDE_NONE),
         "the tabs' band moves down with the work's inside top as the bar comes out");
-    g_test_clock_ms = 15000ull;
+    g_test_clock_ms = 15000ULL;
     EMBED_CALL(gui_autohide_pointer.move, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 40,
                .zone = GUI_AUTOHIDE_TABS, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    g_test_clock_ms = 15400ull;
+    g_test_clock_ms = 15400ULL;
     cli_check(EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &claim,
                          .time_ms = cli_clock_milliseconds()) &&
                   (claim.displayed == GUI_AUTOHIDE_TABS),
               "the rest in the tabs' band reveals the tabs row");
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 16000ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 16000ULL,
                .numbers = &numbers);
     cli_check(adjacent(numbers.reveal_tabs, GUI_FIXED_ONE) && adjacent(numbers.reveal_top, 0) &&
                   adjacent(numbers.inset_top, 0) && adjacent(numbers.reveal_down, 0),
@@ -407,24 +407,24 @@ int program_main(int word_count, char **words)
         "the ease out curve runs from 0 to one and rises");
     // a bead's slide ends the lag past its length, and its lagged number starts with the slide, trails it on the way
     // and reaches one as the slide ends
-    GuiSlide bead = {0, 0, 0ull};
-    g_test_clock_ms = 20000ull;
+    GuiSlide bead = {0, 0, 0ULL};
+    g_test_clock_ms = 20000ULL;
     EMBED_CALL(gui_autohide_target.slide_to, GuiAutohideTargetCfg, .slide_out = &bead, .to = GUI_FIXED_ONE,
-               .delay_ms = 0ull, .time_ms = cli_clock_milliseconds());
+               .delay_ms = 0ULL, .time_ms = cli_clock_milliseconds());
     const unsigned long long bead_end = EMBED_CALL(gui_autohide_slide.slide_end_ms, GuiAutohideSlideCfg, .slide = &bead,
-                                                   .time_ms = 20000ull, .curve = GUI_CURVE_BEAD);
-    cli_check(bead_end == 20000ull + GUI_AUTOHIDE_ANIMATION_MS + GUI_AUTOHIDE_LAG_MS,
+                                                   .time_ms = 20000ULL, .curve = GUI_CURVE_BEAD);
+    cli_check(bead_end == 20000ULL + GUI_AUTOHIDE_ANIMATION_MS + GUI_AUTOHIDE_LAG_MS,
               "a bead's slide ends the lag past its length");
     cli_check(EMBED_CALL(gui_autohide_slide.slide_end_ms, GuiAutohideSlideCfg, .slide = &bead,
-                         .time_ms = bead_end + 1ull, .curve = GUI_CURVE_BEAD) == 0ull,
+                         .time_ms = bead_end + 1ULL, .curve = GUI_CURVE_BEAD) == 0ULL,
               "and past its end it runs no more");
-    cli_check(adjacent(EMBED_CALL(gui_autohide_slide.lag_at, GuiAutohideSlideCfg, .slide = &bead, .time_ms = 20000ull,
+    cli_check(adjacent(EMBED_CALL(gui_autohide_slide.lag_at, GuiAutohideSlideCfg, .slide = &bead, .time_ms = 20000ULL,
                                   .curve = GUI_CURVE_BEAD),
                        0),
               "the lagged number starts where the slide starts");
-    cli_check(EMBED_CALL(gui_autohide_slide.lag_at, GuiAutohideSlideCfg, .slide = &bead, .time_ms = 20150ull,
+    cli_check(EMBED_CALL(gui_autohide_slide.lag_at, GuiAutohideSlideCfg, .slide = &bead, .time_ms = 20150ULL,
                          .curve = GUI_CURVE_BEAD) < EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg,
-                                                               .slide = &bead, .time_ms = 20150ull,
+                                                               .slide = &bead, .time_ms = 20150ULL,
                                                                .curve = GUI_CURVE_BEAD),
               "and trails the slide on the way");
     cli_check(adjacent(EMBED_CALL(gui_autohide_slide.lag_at, GuiAutohideSlideCfg, .slide = &bead, .time_ms = bead_end,
@@ -432,10 +432,10 @@ int program_main(int word_count, char **words)
                        GUI_FIXED_ONE),
               "and reaches one as the bead's slide ends");
     // a press in the bar's band shows the bar at once: no rest, its reveal whole with no slide
-    g_test_clock_ms = 30000ull;
+    g_test_clock_ms = 30000ULL;
     EMBED_CALL(gui_autohide_pointer.show_now, GuiAutohidePointerCfg, .claim = &claim, .x = 500, .y = 10,
                .zone = GUI_AUTOHIDE_TOP, .over_parts = 0, .now_ms = cli_clock_milliseconds());
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 30000ull,
+    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = &claim, .time_ms = 30000ULL,
                .numbers = &numbers);
     cli_check((claim.displayed == GUI_AUTOHIDE_TOP) && adjacent(numbers.reveal_top, GUI_FIXED_ONE),
               "a press in the bar's band shows the bar at once, its reveal whole with no slide");
@@ -454,9 +454,9 @@ int program_main(int word_count, char **words)
                        GUI_FIXED_ONE / 2),
               "a straight curve read half way is half");
     GuiAutohide rested;
-    EMBED_CALL(gui_autohide_still_table.init, GuiAutohideStillCfg, .claim = &rested, .now_ms = 40000ull);
+    EMBED_CALL(gui_autohide_still_table.init, GuiAutohideStillCfg, .claim = &rested, .now_ms = 40000ULL);
     cli_check(EMBED_CALL(gui_autohide.animation_end_ms, GuiAutohideCfg, .autohide_read = &rested,
-                         .time_ms = 40100ull) == 40100ull,
+                         .time_ms = 40100ULL) == 40100ULL,
               "a claim at rest ends no slide: the time asked is given back");
     return cli_on_check();
 }

@@ -12,7 +12,7 @@
 void test_every_length(const TestVectors *vectors, const unsigned char *pattern, const unsigned char *device_pattern,
                        const unsigned char *context_key, unsigned char *device_signum, TestResults *results)
 {
-    for (unsigned long long length = 0ull; length <= vectors->longest; length += 1ull)
+    for (unsigned long long length = 0ULL; length <= vectors->longest; length += 1ULL)
     {
         for (unsigned int mode = 0u; mode < 3u; mode += 1u)
         {
@@ -22,7 +22,7 @@ void test_every_length(const TestVectors *vectors, const unsigned char *pattern,
             EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(device), .val = 0);
             const int ran =
                 (test_signum(pattern, length, key, test_modes[mode], host, OBSIGNATIO_SIGNUM_BYTES) == 0L) &&
-                (test_many(device_pattern, 1ull, length, length, key, test_modes[mode], device_signum) == 0L) &&
+                (test_many(device_pattern, 1ULL, length, length, key, test_modes[mode], device_signum) == 0L) &&
                 (platform_device_crossed_out(device, device_signum, OBSIGNATIO_SIGNUM_BYTES));
             test_count(results, ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host, .other = device,
                                                    .bytes = OBSIGNATIO_SIGNUM_BYTES) == 0));
@@ -59,12 +59,12 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
     {
         const TestCase *const one = &vectors->cases[index];
         const unsigned long long flips = one->length * TEST_BYTE_BITS;
-        if (flips == 0ull)
+        if (flips == 0ULL)
         {
             continue;
         }
         unsigned char *const signa = (unsigned char *)platform_cell_taken(
-            (size_t)((flips + 1ull) * OBSIGNATIO_SIGNUM_BYTES), platform_place_g_program_owner, 0);
+            (size_t)((flips + 1ULL) * OBSIGNATIO_SIGNUM_BYTES), platform_place_g_program_owner, 0);
         unsigned char *device_flipped = NULL;
         unsigned char *device_signa = NULL;
         int ready = (signa != NULL) &&
@@ -72,7 +72,7 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
                                                 1, (void **)&device_flipped)) &&
                     (platform_device_room_taken((size_t)(TEST_FLIP_BATCH * OBSIGNATIO_SIGNUM_BYTES),
                                                 platform_place_g_program_owner, 1, (void **)&device_signa));
-        for (unsigned long long first = 0ull; ready && (first < flips); first += TEST_FLIP_BATCH)
+        for (unsigned long long first = 0ULL; ready && (first < flips); first += TEST_FLIP_BATCH)
         {
             const unsigned long long batch = ((flips - first) < TEST_FLIP_BATCH) ? (flips - first) : TEST_FLIP_BATCH;
             PLATFORM_DEVICE_LAUNCH(test_flip_kernel, TEST_PATTERN_PERIOD, TEST_PATTERN_PERIOD, 0u, device_pattern,
@@ -83,7 +83,7 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
                     (platform_device_crossed_out(&signa[first * OBSIGNATIO_SIGNUM_BYTES], device_signa,
                                                  (size_t)(batch * OBSIGNATIO_SIGNUM_BYTES)));
         }
-        for (unsigned long long flip = 0ull; flip < flips; flip += 1ull)
+        for (unsigned long long flip = 0ULL; flip < flips; flip += 1ULL)
         {
             test_count(results,
                        ready && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &signa[flip * OBSIGNATIO_SIGNUM_BYTES],
@@ -97,7 +97,7 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
             {
                 // the sort of MMgr, a merge through a temporary cell of every element
                 void *const sort_scratch =
-                    platform_cell_taken((unsigned long long)((size_t)(flips + 1ull)) * (OBSIGNATIO_SIGNUM_BYTES),
+                    platform_cell_taken((unsigned long long)((size_t)(flips + 1ULL)) * (OBSIGNATIO_SIGNUM_BYTES),
                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 if (sort_scratch == NULL)
                 {
@@ -105,14 +105,14 @@ void test_bit_flips(const TestVectors *vectors, const unsigned char *device_patt
                     platform_process_ended(1);
                 }
                 (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = signa, .bytes = OBSIGNATIO_SIGNUM_BYTES,
-                                 .scratch = sort_scratch, .count = (size_t)(flips + 1ull), .order = test_signum_order);
+                                 .scratch = sort_scratch, .count = (size_t)(flips + 1ULL), .order = test_signum_order);
                 platform_cell_released(sort_scratch, platform_place_g_program_owner);
             }
-            for (unsigned long long at = 1ull; at <= flips; at += 1ull)
+            for (unsigned long long at = 1ULL; at <= flips; at += 1ULL)
             {
                 distinct =
                     distinct &&
-                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &signa[(at - 1ull) * OBSIGNATIO_SIGNUM_BYTES],
+                    (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &signa[(at - 1ULL) * OBSIGNATIO_SIGNUM_BYTES],
                                 .other = &signa[at * OBSIGNATIO_SIGNUM_BYTES], .bytes = OBSIGNATIO_SIGNUM_BYTES) != 0);
             }
         }
@@ -132,20 +132,20 @@ void test_determinism(const TestVectors *vectors, const unsigned char *device_pa
     unsigned char *device_signa = NULL;
     const int ran = (first != NULL) && (second != NULL) && (vectors->longest > TEST_PATTERN_PERIOD) &&
                     (platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)&device_signa)) &&
-                    (test_many(device_pattern, TEST_PATTERN_PERIOD, length, 1ull, NULL, OBSIGNATIO_MODE_HASH,
+                    (test_many(device_pattern, TEST_PATTERN_PERIOD, length, 1ULL, NULL, OBSIGNATIO_MODE_HASH,
                                device_signa) == 0L) &&
                     (platform_device_crossed_out(first, device_signa, bytes)) &&
                     (platform_device_filled(device_signa, (unsigned char)(0), bytes)) &&
-                    (test_many(device_pattern, TEST_PATTERN_PERIOD, length, 1ull, NULL, OBSIGNATIO_MODE_HASH,
+                    (test_many(device_pattern, TEST_PATTERN_PERIOD, length, 1ULL, NULL, OBSIGNATIO_MODE_HASH,
                                device_signa) == 0L) &&
                     (platform_device_crossed_out(second, device_signa, bytes));
     test_count(results, ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = bytes) == 0));
     int windows_differ = ran;
-    for (unsigned long long window = 1ull; ran && (window < TEST_PATTERN_PERIOD); window += 1ull)
+    for (unsigned long long window = 1ULL; ran && (window < TEST_PATTERN_PERIOD); window += 1ULL)
     {
         windows_differ =
             windows_differ &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &first[(window - 1ull) * OBSIGNATIO_SIGNUM_BYTES],
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &first[(window - 1ULL) * OBSIGNATIO_SIGNUM_BYTES],
                         .other = &first[window * OBSIGNATIO_SIGNUM_BYTES], .bytes = OBSIGNATIO_SIGNUM_BYTES) != 0);
     }
     test_count(results, windows_differ);
@@ -190,14 +190,14 @@ void test_fail_closed(const TestVectors *vectors, const unsigned char *pattern, 
     const unsigned char *const key = vectors->key;
     EngineError error;
     const ObsignatioSignumRequest signum_cases[] = {
-        {NULL, 1ull, NULL, OBSIGNATIO_MODE_HASH, out, OBSIGNATIO_SIGNUM_BYTES, &error},
-        {pattern, 1ull, NULL, OBSIGNATIO_MODE_HASH, NULL, OBSIGNATIO_SIGNUM_BYTES, &error},
-        {pattern, 1ull, NULL, 1u, out, OBSIGNATIO_SIGNUM_BYTES, &error},
-        {pattern, 1ull, key, OBSIGNATIO_MODE_KEYED | OBSIGNATIO_MODE_MATERIAL, out, OBSIGNATIO_SIGNUM_BYTES, &error},
-        {pattern, 1ull, NULL, OBSIGNATIO_MODE_KEYED, out, OBSIGNATIO_SIGNUM_BYTES, &error},
-        {pattern, 1ull, NULL, OBSIGNATIO_MODE_MATERIAL, out, OBSIGNATIO_SIGNUM_BYTES, &error},
-        {pattern, 1ull, key, OBSIGNATIO_MODE_HASH, out, OBSIGNATIO_SIGNUM_BYTES, &error},
-        {pattern, 1ull, key, OBSIGNATIO_MODE_CONTEXT, out, OBSIGNATIO_SIGNUM_BYTES, &error},
+        {NULL, 1ULL, NULL, OBSIGNATIO_MODE_HASH, out, OBSIGNATIO_SIGNUM_BYTES, &error},
+        {pattern, 1ULL, NULL, OBSIGNATIO_MODE_HASH, NULL, OBSIGNATIO_SIGNUM_BYTES, &error},
+        {pattern, 1ULL, NULL, 1u, out, OBSIGNATIO_SIGNUM_BYTES, &error},
+        {pattern, 1ULL, key, OBSIGNATIO_MODE_KEYED | OBSIGNATIO_MODE_MATERIAL, out, OBSIGNATIO_SIGNUM_BYTES, &error},
+        {pattern, 1ULL, NULL, OBSIGNATIO_MODE_KEYED, out, OBSIGNATIO_SIGNUM_BYTES, &error},
+        {pattern, 1ULL, NULL, OBSIGNATIO_MODE_MATERIAL, out, OBSIGNATIO_SIGNUM_BYTES, &error},
+        {pattern, 1ULL, key, OBSIGNATIO_MODE_HASH, out, OBSIGNATIO_SIGNUM_BYTES, &error},
+        {pattern, 1ULL, key, OBSIGNATIO_MODE_CONTEXT, out, OBSIGNATIO_SIGNUM_BYTES, &error},
     };
     for (unsigned int index = 0u; index < (unsigned int)(sizeof(signum_cases) / sizeof(signum_cases[0])); index += 1u)
     {
@@ -207,25 +207,25 @@ void test_fail_closed(const TestVectors *vectors, const unsigned char *pattern, 
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = before, .bytes = sizeof(out));
-    const ObsignatioSignumRequest unfinished = {pattern, 1ull, NULL, OBSIGNATIO_MODE_HASH, out, OBSIGNATIO_SIGNUM_BYTES,
+    const ObsignatioSignumRequest unfinished = {pattern, 1ULL, NULL, OBSIGNATIO_MODE_HASH, out, OBSIGNATIO_SIGNUM_BYTES,
                                                 NULL};
     test_count(results, test_error_signum(&unfinished, before, out));
     test_count(results, obsignatio_signum(NULL) == OBSIGNATIO_ERROR);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioSignumRequest empty = {NULL,  0ull, NULL, OBSIGNATIO_MODE_HASH, out, OBSIGNATIO_SIGNUM_BYTES,
+    const ObsignatioSignumRequest empty = {NULL,  0ULL, NULL, OBSIGNATIO_MODE_HASH, out, OBSIGNATIO_SIGNUM_BYTES,
                                            &error};
     test_count(results, (obsignatio_signum(&empty) == 0L) &&
                             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = out, .other = vectors->cases[0].hash,
                                         .bytes = sizeof(out)) == 0) &&
-                            (vectors->cases[0].length == 0ull) && (error.type == ENGINE_ERROR_NONE));
+                            (vectors->cases[0].length == 0ULL) && (error.type == ENGINE_ERROR_NONE));
     const int placed = platform_device_crossed_into(device_signum, before, sizeof(before));
     const ObsignatioManyRequest many_cases[] = {
-        {NULL, 1ull, 1ull, 1ull, NULL, OBSIGNATIO_MODE_HASH, device_signum, &error},
-        {device_pattern, 1ull, 1ull, 1ull, NULL, 1u, device_signum, &error},
-        {device_pattern, 1ull, 1ull, 1ull, NULL, OBSIGNATIO_MODE_KEYED, device_signum, &error},
-        {device_pattern, 1ull, 1ull, 1ull, NULL, OBSIGNATIO_MODE_MATERIAL, device_signum, &error},
-        {device_pattern, 1ull, 1ull, 1ull, key, OBSIGNATIO_MODE_HASH, device_signum, &error},
-        {device_pattern, 1ull, 1ull, 1ull, key, OBSIGNATIO_MODE_CONTEXT, device_signum, &error},
+        {NULL, 1ULL, 1ULL, 1ULL, NULL, OBSIGNATIO_MODE_HASH, device_signum, &error},
+        {device_pattern, 1ULL, 1ULL, 1ULL, NULL, 1u, device_signum, &error},
+        {device_pattern, 1ULL, 1ULL, 1ULL, NULL, OBSIGNATIO_MODE_KEYED, device_signum, &error},
+        {device_pattern, 1ULL, 1ULL, 1ULL, NULL, OBSIGNATIO_MODE_MATERIAL, device_signum, &error},
+        {device_pattern, 1ULL, 1ULL, 1ULL, key, OBSIGNATIO_MODE_HASH, device_signum, &error},
+        {device_pattern, 1ULL, 1ULL, 1ULL, key, OBSIGNATIO_MODE_CONTEXT, device_signum, &error},
     };
     for (unsigned int index = 0u; index < (unsigned int)(sizeof(many_cases) / sizeof(many_cases[0])); index += 1u)
     {
@@ -233,12 +233,12 @@ void test_fail_closed(const TestVectors *vectors, const unsigned char *pattern, 
         test_count(results, placed && test_error_many(&many_cases[index], device_signum, before));
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioManyRequest unsigned_out = {device_pattern,       1ull, 1ull,  1ull, NULL,
+    const ObsignatioManyRequest unsigned_out = {device_pattern,       1ULL, 1ULL,  1ULL, NULL,
                                                 OBSIGNATIO_MODE_HASH, NULL, &error};
     test_count(results, (obsignatio_many(&unsigned_out) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_REQUEST));
     test_count(results, obsignatio_many(NULL) == OBSIGNATIO_ERROR);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioManyRequest nothing = {NULL, 0ull, 1ull, 1ull, NULL, OBSIGNATIO_MODE_HASH, NULL, &error};
+    const ObsignatioManyRequest nothing = {NULL, 0ULL, 1ULL, 1ULL, NULL, OBSIGNATIO_MODE_HASH, NULL, &error};
     test_count(results, (obsignatio_many(&nothing) == 0L) && (error.type == ENGINE_ERROR_NONE));
 }
 #endif
@@ -304,7 +304,7 @@ void test_seal(const unsigned char *pattern, TestResults *results)
     unsigned char file_key[OBSIGNATIO_KEY_BYTES];
     const int keyed = obsignatio_level_key(OBSIGNATIO_LEVEL_FILE, file_key, &error) == 0L;
     test_count(results, keyed);
-    const unsigned long long lengths[4] = {0ull, 1ull, 64ull, 1500ull};
+    const unsigned long long lengths[4] = {0ULL, 1ULL, 64ULL, 1500ULL};
     for (unsigned int which = 0u; which < 4u; which += 1u)
     {
         unsigned char sealed[OBSIGNATIO_SIGNUM_BYTES];

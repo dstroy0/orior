@@ -36,7 +36,7 @@ static const CliVersionsAlias *first_alias(unsigned int section)
 // the findings of the catalog: the array's node in the shared tree
 static unsigned int catalog_findings(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = "/tree", .path = CATALOG_PATH, .text = s_catalog, .size = sizeof(s_catalog) - 1u, .out = &out);
     unsigned int found = CLI_JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
@@ -231,6 +231,6 @@ void test_a_bundles_library_completes(void)
 void test_every_catalogs_memory_is_released(void)
 {
     (void)catalog_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_versions_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_versions_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_versions_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_versions_owner));
 }

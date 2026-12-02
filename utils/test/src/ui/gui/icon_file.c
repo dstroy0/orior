@@ -41,7 +41,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)cli_pool_made(CLI_POOL_BYTES);
     char why_text[1024];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ull};
+    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
     static GuiWindow window;
     if (!EMBED_CALL(gui_window_woken.begin, GuiWindowWokenCfg, .window = &window, .err_msg = &why))
     {

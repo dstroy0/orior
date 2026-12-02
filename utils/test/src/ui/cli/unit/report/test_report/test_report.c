@@ -20,7 +20,7 @@ void tearDown(void)
 void test_a_path_is_scrubbed_whatever_its_case(void)
 {
     char scrubbed[256];
-    VerbaLinea line = {scrubbed, sizeof(scrubbed), 0ull};
+    VerbaLinea line = {scrubbed, sizeof(scrubbed), 0ULL};
     EMBED_CALL(cli_report_text.scrub, CliReportTextCfg, .text = "at D:\\Git\\Tree\\x.rs", .root = "d:\\git\\tree", .out = &line);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING("at <project>\\x.rs", scrubbed);
@@ -31,7 +31,7 @@ void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void)
     for (unsigned int at = 0u; at < 21u; at += 1u)
     {
         char error[64];
-        VerbaLinea error_line = {error, sizeof(error), 0ull};
+        VerbaLinea error_line = {error, sizeof(error), 0ULL};
         mmgr_line_put(&error_line, "error ");
         mmgr_line_decimal(&error_line, at, 2u);
         mmgr_line_put(&error_line, " in D:\\Git\\Tree\\x.rs");
@@ -39,7 +39,7 @@ void test_the_recent_list_holds_the_newest_twenty_errors_scrubbed(void)
         EMBED_CALL(cli_report_text.save, CliReportTextCfg, .text = error, .root = "d:\\git\\tree");
     }
     char recent[4096];
-    VerbaLinea line = {recent, sizeof(recent), 0ull};
+    VerbaLinea line = {recent, sizeof(recent), 0ULL};
     EMBED_CALL(cli_report_root_out.recent, CliReportRootOutCfg, .out = &line);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = recent, .cap = CLI_POOL_BYTES, .other = "error 00", .other_cap = CLI_POOL_BYTES}));
@@ -89,7 +89,7 @@ void test_a_page_stays_within_its_limit_and_names_its_template_and_category(void
 {
     memor.set(&(MemoriaCfg){.dst = s_logs, .val = 'x', .bytes = sizeof(s_logs) - 1u});
     const CliReport report = {"ui", "t", "w", "", s_logs};
-    VerbaLinea page = {s_page, sizeof(s_page), 0ull};
+    VerbaLinea page = {s_page, sizeof(s_page), 0ULL};
     EMBED_CALL(cli_report_root_out.page, CliReportRootOutCfg, .report = &report, .root = NULL, .out = &page);
     (void)mmgr_line_finish(&page);
     TEST_ASSERT_LESS_OR_EQUAL_UINT64(CLI_REPORT_ADDRESS + 200u, page.at);
@@ -101,7 +101,7 @@ void test_a_category_is_one_the_template_names_and_the_reporters_answer_is_store
 {
     char home[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("report_home", home);
     TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_report_category_text.category_know, CliReportCategoryTextCfg, .category = "cli"));

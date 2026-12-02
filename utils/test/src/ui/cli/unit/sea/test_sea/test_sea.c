@@ -25,7 +25,7 @@ static void number_append(unsigned long long at, unsigned long long value, unsig
 // the little-endian number `width` bytes long at `at` of `bytes`
 static unsigned long long number_at(const unsigned char *bytes, unsigned long long at, unsigned int width)
 {
-    unsigned long long value = 0ull;
+    unsigned long long value = 0ULL;
     for (unsigned int each = width; each > 0u; each -= 1u)
     {
         value = (value << 8u) | bytes[at + each - 1u];
@@ -65,13 +65,13 @@ static void note_created(void)
         number_append(s_heads[head][0] + 32u, s_heads[head][4], 8u);
         number_append(s_heads[head][0] + 40u, s_heads[head][5], 8u);
     }
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_sea_err_msg.note, CliSeaErrMsgCfg, .program = s_program, .size = sizeof(s_program), .data_size = 5ull, .note = &s_note, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_sea_err_msg.note, CliSeaErrMsgCfg, .program = s_program, .size = sizeof(s_program), .data_size = 5ULL, .note = &s_note, .err_msg = &s_err_msg));
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -109,17 +109,17 @@ void test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_rel
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "main", .joined = out);
     const QuerySink sink = {NULL, NULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_sea_node.build, CliSeaNodeCfg, .node = "node", .main = path, .output = out, .module = 0, .sink = sink, .made = made, .err_msg = &s_err_msg));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&s_err_msg));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&s_err_msg));
     CLI_TEST_ASSERT_CONTAINS("requires left-pad", s_error);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_sea_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_sea_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_sea_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_sea_owner));
     TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_text) * 4u, mmgr_owner_hw(g_cli_sea_owner));
 }
 
 void test_the_fuse_is_found(void)
 {
     static char s_fused[] = "head NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:0 tail";
-    unsigned long long at = 0ull;
+    unsigned long long at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_sea_err_msg_program_size.fuse_at, CliSeaErrMsgProgramSizeCfg, .program = (const unsigned char *)s_fused, .size = sizeof(s_fused) - 1u, .at = &at, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_CHAR('0', s_fused[at]);
 }
@@ -127,24 +127,24 @@ void test_the_fuse_is_found(void)
 void test_a_flipped_fuse_is_refused(void)
 {
     static char s_fused[] = "head NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:1 tail";
-    unsigned long long at = 0ull;
+    unsigned long long at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_sea_err_msg_program_size.fuse_at, CliSeaErrMsgProgramSizeCfg, .program = (const unsigned char *)s_fused, .size = sizeof(s_fused) - 1u, .at = &at, .err_msg = &s_err_msg));
 }
 
 void test_a_signature_at_the_end_is_found(void)
 {
-    unsigned long long found = 0ull;
-    unsigned long long length = 0ull;
+    unsigned long long found = 0ULL;
+    unsigned long long length = 0ULL;
     signed_program_written();
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_sea_err_msg_program.signature, CliSeaErrMsgProgramCfg, .program = s_program, .size = 0x400u, .entry = &found, .length = &length, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_UINT64(SIGNATURE_ENTRY, found);
-    TEST_ASSERT_EQUAL_UINT64(0x300ull, length);
+    TEST_ASSERT_EQUAL_UINT64(0x300ULL, length);
 }
 
 void test_a_program_with_its_signature_removed_has_none(void)
 {
-    unsigned long long found = 0ull;
-    unsigned long long length = 0ull;
+    unsigned long long found = 0ULL;
+    unsigned long long length = 0ULL;
     signed_program_written();
     memor.set(&(MemoriaCfg){.dst = s_program + SIGNATURE_ENTRY, .val = 0, .bytes = 8u});
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_sea_err_msg_program.signature, CliSeaErrMsgProgramCfg, .program = s_program, .size = 0x300u, .entry = &found, .length = &length, .err_msg = &s_err_msg));
@@ -153,36 +153,36 @@ void test_a_program_with_its_signature_removed_has_none(void)
 void test_a_notes_segment_lies_end_the_others(void)
 {
     note_created();
-    TEST_ASSERT_EQUAL_UINT64(0x5000ull, s_note.region);
-    TEST_ASSERT_EQUAL_UINT64(4ull * 56ull, s_note.table_size);
+    TEST_ASSERT_EQUAL_UINT64(0x5000ULL, s_note.region);
+    TEST_ASSERT_EQUAL_UINT64(4ULL * 56ULL, s_note.table_size);
 }
 
 void test_the_program_headers_move_with_the_note(void)
 {
     note_created();
-    TEST_ASSERT_EQUAL_UINT64(6ull, number_at(s_note.table, 0u, 4u));
-    TEST_ASSERT_EQUAL_UINT64(0x405000ull, number_at(s_note.table, 16u, 8u));
+    TEST_ASSERT_EQUAL_UINT64(6ULL, number_at(s_note.table, 0u, 4u));
+    TEST_ASSERT_EQUAL_UINT64(0x405000ULL, number_at(s_note.table, 16u, 8u));
 }
 
 void test_a_loaded_segment_contains_the_note(void)
 {
     note_created();
-    TEST_ASSERT_EQUAL_UINT64(1ull, number_at(s_note.table, 2u * 56u, 4u));
-    TEST_ASSERT_EQUAL_UINT64(0x5000ull, number_at(s_note.table, 2u * 56u + 8u, 8u));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, number_at(s_note.table, 2u * 56u, 4u));
+    TEST_ASSERT_EQUAL_UINT64(0x5000ULL, number_at(s_note.table, 2u * 56u + 8u, 8u));
 }
 
 void test_a_note_header_names_the_note(void)
 {
     note_created();
-    TEST_ASSERT_EQUAL_UINT64(4ull, number_at(s_note.table, 3u * 56u, 4u));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, number_at(s_note.table, 3u * 56u, 4u));
     TEST_ASSERT_EQUAL_UINT64(s_note.note_at, number_at(s_note.table, 3u * 56u + 8u, 8u));
 }
 
 void test_the_note_is_named_node_sea_blob_with_the_blob_after_it(void)
 {
     note_created();
-    TEST_ASSERT_EQUAL_UINT64(14ull, number_at(s_note.head, 0u, 4u));
-    TEST_ASSERT_EQUAL_UINT64(5ull, number_at(s_note.head, 4u, 4u));
-    TEST_ASSERT_EQUAL_UINT64(28ull, s_note.head_size);
+    TEST_ASSERT_EQUAL_UINT64(14ULL, number_at(s_note.head, 0u, 4u));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, number_at(s_note.head, 4u, 4u));
+    TEST_ASSERT_EQUAL_UINT64(28ULL, s_note.head_size);
     TEST_ASSERT_EQUAL_MEMORY("NODE_SEA_BLOB\0", s_note.head + 12u, 14u);
 }

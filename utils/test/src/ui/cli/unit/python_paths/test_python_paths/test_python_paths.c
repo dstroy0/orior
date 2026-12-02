@@ -32,14 +32,14 @@ static void assert_paths(const char *const *required, unsigned int count, const 
     }
     cli_py_read_state_free(&s_py);
     TEST_ASSERT_EQUAL_UINT(count, matched);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_python_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_python_owner));
 }
 
 // the parent of `path` is `required`
 static void assert_parent(const char *required, const char *path)
 {
     char up[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {up, sizeof(up), 0ull};
+    VerbaLinea line = {up, sizeof(up), 0ULL};
     EMBED_CALL(cli_python_paths_out_internal.py_parent, CliPythonPathsOutCtx, .path = path, .out = &line);
     CLI_TEST_ASSERT_TEXT(required, up, line.at);
 }
@@ -97,7 +97,7 @@ void test_the_folders_a_folder_scan_finds_are_read(void)
     static char s_scanned[CLI_PATH_MAX_LEN * 2u];
     char plugins[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "tools/plugins", .joined = plugins);
-    VerbaLinea scanned = {s_scanned, sizeof(s_scanned), 0ull};
+    VerbaLinea scanned = {s_scanned, sizeof(s_scanned), 0ULL};
     mmgr_line_put(&scanned, "for _category in os.scandir(");
     EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &scanned, .text = plugins, .length = CLI_UNITY_LENGTH(plugins));
     mmgr_line_put(&scanned, "):\n    if _category.is_dir():\n        sys.path.insert(0, _category.path)\n");

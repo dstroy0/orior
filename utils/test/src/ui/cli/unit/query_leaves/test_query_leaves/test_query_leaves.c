@@ -17,7 +17,7 @@ static int s_accepted_left;
 // `tree` against `stored` displayed as the run's file `path`, into s_displayed
 static const char *displayed(const char *path, const char *tree, const char *stored)
 {
-    VerbaLinea line = {s_displayed, sizeof(s_displayed), 0ull};
+    VerbaLinea line = {s_displayed, sizeof(s_displayed), 0ULL};
     EMBED_CALL(query_path_tree_internal.leaf_show, QueryPathTreeCtx, .path = path, .tree = (const unsigned char *)tree, .tree_size = CLI_UNITY_LENGTH(tree), .stored = (const unsigned char *)stored, .stored_size = CLI_UNITY_LENGTH(stored), .displayed = &line);
     (void)mmgr_line_finish(&line);
     return s_displayed;
@@ -43,8 +43,8 @@ static void one_line_changed_displayed(void)
 {
     char before[256];
     char after[256];
-    VerbaLinea one = {before, sizeof(before), 0ull};
-    VerbaLinea two = {after, sizeof(after), 0ull};
+    VerbaLinea one = {before, sizeof(before), 0ULL};
+    VerbaLinea two = {after, sizeof(after), 0ULL};
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
         mmgr_line_put(&one, "same\n");
@@ -78,7 +78,7 @@ static QueryAnswer answered(const CliEachPathCfg *args)
 static int current_is(const char *path, const char *text)
 {
     const unsigned char *bytes = NULL;
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     return EMBED_CALL(query_count_name_internal.writer_current, QueryCountNameCtx, .writer = &s_run.writer, .path = path, .bytes_u8s = &bytes, .size_pointer = &size) && (size == CLI_UNITY_LENGTH(text)) && (memor.cmp(&(MemoriaCfg){.src = bytes, .other = text, .bytes = size}) == 0);
 }
 
@@ -101,12 +101,12 @@ static void run_settled(void)
     QueryPrograms programs = query_on_path();
     char compiler[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = programs.context, .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ULL});
     for (char *at = s_root; at[0] != '\0'; at += 1)
     {
         at[0] = (at[0] == '\\') ? '/' : at[0];
@@ -121,7 +121,7 @@ static void run_settled(void)
     unsigned int answer_index = 0u;
     const QueryPrompter asker = {answered, &answer_index};
     QueryContext context = {s_root, &programs, {text_printed, NULL}, QUERY_LEAVE_PROMPT, asker, {{0}}, 0u, ""};
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_folder_context_internal.run_start, QueryFolderContextCtx, .run = &s_run, .root = s_root, .folder = folder, .programs = &programs, .context = &context, .err_msg = &err_msg), "a run starts");
     const char *paths[3];
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -129,16 +129,16 @@ static void run_settled(void)
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = s_names[at], .joined = files[at]);
         paths[at] = files[at];
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = files[at], .bytes = s_tree[at], .size = CLI_UNITY_LENGTH(s_tree[at])));
-        err_msg.at = 0ull;
+        err_msg.at = 0ULL;
         (void)EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx, .writer = &s_run.writer, .path = files[at], .bytes = s_left[at], .size = CLI_UNITY_LENGTH(s_left[at]), .err_msg = &err_msg);
     }
     EMBED_CALL(query_count_err_msg_internal.run_leave, QueryCountErrMsgCtx, .run = &s_run, .paths_characters = paths, .count = 3u);
     s_printed[0] = '\0';
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_context_err_msg_internal.leaves_settle, QueryContextErrMsgCtx, .run_read = &s_run, .leave = QUERY_LEAVE_PROMPT, .prompter = asker, .context = &context, .err_msg = &err_msg), "the files are settled");
     s_refused_restored = current_is(files[0], "tree");
     s_accepted_left = current_is(files[1], "run");
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     (void)EMBED_CALL(query_context_err_msg_run_internal.run_stop, QueryContextErrMsgRunCtx, .run = &s_run, .err_msg = &err_msg);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
     s_run_finished = 1;

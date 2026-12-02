@@ -220,14 +220,14 @@ void test_completion_items_are_put_after_each_other_and_made_unique_by_what_they
 {
     EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = &s_items, .label = "get",
-                                .label_size = 3ull, .type = "function", .detail = "int get()", .detail_size = 9ull,
-                                .insert = "get()", .insert_size = 5ull, .snippet = 0));
+                                .label_size = 3ULL, .type = "function", .detail = "int get()", .detail_size = 9ULL,
+                                .insert = "get()", .insert_size = 5ULL, .snippet = 0));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = &s_items, .label = "set",
-                                .label_size = 3ull, .type = "function", .detail = "", .detail_size = 0ull,
-                                .insert = "set($1)", .insert_size = 7ull, .snippet = 1));
+                                .label_size = 3ULL, .type = "function", .detail = "", .detail_size = 0ULL,
+                                .insert = "set($1)", .insert_size = 7ULL, .snippet = 1));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = &s_items, .label = "get",
-                                .label_size = 3ull, .type = "field", .detail = "", .detail_size = 0ull, .insert = "get",
-                                .insert_size = 3ull, .snippet = 0));
+                                .label_size = 3ULL, .type = "field", .detail = "", .detail_size = 0ULL, .insert = "get",
+                                .insert_size = 3ULL, .snippet = 0));
     TEST_ASSERT_EQUAL_UINT(3u, s_items.count);
     EMBED_CALL(cli_edits_items.completions_unique, CliEditsItemsCfg, .items = &s_items);
     TEST_ASSERT_EQUAL_UINT(2u, s_items.count);

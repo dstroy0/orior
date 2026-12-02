@@ -17,7 +17,7 @@ static char s_out[1u << 16u];
 static char s_batches[1u << 16u];
 static unsigned long long s_batches_at;
 static char s_seen[1u << 14u];
-static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ull};
+static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ULL};
 static char s_root[CLI_PATH_MAX_LEN];
 static unsigned long long s_temporary_mark;
 static unsigned long long s_lists_in_use;
@@ -36,7 +36,7 @@ static void tree_written(const char *name)
 // a change reported, `path type` appended to the others, `|` between them
 static void change_recorded(const CliEachPathTypeCfg *args)
 {
-    mmgr_line_put(&s_seen_line, (s_seen_line.at > 0ull) ? "|" : "");
+    mmgr_line_put(&s_seen_line, (s_seen_line.at > 0ULL) ? "|" : "");
     mmgr_line_put(&s_seen_line, args->path);
     mmgr_line_ch(&s_seen_line, ' ');
     mmgr_line_decimal(&s_seen_line, args->type, 1u);
@@ -57,7 +57,7 @@ static void tree_polled(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_watch_internal.first_read_state, CliWatchCtx, .root = s_root));
     cli_unity_file(s_root, "src/a.rs", "a longer text");
     cli_unity_file(s_root, "src/b.rs", "three");
-    s_seen_line.at = 0ull;
+    s_seen_line.at = 0ULL;
     EMBED_CALL(cli_watch_internal.read_again, CliWatchCtx, .root = s_root, .emit = change_recorded, .context = NULL);
     (void)mmgr_line_finish(&s_seen_line);
 }
@@ -66,7 +66,7 @@ static void tree_polled(void)
 static void assert_seen(const char *path, unsigned int type)
 {
     char required[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {required, sizeof(required), 0ull};
+    VerbaLinea line = {required, sizeof(required), 0ULL};
     mmgr_line_put(&line, path);
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, type, 1u);
@@ -101,11 +101,11 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
     // a system that reports nothing reads the tree every two seconds, and a cold runner spawns git slowly: the wait
     // spans several readings
     const unsigned long long began = cli_clock_milliseconds();
-    const unsigned long long until = began + 15000ull;
+    const unsigned long long until = began + 15000ULL;
     while ((s_live_batches == 0u) && (cli_clock_milliseconds() < until))
     {
         CliWake pause = CLI_WAKE_INIT;
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 20ull);
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 20ULL);
     }
     const unsigned long long waited = cli_clock_milliseconds() - began;
     cli_watch_stop();
@@ -113,7 +113,7 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
     {
         // a run with no batch reports the wait and what a reading of the tree finds now, which names the part that gave
         // none
-        s_seen_line.at = 0ull;
+        s_seen_line.at = 0ULL;
         EMBED_CALL(cli_watch_internal.read_again, CliWatchCtx, .root = s_root, .emit = change_recorded,
                    .context = NULL);
         (void)mmgr_line_finish(&s_seen_line);
@@ -133,7 +133,7 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
     const unsigned int before = s_live_batches;
     cli_unity_file(s_root, "src/d.rs", "five");
     CliWake rest = CLI_WAKE_INIT;
-    (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &rest, .milliseconds_u64 = 500ull);
+    (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &rest, .milliseconds_u64 = 500ULL);
     TEST_ASSERT_EQUAL_UINT(before, s_live_batches);
 }
 
@@ -151,7 +151,7 @@ static void folder_calls_waited(unsigned int calls, unsigned long long milliseco
     while ((s_folder_calls < calls) && (cli_clock_milliseconds() < until))
     {
         CliWake pause = CLI_WAKE_INIT;
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 20ull);
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 20ULL);
     }
 }
 
@@ -164,12 +164,12 @@ void test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stop
         EMBED_CALL(cli_folder_watch_internal.start, CliFolderWatchCtx, .folder = s_root, .changed = folder_changed));
     cli_unity_file(s_root, "src/plugin.json", "{\"id\": \"one\"}");
     // a system with no change notice reads the folder every two seconds: the wait spans several readings
-    folder_calls_waited(1u, 10000ull);
+    folder_calls_waited(1u, 10000ULL);
     TEST_ASSERT_NOT_EQUAL(0u, s_folder_calls);
     cli_folder_watch_stop();
     const unsigned int before = s_folder_calls;
     cli_unity_file(s_root, "src/other.json", "{}");
-    folder_calls_waited(before + 1u, 500ull);
+    folder_calls_waited(before + 1u, 500ULL);
     TEST_ASSERT_EQUAL_UINT(before, s_folder_calls);
 }
 
@@ -182,8 +182,8 @@ void test_a_burst_of_writes_under_a_folder_kept_open_calls_once(void)
     cli_unity_file(s_root, "src/plugin.json", "{}");
     cli_unity_file(s_root, "src/sample.txt", "a");
     cli_unity_file(s_root, "src/other.json", "{}");
-    folder_calls_waited(1u, 10000ull);
-    folder_calls_waited(2u, 1000ull);
+    folder_calls_waited(1u, 10000ULL);
+    folder_calls_waited(2u, 1000ULL);
     cli_folder_watch_stop();
     TEST_ASSERT_EQUAL_UINT(1u, s_folder_calls);
 }
@@ -195,7 +195,7 @@ static unsigned int s_files_count;
 // a batch's folders recorded, `|` between them, and its folders and files counted
 static void batch_recorded(const CliWatchBatchCfg *args)
 {
-    VerbaLinea line = {s_folders, sizeof(s_folders), 0ull};
+    VerbaLinea line = {s_folders, sizeof(s_folders), 0ULL};
     for (unsigned int at = 0u; at < args->folders->count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");

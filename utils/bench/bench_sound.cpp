@@ -97,10 +97,10 @@ embed_u32 reverse_word_bytes(embed_u32 value)
  */
 embed_u64 splitmix64(embed_u64 *state)
 {
-    *state += 0x9e3779b97f4a7c15ull;
+    *state += 0x9e3779b97f4a7c15ULL;
     embed_u64 mixed = *state;
-    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
     return mixed ^ (mixed >> 31);
 }
 
@@ -426,7 +426,7 @@ const char *source_name(Source source)
 } // namespace
 
 /** @brief The pool of the program: room for the tracks, the envelope and the transform of 2^22 samples, and more. */
-extern "C" const unsigned long long g_program_pool_bytes = 1ull << 29u;
+extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 29u;
 
 int program_main(int argc, char **argv)
 {
@@ -521,7 +521,7 @@ int program_main(int argc, char **argv)
     // The track of each digest byte, `length` samples each, one after another. Then the envelope of a track and the
     // parts of its transform. Each cell is on the temporary tier, and the program gives it back before it returns
     unsigned char *const tracks =
-        (unsigned char *)platform_cell_taken(32ull * length, platform_place_g_program_owner, 1);
+        (unsigned char *)platform_cell_taken(32ULL * length, platform_place_g_program_owner, 1);
     unsigned char *const shaped_room = (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, 1);
     double *const real = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, 1);
     double *const imaginary = (double *)platform_cell_taken(length * sizeof(double), platform_place_g_program_owner, 1);

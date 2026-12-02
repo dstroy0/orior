@@ -10,16 +10,16 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define TEST_LOW_HALF 0xFFFFFFFFull
+#define TEST_LOW_HALF 0xFFFFFFFFULL
 
 // the largest volume, 32 x 64 x 64, and the max agreement entries, the one-axis line's 4096 / 2
-#define TEST_VOXELS_MAX (32ull * 64ull * 64ull)
+#define TEST_VOXELS_MAX (32ULL * 64ULL * 64ULL)
 
-#define TEST_ENTRIES_MAX 2048ull
+#define TEST_ENTRIES_MAX 2048ULL
 
 #define TEST_RANDOM_VOLUMES 64u
 
-#define TEST_DRAWS 8ull
+#define TEST_DRAWS 8ULL
 
 #define TEST_SMOOTH_VOLUMES 16u
 

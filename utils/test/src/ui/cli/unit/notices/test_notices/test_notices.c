@@ -170,7 +170,7 @@ void test_the_types_put_away_are_restored_from_the_folders_entries(void)
     static const char s_changes[] = "{\"notices-away\":\"Restored # times.\\n\"}";
     char folder[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME",
                                 .value = "build/harness/notices_home"));
     notices_rested();

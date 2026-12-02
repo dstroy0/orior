@@ -153,10 +153,10 @@ __device__ __forceinline__ void compress_block(embed_u32 *state, embed_u32 *sche
 #if defined(__CUDACC__)
 __device__ __forceinline__ embed_u64 splitmix64(embed_u64 &state)
 {
-    state += 0x9e3779b97f4a7c15ull;
+    state += 0x9e3779b97f4a7c15ULL;
     embed_u64 mixed = state;
-    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
     return mixed ^ (mixed >> 31);
 }
 #endif
@@ -345,7 +345,7 @@ PLATFORM_DEVICE_KERNEL(count_nonces, RenyiCudaJob job, int source, embed_u64 fir
             for (unsigned window = 0u; window < WORD_WINDOWS; window += 1u)
             {
                 const unsigned value = ((unsigned)digest[window * 2u] << 8) | (unsigned)digest[(window * 2u) + 1u];
-                atomicAdd(&word_window[(window * WORD_BINS) + value], 1ull);
+                atomicAdd(&word_window[(window * WORD_BINS) + value], 1ULL);
             }
         }
         else
@@ -358,7 +358,7 @@ PLATFORM_DEVICE_KERNEL(count_nonces, RenyiCudaJob job, int source, embed_u64 fir
             for (unsigned window = 0u; window < WORD_WINDOWS; window += 1u)
             {
                 const unsigned value = extract_bits(digest, (window * 16u) + phase, 16u);
-                atomicAdd(&word_window[(window * WORD_BINS) + value], 1ull);
+                atomicAdd(&word_window[(window * WORD_BINS) + value], 1ULL);
             }
         }
 
@@ -468,7 +468,7 @@ extern "C" int renyi_cuda_count(const RenyiCudaJob *job, int source, embed_u64 d
 
     const unsigned threads = 256u;
     const unsigned blocks = 4096u;
-    PLATFORM_DEVICE_LAUNCH(count_nonces, blocks, threads, 0u, *job, source, 0ull, domain, phase, device_byte,
+    PLATFORM_DEVICE_LAUNCH(count_nonces, blocks, threads, 0u, *job, source, 0ULL, domain, phase, device_byte,
                            device_word, device_zero, device_wide);
 
     if (!platform_device_waited())

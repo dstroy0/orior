@@ -27,7 +27,7 @@
 #define RANK_ABSENT 0xFFFFFFFFu
 
 // the max device bytes a piece of a sweep occupies: the records its lanes read, its index and the records it writes
-#define RANK_SWEEP_BYTES (1ull << 30u)
+#define RANK_SWEEP_BYTES (1ULL << 30u)
 
 // the files a set reads at max: the train file, and in test the test file after it
 #define RANK_FILES 2u
@@ -37,7 +37,7 @@
 
 // the values of a block of a double column: 2^27 of them, 1 GB, inside the bytes that one cell of the pool holds
 #define RANK_BLOCK_SHIFT 27u
-#define RANK_BLOCK_VALUES (1ull << RANK_BLOCK_SHIFT)
+#define RANK_BLOCK_VALUES (1ULL << RANK_BLOCK_SHIFT)
 
 // the blocks a double column holds at max, 2^33 values
 #define RANK_BLOCKS_MAX 64u
@@ -70,7 +70,7 @@ typedef struct
 // value `at` of a double column, its stored 64 bits
 static inline unsigned long long rank_value(const RankColumn *column, unsigned long long at)
 {
-    return column->block[at >> RANK_BLOCK_SHIFT][at & (RANK_BLOCK_VALUES - 1ull)];
+    return column->block[at >> RANK_BLOCK_SHIFT][at & (RANK_BLOCK_VALUES - 1ULL)];
 }
 
 // The spectra of every file read: each spectrum's text ids, one a text column and RANK_ABSENT where the row has none,

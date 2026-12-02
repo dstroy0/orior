@@ -57,14 +57,14 @@ int ingest_run(SimResults *results, int count, char **arguments)
     }
     // the job stores one member's lanes on the device at a time, with the tower's and the coder's pools for them: the
     // widest member's
-    unsigned long long widest = 0ull;
-    unsigned long long lanes_total = 0ull;
+    unsigned long long widest = 0ULL;
+    unsigned long long lanes_total = 0ULL;
     int ok = 1;
     for (unsigned int member = 0u; ok && (member < members); member += 1u)
     {
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-        unsigned long long lanes = 0ull;
+        unsigned long long lanes = 0ULL;
         ok = engine_source_lanes(path, names[member], &lanes, &error) == 0L;
         if (!ok)
         {

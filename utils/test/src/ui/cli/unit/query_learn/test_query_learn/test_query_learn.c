@@ -25,7 +25,7 @@ static char s_cubin[QUERY_PATH_MAX_LEN];
 // the words joined by spaces into s_joined
 static const char *words_joined(void)
 {
-    VerbaLinea line = {s_joined, sizeof(s_joined), 0ull};
+    VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
     for (unsigned int at = 0u; at < s_words.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? " " : "");
@@ -38,7 +38,7 @@ static const char *words_joined(void)
 // the step's `count` words read into s_step: 1, or 0 where they are refused
 static int step_read(const char *const *words, unsigned int count)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     memor.set(&(MemoriaCfg){.dst = &s_step, .val = 0, .bytes = sizeof(s_step)});
     return EMBED_CALL(query_learn_words_internal.step_read, QueryLearnWordsCtx, .words = words, .count = count, .step = &s_step, .err_msg = &err_msg);
 }
@@ -51,7 +51,7 @@ static void tree_required(void)
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ULL});
     for (char *at = s_root; at[0] != '\0'; at += 1)
     {
         at[0] = (at[0] == '\\') ? '/' : at[0];
@@ -79,15 +79,15 @@ static void stick_files_written(void)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick.cu", .joined = s_cu);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick.cu.new", .joined = s_fresh);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick_nvcc.cubin", .joined = s_cubin);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_cu, .bytes = "a", .size = 1ull));
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_fresh, .bytes = "a", .size = 1ull));
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_cubin, .bytes = "", .size = 0ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_cu, .bytes = "a", .size = 1ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_fresh, .bytes = "a", .size = 1ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_cubin, .bytes = "", .size = 0ULL));
 }
 
 // the stick words' answer for `count` words
 static int stick_words(const char *const *words, unsigned int count)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     return EMBED_CALL(query_loops_err_msg_words.stick_words, QueryLoopsErrMsgWordsCfg, .words = words, .count = count, .err_msg = &err_msg);
 }
 
@@ -107,7 +107,7 @@ void test_the_files_are_transferred_with_forward_slashes(void)
     const unsigned long long length = CLI_UNITY_LENGTH(s_files.costs);
     TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = s_files.costs, .cap = CLI_POOL_BYTES, .byte = '\\'}));
     TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = s_files.layout, .cap = CLI_POOL_BYTES, .byte = '\\'}));
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(16ull, length);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(16ULL, length);
     TEST_ASSERT_EQUAL_STRING("/table/sm_86.ksc", s_files.costs + length - 16u);
 }
 
@@ -241,7 +241,7 @@ void test_the_sticks_text_is_found_by_its_name(void)
 {
     stick_paths_read();
     const unsigned long long length = CLI_UNITY_LENGTH(s_paths.cu);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(18ull, length);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(18ULL, length);
     TEST_ASSERT_EQUAL_STRING("measuring_stick.cu", s_paths.cu + length - 18u);
 }
 
@@ -282,7 +282,7 @@ void test_the_same_text_is_not_compiled_again(void)
 void test_a_changed_text_is_compiled_again(void)
 {
     stick_files_written();
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_fresh, .bytes = "b", .size = 1ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_fresh, .bytes = "b", .size = 1ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_cu.stick_change, QueryLoopsCuCfg, .cu = s_cu, .fresh = s_fresh, .cubin = s_cubin));
 }
 

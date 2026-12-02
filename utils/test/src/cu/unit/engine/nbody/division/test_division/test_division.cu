@@ -63,7 +63,7 @@ void test_a_step_past_the_program_is_counted_and_not_written(void)
 void test_a_constant_is_written_as_its_low_and_high_words(void)
 {
     DivisionWriter writer = {s_program, 0u};
-    TEST_ASSERT_EQUAL_UINT(0u, division_constant(&writer, 0x1122334455667788ull));
+    TEST_ASSERT_EQUAL_UINT(0u, division_constant(&writer, 0x1122334455667788ULL));
     TEST_ASSERT_EQUAL_INT((int)ENGINE_RECORD_CONSTANT, (int)s_program[0].operation);
     TEST_ASSERT_EQUAL_HEX32(0x55667788u, s_program[0].left);
     TEST_ASSERT_EQUAL_HEX32(0x11223344u, s_program[0].right);
@@ -71,19 +71,19 @@ void test_a_constant_is_written_as_its_low_and_high_words(void)
 
 void test_a_voxel_size_of_zero_on_any_axis_is_refused(void)
 {
-    TEST_ASSERT_EQUAL_INT64(DIVISION_ERROR, program_written(0ull, 100ull, 100ull));
-    TEST_ASSERT_EQUAL_INT64(DIVISION_ERROR, program_written(100ull, 0ull, 100ull));
-    TEST_ASSERT_EQUAL_INT64(DIVISION_ERROR, program_written(100ull, 100ull, 0ull));
+    TEST_ASSERT_EQUAL_INT64(DIVISION_ERROR, program_written(0ULL, 100ULL, 100ULL));
+    TEST_ASSERT_EQUAL_INT64(DIVISION_ERROR, program_written(100ULL, 0ULL, 100ULL));
+    TEST_ASSERT_EQUAL_INT64(DIVISION_ERROR, program_written(100ULL, 100ULL, 0ULL));
 }
 
 void test_the_program_fills_every_step(void)
 {
-    TEST_ASSERT_EQUAL_INT64((long)DIVISION_STEPS, program_written(100ull, 100ull, 200ull));
+    TEST_ASSERT_EQUAL_INT64((long)DIVISION_STEPS, program_written(100ULL, 100ULL, 200ULL));
 }
 
 void test_the_scale_constants_are_the_voxel_sizes_over_their_common_unit(void)
 {
-    (void)program_written(100ull, 100ull, 200ull);
+    (void)program_written(100ULL, 100ULL, 200ULL);
     // the first axis's constant follows the eleven steps of the mass test, and each axis takes a constant and three sums
     TEST_ASSERT_EQUAL_INT((int)ENGINE_RECORD_CONSTANT, (int)s_program[11].operation);
     TEST_ASSERT_EQUAL_UINT(1u, s_program[11].left);
@@ -95,7 +95,7 @@ void test_the_scale_constants_are_the_voxel_sizes_over_their_common_unit(void)
 
 void test_the_mass_output_is_one_less_the_difference_of_the_mass_bands(void)
 {
-    (void)program_written(100ull, 100ull, 200ull);
+    (void)program_written(100ULL, 100ULL, 200ULL);
     const EngineRecordStep *const by_mass = &s_program[s_outputs[DIVISION_BY_MASS]];
     TEST_ASSERT_EQUAL_INT((int)ENGINE_RECORD_DIFFERENCE, (int)by_mass->operation);
     TEST_ASSERT_EQUAL_INT((int)ENGINE_RECORD_CONSTANT, (int)s_program[by_mass->left].operation);
@@ -105,7 +105,7 @@ void test_the_mass_output_is_one_less_the_difference_of_the_mass_bands(void)
 
 void test_the_last_step_is_the_product_of_the_mass_and_axis_outputs(void)
 {
-    (void)program_written(100ull, 100ull, 200ull);
+    (void)program_written(100ULL, 100ULL, 200ULL);
     TEST_ASSERT_EQUAL_UINT(DIVISION_STEPS - 1u, s_outputs[DIVISION_BY_BOTH]);
     const EngineRecordStep *const both = &s_program[DIVISION_STEPS - 1u];
     TEST_ASSERT_EQUAL_INT((int)ENGINE_RECORD_PRODUCT, (int)both->operation);

@@ -15,8 +15,8 @@
 // the window's size in pixels at the scale of one, and the step through the loop in milliseconds
 #define BENCH_WIDTH 1440u
 #define BENCH_HEIGHT 920u
-#define BENCH_STEP_MS 250ull
-#define BENCH_LOOP_MS 200000ull
+#define BENCH_STEP_MS 250ULL
+#define BENCH_LOOP_MS 200000ULL
 // the max pixels a row of the reference raster holds, past any pitch of the bench's width
 #define BENCH_PITCH_MAX 2048u
 
@@ -32,7 +32,7 @@ static unsigned long long raster_hashed(const GuiRaster *raster, unsigned int wi
         const GuiColor *const pixels = &raster->pixels[(unsigned long long)row * raster->width];
         for (unsigned int column = 0u; column < width; column += 1u)
         {
-            hash = (hash ^ (unsigned long long)pixels[column]) * 0x100000001b3ull;
+            hash = (hash ^ (unsigned long long)pixels[column]) * 0x100000001b3ULL;
         }
     }
     return hash;
@@ -96,7 +96,7 @@ static void rasters_compared(const GuiRaster *raster, unsigned long long *differ
             {
                 continue;
             }
-            *differ += 1ull;
+            *differ += 1ULL;
             unsigned int widest = 0u;
             const int gaps[3] = {(int)GUI_RED_OF(drawn) - (int)GUI_RED_OF(retained),
                                  (int)GUI_GREEN_OF(drawn) - (int)GUI_GREEN_OF(retained),
@@ -107,7 +107,7 @@ static void rasters_compared(const GuiRaster *raster, unsigned long long *differ
                 *max = (gap > *max) ? gap : *max;
                 widest = (gap > widest) ? gap : widest;
             }
-            s_gaps[widest] += 1ull;
+            s_gaps[widest] += 1ULL;
         }
     }
 }
@@ -118,7 +118,7 @@ int program_main(int word_count, char **words)
     (void)words;
     const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
     GuiBackground background_fill;
-    g_test_clock_ms = 1000ull;
+    g_test_clock_ms = 1000ULL;
     GuiRaster raster;
     if (!EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &background_fill,
                     .now_ms = cli_clock_milliseconds()) ||
@@ -139,15 +139,15 @@ int program_main(int word_count, char **words)
         return 1;
     }
     const unsigned int pitch = background_fill.raster.width;
-    unsigned long long hash = 0xcbf29ce484222325ull;
-    unsigned long long total_us = 0ull;
-    unsigned long long max_us = 0ull;
-    unsigned long long differ = 0ull;
+    unsigned long long hash = 0xcbf29ce484222325ULL;
+    unsigned long long total_us = 0ULL;
+    unsigned long long max_us = 0ULL;
+    unsigned long long differ = 0ULL;
     unsigned int max_levels = 0u;
     unsigned int draws = 0u;
-    for (unsigned long long at = 0ull; at < BENCH_LOOP_MS; at += BENCH_STEP_MS)
+    for (unsigned long long at = 0ULL; at < BENCH_LOOP_MS; at += BENCH_STEP_MS)
     {
-        g_test_clock_ms = 1000ull + at;
+        g_test_clock_ms = 1000ULL + at;
         const unsigned long long before = cli_clock_microseconds();
         gui_background_raster.draw(&(GuiBackgroundRasterCfg){
             .now_ms = cli_clock_milliseconds(), .background_fill = &background_fill, .palette = palette});

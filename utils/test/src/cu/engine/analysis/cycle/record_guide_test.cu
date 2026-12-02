@@ -19,7 +19,7 @@
 
 #include "../../../../../../../includes/platform/platform_device.h"
 
-#define GUIDE_TEST_LINE 4096ull
+#define GUIDE_TEST_LINE 4096ULL
 
 #define GUIDE_TEST_BODIES 1000u
 
@@ -32,10 +32,10 @@ typedef struct
 
 static void guide_check(GuideResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
         mmgr_line_put(&results->line, what);
         mmgr_line_ch(&results->line, '\n');
@@ -48,22 +48,22 @@ static void guide_put(unsigned int *record, unsigned int offset, unsigned int bi
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int to = offset + bit;
-        record[to / 32u] |= (unsigned int)(((unsigned long long)value >> bit) & 1ull) << (to % 32u);
+        record[to / 32u] |= (unsigned int)(((unsigned long long)value >> bit) & 1ULL) << (to % 32u);
     }
 }
 
 // `bits` of a record at `offset` as two's complement
 static long long guide_take(const unsigned int *record, unsigned int offset, unsigned int bits)
 {
-    unsigned long long word = 0ull;
+    unsigned long long word = 0ULL;
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
         const unsigned int from = offset + bit;
         word |= (unsigned long long)((record[from / 32u] >> (from % 32u)) & 1u) << bit;
     }
-    if (((word >> (bits - 1u)) & 1ull) != 0ull)
+    if (((word >> (bits - 1u)) & 1ULL) != 0ULL)
     {
-        word |= ~0ull << bits;
+        word |= ~0ULL << bits;
     }
     return (long long)word;
 }
@@ -71,11 +71,11 @@ static long long guide_take(const unsigned int *record, unsigned int offset, uns
 int program_main(int count, char **arguments)
 {
     GuideResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = GUIDE_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)GUIDE_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -145,8 +145,8 @@ int program_main(int count, char **arguments)
                 "the outputs pack as x' in bits 0..33 and the side in bits 34..35 of a 2-limb record");
     CycleRecord *record = NULL;
     // the job declares what the test puts on the device: the bodies, the time step, the index and the records
-    const unsigned long long declared = ((unsigned long long)GUIDE_TEST_BODIES * 6ull * sizeof(unsigned int)) +
-                                        sizeof(unsigned int) + (7ull * sizeof(DeviceRecordStep));
+    const unsigned long long declared = ((unsigned long long)GUIDE_TEST_BODIES * 6ULL * sizeof(unsigned int)) +
+                                        sizeof(unsigned int) + (7ULL * sizeof(DeviceRecordStep));
     ok = ok && sim_job_submit(&job, "record_guide_test", count, arguments, declared);
     ok = ok && (cycle_record_load(&layout, &record, &error) != CYCLE_ERROR);
     guide_check(&results, ok, "the example program loads");
@@ -165,8 +165,8 @@ int program_main(int count, char **arguments)
     guide_put(step_record, 0u, 16u, dt);
     for (unsigned int body = 0u; body < GUIDE_TEST_BODIES; body += 1u)
     {
-        const long long x = ((long long)body * 7919ll) - 4000000ll;
-        const long long v = ((long long)(body % 200u) * 311ll) - 30000ll;
+        const long long x = ((long long)body * 7919LL) - 4000000LL;
+        const long long v = ((long long)(body % 200u) * 311LL) - 30000LL;
         guide_put(&bodies[body * 2u], 0u, 32u, x);
         guide_put(&bodies[body * 2u], 32u, 16u, v);
         index[2u * body] = body;
@@ -191,7 +191,7 @@ int program_main(int count, char **arguments)
     {
         const CycleRecordRunRequest run = {record,
                                            {device_bodies, device_step, NULL},
-                                           {GUIDE_TEST_BODIES, 1ull, 0ull},
+                                           {GUIDE_TEST_BODIES, 1ULL, 0ULL},
                                            device_index,
                                            GUIDE_TEST_BODIES,
                                            device_record,
@@ -201,7 +201,7 @@ int program_main(int count, char **arguments)
                                           (size_t)GUIDE_TEST_BODIES * 2u * sizeof(unsigned int)));
     }
     guide_check(&results, ok, "the example sweeps on the device");
-    const CycleRecordHostRequest host = {&layout, {bodies, step_record, NULL}, {GUIDE_TEST_BODIES, 1ull, 0ull},
+    const CycleRecordHostRequest host = {&layout, {bodies, step_record, NULL}, {GUIDE_TEST_BODIES, 1ULL, 0ULL},
                                          index,   GUIDE_TEST_BODIES,           host_out,
                                          &error};
     const int host_ran = (ok != 0) && (cycle_record_run_host(&host) == (long)GUIDE_TEST_BODIES);
@@ -213,10 +213,10 @@ int program_main(int count, char **arguments)
     int right = host_ran;
     for (unsigned int body = 0u; (right != 0) && (body < GUIDE_TEST_BODIES); body += 1u)
     {
-        const long long x = ((long long)body * 7919ll) - 4000000ll;
-        const long long v = ((long long)(body % 200u) * 311ll) - 30000ll;
+        const long long x = ((long long)body * 7919LL) - 4000000LL;
+        const long long v = ((long long)(body % 200u) * 311LL) - 30000LL;
         const long long moved = x + (v * dt);
-        const long long side = (moved > 0ll) ? 1ll : ((moved < 0ll) ? -1ll : 0ll);
+        const long long side = (moved > 0LL) ? 1LL : ((moved < 0LL) ? -1LL : 0LL);
         right = (guide_take(&device_out[body * 2u], 0u, 34u) == moved) &&
                 (guide_take(&device_out[body * 2u], 34u, 2u) == side);
     }
@@ -229,7 +229,7 @@ int program_main(int count, char **arguments)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &over_limit_error, .bytes = sizeof(over_limit_error), .val = 0);
     const CycleRecordHostRequest over_limit = {&layout,
                                                {bodies, step_record, NULL},
-                                               {GUIDE_TEST_BODIES, 1ull, 0ull},
+                                               {GUIDE_TEST_BODIES, 1ULL, 0ULL},
                                                index,
                                                GUIDE_TEST_BODIES,
                                                host_out,
@@ -255,7 +255,7 @@ int program_main(int count, char **arguments)
     keymath_record_release(&key);
     sim_job_release(&job);
     sim_flush(&job);
-    guide_check(&results, (job.checks == 2ull) && (job.failures == 0ull),
+    guide_check(&results, (job.checks == 2ULL) && (job.failures == 0ULL),
                 "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record guide test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -265,5 +265,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

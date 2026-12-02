@@ -30,7 +30,7 @@
 
 #include "../../../../../../../includes/platform/platform_device.h"
 
-#define EDOUBLE_TEST_LINE 8192ull
+#define EDOUBLE_TEST_LINE 8192ULL
 
 #define EDOUBLE_TEST_LANES 4096u
 
@@ -46,7 +46,7 @@
 #define EDOUBLE_TEST_DIVISOR 12u
 #define EDOUBLE_TEST_SPREAD 4u
 
-#define EDOUBLE_TEST_DECLARED ((unsigned long long)EDOUBLE_TEST_LANES * 1024ull)
+#define EDOUBLE_TEST_DECLARED ((unsigned long long)EDOUBLE_TEST_LANES * 1024ULL)
 
 typedef struct
 {
@@ -55,7 +55,7 @@ typedef struct
     VerbaLinea line;
 } EdoubleResults;
 
-static unsigned long long s_edouble_state = 0xED0B1E5EEDC0FFEEull;
+static unsigned long long s_edouble_state = 0xED0B1E5EEDC0FFEEULL;
 
 static unsigned int edouble_random(void)
 {
@@ -67,10 +67,10 @@ static unsigned int edouble_random(void)
 
 static void edouble_check(EdoubleResults *results, int passed, const char *what)
 {
-    results->checks += 1ull;
+    results->checks += 1ULL;
     if (passed == 0)
     {
-        results->failures += 1ull;
+        results->failures += 1ULL;
         mmgr_line_put(&results->line, "  FAILED: ");
     }
     else
@@ -104,7 +104,7 @@ static void edouble_at(const unsigned int *words, unsigned int offset, unsigned 
         {
             value->limb[limbs - 1u] |= ~0u << (bits % 32u);
         }
-        unsigned long long carry = 1ull;
+        unsigned long long carry = 1ULL;
         for (unsigned int at = 0u; at < limbs; at += 1u)
         {
             carry += (unsigned long long)(unsigned int)~value->limb[at];
@@ -123,7 +123,7 @@ static void edouble_at(const unsigned int *words, unsigned int offset, unsigned 
 static void edouble_small(OriorExactInteger *value, long long small)
 {
     orior_exact_zero(value);
-    const unsigned long long magnitude = (small < 0) ? (0ull - (unsigned long long)small) : (unsigned long long)small;
+    const unsigned long long magnitude = (small < 0) ? (0ULL - (unsigned long long)small) : (unsigned long long)small;
     value->limb[0] = (unsigned int)magnitude;
     value->limb[1] = (unsigned int)(magnitude >> 32u);
     value->sign = (small > 0) - (small < 0);
@@ -232,7 +232,7 @@ static int edouble_run(EdoubleResults *results, ExactRecordProgram *program, con
     int ok = (host != NULL) && (device != NULL);
     if (ok != 0)
     {
-        const CycleRecordHostRequest request = {&loaded.layout, {s_atoms, NULL, NULL}, {EDOUBLE_TEST_LANES, 0ull, 0ull},
+        const CycleRecordHostRequest request = {&loaded.layout, {s_atoms, NULL, NULL}, {EDOUBLE_TEST_LANES, 0ULL, 0ULL},
                                                 NULL,           EDOUBLE_TEST_LANES,    host,
                                                 &error};
         ok = cycle_record_run_host(&request) != CYCLE_ERROR;
@@ -245,7 +245,7 @@ static int edouble_run(EdoubleResults *results, ExactRecordProgram *program, con
          (platform_device_crossed_into(device_atoms, s_atoms, EDOUBLE_TEST_LANES * sizeof(unsigned int)));
     if (ok != 0)
     {
-        const CycleRecordRunRequest run = {loaded.record, {device_atoms, NULL, NULL}, {EDOUBLE_TEST_LANES, 0ull, 0ull},
+        const CycleRecordRunRequest run = {loaded.record, {device_atoms, NULL, NULL}, {EDOUBLE_TEST_LANES, 0ULL, 0ULL},
                                            NULL,          EDOUBLE_TEST_LANES,         device_out,
                                            &error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
@@ -276,7 +276,7 @@ static int edouble_run(EdoubleResults *results, ExactRecordProgram *program, con
 static long long edouble_field(unsigned int atom, unsigned int offset, unsigned int bits)
 {
     const long long raw = (long long)((atom >> offset) & ((1u << bits) - 1u));
-    return (raw >= (1ll << (bits - 1u))) ? (raw - (1ll << bits)) : raw;
+    return (raw >= (1LL << (bits - 1u))) ? (raw - (1LL << bits)) : raw;
 }
 
 static int edouble_order(const OriorExactInteger *left, const OriorExactInteger *right)
@@ -295,7 +295,7 @@ static int edouble_order_product(const OriorExactInteger *m, long long e, const 
     OriorExactInteger right;
     const int ok = edouble_lifted(m, e, &left_one) && edouble_lifted(n, f, &left_two) &&
                    (orior_exact_multiply(&left_one, &left_two, &left) == ORIOR_EXACT_OK) &&
-                   edouble_lifted(o, g, &right_one) && edouble_lifted(&right_one, 0ll, &right);
+                   edouble_lifted(o, g, &right_one) && edouble_lifted(&right_one, 0LL, &right);
     *order = ok ? orior_exact_compare(&left, &right) : 0;
     return ok;
 }
@@ -404,7 +404,7 @@ static void edouble_interval_case(EdoubleResults *results)
             const long long k = edouble_word(&read[8]) - product_at;
             const long long down = edouble_word(&read[6]);
             const long long up = edouble_word(&read[7]);
-            const long long unit = (k >= 0 && k < 62) ? (1ll << k) : 0;
+            const long long unit = (k >= 0 && k < 62) ? (1LL << k) : 0;
             int cut_ok = ok && (unit != 0);
             cut_ok = cut_ok && (down * unit <= corner_least) && (corner_least < (down + 1) * unit);
             cut_ok = cut_ok && ((up - 1) * unit < corner_max) && (corner_max <= up * unit);
@@ -450,7 +450,7 @@ static void edouble_interval_case(EdoubleResults *results)
         // a above b: a's lower end above b's upper
         {
             const int above = orior_exact_compare(&lifted[0][0], &lifted[1][1]) > 0;
-            ordered += (unsigned int)(ok && (edouble_word(&read[12]) == (above ? 1ll : 0ll)));
+            ordered += (unsigned int)(ok && (edouble_word(&read[12]) == (above ? 1LL : 0LL)));
         }
     }
     edouble_check(results, (same != 0) && (sums == EDOUBLE_TEST_LANES), "interval: the sum's ends are the exact sums");
@@ -468,7 +468,7 @@ static void edouble_interval_case(EdoubleResults *results)
 // the floor and ceiling of n / 2^k, k from 0 to 62
 static long long edouble_floor_by(long long n, unsigned int k)
 {
-    const long long unit = 1ll << k;
+    const long long unit = 1LL << k;
     return (n >= 0) ? (n / unit) : -((-n + unit - 1) / unit);
 }
 
@@ -485,7 +485,7 @@ static void edouble_known_case(EdoubleResults *results)
 {
     ExactRecordProgram program;
     exact_record_open(&program);
-    const long long exponents[2] = {3ll, -5ll};
+    const long long exponents[2] = {3LL, -5LL};
     EdoubleRecordInterval intervals[2];
     for (unsigned int side = 0u; side < 2u; side += 1u)
     {
@@ -505,9 +505,9 @@ static void edouble_known_case(EdoubleResults *results)
     const EdoubleRecordInterval sum = edouble_record_interval_sum(&program, intervals[0], intervals[1], 4u);
     const unsigned int sum_steps = program.count - before;
     const EdoubleRecordInterval product = edouble_record_interval_product(&program, intervals[0], intervals[1]);
-    const EdoubleRecordInterval lifted = edouble_record_interval_at(&program, sum, -7ll, 24u, 0u);
-    const EdoubleRecordInterval cut = edouble_record_interval_at(&program, product, 2ll, 20u, 0u);
-    const EdoubleRecordInterval lane = edouble_record_interval_at(&program, lane_interval, -2ll, 20u, 3u);
+    const EdoubleRecordInterval lifted = edouble_record_interval_at(&program, sum, -7LL, 24u, 0u);
+    const EdoubleRecordInterval cut = edouble_record_interval_at(&program, product, 2LL, 20u, 0u);
+    const EdoubleRecordInterval lane = edouble_record_interval_at(&program, lane_interval, -2LL, 20u, 3u);
     const unsigned int outputs[15] = {sum.down,         sum.up,       sum.exponent, product.down,    product.up,
                                       product.exponent, lifted.down,  lifted.up,    lifted.exponent, cut.down,
                                       cut.up,           cut.exponent, lane.down,    lane.up,         lane.exponent};
@@ -633,18 +633,18 @@ static void edouble_ball_case(EdoubleResults *results)
     const unsigned int fields[4] = {exact_record_field(&program, 10u), exact_record_field(&program, 4u),
                                     exact_record_field(&program, 10u), exact_record_field(&program, 3u)};
     const EdoubleRecordBall a = edouble_record_ball_of(
-        edouble_record_of(exact_record_read(&program, fields[0], 0u), exact_record_signed(&program, 2ll)),
-        edouble_record_of(exact_record_read_unsigned(&program, fields[1], 0u), exact_record_signed(&program, -1ll)));
+        edouble_record_of(exact_record_read(&program, fields[0], 0u), exact_record_signed(&program, 2LL)),
+        edouble_record_of(exact_record_read_unsigned(&program, fields[1], 0u), exact_record_signed(&program, -1LL)));
     const EdoubleRecordBall b = edouble_record_ball_of(
-        edouble_record_of(exact_record_read(&program, fields[2], 0u), exact_record_signed(&program, -3ll)),
-        edouble_record_of(exact_record_read_unsigned(&program, fields[3], 0u), exact_record_signed(&program, -4ll)));
+        edouble_record_of(exact_record_read(&program, fields[2], 0u), exact_record_signed(&program, -3LL)),
+        edouble_record_of(exact_record_read_unsigned(&program, fields[3], 0u), exact_record_signed(&program, -4LL)));
     const EdoubleRecordBall sum = edouble_record_ball_sum(&program, a, b, 3u);
     const EdoubleRecordBall product = edouble_record_ball_product(&program, a, b, 3u);
     unsigned int at_fits = 0u;
     unsigned int quotient_fits = 0u;
-    const EdoubleRecordBall at = edouble_record_ball_at(&program, product, 1ll, 24u, -2ll, 16u, 0u, &at_fits);
+    const EdoubleRecordBall at = edouble_record_ball_at(&program, product, 1LL, 24u, -2LL, 16u, 0u, &at_fits);
     const EdoubleRecordBall quotient =
-        edouble_record_ball_quotient(&program, a, b, -6ll, 32u, -8ll, 40u, &quotient_fits);
+        edouble_record_ball_quotient(&program, a, b, -6LL, 32u, -8LL, 40u, &quotient_fits);
     const unsigned int outputs[15] = {sum.center.mantissa,
                                       sum.center.exponent,
                                       sum.radius.mantissa,
@@ -742,7 +742,7 @@ static void edouble_ball_case(EdoubleResults *results)
             const OriorExactInteger lower_a = edouble_minus(center_a, radius_a);
             const OriorExactInteger upper_b = edouble_plus(center_b, radius_b);
             const int above = orior_exact_compare(&lower_a, &upper_b) > 0;
-            ordered += (unsigned int)(edouble_word(&read[14]) == (above ? 1ll : 0ll));
+            ordered += (unsigned int)(edouble_word(&read[14]) == (above ? 1LL : 0LL));
         }
     }
     edouble_check(results, (same != 0) && (sums == EDOUBLE_TEST_LANES), "balls: the sum's center and radius are exact");
@@ -760,11 +760,11 @@ static void edouble_ball_case(EdoubleResults *results)
 int program_main(int count, char **arguments)
 {
     EdoubleResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = EDOUBLE_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)EDOUBLE_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -842,8 +842,8 @@ int program_main(int count, char **arguments)
                  edouble_lifted(&read[2], edouble_word(&read[3]), &got);
             exact_sum += (unsigned int)(ok && orior_exact_equal(&want, &got));
             ordered +=
-                (unsigned int)(ok && ((edouble_order(&value_a, &value_b) > 0) == (edouble_word(&read[4]) == 1ll)) &&
-                               ((edouble_word(&read[4]) == 0ll) || (edouble_word(&read[4]) == 1ll)));
+                (unsigned int)(ok && ((edouble_order(&value_a, &value_b) > 0) == (edouble_word(&read[4]) == 1LL)) &&
+                               ((edouble_word(&read[4]) == 0LL) || (edouble_word(&read[4]) == 1LL)));
             // the cut: down <= a b <= up at its exponent, up - down 0 or 1 and 0 only where a b is whole there
             {
                 OriorExactInteger exact;
@@ -857,8 +857,8 @@ int program_main(int count, char **arguments)
                                edouble_lifted(&read[6], at, &high);
                 exact_ok =
                     exact_ok && (orior_exact_compare(&low, &exact) <= 0) && (orior_exact_compare(&exact, &high) <= 0);
-                exact_ok = exact_ok && ((up - down) == ((orior_exact_equal(&low, &exact) != 0) ? 0ll : 1ll));
-                exact_ok = exact_ok && (down >= -(1ll << EDOUBLE_TEST_CUT)) && (up <= (1ll << EDOUBLE_TEST_CUT));
+                exact_ok = exact_ok && ((up - down) == ((orior_exact_equal(&low, &exact) != 0) ? 0LL : 1LL));
+                exact_ok = exact_ok && (down >= -(1LL << EDOUBLE_TEST_CUT)) && (up <= (1LL << EDOUBLE_TEST_CUT));
                 cut_count += (unsigned int)exact_ok;
             }
             // the quotient: down b <= a <= up b where b > 0, turned where b < 0, at q's exponent; each side times 2^64
@@ -875,13 +875,13 @@ int program_main(int count, char **arguments)
                                (orior_exact_multiply(&got, &value_b, &low) == ORIOR_EXACT_OK) &&
                                edouble_lifted(&read[9], at, &other) &&
                                (orior_exact_multiply(&other, &value_b, &high) == ORIOR_EXACT_OK) &&
-                               edouble_lifted(&value_a, 0ll, &lifted_a);
+                               edouble_lifted(&value_a, 0LL, &lifted_a);
                 const int turned = (mb < 0);
                 const OriorExactInteger *const below = turned ? &high : &low;
                 const OriorExactInteger *const above = turned ? &low : &high;
                 exact_ok = exact_ok && (orior_exact_compare(below, &lifted_a) <= 0) &&
                            (orior_exact_compare(&lifted_a, above) <= 0);
-                exact_ok = exact_ok && ((up - down) == ((orior_exact_equal(&low, &lifted_a) != 0) ? 0ll : 1ll));
+                exact_ok = exact_ok && ((up - down) == ((orior_exact_equal(&low, &lifted_a) != 0) ? 0LL : 1LL));
                 quotient_count += (unsigned int)exact_ok;
             }
         }
@@ -900,7 +900,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    edouble_check(&results, (admitted != 0) && (job.failures == 0ull),
+    edouble_check(&results, (admitted != 0) && (job.failures == 0ULL),
                   "tessera: the device's daemon admits the test's job and it releases");
 
     mmgr_line_put(&results.line, "  edouble record test: ");
@@ -911,5 +911,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

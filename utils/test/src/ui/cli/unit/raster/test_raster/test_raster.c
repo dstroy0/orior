@@ -5,8 +5,8 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the max bytes of a page drawn here, and of a raster written
-#define RASTER_PAGE (1240ull * 1754ull * 3ull)
-#define RASTER_OUT (16ull << 20u)
+#define RASTER_PAGE (1240ULL * 1754ULL * 3ULL)
+#define RASTER_OUT (16ULL << 20u)
 
 // What the drawing produced: the first page, copied, and how many pages there were
 typedef struct
@@ -25,18 +25,18 @@ static const CliPrintListing *s_listing;
 // the pixels decompressed into `back`: each line's repeat, then its runs; their count
 static unsigned long long decompressed(const unsigned char *data, unsigned long long size, unsigned long long width, unsigned long long height, unsigned long long channels, unsigned char *back)
 {
-    unsigned long long out = 0ull;
-    unsigned long long at = 0ull;
+    unsigned long long out = 0ULL;
+    unsigned long long at = 0ULL;
     const unsigned long long line_size = width * channels;
     while ((out < width * height * channels) && (at < size))
     {
-        const unsigned long long repeat = (unsigned long long)data[at] + 1ull;
-        at += 1ull;
+        const unsigned long long repeat = (unsigned long long)data[at] + 1ULL;
+        at += 1ULL;
         const unsigned long long start = out;
         while ((out - start < line_size) && (at < size))
         {
             const unsigned int control = data[at];
-            at += 1ull;
+            at += 1ULL;
             if (control < 128u)
             {
                 for (unsigned int each = 0u; each <= control; each += 1u)
@@ -48,13 +48,13 @@ static unsigned long long decompressed(const unsigned char *data, unsigned long 
             }
             else
             {
-                const unsigned long long count = 257ull - control;
+                const unsigned long long count = 257ULL - control;
                 memor.cpy(&(MemoriaCfg){.dst = back + out, .src = data + at, .bytes = count * channels});
                 out += count * channels;
                 at += count * channels;
             }
         }
-        for (unsigned long long again = 1ull; again < repeat; again += 1ull)
+        for (unsigned long long again = 1ULL; again < repeat; again += 1ULL)
         {
             memor.cpy(&(MemoriaCfg){.dst = back + out, .src = back + start, .bytes = line_size});
             out += line_size;
@@ -81,7 +81,7 @@ static void page_recorded(const CliEachPageIndexCountCfg *args)
 // a small page of mostly white with one patterned line, compressed: the compressed size
 static unsigned long long small_page_compressed(void)
 {
-    CliPixels page = {300ull, 7ull, 3ull, s_page};
+    CliPixels page = {300ULL, 7ULL, 3ULL, s_page};
     memor.set(&(MemoriaCfg){.dst = s_page, .val = 255, .bytes = 300u * 7u * 3u});
     for (unsigned int across = 0u; across < 300u; across += 1u)
     {
@@ -89,7 +89,7 @@ static unsigned long long small_page_compressed(void)
         s_page[(3u * 300u + across) * 3u] = (unsigned char)(across % 7u);
     }
     s_page[5u * 900u + 10u] = 0u;
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_print_layout.compress, CliPrintLayoutCfg, .page = &page, .out = &out);
     return out.at;
 }
@@ -120,7 +120,7 @@ static void listing_drawn(void)
     }
     s_drawn_once = 1;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_print_alloc();
     if (!EMBED_CALL(cli_print_json.faces, CliPrintJsonCfg, .err_msg = &err_msg))
     {
@@ -133,7 +133,7 @@ static void listing_drawn(void)
     unsigned int read = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(s_text, sizeof(s_text) - 1u, &read);
     CliPrintListing *listing = NULL;
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read, .listing_pointer = &listing, .err_msg = &err_msg));
     s_listing = listing;
     EMBED_CALL(cli_print_layout_listing.render, CliPrintLayoutListingCfg, .listing = s_listing, .layout = &s_layout, .dpi_f32 = 150.0f, .each = page_recorded, .context = &s_drawn);
@@ -150,13 +150,13 @@ void tearDown(void)
 
 void test_the_compression_is_smaller_than_the_page(void)
 {
-    TEST_ASSERT_LESS_THAN_UINT64(300ull * 7ull * 3ull, small_page_compressed());
+    TEST_ASSERT_LESS_THAN_UINT64(300ULL * 7ULL * 3ULL, small_page_compressed());
 }
 
 void test_the_compression_restores_each_pixel(void)
 {
     const unsigned long long size = small_page_compressed();
-    TEST_ASSERT_EQUAL_UINT64(300ull * 7ull * 3ull, decompressed((const unsigned char *)s_out, size, 300ull, 7ull, 3ull, s_back));
+    TEST_ASSERT_EQUAL_UINT64(300ULL * 7ULL * 3ULL, decompressed((const unsigned char *)s_out, size, 300ULL, 7ULL, 3ULL, s_back));
     TEST_ASSERT_EQUAL_MEMORY(s_page, s_back, 300u * 7u * 3u);
 }
 
@@ -169,30 +169,30 @@ void test_one_line_draws_one_page(void)
 void test_a4_at_150_dpi_is_1240_by_1754(void)
 {
     listing_drawn();
-    TEST_ASSERT_EQUAL_UINT64(1240ull, s_drawn.page.width);
-    TEST_ASSERT_EQUAL_UINT64(1754ull, s_drawn.page.height);
+    TEST_ASSERT_EQUAL_UINT64(1240ULL, s_drawn.page.width);
+    TEST_ASSERT_EQUAL_UINT64(1754ULL, s_drawn.page.height);
 }
 
 void test_the_text_draws_ink(void)
 {
     listing_drawn();
-    unsigned long long dark = 0ull;
-    for (unsigned long long at = 0ull; at + 2ull < s_drawn.page.width * s_drawn.page.height * 3ull; at += 3ull)
+    unsigned long long dark = 0ULL;
+    for (unsigned long long at = 0ULL; at + 2ULL < s_drawn.page.width * s_drawn.page.height * 3ULL; at += 3ULL)
     {
-        dark += (s_page[at] < 128u) ? 1ull : 0ull;
+        dark += (s_page[at] < 128u) ? 1ULL : 0ULL;
     }
-    TEST_ASSERT_GREATER_THAN_UINT64(300ull, dark);
+    TEST_ASSERT_GREATER_THAN_UINT64(300ULL, dark);
 }
 
 void test_the_red_run_draws_red(void)
 {
     listing_drawn();
-    unsigned long long red = 0ull;
-    for (unsigned long long at = 0ull; at + 2ull < s_drawn.page.width * s_drawn.page.height * 3ull; at += 3ull)
+    unsigned long long red = 0ULL;
+    for (unsigned long long at = 0ULL; at + 2ULL < s_drawn.page.width * s_drawn.page.height * 3ULL; at += 3ULL)
     {
-        red += ((s_page[at] > 150u) && (s_page[at + 1ull] < 120u)) ? 1ull : 0ull;
+        red += ((s_page[at] > 150u) && (s_page[at + 1ULL] < 120u)) ? 1ULL : 0ULL;
     }
-    TEST_ASSERT_GREATER_THAN_UINT64(20ull, red);
+    TEST_ASSERT_GREATER_THAN_UINT64(20ULL, red);
 }
 
 void test_the_text_is_within_the_margins_adjacent_the_top(void)
@@ -202,11 +202,11 @@ void test_the_text_is_within_the_margins_adjacent_the_top(void)
     // 40 and 60 points at 150 dots an inch are whole rows of the page
     const unsigned long long first = (unsigned long long)(40.0 * 150.0 / 72.0);
     const unsigned long long last = (unsigned long long)(60.0 * 150.0 / 72.0);
-    for (unsigned long long row = first; !top && (row < last); row += 1ull)
+    for (unsigned long long row = first; !top && (row < last); row += 1ULL)
     {
-        for (unsigned long long across = 0ull; !top && (across < s_drawn.page.width * 3ull); across += 1ull)
+        for (unsigned long long across = 0ULL; !top && (across < s_drawn.page.width * 3ULL); across += 1ULL)
         {
-            top = s_page[row * s_drawn.page.width * 3ull + across] < 100u;
+            top = s_page[row * s_drawn.page.width * 3ULL + across] < 100u;
         }
     }
     TEST_ASSERT_TRUE(top);
@@ -215,42 +215,42 @@ void test_the_text_is_within_the_margins_adjacent_the_top(void)
 void test_the_pwg_rasters_header_names_its_type_and_the_pages_width(void)
 {
     listing_drawn();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_print_layout_listing_out.pwg_begin, CliPrintLayoutListingOutCfg, .out = &out);
     EMBED_CALL(cli_print_layout.pwg_page, CliPrintLayoutCfg, .out = &out, .page = &s_drawn.page, .layout = &s_layout, .dpi = 150u, .count = 1u);
-    TEST_ASSERT_GREATER_THAN_UINT64(4ull + 1796ull, out.at);
+    TEST_ASSERT_GREATER_THAN_UINT64(4ULL + 1796ULL, out.at);
     TEST_ASSERT_EQUAL_MEMORY("RaS2", s_out, 4u);
     TEST_ASSERT_EQUAL_MEMORY("PwgRaster", s_out + 4, 9u);
-    TEST_ASSERT_EQUAL_UINT64(1240ull, big_endian_32(s_out, 4u + 372u));
+    TEST_ASSERT_EQUAL_UINT64(1240ULL, big_endian_32(s_out, 4u + 372u));
 }
 
 void test_the_pwg_raster_contains_the_page(void)
 {
     listing_drawn();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_print_layout_listing_out.pwg_begin, CliPrintLayoutListingOutCfg, .out = &out);
     EMBED_CALL(cli_print_layout.pwg_page, CliPrintLayoutCfg, .out = &out, .page = &s_drawn.page, .layout = &s_layout, .dpi = 150u, .count = 1u);
-    TEST_ASSERT_EQUAL_UINT64(RASTER_PAGE, decompressed((const unsigned char *)s_out + 4u + 1796u, out.at - 4u - 1796u, 1240ull, 1754ull, 3ull, s_back));
+    TEST_ASSERT_EQUAL_UINT64(RASTER_PAGE, decompressed((const unsigned char *)s_out + 4u + 1796u, out.at - 4u - 1796u, 1240ULL, 1754ULL, 3ULL, s_back));
     TEST_ASSERT_EQUAL_MEMORY(s_page, s_back, RASTER_PAGE);
 }
 
 void test_apples_raster_names_its_type(void)
 {
     listing_drawn();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_print_layout.urf_begin, CliPrintLayoutCfg, .out = &out, .count = 1u);
     EMBED_CALL(cli_print_layout.urf_page, CliPrintLayoutCfg, .out = &out, .page = &s_drawn.page, .dpi = 150u);
-    TEST_ASSERT_GREATER_THAN_UINT64(44ull, out.at);
+    TEST_ASSERT_GREATER_THAN_UINT64(44ULL, out.at);
     TEST_ASSERT_EQUAL_MEMORY("UNIRAST\0", s_out, 8u);
 }
 
 void test_apples_raster_contains_the_page(void)
 {
     listing_drawn();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_print_layout.urf_begin, CliPrintLayoutCfg, .out = &out, .count = 1u);
     EMBED_CALL(cli_print_layout.urf_page, CliPrintLayoutCfg, .out = &out, .page = &s_drawn.page, .dpi = 150u);
-    TEST_ASSERT_EQUAL_UINT64(RASTER_PAGE, decompressed((const unsigned char *)s_out + 12u + 32u, out.at - 44u, 1240ull, 1754ull, 3ull, s_back));
+    TEST_ASSERT_EQUAL_UINT64(RASTER_PAGE, decompressed((const unsigned char *)s_out + 12u + 32u, out.at - 44u, 1240ULL, 1754ULL, 3ULL, s_back));
     TEST_ASSERT_EQUAL_MEMORY(s_page, s_back, RASTER_PAGE);
 }
 
@@ -259,7 +259,7 @@ void test_a_landscape_page_is_wider_than_tall(void)
     listing_drawn();
     // a render gives its faces back as it ends; a second render takes them again
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.faces, CliPrintJsonCfg, .err_msg = &err_msg));
     s_layout.landscape = 1;
     s_layout.gray = 1;
@@ -272,13 +272,13 @@ void test_a_turned_landscape_page_is_portrait(void)
     listing_drawn();
     // a render gives its faces back as it ends; a second render takes them again
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.faces, CliPrintJsonCfg, .err_msg = &err_msg));
     s_layout.landscape = 1;
     s_layout.gray = 1;
     EMBED_CALL(cli_print_layout_listing.render, CliPrintLayoutListingCfg, .listing = s_listing, .layout = &s_layout, .dpi_f32 = 100.0f, .each = page_recorded, .context = &s_drawn);
     const CliPixels side = s_drawn.page;
-    CliPixels upright = {0ull, 0ull, side.channels, s_back};
+    CliPixels upright = {0ULL, 0ULL, side.channels, s_back};
     EMBED_CALL(cli_print_page.turn, CliPrintPageCfg, .page = &side, .out_pixels_pointer = &upright);
     TEST_ASSERT_EQUAL_UINT64(side.height, upright.width);
     TEST_ASSERT_EQUAL_UINT64(side.width, upright.height);

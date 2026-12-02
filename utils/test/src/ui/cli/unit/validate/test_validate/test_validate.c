@@ -13,7 +13,7 @@ static const char s_lean_output[] = "{\"severity\":\"error\",\"pos\":{\"line\":3
                                     "\"data\":\"'A.one' depends on axioms: [propext, sorryAx]\",\"caption\":\"\"}\nStack overflow detected. "
                                     "Aborting.\n";
 static const char *const s_limit_names[1] = {"maxHeartbeats"};
-static const unsigned long long s_limit_values[1] = {800000ull};
+static const unsigned long long s_limit_values[1] = {800000ULL};
 
 static CliProverMessages s_messages;
 static char s_lean[CLI_NAME_MAX_LEN];
@@ -38,7 +38,7 @@ static const char *barrier_of(const CliProverMessage *message)
 // a message of `text` and `type` placed in the messages' texts, of the first line
 static CliProverMessage message_of(const char *text, const char *type)
 {
-    CliProverMessage message = {1u, 0u, 0u, 0u, 1u, s_messages.used, CLI_UNITY_LENGTH(text), 0ull, CLI_UNITY_LENGTH(type)};
+    CliProverMessage message = {1u, 0u, 0u, 0u, 1u, s_messages.used, CLI_UNITY_LENGTH(text), 0ULL, CLI_UNITY_LENGTH(type)};
     memor.cpy(&(MemoriaCfg){.dst = s_messages.text + s_messages.used, .src = text, .bytes = CLI_UNITY_LENGTH(text)});
     s_messages.used += CLI_UNITY_LENGTH(text);
     message.type = s_messages.used;
@@ -52,7 +52,7 @@ static void flags_found(void)
 {
     code_read("def f (x : Float) : UInt64 := 0\ntheorem t : 1 = 1 := by native_decide\nexample : True := sorry\n#eval f 1.0");
     s_work->finding_count = 0u;
-    s_work->finding_used = 0ull;
+    s_work->finding_used = 0ULL;
     cli_validate_flags_in(s_work);
 }
 
@@ -60,7 +60,7 @@ static void flags_found(void)
 static void messages_emptied(void)
 {
     s_messages.count = 0u;
-    s_messages.used = 0ull;
+    s_messages.used = 0ULL;
 }
 
 void setUp(void)
@@ -109,7 +109,7 @@ void test_comments_and_strings_are_not_code(void)
     unsigned int theorem = 0u;
     unsigned int lines = 1u;
     const char *const code = s_work->code;
-    for (unsigned long long at = 0ull; at < s_work->code_size; at += 1ull)
+    for (unsigned long long at = 0ULL; at < s_work->code_size; at += 1ULL)
     {
         lines += (code[at] == '\n') ? 1u : 0u;
         floats += ((at + 5u <= s_work->code_size) && (memor.cmp(&(MemoriaCfg){.src = code + at, .other = "Float", .bytes = 5u}) == 0)) ? 1u : 0u;
@@ -123,7 +123,7 @@ void test_comments_and_strings_are_not_code(void)
 void test_flags_find_their_words(void)
 {
     flags_found();
-    VerbaLinea line = {s_words, sizeof(s_words), 0ull};
+    VerbaLinea line = {s_words, sizeof(s_words), 0ULL};
     for (unsigned int at = 0u; at < s_work->finding_count; at += 1u)
     {
         const char *const message = s_work->finding_text + s_work->findings[at].message;
@@ -148,7 +148,7 @@ void test_theorems_alloc_their_namespaces(void)
 {
     code_read("namespace A\ntheorem one : True := trivial\nnamespace B\nlemma two : True := trivial\nend B\nsection\ntheorem three : True := trivial\nend\nend A\ntheorem four : True := trivial");
     cli_validate_theorems_in(s_work);
-    VerbaLinea line = {s_words, sizeof(s_words), 0ull};
+    VerbaLinea line = {s_words, sizeof(s_words), 0ULL};
     for (unsigned int at = 0u; at < s_work->theorem_count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -186,10 +186,10 @@ void test_a_stack_overflow_is_the_kernels_recursion_barrier(void)
 
 void test_a_theorems_axioms_are_read(void)
 {
-    unsigned long long name = 0ull;
-    unsigned long long name_size = 0ull;
-    unsigned long long list = 0ull;
-    unsigned long long list_size = 0ull;
+    unsigned long long name = 0ULL;
+    unsigned long long name_size = 0ULL;
+    unsigned long long list = 0ULL;
+    unsigned long long list_size = 0ULL;
     EMBED_CALL(cli_validate_size_internal.messages_get, CliValidateSizeCtx, .work = s_work, .output = s_lean_output, .size = sizeof(s_lean_output) - 1u, .messages = &s_messages);
     const CliProverMessage *const axioms = &s_messages.message[1];
     const char *const text = s_messages.text + axioms->text;
@@ -207,13 +207,13 @@ void test_a_theorems_untrusted_axioms_are_reported_at_its_declaration(void)
     code_read(s_code);
     cli_validate_theorems_in(s_work);
     s_work->finding_count = 0u;
-    s_work->finding_used = 0ull;
+    s_work->finding_used = 0ULL;
     EMBED_CALL(cli_validate_size_internal.messages_get, CliValidateSizeCtx, .work = s_work, .output = s_answers, .size = sizeof(s_answers) - 1u, .messages = &s_work->last);
     // the answers' cell, one for each message, as the report takes it
     CliAxioms axioms[1];
     const unsigned int answers = cli_validate_mathematics(&(CliValidateAnswersCtx){.work = s_work, .axioms = axioms});
     TEST_ASSERT_EQUAL_UINT(1u, answers);
-    VerbaLinea untrusted = {s_untrusted, sizeof(s_untrusted), 0ull};
+    VerbaLinea untrusted = {s_untrusted, sizeof(s_untrusted), 0ULL};
     EMBED_CALL(cli_validate_answers_internal.axioms_report, CliValidateAnswersCtx, .work = s_work, .answers = answers, .untrusted = &untrusted, .axioms = axioms);
     TEST_ASSERT_EQUAL_UINT(1u, s_work->finding_count);
     TEST_ASSERT_EQUAL_STRING("axiom", s_work->findings[0].type);
@@ -225,13 +225,13 @@ void test_a_theorems_untrusted_axioms_are_reported_at_its_declaration(void)
 void test_a_theorem_with_no_axioms_is_read(void)
 {
     static const char s_none[] = "'t' does not depend on any axioms";
-    unsigned long long name = 0ull;
-    unsigned long long name_size = 0ull;
-    unsigned long long list = 0ull;
-    unsigned long long list_size = 0ull;
+    unsigned long long name = 0ULL;
+    unsigned long long name_size = 0ULL;
+    unsigned long long list = 0ULL;
+    unsigned long long list_size = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_validate_text_internal.axioms_get, CliValidateTextCtx, .work = s_work, .text = s_none, .size = sizeof(s_none) - 1u, .name = &name, .name_size = &name_size, .list = &list, .list_size = &list_size));
     CLI_TEST_ASSERT_TEXT("t", s_none + name, name_size);
-    TEST_ASSERT_EQUAL_UINT64(0ull, list_size);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, list_size);
 }
 
 void test_an_instance_timeout_is_its_own_barrier(void)
@@ -264,7 +264,7 @@ void test_the_copy_raises_the_files_limits_and_queries_each_theorems_axioms(void
     char changed[256];
     code_read(s_text);
     cli_validate_theorems_in(s_work);
-    VerbaLinea line = {changed, sizeof(changed), 0ull};
+    VerbaLinea line = {changed, sizeof(changed), 0ULL};
     const unsigned long long size = EMBED_CALL(cli_validate_text_size_internal.copy_get, CliValidateTextSizeCtx, .work = s_work, .text = s_text, .size = sizeof(s_text) - 1u, .names = s_limit_names, .values = s_limit_values, .count = 1u, .changed = &line);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(sizeof(s_tail) - 1u, size);
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_work->copy, .other = "set_option maxHeartbeats 800000 in\n", .cap = CLI_POOL_BYTES}));
@@ -277,7 +277,7 @@ void test_the_copy_reports_what_it_changed(void)
     char changed[256];
     code_read(s_text);
     cli_validate_theorems_in(s_work);
-    VerbaLinea line = {changed, sizeof(changed), 0ull};
+    VerbaLinea line = {changed, sizeof(changed), 0ULL};
     (void)EMBED_CALL(cli_validate_text_size_internal.copy_get, CliValidateTextSizeCtx, .work = s_work, .text = s_text, .size = sizeof(s_text) - 1u, .names = s_limit_names, .values = s_limit_values, .count = 1u, .changed = &line);
     CLI_TEST_ASSERT_TEXT("line 1: set_option maxHeartbeats 400000, checked at 800000", changed, line.at);
 }
@@ -288,9 +288,9 @@ void test_a_limit_of_zero_is_unchanged(void)
     char changed[256];
     code_read(s_zero);
     s_work->theorem_count = 0u;
-    VerbaLinea line = {changed, sizeof(changed), 0ull};
+    VerbaLinea line = {changed, sizeof(changed), 0ULL};
     const unsigned long long size = EMBED_CALL(cli_validate_text_size_internal.copy_get, CliValidateTextSizeCtx, .work = s_work, .text = s_zero, .size = sizeof(s_zero) - 1u, .names = s_limit_names, .values = s_limit_values, .count = 1u, .changed = &line);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(25ull, size);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(25ULL, size);
     CLI_TEST_ASSERT_CONTAINS("maxHeartbeats 0 in", s_work->copy);
-    TEST_ASSERT_EQUAL_UINT64(0ull, line.at);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, line.at);
 }

@@ -22,13 +22,13 @@
 
 #define PEAKS_TEST_LIMBS_MAX 12u
 
-#define PEAKS_TEST_TYPES 6ull
+#define PEAKS_TEST_TYPES 6ULL
 
 #define PEAKS_TEST_VOXELS_MAX (16u * 32u * 32u)
 
 // the max the test puts on the device at once: the residual, the peaks' flags, ranks and scratch, and the points
 #define PEAKS_TEST_DECLARED                                                                                            \
-    ((unsigned long long)PEAKS_TEST_VOXELS_MAX * ((2ull * PEAKS_TEST_LIMBS_MAX) + 4ull) * sizeof(unsigned int))
+    ((unsigned long long)PEAKS_TEST_VOXELS_MAX * ((2ULL * PEAKS_TEST_LIMBS_MAX) + 4ULL) * sizeof(unsigned int))
 
 static_assert(ORIOR_EXACT_LIMBS >= PEAKS_TEST_LIMBS_MAX, "peaks_test: the exact integer must fit the widest residual");
 
@@ -57,7 +57,7 @@ static void peaks_test_value(unsigned long long key, unsigned long long voxel, u
     // a remainder below the types' count fits unsigned int
     const unsigned int type = (unsigned int)(draw % PEAKS_TEST_TYPES);
     // a remainder below 3, plus one, fits unsigned int
-    const unsigned int small = 1u + (unsigned int)((draw >> 8u) % 3ull);
+    const unsigned int small = 1u + (unsigned int)((draw >> 8u) % 3ULL);
     const unsigned int middle = limbs / 2u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = residual, .bytes = limbs * sizeof(unsigned int), .val = 0);
     if (type == 1u)
@@ -118,17 +118,17 @@ static unsigned int peaks_test_expected(const PeaksTestField *field, unsigned in
         const long long place[3] = {(long long)(voxel / plane), (long long)((voxel % plane) / field->width),
                                     (long long)(voxel % field->width)};
         int peak = (field->values[voxel].sign > 0);
-        for (long long dz = -1ll; peak && (dz <= 1ll); dz += 1ll)
+        for (long long dz = -1LL; peak && (dz <= 1LL); dz += 1LL)
         {
-            for (long long dy = -1ll; peak && (dy <= 1ll); dy += 1ll)
+            for (long long dy = -1LL; peak && (dy <= 1LL); dy += 1LL)
             {
-                for (long long dx = -1ll; peak && (dx <= 1ll); dx += 1ll)
+                for (long long dx = -1LL; peak && (dx <= 1LL); dx += 1LL)
                 {
                     const long long z = place[0] + dz;
                     const long long y = place[1] + dy;
                     const long long x = place[2] + dx;
-                    const int inside = ((dz != 0ll) || (dy != 0ll) || (dx != 0ll)) && (z >= 0ll) && (z < extent[0]) &&
-                                       (y >= 0ll) && (y < extent[1]) && (x >= 0ll) && (x < extent[2]);
+                    const int inside = ((dz != 0LL) || (dy != 0LL) || (dx != 0LL)) && (z >= 0LL) && (z < extent[0]) &&
+                                       (y >= 0LL) && (y < extent[1]) && (x >= 0LL) && (x < extent[2]);
                     // an inside neighbor's index is below the field's voxel count, which fits unsigned int
                     const unsigned int other = inside ? (unsigned int)((((z * extent[1]) + y) * extent[2]) + x) : 0u;
                     const int order = inside ? orior_exact_compare(&field->values[other], &field->values[voxel]) : -1;
@@ -232,7 +232,7 @@ static void peaks_test_prove(SimResults *results, PeaksTestField *field, const c
     mmgr_line_decimal(&results->line, field->expected_count, 1u);
     mmgr_line_put(&results->line, " points on the host, ");
     // an error is -1 and is displayed as the widest word, never as a count
-    mmgr_line_decimal(&results->line, (found >= 0L) ? (unsigned long long)found : ~0ull, 1u);
+    mmgr_line_decimal(&results->line, (found >= 0L) ? (unsigned long long)found : ~0ULL, 1u);
     mmgr_line_put(&results->line, " on the device\n");
     sim_flush(results);
     platform_cell_released(voxels, platform_place_g_program_owner);
@@ -249,7 +249,7 @@ static void peaks_test_hessians(SimResults *results, unsigned int width_at)
         const int ok = peaks_test_reserve(&field, PEAKS_TEST_EXTENT[extent][0], PEAKS_TEST_EXTENT[extent][1],
                                           PEAKS_TEST_EXTENT[extent][2], limbs);
         sim_check(results, ok, "the field is allocated on the host");
-        const unsigned long long key = 0x7EA45ull + ((unsigned long long)width_at * PEAKS_TEST_EXTENTS) + extent;
+        const unsigned long long key = 0x7EA45ULL + ((unsigned long long)width_at * PEAKS_TEST_EXTENTS) + extent;
         for (unsigned int voxel = 0u; ok && (voxel < field.voxels); voxel += 1u)
         {
             peaks_test_value(key, voxel, limbs, &field.residual[(size_t)voxel * limbs]);

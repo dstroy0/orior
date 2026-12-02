@@ -76,13 +76,13 @@ static void check_accounts(QryShared *run, const char *identity, const char *con
 }
 
 // every record of a name the run contains, gathered, and a NUL past them
-static unsigned char s_gathered[(QRY_WRITER_RING_BYTES / 2ull) + 1ull];
+static unsigned char s_gathered[(QRY_WRITER_RING_BYTES / 2ULL) + 1ULL];
 
 // the records `name` of the run gathered into s_gathered: their bytes, 0 where there are none or they do not fit
 static unsigned long long check_gathered(const char *name)
 {
     const unsigned long long size = qry_member_gathered(name, s_gathered, sizeof(s_gathered) - 1u);
-    const unsigned long long gathered_size = (size == QRY_MEMBER_UNREAD) ? 0ull : size;
+    const unsigned long long gathered_size = (size == QRY_MEMBER_UNREAD) ? 0ULL : size;
     s_gathered[gathered_size] = 0u;
     return gathered_size;
 }
@@ -91,7 +91,7 @@ static unsigned long long check_gathered(const char *name)
 static int check_joined_contains(QryShared *run, const char *name, const char *text)
 {
     (void)run;
-    return (check_gathered(name) != 0ull) &&
+    return (check_gathered(name) != 0ULL) &&
            (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (const char *)s_gathered,
                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = text, .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
                        .ci = EMBED_FALSE) != NULL);
@@ -109,13 +109,13 @@ static int check_conference_contains(QryShared *run, const char *identity, const
 static int check_latest_contains(QryShared *run, const char *name, const char *text)
 {
     const unsigned char *bytes = NULL;
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     if (!qry_member_blob(name, &bytes, &size, NULL))
     {
         return 0;
     }
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    for (unsigned long long at = 0ull; (at + length) <= size; at += 1ull)
+    for (unsigned long long at = 0ULL; (at + length) <= size; at += 1ULL)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + at, .other = text, .bytes = length) == 0)
         {
@@ -138,7 +138,7 @@ static unsigned int check_rows_of(QryShared *run, const char *table, unsigned in
     *cause_reads = 0u;
     unsigned long long row[16];
     const size_t row_size = (size_t)words * sizeof(unsigned long long);
-    for (unsigned long long at = 0ull; (words <= 16u) && ((at + row_size) <= size); at += row_size)
+    for (unsigned long long at = 0ULL; (words <= 16u) && ((at + row_size) <= size); at += row_size)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = bytes + at, .bytes = row_size);
         if (row[2] == conference)
@@ -160,11 +160,11 @@ static int check_text_stored(QryShared *run, unsigned long long number)
     int found = 0;
     // a text's row: two words of no who, its number, its length, then its bytes filled out to a whole word
     unsigned long long opening[4];
-    for (unsigned long long at = 0ull; !found && ((at + sizeof(opening)) <= size);)
+    for (unsigned long long at = 0ULL; !found && ((at + sizeof(opening)) <= size);)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opening, .src = bytes + at, .bytes = sizeof(opening));
         found = (opening[2] == number);
-        at += sizeof(opening) + (((opening[3] + 7ull) / 8ull) * 8ull);
+        at += sizeof(opening) + (((opening[3] + 7ULL) / 8ULL) * 8ULL);
     }
     return found;
 }
@@ -176,8 +176,8 @@ static unsigned int check_verdicts(QryShared *run, unsigned long long *rule, uns
                                    unsigned long long *carried, unsigned long long *reason, unsigned int room)
 {
     const unsigned char *code = NULL;
-    unsigned long long code_size = 0ull;
-    unsigned long long query = 0ull;
+    unsigned long long code_size = 0ULL;
+    unsigned long long query = 0ULL;
     unsigned int count = 0u;
     (void)run;
     if (!qry_member_blob("question.bin", &code, &code_size, &query))
@@ -188,7 +188,7 @@ static unsigned int check_verdicts(QryShared *run, unsigned long long *rule, uns
     const unsigned long long size = check_gathered("verdicts");
     // a verdict's row: the who's two words, then its query, rule, gated, the byte it gated at, its reason and carried
     unsigned long long row[8];
-    for (unsigned long long at = 0ull; ((at + sizeof(row)) <= size) && (count < room); at += sizeof(row))
+    for (unsigned long long at = 0ULL; ((at + sizeof(row)) <= size) && (count < room); at += sizeof(row))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row, .src = bytes + at, .bytes = sizeof(row));
         if (row[2] == query)
@@ -207,25 +207,25 @@ static unsigned int check_verdicts(QryShared *run, unsigned long long *rule, uns
 static int check_latest_empty(QryShared *run, const char *name)
 {
     const unsigned char *bytes = NULL;
-    unsigned long long size = 1ull;
-    return qry_member_blob(name, &bytes, &size, NULL) && (size == 0ull);
+    unsigned long long size = 1ULL;
+    return qry_member_blob(name, &bytes, &size, NULL) && (size == 0ULL);
 }
 
 // a question's identity as R stores it (kqr.h): the hash of its code, its registers, its shape and launches, its
 // count of cases and the hash of its cases, into `identity`, which is sized for 96
 static void check_identity(const RunQuestion *question, char *identity)
 {
-    unsigned long long code = 0xcbf29ce484222325ull;
-    for (unsigned long long at = 0ull; at < question->code_size; at += 1ull)
+    unsigned long long code = 0xcbf29ce484222325ULL;
+    for (unsigned long long at = 0ULL; at < question->code_size; at += 1ULL)
     {
-        code = (code ^ question->code[at]) * 0x100000001b3ull;
+        code = (code ^ question->code[at]) * 0x100000001b3ULL;
     }
-    unsigned long long cases = 0xcbf29ce484222325ull;
+    unsigned long long cases = 0xcbf29ce484222325ULL;
     const unsigned char *const words = (const unsigned char *)question->word;
     const size_t bytes = (size_t)question->cases * sizeof(question->word[0]);
     for (size_t at = 0u; at < bytes; at += 1u)
     {
-        cases = (cases ^ words[at]) * 0x100000001b3ull;
+        cases = (cases ^ words[at]) * 0x100000001b3ULL;
     }
     {
         VerbaLinea buffer_line = mmgr_line_over(identity, 96u);
@@ -310,16 +310,16 @@ int program_main(int count, char **words)
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR));
     unsigned long long last[10];
     unsigned int reads = 0u;
-    check_that((check_rows_of(run, "conferences", 10u, consensus, last, 0ull, &reads) == 1u) && (last[3] == 1ull) &&
+    check_that((check_rows_of(run, "conferences", 10u, consensus, last, 0ULL, &reads) == 1u) && (last[3] == 1ULL) &&
                    (last[4] == OVERSEER_CAUSE_ADDRESS) && (last[5] == OVERSEER_SIDE_STAND_IN) &&
-                   (last[6] == OVERSEER_OTHER_WAY) && (last[7] == 7ull) && (last[8] == 1ull) &&
+                   (last[6] == OVERSEER_OTHER_WAY) && (last[7] == 7ULL) && (last[8] == 1ULL) &&
                    check_text_stored(run, last[9]),
                "tables: the conference is a row of the run's conferences, its ruling, its seven accounts, its lesson "
                "and its words");
     check_that((check_rows_of(run, "accounts", 6u, consensus, last, OVERSEER_CAUSE_ADDRESS, &reads) == 7u) &&
                    (reads == 2u),
                "tables: each of its seven accounts is a row of the run's accounts, two of them reading an address");
-    check_that((check_rows_of(run, "lessons", 6u, consensus, last, 0ull, &reads) == 1u) &&
+    check_that((check_rows_of(run, "lessons", 6u, consensus, last, 0ULL, &reads) == 1u) &&
                    (last[3] == OVERSEER_CAUSE_ADDRESS) && check_text_stored(run, last[5]),
                "tables: its lesson is a row of the run's lessons, its cause and the stand-in as written");
 
@@ -407,7 +407,7 @@ int program_main(int count, char **words)
     // the teacher's account and the carrier's
     const char *const refusing[] = {words[1], "refuse",  "--gated", "gated.txt", "--pop",     words[1],
                                     "pop",    "--cross", words[1],  "cross",     "gated.txt", NULL};
-    check_that(run_channel_open(refusing, 10000000ull) == 1, "teacher: the channel opens on the refusing carrier");
+    check_that(run_channel_open(refusing, 10000000ULL) == 1, "teacher: the channel opens on the refusing carrier");
     for (unsigned int at = 0u; at < sizeof(s_code); at += 1u)
     {
         s_code[at] = (unsigned char)(at * 7u);
@@ -452,7 +452,7 @@ int program_main(int count, char **words)
     {
         const char *const unread[] = {words[1], "refuse",  "--gated", "gated.txt",           "--pop",     words[1],
                                       "pop",    "--cross", words[1],  s_crossings[crossing], "gated.txt", NULL};
-        check_that(run_channel_open(unread, 10000000ull) == 1, "airlock: the channel opens");
+        check_that(run_channel_open(unread, 10000000ULL) == 1, "airlock: the channel opens");
         s_code[1] = (unsigned char)(0xa0u + crossing);
         run_channel_put(&s_question);
         check_identity(&s_question, identity);
@@ -469,7 +469,7 @@ int program_main(int count, char **words)
     // airlock: a live channel with none, and a carrier passed no gated list, carries nothing. An airlock whose carrier
     // reads no gated list does not open
     const char *const open_air[] = {words[1], "refuse", NULL};
-    check_that(run_channel_open(open_air, 10000000ull) == 1, "airlock: a channel with none opens");
+    check_that(run_channel_open(open_air, 10000000ULL) == 1, "airlock: a channel with none opens");
     s_code[1] = 0xb0u;
     run_channel_put(&s_question);
     check_that(
@@ -480,7 +480,7 @@ int program_main(int count, char **words)
     run_channel_close();
     const char *const ungated_words[] = {words[1],  "refuse", "--pop", words[1],    "pop",
                                          "--cross", words[1], "cross", "gated.txt", NULL};
-    check_that(run_channel_open(ungated_words, 10000000ull) == 0,
+    check_that(run_channel_open(ungated_words, 10000000ULL) == 0,
                "airlock: one whose carrier reads no gated list does not open");
 
     // the part's count of registers past what a container declares, which a refusal's clearing count is raised by: 1,
@@ -514,7 +514,7 @@ int program_main(int count, char **words)
     // the teacher's trace
     const char *const counted[] = {words[1], "refuse",  "--gated", "gated.txt", "--pop",     words[1],
                                    "pop",    "--cross", words[1],  "registers", "gated.txt", NULL};
-    check_that(run_channel_open(counted, 10000000ull) == 1,
+    check_that(run_channel_open(counted, 10000000ULL) == 1,
                "check: the channel opens on a cross that refuses registers");
     s_code[1] = 0xc0u;
     s_question.registers = 16u;
@@ -544,7 +544,7 @@ int program_main(int count, char **words)
     run_channel_close();
     const char *const illegal[] = {words[1], "refuse",  "--gated", "gated.txt", "--pop",     words[1],
                                    "pop",    "--cross", words[1],  "illegal",   "gated.txt", NULL};
-    check_that(run_channel_open(illegal, 10000000ull) == 1,
+    check_that(run_channel_open(illegal, 10000000ULL) == 1,
                "check: the channel opens on a cross that refuses encodings");
     s_code[1] = 0xc1u;
     s_question.registers = 16u;
@@ -570,7 +570,7 @@ int program_main(int count, char **words)
         const char *const real[] = {words[1], "refuse", "--gated",    "gated.txt", "--pop",   words[2],
                                     "--dry",  "--full", words[3],     words[4],    "--cross", words[5],
                                     words[6], "SM86",   "airlock.md", "gated.txt", NULL};
-        check_that(run_channel_open(real, 60000000ull) == 1, "airlock: the channel opens on the real pop and cross");
+        check_that(run_channel_open(real, 60000000ULL) == 1, "airlock: the channel opens on the real pop and cross");
         // EXIT, then a NOP: what the vendor reads clean
         static const unsigned char s_clean[32] = {0x4du, 0x79u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
                                                   0x00u, 0x00u, 0x80u, 0x03u, 0x00u, 0xeau, 0x0fu, 0x00u,
@@ -588,7 +588,7 @@ int program_main(int count, char **words)
         unsigned long long reason[4];
         check_that(
             (check_verdicts(run, rule, gated_counts, carried, reason, 4u) == 1u) &&
-                (gated_counts[0] == ((rule[0] != 0ull) ? 1ull : 0ull)) && (carried[0] == 0ull) &&
+                (gated_counts[0] == ((rule[0] != 0ULL) ? 1ULL : 0ULL)) && (carried[0] == 0ULL) &&
                 check_text_stored(run, reason[0]),
             "verdicts: the pop's gate reads the query once, a row keyed to it, gated where a rule broke, the part "
             "taken out, its reason a text of the table of texts");
@@ -627,7 +627,7 @@ int program_main(int count, char **words)
     // question is put in the run after it
     const char *const hanging[] = {words[1], "hang",    "--gated", "gated.txt", "--pop",     words[1],
                                    "pop",    "--cross", words[1],  "cross",     "gated.txt", NULL};
-    check_that(run_channel_open(hanging, 1000000ull) == 1, "teacher: the channel opens on the hanging carrier");
+    check_that(run_channel_open(hanging, 1000000ULL) == 1, "teacher: the channel opens on the hanging carrier");
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_code, .bytes = sizeof(s_code), .val = 0);
     s_code[0] = 0xffu;
     run_channel_put(&s_question);

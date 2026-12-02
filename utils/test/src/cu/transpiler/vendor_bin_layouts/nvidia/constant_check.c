@@ -81,11 +81,11 @@ static void constant_move(const TablesSet *set, unsigned long long bank, unsigne
                           unsigned long long *low, unsigned long long *high)
 {
     const TablesClass *const class_ = &set->class_[0];
-    *low = 0ull;
-    *high = 0ull;
-    tables_field_write(tables_field_named(class_, "opcode"), low, high, 0xa02ull);
-    tables_field_write(tables_field_named(class_, "Pg"), low, high, 7ull);
-    tables_field_write(tables_field_named(class_, "Rd"), low, high, 7ull);
+    *low = 0ULL;
+    *high = 0ULL;
+    tables_field_write(tables_field_named(class_, "opcode"), low, high, 0xa02ULL);
+    tables_field_write(tables_field_named(class_, "Pg"), low, high, 7ULL);
+    tables_field_write(tables_field_named(class_, "Rd"), low, high, 7ULL);
     tables_field_write(tables_field_named(class_, "Sc_bank"), low, high, bank);
     tables_field_write(tables_field_named(class_, "Sc_addr"), low, high, words);
 }
@@ -97,25 +97,25 @@ int program_main(int argc, char **argv)
     TablesSet set = {NULL, 0u, 0u};
     check_that(tables_set_read(&set, (const unsigned char *)s_text, sizeof(s_text) - 1u) && (set.count == 3u),
                "the three classes read");
-    unsigned long long low = 0ull;
-    unsigned long long high = 0ull;
-    constant_move(&set, 0ull, 0ull, &low, &high);
-    check_that(low == 0x0000000000077a02ull, "inside: the move of c[0x0][0x0] encodes as the part's does");
-    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ull), "inside: c[0x0][0x0] passes a bank of 0x160");
-    constant_move(&set, 0ull, 0x57ull, &low, &high);
-    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ull), "past: the bank's last word, 0x15c, passes");
-    constant_move(&set, 0ull, 0x58ull, &low, &high);
-    check_that(cubin_constant_out_of_bank(&set, low, high, 0x160ull), "past: the word at 0x160 is blocked");
-    constant_move(&set, 0ull, 0x2000ull, &low, &high);
-    check_that(cubin_constant_out_of_bank(&set, low, high, 0x160ull), "past: a word far past the bank is blocked");
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    constant_move(&set, 0ULL, 0ULL, &low, &high);
+    check_that(low == 0x0000000000077a02ULL, "inside: the move of c[0x0][0x0] encodes as the part's does");
+    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ULL), "inside: c[0x0][0x0] passes a bank of 0x160");
+    constant_move(&set, 0ULL, 0x57ULL, &low, &high);
+    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ULL), "past: the bank's last word, 0x15c, passes");
+    constant_move(&set, 0ULL, 0x58ULL, &low, &high);
+    check_that(cubin_constant_out_of_bank(&set, low, high, 0x160ULL), "past: the word at 0x160 is blocked");
+    constant_move(&set, 0ULL, 0x2000ULL, &low, &high);
+    check_that(cubin_constant_out_of_bank(&set, low, high, 0x160ULL), "past: a word far past the bank is blocked");
     // the uniform load of the memory descriptor the vendor's own kernels open with, `ULDC.64 UR4, c[0x0][0x118]`
-    low = 0ull;
-    high = 0ull;
-    tables_field_write(tables_field_named(&set.class_[2], "opcode"), &low, &high, 0xab9ull);
-    tables_field_write(tables_field_named(&set.class_[2], "UPg"), &low, &high, 7ull);
-    tables_field_write(tables_field_named(&set.class_[2], "URd"), &low, &high, 4ull);
-    tables_field_write(tables_field_named(&set.class_[2], "Ra_offset"), &low, &high, 0x118ull);
-    tables_field_write(tables_field_named(&set.class_[2], "sz"), &low, &high, 5ull);
+    low = 0ULL;
+    high = 0ULL;
+    tables_field_write(tables_field_named(&set.class_[2], "opcode"), &low, &high, 0xab9ULL);
+    tables_field_write(tables_field_named(&set.class_[2], "UPg"), &low, &high, 7ULL);
+    tables_field_write(tables_field_named(&set.class_[2], "URd"), &low, &high, 4ULL);
+    tables_field_write(tables_field_named(&set.class_[2], "Ra_offset"), &low, &high, 0x118ULL);
+    tables_field_write(tables_field_named(&set.class_[2], "sz"), &low, &high, 5ULL);
     char encoded[96];
     {
         VerbaLinea buffer_line = mmgr_line_over(encoded, sizeof(encoded));
@@ -123,28 +123,28 @@ int program_main(int argc, char **argv)
         mmgr_line_hex(&buffer_line, low, 16u);
         (void)mmgr_line_finish(&buffer_line);
     }
-    check_that(low == 0x0000460000047ab9ull, encoded);
-    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ull), "bytes: c[0x0][0x118] passes a bank of 0x160");
-    check_that(high == 0x0000000000000a00ull, "bytes: the size operand's field contains 5, the vendor's 64");
-    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x120ull),
+    check_that(low == 0x0000460000047ab9ULL, encoded);
+    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ULL), "bytes: c[0x0][0x118] passes a bank of 0x160");
+    check_that(high == 0x0000000000000a00ULL, "bytes: the size operand's field contains 5, the vendor's 64");
+    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x120ULL),
                "bytes: and a bank of 0x120, where its eight bytes end, the size operand reading 64");
-    check_that(cubin_constant_out_of_bank(&set, low, high, 0x11cull),
+    check_that(cubin_constant_out_of_bank(&set, low, high, 0x11cULL),
                "bytes: a bank of 0x11c blocks the eight-byte read");
-    constant_move(&set, 3ull, 0ull, &low, &high);
-    check_that(cubin_constant_out_of_bank(&set, low, high, 0x160ull), "bank: bank 3 is blocked");
-    constant_move(&set, 0ull, 0x2000ull, &low, &high);
-    check_that(!cubin_constant_out_of_bank(&set, low, high, 0ull), "unknown: a bank of unknown size blocks no offset");
-    constant_move(&set, 1ull, 0ull, &low, &high);
-    check_that(cubin_constant_out_of_bank(&set, low, high, 0ull), "unknown: and blocks a bank other than 0 still");
-    low = 0ull;
-    high = 0ull;
-    tables_field_write(tables_field_named(&set.class_[1], "opcode"), &low, &high, 0x802ull);
-    tables_field_write(tables_field_named(&set.class_[1], "Ra_offset"), &low, &high, 0xffffffffull);
-    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ull), "none: a move of an immediate passes");
-    low = 0ull;
-    high = 0ull;
-    tables_field_write(tables_field_named(&set.class_[1], "opcode"), &low, &high, 0x7ffull);
-    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ull), "none: an encoding of no class passes");
+    constant_move(&set, 3ULL, 0ULL, &low, &high);
+    check_that(cubin_constant_out_of_bank(&set, low, high, 0x160ULL), "bank: bank 3 is blocked");
+    constant_move(&set, 0ULL, 0x2000ULL, &low, &high);
+    check_that(!cubin_constant_out_of_bank(&set, low, high, 0ULL), "unknown: a bank of unknown size blocks no offset");
+    constant_move(&set, 1ULL, 0ULL, &low, &high);
+    check_that(cubin_constant_out_of_bank(&set, low, high, 0ULL), "unknown: and blocks a bank other than 0 still");
+    low = 0ULL;
+    high = 0ULL;
+    tables_field_write(tables_field_named(&set.class_[1], "opcode"), &low, &high, 0x802ULL);
+    tables_field_write(tables_field_named(&set.class_[1], "Ra_offset"), &low, &high, 0xffffffffULL);
+    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ULL), "none: a move of an immediate passes");
+    low = 0ULL;
+    high = 0ULL;
+    tables_field_write(tables_field_named(&set.class_[1], "opcode"), &low, &high, 0x7ffULL);
+    check_that(!cubin_constant_out_of_bank(&set, low, high, 0x160ULL), "none: an encoding of no class passes");
     tables_set_freed(&set);
 
     {

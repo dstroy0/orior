@@ -407,10 +407,10 @@ int program_main(int argc, char **argv)
             observe(&a_with_b, arm_a, arm_b);
 
             embed_u64 state = ((embed_u64)input_distance << 32) ^ (embed_u64)table_draw_next(&generator);
-            state += 0x9e3779b97f4a7c15ull;
+            state += 0x9e3779b97f4a7c15ULL;
             embed_u64 mixed = state;
-            mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-            mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+            mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+            mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
             observe(&control, (double)input_distance, (double)population((embed_u32)mixed));
         }
 

@@ -37,7 +37,7 @@ static void readers_run(void *context)
         {
             break;
         }
-        unsigned long long size = 0ull;
+        unsigned long long size = 0ULL;
         if (s_readers.plain)
         {
             // capacity for the whole file from the system's allocator, outside the cells
@@ -48,7 +48,7 @@ static void readers_run(void *context)
             if (capacity != NULL)
             {
                 (void)EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx, .path = corpus->paths[index],
-                                 .from = 0ull, .bytes_bytes = capacity, .count_u64 = size, .got = &size);
+                                 .from = 0ULL, .bytes_bytes = capacity, .count_u64 = size, .got = &size);
             }
             platform_cell_released(capacity, platform_place_g_program_owner);
             continue;
@@ -64,7 +64,7 @@ static void readers_run(void *context)
 
 BenchMeasure bench_files_read_by(const BenchCorpus *corpus, unsigned int threads, int plain)
 {
-    BenchMeasure measure = {0ull, ~0ull};
+    BenchMeasure measure = {0ULL, ~0ULL};
     static CliThread s_thread[16];
     threads = (threads > 16u) ? 16u : threads;
     s_readers.corpus = corpus;
@@ -101,7 +101,7 @@ static int picked_include(const CliEachPathCfg *args)
 
 BenchMeasure bench_picked(const BenchCorpus *corpus)
 {
-    BenchMeasure measure = {0ull, ~0ull};
+    BenchMeasure measure = {0ULL, ~0ULL};
     char under[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = corpus->root, .relative = "ui/cli/src", .joined = under);
     for (unsigned int round = 0u; round < corpus->repeat; round += 1u)
@@ -125,18 +125,18 @@ BenchMeasure bench_picked(const BenchCorpus *corpus)
 
 BenchMeasure bench_search(const BenchCorpus *corpus, const char *needle)
 {
-    BenchMeasure measure = {0ull, ~0ull};
+    BenchMeasure measure = {0ULL, ~0ULL};
     char under[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = corpus->root, .relative = "ui/cli/src", .joined = under);
-    const unsigned long long out_capacity = 1ull << 20u;
+    const unsigned long long out_capacity = 1ULL << 20u;
     char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_checks_owner);
     VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
     for (unsigned int round = 0u; round < corpus->repeat; round += 1u)
     {
         char why[CLI_ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ull};
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const CliPatterns none = {0};
-        out.at = 0ull;
+        out.at = 0ULL;
         if (round == 0u)
         {
             cli_tree_forgotten();

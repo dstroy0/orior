@@ -62,13 +62,13 @@ long qasm_polynomial_alloc(long long low, unsigned long long count, QasmPolynomi
     const long long max = (long long)QASM_EXPONENT_MAX;
     const int count_ok = (count <= (unsigned long long)max);
     // read only once the count is within the bound, below 2^31. It re-signs to long long exactly
-    const long long high = count_ok ? (low + (long long)((count > 0ull) ? (count - 1ull) : 0ull)) : 0ll;
+    const long long high = count_ok ? (low + (long long)((count > 0ULL) ? (count - 1ULL) : 0ULL)) : 0LL;
     const int ok = count_ok && (low >= -max) && (high <= max);
     if (QASM_CHECK(ok, polynomial, error, ENGINE_ERROR_REQUEST) == 0)
     {
         return QASM_ERROR;
     }
-    if (count == 0ull)
+    if (count == 0ULL)
     {
         return 0L;
     }
@@ -79,7 +79,7 @@ long qasm_polynomial_alloc(long long low, unsigned long long count, QasmPolynomi
     {
         return QASM_ERROR;
     }
-    for (unsigned long long index = 0ull; index < count; index += 1ull)
+    for (unsigned long long index = 0ULL; index < count; index += 1ULL)
     {
         coefficients[index] = qasm_number_zero;
     }
@@ -133,7 +133,7 @@ long qasm_polynomial_copy(const QasmPolynomial *from, QasmPolynomial *to, Engine
 long long qasm_polynomial_high(const QasmPolynomial *polynomial)
 {
     // an int widens to long long exactly, and the count, below 2^31 by the exponent bound, re-signs to it exactly
-    return (long long)polynomial->low + (long long)polynomial->count - 1ll;
+    return (long long)polynomial->low + (long long)polynomial->count - 1LL;
 }
 
 long qasm_polynomial_add(const QasmPolynomial *left, const QasmPolynomial *right, QasmPolynomial *sum,
@@ -152,7 +152,7 @@ long qasm_polynomial_add(const QasmPolynomial *left, const QasmPolynomial *right
     const long long right_high = qasm_polynomial_high(right);
     const long long high = (left_high > right_high) ? left_high : right_high;
     // high is at least low. The count is positive
-    long status = qasm_polynomial_alloc(low, (unsigned long long)((high - low) + 1ll), sum, error);
+    long status = qasm_polynomial_alloc(low, (unsigned long long)((high - low) + 1LL), sum, error);
     for (unsigned int index = 0u; (status == 0L) && (index < left->count); index += 1u)
     {
         // the offset is the difference of two exponents, low the smaller. It is non-negative and below the count
@@ -187,10 +187,10 @@ long qasm_polynomial_multiply(const QasmPolynomial *left, const QasmPolynomial *
 {
     if ((left->count == 0u) || (right->count == 0u))
     {
-        return qasm_polynomial_alloc(0, 0ull, product, error);
+        return qasm_polynomial_alloc(0, 0ULL, product, error);
     }
     // unsigned int counts widen to unsigned long long exactly, and int lows to long long. Neither sum wraps
-    const unsigned long long count = (unsigned long long)left->count + (unsigned long long)right->count - 1ull;
+    const unsigned long long count = (unsigned long long)left->count + (unsigned long long)right->count - 1ULL;
     long status = qasm_polynomial_alloc((long long)left->low + (long long)right->low, count, product, error);
     for (unsigned int outer = 0u; (status == 0L) && (outer < left->count); outer += 1u)
     {
@@ -236,16 +236,16 @@ long qasm_polynomial_divide(const QasmPolynomial *numerator, const QasmPolynomia
     }
     if (numerator->count == 0u)
     {
-        const long status = qasm_polynomial_alloc(0, 0ull, quotient, error);
-        return (status == 0L) ? qasm_polynomial_alloc(0, 0ull, remainder, error) : status;
+        const long status = qasm_polynomial_alloc(0, 0ULL, quotient, error);
+        return (status == 0L) ? qasm_polynomial_alloc(0, 0ULL, remainder, error) : status;
     }
     const long long numerator_degree = qasm_polynomial_high(numerator);
     const long long divisor_degree = qasm_polynomial_high(divisor);
     // the difference is taken only where the numerator's degree is at least the divisor's. It re-signs exactly
     const unsigned long long quotient_count =
-        (numerator_degree >= divisor_degree) ? (unsigned long long)((numerator_degree - divisor_degree) + 1ll) : 0ull;
+        (numerator_degree >= divisor_degree) ? (unsigned long long)((numerator_degree - divisor_degree) + 1LL) : 0ULL;
     // the degree is non-negative here. The power count is positive
-    long status = qasm_polynomial_alloc(0, (unsigned long long)numerator_degree + 1ull, remainder, error);
+    long status = qasm_polynomial_alloc(0, (unsigned long long)numerator_degree + 1ULL, remainder, error);
     status = (status == 0L) ? qasm_polynomial_alloc(0, quotient_count, quotient, error) : status;
     for (unsigned int index = 0u; (status == 0L) && (index < numerator->count); index += 1u)
     {
@@ -255,7 +255,7 @@ long qasm_polynomial_divide(const QasmPolynomial *numerator, const QasmPolynomia
     QasmNumber leading_inverse;
     status = (status == 0L) ? qasm_number_invert(&divisor->coefficients[divisor->count - 1u], &leading_inverse, error)
                             : status;
-    for (long long degree = numerator_degree; (status == 0L) && (degree >= divisor_degree); degree -= 1ll)
+    for (long long degree = numerator_degree; (status == 0L) && (degree >= divisor_degree); degree -= 1LL)
     {
         // a degree here is between the divisor's and the numerator's, both within the remainder's count
         const size_t at = (size_t)degree;
@@ -306,7 +306,7 @@ long qasm_polynomial_gcd(const QasmPolynomial *left, const QasmPolynomial *right
     }
     if ((status == 0L) && (first.count == 0u))
     {
-        status = qasm_polynomial_alloc(0, 0ull, divisor, error);
+        status = qasm_polynomial_alloc(0, 0ULL, divisor, error);
     }
     else if (status == 0L)
     {

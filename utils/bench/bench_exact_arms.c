@@ -15,16 +15,16 @@
 
 #define RUN_CYCLE 4u
 
-#define PLACES_EXACT ((((unsigned long long)ORIOR_EXACT_BITS - 15ull) * 30102ull) / 100000ull)
+#define PLACES_EXACT ((((unsigned long long)ORIOR_EXACT_BITS - 15ULL) * 30102ULL) / 100000ULL)
 
-#define PLACES ((PLACES_EXACT < 24ull) ? (embed_u32)PLACES_EXACT : 24u)
+#define PLACES ((PLACES_EXACT < 24ULL) ? (embed_u32)PLACES_EXACT : 24u)
 
 #if defined(__cplusplus)
-static_assert(PLACES_EXACT >= 2ull, "the narrowest width must fit the two places a quarter step takes");
+static_assert(PLACES_EXACT >= 2ULL, "the narrowest width must fit the two places a quarter step takes");
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
-_Static_assert(PLACES_EXACT >= 2ull, "the narrowest width must fit the two places a quarter step takes");
+_Static_assert(PLACES_EXACT >= 2ULL, "the narrowest width must fit the two places a quarter step takes");
 #else
-typedef char bench_exact_arms_places_fit_a_quarter[(PLACES_EXACT >= 2ull) ? 1 : -1];
+typedef char bench_exact_arms_places_fit_a_quarter[(PLACES_EXACT >= 2ULL) ? 1 : -1];
 #endif
 
 #define LAGS 24u

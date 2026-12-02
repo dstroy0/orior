@@ -38,14 +38,14 @@
 #define QASM_BLOCKS_MAX 65535u
 
 // the lanes of probabilities copied to the host at once
-#define QASM_CHUNK_LANES (1ull << 20u)
+#define QASM_CHUNK_LANES (1ULL << 20u)
 
 // a state field: 62 bits of two's complement, the low bits of each 64-bit half of an amplitude
 #define QASM_FIELD_BITS 62u
 
-#define QASM_JOB_RUNNING_MICROSECONDS 2000000ull
-#define QASM_JOB_SWEEP_MICROSECONDS 20000ull
-#define QASM_JOB_IDLE_MICROSECONDS 5000000ull
+#define QASM_JOB_RUNNING_MICROSECONDS 2000000ULL
+#define QASM_JOB_SWEEP_MICROSECONDS 20000ULL
+#define QASM_JOB_IDLE_MICROSECONDS 5000000ULL
 
 enum
 {
@@ -92,7 +92,7 @@ int qasm_program_load(QasmProgram *program, unsigned int which, int on_host, Eng
 // the value fits a state field: 62 bits of two's complement
 QASM_BOTH int qasm_field_fits(long long value)
 {
-    return (value >= -(1ll << (QASM_FIELD_BITS - 1u))) && (value < (1ll << (QASM_FIELD_BITS - 1u)));
+    return (value >= -(1LL << (QASM_FIELD_BITS - 1u))) && (value < (1LL << (QASM_FIELD_BITS - 1u)));
 }
 
 // a lane's two outputs narrowed into its canonical amplitude; 0 where either does not fit
@@ -105,8 +105,8 @@ QASM_BOTH int qasm_repack_lane(const unsigned int *out, unsigned int out_limbs, 
     long long im = 0;
     const int fits = qasm_output_read(record, offset0, bits0, &re) && qasm_output_read(record, offset1, bits1, &im) &&
                      qasm_field_fits(re) && qasm_field_fits(im);
-    state[2ull * lane] = (fits != 0) ? re : 0;
-    state[(2ull * lane) + 1ull] = (fits != 0) ? im : 0;
+    state[2ULL * lane] = (fits != 0) ? re : 0;
+    state[(2ULL * lane) + 1ULL] = (fits != 0) ? im : 0;
     return fits;
 }
 

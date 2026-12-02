@@ -23,7 +23,7 @@
 #define OUTPUT_NONE 0xFFFFFFFFu
 
 #ifdef OUTPUT_TEST_FAULTS
-unsigned long long output_test_skew = 0ull;
+unsigned long long output_test_skew = 0ULL;
 void (*output_test_between)(const OutputRequest *request) = NULL;
 #endif
 
@@ -96,21 +96,21 @@ static int output_read(PlatformFile *file, void *words, size_t bytes)
 // a skip past 2^63 - 1 bytes is no file this reads
 static int output_skip(PlatformFile *file, unsigned long long bytes)
 {
-    return (bytes <= 0x7FFFFFFFFFFFFFFFull) &&
+    return (bytes <= 0x7FFFFFFFFFFFFFFFULL) &&
            (platform_file_seek(file, (long long)bytes, PLATFORM_FILE_FROM_HERE) == 0);
 }
 
 // `count` points of `words` 32-bit words each, in bytes, or all ones when that passes 2^63 - 1
 static unsigned long long output_frame_bytes(unsigned long long count, unsigned long long words)
 {
-    return ((count != 0ull) && (words > ((0x7FFFFFFFFFFFFFFFull / 4ull) / count))) ? ~0ull : (count * words * 4ull);
+    return ((count != 0ULL) && (words > ((0x7FFFFFFFFFFFFFFFULL / 4ULL) / count))) ? ~0ULL : (count * words * 4ULL);
 }
 
 // the file's place is its end: every frame read whole, and nothing past the last
 static int output_at_end(PlatformFile *file)
 {
     const long long place = platform_file_tell(file);
-    const int ended = (place >= 0ll) && (platform_file_seek(file, 0ll, PLATFORM_FILE_FROM_END) == 0);
+    const int ended = (place >= 0LL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0);
     return ended && (platform_file_tell(file) == place);
 }
 
@@ -118,7 +118,7 @@ static int output_at_end(PlatformFile *file)
 static unsigned long long output_view_voxels(const unsigned int view[ENGINE_AXES])
 {
     const unsigned long long plane = (unsigned long long)view[1] * view[2];
-    return ((plane != 0ull) && (view[0] > (0x100000000ull / plane))) ? 0x100000000ull : (view[0] * plane);
+    return ((plane != 0ULL) && (view[0] > (0x100000000ULL / plane))) ? 0x100000000ULL : (view[0] * plane);
 }
 
 static int output_first_reserve(OutputGraph *graph, unsigned int frames)
@@ -142,8 +142,8 @@ static int output_points_reserve(OutputGraph *graph, unsigned long long needed)
     {
         return 1;
     }
-    const unsigned long long doubled = 2ull * (unsigned long long)graph->capacity;
-    const unsigned long long wanted = ((doubled > needed) ? doubled : needed) + 1ull;
+    const unsigned long long doubled = 2ULL * (unsigned long long)graph->capacity;
+    const unsigned long long wanted = ((doubled > needed) ? doubled : needed) + 1ULL;
     // a capacity whose widest array passes what a size_t counts errors here
     if (wanted > ((~(size_t)0) / sizeof(unsigned long long)))
     {
@@ -215,7 +215,7 @@ static int output_frame_read(PlatformFile *points, const unsigned int head[OUTPU
         graph->forward[at + point] = OUTPUT_NONE;
         graph->second[at + point] = OUTPUT_NONE;
         graph->backward[at + point] = OUTPUT_NONE;
-        graph->departure[at + point] = 0ull;
+        graph->departure[at + point] = 0ULL;
         graph->outside[at + point] = 0u;
         graph->faces[at + point] = 0u;
     }
@@ -424,7 +424,7 @@ static int output_graph_read(const char *sample, PlatformFile *points, PlatformF
     unsigned int head[OUTPUT_POINTS_HEADER_WORDS];
     unsigned int links_head[SORT_HEADER_WORDS];
     int ok = output_read(points, head, sizeof(head)) &&
-             output_skip(points, (1ull + SCAN_READINGS) * sizeof(unsigned long long)) &&
+             output_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long)) &&
              output_read(links, links_head, sizeof(links_head));
     if (ok == 0)
     {
@@ -485,8 +485,8 @@ static int output_graph_read(const char *sample, PlatformFile *points, PlatformF
     }
     graph->frames = head[0];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = graph->view, .src = &head[1], .bytes = sizeof(graph->view));
-    graph->points = 0ull;
-    graph->first[0] = 0ull;
+    graph->points = 0ULL;
+    graph->first[0] = 0ULL;
     ok = (head[0] == 0u) || output_frame_read(points, head, 0u, graph);
     if (ok == 0)
     {
@@ -536,7 +536,7 @@ static int output_file_crc(const char *path, unsigned int *words, unsigned long 
     PlatformFile *const file = platform_file_open(path, "rb");
     unsigned char *const bytes = (unsigned char *)words;
     const size_t capacity = (size_t)OUTPUT_CHUNK * SORT_GATE_WORDS * sizeof(unsigned int);
-    unsigned long long running = ~0ull;
+    unsigned long long running = ~0ULL;
     size_t read = 0u;
     do
     {
@@ -569,7 +569,7 @@ static int output_links_crc(const char *links_path, unsigned int *words, OutputL
 // the faces a place crosses on `axis` of `extent`, as the shape's face bits order them (src/faces/faces.h)
 static unsigned int output_crossed(unsigned int axis, long long place, long long extent)
 {
-    return ((place < 0ll) ? (1u << (2u * axis)) : 0u) | ((place >= extent) ? (2u << (2u * axis)) : 0u);
+    return ((place < 0LL) ? (1u << (2u * axis)) : 0u) | ((place >= extent) ? (2u << (2u * axis)) : 0u);
 }
 
 // every flag a .faces point may carry
@@ -640,7 +640,7 @@ static int output_faces_read(const char *sample, const char *set, const char *li
     {
         return 1;
     }
-    results->faces = 1ull;
+    results->faces = 1ULL;
     unsigned int head[FACES_HEADER_WORDS];
     int ok = output_read(file, head, sizeof(head));
     if (ok == 0)
@@ -823,7 +823,7 @@ static int output_faces_read(const char *sample, const char *set, const char *li
 // a point index as the messages print it: DIVIDE_NONE is -1
 static long long output_index(unsigned int index)
 {
-    return (index == DIVIDE_NONE) ? -1ll : (long long)index;
+    return (index == DIVIDE_NONE) ? -1LL : (long long)index;
 }
 
 // one division of frame pair (frame, frame + 1) checked against the links as they are and then made: the parent takes
@@ -952,12 +952,12 @@ static int output_division(const char *sample, unsigned int frame, const unsigne
     if (left != DIVIDE_NONE)
     {
         graph->forward[now + left] = OUTPUT_NONE;
-        graph->departure[now + left] = 0ull;
-        results->moved += 1ull;
+        graph->departure[now + left] = 0ULL;
+        results->moved += 1ULL;
     }
     graph->second[now + parent] = two;
     graph->backward[next + two] = parent;
-    results->divisions += 1ull;
+    results->divisions += 1ULL;
     return 1;
 }
 
@@ -974,7 +974,7 @@ static int output_divide_read(const char *sample, const char *set, const char *l
     {
         return 1;
     }
-    results->divide = 1ull;
+    results->divide = 1ULL;
     unsigned int head[DIVIDE_HEADER_WORDS];
     int ok = output_read(file, head, sizeof(head));
     if (ok == 0)
@@ -1091,7 +1091,7 @@ static int output_divide_read(const char *sample, const char *set, const char *l
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
-        long long previous = -1ll;
+        long long previous = -1LL;
         for (unsigned int at = 0u; ok && (at < count); at += 1u)
         {
             unsigned int division[DIVIDE_WORDS];
@@ -1141,7 +1141,7 @@ static int output_graph_results(const char *sample, const OutputGraph *graph, Ou
 {
     results->frames = graph->frames;
     results->nodes = graph->points;
-    if ((results->faces != 0ull) && (graph->frames != 0u))
+    if ((results->faces != 0ULL) && (graph->frames != 0u))
     {
         results->first = graph->first[1] - graph->first[0];
         results->last = graph->first[graph->frames] - graph->first[graph->frames - 1u];
@@ -1152,23 +1152,23 @@ static int output_graph_results(const char *sample, const OutputGraph *graph, Ou
         const unsigned long long now = graph->first[frame];
         const unsigned long long next = graph->first[frame + 1u];
         const unsigned long long frame_end = graph->first[frame + 2u];
-        unsigned long long ends = 0ull;
-        unsigned long long outside = 0ull;
-        unsigned long long starts = 0ull;
-        unsigned long long parents = 0ull;
+        unsigned long long ends = 0ULL;
+        unsigned long long outside = 0ULL;
+        unsigned long long starts = 0ULL;
+        unsigned long long parents = 0ULL;
         for (unsigned long long point = now; point < next; point += 1u)
         {
-            const unsigned long long end = (graph->forward[point] == OUTPUT_NONE) ? 1ull : 0ull;
+            const unsigned long long end = (graph->forward[point] == OUTPUT_NONE) ? 1ULL : 0ULL;
             ends += end;
             outside += end * graph->outside[point];
-            results->leaving += (((graph->faces[point] >> FACES_AHEAD_SHIFT) & FACES_SIX) != 0u) ? end : 0ull;
-            parents += (graph->second[point] != OUTPUT_NONE) ? 1ull : 0ull;
+            results->leaving += (((graph->faces[point] >> FACES_AHEAD_SHIFT) & FACES_SIX) != 0u) ? end : 0ULL;
+            parents += (graph->second[point] != OUTPUT_NONE) ? 1ULL : 0ULL;
         }
         for (unsigned long long point = next; point < frame_end; point += 1u)
         {
-            const unsigned long long start = (graph->backward[point] == OUTPUT_NONE) ? 1ull : 0ull;
+            const unsigned long long start = (graph->backward[point] == OUTPUT_NONE) ? 1ULL : 0ULL;
             starts += start;
-            results->entering += (((graph->faces[point] >> FACES_BACK_SHIFT) & FACES_SIX) != 0u) ? start : 0ull;
+            results->entering += (((graph->faces[point] >> FACES_BACK_SHIFT) & FACES_SIX) != 0u) ? start : 0ULL;
         }
 #ifdef OUTPUT_TEST_FAULTS
         ends += output_test_skew;
@@ -1205,7 +1205,7 @@ static int output_graph_results(const char *sample, const OutputGraph *graph, Ou
         results->ends_max = (ends > results->ends_max) ? ends : results->ends_max;
         results->starts += starts;
         results->starts_max = (starts > results->starts_max) ? starts : results->starts_max;
-        results->pairs += 1ull;
+        results->pairs += 1ULL;
         results->balanced += (unsigned long long)balanced;
     }
     return ok;
@@ -1216,7 +1216,7 @@ static unsigned long long output_crc_word(unsigned long long crc, unsigned long 
 {
     for (unsigned int place = 0u; place < 8u; place += 1u)
     {
-        crc = crc_step(CRC_TABLE, crc, (unsigned int)((word >> (8u * place)) & 0xFFull));
+        crc = crc_step(CRC_TABLE, crc, (unsigned int)((word >> (8u * place)) & 0xFFULL));
     }
     return crc;
 }
@@ -1227,7 +1227,7 @@ static unsigned long long output_crc_word(unsigned long long crc, unsigned long 
 // is found even where every count is the same
 static unsigned long long output_graph_fingerprint(const OutputGraph *graph)
 {
-    unsigned long long crc = ~0ull;
+    unsigned long long crc = ~0ULL;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
         crc = output_crc_word(crc, graph->view[axis]);
@@ -1236,7 +1236,7 @@ static unsigned long long output_graph_fingerprint(const OutputGraph *graph)
     {
         crc = output_crc_word(crc, graph->first[frame + 1u] - graph->first[frame]);
     }
-    for (unsigned long long point = 0ull; point < graph->points; point += 1ull)
+    for (unsigned long long point = 0ULL; point < graph->points; point += 1ULL)
     {
         crc = output_crc_word(crc, graph->voxels[point]);
         crc = output_crc_word(crc, graph->forward[point]);
@@ -1302,7 +1302,7 @@ static int output_sample_read(const OutputRequest *request, const char *sample, 
     const int ok = read && output_faces_read(sample, request->set, links_path, graph, words, &crc, results) &&
                    output_divide_read(sample, request->set, links_path, graph, words, &crc, results) &&
                    output_graph_results(sample, graph, results);
-    results->fingerprint = ok ? output_graph_fingerprint(graph) : 0ull;
+    results->fingerprint = ok ? output_graph_fingerprint(graph) : 0ULL;
     return ok;
 }
 
@@ -1323,23 +1323,23 @@ static void output_sample_write(const OutputRequest *request, const char *sample
             const unsigned long long y = (voxel % plane) / graph->view[2];
             const unsigned long long x = voxel % graph->view[2];
             const unsigned long long leaf = point - graph->first[frame];
-            const long long forward = (graph->forward[point] != OUTPUT_NONE) ? (long long)graph->forward[point] : -1ll;
+            const long long forward = (graph->forward[point] != OUTPUT_NONE) ? (long long)graph->forward[point] : -1LL;
             const long long backward =
-                (graph->backward[point] != OUTPUT_NONE) ? (long long)graph->backward[point] : -1ll;
-            const int links = ((forward >= 0ll) ? 1 : 0) + ((graph->second[point] != OUTPUT_NONE) ? 1 : 0);
+                (graph->backward[point] != OUTPUT_NONE) ? (long long)graph->backward[point] : -1LL;
+            const int links = ((forward >= 0LL) ? 1 : 0) + ((graph->second[point] != OUTPUT_NONE) ? 1 : 0);
             // daughter two's split_from is its parent's leaf: a point whose link in is its source's second link
             const long long split_from =
-                ((backward >= 0ll) &&
+                ((backward >= 0LL) &&
                  (graph->second[graph->first[frame - 1u] + (unsigned long long)backward] == (unsigned int)leaf))
                     ? backward
-                    : -1ll;
+                    : -1LL;
             // its state: daughter two split; a start whose back-prediction crosses a face entered, and an end whose
             // prediction crosses one left, each by its .faces flags, which are 0 with no .faces
             const unsigned int faces = graph->faces[point];
-            const int start = (frame != 0u) && (backward < 0ll);
-            const int end = ((frame + 1u) < graph->frames) && (forward < 0ll);
+            const int start = (frame != 0u) && (backward < 0LL);
+            const int end = ((frame + 1u) < graph->frames) && (forward < 0LL);
             const unsigned int state =
-                ((split_from >= 0ll) ? OUTPUT_STATE_SPLIT : 0u) |
+                ((split_from >= 0LL) ? OUTPUT_STATE_SPLIT : 0u) |
                 ((start && (((faces >> FACES_BACK_SHIFT) & FACES_SIX) != 0u)) ? OUTPUT_STATE_ENTERED : 0u) |
                 ((end && (((faces >> FACES_AHEAD_SHIFT) & FACES_SIX) != 0u)) ? OUTPUT_STATE_LEFT : 0u);
             // the sort forms no region. A point is its own object of 0 voxels; its body is its node id
@@ -1369,7 +1369,7 @@ static void output_sample_write(const OutputRequest *request, const char *sample
                 mmgr_line_put(platform_file_line(request->nodes), "\t0\t0\t0\t-1\t0\t");
                 mmgr_line_decimal_signed(platform_file_line(request->nodes), backward);
                 mmgr_line_put(platform_file_line(request->nodes), "\t");
-                mmgr_line_decimal(platform_file_line(request->nodes), point + 1ull, 1u);
+                mmgr_line_decimal(platform_file_line(request->nodes), point + 1ULL, 1u);
                 mmgr_line_put(platform_file_line(request->nodes), "\t");
                 mmgr_line_decimal(platform_file_line(request->nodes), state, 1u);
                 mmgr_line_put(platform_file_line(request->nodes), "\t-1\t0\t");
@@ -1383,7 +1383,7 @@ static void output_sample_write(const OutputRequest *request, const char *sample
                     mmgr_line_put(platform_file_line(request->submission), ",");
                     mmgr_line_put(platform_file_line(request->submission), sample);
                     mmgr_line_put(platform_file_line(request->submission), ",node,");
-                    mmgr_line_decimal(platform_file_line(request->submission), point + 1ull, 1u);
+                    mmgr_line_decimal(platform_file_line(request->submission), point + 1ULL, 1u);
                     mmgr_line_put(platform_file_line(request->submission), ",");
                     mmgr_line_decimal(platform_file_line(request->submission), frame, 1u);
                     mmgr_line_put(platform_file_line(request->submission), ",");
@@ -1394,8 +1394,8 @@ static void output_sample_write(const OutputRequest *request, const char *sample
                     mmgr_line_decimal(platform_file_line(request->submission), x, 1u);
                     mmgr_line_put(platform_file_line(request->submission), ",-1,-1\n");
                 }
-                *row += 1ull;
-                *node_rows += 1ull;
+                *row += 1ULL;
+                *node_rows += 1ULL;
             }
         }
     }
@@ -1415,14 +1415,14 @@ static void output_sample_write(const OutputRequest *request, const char *sample
                     mmgr_line_put(platform_file_line(request->submission), ",");
                     mmgr_line_put(platform_file_line(request->submission), sample);
                     mmgr_line_put(platform_file_line(request->submission), ",edge,-1,-1,-1,-1,-1,");
-                    mmgr_line_decimal(platform_file_line(request->submission), point + 1ull, 1u);
+                    mmgr_line_decimal(platform_file_line(request->submission), point + 1ULL, 1u);
                     mmgr_line_put(platform_file_line(request->submission), ",");
                     mmgr_line_decimal(platform_file_line(request->submission),
-                                      graph->first[frame + 1u] + targets[at] + 1ull, 1u);
+                                      graph->first[frame + 1u] + targets[at] + 1ULL, 1u);
                     mmgr_line_put(platform_file_line(request->submission), "\n");
                 }
-                *row += 1ull;
-                *edge_rows += 1ull;
+                *row += 1ULL;
+                *edge_rows += 1ULL;
             }
         }
     }
@@ -1476,8 +1476,8 @@ extern "C" long output_graph_set(const OutputRequest *request)
     }
     OutputResults totals;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &totals, .bytes = sizeof(totals), .val = 0);
-    unsigned long long faced_ends = 0ull;
-    unsigned long long faced_starts = 0ull;
+    unsigned long long faced_ends = 0ULL;
+    unsigned long long faced_starts = 0ULL;
     unsigned int failed = 0u;
     for (unsigned int at = 0u; at < request->count; at += 1u)
     {
@@ -1523,7 +1523,7 @@ extern "C" long output_graph_set(const OutputRequest *request)
             mmgr_line_put(platform_file_line(report), " frame pairs");
         }
         // a sample with no .divide and no .faces reads as it did before S7 and S9
-        if (results->divide != 0ull)
+        if (results->divide != 0ULL)
         {
             mmgr_line_put(platform_file_line(report), "; its .divide: ");
             mmgr_line_decimal(platform_file_line(report), results->divisions, 1u);
@@ -1531,7 +1531,7 @@ extern "C" long output_graph_set(const OutputRequest *request)
             mmgr_line_decimal(platform_file_line(report), results->moved, 1u);
             mmgr_line_put(platform_file_line(report), " of them moving a link");
         }
-        if (results->faces != 0ull)
+        if (results->faces != 0ULL)
         {
             mmgr_line_put(platform_file_line(report), "; its .faces: ");
             mmgr_line_decimal(platform_file_line(report), results->leaving, 1u);
@@ -1562,8 +1562,8 @@ extern "C" long output_graph_set(const OutputRequest *request)
         totals.entering += results->entering;
         totals.first += results->first;
         totals.last += results->last;
-        faced_ends += (results->faces != 0ull) ? results->ends : 0ull;
-        faced_starts += (results->faces != 0ull) ? results->starts : 0ull;
+        faced_ends += (results->faces != 0ULL) ? results->ends : 0ULL;
+        faced_starts += (results->faces != 0ULL) ? results->starts : 0ULL;
     }
     // a set with no .divide and no .faces reads as it did before S7 and S9
     {
@@ -1579,7 +1579,7 @@ extern "C" long output_graph_set(const OutputRequest *request)
         mmgr_line_decimal(platform_file_line(report), totals.edges, 1u);
         mmgr_line_put(platform_file_line(report), " edges; ");
     }
-    if (totals.divide == 0ull)
+    if (totals.divide == 0ULL)
     {
         mmgr_line_put(platform_file_line(report), "no point has two links in or two out, and none divides; ");
     }
@@ -1602,7 +1602,7 @@ extern "C" long output_graph_set(const OutputRequest *request)
         mmgr_line_decimal(platform_file_line(report), totals.starts, 1u);
         mmgr_line_put(platform_file_line(report), " starts, ");
     }
-    if (totals.faces == 0ull)
+    if (totals.faces == 0ULL)
     {
         mmgr_line_put(platform_file_line(report), "none explained before S8 and S9; ");
     }
@@ -1657,10 +1657,10 @@ extern "C" long output_graph_set(const OutputRequest *request)
 #endif
     // the second pass reads each sample again and writes it; a sample whose counts or fingerprint read otherwise than
     // they did has changed between the passes, and the rows before it are already written
-    unsigned long long row = 0ull;
-    unsigned long long node_rows = 0ull;
-    unsigned long long edge_rows = 0ull;
-    unsigned long long nodes_rows = 0ull;
+    unsigned long long row = 0ULL;
+    unsigned long long node_rows = 0ULL;
+    unsigned long long edge_rows = 0ULL;
+    unsigned long long nodes_rows = 0ULL;
     int ok = 1;
     for (unsigned int at = 0u; ok && (at < request->count); at += 1u)
     {
@@ -1682,7 +1682,7 @@ extern "C" long output_graph_set(const OutputRequest *request)
             break;
         }
         output_sample_write(request, sample, &graph, &row, &node_rows, &edge_rows);
-        nodes_rows += (request->nodes != NULL) ? graph.points : 0ull;
+        nodes_rows += (request->nodes != NULL) ? graph.points : 0ULL;
     }
     const int nodes_complete = output_flushed(request->nodes);
     const int submission_complete = output_flushed(request->submission);

@@ -30,10 +30,10 @@ static unsigned long long s_burn_until;
 static void burn_spin(void *unused)
 {
     (void)unused;
-    volatile unsigned long long turns = 0ull;
+    volatile unsigned long long turns = 0ULL;
     while (burn_now() < s_burn_until)
     {
-        turns = turns + 1ull;
+        turns = turns + 1ULL;
     }
 }
 
@@ -50,13 +50,13 @@ int program_main(int count, char **arguments)
     const unsigned long long milliseconds = (unsigned long long)EMBED_CALL(
         cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = NULL, .base = 10);
     const int code = (int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[3], .end = NULL);
-    if ((threads == 0ull) || (threads > BURN_THREADS_MAX))
+    if ((threads == 0ULL) || (threads > BURN_THREADS_MAX))
     {
         platform_terminal_write(1, "  tessera_burn: 1 to 64 threads\n",
                                 sizeof("  tessera_burn: 1 to 64 threads\n") - 1ULL);
         return 2;
     }
-    unsigned long long mask = 0ull;
+    unsigned long long mask = 0ULL;
     int below_normal = 0;
 #if defined(_WIN32)
     DWORD_PTR process_mask = 0u;
@@ -82,11 +82,11 @@ int program_main(int count, char **arguments)
     s_burn_until = burn_now() + milliseconds;
     PlatformWorker spinning[BURN_THREADS_MAX];
     int made[BURN_THREADS_MAX];
-    for (unsigned long long at = 0ull; at < threads; at += 1ull)
+    for (unsigned long long at = 0ULL; at < threads; at += 1ULL)
     {
         made[at] = platform_worker_started(&spinning[at], burn_spin, NULL);
     }
-    for (unsigned long long at = 0ull; at < threads; at += 1ull)
+    for (unsigned long long at = 0ULL; at < threads; at += 1ULL)
     {
         if (made[at])
         {

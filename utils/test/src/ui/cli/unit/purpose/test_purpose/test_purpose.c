@@ -11,7 +11,7 @@ static char s_out[1u << 14u];
 // the first comment of `text`, the text of the file at `path`, is `required`
 static void assert_comment(const char *required, const char *path, const char *text)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_purpose_path_text.first_comment, CliPurposePathTextCfg, .path = path, .text = text, .size = CLI_UNITY_LENGTH(text), .out = &out);
     CLI_TEST_ASSERT_TEXT(required, s_out, out.at);
 }
@@ -68,7 +68,7 @@ void test_a_markdown_files_first_paragraph(void)
 void test_a_long_comment_is_cut_at_a_sentence(void)
 {
     static char s_long[4096];
-    VerbaLinea line = {s_long, sizeof(s_long), 0ull};
+    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
     mmgr_line_put(&line, "// ");
     for (unsigned int at = 0u; at < 60u; at += 1u)
     {
@@ -76,9 +76,9 @@ void test_a_long_comment_is_cut_at_a_sentence(void)
     }
     mmgr_line_ch(&line, '\n');
     (void)mmgr_line_finish(&line);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_purpose_path_text.first_comment, CliPurposePathTextCfg, .path = "a.js", .text = s_long, .size = line.at, .out = &out);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(6ull, out.at);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(6ULL, out.at);
     TEST_ASSERT_LESS_OR_EQUAL_UINT64(CLI_PURPOSE_TEXT_MAX_LEN, out.at);
     TEST_ASSERT_EQUAL_MEMORY("words.", s_out + out.at - 6u, 6u);
 }
@@ -86,9 +86,9 @@ void test_a_long_comment_is_cut_at_a_sentence(void)
 void test_a_comments_memory_is_sized_to_its_text_and_released(void)
 {
     assert_comment("", "a.js", "const a = 1;\n// late\n");
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_purpose_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_purpose_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(65536ull, mmgr_owner_hw(g_cli_purpose_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_purpose_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_purpose_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(65536ULL, mmgr_owner_hw(g_cli_purpose_owner));
 }
 
 void test_an_import_uses_a_script(void)
@@ -132,19 +132,19 @@ void test_a_span_is_trimmed_at_its_start_and_both_ends_and_its_start_read(void)
     const CliSpan span = {text, sizeof(text) - 1u};
     const CliSpan start = EMBED_CALL(cli_purpose_lines_span.purpose_trimmed_start, CliPurposeLinesSpanCfg, .span = span);
     TEST_ASSERT_EQUAL_PTR(text + 2, start.at);
-    TEST_ASSERT_EQUAL_UINT64(4ull, start.length);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, start.length);
     const CliSpan both = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg, .span = span);
     TEST_ASSERT_EQUAL_PTR(text + 2, both.at);
-    TEST_ASSERT_EQUAL_UINT64(2ull, both.length);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, both.length);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg, .span = both, .text = "ab"));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg, .span = both, .text = "abc"));
 }
 
 void test_a_text_states_a_license_by_either_word_in_any_case(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_purpose_lines.purpose_license, CliPurposeLinesCfg, .text = "Copyright (C) 2026", .length = 18ull));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_purpose_lines.purpose_license, CliPurposeLinesCfg, .text = "SPDX-LICENSE-Identifier: x", .length = 26ull));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_purpose_lines.purpose_license, CliPurposeLinesCfg, .text = "the parser's head", .length = 17ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_purpose_lines.purpose_license, CliPurposeLinesCfg, .text = "Copyright (C) 2026", .length = 18ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_purpose_lines.purpose_license, CliPurposeLinesCfg, .text = "SPDX-LICENSE-Identifier: x", .length = 26ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_purpose_lines.purpose_license, CliPurposeLinesCfg, .text = "the parser's head", .length = 17ULL));
 }
 
 void test_comment_lines_lose_their_marks_and_are_joined_by_newlines(void)

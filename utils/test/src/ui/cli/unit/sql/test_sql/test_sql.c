@@ -31,7 +31,7 @@ static void statement_recorded(const CliEachSpanCfg *args)
 static void assert_statements(const char *required, const char *text, unsigned int dialect)
 {
     char out[512];
-    SqlStatements statements = {text, {out, sizeof(out), 0ull}, 0u};
+    SqlStatements statements = {text, {out, sizeof(out), 0ULL}, 0u};
     EMBED_CALL(cli_sql_text_length.statements, CliSqlTextLengthCfg, .text = text, .length = CLI_UNITY_LENGTH(text), .dialect = dialect, .each = statement_recorded, .context = &statements);
     CLI_TEST_ASSERT_TEXT(required, out, statements.line.at);
 }
@@ -41,7 +41,7 @@ static void assert_statement_at(const char *required, unsigned long long at)
 {
     char out[64];
     CliSqlSpan span;
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     if (EMBED_CALL(cli_sql_text.statement_at, CliSqlTextCfg, .text = s_positions, .length = sizeof(s_positions) - 1u, .at_value = at, .dialect = CLI_SQL_POSTGRES, .span = &span))
     {
         mmgr_line_put_n(&line, s_positions + span.start, span.end - span.start);
@@ -61,7 +61,7 @@ static unsigned long long position_of(const char *needle)
 static void assert_counted(const char *required, const char *statement, unsigned int dialect)
 {
     char out[256];
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     const int counted = EMBED_CALL(cli_sql_length_dialect.unbounded, CliSqlLengthDialectCfg, .statement = statement, .length = CLI_UNITY_LENGTH(statement), .dialect = dialect, .out = &line);
     if (required == NULL)
     {
@@ -120,7 +120,7 @@ void test_a_routines_body_is_one_statement(void)
 {
     static const char s_text[] = "CREATE PROCEDURE p() BEGIN IF 1 THEN SELECT 1; END IF; SELECT CASE WHEN 1 THEN 2 END; END; SELECT 2";
     char out[512];
-    SqlStatements statements = {s_text, {out, sizeof(out), 0ull}, 0u};
+    SqlStatements statements = {s_text, {out, sizeof(out), 0ULL}, 0u};
     EMBED_CALL(cli_sql_text_length.statements, CliSqlTextLengthCfg, .text = s_text, .length = sizeof(s_text) - 1u, .dialect = CLI_SQL_MYSQL, .each = statement_recorded, .context = &statements);
     TEST_ASSERT_EQUAL_UINT(2u, statements.count);
 }
@@ -289,16 +289,16 @@ void test_a_truncated_table_is_named(void)
 
 void test_a_read_changes_no_schema(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_sql_length.shape, CliSqlLengthCfg, .statement = "select 1", .length = 8ull, .dialect = CLI_SQL_POSTGRES, .shaped = &s_shaped));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_sql_length.shape, CliSqlLengthCfg, .statement = "select 1", .length = 8ULL, .dialect = CLI_SQL_POSTGRES, .shaped = &s_shaped));
 }
 
 void test_a_statements_tokens_are_read_into_a_cell_of_their_count_and_the_cell_given_back(void)
 {
     CliSqlTokens tokens = {NULL, 0u};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_sql_text_length_dialect.tokens, CliSqlTextLengthDialectCfg, .text = "select 1 from t", .length = 15ull, .dialect = CLI_SQL_POSTGRES, .tokens = &tokens));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_sql_text_length_dialect.tokens, CliSqlTextLengthDialectCfg, .text = "select 1 from t", .length = 15ULL, .dialect = CLI_SQL_POSTGRES, .tokens = &tokens));
     TEST_ASSERT_NOT_NULL(tokens.at);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(4u, tokens.count);
-    TEST_ASSERT_EQUAL_UINT64(0ull, tokens.at[0].start);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, tokens.at[0].start);
     EMBED_CALL(cli_sql_text_length_dialect.tokens_free, CliSqlTextLengthDialectCfg, .tokens = &tokens);
     TEST_ASSERT_NULL(tokens.at);
 }

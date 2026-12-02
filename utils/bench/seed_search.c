@@ -344,7 +344,7 @@ int program_main(int word_count, char **words)
         spec[3].count = WORDLIST_SIZE;
         spec[8].candidate = NULL;
         spec[8].count = WORDLIST_SIZE;
-        good = grade_template("two words open", spec, 2048ull * 2048ull) && good;
+        good = grade_template("two words open", spec, 2048ULL * 2048ULL) && good;
     }
 
     // Restricted words: one word is one of eight, and another is one of four. The tree branches

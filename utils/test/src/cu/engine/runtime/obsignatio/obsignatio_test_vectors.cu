@@ -11,12 +11,12 @@
 
 void test_count(TestResults *results, int passed)
 {
-    if ((passed == 0) && (results->failures == 0ull))
+    if ((passed == 0) && (results->failures == 0ULL))
     {
         results->first_failure = results->cases;
     }
-    results->failures += (passed == 0) ? 1ull : 0ull;
-    results->cases += 1ull;
+    results->failures += (passed == 0) ? 1ULL : 0ULL;
+    results->cases += 1ULL;
 }
 
 static char *test_file_read(const char *path)
@@ -86,21 +86,21 @@ static int test_hex_nibble(char digit, unsigned int *value)
 
 static unsigned char *test_hex_decode(const char *hex, unsigned long long digits)
 {
-    if ((digits % 2ull) != 0ull)
+    if ((digits % 2ULL) != 0ULL)
     {
         return NULL;
     }
     unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken((size_t)(digits / 2ull) + 1u, platform_place_g_program_owner, 0);
+        (unsigned char *)platform_cell_taken((size_t)(digits / 2ULL) + 1u, platform_place_g_program_owner, 0);
     if (bytes == NULL)
     {
         return NULL;
     }
-    for (unsigned long long byte = 0ull; byte < (digits / 2ull); byte += 1ull)
+    for (unsigned long long byte = 0ULL; byte < (digits / 2ULL); byte += 1ULL)
     {
         unsigned int high = 0u;
         unsigned int low = 0u;
-        if ((test_hex_nibble(hex[2ull * byte], &high) == 0) || (test_hex_nibble(hex[(2ull * byte) + 1ull], &low) == 0))
+        if ((test_hex_nibble(hex[2ULL * byte], &high) == 0) || (test_hex_nibble(hex[(2ULL * byte) + 1ULL], &low) == 0))
         {
             platform_cell_released(bytes, platform_place_g_program_owner);
             return NULL;
@@ -132,8 +132,8 @@ int test_vectors_load(const char *path, TestVectors *vectors)
     {
         return 0;
     }
-    unsigned long long key_length = 0ull;
-    unsigned long long context_length = 0ull;
+    unsigned long long key_length = 0ULL;
+    unsigned long long context_length = 0ULL;
     const char *const key = test_string_after(text, "\"key\": \"", &key_length);
     const char *const context = test_string_after(text, "\"context_string\": \"", &context_length);
     unsigned int count = 0u;
@@ -171,15 +171,15 @@ int test_vectors_load(const char *path, TestVectors *vectors)
             .src = at + EMBED_CALL(cellul.len, CatenaFinitaCfg,
                                    .src = "\"input_len\": ", .cap = PLATFORM_TEXT_TO_TERMINATOR),
             .end = (const char **)(&after), .base = 10);
-        unsigned long long hash_digits = 0ull;
-        unsigned long long keyed_digits = 0ull;
-        unsigned long long derived_digits = 0ull;
+        unsigned long long hash_digits = 0ULL;
+        unsigned long long keyed_digits = 0ULL;
+        unsigned long long derived_digits = 0ULL;
         const char *const hash = test_string_after(after, "\"hash\": \"", &hash_digits);
         const char *const keyed = test_string_after(after, "\"keyed_hash\": \"", &keyed_digits);
         const char *const derived = test_string_after(after, "\"derive_key\": \"", &derived_digits);
         ok = (hash != NULL) && (keyed != NULL) && (derived != NULL) && (hash_digits == keyed_digits) &&
-             (hash_digits == derived_digits) && (hash_digits >= (2ull * OBSIGNATIO_SIGNUM_BYTES));
-        one->out_bytes = hash_digits / 2ull;
+             (hash_digits == derived_digits) && (hash_digits >= (2ULL * OBSIGNATIO_SIGNUM_BYTES));
+        one->out_bytes = hash_digits / 2ULL;
         one->hash = ok ? test_hex_decode(hash, hash_digits) : NULL;
         one->keyed = ok ? test_hex_decode(keyed, keyed_digits) : NULL;
         one->derived = ok ? test_hex_decode(derived, derived_digits) : NULL;
@@ -265,12 +265,12 @@ void test_device_vectors(const TestVectors *vectors, const unsigned char *patter
     for (unsigned int index = 0u; index < vectors->count; index += 1u)
     {
         const TestCase *const one = &vectors->cases[index];
-        for (unsigned long long offset = 0ull; offset < 2ull; offset += 1ull)
+        for (unsigned long long offset = 0ULL; offset < 2ULL; offset += 1ULL)
         {
-            for (unsigned long long gap = 0ull; gap < 2ull; gap += 1ull)
+            for (unsigned long long gap = 0ULL; gap < 2ULL; gap += 1ULL)
             {
                 const unsigned long long stride = one->length + gap;
-                const unsigned long long capacity = offset + (stride * TEST_LAYOUT_MESSAGES) + 1ull;
+                const unsigned long long capacity = offset + (stride * TEST_LAYOUT_MESSAGES) + 1ULL;
                 unsigned char *const host_messages =
                     (unsigned char *)platform_cell_taken((size_t)capacity, platform_place_g_program_owner, 0);
                 unsigned char *device_messages = NULL;
@@ -284,7 +284,7 @@ void test_device_vectors(const TestVectors *vectors, const unsigned char *patter
                 if (ready)
                 {
                     EMBED_CALL(memor.set, MemoriaCfg, .dst = host_messages, .bytes = (size_t)capacity, .val = 0xFF);
-                    for (unsigned long long message = 0ull; message < TEST_LAYOUT_MESSAGES; message += 1ull)
+                    for (unsigned long long message = 0ULL; message < TEST_LAYOUT_MESSAGES; message += 1ULL)
                     {
                         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &host_messages[offset + (message * stride)],
                                    .src = pattern, .bytes = (size_t)one->length);
@@ -300,7 +300,7 @@ void test_device_vectors(const TestVectors *vectors, const unsigned char *patter
                                     (test_many(&device_messages[offset], TEST_LAYOUT_MESSAGES, one->length, stride, key,
                                                test_modes[mode], device_signa) == 0L) &&
                                     (platform_device_crossed_out(signa, device_signa, sizeof(signa)));
-                    for (unsigned long long message = 0ull; message < TEST_LAYOUT_MESSAGES; message += 1ull)
+                    for (unsigned long long message = 0ULL; message < TEST_LAYOUT_MESSAGES; message += 1ULL)
                     {
                         test_count(
                             results,
@@ -329,7 +329,7 @@ void test_device_context(const TestVectors *vectors, const unsigned char *contex
         (platform_device_room_taken(OBSIGNATIO_SIGNUM_BYTES, platform_place_g_program_owner, 1,
                                     (void **)&device_signum)) &&
         (platform_device_crossed_into(device_context, vectors->context, (size_t)length)) &&
-        (test_many(device_context, 1ull, length, length, NULL, OBSIGNATIO_MODE_CONTEXT, device_signum) == 0L) &&
+        (test_many(device_context, 1ULL, length, length, NULL, OBSIGNATIO_MODE_CONTEXT, device_signum) == 0L) &&
         (platform_device_crossed_out(signum, device_signum, OBSIGNATIO_SIGNUM_BYTES));
     test_count(results, ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = signum, .other = context_key,
                                            .bytes = OBSIGNATIO_SIGNUM_BYTES) == 0));

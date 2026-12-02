@@ -3,11 +3,11 @@
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
-#define BLOCK 64ull
-#define K_BITS 5ull
-#define ESCAPE 24ull
+#define BLOCK 64ULL
+#define K_BITS 5ULL
+#define ESCAPE 24ULL
 
-#define GOLDEN_TURN 0x9E3779B97F4A7C15ull
+#define GOLDEN_TURN 0x9E3779B97F4A7C15ULL
 
 typedef int Integer;
 
@@ -23,34 +23,34 @@ static long long unzigzag(unsigned int value)
 
 static long long floor_shift(long long value, unsigned int shift)
 {
-    return (value >= 0) ? (value >> shift) : -(((-value) + (1ll << shift) - 1) >> shift);
+    return (value >= 0) ? (value >> shift) : -(((-value) + (1LL << shift) - 1) >> shift);
 }
 
 static unsigned long long rice_bits(const unsigned int *values, unsigned long long count)
 {
-    unsigned long long total = 0ull;
-    for (unsigned long long at = 0ull; at < count; at += BLOCK)
+    unsigned long long total = 0ULL;
+    for (unsigned long long at = 0ULL; at < count; at += BLOCK)
     {
         const unsigned long long take = ((count - at) < BLOCK) ? (count - at) : BLOCK;
-        unsigned long long sum = 0ull;
-        for (unsigned long long i = 0ull; i < take; i += 1ull)
+        unsigned long long sum = 0ULL;
+        for (unsigned long long i = 0ULL; i < take; i += 1ULL)
         {
             sum += values[at + i];
         }
         unsigned int guess = 0u;
-        while ((guess < 32u) && (((sum / take) >> guess) != 0ull))
+        while ((guess < 32u) && (((sum / take) >> guess) != 0ULL))
         {
             guess += 1u;
         }
         const unsigned int low = (guess > 2u) ? guess - 2u : 0u, high = ((guess + 1u) < 31u) ? guess + 1u : 31u;
-        unsigned long long best = ~0ull;
+        unsigned long long best = ~0ULL;
         for (unsigned int k = low; k <= high; k += 1u)
         {
             unsigned long long bits = K_BITS;
-            for (unsigned long long i = 0ull; i < take; i += 1ull)
+            for (unsigned long long i = 0ULL; i < take; i += 1ULL)
             {
                 const unsigned long long q = values[at + i] >> k;
-                bits += (q < ESCAPE) ? (q + 1ull + k) : (ESCAPE + 32ull);
+                bits += (q < ESCAPE) ? (q + 1ULL + k) : (ESCAPE + 32ULL);
             }
             best = (bits < best) ? bits : best;
         }
@@ -61,30 +61,30 @@ static unsigned long long rice_bits(const unsigned int *values, unsigned long lo
 
 static void lift_forward(Integer *line, unsigned long long n, Integer *scratch)
 {
-    if (n < 2ull)
+    if (n < 2ULL)
     {
         return;
     }
-    const unsigned long long lows = (n + 1ull) / 2ull, highs = n / 2ull;
+    const unsigned long long lows = (n + 1ULL) / 2ULL, highs = n / 2ULL;
     Integer *const high = scratch;
-    for (unsigned long long i = 0ull; i < highs; i += 1ull)
+    for (unsigned long long i = 0ULL; i < highs; i += 1ULL)
     {
-        const long long left = line[2ull * i];
-        const long long right = ((2ull * i + 2ull) < n) ? line[2ull * i + 2ull] : left;
-        high[i] = (Integer)(line[2ull * i + 1ull] - floor_shift(left + right, 1u));
+        const long long left = line[2ULL * i];
+        const long long right = ((2ULL * i + 2ULL) < n) ? line[2ULL * i + 2ULL] : left;
+        high[i] = (Integer)(line[2ULL * i + 1ULL] - floor_shift(left + right, 1u));
     }
     Integer *const low = scratch + highs;
-    for (unsigned long long i = 0ull; i < lows; i += 1ull)
+    for (unsigned long long i = 0ULL; i < lows; i += 1ULL)
     {
-        const long long before = (i > 0ull) ? high[i - 1ull] : high[0];
+        const long long before = (i > 0ULL) ? high[i - 1ULL] : high[0];
         const long long after = (i < highs) ? high[i] : before;
-        low[i] = (Integer)(line[2ull * i] + floor_shift(before + after + 2, 2u));
+        low[i] = (Integer)(line[2ULL * i] + floor_shift(before + after + 2, 2u));
     }
-    for (unsigned long long i = 0ull; i < lows; i += 1ull)
+    for (unsigned long long i = 0ULL; i < lows; i += 1ULL)
     {
         line[i] = low[i];
     }
-    for (unsigned long long i = 0ull; i < highs; i += 1ull)
+    for (unsigned long long i = 0ULL; i < highs; i += 1ULL)
     {
         line[lows + i] = high[i];
     }
@@ -96,7 +96,7 @@ static void lift_axis(Integer *data, const unsigned long long *stride, const uns
     // a line of the axis and the lift's room, cells of the temporary tier that the call gives back
     Integer *const line =
         (Integer *)platform_cell_taken(extent[axis] * sizeof(Integer), platform_place_g_program_owner, 1);
-    Integer *const scratch = (Integer *)platform_cell_taken((extent[axis] * 2ull + 2ull) * sizeof(Integer),
+    Integer *const scratch = (Integer *)platform_cell_taken((extent[axis] * 2ULL + 2ULL) * sizeof(Integer),
                                                             platform_place_g_program_owner, 1);
     if ((line == NULL) || (scratch == NULL))
     {
@@ -115,19 +115,19 @@ static void lift_axis(Integer *data, const unsigned long long *stride, const uns
             at += 1u;
         }
     }
-    for (unsigned long long i = 0ull; i < other[0]; i += 1ull)
+    for (unsigned long long i = 0ULL; i < other[0]; i += 1ULL)
     {
-        for (unsigned long long j = 0ull; j < other[1]; j += 1ull)
+        for (unsigned long long j = 0ULL; j < other[1]; j += 1ULL)
         {
-            for (unsigned long long k = 0ull; k < other[2]; k += 1ull)
+            for (unsigned long long k = 0ULL; k < other[2]; k += 1ULL)
             {
                 const unsigned long long base = i * other_stride[0] + j * other_stride[1] + k * other_stride[2];
-                for (unsigned long long p = 0ull; p < extent[axis]; p += 1ull)
+                for (unsigned long long p = 0ULL; p < extent[axis]; p += 1ULL)
                 {
                     line[p] = data[base + p * stride[axis]];
                 }
                 lift_forward(line, extent[axis], scratch);
-                for (unsigned long long p = 0ull; p < extent[axis]; p += 1ull)
+                for (unsigned long long p = 0ULL; p < extent[axis]; p += 1ULL)
                 {
                     data[base + p * stride[axis]] = line[p];
                 }
@@ -194,15 +194,15 @@ static int scan_shell_order(const void *left, const void *right)
 // the places of a shell in the golden order of their ranks: below 0, 0 or above 0
 static int scan_golden_order(const void *left, const void *right)
 {
-    const unsigned long long one = (*(const unsigned long long *)left + 1ull) * GOLDEN_TURN;
-    const unsigned long long other = (*(const unsigned long long *)right + 1ull) * GOLDEN_TURN;
+    const unsigned long long one = (*(const unsigned long long *)left + 1ULL) * GOLDEN_TURN;
+    const unsigned long long other = (*(const unsigned long long *)right + 1ULL) * GOLDEN_TURN;
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
 // a cell of the temporary tier of `count` elements of `size` bytes, NULL where the pool cannot meet it
 static void *scan_cell(unsigned long long count, unsigned long long size)
 {
-    return platform_cell_taken((count != 0ull) ? (count * size) : size, platform_place_g_program_owner, 1);
+    return platform_cell_taken((count != 0ULL) ? (count * size) : size, platform_place_g_program_owner, 1);
 }
 
 int program_main(int argc, char **argv)
@@ -264,10 +264,10 @@ int program_main(int argc, char **argv)
         return 1;
     }
     platform_file_close(stack);
-    const unsigned long long raw_bytes = lanes * 2ull;
-    const unsigned long long stride[4] = {voxels, extent[2] * extent[3], extent[3], 1ull};
+    const unsigned long long raw_bytes = lanes * 2ULL;
+    const unsigned long long stride[4] = {voxels, extent[2] * extent[3], extent[3], 1ULL};
 
-    for (unsigned long long i = 0ull; i < lanes; i += 1ull)
+    for (unsigned long long i = 0ULL; i < lanes; i += 1ULL)
     {
         data[i] = raw[i];
     }
@@ -275,7 +275,7 @@ int program_main(int argc, char **argv)
     static unsigned long long s_box[SCAN_FLOORS + 1u][4];
     unsigned int floors = 0u;
     unsigned long long sub[4] = {extent[0], extent[1], extent[2], extent[3]};
-    while ((floors < SCAN_FLOORS) && ((sub[0] > 1ull) || (sub[1] > 1ull) || (sub[2] > 1ull) || (sub[3] > 1ull)))
+    while ((floors < SCAN_FLOORS) && ((sub[0] > 1ULL) || (sub[1] > 1ULL) || (sub[2] > 1ULL) || (sub[3] > 1ULL)))
     {
         for (unsigned int axis = 0u; axis < 4u; axis += 1u)
         {
@@ -284,25 +284,25 @@ int program_main(int argc, char **argv)
         floors += 1u;
         for (unsigned int axis = 0u; axis < 4u; axis += 1u)
         {
-            if (sub[axis] > 1ull)
+            if (sub[axis] > 1ULL)
             {
                 lift_axis(data, stride, sub, axis);
             }
         }
         for (unsigned int axis = 0u; axis < 4u; axis += 1u)
         {
-            sub[axis] = (sub[axis] + 1ull) / 2ull;
+            sub[axis] = (sub[axis] + 1ULL) / 2ULL;
         }
     }
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
-        s_box[floors][axis] = 1ull;
+        s_box[floors][axis] = 1ULL;
     }
-    for (unsigned long long i = 0ull; i < lanes; i += 1ull)
+    for (unsigned long long i = 0ULL; i < lanes; i += 1ULL)
     {
         naturals[i] = zigzag(data[i]);
     }
-    const unsigned long long base_bytes = (rice_bits(naturals, lanes) + 7ull) / 8ull;
+    const unsigned long long base_bytes = (rice_bits(naturals, lanes) + 7ULL) / 8ULL;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -310,9 +310,9 @@ int program_main(int argc, char **argv)
         mmgr_line_put(output_line, " ");
         mmgr_line_decimal_columns(output_line, base_bytes, 12u);
         mmgr_line_put(output_line, " bytes, ");
-        mmgr_line_decimal_columns(output_line, 100ull * base_bytes / raw_bytes, 3u);
+        mmgr_line_decimal_columns(output_line, 100ULL * base_bytes / raw_bytes, 3u);
         mmgr_line_put(output_line, ".");
-        mmgr_line_decimal(output_line, (1000ull * base_bytes / raw_bytes) % 10ull, 1u);
+        mmgr_line_decimal(output_line, (1000ULL * base_bytes / raw_bytes) % 10ULL, 1u);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, " of raw");
         mmgr_line_ch(output_line, '\n');
@@ -327,7 +327,7 @@ int program_main(int argc, char **argv)
     {
         const unsigned long long ey = s_box[level][2], ex = s_box[level][3], iy = s_box[level + 1u][2],
                                  ix = s_box[level + 1u][3];
-        const Rectangle pieces[3] = {{0ull, iy, ix, ex}, {iy, ey, 0ull, ix}, {iy, ey, ix, ex}};
+        const Rectangle pieces[3] = {{0ULL, iy, ix, ex}, {iy, ey, 0ULL, ix}, {iy, ey, ix, ex}};
         for (unsigned int each = 0u; each < 3u; each += 1u)
         {
             if ((pieces[each].y1 > pieces[each].y0) && (pieces[each].x1 > pieces[each].x0))
@@ -337,11 +337,11 @@ int program_main(int argc, char **argv)
             }
         }
     }
-    s_rectangles[rectangle_count] = Rectangle{0ull, s_box[floors][2], 0ull, s_box[floors][3]};
+    s_rectangles[rectangle_count] = Rectangle{0ULL, s_box[floors][2], 0ULL, s_box[floors][3]};
     rectangle_count += 1u;
     // every rectangle's offsets one after another, the largest rectangle's area, and their sum
-    unsigned long long area_most = 0ull;
-    unsigned long long area_all = 0ull;
+    unsigned long long area_most = 0ULL;
+    unsigned long long area_all = 0ULL;
     for (unsigned int index = 0u; index < rectangle_count; index += 1u)
     {
         const unsigned long long area =
@@ -376,19 +376,19 @@ int program_main(int argc, char **argv)
                                   "shells, each in the golden order"};
     for (int order = 0; order < 3; order += 1)
     {
-        unsigned long long written = 0ull;
+        unsigned long long written = 0ULL;
         for (unsigned int index = 0u; index < rectangle_count; index += 1u)
         {
             const Rectangle &piece = s_rectangles[index];
-            unsigned long long count = 0ull;
-            for (unsigned long long y = piece.y0; y < piece.y1; y += 1ull)
+            unsigned long long count = 0ULL;
+            for (unsigned long long y = piece.y0; y < piece.y1; y += 1ULL)
             {
-                for (unsigned long long x = piece.x0; x < piece.x1; x += 1ull)
+                for (unsigned long long x = piece.x0; x < piece.x1; x += 1ULL)
                 {
                     places[count] =
-                        Place{(long long)(2ull * y) - (long long)(piece.y0 + piece.y1 - 1ull),
-                              (long long)(2ull * x) - (long long)(piece.x0 + piece.x1 - 1ull), y * extent[3] + x};
-                    count += 1ull;
+                        Place{(long long)(2ULL * y) - (long long)(piece.y0 + piece.y1 - 1ULL),
+                              (long long)(2ULL * x) - (long long)(piece.x0 + piece.x1 - 1ULL), y * extent[3] + x};
+                    count += 1ULL;
                 }
             }
             if (order == 1)
@@ -400,60 +400,60 @@ int program_main(int argc, char **argv)
             {
                 (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = sizeof(Place), .scratch = places_room,
                                  .count = count, .order = scan_shell_order);
-                unsigned long long golden_count = 0ull;
-                for (unsigned long long start = 0ull; start < count;)
+                unsigned long long golden_count = 0ULL;
+                for (unsigned long long start = 0ULL; start < count;)
                 {
                     unsigned long long end = start;
                     while ((end < count) && (radius_of(places[end]) == radius_of(places[start])))
                     {
-                        end += 1ull;
+                        end += 1ULL;
                     }
-                    for (unsigned long long at = 0ull; at < (end - start); at += 1ull)
+                    for (unsigned long long at = 0ULL; at < (end - start); at += 1ULL)
                     {
                         ranked[at] = at;
                     }
                     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ranked, .bytes = sizeof(unsigned long long),
                                      .scratch = ranked_room, .count = end - start, .order = scan_golden_order);
-                    for (unsigned long long at = 0ull; at < (end - start); at += 1ull)
+                    for (unsigned long long at = 0ULL; at < (end - start); at += 1ULL)
                     {
                         golden[golden_count] = places[start + ranked[at]];
-                        golden_count += 1ull;
+                        golden_count += 1ULL;
                     }
                     start = end;
                 }
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = golden,
                            .bytes = (size_t)(count * sizeof(Place)));
             }
-            for (unsigned long long at = 0ull; at < count; at += 1ull)
+            for (unsigned long long at = 0ULL; at < count; at += 1ULL)
             {
                 offsets[written] = places[at].offset;
-                written += 1ull;
+                written += 1ULL;
             }
         }
-        unsigned long long streamed = 0ull;
-        for (unsigned long long plane = 0ull; plane < extent[0] * extent[1]; plane += 1ull)
+        unsigned long long streamed = 0ULL;
+        for (unsigned long long plane = 0ULL; plane < extent[0] * extent[1]; plane += 1ULL)
         {
-            for (unsigned long long at = 0ull; at < written; at += 1ull)
+            for (unsigned long long at = 0ULL; at < written; at += 1ULL)
             {
                 stream[streamed] = naturals[plane * stride[1] + offsets[at]];
-                streamed += 1ull;
+                streamed += 1ULL;
             }
         }
-        const unsigned long long bytes = (rice_bits(stream, streamed) + 7ull) / 8ull;
+        const unsigned long long bytes = (rice_bits(stream, streamed) + 7ULL) / 8ULL;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = undone, .bytes = (size_t)(lanes * sizeof(Integer)), .val = 0);
-        unsigned long long cursor = 0ull;
-        for (unsigned long long plane = 0ull; plane < extent[0] * extent[1]; plane += 1ull)
+        unsigned long long cursor = 0ULL;
+        for (unsigned long long plane = 0ULL; plane < extent[0] * extent[1]; plane += 1ULL)
         {
-            for (unsigned long long at = 0ull; at < written; at += 1ull)
+            for (unsigned long long at = 0ULL; at < written; at += 1ULL)
             {
                 undone[plane * stride[1] + offsets[at]] = (Integer)unzigzag(stream[cursor]);
-                cursor += 1ull;
+                cursor += 1ULL;
             }
         }
-        unsigned long long differ = (cursor == lanes) ? 0ull : 1ull;
-        for (unsigned long long i = 0ull; i < lanes; i += 1ull)
+        unsigned long long differ = (cursor == lanes) ? 0ULL : 1ULL;
+        for (unsigned long long i = 0ULL; i < lanes; i += 1ULL)
         {
-            differ += (undone[i] != data[i]) ? 1ull : 0ull;
+            differ += (undone[i] != data[i]) ? 1ULL : 0ULL;
         }
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -462,9 +462,9 @@ int program_main(int argc, char **argv)
             mmgr_line_put(output_line, " ");
             mmgr_line_decimal_columns(output_line, bytes, 12u);
             mmgr_line_put(output_line, " bytes, ");
-            mmgr_line_decimal_columns(output_line, 100ull * bytes / raw_bytes, 3u);
+            mmgr_line_decimal_columns(output_line, 100ULL * bytes / raw_bytes, 3u);
             mmgr_line_put(output_line, ".");
-            mmgr_line_decimal(output_line, (1000ull * bytes / raw_bytes) % 10ull, 1u);
+            mmgr_line_decimal(output_line, (1000ULL * bytes / raw_bytes) % 10ULL, 1u);
             mmgr_line_ch(output_line, '%');
             mmgr_line_put(output_line, " of raw, ");
             {

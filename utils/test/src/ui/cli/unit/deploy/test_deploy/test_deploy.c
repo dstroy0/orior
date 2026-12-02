@@ -11,7 +11,7 @@ static CliDeployRun s_run;
 static const char s_script[] = "#!/bin/sh\r\necho hi\r\n";
 
 static char s_printed[1024];
-static VerbaLinea s_printed_line = {s_printed, sizeof(s_printed), 0ull};
+static VerbaLinea s_printed_line = {s_printed, sizeof(s_printed), 0ULL};
 static unsigned char s_stream[8192];
 static char s_long_name[256];
 static char s_release[32];
@@ -27,7 +27,7 @@ static const char *left_out_by(const char *path)
 // the release named `seconds` after 1970 began
 static const char *release_named(unsigned long long seconds)
 {
-    VerbaLinea line = {s_release, sizeof(s_release), 0ull};
+    VerbaLinea line = {s_release, sizeof(s_release), 0ULL};
     EMBED_CALL(cli_deploy_out_seconds_internal.release_name, CliDeployOutSecondsCtx, .run = &s_run, .seconds = seconds, .out = &line);
     (void)mmgr_line_finish(&line);
     return s_release;
@@ -38,14 +38,14 @@ static int position_is_local(const char *text)
 {
     CliDeployPosition place;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_deploy_text_internal.place, CliDeployTextCtx, .run = &s_run, .text = text, .root = "C:/tree", .position_out = &place, .err_msg = &err_msg) ? place.here : -1;
 }
 
 // a line the run prints appended to the others, `|` between them
 static void line_printed(const CliEachLineSizeCfg *args)
 {
-    mmgr_line_put(&s_printed_line, (s_printed_line.at > 0ull) ? "|" : "");
+    mmgr_line_put(&s_printed_line, (s_printed_line.at > 0ULL) ? "|" : "");
     mmgr_line_put_n(&s_printed_line, args->line, args->size);
 }
 
@@ -56,7 +56,7 @@ static unsigned long long tar_written(void)
     char path[CLI_PATH_MAX_LEN];
     char tar[CLI_PATH_MAX_LEN];
     char folder[CLI_PATH_MAX_LEN];
-    VerbaLinea name = {s_long_name, sizeof(s_long_name), 0ull};
+    VerbaLinea name = {s_long_name, sizeof(s_long_name), 0ULL};
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
         mmgr_line_put(&name, "folder");
@@ -72,19 +72,19 @@ static unsigned long long tar_written(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = s_script, .size = sizeof(s_script) - 1u));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "stream.tar", .joined = tar);
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_run.root = dir;
     s_run.deployment.from = ".";
     CliDeploySent sent[2] = {{"run.sh", 0755u, ""}, {s_long_name, 0644u, ""}};
     s_run.sent = sent;
     s_run.sents = 2u;
-    const int written = EMBED_CALL(cli_deploy_err_msg_path_internal.tar, CliDeployErrMsgPathCtx, .run = &s_run, .path = tar, .preserved = NULL, .preserved_count = 0u, .time = 1000ull, .err_msg = &err_msg);
+    const int written = EMBED_CALL(cli_deploy_err_msg_path_internal.tar, CliDeployErrMsgPathCtx, .run = &s_run, .path = tar, .preserved = NULL, .preserved_count = 0u, .time = 1000ULL, .err_msg = &err_msg);
     s_run.sent = NULL;
     s_run.sents = 0u;
     TEST_ASSERT_TRUE(written);
     const unsigned long long size = qry_member_file_read(tar, s_stream, sizeof(s_stream));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(2048ull, size);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(2048ULL, size);
     return size;
 }
 
@@ -139,12 +139,12 @@ void test_a_name_starting_like_a_folder_is_sent(void)
 
 void test_a_release_is_named_by_its_utc_time(void)
 {
-    TEST_ASSERT_EQUAL_STRING("19700101-000000", release_named(0ull));
+    TEST_ASSERT_EQUAL_STRING("19700101-000000", release_named(0ULL));
 }
 
 void test_a_release_is_named_to_the_second(void)
 {
-    TEST_ASSERT_EQUAL_STRING("20261010-224453", release_named(1791672293ull));
+    TEST_ASSERT_EQUAL_STRING("20261010-224453", release_named(1791672293ULL));
 }
 
 void test_a_position_on_a_machine_is_not_local(void)
@@ -190,12 +190,12 @@ void test_a_long_name_goes_in_a_pax_header(void)
     (void)tar_written();
     TEST_ASSERT_EQUAL_CHAR('x', (char)s_stream[1024 + 156]);
     char pax[300];
-    VerbaLinea pax_line = {pax, sizeof(pax), 0ull};
+    VerbaLinea pax_line = {pax, sizeof(pax), 0ULL};
     mmgr_line_put(&pax_line, "path=");
     mmgr_line_put(&pax_line, s_long_name);
     (void)mmgr_line_finish(&pax_line);
     int named = 0;
-    for (unsigned long long at = 1536ull; at + pax_line.at <= 2048ull; at += 1ull)
+    for (unsigned long long at = 1536ULL; at + pax_line.at <= 2048ULL; at += 1ULL)
     {
         named |= memor.cmp(&(MemoriaCfg){.src = s_stream + at, .other = pax, .bytes = pax_line.at}) == 0;
     }
@@ -204,15 +204,15 @@ void test_a_long_name_goes_in_a_pax_header(void)
 
 void test_a_tar_stream_is_complete_blocks(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(0ull, tar_written() % 512ull);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, tar_written() % 512ULL);
 }
 
 void test_a_difference_shows_the_removed_and_added_lines(void)
 {
-    s_printed_line.at = 0ull;
+    s_printed_line.at = 0ULL;
     s_run.print = line_printed;
     s_run.context = NULL;
-    EMBED_CALL(cli_deploy_old_internal.difference, CliDeployOldCtx, .run = &s_run, .old = "a\nb\nc\n", .old_size = 6ull, .new_text = "a\nB\nc\n", .new_size = 6ull);
+    EMBED_CALL(cli_deploy_old_internal.difference, CliDeployOldCtx, .run = &s_run, .old = "a\nb\nc\n", .old_size = 6ULL, .new_text = "a\nB\nc\n", .new_size = 6ULL);
     CLI_TEST_ASSERT_TEXT("  @@ line 2|  - b|  + B", s_printed, s_printed_line.at);
 }
 

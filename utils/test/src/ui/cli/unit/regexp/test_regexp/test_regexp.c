@@ -22,7 +22,7 @@ static char s_found[1u << 18u];
 static int pattern_read(const char *source, const char *flags)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &s_regexp, .work_state = &s_work_state);
     return EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &s_regexp, .source = source, .flags = flags,
                       .err_msg = &err_msg);
@@ -35,13 +35,13 @@ static unsigned long long characters_of(const char *text)
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text, .size = size, .characters = s_characters,
                    .capacity_u64 = sizeof(s_characters) / sizeof(s_characters[0]));
-    unsigned long long character = 0ull;
-    for (unsigned long long at = 0ull; at < size; at += 1ull)
+    unsigned long long character = 0ULL;
+    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
     {
         if ((((unsigned char)text[at]) & 0xc0u) != 0x80u)
         {
             s_offset[character] = at;
-            character += 1ull;
+            character += 1ULL;
         }
     }
     s_offset[count] = size;
@@ -72,7 +72,7 @@ static int matched_at(const char *source, const char *flags, const char *text, u
 static void assert_match(const char *wanted, const char *source, const char *flags, const char *text,
                          unsigned long long from)
 {
-    unsigned long long taken = 0ull;
+    unsigned long long taken = 0ULL;
     TEST_ASSERT_TRUE_MESSAGE(matched_at(source, flags, text, from, &taken), source);
     TEST_ASSERT_EQUAL_STRING_MESSAGE(wanted, s_found, source);
 }
@@ -80,7 +80,7 @@ static void assert_match(const char *wanted, const char *source, const char *fla
 // `source` with `flags` does not match at character `from` of `text`
 static void assert_no_match(const char *source, const char *flags, const char *text, unsigned long long from)
 {
-    unsigned long long taken = 0ull;
+    unsigned long long taken = 0ULL;
     TEST_ASSERT_FALSE_MESSAGE(matched_at(source, flags, text, from, &taken), source);
 }
 
@@ -89,10 +89,10 @@ static void assert_groups(const char *wanted, const char *source, const char *te
 {
     const unsigned long long count = characters_of(text);
     char out[256];
-    VerbaLinea line = {out, sizeof(out), 0ull};
+    VerbaLinea line = {out, sizeof(out), 0ULL};
     TEST_ASSERT_TRUE(pattern_read(source, ""));
     TEST_ASSERT_TRUE(EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = &s_regexp,
-                                .text_u32s = s_characters, .length = count, .at = 0ull, .groups = s_groups));
+                                .text_u32s = s_characters, .length = count, .at = 0ULL, .groups = s_groups));
     for (unsigned int group = 0u; group <= s_regexp.groups; group += 1u)
     {
         mmgr_line_put(&line, (group > 0u) ? "|" : "");
@@ -113,7 +113,7 @@ static void assert_groups(const char *wanted, const char *source, const char *te
 static void run_written(unsigned int count, const char *after)
 {
     memor.set(&(MemoriaCfg){.dst = s_text, .val = 'a', .bytes = count});
-    memor.cpy(&(MemoriaCfg){.dst = s_text + count, .src = after, .bytes = CLI_UNITY_LENGTH(after) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_text + count, .src = after, .bytes = CLI_UNITY_LENGTH(after) + 1ULL});
 }
 
 void setUp(void)
@@ -127,167 +127,167 @@ void tearDown(void)
 
 void test_a_digit_class_repeats(void)
 {
-    assert_match("123", "\\d+", "", "123abc", 0ull);
+    assert_match("123", "\\d+", "", "123abc", 0ULL);
 }
 
 void test_a_set_of_ranges_and_a_word_class(void)
 {
-    assert_match("abc_1$", "[a-z_][\\w$]*", "", "abc_1$ x", 0ull);
+    assert_match("abc_1$", "[a-z_][\\w$]*", "", "abc_1$ x", 0ULL);
 }
 
 void test_a_negated_set_with_escapes(void)
 {
-    assert_match("ab", "[^\\]\\\\]+", "", "ab\\]", 0ull);
+    assert_match("ab", "[^\\]\\\\]+", "", "ab\\]", 0ULL);
 }
 
 void test_a_hexadecimal_number_with_a_suffix(void)
 {
-    assert_match("0xFFul", "0[xX][\\da-fA-F_]+[uUlLzZ]*", "", "0xFFul;", 0ull);
+    assert_match("0xFFul", "0[xX][\\da-fA-F_]+[uUlLzZ]*", "", "0xFFul;", 0ULL);
 }
 
 void test_a_bounded_repeat_ends_at_a_boundary(void)
 {
-    assert_match("#fff", "#[\\da-fA-F]{3,8}\\b", "", "#fff;", 0ull);
+    assert_match("#fff", "#[\\da-fA-F]{3,8}\\b", "", "#fff;", 0ULL);
 }
 
 void test_a_bounded_repeat_with_no_boundary_does_not_match(void)
 {
-    assert_no_match("#[\\da-fA-F]{3,8}\\b", "", "#ffg", 0ull);
+    assert_no_match("#[\\da-fA-F]{3,8}\\b", "", "#ffg", 0ULL);
 }
 
 void test_an_exact_repeat(void)
 {
-    assert_match("aa", "a{2}", "", "aaa", 0ull);
+    assert_match("aa", "a{2}", "", "aaa", 0ULL);
 }
 
 void test_an_open_repeat(void)
 {
-    assert_match("aaaa", "a{2,}", "", "aaaa", 0ull);
+    assert_match("aaaa", "a{2,}", "", "aaaa", 0ULL);
 }
 
 void test_a_brace_with_no_least_is_literal(void)
 {
-    assert_match("a{,2}", "a{,2}", "", "a{,2}", 0ull);
+    assert_match("a{,2}", "a{,2}", "", "a{,2}", 0ULL);
 }
 
 void test_an_escaped_dot_is_a_dot(void)
 {
-    assert_no_match("\\.", "", "x", 0ull);
+    assert_no_match("\\.", "", "x", 0ULL);
 }
 
 void test_a_dot_stops_at_a_line_end(void)
 {
-    assert_match("ab", ".*", "", "ab\ncd", 0ull);
+    assert_match("ab", ".*", "", "ab\ncd", 0ULL);
 }
 
 void test_hexadecimal_and_code_point_escapes(void)
 {
-    assert_match("ABC", "A\\x42\\u{43}", "", "ABC", 0ull);
+    assert_match("ABC", "A\\x42\\u{43}", "", "ABC", 0ULL);
 }
 
 void test_a_match_is_sticky_at_its_position(void)
 {
-    assert_match("word", "\\w+", "", "  word", 2ull);
+    assert_match("word", "\\w+", "", "  word", 2ULL);
 }
 
 void test_a_match_does_not_search_ahead(void)
 {
-    assert_no_match("\\w+", "", "  word", 0ull);
+    assert_no_match("\\w+", "", "  word", 0ULL);
 }
 
 void test_a_start_anchor_at_the_start(void)
 {
-    assert_match("  :label", "^\\s*:\\w+", "", "  :label", 0ull);
+    assert_match("  :label", "^\\s*:\\w+", "", "  :label", 0ULL);
 }
 
 void test_a_start_anchor_past_the_start_does_not_match(void)
 {
-    assert_no_match("^:\\w+", "", "x:label", 1ull);
+    assert_no_match("^:\\w+", "", "x:label", 1ULL);
 }
 
 void test_an_end_anchor_at_the_end(void)
 {
-    assert_match("// note", "\\/\\/.*$", "", "a // note", 2ull);
+    assert_match("// note", "\\/\\/.*$", "", "a // note", 2ULL);
 }
 
 void test_an_end_anchor_alone_matches_nothing_at_the_end(void)
 {
-    assert_match("", "$", "", "ab", 2ull);
+    assert_match("", "$", "", "ab", 2ULL);
 }
 
 void test_word_boundaries_around_a_word(void)
 {
-    assert_match("if", "\\bif\\b", "", "if(", 0ull);
+    assert_match("if", "\\bif\\b", "", "if(", 0ULL);
 }
 
 void test_word_boundaries_inside_a_longer_word_do_not_match(void)
 {
-    assert_no_match("\\bif\\b", "", "iff", 0ull);
+    assert_no_match("\\bif\\b", "", "iff", 0ULL);
 }
 
 void test_optional_groups_read_a_number(void)
 {
-    assert_match("3.25e-4", "(?:\\d[\\d_']*)?\\.?\\d[\\d_']*(?:[eE][\\-+]?\\d+)?", "", "3.25e-4 ", 0ull);
+    assert_match("3.25e-4", "(?:\\d[\\d_']*)?\\.?\\d[\\d_']*(?:[eE][\\-+]?\\d+)?", "", "3.25e-4 ", 0ULL);
 }
 
 void test_a_lookahead_that_holds(void)
 {
-    assert_match("color", "[\\w-]+(?=\\s*:)", "", "color : red", 0ull);
+    assert_match("color", "[\\w-]+(?=\\s*:)", "", "color : red", 0ULL);
 }
 
 void test_a_lookahead_that_fails(void)
 {
-    assert_no_match("[\\w-]+(?=\\s*:)", "", "color red", 0ull);
+    assert_no_match("[\\w-]+(?=\\s*:)", "", "color red", 0ULL);
 }
 
 void test_a_negative_lookahead_backs_off(void)
 {
-    assert_match("cal", "\\w+(?!\\()", "", "call(", 0ull);
+    assert_match("cal", "\\w+(?!\\()", "", "call(", 0ULL);
 }
 
 void test_the_first_alternative_wins(void)
 {
-    assert_match("cat", "cat|category", "", "category", 0ull);
+    assert_match("cat", "cat|category", "", "category", 0ULL);
 }
 
 void test_a_lazy_repeat_stops_early(void)
 {
-    assert_match("<a>", "<.*?>", "", "<a><b>", 0ull);
+    assert_match("<a>", "<.*?>", "", "<a><b>", 0ULL);
 }
 
 void test_a_greedy_repeat_runs_far(void)
 {
-    assert_match("<a><b>", "<.*>", "", "<a><b>", 0ull);
+    assert_match("<a><b>", "<.*>", "", "<a><b>", 0ULL);
 }
 
 void test_a_repeated_group(void)
 {
-    assert_match("abab", "(ab)+", "", "ababx", 0ull);
+    assert_match("abab", "(ab)+", "", "ababx", 0ULL);
 }
 
 void test_groups_backtrack_to_a_whole_match(void)
 {
-    assert_match("abcd", "(a|ab)(c|bcd)(d*)", "", "abcd", 0ull);
+    assert_match("abcd", "(a|ab)(c|bcd)(d*)", "", "abcd", 0ULL);
 }
 
 void test_a_repeated_repeat_ends(void)
 {
-    assert_match("aaab", "(a*)*b", "", "aaab", 0ull);
+    assert_match("aaab", "(a*)*b", "", "aaab", 0ULL);
 }
 
 void test_a_repeat_of_nothing_ends(void)
 {
-    assert_match("", "(x?)+$", "", "", 0ull);
+    assert_match("", "(x?)+$", "", "", 0ULL);
 }
 
 void test_an_empty_set_matches_nothing(void)
 {
-    assert_no_match("[]a", "", "a", 0ull);
+    assert_no_match("[]a", "", "a", 0ULL);
 }
 
 void test_a_negated_empty_set_matches_anything(void)
 {
-    assert_match("a]b", "[^]+", "", "a]b", 0ull);
+    assert_match("a]b", "[^]+", "", "a]b", 0ULL);
 }
 
 void test_each_group_reads_its_part(void)
@@ -302,47 +302,47 @@ void test_a_group_that_took_no_part_is_not_set(void)
 
 void test_a_backreference_with_two_groups(void)
 {
-    assert_match("r\"-(x)-\"", "[rR](['\"])(-*)[\\[({].*?[\\])}]\\2\\1", "", "r\"-(x)-\" tail", 0ull);
+    assert_match("r\"-(x)-\"", "[rR](['\"])(-*)[\\[({].*?[\\])}]\\2\\1", "", "r\"-(x)-\" tail", 0ULL);
 }
 
 void test_a_backreference_to_the_opening_quote(void)
 {
-    assert_match("'a\"b'", "(['\"]).*?\\1", "", "'a\"b' c", 0ull);
+    assert_match("'a\"b'", "(['\"]).*?\\1", "", "'a\"b' c", 0ULL);
 }
 
 void test_the_case_flag_folds_a_literal(void)
 {
-    assert_match("SELECT", "select", "i", "SELECT x", 0ull);
+    assert_match("SELECT", "select", "i", "SELECT x", 0ULL);
 }
 
 void test_the_case_flag_folds_a_range(void)
 {
-    assert_match("MiXed", "[a-z]+", "i", "MiXed1", 0ull);
+    assert_match("MiXed", "[a-z]+", "i", "MiXed1", 0ULL);
 }
 
 void test_with_no_case_flag_case_matters(void)
 {
-    assert_no_match("select", "", "SELECT", 0ull);
+    assert_no_match("select", "", "SELECT", 0ULL);
 }
 
 void test_character_and_number_properties_under_the_u_flag(void)
 {
-    assert_match("\xCE\xB1\xCE\xB2_1'", "[\\p{L}_][\\p{L}\\p{N}_']*", "u", "\xCE\xB1\xCE\xB2_1' x", 0ull);
+    assert_match("\xCE\xB1\xCE\xB2_1'", "[\\p{L}_][\\p{L}\\p{N}_']*", "u", "\xCE\xB1\xCE\xB2_1' x", 0ULL);
 }
 
 void test_a_negated_property(void)
 {
-    assert_match("ab", "\\P{N}+", "u", "ab3", 0ull);
+    assert_match("ab", "\\P{N}+", "u", "ab3", 0ULL);
 }
 
 void test_case_properties(void)
 {
-    assert_match("\xC3\x8Atre", "\\p{Lu}\\p{Ll}+", "u", "\xC3\x8Atre!", 0ull);
+    assert_match("\xC3\x8Atre", "\\p{Lu}\\p{Ll}+", "u", "\xC3\x8Atre!", 0ULL);
 }
 
 void test_with_no_u_flag_a_property_is_literal(void)
 {
-    assert_match("p{L}", "\\p{L}", "", "p{L}", 0ull);
+    assert_match("p{L}", "\\p{L}", "", "p{L}", 0ULL);
 }
 
 void test_lookbehind_is_refused(void)
@@ -377,23 +377,23 @@ void test_a_quantifier_of_nothing_is_refused(void)
 
 void test_a_string_with_escapes_matches(void)
 {
-    assert_match("\"a\\\"b\\\\\"", s_string, "", "\"a\\\"b\\\\\" rest", 0ull);
+    assert_match("\"a\\\"b\\\\\"", s_string, "", "\"a\\\"b\\\\\" rest", 0ULL);
 }
 
 void test_a_string_followed_by_a_colon_is_a_key(void)
 {
-    assert_match("\"key\"", s_keyed, "", "\"key\" : 1", 0ull);
+    assert_match("\"key\"", s_keyed, "", "\"key\" : 1", 0ULL);
 }
 
 void test_a_string_with_no_colon_is_not_a_key(void)
 {
-    assert_no_match(s_keyed, "", "\"value\", 1", 0ull);
+    assert_no_match(s_keyed, "", "\"value\", 1", 0ULL);
 }
 
 void test_a_string_of_any_length_is_taken_a_pass_at_a_time(void)
 {
-    unsigned long long taken = 0ull;
-    VerbaLinea line = {s_text, sizeof(s_text), 0ull};
+    unsigned long long taken = 0ULL;
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_ch(&line, '"');
     for (unsigned int at = 0u; at < 200000u; at += 1u)
     {
@@ -401,49 +401,49 @@ void test_a_string_of_any_length_is_taken_a_pass_at_a_time(void)
     }
     mmgr_line_put(&line, "\", next");
     (void)mmgr_line_finish(&line);
-    TEST_ASSERT_TRUE(matched_at(s_string, "", s_text, 0ull, &taken));
-    TEST_ASSERT_EQUAL_UINT64(200002ull, taken);
+    TEST_ASSERT_TRUE(matched_at(s_string, "", s_text, 0ULL, &taken));
+    TEST_ASSERT_EQUAL_UINT64(200002ULL, taken);
 }
 
 void test_a_repetition_a_pass_at_a_time_matches_as_backtracking_does(void)
 {
-    assert_match("ababc", "(?:ab|c)*", "", "ababcx", 0ull);
-    assert_match("abc", "(?:ab|c)+?c", "", "abcc", 0ull);
-    assert_match("abab", "(?:ab|c){2}", "", "ababab", 0ull);
-    assert_match("ababcc", "(?:ab|c){2,3}c", "", "ababcc", 0ull);
-    assert_match("ababcde", "(?:ab|cd)*e", "", "ababcde", 0ull);
-    assert_no_match("(?:ab|cd)+", "", "ac", 0ull);
-    assert_match("aba", "(?:ab|a)*", "", "aba", 0ull);
-    assert_match("AbA", "(?:a|b)+", "i", "AbAc", 0ull);
-    assert_match("1x2", "(?:\\d|x)+", "", "1x2y", 0ull);
+    assert_match("ababc", "(?:ab|c)*", "", "ababcx", 0ULL);
+    assert_match("abc", "(?:ab|c)+?c", "", "abcc", 0ULL);
+    assert_match("abab", "(?:ab|c){2}", "", "ababab", 0ULL);
+    assert_match("ababcc", "(?:ab|c){2,3}c", "", "ababcc", 0ULL);
+    assert_match("ababcde", "(?:ab|cd)*e", "", "ababcde", 0ULL);
+    assert_no_match("(?:ab|cd)+", "", "ac", 0ULL);
+    assert_match("aba", "(?:ab|a)*", "", "aba", 0ULL);
+    assert_match("AbA", "(?:a|b)+", "i", "AbAc", 0ULL);
+    assert_match("1x2", "(?:\\d|x)+", "", "1x2y", 0ULL);
 }
 
 void test_a_repetition_that_goes_too_deep_gives_up(void)
 {
-    unsigned long long taken = 0ull;
+    unsigned long long taken = 0ULL;
     run_written(100000u, "!");
-    TEST_ASSERT_FALSE(matched_at("(?:a|ab)*!", "", s_text, 0ull, &taken));
+    TEST_ASSERT_FALSE(matched_at("(?:a|ab)*!", "", s_text, 0ULL, &taken));
 }
 
 void test_a_repetition_inside_its_stack_matches(void)
 {
-    unsigned long long taken = 0ull;
+    unsigned long long taken = 0ULL;
     run_written(20u, "!");
-    TEST_ASSERT_TRUE(matched_at("(?:a|ab)*!", "", s_text, 0ull, &taken));
-    TEST_ASSERT_EQUAL_UINT64(21ull, taken);
+    TEST_ASSERT_TRUE(matched_at("(?:a|ab)*!", "", s_text, 0ULL, &taken));
+    TEST_ASSERT_EQUAL_UINT64(21ULL, taken);
 }
 
 void test_a_runaway_pattern_gives_up(void)
 {
-    unsigned long long taken = 0ull;
+    unsigned long long taken = 0ULL;
     run_written(40u, "!");
-    TEST_ASSERT_FALSE(matched_at("(a|aa)+$", "", s_text, 0ull, &taken));
+    TEST_ASSERT_FALSE(matched_at("(a|aa)+$", "", s_text, 0ULL, &taken));
 }
 
 // whether the ASCII byte `byte` is among the first characters `first`
 static int first_has(const RegexpFirst *first, unsigned char byte)
 {
-    return (int)((first->ascii[byte >> 6u] >> (byte & 63u)) & 1ull);
+    return (int)((first->ascii[byte >> 6u] >> (byte & 63u)) & 1ULL);
 }
 
 // the repeat node of the pattern read whose child is of `child_type`, REGEXP_NONE where none is

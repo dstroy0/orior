@@ -28,8 +28,8 @@ static int git_run_result(const char *one, const char *two, const char *three, c
     {
         count += 1u;
     }
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     const int run_result = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root, .request = words, .count = count, .out = &out, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
     return run_result;
@@ -59,7 +59,7 @@ static const char *file_read(const char *name)
 static void assert_clone_folder(const char *url)
 {
     char folder[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_git_err_msg_folder.clone_folder, CliGitErrMsgFolderCfg, .url = url, .parent = "work", .folder = folder, .err_msg = &err_msg), url);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("work/orior", folder, url);
 }
@@ -68,7 +68,7 @@ static void assert_clone_folder(const char *url)
 static void assert_no_clone_folder(const char *url)
 {
     char folder[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(cli_git_err_msg_folder.clone_folder, CliGitErrMsgFolderCfg, .url = url, .parent = "work", .folder = folder, .err_msg = &err_msg), url);
 }
 
@@ -88,8 +88,8 @@ static void part_ready(void)
 static int part_committed(const char *message)
 {
     const CliGitPart part = {"a.txt", s_part_text, sizeof(s_part_text) - 1u};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea line = {s_answer, sizeof(s_answer), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea line = {s_answer, sizeof(s_answer), 0ULL};
     const int committed = EMBED_CALL(cli_git_root.commit_parts, CliGitRootCfg, .root = s_root, .message = message, .whole = NULL, .full_files_count = 0u, .parts = &part, .part_count = 1u, .out = &line, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return committed;
@@ -98,8 +98,8 @@ static int part_committed(const char *message)
 // the branch act `act` on `name`: 1, or 0
 static int branch_acted(const char *act, const char *name, const char *to)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea line = {s_answer, sizeof(s_answer), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea line = {s_answer, sizeof(s_answer), 0ULL};
     return EMBED_CALL(cli_git_root_out.branch_act, CliGitRootOutCfg, .root = s_root, .act = act, .name_read = name, .to = to, .out = &line, .err_msg = &err_msg);
 }
 
@@ -153,7 +153,7 @@ static void graph_positioned_out(void)
 static const char *strokes_of(unsigned int index)
 {
     const CliDrawn *const drawn = &s_graph.item[index];
-    VerbaLinea line = {s_strokes, sizeof(s_strokes), 0ull};
+    VerbaLinea line = {s_strokes, sizeof(s_strokes), 0ULL};
     for (unsigned int at = 0u; at < drawn->stroke_count; at += 1u)
     {
         const unsigned int *const stroke = s_graph.stroke[drawn->first_stroke + at];
@@ -382,27 +382,27 @@ void test_a_branchs_line_has_its_own_color(void)
 
 void test_a_file_at_the_top_belongs_to_the_top_repository(void)
 {
-    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = 3u, .path = "a.txt", .length = 5ull));
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = 3u, .path = "a.txt", .length = 5ULL));
 }
 
 void test_a_file_in_a_repository_belongs_to_it(void)
 {
-    TEST_ASSERT_EQUAL_STRING("lib", EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = 3u, .path = "lib/a.txt", .length = 9ull));
+    TEST_ASSERT_EQUAL_STRING("lib", EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = 3u, .path = "lib/a.txt", .length = 9ULL));
 }
 
 void test_the_deepest_repository_owner_a_path(void)
 {
-    TEST_ASSERT_EQUAL_STRING("lib/inner", EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = 3u, .path = "lib/inner/b/c.txt", .length = 17ull));
+    TEST_ASSERT_EQUAL_STRING("lib/inner", EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = 3u, .path = "lib/inner/b/c.txt", .length = 17ULL));
 }
 
 void test_a_folder_sharing_a_prefix_is_not_the_repository(void)
 {
-    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = 3u, .path = "library/a.txt", .length = 13ull));
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos, .count = 3u, .path = "library/a.txt", .length = 13ULL));
 }
 
 void test_a_path_no_repository_contains_has_no_owner(void)
 {
-    TEST_ASSERT_NULL(EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos + 1, .count = 2u, .path = "a.txt", .length = 5ull));
+    TEST_ASSERT_NULL(EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = s_repos + 1, .count = 2u, .path = "a.txt", .length = 5ULL));
 }
 
 void test_each_status_has_one_character(void)
@@ -424,17 +424,17 @@ void test_each_lists_texts_are_released(void)
     s_graph.text.bytes = NULL;
     s_graph.text.used = 0ULL;
     s_graph.text.capacity = 0ULL;
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_git_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_git_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_git_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_git_owner));
 }
 
 void test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_released(void)
 {
-    CliGitText text = {NULL, NULL, 0ull, 0ull, 0, 0};
+    CliGitText text = {NULL, NULL, 0ULL, 0ULL, 0, 0};
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &text);
     TEST_ASSERT_NOT_NULL(text.bytes);
-    const unsigned int first = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &text, .from = "ab", .length = 2ull);
-    const unsigned int second = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &text, .from = "cd", .length = 2ull);
+    const unsigned int first = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &text, .from = "ab", .length = 2ULL);
+    const unsigned int second = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &text, .from = "cd", .length = 2ULL);
     TEST_ASSERT_EQUAL_UINT(1u, first);
     TEST_ASSERT_EQUAL_UINT(4u, second);
     TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &text, .at = 0u));
@@ -448,10 +448,10 @@ void test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_relea
     TEST_ASSERT_NOT_NULL(text.cell);
     char copied[8];
     TEST_ASSERT_EQUAL_STRING("ab", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &text, .at = first, .dst = copied, .capacity = sizeof(copied)));
-    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &text, .at = first, .dst = NULL, .capacity = 0ull));
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &text, .at = first, .dst = NULL, .capacity = 0ULL));
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &text);
     TEST_ASSERT_NULL(text.cell);
-    TEST_ASSERT_EQUAL_UINT64(0ull, text.used);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, text.used);
 }
 
 // a repository whose a.txt was committed as `first` and then as `second`
@@ -470,17 +470,17 @@ void test_the_text_before_a_commit_its_author_and_subject_and_no_remote_to_count
     two_commits_made("git_before", "one\n", "two\n");
     char head[64];
     TEST_ASSERT_TRUE(git_run_result("rev-parse", "HEAD", NULL, NULL));
-    memor.cpy(&(MemoriaCfg){.dst = head, .src = s_out, .bytes = CLI_UNITY_LENGTH(s_out) + 1ull});
-    VerbaLinea out = {s_answer, sizeof(s_answer), 0ull};
+    memor.cpy(&(MemoriaCfg){.dst = head, .src = s_out, .bytes = CLI_UNITY_LENGTH(s_out) + 1ULL});
+    VerbaLinea out = {s_answer, sizeof(s_answer), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_file.text_before, CliGitRootFileCfg, .root = s_root, .file = "a.txt", .id = head, .out = &out));
     CLI_TEST_ASSERT_TEXT("one\n", s_answer, out.at);
     TEST_ASSERT_TRUE(git_run_result("rev-list", "--max-parents=0", "HEAD", NULL));
-    out.at = 0ull;
+    out.at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_git_root_file.text_before, CliGitRootFileCfg, .root = s_root, .file = "a.txt", .id = s_out, .out = &out));
     char who[64];
     char what[64];
-    VerbaLinea name = {who, sizeof(who), 0ull};
-    VerbaLinea subject = {what, sizeof(what), 0ull};
+    VerbaLinea name = {who, sizeof(who), 0ULL};
+    VerbaLinea subject = {what, sizeof(what), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_id.new_by, CliGitRootIdCfg, .root = s_root, .id = head, .name_verba_linea_pointer = &name, .subject = &subject));
     CLI_TEST_ASSERT_TEXT("t", who, name.at);
     CLI_TEST_ASSERT_TEXT("second", what, subject.at);
@@ -492,7 +492,7 @@ void test_the_text_before_a_commit_its_author_and_subject_and_no_remote_to_count
 void test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none(void)
 {
     two_commits_made("git_stages", "one\n", "two\n");
-    VerbaLinea out = {s_answer, sizeof(s_answer), 0ull};
+    VerbaLinea out = {s_answer, sizeof(s_answer), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_git_root_file_stage.stage_text, CliGitRootFileStageCfg, .root = s_root, .file = "a.txt", .stage = 2u, .out = &out));
     TEST_ASSERT_TRUE(git_run_result("checkout", "-q", "-b", "topic"));
     cli_unity_file(s_root, "a.txt", "three\n");
@@ -504,7 +504,7 @@ void test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none(void)
     static const char *const s_stages[3] = {"two\n", "four\n", "three\n"};
     for (unsigned int stage = 1u; stage <= 3u; stage += 1u)
     {
-        out.at = 0ull;
+        out.at = 0ULL;
         TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_file_stage.stage_text, CliGitRootFileStageCfg, .root = s_root, .file = "a.txt", .stage = stage, .out = &out));
         CLI_TEST_ASSERT_TEXT(s_stages[stage - 1u], s_answer, out.at);
     }
@@ -513,7 +513,7 @@ void test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none(void)
 void test_clones_go_under_the_home_folder_and_opened_repositories_under_its_repositories(void)
 {
     char folder[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_err_msg_folder.clone_parent, CliGitErrMsgFolderCfg, .folder = folder, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0, folder[0]);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_err_msg_folder.opened_parent, CliGitErrMsgFolderCfg, .folder = folder, .err_msg = &err_msg));
@@ -536,7 +536,7 @@ void test_the_last_commits_text_is_stored_beside_a_document_on_a_worker(void)
 {
     CliShape shape;
     two_commits_made("head_later", "one\n", "two\n");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "git:head", .text = "two\n", .size = 4ull, .shape = &shape));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "git:head", .text = "two\n", .size = 4ULL, .shape = &shape));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_document.has_head, CliDocumentCfg, .key = "git:head"));
     cli_git_head_later(&(CliGitRootPathKeyCfg){.root = s_root, .path = "a.txt", .key = "git:head"});
     CliWake pause = CLI_WAKE_INIT;

@@ -20,7 +20,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define DIVIDE_TEST_LINE 8192ull
+#define DIVIDE_TEST_LINE 8192ULL
 
 #define DIVIDE_TEST_STEPS 16u
 
@@ -31,7 +31,7 @@
 #define DIVIDE_TEST_WIDE_LANES 512u
 
 // the max the test puts on the device at once: the wide sweep's 96-limb atoms and records of up to 256 limbs
-#define DIVIDE_TEST_DECLARED ((unsigned long long)DIVIDE_TEST_WIDE_LANES * (96ull + 256ull) * sizeof(unsigned int))
+#define DIVIDE_TEST_DECLARED ((unsigned long long)DIVIDE_TEST_WIDE_LANES * (96ULL + 256ULL) * sizeof(unsigned int))
 
 typedef struct
 {

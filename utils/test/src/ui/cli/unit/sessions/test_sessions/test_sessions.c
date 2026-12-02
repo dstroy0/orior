@@ -16,7 +16,7 @@ static VerbaLinea s_err_msg;
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -28,8 +28,8 @@ void tearDown(void)
 // every host ran the command into `done`
 static int stepped(int *done)
 {
-    VerbaLinea line = {s_text, sizeof(s_text), 0ull};
-    const unsigned long long until = cli_clock_milliseconds() + 10000ull;
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
     while (cli_clock_milliseconds() < until)
     {
         if (EMBED_CALL(cli_sessions.step, CliSessionsCfg, .out = &line, .done = done))
@@ -74,7 +74,7 @@ static int about_sent(void)
 // the hosts listed into s_text
 static void listed(void)
 {
-    VerbaLinea out = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
     EMBED_CALL(cli_sessions.list, CliSessionsCfg, .out = &out);
     (void)mmgr_line_finish(&out);
 }
@@ -175,8 +175,8 @@ static void repository_committed(const char *root, const char *name, const char 
     const char *const head[4] = {"git", "rev-parse", "HEAD", NULL};
     CliRunResult *const run_result = cli_run_result_alloc();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = head, .folder = root, .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &s_err_msg));
-    VerbaLinea line = {hash, CLI_NAME_MAX_LEN, 0ull};
-    mmgr_line_put_n(&line, run_result->out, (run_result->out_size > 40ull) ? 40ull : run_result->out_size);
+    VerbaLinea line = {hash, CLI_NAME_MAX_LEN, 0ULL};
+    mmgr_line_put_n(&line, run_result->out, (run_result->out_size > 40ULL) ? 40ULL : run_result->out_size);
     (void)mmgr_line_finish(&line);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
 }
@@ -200,7 +200,7 @@ void test_the_tree_is_served_on_the_loopback(void)
     char hash[CLI_NAME_MAX_LEN];
     cli_unity_folder("sessions_served", s_tree);
     repository_made(s_tree, "one.txt", "one\n", hash);
-    VerbaLinea url = {s_url, sizeof(s_url), 0ull};
+    VerbaLinea url = {s_url, sizeof(s_url), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.served, CliSessionsCfg, .root = s_tree, .address = "me@host:tree", .out = &url, .err_msg = &s_err_msg), s_error);
     (void)mmgr_line_finish(&url);
     CLI_TEST_ASSERT_CONTAINS("git://127.0.0.1:", s_url);
@@ -212,7 +212,7 @@ void test_the_tree_is_served_on_the_loopback(void)
     CLI_TEST_ASSERT_CONTAINS(hash, run_result->out);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     // a container reaches the server by the host's name a container knows
-    url.at = 0ull;
+    url.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_sessions.served, CliSessionsCfg, .root = s_tree, .address = "docker:box:/tree", .out = &url, .err_msg = &s_err_msg));
     (void)mmgr_line_finish(&url);
     CLI_TEST_ASSERT_CONTAINS("git://host.docker.internal:", s_url);

@@ -29,7 +29,7 @@ static char s_folders_tree[CLI_PATH_MAX_LEN];
 static unsigned int tree_read(const char *text, unsigned long long size)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
                .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
                .text_max = sizeof(s_text));
@@ -42,7 +42,7 @@ static unsigned int tree_read(const char *text, unsigned long long size)
 static void assert_node(unsigned int node, const char *required)
 {
     char text[512];
-    VerbaLinea line = {text, sizeof(text), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &s_json, .node = node,
                .out = &line, .indent = 0u, .sorted = 0);
     CLI_TEST_ASSERT_TEXT(required, text, line.at);
@@ -77,7 +77,7 @@ static unsigned int toy_answers(void)
 // a plugin drafted from the toy answers: its node
 static unsigned int toy_drafted(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const unsigned int plugin = EMBED_CALL(cli_plugins_err_msg_json_spec_type.draft, CliPluginsErrMsgJsonSpecTypeCfg,
                                            .json_out = &s_json, .spec = toy_answers(), .err_msg = &err_msg);
     TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, plugin);
@@ -89,7 +89,7 @@ static unsigned int rusty_drafted(void)
 {
     static const char s_rusty[] =
         "{\"name\": \"Rusty\", \"extensions\": [\"rsy\"], \"from\": \"rust\", \"keywords\": [\"fn\"]}";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const unsigned int plugin =
         EMBED_CALL(cli_plugins_err_msg_json_spec_type.draft, CliPluginsErrMsgJsonSpecTypeCfg, .json_out = &s_json,
                    .spec = tree_read(s_rusty, sizeof(s_rusty) - 1u), .err_msg = &err_msg);
@@ -107,7 +107,7 @@ static void folder_counted(const CliEachNameIsFolderCfg *args)
 // a toy plugin created in a fresh folder, its folder in s_folder
 static void toy_created(void)
 {
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     cli_unity_folder("plugins", s_dir);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_err_msg.create_in, CliPluginsErrMsgCfg, .dir = s_dir, .json = &s_json,
                                 .spec = toy_answers(), .replace = 0, .folder = s_folder, .err_msg = &err_msg));
@@ -158,7 +158,7 @@ static void parts_plugin_written(const char *main_list)
 {
     char home[CLI_PATH_MAX_LEN];
     char manifest[512];
-    VerbaLinea line = {manifest, sizeof(manifest), 0ull};
+    VerbaLinea line = {manifest, sizeof(manifest), 0ULL};
     cli_unity_folder("plugins_code_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     mmgr_line_put(&line,
@@ -186,7 +186,7 @@ static void folders_read(void)
     s_folders_run_result = 1;
     cli_unity_folder("plugins_folders_home", home);
     cli_unity_folder("plugins_folders_tree", tree);
-    VerbaLinea tree_copy = {s_folders_tree, sizeof(s_folders_tree), 0ull};
+    VerbaLinea tree_copy = {s_folders_tree, sizeof(s_folders_tree), 0ULL};
     mmgr_line_put(&tree_copy, tree);
     (void)mmgr_line_finish(&tree_copy);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
@@ -273,7 +273,7 @@ void test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its
             TEST_ASSERT_EQUAL_STRING_MESSAGE("script", type, id);
             // a script plugin that comes with orior runs the code built into the program beside its plugin.json
             TEST_ASSERT_NOT_NULL_MESSAGE(g_cli_bundled[at].code, id);
-            TEST_ASSERT_GREATER_THAN_UINT64(0ull, g_cli_bundled[at].code_size);
+            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, g_cli_bundled[at].code_size);
         }
     }
 }
@@ -290,8 +290,8 @@ void test_a_plugins_code_is_each_file_its_main_names_in_order(void)
 {
     char code[256];
     char why[CLI_PATH_MAX_LEN * 2u];
-    VerbaLinea out = {code, sizeof(code), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {code, sizeof(code), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     parts_plugin_written("[\"one.js\", \"lib/two.js\"]");
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = "parts", .out = &out, .err_msg = &err_msg));
@@ -303,8 +303,8 @@ void test_a_file_main_names_outside_its_folder_is_refused(void)
 {
     char code[256];
     char why[CLI_PATH_MAX_LEN * 2u];
-    VerbaLinea out = {code, sizeof(code), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {code, sizeof(code), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     parts_plugin_written("[\"one.js\", \"../two.js\"]");
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = "parts", .out = &out, .err_msg = &err_msg));
@@ -339,8 +339,8 @@ void test_the_languages_are_one_cell_sized_to_their_keys(void)
 {
     TEST_ASSERT_EQUAL_STRING("zig", language_of("build.zig"));
     const unsigned long long held = mmgr_owner_in_use(g_cli_plugins_owner);
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, held);
-    TEST_ASSERT_LESS_THAN_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ull * CLI_NAME_MAX_LEN, held);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, held);
+    TEST_ASSERT_LESS_THAN_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ULL * CLI_NAME_MAX_LEN, held);
 }
 
 void test_each_call_reads_the_one_cell_and_takes_none(void)
@@ -349,7 +349,7 @@ void test_each_call_reads_the_one_cell_and_takes_none(void)
     const unsigned long long held = mmgr_owner_in_use(g_cli_plugins_owner);
     TEST_ASSERT_EQUAL_STRING("yaml", language_of("config/app.yml"));
     TEST_ASSERT_EQUAL_UINT64(held, mmgr_owner_in_use(g_cli_plugins_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_plugins_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_plugins_owner));
 }
 
 void test_a_name_becomes_an_id(void)
@@ -431,13 +431,13 @@ void test_a_drafted_plugins_text_reads_back_as_itself(void)
     char again[8192];
     unsigned int root = CLI_JSON_NONE;
     const unsigned int plugin = toy_drafted();
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_plugins_json_out.text_get, CliPluginsJsonOutCfg, .json = &s_json, .plugin = plugin, .out = &out);
-    VerbaLinea line = {written, sizeof(written), 0ull};
+    VerbaLinea line = {written, sizeof(written), 0ULL};
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &s_json, .node = plugin,
                .out = &line, .indent = 0u, .sorted = 1);
     const CliJson *const read = cli_unity_parsed(s_out, out.at, &root);
-    VerbaLinea again_line = {again, sizeof(again), 0ull};
+    VerbaLinea again_line = {again, sizeof(again), 0ULL};
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = read, .node = root,
                .out = &again_line, .indent = 0u, .sorted = 1);
     TEST_ASSERT_EQUAL_UINT64(line.at, again_line.at);
@@ -474,7 +474,7 @@ void test_a_plugin_from_another_has_the_others_grammar(void)
 void test_a_plugin_from_one_not_there_is_refused(void)
 {
     static const char s_none[] = "{\"name\": \"x\", \"extensions\": [\"x\"], \"from\": \"nothing-here\"}";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_EQUAL_UINT(CLI_JSON_NONE,
                            EMBED_CALL(cli_plugins_err_msg_json_spec_type.draft, CliPluginsErrMsgJsonSpecTypeCfg,
                                       .json_out = &s_json, .spec = tree_read(s_none, sizeof(s_none) - 1u),
@@ -504,7 +504,7 @@ void test_a_plugin_created_has_a_sample_in_its_language(void)
 void test_a_plugin_is_not_overwritten_unless_requested_and_stays_one_plugin(void)
 {
     unsigned int count = 0u;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     toy_created();
     TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_err_msg.create_in, CliPluginsErrMsgCfg, .dir = s_dir, .json = &s_json,
                                  .spec = toy_answers(), .replace = 0, .folder = s_folder, .err_msg = &err_msg));
@@ -520,12 +520,12 @@ void test_a_plugin_starts_from_another_larger_than_the_answers_own_tree(void)
     // the answers parse into a JSON tree sized to fit them. The base plugin in `from` needs many times that capacity
     static const char s_from[] = "{\"name\": \"Snake\", \"extensions\": [\"snk\"], \"from\": \"python\"}";
     CliJson tight = {0};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     cli_unity_folder("plugins_from", s_dir);
     const unsigned int answers = EMBED_CALL(
         cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &tight, .text = s_from,
-        .size = sizeof(s_from) - 1u, .nodes_more = 0u, .text_more = 0ull, .err_msg = &err_msg, .owner = g_checks_owner);
-    err_msg.at = 0ull;
+        .size = sizeof(s_from) - 1u, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
+    err_msg.at = 0ULL;
     const int created = EMBED_CALL(cli_plugins_err_msg.create_in, CliPluginsErrMsgCfg, .dir = s_dir, .json = &tight,
                                    .spec = answers, .replace = 0, .folder = s_folder, .err_msg = &err_msg);
     g_platform_guard->persistent_buf_release(tight.node, mmgr_owner_of_buf(platform_pool_series(), tight.node));
@@ -545,8 +545,8 @@ void test_a_grammar_is_created_complete_from_the_trees_tables(void)
         "\"columns\": [\"word\"]}, \"tokenizer\": {\"root\": [[{\"words\": \"arrows\", \"before\": \"\\\\s\", "
         "\"after\": \"$\"}, \"operator\"], [{\"words\": \"none\"}, \"keyword\"], [\"[a-z]+\", \"identifier\"]]}}";
     char tree[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     cli_unity_folder("plugins_tables_tree", tree);
     file_written(tree, "lng/words.tsv",
                  "# the words of the check\nword\ttype\tarrow\nalpha\ttype\t->\nbeta\tplain\t-\ngamma-x\ttype\tx>\n"
@@ -577,7 +577,7 @@ void test_a_plugin_serves_no_folder_unless_matches_except_names_or_with_no_table
 void test_a_folders_grammar_is_stored_under_the_plugin_and_folder(void)
 {
     char key[CLI_NAME_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     folders_read();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "folders:alpha", .key = key,
                                 .err_msg = &err_msg));
@@ -588,8 +588,8 @@ void test_a_word_of_the_folders_table_is_colored_as_a_keyword(void)
 {
     char key[CLI_NAME_MAX_LEN];
     const char *const lines[1] = {"go x"};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     folders_read();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "folders:alpha", .key = key,
                                 .err_msg = &err_msg));
@@ -629,15 +629,15 @@ void test_a_plugins_code_is_read_from_its_folder_with_its_manifest_in_hand(void)
     char dir[CLI_PATH_MAX_LEN];
     char code[256];
     char why[CLI_PATH_MAX_LEN * 2u];
-    VerbaLinea out = {code, sizeof(code), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {code, sizeof(code), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("plugins_code_in", dir);
     file_written(dir, "a.js", "const a = 1;");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id.code_in, CliPluginsIdCfg, .id = "inline", .folder_read = dir,
                                 .text = s_manifest, .size = sizeof(s_manifest) - 1u, .out = &out, .err_msg = &err_msg));
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("const a = 1;", code);
-    out.at = 0ull;
+    out.at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_id.code_in, CliPluginsIdCfg, .id = "inline", .folder_read = dir,
                                  .text = s_outside, .size = sizeof(s_outside) - 1u, .out = &out, .err_msg = &err_msg));
 }
@@ -646,8 +646,8 @@ void test_a_draft_tree_is_sized_to_the_answers_and_holds_their_copy(void)
 {
     CliJson draft;
     char text[64];
-    VerbaLinea line = {text, sizeof(text), 0ull};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const unsigned int answers =
         EMBED_CALL(cli_plugins_err_msg_json_spec.draft_tree, CliPluginsErrMsgJsonSpecCfg, .json = &s_json,
                    .spec = toy_answers(), .draft = &draft, .err_msg = &err_msg);
@@ -664,7 +664,7 @@ void test_a_draft_tree_is_sized_to_the_answers_and_holds_their_copy(void)
 
 void test_a_plugins_sample_tries_a_comment_a_keyword_a_type_and_a_constant(void)
 {
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     const unsigned int plugin = toy_drafted();
     EMBED_CALL(cli_plugins_json_out.sample_get, CliPluginsJsonOutCfg, .json = &s_json, .plugin = plugin, .out = &out);
     (void)mmgr_line_finish(&out);
@@ -680,7 +680,7 @@ void test_a_catalog_entry_is_checked_field_by_field(void)
     static const char s_bad_text[] = "{\"id\": 3}";
     static const char s_bad_list[] = "{\"id\": \"x\", \"reads\": \"a\"}";
     static const char s_not_object[] = "[1]";
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugin_catalog_err_msg.entry_read, CliPluginCatalogErrMsgCfg, .json = &s_json,
                                 .entry_u32 = tree_read(s_good, sizeof(s_good) - 1u), .where = "entries[0]",
                                 .err_msg = &err_msg));
@@ -690,13 +690,13 @@ void test_a_catalog_entry_is_checked_field_by_field(void)
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS("entries[1]: invalid type: ", s_error);
     CLI_TEST_ASSERT_CONTAINS("expected a string", s_error);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_plugin_catalog_err_msg.entry_read, CliPluginCatalogErrMsgCfg, .json = &s_json,
                                  .entry_u32 = tree_read(s_bad_list, sizeof(s_bad_list) - 1u), .where = "entries[2]",
                                  .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS("expected a sequence", s_error);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_plugin_catalog_err_msg.entry_read, CliPluginCatalogErrMsgCfg, .json = &s_json,
                                  .entry_u32 = tree_read(s_not_object, sizeof(s_not_object) - 1u), .where = "entries[3]",
                                  .err_msg = &err_msg));
@@ -724,12 +724,12 @@ static void palette_id_listed(const CliPluginIdCfg *args)
 
 void test_every_plugin_with_a_palette_is_listed_and_the_c_palette_names_its_keyword_color(void)
 {
-    VerbaLinea ids = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea ids = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_plugins_each_id.palettes_each, CliPluginsEachIdCfg, .each = palette_id_listed, .context = &ids);
     (void)mmgr_line_finish(&ids);
     CLI_TEST_ASSERT_CONTAINS("c\n", s_out);
     CLI_TEST_ASSERT_CONTAINS("python\n", s_out);
-    VerbaLinea colors = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea colors = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = "c", .each = color_listed,
                                 .context = &colors));
     (void)mmgr_line_finish(&colors);
@@ -745,7 +745,7 @@ void test_a_palette_color_set_is_written_into_the_readers_copy_of_the_plugin(voi
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_name_value.palette_set, CliPluginsIdNameValueCfg, .id = "c",
                                 .name = "keyword", .value = "#11223344"));
-    VerbaLinea colors = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea colors = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = "c", .each = color_listed,
                                 .context = &colors));
     (void)mmgr_line_finish(&colors);

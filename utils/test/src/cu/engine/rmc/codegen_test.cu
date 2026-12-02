@@ -23,7 +23,7 @@
 
 // the max the test puts on the device at once: a lane's forms, records and bytes, and the assembly printer, each a
 // few megabytes at max for these programs. The first run peaked 8 MB over its process's CUDA context
-#define DEVICE_TEST_DECLARED (64ull << 20u)
+#define DEVICE_TEST_DECLARED (64ULL << 20u)
 
 // the schedule model each lane is split by: every form a cost of 1, four to a state, one write a state
 #define DEVICE_TEST_BUDGET 4u
@@ -139,11 +139,11 @@ static int device_claims_well_formed(const char *claims)
         const size_t claimed = device_find(line, length, " claimed ");
         const size_t released = device_find(line, length, " released ");
         const size_t space = device_find(line, length, " ");
-        unsigned long long claimed_at = 0ull;
-        unsigned long long released_at = 0ull;
+        unsigned long long claimed_at = 0ULL;
+        unsigned long long released_at = 0ULL;
         well = (claimed != length) && (released != length) && (claimed > 0u) && (space < claimed) &&
                (released > claimed) && device_claim_read(line, length, claimed, " claimed ", &claimed_at) &&
-               device_claim_read(line, length, released, " released ", &released_at) && (claimed_at >= 1ull) &&
+               device_claim_read(line, length, released, " released ", &released_at) && (claimed_at >= 1ULL) &&
                (claimed_at <= released_at);
     }
     return well;
@@ -153,7 +153,7 @@ static int device_claims_well_formed(const char *claims)
 static int device_items_same(const PlatformArray *left, const PlatformArray *right)
 {
     return (left->count == right->count) &&
-           ((left->count == 0ull) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->cell, .other = right->cell,
+           ((left->count == 0ULL) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->cell, .other = right->cell,
                                                  .bytes = (size_t)(left->count * sizeof(MachineInstr))) == 0));
 }
 
@@ -176,19 +176,19 @@ static void device_text_differ(DeviceWhat *what, const PlatformText *host, const
     const char *const device_text = device->cell;
     const unsigned long long host_length = platform_text_size(host);
     const unsigned long long device_length = platform_text_size(device);
-    unsigned long long at = 0ull;
+    unsigned long long at = 0ULL;
     while ((at < host_length) && (at < device_length) && (host_text[at] == device_text[at]))
     {
-        at += 1ull;
+        at += 1ULL;
     }
     if ((at == host_length) && (at == device_length))
     {
         return;
     }
     unsigned long long from = at;
-    while ((from > 0ull) && (host_text[from - 1ull] != '\n'))
+    while ((from > 0ULL) && (host_text[from - 1ULL] != '\n'))
     {
-        from -= 1ull;
+        from -= 1ULL;
     }
     VerbaLinea *const line = &what->line;
     mmgr_line_put(line, " (");
@@ -199,11 +199,11 @@ static void device_text_differ(DeviceWhat *what, const PlatformText *host, const
     mmgr_line_decimal(line, at, 1u);
     mmgr_line_put(line, ")\n    host:   ");
     (void)mmgr_line_put_n(line, &host_text[from],
-                          (size_t)(((host_length - from) < 160ull) ? (host_length - from) : 160ull));
+                          (size_t)(((host_length - from) < 160ULL) ? (host_length - from) : 160ULL));
     mmgr_line_put(line, "\n    device: ");
     const unsigned long long device_from = (from < device_length) ? from : device_length;
     (void)mmgr_line_put_n(line, &device_text[device_from],
-                          (size_t)(((device_length - device_from) < 160ull) ? (device_length - device_from) : 160ull));
+                          (size_t)(((device_length - device_from) < 160ULL) ? (device_length - device_from) : 160ULL));
 }
 
 // a reason a call gives: its bytes and the line over them
@@ -401,7 +401,7 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
         return;
     }
     // the text, where the assembly printer takes the language's ruleset
-    const TargetInfo target = {0ull, 0, 0, 0, 0, ""};
+    const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     unsigned int live = 0u;
     (void)generator->program(layout, &target, s_device_header, &lane.text, &places, &live);
     AsmPrinterRuleset text_rules;
@@ -440,7 +440,7 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
     {
         device_text_differ(&what, &lane.text, &lane.written);
     }
-    device_check(results, wrote && (text_length != 0ull) && device_texts_same(&lane.written, &lane.text), &what);
+    device_check(results, wrote && (text_length != 0ULL) && device_texts_same(&lane.written, &lane.text), &what);
     device_why_begun(&why);
     const int stepped_wrote =
         codegen_device_steps(request, &text_rules, places, written_costs, &lane.stepped, &why.line);
@@ -451,7 +451,7 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
     {
         device_text_differ(&what, &lane.text, &lane.stepped);
     }
-    device_check(results, stepped_wrote && (text_length != 0ull) && device_texts_same(&lane.stepped, &lane.text),
+    device_check(results, stepped_wrote && (text_length != 0ULL) && device_texts_same(&lane.stepped, &lane.text),
                  &what);
     asm_printer_ruleset_release(&text_rules);
     device_lane_ended(&lane);
@@ -528,7 +528,7 @@ static void device_bootstrap(DeviceResults *results, CodeGenerator *generator, c
     mmgr_line_put(&lane_line, language);
     (void)mmgr_line_finish(&lane_line);
     const Ruleset *const rules = generator->ruleset(1);
-    const TargetInfo target = {0ull, 0, 0, 0, 0, ""};
+    const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     AsmPrinterRuleset text_rules;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &text_rules, .bytes = sizeof(text_rules), .val = 0);
     DeviceWhy why;
@@ -571,7 +571,7 @@ static void device_bootstrap(DeviceResults *results, CodeGenerator *generator, c
     device_text_begun(&written);
     (void)generator->program(&program.layout, &target, s_device_header, &text, &places, &live);
     const unsigned long long text_length = platform_text_size(&text);
-    device_named_check(results, (text_length == 0ull) || device_claims_well_formed(generator->register_claims()),
+    device_named_check(results, (text_length == 0ULL) || device_claims_well_formed(generator->register_claims()),
                        lane_name, ": every register the lane uses is claimed and released by its items");
     ScheduleCosts program_costs;
     const ScheduleCosts *const written_costs =
@@ -590,7 +590,7 @@ static void device_bootstrap(DeviceResults *results, CodeGenerator *generator, c
     {
         device_text_differ(&what, &text, &written);
     }
-    device_check(results, wrote && (text_length != 0ull) && device_texts_same(&written, &text), &what);
+    device_check(results, wrote && (text_length != 0ULL) && device_texts_same(&written, &text), &what);
     platform_text_ended(&written);
     platform_text_ended(&text);
     asm_printer_ruleset_release(&text_rules);
@@ -612,7 +612,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    device_named_check(&results, (admitted != 0) && (job.failures == 0ull),
+    device_named_check(&results, (admitted != 0) && (job.failures == 0ULL),
                        "tessera: the device's daemon admits the test's job and it releases", "");
     {
         VerbaLinea *const output_line = platform_line_out();

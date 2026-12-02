@@ -108,11 +108,11 @@ int program_main(int argc, char **argv)
     const TablesClass *const ldc = &set.class_[1];
     check_that((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mov->name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "mov__RI", .ci = EMBED_FALSE)) &&
-                   (mov->opcode == 0x802ull),
+                   (mov->opcode == 0x802ULL),
                "classes: the move's name and opcode");
     check_that((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ldc->name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                            .other = "ldc__RaRZ", .ci = EMBED_FALSE)) &&
-                   (ldc->opcode == 0xb82ull),
+                   (ldc->opcode == 0xb82ULL),
                "classes: the load's name and opcode");
 
     check_that(mov->fields == 6u, "fields: the move's six encoding lines are its fields");
@@ -123,16 +123,16 @@ int program_main(int argc, char **argv)
                                .other = "Rd", .ci = EMBED_FALSE)),
                "fields: Rd is bits 16 to 23, written from the operand Rd");
     const TablesField *const fixed = tables_field_named(mov, "src_rel_sb");
-    check_that((fixed != NULL) && fixed->fixed && (fixed->value == 7ull), "fields: a field written *7 is fixed at 7");
+    check_that((fixed != NULL) && fixed->fixed && (fixed->value == 7ULL), "fields: a field written *7 is fixed at 7");
     const TablesField *const opex = tables_field_named(mov, "opex");
     check_that((opex != NULL) && (opex->runs == 2u) && (opex->run[0].first == 122u) && (opex->run[0].last == 124u) &&
                    (opex->run[1].first == 105u) && (opex->run[1].last == 109u) && (opex->width == 8u),
                "fields: opex is two runs, bits 122 to 124 over bits 105 to 109");
-    unsigned long long low = 0ull;
-    unsigned long long high = 0ull;
-    tables_field_write(opex, &low, &high, 0xa5ull);
-    check_that((tables_field_read(opex, low, high) == 0xa5ull) && (((high >> (122u - 64u)) & 7ull) == 5ull) &&
-                   (((high >> (105u - 64u)) & 31ull) == 5ull),
+    unsigned long long low = 0ULL;
+    unsigned long long high = 0ULL;
+    tables_field_write(opex, &low, &high, 0xa5ULL);
+    check_that((tables_field_read(opex, low, high) == 0xa5ULL) && (((high >> (122u - 64u)) & 7ULL) == 5ULL) &&
+                   (((high >> (105u - 64u)) & 31ULL) == 5ULL),
                "fields: a value written across two runs reads back, its high bits in the high run");
     check_that(tables_field_named(mov, "Sa_bank") == NULL, "fields: a name the class has no field of is NULL");
 
@@ -160,24 +160,24 @@ int program_main(int argc, char **argv)
                "constant: the offset operand's width is read off the FORMAT, SImm(17), and a class with none reads 0");
     // the bytes a read takes: the size operand's choices as the FORMAT lists them, U8 S8 U16 S16 32 64, the field's
     // value choosing one. Four where the FORMAT names no size
-    unsigned long long sized_low = 0ull;
-    unsigned long long sized_high = 0ull;
-    tables_field_write(tables_field_named(ldc, "sz"), &sized_low, &sized_high, 5ull);
+    unsigned long long sized_low = 0ULL;
+    unsigned long long sized_high = 0ULL;
+    tables_field_write(tables_field_named(ldc, "sz"), &sized_low, &sized_high, 5ULL);
     check_that(tables_class_bytes(ldc, sized_low, sized_high) == 8u,
                "size: the load's sz of 5 reads 64 bits, eight bytes");
-    tables_field_write(tables_field_named(ldc, "sz"), &sized_low, &sized_high, 4ull);
+    tables_field_write(tables_field_named(ldc, "sz"), &sized_low, &sized_high, 4ULL);
     check_that(tables_class_bytes(ldc, sized_low, sized_high) == 4u, "size: and sz of 4 reads 32 bits, four bytes");
-    tables_field_write(tables_field_named(ldc, "sz"), &sized_low, &sized_high, 1ull);
+    tables_field_write(tables_field_named(ldc, "sz"), &sized_low, &sized_high, 1ULL);
     check_that(tables_class_bytes(ldc, sized_low, sized_high) == 1u, "size: and sz of 1 reads S8, one byte");
-    check_that(tables_class_bytes(mov, 0ull, 0ull) == 4u, "size: a class with no size operand reads four bytes");
+    check_that(tables_class_bytes(mov, 0ULL, 0ULL) == 4u, "size: a class with no size operand reads four bytes");
     // an encoding described in one line: the class, and for a constant read the bank, the byte offset the field's
     // value scales to, and the bytes read
-    unsigned long long read_low = 0ull;
-    unsigned long long read_high = 0ull;
+    unsigned long long read_low = 0ULL;
+    unsigned long long read_high = 0ULL;
     tables_field_write(tables_field_named(ldc, "opcode"), &read_low, &read_high, ldc->opcode);
-    tables_field_write(tables_field_named(ldc, "Sc_addr"), &read_low, &read_high, 0x46ull);
-    tables_field_write(tables_field_named(ldc, "sz"), &read_low, &read_high, 5ull);
-    check_that(tables_class_offset(ldc, read_low, read_high) == 0x118ull,
+    tables_field_write(tables_field_named(ldc, "Sc_addr"), &read_low, &read_high, 0x46ULL);
+    tables_field_write(tables_field_named(ldc, "sz"), &read_low, &read_high, 5ULL);
+    check_that(tables_class_offset(ldc, read_low, read_high) == 0x118ULL,
                "described: a fourteen-bit offset field of 0x46 under a seventeen-bit operand is byte 0x118");
     char line[256];
     check_that(tables_class_described(&set, read_low, read_high, line, sizeof(line)) &&
@@ -185,7 +185,7 @@ int program_main(int argc, char **argv)
                                .other = "ldc__RaRZ bank 0 offset 0x118 reads 8",
                                .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
                "described: the load's line names its class, bank 0, offset 0x118 and eight bytes read");
-    check_that(!tables_class_described(&set, 0ull, 0ull, line, sizeof(line)) &&
+    check_that(!tables_class_described(&set, 0ULL, 0ULL, line, sizeof(line)) &&
                    (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = " -", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
                "described: an encoding no class reads is named -");
@@ -199,38 +199,38 @@ int program_main(int argc, char **argv)
     const char *failed = NULL;
     unsigned long long odd_low = read_low;
     unsigned long long odd_high = read_high;
-    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 7ull);
+    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 7ULL);
     check_that(!tables_class_legal(ldc, odd_low, odd_high, &failed) && (failed != NULL) &&
                    (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = failed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "% 2", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
                "conditions: a 64-bit load into R7 fails the misaligned condition");
-    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 6ull);
+    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 6ULL);
     check_that(tables_class_legal(ldc, odd_low, odd_high, NULL),
                "conditions: the same load into R6 satisfies every condition");
-    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 254ull);
+    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 254ULL);
     check_that(!tables_class_legal(ldc, odd_low, odd_high, &failed) &&
                    (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = failed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "R254", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL),
                "conditions: a 64-bit load into R254 fails the range condition");
-    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 255ull);
+    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 255ULL);
     check_that(tables_class_legal(ldc, odd_low, odd_high, NULL), "conditions: a 64-bit load into RZ is legal");
-    tables_field_write(tables_field_named(ldc, "sz"), &odd_low, &odd_high, 4ull);
-    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 7ull);
+    tables_field_write(tables_field_named(ldc, "sz"), &odd_low, &odd_high, 4ULL);
+    tables_field_write(tables_field_named(ldc, "Rd"), &odd_low, &odd_high, 7ULL);
     check_that(tables_class_legal(ldc, odd_low, odd_high, NULL),
                "conditions: a 32-bit load into R7 is legal, the width's guard not met");
     check_that(tables_class_legal(mov, low, high, NULL),
                "conditions: the move's eight-bit register is always in range");
 
-    low = 0ull;
-    high = 0ull;
-    tables_field_write(tables_field_named(mov, "opcode"), &low, &high, 0x802ull);
-    tables_field_write(rd, &low, &high, 7ull);
+    low = 0ULL;
+    high = 0ULL;
+    tables_field_write(tables_field_named(mov, "opcode"), &low, &high, 0x802ULL);
+    tables_field_write(rd, &low, &high, 7ULL);
     check_that(tables_class_of(&set, low, high) == mov, "class of: an encoding with the move's opcode is the move's");
-    low = 0ull;
-    high = 0ull;
-    tables_field_write(tables_field_named(ldc, "opcode"), &low, &high, 0xb82ull);
+    low = 0ULL;
+    high = 0ULL;
+    tables_field_write(tables_field_named(ldc, "opcode"), &low, &high, 0xb82ULL);
     check_that(tables_class_of(&set, low, high) == ldc, "class of: one with the load's opcode is the load's");
-    tables_field_write(tables_field_named(ldc, "opcode"), &low, &high, 0x1b82ull);
+    tables_field_write(tables_field_named(ldc, "opcode"), &low, &high, 0x1b82ULL);
     check_that(tables_class_of(&set, low, high) == NULL, "class of: one with bit 91 set is no class's");
     tables_set_freed(&set);
     check_that((set.class_ == NULL) && (set.count == 0u), "classes: the set freed contains nothing");

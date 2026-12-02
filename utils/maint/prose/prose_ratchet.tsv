@@ -328,8 +328,8 @@ examples/language/6_oracle/language_families.py	7
 examples/miner/build_miner.ps1	1
 examples/miner/build_miner.sh	1
 examples/miner/format/json_value.h	2
-examples/miner/host/btc_miner.cpp	18
-examples/miner/host/v2/btc_miner.cpp	17
+examples/miner/host/btc_miner.cpp	17
+examples/miner/host/v2/btc_miner.cpp	16
 examples/molecules/1_represent/assembly_from_atomic_properties.py	8
 examples/molecules/1_represent/build_legal_molecules.py	19
 examples/molecules/6_oracle/legal_against_a_wide_set.py	10
@@ -1115,7 +1115,7 @@ utils/maint/tree/reorganize_tools.ps1	7
 utils/maint/tree/write_survey.py	25
 utils/maint/who/who_table.py	4
 utils/maint/who/who_table.sh	1
-utils/test/examples/c/cell_tracking/check_test.c	48
+utils/test/examples/c/cell_tracking/check_test.c	47
 utils/test/examples/c/cell_tracking/check_test.sh	3
 utils/test/examples/cu/cell_tracking/faces_test.cu	23
 utils/test/examples/cu/cell_tracking/hessian_test.cu	9
@@ -1471,10 +1471,10 @@ utils/test/src/ui/cli/unit/json_tree/test_json_tree/test_json_tree.c	1
 utils/test/src/ui/cli/unit/jupyter/test_jupyter/test_jupyter.c	12
 utils/test/src/ui/cli/unit/keyed/test_keyed/test_keyed.c	2
 utils/test/src/ui/cli/unit/latex/test_latex/test_latex.c	8
-utils/test/src/ui/cli/unit/link/test_link/test_link.c	2
+utils/test/src/ui/cli/unit/link/test_link/test_link.c	1
 utils/test/src/ui/cli/unit/lossy/test_lossy/test_lossy.c	1
 utils/test/src/ui/cli/unit/mapped/test_mapped/test_mapped.c	2
-utils/test/src/ui/cli/unit/maven/test_maven/test_maven.c	4
+utils/test/src/ui/cli/unit/maven/test_maven/test_maven.c	3
 utils/test/src/ui/cli/unit/mysql/test_mysql/test_mysql.c	12
 utils/test/src/ui/cli/unit/net/test_net/test_net.c	2
 utils/test/src/ui/cli/unit/notebook/test_notebook/test_notebook.c	1

@@ -158,7 +158,7 @@ static unsigned long long suffix_words(char *text, char part, SuffixInput *input
         if (*start != '\0')
         {
             input->word[input->words] = start;
-            input->words += 1ull;
+            input->words += 1ULL;
         }
         if (end == NULL)
         {
@@ -181,26 +181,26 @@ static int suffix_read(const char *path, SuffixSettings *settings, SuffixInput *
     {
         return 0;
     }
-    input->word = (const char **)stage_cell(input->lines.size + 1ull, sizeof(char *));
+    input->word = (const char **)stage_cell(input->lines.size + 1ULL, sizeof(char *));
     input->suffix = (SuffixRow *)stage_cell(input->lines.count, sizeof(SuffixRow));
     input->noun = (SuffixNoun *)stage_cell(input->lines.count, sizeof(SuffixNoun));
     input->language = (SuffixRead *)stage_cell(input->lines.count, sizeof(SuffixRead));
-    const char **const room = (const char **)stage_cell(input->lines.size + 1ull, sizeof(char *));
+    const char **const room = (const char **)stage_cell(input->lines.size + 1ULL, sizeof(char *));
     int ok = (input->word != NULL) && (input->suffix != NULL) && (input->noun != NULL) && (input->language != NULL) &&
              (room != NULL);
     const char *heads[4] = {"permutations", "seed", "least_suffixes", "least_nouns"};
     unsigned long long *values[4] = {&settings->permutations, &settings->seed, &settings->least_suffixes,
                                      &settings->least_nouns};
     StageFields fields;
-    for (unsigned long long at = 0ull; ok && (at < 4ull); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < 4ULL); at += 1ULL)
     {
         stage_split(input->lines.line[at], &fields);
         ok = stage_fields_are(&fields, 2u) && stage_same(fields.field[0], heads[at]);
         *values[at] = ok ? (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[1],
                                                           .end = NULL, .base = 10)
-                         : 0ull;
+                         : 0ULL;
     }
-    unsigned long long at = 4ull;
+    unsigned long long at = 4ULL;
     while (ok && (at < input->lines.count))
     {
         stage_split(input->lines.line[at], &fields);
@@ -210,7 +210,7 @@ static int suffix_read(const char *path, SuffixSettings *settings, SuffixInput *
             break;
         }
         SuffixRead *const language = &input->language[input->languages];
-        input->languages += 1ull;
+        input->languages += 1ULL;
         language->name = fields.field[1];
         language->first_suffix = input->suffixes;
         language->first_noun = input->nouns;
@@ -218,8 +218,8 @@ static int suffix_read(const char *path, SuffixSettings *settings, SuffixInput *
             cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[2], .end = NULL, .base = 10);
         const unsigned long long nouns = (unsigned long long)EMBED_CALL(
             cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[3], .end = NULL, .base = 10);
-        at += 1ull;
-        for (unsigned long long one = 0ull; ok && (one < suffixes + nouns); one += 1ull, at += 1ull)
+        at += 1ULL;
+        for (unsigned long long one = 0ULL; ok && (one < suffixes + nouns); one += 1ULL, at += 1ULL)
         {
             const char *type = (one < suffixes) ? "suffix" : "noun";
             if (at >= input->lines.count)
@@ -236,7 +236,7 @@ static int suffix_read(const char *path, SuffixSettings *settings, SuffixInput *
             if (one < suffixes)
             {
                 SuffixRow *const row = &input->suffix[input->suffixes];
-                input->suffixes += 1ull;
+                input->suffixes += 1ULL;
                 row->first_segment = input->words;
                 row->segments = suffix_words(fields.field[1], ' ', input);
                 row->first_offered = input->words;
@@ -248,7 +248,7 @@ static int suffix_read(const char *path, SuffixSettings *settings, SuffixInput *
             else
             {
                 SuffixNoun *const noun = &input->noun[input->nouns];
-                input->nouns += 1ull;
+                input->nouns += 1ULL;
                 noun->first_segment = input->words;
                 noun->segments = suffix_words(fields.field[1], ' ', input);
                 noun->meaning = fields.field[2];
@@ -258,24 +258,24 @@ static int suffix_read(const char *path, SuffixSettings *settings, SuffixInput *
         language->nouns = input->nouns - language->first_noun;
     }
     stage_cell_released((void *)room);
-    return ok && (settings->permutations > 0ull);
+    return ok && (settings->permutations > 0ULL);
 }
 
 // 1 where the suffix offers `meaning`, by a binary search of its sorted meanings
 static int suffix_offers(const SuffixInput *input, const SuffixRow *row, const char *meaning)
 {
     const char *const *const offered = &input->word[row->first_offered];
-    unsigned long long low = 0ull;
+    unsigned long long low = 0ULL;
     unsigned long long high = row->offered;
     while (low < high)
     {
-        const unsigned long long middle = low + ((high - low) / 2ull);
+        const unsigned long long middle = low + ((high - low) / 2ULL);
         const int order = stage_text_order(offered[middle], meaning);
         if (order == 0)
         {
             return 1;
         }
-        low = (order < 0) ? (middle + 1ull) : low;
+        low = (order < 0) ? (middle + 1ULL) : low;
         high = (order < 0) ? high : middle;
     }
     return 0;
@@ -284,7 +284,7 @@ static int suffix_offers(const SuffixInput *input, const SuffixRow *row, const c
 // 1 where the `count` words at one equal the `count` words at other, one by one
 static int suffix_same_words(const char *const *one, const char *const *other, unsigned long long count)
 {
-    for (unsigned long long at = 0ull; at < count; at += 1ull)
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         if (!stage_same(one[at], other[at]))
         {
@@ -311,7 +311,7 @@ static void suffix_pass_program(unsigned int bits, StageProgram *program)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
     const unsigned int count = stage_field(program, bits);
-    stage_output(program, stage_step(program, ENGINE_RECORD_SUM, count, stage_constant(program, 0ull)));
+    stage_output(program, stage_step(program, ENGINE_RECORD_SUM, count, stage_constant(program, 0ULL)));
 }
 
 // the larger of two counts, (x + y + |x - y|) / 2
@@ -324,7 +324,7 @@ static void suffix_larger_program(unsigned int bits, StageProgram *program)
     const unsigned int apart =
         stage_step(program, ENGINE_RECORD_ABSOLUTE, stage_step(program, ENGINE_RECORD_DIFFERENCE, x, y), 0u);
     const unsigned int twice = stage_step(program, ENGINE_RECORD_SUM, both, apart);
-    stage_output(program, stage_step(program, ENGINE_RECORD_QUOTIENT, twice, stage_constant(program, 2ull)));
+    stage_output(program, stage_step(program, ENGINE_RECORD_QUOTIENT, twice, stage_constant(program, 2ULL)));
 }
 
 // p as (a + 1) / (P + 1)
@@ -333,7 +333,7 @@ static void suffix_value_program(unsigned int bits, StageProgram *program)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
     const unsigned int above = stage_field(program, bits);
     const unsigned int shuffles = stage_field(program, bits);
-    const unsigned int one = stage_constant(program, 1ull);
+    const unsigned int one = stage_constant(program, 1ULL);
     stage_output(program, stage_step(program, ENGINE_RECORD_SUM, above, one));
     stage_output(program, stage_step(program, ENGINE_RECORD_SUM, shuffles, one));
 }
@@ -345,16 +345,16 @@ static int suffix_digits(SimResults *job, Stage *stage, const StageRational *val
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
     stage->name = "digits";
     stage_digits_program(stage_widest(values, count) + 1u, &stage->program);
-    StageTable rows = {NULL, 0ull, 0u};
+    StageTable rows = {NULL, 0ULL, 0u};
     int ok = stage_table_taken(&rows, count, 2u);
-    for (unsigned long long at = 0ull; ok && (at < count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < count); at += 1ULL)
     {
         stage_row(&rows, at)[0] = values[at].num;
         stage_row(&rows, at)[1] = values[at].den;
     }
-    StageTable out = {NULL, 0ull, 0u};
+    StageTable out = {NULL, 0ULL, 0u};
     ok = ok && stage_rows(job, stage, &rows, &out, error);
-    for (unsigned long long at = 0ull; ok && (at < out.rows); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < out.rows); at += 1ULL)
     {
         displayed[at] = stage_decimal_of(stage_row(&out, at)[0], stage_row(&out, at)[1]);
     }
@@ -366,7 +366,7 @@ static int suffix_digits(SimResults *job, Stage *stage, const StageRational *val
 // the words at `words`, `count` of them, put one after the other
 static void suffix_joined(VerbaLinea *line, const char *const *words, unsigned long long count)
 {
-    for (unsigned long long part = 0ull; part < count; part += 1ull)
+    for (unsigned long long part = 0ULL; part < count; part += 1ULL)
     {
         mmgr_line_put(line, words[part]);
     }
@@ -411,11 +411,11 @@ int program_main(int count, char **arguments)
     {
         return 2;
     }
-    unsigned long long language_count = 0ull;
+    unsigned long long language_count = 0ULL;
     unsigned int words = 1u;
-    unsigned long long all_pairs = 0ull;
-    unsigned long long nouns_max = 0ull;
-    for (unsigned long long at = 0ull; at < input.languages; at += 1ull)
+    unsigned long long all_pairs = 0ULL;
+    unsigned long long nouns_max = 0ULL;
+    for (unsigned long long at = 0ULL; at < input.languages; at += 1ULL)
     {
         const SuffixRead *const read = &input.language[at];
         if ((read->suffixes < settings.least_suffixes) || (read->nouns < settings.least_nouns))
@@ -433,9 +433,9 @@ int program_main(int count, char **arguments)
         {
             return 2;
         }
-        for (unsigned long long suffix = 0ull; suffix < read->suffixes; suffix += 1ull)
+        for (unsigned long long suffix = 0ULL; suffix < read->suffixes; suffix += 1ULL)
         {
-            for (unsigned long long noun = 0ull; noun < read->nouns; noun += 1ull)
+            for (unsigned long long noun = 0ULL; noun < read->nouns; noun += 1ULL)
             {
                 const unsigned long long bit = suffix * read->nouns + noun;
                 const SuffixNoun *const own = &input.noun[read->first_noun + noun];
@@ -455,9 +455,9 @@ int program_main(int count, char **arguments)
         words = (own_words > words) ? own_words : words;
         nouns_max = (read->nouns > nouns_max) ? read->nouns : nouns_max;
         all_pairs += pairs;
-        language_count += 1ull;
+        language_count += 1ULL;
     }
-    if (language_count == 0ull)
+    if (language_count == 0ULL)
     {
         {
             EngineNote engine_note;
@@ -475,7 +475,7 @@ int program_main(int count, char **arguments)
 
     // the count program: lanes ordered by relation, then run (the identity first), then language, then word
     const unsigned long long shuffles = settings.permutations;
-    const unsigned long long runs = shuffles + 1ull;
+    const unsigned long long runs = shuffles + 1ULL;
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     Stage count_stage;
@@ -483,36 +483,36 @@ int program_main(int count, char **arguments)
     count_stage.name = "count";
     stage_count_program(1, &count_stage.program);
     const unsigned long long count_lanes = SUFFIX_RELATIONS * runs * language_count * words;
-    unsigned int *records = (unsigned int *)stage_cell(count_lanes * 2ull, sizeof(unsigned int));
+    unsigned int *records = (unsigned int *)stage_cell(count_lanes * 2ULL, sizeof(unsigned int));
     unsigned long long *const order = (unsigned long long *)stage_cell(nouns_max, sizeof(unsigned long long));
     unsigned int *const same = (unsigned int *)stage_cell(words, sizeof(unsigned int));
     int ok = (records != NULL) && (order != NULL) && (same != NULL);
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         const SuffixLanguage &language = languages[at];
         const SuffixRead *const read = language.read;
         const unsigned long long nouns = read->nouns;
         const unsigned long long key = sim_mix(settings.seed ^ sim_mix(at));
-        for (unsigned long long run = 0ull; run < runs; run += 1ull)
+        for (unsigned long long run = 0ULL; run < runs; run += 1ULL)
         {
-            for (unsigned long long noun = 0ull; noun < nouns; noun += 1ull)
+            for (unsigned long long noun = 0ULL; noun < nouns; noun += 1ULL)
             {
                 order[noun] = noun;
             }
-            if (run > 0ull)
+            if (run > 0ULL)
             {
-                for (unsigned long long place = nouns - 1ull; place > 0ull; place -= 1ull)
+                for (unsigned long long place = nouns - 1ULL; place > 0ULL; place -= 1ULL)
                 {
-                    const unsigned long long other = sim_draw_below(key, (run * nouns) + place, place + 1ull);
+                    const unsigned long long other = sim_draw_below(key, (run * nouns) + place, place + 1ULL);
                     const unsigned long long held = order[place];
                     order[place] = order[other];
                     order[other] = held;
                 }
             }
             EMBED_CALL(memor.set, MemoriaCfg, .dst = same, .bytes = words * sizeof(unsigned int), .val = 0);
-            for (unsigned long long suffix = 0ull; suffix < read->suffixes; suffix += 1ull)
+            for (unsigned long long suffix = 0ULL; suffix < read->suffixes; suffix += 1ULL)
             {
-                for (unsigned long long noun = 0ull; noun < nouns; noun += 1ull)
+                for (unsigned long long noun = 0ULL; noun < nouns; noun += 1ULL)
                 {
                     const unsigned long long bit = suffix * nouns + noun;
                     const unsigned int offered =
@@ -526,31 +526,31 @@ int program_main(int count, char **arguments)
                 const unsigned long long first = ((relation * runs + run) * language_count + at) * words;
                 for (unsigned int word = 0u; word < language.words; word += 1u)
                 {
-                    records[(first + word) * 2ull] = same[word];
-                    records[(first + word) * 2ull + 1ull] = language.flags[relation * language.words + word];
+                    records[(first + word) * 2ULL] = same[word];
+                    records[(first + word) * 2ULL + 1ULL] = language.flags[relation * language.words + word];
                 }
             }
         }
     }
     ok = ok && stage_position(&job, &count_stage, &error);
     const unsigned long long declared =
-        count_lanes * (2ull + (ok ? count_stage.layout.out_limbs : 1u)) * sizeof(unsigned int);
+        count_lanes * (2ULL + (ok ? count_stage.layout.out_limbs : 1u)) * sizeof(unsigned int);
     ok = ok && sim_job_submit(&job, "lexical_suffix_origins", count, arguments, declared);
-    StageTable counted = {NULL, 0ull, 0u};
+    StageTable counted = {NULL, 0ULL, 0u};
     const unsigned int first_output[1] = {0u};
-    ok = ok && stage_summed(&job, &count_stage, records, count_lanes * 2ull, count_lanes, words, first_output, 1u,
+    ok = ok && stage_summed(&job, &count_stage, records, count_lanes * 2ULL, count_lanes, words, first_output, 1u,
                             &counted, &error);
     stage_cell_released(records);
     records = NULL;
     auto counts = [&](unsigned int relation, unsigned long long run,
                       unsigned long long language) -> const StageWhole & {
-        return stage_row(&counted, 0ull)[(relation * runs + run) * language_count + language];
+        return stage_row(&counted, 0ULL)[(relation * runs + run) * language_count + language];
     };
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         for (unsigned int relation = 0u; relation < SUFFIX_RELATIONS; relation += 1u)
         {
-            languages[at].observed[relation] = counts(relation, 0ull, at);
+            languages[at].observed[relation] = counts(relation, 0ULL, at);
         }
     }
 
@@ -562,15 +562,15 @@ int program_main(int count, char **arguments)
     pass_stage.name = "pass";
     suffix_pass_program(count_bits, &pass_stage.program);
     ok = ok && stage_position(&job, &pass_stage, &error);
-    const unsigned long long pass_lanes = 3ull * runs * language_count;
+    const unsigned long long pass_lanes = 3ULL * runs * language_count;
     const unsigned int pass_limbs = (pass_stage.program.record_bits + 31u) / 32u;
     unsigned int *const pass_records = (unsigned int *)stage_cell(pass_lanes * pass_limbs, sizeof(unsigned int));
     ok = ok && (pass_records != NULL);
     for (unsigned int which = 0u; ok && (which < 3u); which += 1u)
     {
-        for (unsigned long long run = 0ull; run < runs; run += 1ull)
+        for (unsigned long long run = 0ULL; run < runs; run += 1ULL)
         {
-            for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+            for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
             {
                 const unsigned long long lane = (which * runs + run) * language_count + at;
                 stage_put(&pass_records[lane * pass_limbs], pass_stage.program.field_offset[0],
@@ -578,10 +578,10 @@ int program_main(int count, char **arguments)
             }
         }
     }
-    StageTable pooled = {NULL, 0ull, 0u};
+    StageTable pooled = {NULL, 0ULL, 0u};
     ok = ok && stage_summed(&job, &pass_stage, pass_records, pass_lanes * pass_limbs, pass_lanes, language_count,
                             first_output, 1u, &pooled, &error);
-    const StageWhole *const pooled_row = ok ? stage_row(&pooled, 0ull) : NULL;
+    const StageWhole *const pooled_row = ok ? stage_row(&pooled, 0ULL) : NULL;
 
     // the above program: each language's shuffles and the pooled shuffles, against their observed counts
     Stage above_stage;
@@ -589,29 +589,29 @@ int program_main(int count, char **arguments)
     above_stage.name = "above";
     stage_above_program(count_bits + 1u, &above_stage.program);
     ok = ok && stage_position(&job, &above_stage, &error);
-    const unsigned long long sets = 2ull * (language_count + 1ull);
+    const unsigned long long sets = 2ULL * (language_count + 1ULL);
     const unsigned long long above_lanes = sets * shuffles;
     const unsigned int above_limbs = (above_stage.program.record_bits + 31u) / 32u;
     unsigned int *const above_records = (unsigned int *)stage_cell(above_lanes * above_limbs, sizeof(unsigned int));
     ok = ok && (above_records != NULL);
     for (unsigned int which = 0u; ok && (which < 2u); which += 1u)
     {
-        for (unsigned long long set = 0ull; set <= language_count; set += 1ull)
+        for (unsigned long long set = 0ULL; set <= language_count; set += 1ULL)
         {
             const StageWhole &observed =
-                (set < language_count) ? counts(tested[which], 0ull, set) : pooled_row[which * runs];
-            for (unsigned long long shuffle = 0ull; shuffle < shuffles; shuffle += 1ull)
+                (set < language_count) ? counts(tested[which], 0ULL, set) : pooled_row[which * runs];
+            for (unsigned long long shuffle = 0ULL; shuffle < shuffles; shuffle += 1ULL)
             {
-                const StageWhole &drawn = (set < language_count) ? counts(tested[which], 1ull + shuffle, set)
-                                                                 : pooled_row[which * runs + 1ull + shuffle];
+                const StageWhole &drawn = (set < language_count) ? counts(tested[which], 1ULL + shuffle, set)
+                                                                 : pooled_row[which * runs + 1ULL + shuffle];
                 unsigned int *record =
-                    &above_records[(((which * (language_count + 1ull)) + set) * shuffles + shuffle) * above_limbs];
+                    &above_records[(((which * (language_count + 1ULL)) + set) * shuffles + shuffle) * above_limbs];
                 stage_put(record, above_stage.program.field_offset[0], above_stage.program.field_bits[0], drawn);
                 stage_put(record, above_stage.program.field_offset[1], above_stage.program.field_bits[1], observed);
             }
         }
     }
-    StageTable aboves = {NULL, 0ull, 0u};
+    StageTable aboves = {NULL, 0ULL, 0u};
     const unsigned int both_outputs[2] = {0u, 1u};
     ok = ok && stage_summed(&job, &above_stage, above_records, above_lanes * above_limbs, above_lanes, shuffles,
                             both_outputs, 2u, &aboves, &error);
@@ -619,41 +619,41 @@ int program_main(int count, char **arguments)
     StageWhole pooled_sum[2];
     for (unsigned int which = 0u; ok && (which < 2u); which += 1u)
     {
-        for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+        for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
         {
-            languages[at].above[tested[which]] = stage_row(&aboves, 0ull)[which * (language_count + 1ull) + at];
-            languages[at].sum[tested[which]] = stage_row(&aboves, 1ull)[which * (language_count + 1ull) + at];
+            languages[at].above[tested[which]] = stage_row(&aboves, 0ULL)[which * (language_count + 1ULL) + at];
+            languages[at].sum[tested[which]] = stage_row(&aboves, 1ULL)[which * (language_count + 1ULL) + at];
         }
-        pooled_above[which] = stage_row(&aboves, 0ull)[which * (language_count + 1ull) + language_count];
-        pooled_sum[which] = stage_row(&aboves, 1ull)[which * (language_count + 1ull) + language_count];
+        pooled_above[which] = stage_row(&aboves, 0ULL)[which * (language_count + 1ULL) + language_count];
+        pooled_sum[which] = stage_row(&aboves, 1ULL)[which * (language_count + 1ULL) + language_count];
     }
 
     // The larger program, in rounds: the largest pooled count among the shuffles of each relation. Each round puts its
     // larger counts at the front of the counts left, in place
     StageWhole *const left[2] = {(StageWhole *)stage_cell(shuffles, sizeof(StageWhole)),
                                  (StageWhole *)stage_cell(shuffles, sizeof(StageWhole))};
-    unsigned long long left_count[2] = {0ull, 0ull};
+    unsigned long long left_count[2] = {0ULL, 0ULL};
     Stage *const larger_stages = (Stage *)stage_cell(SUFFIX_ROUNDS_MAX, sizeof(Stage));
     unsigned int rounds = 0u;
     ok = ok && (left[0] != NULL) && (left[1] != NULL) && (larger_stages != NULL);
     for (unsigned int which = 0u; ok && (which < 2u); which += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left[which], .src = &pooled_row[which * runs + 1ull],
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = left[which], .src = &pooled_row[which * runs + 1ULL],
                    .bytes = (size_t)(shuffles * sizeof(StageWhole)));
         left_count[which] = shuffles;
     }
-    while (ok && ((left_count[0] > 1ull) || (left_count[1] > 1ull)) && (rounds < SUFFIX_ROUNDS_MAX))
+    while (ok && ((left_count[0] > 1ULL) || (left_count[1] > 1ULL)) && (rounds < SUFFIX_ROUNDS_MAX))
     {
-        StageTable rows = {NULL, 0ull, 0u};
-        ok = stage_table_taken(&rows, (left_count[0] / 2ull) + (left_count[1] / 2ull), 2u);
-        unsigned long long row = 0ull;
+        StageTable rows = {NULL, 0ULL, 0u};
+        ok = stage_table_taken(&rows, (left_count[0] / 2ULL) + (left_count[1] / 2ULL), 2u);
+        unsigned long long row = 0ULL;
         for (unsigned int which = 0u; ok && (which < 2u); which += 1u)
         {
-            for (unsigned long long at = 0ull; (at + 1ull) < left_count[which]; at += 2ull)
+            for (unsigned long long at = 0ULL; (at + 1ULL) < left_count[which]; at += 2ULL)
             {
                 stage_row(&rows, row)[0] = left[which][at];
-                stage_row(&rows, row)[1] = left[which][at + 1ull];
-                row += 1ull;
+                stage_row(&rows, row)[1] = left[which][at + 1ULL];
+                row += 1ULL;
             }
         }
         Stage *stage = &larger_stages[rounds];
@@ -661,24 +661,24 @@ int program_main(int count, char **arguments)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = stage, .bytes = sizeof(*stage), .val = 0);
         stage->name = "larger";
         suffix_larger_program(count_bits + 1u, &stage->program);
-        StageTable out = {NULL, 0ull, 0u};
+        StageTable out = {NULL, 0ULL, 0u};
         ok = ok && stage_rows(&job, stage, &rows, &out, &error);
-        unsigned long long lane = 0ull;
+        unsigned long long lane = 0ULL;
         for (unsigned int which = 0u; ok && (which < 2u); which += 1u)
         {
-            unsigned long long next = 0ull;
-            for (unsigned long long at = 0ull; at < left_count[which]; at += 2ull)
+            unsigned long long next = 0ULL;
+            for (unsigned long long at = 0ULL; at < left_count[which]; at += 2ULL)
             {
-                if ((at + 1ull) < left_count[which])
+                if ((at + 1ULL) < left_count[which])
                 {
                     left[which][next] = stage_row(&out, lane)[0];
-                    lane += 1ull;
+                    lane += 1ULL;
                 }
                 else
                 {
                     left[which][next] = left[which][at];
                 }
-                next += 1ull;
+                next += 1ULL;
             }
             left_count[which] = next;
         }
@@ -691,9 +691,9 @@ int program_main(int count, char **arguments)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &value_stage, .bytes = sizeof(value_stage), .val = 0);
     value_stage.name = "value";
     suffix_value_program(stage_bits(stage_whole(shuffles)) + 1u, &value_stage.program);
-    StageTable value_rows = {NULL, 0ull, 0u};
-    ok = ok && stage_table_taken(&value_rows, language_count + 2ull, 2u);
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    StageTable value_rows = {NULL, 0ULL, 0u};
+    ok = ok && stage_table_taken(&value_rows, language_count + 2ULL, 2u);
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         stage_row(&value_rows, at)[0] = languages[at].above[SUFFIX_TAIL];
         stage_row(&value_rows, at)[1] = stage_whole(shuffles);
@@ -703,27 +703,27 @@ int program_main(int count, char **arguments)
         stage_row(&value_rows, language_count + which)[0] = pooled_above[which];
         stage_row(&value_rows, language_count + which)[1] = stage_whole(shuffles);
     }
-    StageTable values = {NULL, 0ull, 0u};
+    StageTable values = {NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &value_stage, &value_rows, &values, &error);
 
     // the digits program: each null mean and each p
-    const unsigned long long printed_count = (3ull * language_count) + 4ull;
+    const unsigned long long printed_count = (3ULL * language_count) + 4ULL;
     StageRational *const printed = (StageRational *)stage_cell(printed_count, sizeof(StageRational));
     StageText *const displayed = (StageText *)stage_cell(printed_count, sizeof(StageText));
     ok = ok && (printed != NULL) && (displayed != NULL);
-    unsigned long long printed_at = 0ull;
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    unsigned long long printed_at = 0ULL;
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         printed[printed_at] = {languages[at].sum[SUFFIX_KINKADE], stage_whole(shuffles)};
-        printed[printed_at + 1ull] = {languages[at].sum[SUFFIX_TAIL], stage_whole(shuffles)};
-        printed[printed_at + 2ull] = stage_pair_of(stage_row(&values, at));
-        printed_at += 3ull;
+        printed[printed_at + 1ULL] = {languages[at].sum[SUFFIX_TAIL], stage_whole(shuffles)};
+        printed[printed_at + 2ULL] = stage_pair_of(stage_row(&values, at));
+        printed_at += 3ULL;
     }
     for (unsigned int which = 0u; ok && (which < 2u); which += 1u)
     {
         printed[printed_at] = {pooled_sum[which], stage_whole(shuffles)};
-        printed[printed_at + 1ull] = stage_pair_of(stage_row(&values, language_count + which));
-        printed_at += 2ull;
+        printed[printed_at + 1ULL] = stage_pair_of(stage_row(&values, language_count + which));
+        printed_at += 2ULL;
     }
     Stage digits_stage;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &digits_stage, .bytes = sizeof(digits_stage), .val = 0);
@@ -731,19 +731,19 @@ int program_main(int count, char **arguments)
 
     // The tail pairs observed, read from the identity run's bits: counted first, then their texts written, each in a
     // text of a fixed bound
-    unsigned long long found_count = 0ull;
+    unsigned long long found_count = 0ULL;
     StageText *found = NULL;
     int found_fits = 1;
     for (int pass = 0; ok && (pass < 2); pass += 1)
     {
-        unsigned long long found_at = 0ull;
-        for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+        unsigned long long found_at = 0ULL;
+        for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
         {
             const SuffixLanguage &language = languages[at];
             const SuffixRead *const read = language.read;
-            for (unsigned long long suffix = 0ull; suffix < read->suffixes; suffix += 1ull)
+            for (unsigned long long suffix = 0ULL; suffix < read->suffixes; suffix += 1ULL)
             {
-                for (unsigned long long noun = 0ull; noun < read->nouns; noun += 1ull)
+                for (unsigned long long noun = 0ULL; noun < read->nouns; noun += 1ULL)
                 {
                     const unsigned long long bit = suffix * read->nouns + noun;
                     const int tail = (language.flags[SUFFIX_TAIL * language.words + bit / 32u] >> (bit % 32u)) & 1u;
@@ -771,7 +771,7 @@ int program_main(int count, char **arguments)
                         found_fits = found_fits && (line.at < sizeof(found[found_at].bytes));
                         (void)mmgr_line_finish(&line);
                     }
-                    found_at += 1ull;
+                    found_at += 1ULL;
                 }
             }
         }
@@ -811,7 +811,7 @@ int program_main(int count, char **arguments)
             mmgr_line_decimal(platform_file_line(out), settings.least_nouns, 1u);
             mmgr_line_put(platform_file_line(out), "\n");
         }
-        for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+        for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
         {
             const SuffixLanguage &language = languages[at];
             {
@@ -864,7 +864,7 @@ int program_main(int count, char **arguments)
             mmgr_line_put(platform_file_line(out), stage_text_of(stage_row(&values, language_count + which)[1]).bytes);
             mmgr_line_put(platform_file_line(out), "\n");
         }
-        for (unsigned long long at = 0ull; at < found_count; at += 1ull)
+        for (unsigned long long at = 0ULL; at < found_count; at += 1ULL)
         {
             mmgr_line_put(platform_file_line(out), found[at].bytes);
             mmgr_line_put(platform_file_line(out), "\n");
@@ -899,7 +899,7 @@ int program_main(int count, char **arguments)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+        for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
         {
             const SuffixLanguage &language = languages[at];
             {
@@ -970,7 +970,7 @@ int program_main(int count, char **arguments)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        for (unsigned long long at = 0ull; at < found_count; at += 1ull)
+        for (unsigned long long at = 0ULL; at < found_count; at += 1ULL)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "   ");
@@ -1008,7 +1008,7 @@ int program_main(int count, char **arguments)
     {
         stage_cell_released(cells[each]);
     }
-    for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+    for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
     {
         stage_cell_released(languages[at].flags);
     }

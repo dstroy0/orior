@@ -200,7 +200,7 @@ static unsigned int turing_os_lane_bits = TURING_OS_LANE_FLOOR;
 static unsigned int turing_bits_of(unsigned long long v)
 {
     unsigned int bits = 0u;
-    while (v != 0ull)
+    while (v != 0ULL)
     {
         bits += 1u;
         v >>= 1u;
@@ -411,7 +411,7 @@ static unsigned int turing_op(TuringProgram *program, EngineRecordOperation oper
 
 static unsigned int turing_constant(TuringProgram *program, unsigned long long value)
 {
-    return turing_step(program, ENGINE_RECORD_CONSTANT, (unsigned int)(value & 0xFFFFFFFFull),
+    return turing_step(program, ENGINE_RECORD_CONSTANT, (unsigned int)(value & 0xFFFFFFFFULL),
                        (unsigned int)(value >> 32u), 0u);
 }
 
@@ -420,10 +420,10 @@ static unsigned int turing_power(TuringProgram *program, unsigned int bits)
 {
     if (bits < 64u)
     {
-        return turing_constant(program, 1ull << bits);
+        return turing_constant(program, 1ULL << bits);
     }
-    return turing_op(program, ENGINE_RECORD_PRODUCT, turing_constant(program, 1ull << 63u),
-                     turing_constant(program, 1ull << (bits - 63u)));
+    return turing_op(program, ENGINE_RECORD_PRODUCT, turing_constant(program, 1ULL << 63u),
+                     turing_constant(program, 1ULL << (bits - 63u)));
 }
 
 // a field at a given place in another member's records
@@ -462,9 +462,9 @@ static unsigned int turing_scaled(TuringProgram *program, unsigned int left, uns
 {
     const unsigned int product = turing_op(program, ENGINE_RECORD_PRODUCT, left, right);
     const unsigned int half =
-        turing_op(program, ENGINE_RECORD_QUOTIENT, product, turing_constant(program, 1ull << TURING_HALF_BITS));
+        turing_op(program, ENGINE_RECORD_QUOTIENT, product, turing_constant(program, 1ULL << TURING_HALF_BITS));
     const unsigned int whole =
-        turing_op(program, ENGINE_RECORD_QUOTIENT, half, turing_constant(program, 1ull << TURING_HALF_BITS));
+        turing_op(program, ENGINE_RECORD_QUOTIENT, half, turing_constant(program, 1ULL << TURING_HALF_BITS));
     return turing_op(program, ENGINE_RECORD_WRAP, whole, turing_scaled_bits);
 }
 
@@ -472,7 +472,7 @@ static unsigned int turing_scaled(TuringProgram *program, unsigned int left, uns
 static unsigned int turing_lane(TuringProgram *program, unsigned int bits)
 {
     const unsigned int counted = turing_step(program, ENGINE_RECORD_LANE, 0u, 0u, 0u);
-    return turing_op(program, ENGINE_RECORD_AND, counted, turing_constant(program, (1ull << bits) - 1ull));
+    return turing_op(program, ENGINE_RECORD_AND, counted, turing_constant(program, (1ULL << bits) - 1ULL));
 }
 
 // [a > b], 0 or 1: (c + |c|) / 2 with c = COMPARE(a, b)
@@ -481,20 +481,20 @@ static unsigned int turing_above(TuringProgram *program, unsigned int a, unsigne
     const unsigned int c = turing_op(program, ENGINE_RECORD_COMPARE, a, b);
     return turing_op(program, ENGINE_RECORD_EXACT_QUOTIENT,
                      turing_op(program, ENGINE_RECORD_SUM, c, turing_op(program, ENGINE_RECORD_ABSOLUTE, c, 0u)),
-                     turing_constant(program, 2ull));
+                     turing_constant(program, 2ULL));
 }
 
 // 1 where a equals b, else 0: 1 - |COMPARE(a, b)|
 static unsigned int turing_equal(TuringProgram *program, unsigned int a, unsigned int b)
 {
     const unsigned int c = turing_op(program, ENGINE_RECORD_COMPARE, a, b);
-    return turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ull),
+    return turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ULL),
                      turing_op(program, ENGINE_RECORD_ABSOLUTE, c, 0u));
 }
 
 static unsigned int turing_negate(TuringProgram *program, unsigned int value)
 {
-    return turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 0ull), value);
+    return turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 0ULL), value);
 }
 
 static unsigned int turing_wrap(TuringProgram *program, unsigned int value, unsigned int bits)
@@ -566,7 +566,7 @@ static unsigned int turing_param_field(TuringStage *stage, unsigned int bits)
 // pool cannot meet it
 static void *turing_cleared(unsigned long long count, unsigned long long size, int ephemeral)
 {
-    return platform_cell_cleared((count != 0ull) ? count : 1ull, size, platform_place_g_program_owner, ephemeral);
+    return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, ephemeral);
 }
 
 // a cell given back, where there is one
@@ -582,7 +582,7 @@ static void turing_released(void *cell)
 static TuringWords turing_words_taken(unsigned long long count)
 {
     TuringWords words = {NULL, count};
-    if (count != 0ull)
+    if (count != 0ULL)
     {
         words.at = (unsigned int *)turing_cleared(count, sizeof(unsigned int), 1);
         if (words.at == NULL)
@@ -605,14 +605,14 @@ static void turing_words_released(TuringWords *words)
 {
     turing_released(words->at);
     words->at = NULL;
-    words->count = 0ull;
+    words->count = 0ULL;
 }
 
 // `count` lane numbers, cleared, in a cell of the temporary tier. A pool that cannot meet them stops the process
 static TuringLanes turing_lanes_taken(unsigned long long count)
 {
     TuringLanes lanes = {NULL, count};
-    if (count != 0ull)
+    if (count != 0ULL)
     {
         lanes.at = (unsigned long long *)turing_cleared(count, sizeof(unsigned long long), 1);
         if (lanes.at == NULL)
@@ -635,14 +635,14 @@ static void turing_lanes_released(TuringLanes *lanes)
 {
     turing_released(lanes->at);
     lanes->at = NULL;
-    lanes->count = 0ull;
+    lanes->count = 0ULL;
 }
 
 // `count` signed values, each `value`, in a cell of the temporary tier. A pool that cannot meet them stops the process
 static TuringSigned turing_signed_taken(unsigned long long count, long long value)
 {
     TuringSigned values = {NULL, count};
-    if (count != 0ull)
+    if (count != 0ULL)
     {
         values.at = (long long *)turing_cleared(count, sizeof(long long), 1);
         if (values.at == NULL)
@@ -658,7 +658,7 @@ static TuringSigned turing_signed_taken(unsigned long long count, long long valu
             platform_process_ended(1);
         }
     }
-    for (unsigned long long at = 0ull; (value != 0) && (at < count); at += 1ull)
+    for (unsigned long long at = 0ULL; (value != 0) && (at < count); at += 1ULL)
     {
         values.at[at] = value;
     }
@@ -669,7 +669,7 @@ static void turing_signed_released(TuringSigned *values)
 {
     turing_released(values->at);
     values->at = NULL;
-    values->count = 0ull;
+    values->count = 0ULL;
 }
 
 // The stage's shared record a cell of `count` words of the temporary tier, cleared, in place of the one before. A pool
@@ -829,7 +829,7 @@ static TuringComplex turing_cis(TuringProgram *program, unsigned int s, const Tu
     out.re = turing_horner(program, turing_scaled(program, s, s), fields->cosine, fields->member);
     const unsigned int shifted = turing_wrap(
         program,
-        turing_op(program, ENGINE_RECORD_DIFFERENCE, s, turing_constant(program, 1ull << (TURING_SCALE_BITS - 1u))),
+        turing_op(program, ENGINE_RECORD_DIFFERENCE, s, turing_constant(program, 1ULL << (TURING_SCALE_BITS - 1u))),
         TURING_SCALE_BITS + 1u);
     out.im = turing_horner(program, turing_scaled(program, shifted, shifted), fields->cosine, fields->member);
     return out;
@@ -841,7 +841,7 @@ static TuringComplex turing_e1i(TuringProgram *program, unsigned int x, const Tu
     const unsigned int terms = fields->fact.count;
     TuringComplex acc;
     acc.re = turing_read(program, fields->fact.first + terms - 1u, fields->member);
-    acc.im = turing_constant(program, 0ull);
+    acc.im = turing_constant(program, 0ULL);
     for (unsigned int n = terms - 1u; n > 0u; n -= 1u)
     {
         const unsigned int re =
@@ -894,8 +894,8 @@ static TuringComplex turing_ctimes_i(TuringProgram *program, TuringComplex a)
 
 static TuringComplex turing_chalf(TuringProgram *program, TuringComplex a)
 {
-    TuringComplex out = {turing_op(program, ENGINE_RECORD_QUOTIENT, a.re, turing_constant(program, 2ull)),
-                         turing_op(program, ENGINE_RECORD_QUOTIENT, a.im, turing_constant(program, 2ull))};
+    TuringComplex out = {turing_op(program, ENGINE_RECORD_QUOTIENT, a.re, turing_constant(program, 2ULL)),
+                         turing_op(program, ENGINE_RECORD_QUOTIENT, a.im, turing_constant(program, 2ULL))};
     return out;
 }
 
@@ -921,7 +921,7 @@ static TuringComplex turing_crecip(TuringProgram *program, TuringComplex a)
 
 static TuringComplex turing_cone(TuringProgram *program)
 {
-    TuringComplex out = {turing_constant(program, 1ull << TURING_SCALE_BITS), turing_constant(program, 0ull)};
+    TuringComplex out = {turing_constant(program, 1ULL << TURING_SCALE_BITS), turing_constant(program, 0ULL)};
     return out;
 }
 
@@ -935,14 +935,14 @@ static TuringComplex turing_cwrap(TuringProgram *program, TuringComplex a, unsig
 static unsigned int turing_log(TuringProgram *program, unsigned int value, unsigned int b, unsigned int folds,
                                const TuringLogFields *fields)
 {
-    unsigned int count = turing_constant(program, 0ull);
-    unsigned int power = turing_constant(program, 1ull);
+    unsigned int count = turing_constant(program, 0ULL);
+    unsigned int power = turing_constant(program, 1ULL);
     for (unsigned int i = 1u; i <= folds; i += 1u)
     {
         const unsigned int past = turing_above(program, value, turing_power(program, b + i));
         count = turing_op(program, ENGINE_RECORD_SUM, count, past);
         power = turing_op(program, ENGINE_RECORD_PRODUCT, power,
-                          turing_op(program, ENGINE_RECORD_SUM, turing_constant(program, 1ull), past));
+                          turing_op(program, ENGINE_RECORD_SUM, turing_constant(program, 1ULL), past));
     }
     // 2^(b + f) lies in [V / 2, V], below 2^(b + folds + 1), and y in [0, 1/3]
     const unsigned int base =
@@ -950,7 +950,7 @@ static unsigned int turing_log(TuringProgram *program, unsigned int value, unsig
                   turing_op(program, ENGINE_RECORD_PRODUCT, power, turing_power(program, b)), b + folds + 3u);
     const unsigned int over =
         turing_op(program, ENGINE_RECORD_PRODUCT, turing_op(program, ENGINE_RECORD_DIFFERENCE, value, base),
-                  turing_constant(program, 1ull << TURING_SCALE_BITS));
+                  turing_constant(program, 1ULL << TURING_SCALE_BITS));
     const unsigned int y =
         turing_op(program, ENGINE_RECORD_WRAP,
                   turing_op(program, ENGINE_RECORD_QUOTIENT, over, turing_op(program, ENGINE_RECORD_SUM, value, base)),
@@ -973,14 +973,14 @@ static unsigned int turing_log(TuringProgram *program, unsigned int value, unsig
 static unsigned int turing_root(TuringProgram *program, unsigned int times, unsigned int per, unsigned int folds,
                                 unsigned int steps)
 {
-    unsigned int power = turing_constant(program, 2ull);
+    unsigned int power = turing_constant(program, 2ULL);
     for (unsigned int i = 1u; i <= folds; i += 1u)
     {
         const unsigned int past = turing_above(program, times, turing_power(program, per + 2u * i));
         power = turing_op(program, ENGINE_RECORD_PRODUCT, power,
-                          turing_op(program, ENGINE_RECORD_SUM, turing_constant(program, 1ull), past));
+                          turing_op(program, ENGINE_RECORD_SUM, turing_constant(program, 1ULL), past));
     }
-    unsigned int y = turing_op(program, ENGINE_RECORD_QUOTIENT, turing_constant(program, 1ull << TURING_SCALE_BITS),
+    unsigned int y = turing_op(program, ENGINE_RECORD_QUOTIENT, turing_constant(program, 1ULL << TURING_SCALE_BITS),
                                turing_op(program, ENGINE_RECORD_WRAP, power, folds + 4u));
     for (unsigned int step = 0u; step < steps; step += 1u)
     {
@@ -991,9 +991,9 @@ static unsigned int turing_root(TuringProgram *program, unsigned int times, unsi
             wy2 = turing_op(program, ENGINE_RECORD_QUOTIENT, wy2, turing_power(program, per));
         }
         const unsigned int three =
-            turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 3ull << TURING_SCALE_BITS), wy2);
+            turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 3ULL << TURING_SCALE_BITS), wy2);
         y = turing_op(program, ENGINE_RECORD_QUOTIENT, turing_scaled(program, y, three),
-                      turing_constant(program, 2ull));
+                      turing_constant(program, 2ULL));
     }
     return y;
 }
@@ -1027,7 +1027,7 @@ static void turing_pole_build(TuringStage *stage, unsigned int newton, const Tur
     TuringLogFields fields;
     turing_log_fields(program, &fields, ln2, artanh);
     const unsigned int k = turing_op(program, ENGINE_RECORD_SUM, turing_lane(program, turing_nu_bits + 1u),
-                                     turing_constant(program, 1ull));
+                                     turing_constant(program, 1ULL));
     const unsigned int log = turing_log(program, k, 0u, turing_nu_bits, &fields);
     const unsigned int root = turing_root(program, k, 0u, turing_nu_bits / 2u, newton);
     turing_output_added(stage, log);
@@ -1052,7 +1052,7 @@ static void turing_pole_build(TuringStage *stage, unsigned int newton, const Tur
         turing_wrap(program, turing_op(program, ENGINE_RECORD_SUM, pos, pos), TURING_SCALE_BITS + 1u);
     const TuringComplex back = turing_cis(program, whole, &of);
     const TuringComplex less = {
-        turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ull << TURING_SCALE_BITS), back.re),
+        turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ULL << TURING_SCALE_BITS), back.re),
         back.im};
     const TuringComplex c = turing_cmul(program, a, less);
     const TuringComplex omega =
@@ -1124,7 +1124,7 @@ static void turing_point_build(TuringStage *stage, unsigned int p, unsigned int 
         big_s);
     const unsigned int less = turing_op(program, ENGINE_RECORD_DIFFERENCE, leading, square);
     const unsigned int eighth =
-        turing_op(program, ENGINE_RECORD_DIFFERENCE, less, turing_constant(program, 1ull << (TURING_SCALE_BITS - 3u)));
+        turing_op(program, ENGINE_RECORD_DIFFERENCE, less, turing_constant(program, 1ULL << (TURING_SCALE_BITS - 3u)));
     const unsigned int reciprocal =
         turing_op(program, ENGINE_RECORD_QUOTIENT, turing_power(program, TURING_SCALE_BITS + p), big_s);
     const unsigned int reciprocal2 = turing_scaled(program, reciprocal, reciprocal);
@@ -1145,8 +1145,8 @@ static void turing_point_build(TuringStage *stage, unsigned int p, unsigned int 
                   turing_op(program, ENGINE_RECORD_SUM,
                             turing_op(program, ENGINE_RECORD_SUM, turing_read(program, nu_field, 0u),
                                       turing_read(program, nu_field, 0u)),
-                            turing_constant(program, 1ull)),
-                  turing_constant(program, 1ull << TURING_SCALE_BITS));
+                            turing_constant(program, 1ULL)),
+                  turing_constant(program, 1ULL << TURING_SCALE_BITS));
     const unsigned int z =
         turing_op(program, ENGINE_RECORD_WRAP,
                   turing_op(program, ENGINE_RECORD_DIFFERENCE, lifted, turing_op(program, ENGINE_RECORD_SUM, x, x)),
@@ -1251,7 +1251,7 @@ static void turing_pair_build(TuringStage *stage, unsigned int p, const TuringSt
     {
         const unsigned int shifted = turing_wrap(
             program,
-            turing_op(program, ENGINE_RECORD_DIFFERENCE, s, turing_constant(program, 1ull << (TURING_SCALE_BITS - 1u))),
+            turing_op(program, ENGINE_RECORD_DIFFERENCE, s, turing_constant(program, 1ULL << (TURING_SCALE_BITS - 1u))),
             TURING_SCALE_BITS + 1u);
         const unsigned int v = turing_scaled(program, shifted, shifted);
         unsigned int sine = turing_read(program, cos_field.first + cos_field.count - 1u, 2u);
@@ -1317,12 +1317,12 @@ static void turing_em_build(TuringStage *stage, unsigned int p, const TuringStag
                               turing_power(program, p - 1u)),
                     turing_scaled_bits);
     const unsigned int heads = turing_read(program, heads_field, 2u);
-    const unsigned int half = turing_constant(program, 1ull << (TURING_SCALE_BITS - 1u));
+    const unsigned int half = turing_constant(program, 1ULL << (TURING_SCALE_BITS - 1u));
 
     // N / (s - 1) + 1/2 + tau_1
     const TuringComplex less = {turing_negate(program, half), t};
     const TuringComplex inverse = turing_crecip(program, less);
-    const unsigned int twelve = turing_op(program, ENGINE_RECORD_PRODUCT, turing_constant(program, 12ull), heads);
+    const unsigned int twelve = turing_op(program, ENGINE_RECORD_PRODUCT, turing_constant(program, 12ULL), heads);
     TuringComplex tau = {turing_op(program, ENGINE_RECORD_QUOTIENT, half, twelve),
                          turing_op(program, ENGINE_RECORD_QUOTIENT, t, twelve)};
     TuringComplex c = {
@@ -1335,17 +1335,17 @@ static void turing_em_build(TuringStage *stage, unsigned int p, const TuringStag
     // tau_k from tau_(k-1): r_k, then 1 / N, s + 2k - 3, 1 / N, s + 2k - 2, which maintains every value below |tau|
     for (unsigned int at = 0u; at < ratio_field.count; at += 1u)
     {
-        const unsigned long long low = 2ull * (at + 2u) - 3ull;
+        const unsigned long long low = 2ULL * (at + 2u) - 3ULL;
         TuringComplex a = turing_cscale(program, tau, turing_read(program, ratio_field.first + at, 2u));
         a.re = turing_op(program, ENGINE_RECORD_QUOTIENT, a.re, heads);
         a.im = turing_op(program, ENGINE_RECORD_QUOTIENT, a.im, heads);
         const TuringComplex w = {
-            turing_op(program, ENGINE_RECORD_PRODUCT, turing_constant(program, 2ull * low + 1ull), half), t};
+            turing_op(program, ENGINE_RECORD_PRODUCT, turing_constant(program, 2ULL * low + 1ULL), half), t};
         a = turing_cmul(program, a, w);
         a.re = turing_op(program, ENGINE_RECORD_QUOTIENT, a.re, heads);
         a.im = turing_op(program, ENGINE_RECORD_QUOTIENT, a.im, heads);
         const TuringComplex v = {
-            turing_op(program, ENGINE_RECORD_PRODUCT, turing_constant(program, 2ull * low + 3ull), half), t};
+            turing_op(program, ENGINE_RECORD_PRODUCT, turing_constant(program, 2ULL * low + 3ULL), half), t};
         tau = turing_cmul(program, a, v);
         c = turing_cwrap(program, turing_cadd(program, c, tau), turing_scaled_bits);
     }
@@ -1531,7 +1531,7 @@ static void turing_put_value(TuringStage *stage, TuringComplex value)
 // binom(n, k), below 2^63 for the orders the stages run
 static unsigned long long turing_binomial(unsigned int n, unsigned int k)
 {
-    unsigned long long value = 1ull;
+    unsigned long long value = 1ULL;
     for (unsigned int i = 1u; i <= k; i += 1u)
     {
         value = value * (n - k + i) / i;
@@ -1543,7 +1543,7 @@ static unsigned long long turing_binomial(unsigned int n, unsigned int k)
 static unsigned int turing_weight(TuringProgram *program, unsigned long long c, unsigned int e)
 {
     unsigned int width = 0u;
-    while ((width < 64u) && ((c >> width) != 0ull))
+    while ((width < 64u) && ((c >> width) != 0ULL))
     {
         width += 1u;
     }
@@ -1710,7 +1710,7 @@ static void turing_m2m_build(TuringStage *stage, const TuringExpansion &layout, 
                   turing_op(program, ENGINE_RECORD_QUOTIENT, turing_read(program, of.pi, 1u), level), side);
     const unsigned int turn = turing_op(
         program, ENGINE_RECORD_PRODUCT,
-        turing_op(program, ENGINE_RECORD_QUOTIENT, turing_constant(program, 1ull << TURING_SCALE_BITS), level), side);
+        turing_op(program, ENGINE_RECORD_QUOTIENT, turing_constant(program, 1ULL << TURING_SCALE_BITS), level), side);
     const TuringShift shift = turing_shift(program, turn, phi, side, &of);
     TuringComplex z[TURING_ORDER_MAX];
     TuringComplex power = turing_cone(program);
@@ -1726,7 +1726,7 @@ static void turing_m2m_build(TuringStage *stage, const TuringExpansion &layout, 
     TuringComplex scale = shift.kappa;
     for (unsigned int m = 0u; m < order; m += 1u)
     {
-        TuringComplex sum = {turing_constant(program, 0ull), turing_constant(program, 0ull)};
+        TuringComplex sum = {turing_constant(program, 0ULL), turing_constant(program, 0ULL)};
         for (unsigned int j = 0u; j <= m; j += 1u)
         {
             sum = turing_cweigh(program, sum, turing_weight(program, turing_binomial(m, j), 0u), z[j]);
@@ -1767,18 +1767,18 @@ static void turing_m2l_build(TuringStage *stage, const TuringExpansion &layout, 
         program,
         turing_op(program, ENGINE_RECORD_QUOTIENT,
                   turing_op(program, ENGINE_RECORD_PRODUCT, turing_op(program, ENGINE_RECORD_SUM, delta, delta),
-                            turing_constant(program, 1ull << TURING_SCALE_BITS)),
+                            turing_constant(program, 1ULL << TURING_SCALE_BITS)),
                   level),
         TURING_SCALE_BITS + 1u);
     const TuringComplex around = turing_cis(program, turn, &of);
     const TuringComplex d = {
-        turing_op(program, ENGINE_RECORD_DIFFERENCE, around.re, turing_constant(program, 1ull << TURING_SCALE_BITS)),
+        turing_op(program, ENGINE_RECORD_DIFFERENCE, around.re, turing_constant(program, 1ULL << TURING_SCALE_BITS)),
         around.im};
     const TuringComplex inverse_d = turing_crecip(program, d);
     const TuringComplex rd = turing_cscale(program, inverse_d, phi);
     const TuringComplex ce = {turing_negate(program, turing_op(program, ENGINE_RECORD_SUM, rd.re, phi)),
                               turing_negate(program, rd.im)};
-    const unsigned int four = turing_constant(program, 4ull);
+    const unsigned int four = turing_constant(program, 4ULL);
     const TuringComplex four_rd = {turing_op(program, ENGINE_RECORD_PRODUCT, rd.re, four),
                                    turing_op(program, ENGINE_RECORD_PRODUCT, rd.im, four)};
     const TuringComplex four_ce = {turing_op(program, ENGINE_RECORD_PRODUCT, ce.re, four),
@@ -1797,7 +1797,7 @@ static void turing_m2l_build(TuringStage *stage, const TuringExpansion &layout, 
     TuringComplex scale = inverse_d;
     for (unsigned int n = 0u; n < order; n += 1u)
     {
-        TuringComplex sum = {turing_constant(program, 0ull), turing_constant(program, 0ull)};
+        TuringComplex sum = {turing_constant(program, 0ULL), turing_constant(program, 0ULL)};
         for (unsigned int m = 0u; m < order; m += 1u)
         {
             sum = turing_cweigh(program, sum, turing_weight(program, turing_binomial(m + n, n), 2u * (top - m - n)),
@@ -1832,16 +1832,16 @@ static void turing_l2l_build(TuringStage *stage, const TuringExpansion &layout, 
     const unsigned int level = turing_read(program, level_field, 2u);
     const unsigned int parity =
         turing_op(program, ENGINE_RECORD_AND, turing_step(program, ENGINE_RECORD_LANE, 0u, 0u, 0u),
-                  turing_constant(program, 1ull));
+                  turing_constant(program, 1ULL));
     const unsigned int sign =
         turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_op(program, ENGINE_RECORD_SUM, parity, parity),
-                  turing_constant(program, 1ull));
+                  turing_constant(program, 1ULL));
     const unsigned int phi =
         turing_op(program, ENGINE_RECORD_PRODUCT,
                   turing_op(program, ENGINE_RECORD_QUOTIENT, turing_read(program, of.pi, 2u), level), sign);
     const unsigned int turn = turing_op(
         program, ENGINE_RECORD_PRODUCT,
-        turing_op(program, ENGINE_RECORD_QUOTIENT, turing_constant(program, 1ull << TURING_SCALE_BITS), level), sign);
+        turing_op(program, ENGINE_RECORD_QUOTIENT, turing_constant(program, 1ULL << TURING_SCALE_BITS), level), sign);
     const TuringShift shift = turing_shift(program, turn, phi, sign, &of);
     const TuringComplex two_s = turing_cadd(program, shift.s, shift.s);
     TuringComplex powers[TURING_ORDER_MAX];
@@ -1853,7 +1853,7 @@ static void turing_l2l_build(TuringStage *stage, const TuringExpansion &layout, 
     TuringComplex scale = turing_cone(program);
     for (unsigned int j = 0u; j < order; j += 1u)
     {
-        TuringComplex sum = {turing_constant(program, 0ull), turing_constant(program, 0ull)};
+        TuringComplex sum = {turing_constant(program, 0ULL), turing_constant(program, 0ULL)};
         for (unsigned int n = j; n < order; n += 1u)
         {
             const TuringComplex x = turing_cmul(program, powers[n], turing_read_at(program, parent, n));
@@ -1887,7 +1887,7 @@ static void turing_near_build(TuringStage *stage, unsigned int p, const TuringSt
     const unsigned int poles_field = turing_param_field(stage, 48u);
     TuringOsFields of;
     turing_os_fields(stage, &of, 1u, os);
-    const unsigned int unit = turing_constant(program, 1ull << TURING_SCALE_BITS);
+    const unsigned int unit = turing_constant(program, 1ULL << TURING_SCALE_BITS);
     const unsigned int h =
         turing_op(program, ENGINE_RECORD_SUM, turing_read(program, low_field, 1u),
                   turing_op(program, ENGINE_RECORD_QUOTIENT, turing_lane(program, turing_os_lane_bits),
@@ -1897,10 +1897,10 @@ static void turing_near_build(TuringStage *stage, unsigned int p, const TuringSt
     const unsigned int r = turing_wrap(program, d, TURING_SCALE_BITS);
     const unsigned int whole =
         turing_op(program, ENGINE_RECORD_EXACT_QUOTIENT, turing_op(program, ENGINE_RECORD_DIFFERENCE, d, r), unit);
-    const unsigned int parity = turing_op(program, ENGINE_RECORD_AND, whole, turing_constant(program, 1ull));
-    const unsigned int sign = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ull),
+    const unsigned int parity = turing_op(program, ENGINE_RECORD_AND, whole, turing_constant(program, 1ULL));
+    const unsigned int sign = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ULL),
                                         turing_op(program, ENGINE_RECORD_SUM, parity, parity));
-    const unsigned int zero = turing_equal(program, d, turing_constant(program, 0ull));
+    const unsigned int zero = turing_equal(program, d, turing_constant(program, 0ULL));
     const unsigned int r_over_d =
         turing_op(program, ENGINE_RECORD_QUOTIENT,
                   turing_op(program, ENGINE_RECORD_PRODUCT, turing_op(program, ENGINE_RECORD_SUM, r, zero), unit),
@@ -1941,8 +1941,8 @@ static void turing_eval_build(TuringStage *stage, unsigned int p, unsigned int b
     const unsigned int lane = turing_lane(program, turing_os_lane_bits);
     const unsigned int offset =
         turing_op(program, ENGINE_RECORD_DIFFERENCE,
-                  turing_op(program, ENGINE_RECORD_AND, lane, turing_constant(program, (1ull << beta) - 1ull)),
-                  turing_constant(program, 1ull << (beta - 1u)));
+                  turing_op(program, ENGINE_RECORD_AND, lane, turing_constant(program, (1ULL << beta) - 1ULL)),
+                  turing_constant(program, 1ULL << (beta - 1u)));
     const unsigned int u =
         turing_op(program, ENGINE_RECORD_PRODUCT, offset, turing_power(program, TURING_SCALE_BITS + 1u - beta));
     const unsigned int psi =
@@ -2045,7 +2045,7 @@ static void turing_slope_build(TuringStage *stage, const TuringStage *twist, con
         turing_read(program, turing_member_field(program, im_place->out_bits, im_place->out_offset), 1u);
     const unsigned int log =
         turing_read(program, turing_member_field(program, log_place->out_bits, log_place->out_offset), 2u);
-    const unsigned int clock = turing_op(program, ENGINE_RECORD_QUOTIENT, log, turing_constant(program, 2ull));
+    const unsigned int clock = turing_op(program, ENGINE_RECORD_QUOTIENT, log, turing_constant(program, 2ULL));
     const unsigned int half = turing_op(program, ENGINE_RECORD_DIFFERENCE,
                                         turing_op(program, ENGINE_RECORD_PRODUCT, turned, turing_power(program, shift)),
                                         turing_scaled(program, clock, im));
@@ -2073,7 +2073,7 @@ static void turing_slope_pairs_build(TuringStage *stage, const TuringStage *verd
         turing_read(program, turing_member_field(program, z_place->out_bits, z_place->out_offset), 1u);
     const unsigned int log =
         turing_read(program, turing_member_field(program, log_place->out_bits, log_place->out_offset), 2u);
-    const unsigned int clock = turing_op(program, ENGINE_RECORD_QUOTIENT, log, turing_constant(program, 2ull));
+    const unsigned int clock = turing_op(program, ENGINE_RECORD_QUOTIENT, log, turing_constant(program, 2ULL));
     const unsigned int half =
         turing_op(program, ENGINE_RECORD_DIFFERENCE, weighted, turing_scaled(program, clock, sine));
     const unsigned int listed[3] = {sign, z, turing_op(program, ENGINE_RECORD_SUM, half, half)};
@@ -2116,8 +2116,8 @@ static void turing_margin_build(TuringStage *stage, const TuringStage *slope, un
     const unsigned int third = turing_read(program, third_field, 2u);
     const unsigned int margin = turing_read(program, margin_field, 2u);
     const unsigned int both = turing_op(program, ENGINE_RECORD_PRODUCT, s0, s1);
-    const unsigned int same = turing_equal(program, both, turing_constant(program, 1ull));
-    const unsigned int changed = turing_equal(program, both, turing_negate(program, turing_constant(program, 1ull)));
+    const unsigned int same = turing_equal(program, both, turing_constant(program, 1ULL));
+    const unsigned int changed = turing_equal(program, both, turing_negate(program, turing_constant(program, 1ULL)));
     const unsigned int hull[4] = {z0, turing_op(program, ENGINE_RECORD_SUM, z0, turing_scaled(program, third, d0)),
                                   turing_op(program, ENGINE_RECORD_DIFFERENCE, z1, turing_scaled(program, third, d1)),
                                   z1};
@@ -2142,7 +2142,7 @@ static void turing_margin_build(TuringStage *stage, const TuringStage *slope, un
                                     turing_scaled(program, third, steepness)));
     const unsigned int flag =
         turing_op(program, ENGINE_RECORD_DIFFERENCE,
-                  turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ull), clean), single);
+                  turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ULL), clean), single);
     const unsigned int listed[3] = {clean, flag, single};
     turing_outputs_set(stage, listed, 3u);
 }
@@ -2184,14 +2184,14 @@ static void turing_verdict_build(TuringStage *stage, unsigned int p, unsigned in
     else
     {
         w.re = turing_read(program, turing_member_field(program, 32u * sum_limbs, 0u), 0u);
-        w.im = turing_constant(program, 0ull);
+        w.im = turing_constant(program, 0ULL);
     }
     const unsigned int sum = w.re;
     const unsigned int z =
         turing_op(program, ENGINE_RECORD_SUM, doubled ? turing_op(program, ENGINE_RECORD_SUM, sum, sum) : sum,
                   turing_read(program, scaled_field, 1u));
     const unsigned int bound = turing_read(program, bound_field, 2u);
-    const unsigned int below = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 0ull), bound);
+    const unsigned int below = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 0ULL), bound);
     const unsigned int sign =
         turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_above(program, z, bound), turing_above(program, below, z));
     const unsigned int theta = turing_read(program, theta_field, 1u);
@@ -2219,9 +2219,9 @@ static void turing_count_build(TuringStage *stage, unsigned int p, const TuringS
         big_s[back] = turing_read(program, s_field, back);
     }
     const unsigned int certified = turing_op(program, ENGINE_RECORD_ABSOLUTE, sign[0], 0u);
-    const unsigned int other = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 0ull), sign[0]);
+    const unsigned int other = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 0ULL), sign[0]);
     const unsigned int one_back = turing_equal(program, sign[1], other);
-    const unsigned int gap = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ull),
+    const unsigned int gap = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ULL),
                                        turing_op(program, ENGINE_RECORD_ABSOLUTE, sign[1], 0u));
     const unsigned int two_back = turing_op(program, ENGINE_RECORD_PRODUCT, gap, turing_equal(program, sign[2], other));
     const unsigned int zero =
@@ -2231,8 +2231,8 @@ static void turing_count_build(TuringStage *stage, unsigned int p, const TuringS
         turing_op(program, ENGINE_RECORD_PRODUCT, certified,
                   turing_op(program, ENGINE_RECORD_SUM, turing_op(program, ENGINE_RECORD_PRODUCT, one_back, big_s[1]),
                             turing_op(program, ENGINE_RECORD_PRODUCT, two_back, big_s[2])));
-    const unsigned int grown = turing_above(program, turing_lane(program, p + 1u), turing_constant(program, 1ull));
-    const unsigned int second_gap = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ull),
+    const unsigned int grown = turing_above(program, turing_lane(program, p + 1u), turing_constant(program, 1ULL));
+    const unsigned int second_gap = turing_op(program, ENGINE_RECORD_DIFFERENCE, turing_constant(program, 1ULL),
                                               turing_op(program, ENGINE_RECORD_ABSOLUTE, sign[2], 0u));
     const unsigned int loose =
         turing_op(program, ENGINE_RECORD_PRODUCT, turing_op(program, ENGINE_RECORD_PRODUCT, grown, certified),
@@ -2259,7 +2259,7 @@ static int turing_read_constant(TuringInput *in, TuringConstant *constant)
 {
     long long limbs = 0;
     int read = turing_word(in, &limbs) && (limbs >= 0) && (limbs < 4096);
-    const unsigned long long bytes = read ? (unsigned long long)limbs * sizeof(unsigned int) : 0ull;
+    const unsigned long long bytes = read ? (unsigned long long)limbs * sizeof(unsigned int) : 0ULL;
     read = read && (in->count - in->at >= bytes);
     // Explicit cast reads the limbs in the input as words. The input's cell starts on a word, and each field before
     // them is a whole word
@@ -2281,7 +2281,7 @@ static int turing_read_constant(TuringInput *in, TuringConstant *constant)
 static void turing_put(unsigned int *record, unsigned int offset, unsigned int bits, const unsigned int *limbs,
                        unsigned int count, long long sign)
 {
-    unsigned long long carry = 1ull;
+    unsigned long long carry = 1ULL;
     unsigned int word = 0u;
     for (unsigned int bit = 0u; bit < bits; bit += 1u)
     {
@@ -2353,7 +2353,7 @@ static void turing_open_stage(TuringStage *stage, const char *name, unsigned int
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &stage->layout, .bytes = sizeof(stage->layout), .val = 0);
     stage->record = NULL;
     stage->shared = NULL;
-    stage->shared_count = 0ull;
+    stage->shared_count = 0ULL;
 }
 
 static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *error);
@@ -2371,7 +2371,7 @@ static int turing_load(SimResults *job, TuringStage *stage, EngineError *error)
 static unsigned long long turing_content_add(unsigned char *content, unsigned long long at, const void *bytes,
                                              unsigned long long count)
 {
-    if (count != 0ull)
+    if (count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = content + at, .src = bytes, .bytes = count);
     }
@@ -2385,8 +2385,8 @@ static unsigned long long turing_content_add(unsigned char *content, unsigned lo
 static unsigned char *turing_content(const TuringStage *stage, unsigned long long *bytes)
 {
     const TuringProgram *const program = &stage->program;
-    *bytes = 16ull + 16ull * program->count + 8ull * program->field_count + 4ull * stage->members +
-             4ull * stage->output_count;
+    *bytes = 16ULL + 16ULL * program->count + 8ULL * program->field_count + 4ULL * stage->members +
+             4ULL * stage->output_count;
     unsigned char *const content = (unsigned char *)turing_cleared(*bytes, 1u, 0);
     if (content == NULL)
     {
@@ -2401,7 +2401,7 @@ static unsigned char *turing_content(const TuringStage *stage, unsigned long lon
         platform_process_ended(1);
     }
     const unsigned int counts[4] = {program->count, program->field_count, stage->members, stage->output_count};
-    unsigned long long at = turing_content_add(content, 0ull, counts, sizeof(counts));
+    unsigned long long at = turing_content_add(content, 0ULL, counts, sizeof(counts));
     for (unsigned int step = 0u; step < program->count; step += 1u)
     {
         const EngineRecordStep *const each = &program->steps[step];
@@ -2474,7 +2474,7 @@ static void turing_forget(void)
         keymath_record_release(&loaded->key);
         turing_released(loaded->content);
         loaded->content = NULL;
-        loaded->content_bytes = 0ull;
+        loaded->content_bytes = 0ULL;
     }
     turing_loaded_count = 0u;
 }
@@ -2485,7 +2485,7 @@ static int turing_load_once(SimResults *job, TuringStage *stage, EngineError *er
 {
     TuringProgram *const program = &stage->program;
     const unsigned int fields = program->field_count;
-    unsigned long long content_bytes = 0ull;
+    unsigned long long content_bytes = 0ULL;
     unsigned char *const content = turing_content(stage, &content_bytes);
     const TuringLoaded *const found = turing_loaded_found(content, content_bytes);
     if (found != NULL)
@@ -2639,7 +2639,7 @@ typedef struct
 // a check in a cell of the temporary tier, cleared, its words empty. A pool that cannot meet it stops the process
 static TuringCheck *turing_check_taken(void)
 {
-    TuringCheck *const check = (TuringCheck *)turing_cleared(1ull, sizeof(TuringCheck), 1);
+    TuringCheck *const check = (TuringCheck *)turing_cleared(1ULL, sizeof(TuringCheck), 1);
     if (check == NULL)
     {
         {
@@ -2731,8 +2731,8 @@ static embed_atomic_u64 turing_job_taken;
 static embed_atomic_u32 turing_job_running;
 
 // the next ticket that the main thread grants, and the next that it settles. The main thread alone reads these
-static unsigned long long turing_job_granted = 0ull;
-static unsigned long long turing_job_settled = 0ull;
+static unsigned long long turing_job_granted = 0ULL;
+static unsigned long long turing_job_settled = 0ULL;
 
 // the epoch of every stamp of the run, which the first grant sets from the clock
 static embed_word turing_job_epoch = 0u;
@@ -2845,18 +2845,18 @@ static void turing_settle_one(void)
     {
         turing_check_released(part->check);
     }
-    turing_job_settled += 1ull;
+    turing_job_settled += 1ULL;
 }
 
 // the lanes a part of a check runs on one host thread, at the least
-#define TURING_PART_LANES 8ull
+#define TURING_PART_LANES 8ULL
 
 // the lanes [from, from + tried) of a check run on the host beside the device and beside the other checks. They run in
 // parts of TURING_PART_LANES lanes or more, as many parts at once as the workers. The ring holds the check until its
 // last part settles, and then frees it. This call frees a check with no lane
 static void turing_dispatch(TuringCheck *check, unsigned long long from, unsigned long long tried, int *same)
 {
-    if (tried == 0ull)
+    if (tried == 0ULL)
     {
         turing_check_released(check);
         return;
@@ -2868,8 +2868,8 @@ static void turing_dispatch(TuringCheck *check, unsigned long long from, unsigne
     {
         turing_workers_started();
     }
-    const unsigned long long threads = (turing_worker_count > 0u) ? turing_worker_count : 1ull;
-    unsigned long long part = (tried + threads - 1ull) / threads;
+    const unsigned long long threads = (turing_worker_count > 0u) ? turing_worker_count : 1ULL;
+    unsigned long long part = (tried + threads - 1ULL) / threads;
     part = (part > TURING_PART_LANES) ? part : TURING_PART_LANES;
     embed_word found = 0u;
     // Explicit cast carries the address of a local of the main thread as the place that its passes enter at
@@ -2906,7 +2906,7 @@ static void turing_dispatch(TuringCheck *check, unsigned long long from, unsigne
             }
             platform_process_ended(1);
         }
-        turing_job_granted += 1ull;
+        turing_job_granted += 1ULL;
     }
 }
 
@@ -2984,12 +2984,12 @@ static int turing_gather(const unsigned int *device, unsigned int limbs, const T
     turing_words_released(host);
     *host = turing_words_taken(taken.count * limbs);
     int ok = 1;
-    for (unsigned long long at = 0ull; ok && (at < taken.count);)
+    for (unsigned long long at = 0ULL; ok && (at < taken.count);)
     {
-        unsigned long long end = at + 1ull;
-        while ((end < taken.count) && (taken.at[end] == taken.at[end - 1ull] + 1ull))
+        unsigned long long end = at + 1ULL;
+        while ((end < taken.count) && (taken.at[end] == taken.at[end - 1ULL] + 1ULL))
         {
-            end += 1ull;
+            end += 1ULL;
         }
         ok = platform_device_crossed_out(&host->at[at * limbs], device + taken.at[at] * limbs,
                                          (end - at) * limbs * sizeof(unsigned int));
@@ -3020,7 +3020,7 @@ static void turing_hex(PlatformFile *out, const unsigned int *word, unsigned int
     const int negative = (limbs != 0u) && ((value[limbs - 1u] >> 31u) != 0u);
     if (negative)
     {
-        unsigned long long carry = 1ull;
+        unsigned long long carry = 1ULL;
         for (unsigned int at = 0u; at < limbs; at += 1u)
         {
             const unsigned int flipped = ~value[at];
@@ -3088,7 +3088,7 @@ static int turing_range(PlatformFile *out, const char *key, const TuringStage *s
     unsigned int *const sum = sum_value.limbs;
     unsigned int *const host_sum = host_value.limbs;
     int same = 1;
-    if (count != 0ull)
+    if (count != 0ULL)
     {
         const unsigned int out_limbs = stage->layout.out_limbs;
         const CycleRecordSumRequest device = {device_records + first * out_limbs,
@@ -3125,7 +3125,7 @@ static void turing_release(TuringStage *stage)
     turing_program_released(stage);
     turing_released(stage->shared);
     stage->shared = NULL;
-    stage->shared_count = 0ull;
+    stage->shared_count = 0ULL;
     if (stage->cached)
     {
         return;
@@ -3170,7 +3170,7 @@ static unsigned int *turing_alloc(TuringOwned *owned, size_t words)
 static unsigned int *turing_upload_words(TuringOwned *owned, const unsigned int *host, unsigned long long count)
 {
     unsigned int *const device = turing_alloc(owned, (size_t)count);
-    if ((device != NULL) && (count != 0ull) &&
+    if ((device != NULL) && (count != 0ULL) &&
         (!platform_device_crossed_into(device, host, count * sizeof(unsigned int))))
     {
         return NULL;
@@ -3184,7 +3184,7 @@ static unsigned int *turing_upload(TuringOwned *owned, const TuringWords &host)
 }
 
 // no words: the index of a run whose lanes each read their own record
-static const TuringWords turing_no_words = {NULL, 0ull};
+static const TuringWords turing_no_words = {NULL, 0ULL};
 
 // the order of two lane numbers, for memor.sort
 static int turing_lane_order(const void *left, const void *right)
@@ -3197,14 +3197,14 @@ static int turing_lane_order(const void *left, const void *right)
 // The place of `lane` in the ascending lane numbers `taken`, found by halves, or `taken.count` where it is not in them
 static unsigned long long turing_lane_found(const TuringLanes &taken, unsigned long long lane)
 {
-    unsigned long long low = 0ull;
+    unsigned long long low = 0ULL;
     unsigned long long high = taken.count;
     while (low < high)
     {
-        const unsigned long long middle = low + (high - low) / 2ull;
+        const unsigned long long middle = low + (high - low) / 2ULL;
         if (taken.at[middle] < lane)
         {
-            low = middle + 1ull;
+            low = middle + 1ULL;
         }
         else
         {
@@ -3227,34 +3227,34 @@ static int turing_check_range(const TuringStage *stage, unsigned int *const memb
     TuringCheck *const check = turing_check_taken();
     check->layout = stage->layout;
     check->records_first = from;
-    const int indexed = (index.count != 0ull);
-    check->index = turing_words_taken(indexed ? (from + tried) * stage->members : 0ull);
-    int ok = indexed ? 1 : (from == 0ull);
+    const int indexed = (index.count != 0ULL);
+    check->index = turing_words_taken(indexed ? (from + tried) * stage->members : 0ULL);
+    int ok = indexed ? 1 : (from == 0ULL);
     for (unsigned int member = 0u; ok && (member < stage->members); member += 1u)
     {
         // The lanes read at max `tried` records of the member, and one record where they read none. The count of
         // `taken` falls to the records they read
-        TuringLanes taken = turing_lanes_taken(tried + 1ull);
-        taken.count = 0ull;
+        TuringLanes taken = turing_lanes_taken(tried + 1ULL);
+        taken.count = 0ULL;
         if (!indexed)
         {
             const unsigned long long first =
-                (bodies[member] == 1ull) ? 1ull : ((tried < bodies[member]) ? tried : bodies[member]);
-            for (unsigned long long body = 0ull; body < first; body += 1ull)
+                (bodies[member] == 1ULL) ? 1ULL : ((tried < bodies[member]) ? tried : bodies[member]);
+            for (unsigned long long body = 0ULL; body < first; body += 1ULL)
             {
                 taken.at[taken.count] = body;
-                taken.count += 1ull;
+                taken.count += 1ULL;
             }
         }
         else
         {
-            for (unsigned long long lane = from; lane < from + tried; lane += 1ull)
+            for (unsigned long long lane = from; lane < from + tried; lane += 1ULL)
             {
                 const unsigned long long body = index.at[lane * stage->members + member];
                 if (body < bodies[member])
                 {
                     taken.at[taken.count] = body;
-                    taken.count += 1ull;
+                    taken.count += 1ULL;
                 }
             }
             TuringLanes scratch = turing_lanes_taken(taken.count);
@@ -3262,27 +3262,27 @@ static int turing_check_range(const TuringStage *stage, unsigned int *const memb
                              .scratch = scratch.at, .count = (size_t)taken.count, .order = turing_lane_order);
             turing_lanes_released(&scratch);
             // each lane number once: a number that equals the one before it drops out
-            unsigned long long kept = 0ull;
-            for (unsigned long long at = 0ull; at < taken.count; at += 1ull)
+            unsigned long long kept = 0ULL;
+            for (unsigned long long at = 0ULL; at < taken.count; at += 1ULL)
             {
-                if ((kept == 0ull) || (taken.at[at] != taken.at[kept - 1ull]))
+                if ((kept == 0ULL) || (taken.at[at] != taken.at[kept - 1ULL]))
                 {
                     taken.at[kept] = taken.at[at];
-                    kept += 1ull;
+                    kept += 1ULL;
                 }
             }
             taken.count = kept;
-            for (unsigned long long lane = from; lane < from + tried; lane += 1ull)
+            for (unsigned long long lane = from; lane < from + tried; lane += 1ULL)
             {
                 const unsigned long long body = index.at[lane * stage->members + member];
                 // Explicit cast narrows the place in the copy, below `tried + 1`, to the width of the index
                 check->index.at[lane * stage->members + member] = (unsigned int)turing_lane_found(taken, body);
             }
         }
-        if (taken.count == 0ull)
+        if (taken.count == 0ULL)
         {
-            taken.at[0] = 0ull;
-            taken.count = 1ull;
+            taken.at[0] = 0ULL;
+            taken.count = 1ULL;
         }
         ok = turing_gather(members[member], stage->in_limbs[member], taken, &check->members[member]);
         check->bodies[member] = taken.count;
@@ -3293,7 +3293,7 @@ static int turing_check_range(const TuringStage *stage, unsigned int *const memb
         check->records =
             turing_copy_back(device_out + from * stage->layout.out_limbs, (size_t)(tried * stage->layout.out_limbs));
     }
-    ok = ok && (check->records.count != 0ull);
+    ok = ok && (check->records.count != 0ULL);
     if (ok)
     {
         turing_dispatch(check, from, tried, same);
@@ -3311,15 +3311,15 @@ static int turing_check_range(const TuringStage *stage, unsigned int *const memb
 // The result is 1 where the run matches. `same` stays 0 once a check differs, and turing_settle settles it
 static int turing_sweep(TuringStage *stage, unsigned int *const members[3], const unsigned long long bodies[3],
                         const TuringWords &index, unsigned long long lanes, unsigned int *device_out,
-                        unsigned long long checked, EngineError *error, int *same, unsigned long long also = 0ull)
+                        unsigned long long checked, EngineError *error, int *same, unsigned long long also = 0ULL)
 {
-    if (lanes == 0ull)
+    if (lanes == 0ULL)
     {
         return 1;
     }
     // the index lives for the run alone
     unsigned int *device_index = NULL;
-    int ok = (index.count == 0ull) ||
+    int ok = (index.count == 0ULL) ||
              ((platform_device_room_taken(index.count * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                           (void **)&device_index)) &&
               (platform_device_crossed_into(device_index, index.at, index.count * sizeof(unsigned int))));
@@ -3329,11 +3329,11 @@ static int turing_sweep(TuringStage *stage, unsigned int *const members[3], cons
         platform_device_given(device_index, platform_place_g_program_owner);
     }
     const double began = turing_now();
-    const unsigned long long wanted = (stage->swept == 0u) ? checked : 1ull;
+    const unsigned long long wanted = (stage->swept == 0u) ? checked : 1ULL;
     const unsigned long long tried = (wanted < lanes) ? wanted : lanes;
     stage->swept += 1u;
-    ok = ok && turing_check_range(stage, members, bodies, index, 0ull, tried, device_out, same);
-    if (ok && (also != 0ull) && (also < lanes))
+    ok = ok && turing_check_range(stage, members, bodies, index, 0ULL, tried, device_out, same);
+    if (ok && (also != 0ULL) && (also < lanes))
     {
         const unsigned long long more = (tried < lanes - also) ? tried : lanes - also;
         ok = turing_check_range(stage, members, bodies, index, also, more, device_out, same);
@@ -3368,7 +3368,7 @@ static unsigned int *turing_shared_records(TuringOwned *owned, TuringStage *stag
     {
         return NULL;
     }
-    for (unsigned long long record = 0ull; record < record_count; record += 1ull)
+    for (unsigned long long record = 0ULL; record < record_count; record += 1ULL)
     {
         for (unsigned int at = 0u; (at < per_record) && (at < stage->param_count); at += 1u)
         {
@@ -3396,8 +3396,8 @@ static void turing_group_sums(const TuringStage *stage, const unsigned int *devi
     const CycleRecordSumRequest request = {
         device_records, count,   group, stage->layout.out_limbs, place->out_offset, place->out_bits,
         sum_limbs,      sums.at, error};
-    *ok = *ok && (count == 0ull || cycle_record_sum(&request) != CYCLE_ERROR);
-    for (unsigned long long at = 0ull; at < count / group; at += 1ull)
+    *ok = *ok && (count == 0ULL || cycle_record_sum(&request) != CYCLE_ERROR);
+    for (unsigned long long at = 0ULL; at < count / group; at += 1ULL)
     {
         // Explicit cast takes the two low limbs of the sum as a two's complement 64-bit value
         values[at] = (long long)(((unsigned long long)sums.at[at * sum_limbs + 1u] << 32u) | sums.at[at * sum_limbs]);
@@ -3420,30 +3420,30 @@ static unsigned int *turing_fold(TuringOwned *owned, TuringStage *fold, unsigned
     // After the first fold, the map of each next fold takes record `at` to position `at`
     int identity = 0;
     unsigned long long map_count = map.count;
-    while (*ok && (group > 1ull || map_count != groups))
+    while (*ok && (group > 1ULL || map_count != groups))
     {
-        const unsigned long long next = (group + 2ull) / 3ull;
+        const unsigned long long next = (group + 2ULL) / 3ULL;
         const unsigned long long lanes = groups * next;
-        TuringWords index = turing_words_taken(3ull * lanes);
-        for (unsigned long long g = 0ull; g < groups; g += 1ull)
+        TuringWords index = turing_words_taken(3ULL * lanes);
+        for (unsigned long long g = 0ULL; g < groups; g += 1ULL)
         {
-            for (unsigned long long j = 0ull; j < next; j += 1ull)
+            for (unsigned long long j = 0ULL; j < next; j += 1ULL)
             {
-                for (unsigned long long t = 0ull; t < 3ull; t += 1ull)
+                for (unsigned long long t = 0ULL; t < 3ULL; t += 1ULL)
                 {
-                    const unsigned long long member_at = 3ull * j + t;
+                    const unsigned long long member_at = 3ULL * j + t;
                     const unsigned long long place = g * group + member_at;
                     // Explicit cast narrows a record number, below the records of the array, to the width of the index
-                    index.at[3ull * (g * next + j) + t] =
+                    index.at[3ULL * (g * next + j) + t] =
                         (unsigned int)((member_at < group) ? (identity ? place : map.at[place]) : current_zero);
                 }
             }
         }
-        unsigned int *const out = turing_alloc(owned, (size_t)((lanes + 1ull) * limbs));
+        unsigned int *const out = turing_alloc(owned, (size_t)((lanes + 1ULL) * limbs));
         unsigned int *const members[3] = {current, current, current};
-        const unsigned long long bodies[3] = {current_zero + 1ull, current_zero + 1ull, current_zero + 1ull};
+        const unsigned long long bodies[3] = {current_zero + 1ULL, current_zero + 1ULL, current_zero + 1ULL};
         *ok = (out != NULL) && turing_sweep(fold, members, bodies, index, lanes, out, checked, error, same,
-                                            (sets > 1u) ? (groups / sets) * next : 0ull);
+                                            (sets > 1u) ? (groups / sets) * next : 0ULL);
         turing_words_released(&index);
         current = out;
         current_zero = lanes;
@@ -3459,10 +3459,10 @@ static unsigned int *turing_fold(TuringOwned *owned, TuringStage *fold, unsigned
 static TuringValue turing_widest(const TuringStage *stage_a, const TuringWords &records_a, const TuringStage *stage_b,
                                  const TuringWords &records_b, unsigned int output, unsigned long long points)
 {
-    unsigned long long widest_at = 0ull;
+    unsigned long long widest_at = 0ULL;
     TuringValue widest;
     widest.count = 0u;
-    for (unsigned long long lane = 0ull; lane < points; lane += 1ull)
+    for (unsigned long long lane = 0ULL; lane < points; lane += 1ULL)
     {
         const TuringValue a = turing_output(stage_a, records_a, lane, output);
         const TuringValue b = turing_output(stage_b, records_b, lane, output);
@@ -3478,11 +3478,11 @@ static TuringValue turing_widest(const TuringStage *stage_a, const TuringWords &
                 (long long)((at < b.count) ? b.limbs[at] : ((b.limbs[b.count - 1u] >> 31u) ? 0xFFFFFFFFu : 0u));
             long long v = left - right - borrow;
             borrow = (v < 0) ? 1 : 0;
-            d.limbs[at] = (unsigned int)(v & 0xFFFFFFFFll);
+            d.limbs[at] = (unsigned int)(v & 0xFFFFFFFFLL);
         }
         if (d.limbs[limbs - 1u] >> 31u)
         {
-            unsigned long long carry = 1ull;
+            unsigned long long carry = 1ULL;
             for (unsigned int at = 0u; at < limbs; at += 1u)
             {
                 carry += (unsigned long long)(~d.limbs[at] & 0xFFFFFFFFu);
@@ -3543,17 +3543,17 @@ typedef struct
 static void turing_interactions(unsigned int level, const TuringSigned &multipole_map, unsigned long long counts[11],
                                 TuringLanes *targets, TuringLanes *sources, unsigned long long filled[11])
 {
-    const unsigned long long boxes = 1ull << level;
-    for (unsigned long long target = 0ull; target < boxes; target += 1ull)
+    const unsigned long long boxes = 1ULL << level;
+    for (unsigned long long target = 0ULL; target < boxes; target += 1ULL)
     {
         // a target's list holds at max eight sources at level 3, and ten below it
         unsigned long long list[10];
         unsigned int listed = 0u;
         if (level == 3u)
         {
-            for (unsigned long long source = 0ull; source < boxes; source += 1ull)
+            for (unsigned long long source = 0ULL; source < boxes; source += 1ULL)
             {
-                if (turing_apart(source, target, boxes) >= 3ull)
+                if (turing_apart(source, target, boxes) >= 3ULL)
                 {
                     list[listed] = source;
                     listed += 1u;
@@ -3562,15 +3562,15 @@ static void turing_interactions(unsigned int level, const TuringSigned &multipol
         }
         else
         {
-            const unsigned long long parents = boxes / 2ull;
+            const unsigned long long parents = boxes / 2ULL;
             for (long long shift = -2; shift <= 2; shift += 1)
             {
                 const unsigned long long parent =
-                    (unsigned long long)(((long long)(target / 2ull) + shift + (long long)parents) %
+                    (unsigned long long)(((long long)(target / 2ULL) + shift + (long long)parents) %
                                          (long long)parents);
-                for (unsigned long long child = 2ull * parent; child < 2ull * parent + 2ull; child += 1ull)
+                for (unsigned long long child = 2ULL * parent; child < 2ULL * parent + 2ULL; child += 1ULL)
                 {
-                    if (turing_apart(child, target, boxes) >= 3ull)
+                    if (turing_apart(child, target, boxes) >= 3ULL)
                     {
                         list[listed] = child;
                         listed += 1u;
@@ -3586,20 +3586,20 @@ static void turing_interactions(unsigned int level, const TuringSigned &multipol
                 continue;
             }
             long long delta = (long long)((target + boxes - source) % boxes);
-            if (delta > (long long)(boxes / 2ull))
+            if (delta > (long long)(boxes / 2ULL))
             {
                 delta -= (long long)boxes;
             }
             const unsigned int d = (unsigned int)(delta + 5);
             if (targets == NULL)
             {
-                counts[d] += 1ull;
+                counts[d] += 1ULL;
             }
             else
             {
                 targets[d].at[filled[d]] = target;
                 sources[d].at[filled[d]] = source;
-                filled[d] += 1ull;
+                filled[d] += 1ULL;
             }
         }
     }
@@ -3616,11 +3616,11 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
                                TuringExpansion *values, TuringOsReport *report, EngineError *error, int *same,
                                unsigned int sets = 1u)
 {
-    const unsigned long long points = 1ull << p;
-    const unsigned long long width = 1ull << beta;
+    const unsigned long long points = 1ULL << p;
+    const unsigned long long width = 1ULL << beta;
     const unsigned long long leaves = points >> beta;
     const unsigned int top = p - beta;
-    const unsigned long long poles = nu + 1ull;
+    const unsigned long long poles = nu + 1ULL;
     // the lane where a run of `per` lanes a set starts its last set, checked beside the first; 0 with one set
     const unsigned long long last_set = sets - 1u;
 #define TURING_ALSO(per) (last_set * (per))
@@ -3733,39 +3733,39 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     // That places the near field of each pole off the far side of the circle. The count of the device places each pole
     // below the last boundary, and the leaves end at the first boundary with each pole below it
     unsigned int bits = 0u;
-    while ((nu >> bits) != 0ull)
+    while ((nu >> bits) != 0ULL)
     {
         bits += 1u;
     }
-    const unsigned long long reach = ((2ull * nu + 1ull) * bits * 7ull) / 10ull + 1ull;
-    unsigned long long boundaries = reach / width + 2ull;
-    if (boundaries > leaves / 2ull - 2ull)
+    const unsigned long long reach = ((2ULL * nu + 1ULL) * bits * 7ULL) / 10ULL + 1ULL;
+    unsigned long long boundaries = reach / width + 2ULL;
+    if (boundaries > leaves / 2ULL - 2ULL)
     {
-        boundaries = leaves / 2ull - 2ull;
+        boundaries = leaves / 2ULL - 2ULL;
     }
     // the count of poles below each boundary, `boundaries + 1` of them where the run holds
-    TuringSigned below_count = {NULL, 0ull};
+    TuringSigned below_count = {NULL, 0ULL};
     if (ok)
     {
-        const unsigned long long lanes = (boundaries + 1ull) * nu;
-        TuringWords index = turing_words_taken(2ull * lanes);
-        for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
+        const unsigned long long lanes = (boundaries + 1ULL) * nu;
+        TuringWords index = turing_words_taken(2ULL * lanes);
+        for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
         {
             // Explicit cast narrows a pole number, below nu, to the width of the index
-            index.at[2ull * lane] = (unsigned int)(lane % nu);
+            index.at[2ULL * lane] = (unsigned int)(lane % nu);
         }
         unsigned int *const out = turing_alloc(owned, (size_t)(lanes * below.layout.out_limbs));
         const long long below_params[1] = {(long long)nu};
         unsigned int *const shared = turing_shared(owned, &below, below_params, 1u);
         unsigned int *const members[3] = {device_pole, shared, NULL};
-        const unsigned long long bodies[3] = {poles, 1ull, 0ull};
+        const unsigned long long bodies[3] = {poles, 1ULL, 0ULL};
         ok = (shared != NULL) && (out != NULL) &&
              turing_sweep(&below, members, bodies, index, lanes, out, checked, error, same);
         turing_words_released(&index);
         below_count = turing_signed_taken(lanes / nu, 0);
         turing_group_sums(&below, out, lanes, nu, 0u, 2u, error, &ok, below_count.at);
-        ok = ok && (below_count.count == boundaries + 1ull) && (below_count.at[boundaries] == (long long)nu);
-        for (unsigned long long b = 1ull; ok && (b < boundaries); b += 1ull)
+        ok = ok && (below_count.count == boundaries + 1ULL) && (below_count.at[boundaries] == (long long)nu);
+        for (unsigned long long b = 1ULL; ok && (b < boundaries); b += 1ULL)
         {
             if (below_count.at[b] == (long long)nu)
             {
@@ -3776,16 +3776,16 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     sim_check(job, ok, "every pole falls in a leaf the multiple evaluation arranges");
 
     // the leaves' multipoles: lane (leaf, position) over the leaves that contain poles
-    TuringLanes source_leaf = turing_lanes_taken(ok ? boundaries : 0ull);
-    source_leaf.count = 0ull;
-    unsigned long long poles_per_leaf = 1ull;
-    for (unsigned long long r = 0ull; ok && (r < boundaries); r += 1ull)
+    TuringLanes source_leaf = turing_lanes_taken(ok ? boundaries : 0ULL);
+    source_leaf.count = 0ULL;
+    unsigned long long poles_per_leaf = 1ULL;
+    for (unsigned long long r = 0ULL; ok && (r < boundaries); r += 1ULL)
     {
-        const unsigned long long in_range = (unsigned long long)(below_count.at[r + 1ull] - below_count.at[r]);
-        if (in_range != 0ull)
+        const unsigned long long in_range = (unsigned long long)(below_count.at[r + 1ULL] - below_count.at[r]);
+        if (in_range != 0ULL)
         {
             source_leaf.at[source_leaf.count] = r;
-            source_leaf.count += 1ull;
+            source_leaf.count += 1ULL;
             poles_per_leaf = (in_range > poles_per_leaf) ? in_range : poles_per_leaf;
         }
     }
@@ -3798,51 +3798,51 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     for (unsigned int level = 0u; level < TURING_LEVELS_MAX; level += 1u)
     {
         multipole_map[level].at = NULL;
-        multipole_map[level].count = 0ull;
+        multipole_map[level].count = 0ULL;
         multipole[level] = NULL;
-        multipole_count[level] = 0ull;
+        multipole_count[level] = 0ULL;
     }
     if (ok)
     {
         const unsigned long long per = source_leaf.count * poles_per_leaf;
         const unsigned long long lanes = sets * per;
-        TuringWords index = turing_words_taken(2ull * lanes);
-        for (unsigned long long set = 0ull; set < sets; set += 1ull)
+        TuringWords index = turing_words_taken(2ULL * lanes);
+        for (unsigned long long set = 0ULL; set < sets; set += 1ULL)
         {
-            for (unsigned long long leaf = 0ull; leaf < source_leaf.count; leaf += 1ull)
+            for (unsigned long long leaf = 0ULL; leaf < source_leaf.count; leaf += 1ULL)
             {
                 const unsigned long long r = source_leaf.at[leaf];
                 const unsigned long long first = (unsigned long long)below_count.at[r];
-                const unsigned long long in_range = (unsigned long long)below_count.at[r + 1ull] - first;
-                for (unsigned long long position = 0ull; position < poles_per_leaf; position += 1ull)
+                const unsigned long long in_range = (unsigned long long)below_count.at[r + 1ULL] - first;
+                for (unsigned long long position = 0ULL; position < poles_per_leaf; position += 1ULL)
                 {
-                    index.at[2ull * (set * per + leaf * poles_per_leaf + position)] =
+                    index.at[2ULL * (set * per + leaf * poles_per_leaf + position)] =
                         (unsigned int)(set * poles + ((position < in_range) ? first + position : nu));
                 }
             }
         }
         unsigned int *const shared = turing_shared(owned, &p2m, NULL, 0u);
-        unsigned int *const out = turing_alloc(owned, (size_t)((lanes + 1ull) * limbs));
+        unsigned int *const out = turing_alloc(owned, (size_t)((lanes + 1ULL) * limbs));
         unsigned int *const members[3] = {device_pole, shared, NULL};
-        const unsigned long long bodies[3] = {sets * poles, 1ull, 0ull};
+        const unsigned long long bodies[3] = {sets * poles, 1ULL, 0ULL};
         ok = (shared != NULL) && (out != NULL) &&
              turing_sweep(&p2m, members, bodies, index, lanes, out, checked, error, same, TURING_ALSO(per));
         turing_words_released(&index);
         TuringWords map = turing_words_taken(lanes);
-        for (unsigned long long at = 0ull; at < lanes; at += 1ull)
+        for (unsigned long long at = 0ULL; at < lanes; at += 1ULL)
         {
             // Explicit cast narrows a lane number, below the lanes of the run, to the width of the map
             map.at[at] = (unsigned int)at;
         }
-        multipole[top] = (poles_per_leaf == 1ull) ? out
+        multipole[top] = (poles_per_leaf == 1ULL) ? out
                                                   : turing_fold(owned, &fold, out, lanes, map, sets * source_leaf.count,
                                                                 poles_per_leaf, checked, error, same, &ok, sets);
         turing_words_released(&map);
         multipole_count[top] = source_leaf.count;
         multipole_map[top] = turing_signed_taken(leaves, -1);
-        for (unsigned long long leaf = 0ull; leaf < source_leaf.count; leaf += 1ull)
+        for (unsigned long long leaf = 0ULL; leaf < source_leaf.count; leaf += 1ULL)
         {
-            multipole_map[top].at[leaves / 2ull + source_leaf.at[leaf]] = (long long)leaf;
+            multipole_map[top].at[leaves / 2ULL + source_leaf.at[leaf]] = (long long)leaf;
         }
     }
     turing_lanes_released(&source_leaf);
@@ -3852,29 +3852,29 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     // in another. A fold sums the two of each parent
     for (unsigned int level = top - 1u; ok && (level >= 3u) && (level < top); level -= 1u)
     {
-        const unsigned long long boxes = 1ull << level;
+        const unsigned long long boxes = 1ULL << level;
         const TuringSigned &children = multipole_map[level + 1u];
         // A level holds at max one parent a box, and one child a side of each box. `side_child[side]` holds the
         // multipole of each child of that side
         TuringLanes parents = turing_lanes_taken(boxes);
-        parents.count = 0ull;
+        parents.count = 0ULL;
         TuringWords side_child[2] = {turing_words_taken(boxes), turing_words_taken(boxes)};
-        side_child[0].count = 0ull;
-        side_child[1].count = 0ull;
-        for (unsigned long long box = 0ull; box < boxes; box += 1ull)
+        side_child[0].count = 0ULL;
+        side_child[1].count = 0ULL;
+        for (unsigned long long box = 0ULL; box < boxes; box += 1ULL)
         {
-            if ((children.at[2ull * box] >= 0) || (children.at[2ull * box + 1ull] >= 0))
+            if ((children.at[2ULL * box] >= 0) || (children.at[2ULL * box + 1ULL] >= 0))
             {
                 parents.at[parents.count] = box;
-                parents.count += 1ull;
+                parents.count += 1ULL;
             }
             for (unsigned int side = 0u; side < 2u; side += 1u)
             {
-                if (children.at[2ull * box + side] >= 0)
+                if (children.at[2ULL * box + side] >= 0)
                 {
                     // Explicit cast narrows a multipole number, below the multipoles of the level, to the index width
-                    side_child[side].at[side_child[side].count] = (unsigned int)children.at[2ull * box + side];
-                    side_child[side].count += 1ull;
+                    side_child[side].at[side_child[side].count] = (unsigned int)children.at[2ULL * box + side];
+                    side_child[side].count += 1ULL;
                 }
             }
         }
@@ -3882,60 +3882,60 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         const unsigned long long lower_count = side_child[0].count;
         const unsigned long long shifted = lower_count + side_child[1].count;
         const unsigned long long child_count = multipole_count[level + 1u];
-        TuringWords index = turing_words_taken(2ull * sets * shifted);
-        unsigned long long placed = 0ull;
-        for (unsigned long long set = 0ull; set < sets; set += 1ull)
+        TuringWords index = turing_words_taken(2ULL * sets * shifted);
+        unsigned long long placed = 0ULL;
+        for (unsigned long long set = 0ULL; set < sets; set += 1ULL)
         {
             for (unsigned int side = 0u; side < 2u; side += 1u)
             {
-                for (unsigned long long at = 0ull; at < side_child[side].count; at += 1ull)
+                for (unsigned long long at = 0ULL; at < side_child[side].count; at += 1ULL)
                 {
                     index.at[placed] = (unsigned int)(set * child_count + side_child[side].at[at]);
-                    index.at[placed + 1ull] = side;
-                    placed += 2ull;
+                    index.at[placed + 1ULL] = side;
+                    placed += 2ULL;
                 }
             }
         }
         turing_words_released(&side_child[0]);
         turing_words_released(&side_child[1]);
-        const long long params[4] = {(long long)(1ull << (level + 1u)), -1, (long long)(1ull << (level + 1u)), 1};
-        unsigned int *const shared = turing_shared_records(owned, &m2m, params, 2ull, 2u);
-        unsigned int *const out = turing_alloc(owned, (size_t)((sets * shifted + 1ull) * limbs));
+        const long long params[4] = {(long long)(1ULL << (level + 1u)), -1, (long long)(1ULL << (level + 1u)), 1};
+        unsigned int *const shared = turing_shared_records(owned, &m2m, params, 2ULL, 2u);
+        unsigned int *const out = turing_alloc(owned, (size_t)((sets * shifted + 1ULL) * limbs));
         unsigned int *const members[3] = {multipole[level + 1u], shared, NULL};
-        const unsigned long long bodies[3] = {sets * child_count + 1ull, 2ull, 0ull};
+        const unsigned long long bodies[3] = {sets * child_count + 1ULL, 2ULL, 0ULL};
         ok =
             (shared != NULL) && (out != NULL) &&
             turing_sweep(&m2m, members, bodies, index, sets * shifted, out, checked, error, same, TURING_ALSO(shifted));
         turing_words_released(&index);
         // each parent's lower and upper shifted multipoles, where it has them, folded to one, set after set
-        TuringWords map = turing_words_taken(2ull * sets * parents.count);
-        for (unsigned long long at = 0ull; at < map.count; at += 1ull)
+        TuringWords map = turing_words_taken(2ULL * sets * parents.count);
+        for (unsigned long long at = 0ULL; at < map.count; at += 1ULL)
         {
             // Explicit cast narrows the zero record, the last of the run, to the width of the map
             map.at[at] = (unsigned int)(sets * shifted);
         }
         multipole_map[level] = turing_signed_taken(boxes, -1);
-        for (unsigned long long set = 0ull; set < sets; set += 1ull)
+        for (unsigned long long set = 0ULL; set < sets; set += 1ULL)
         {
             unsigned long long lower_at = set * shifted, upper_at = set * shifted + lower_count;
-            for (unsigned long long at = 0ull; at < parents.count; at += 1ull)
+            for (unsigned long long at = 0ULL; at < parents.count; at += 1ULL)
             {
                 const unsigned long long box = parents.at[at];
-                const unsigned long long position = 2ull * (set * parents.count + at);
-                if (children.at[2ull * box] >= 0)
+                const unsigned long long position = 2ULL * (set * parents.count + at);
+                if (children.at[2ULL * box] >= 0)
                 {
                     map.at[position] = (unsigned int)lower_at;
-                    lower_at += 1ull;
+                    lower_at += 1ULL;
                 }
-                if (children.at[2ull * box + 1ull] >= 0)
+                if (children.at[2ULL * box + 1ULL] >= 0)
                 {
-                    map.at[position + 1ull] = (unsigned int)upper_at;
-                    upper_at += 1ull;
+                    map.at[position + 1ULL] = (unsigned int)upper_at;
+                    upper_at += 1ULL;
                 }
                 multipole_map[level].at[box] = (long long)at;
             }
         }
-        multipole[level] = ok ? turing_fold(owned, &fold, out, sets * shifted, map, sets * parents.count, 2ull, checked,
+        multipole[level] = ok ? turing_fold(owned, &fold, out, sets * shifted, map, sets * parents.count, 2ULL, checked,
                                             error, same, &ok, sets)
                               : NULL;
         turing_words_released(&map);
@@ -3955,19 +3955,19 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     {
         local_sum[level] = NULL;
         local_sum_map[level].at = NULL;
-        local_sum_map[level].count = 0ull;
-        local_sum_count[level] = 0ull;
+        local_sum_map[level].count = 0ULL;
+        local_sum_count[level] = 0ULL;
     }
     for (unsigned int level = 3u; ok && (level <= top); level += 1u)
     {
-        const unsigned long long boxes = 1ull << level;
+        const unsigned long long boxes = 1ULL << level;
         // the pairs of each Delta counted, then taken at their counts and put
-        unsigned long long counts[11] = {0ull};
-        unsigned long long filled[11] = {0ull};
+        unsigned long long counts[11] = {0ULL};
+        unsigned long long filled[11] = {0ULL};
         turing_interactions(level, multipole_map[level], counts, NULL, NULL, filled);
         TuringLanes targets_of[11];
         TuringLanes sources_of[11];
-        unsigned long long pairs = 0ull;
+        unsigned long long pairs = 0ULL;
         for (unsigned int d = 0u; d < 11u; d += 1u)
         {
             targets_of[d] = turing_lanes_taken(counts[d]);
@@ -3976,7 +3976,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         }
         turing_interactions(level, multipole_map[level], counts, targets_of, sources_of, filled);
         // one run over every pair of the level, each lane reading the shared record of its Delta
-        TuringWords index = turing_words_taken(2ull * sets * pairs);
+        TuringWords index = turing_words_taken(2ULL * sets * pairs);
         TuringBoxPairs *const pair_of = (TuringBoxPairs *)turing_cleared(boxes, sizeof(TuringBoxPairs), 1);
         if (pair_of == NULL)
         {
@@ -3991,12 +3991,12 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
             platform_process_ended(1);
         }
         long long params[22];
-        unsigned long long lane_at = 0ull;
+        unsigned long long lane_at = 0ULL;
         for (unsigned int d = 0u; d < 11u; d += 1u)
         {
             params[2u * d] = (long long)d - 5;
-            params[2u * d + 1u] = (long long)(1ull << level);
-            for (unsigned long long lane = 0ull; lane < targets_of[d].count; lane += 1ull)
+            params[2u * d + 1u] = (long long)(1ULL << level);
+            for (unsigned long long lane = 0ULL; lane < targets_of[d].count; lane += 1ULL)
             {
                 TuringBoxPairs *const box_pairs = &pair_of[targets_of[d].at[lane]];
                 if (box_pairs->count < 5u)
@@ -4005,66 +4005,66 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
                     box_pairs->first[box_pairs->count] = (unsigned int)lane_at;
                 }
                 box_pairs->count += 1u;
-                index.at[2ull * lane_at] = (unsigned int)multipole_map[level].at[sources_of[d].at[lane]];
-                index.at[2ull * lane_at + 1ull] = d;
-                lane_at += 1ull;
+                index.at[2ULL * lane_at] = (unsigned int)multipole_map[level].at[sources_of[d].at[lane]];
+                index.at[2ULL * lane_at + 1ULL] = d;
+                lane_at += 1ULL;
             }
             turing_lanes_released(&targets_of[d]);
             turing_lanes_released(&sources_of[d]);
         }
         // the pairs of every set after the first's, each reading its own set's multipoles
         const unsigned long long source_count = multipole_count[level];
-        for (unsigned long long set = 1ull; set < sets; set += 1ull)
+        for (unsigned long long set = 1ULL; set < sets; set += 1ULL)
         {
-            for (unsigned long long lane = 0ull; lane < pairs; lane += 1ull)
+            for (unsigned long long lane = 0ULL; lane < pairs; lane += 1ULL)
             {
-                const unsigned long long at = 2ull * (set * pairs + lane);
-                index.at[at] = (unsigned int)(set * source_count + index.at[2ull * lane]);
-                index.at[at + 1ull] = index.at[2ull * lane + 1ull];
+                const unsigned long long at = 2ULL * (set * pairs + lane);
+                index.at[at] = (unsigned int)(set * source_count + index.at[2ULL * lane]);
+                index.at[at + 1ULL] = index.at[2ULL * lane + 1ULL];
             }
         }
-        unsigned int *const shared = turing_shared_records(owned, &m2l, params, 11ull, 2u);
-        unsigned int *const out = turing_alloc(owned, (size_t)((sets * pairs + 1ull) * limbs));
+        unsigned int *const shared = turing_shared_records(owned, &m2l, params, 11ULL, 2u);
+        unsigned int *const out = turing_alloc(owned, (size_t)((sets * pairs + 1ULL) * limbs));
         unsigned int *const members[3] = {multipole[level], shared, NULL};
-        const unsigned long long bodies[3] = {sets * source_count + 1ull, 11ull, 0ull};
+        const unsigned long long bodies[3] = {sets * source_count + 1ULL, 11ULL, 0ULL};
         ok = (shared != NULL) && (out != NULL) &&
              turing_sweep(&m2l, members, bodies, index, sets * pairs, out, checked, error, same, TURING_ALSO(pairs));
         turing_words_released(&index);
         // the boxes with pairs, each list padded to five with the zero record, folded to one sum a box
         TuringLanes with = turing_lanes_taken(boxes);
-        with.count = 0ull;
-        for (unsigned long long target = 0ull; target < boxes; target += 1ull)
+        with.count = 0ULL;
+        for (unsigned long long target = 0ULL; target < boxes; target += 1ULL)
         {
             if (pair_of[target].count != 0u)
             {
                 with.at[with.count] = target;
-                with.count += 1ull;
+                with.count += 1ULL;
             }
         }
-        TuringWords map = turing_words_taken(5ull * sets * with.count);
-        for (unsigned long long at = 0ull; at < map.count; at += 1ull)
+        TuringWords map = turing_words_taken(5ULL * sets * with.count);
+        for (unsigned long long at = 0ULL; at < map.count; at += 1ULL)
         {
             // Explicit cast narrows the zero record, the last of the run, to the width of the map
             map.at[at] = (unsigned int)(sets * pairs);
         }
         local_sum_map[level] = turing_signed_taken(boxes, -1);
-        for (unsigned long long set = 0ull; set < sets; set += 1ull)
+        for (unsigned long long set = 0ULL; set < sets; set += 1ULL)
         {
-            for (unsigned long long w = 0ull; w < with.count; w += 1ull)
+            for (unsigned long long w = 0ULL; w < with.count; w += 1ULL)
             {
                 const TuringBoxPairs *const list = &pair_of[with.at[w]];
                 for (unsigned int position = 0u; position < list->count && position < 5u; position += 1u)
                 {
-                    map.at[5ull * (set * with.count + w) + position] =
+                    map.at[5ULL * (set * with.count + w) + position] =
                         (unsigned int)(set * pairs + list->first[position]);
                 }
                 local_sum_map[level].at[with.at[w]] = (long long)w;
             }
         }
         turing_released(pair_of);
-        local_sum[level] = (with.count == 0ull) ? out
+        local_sum[level] = (with.count == 0ULL) ? out
                                                 : turing_fold(owned, &fold, out, sets * pairs, map, sets * with.count,
-                                                              5ull, checked, error, same, &ok, sets);
+                                                              5ULL, checked, error, same, &ok, sets);
         turing_words_released(&map);
         local_sum_count[level] = with.count;
         turing_lanes_released(&with);
@@ -4073,22 +4073,22 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
 
     // down the tree: every box's local expansion from its parent's and its own sum
     unsigned int *local = NULL;
-    unsigned long long local_count = 0ull;
+    unsigned long long local_count = 0ULL;
     for (unsigned int level = 3u; ok && (level <= top); level += 1u)
     {
-        const unsigned long long boxes = 1ull << level;
-        TuringWords index = turing_words_taken(3ull * sets * boxes);
+        const unsigned long long boxes = 1ULL << level;
+        TuringWords index = turing_words_taken(3ULL * sets * boxes);
         unsigned int *const parent = (level == 3u) ? local_sum[level] : local;
         // a set's parents and own sums, each array's zero record after every set's
         const unsigned long long parent_count = (level == 3u) ? local_sum_count[level] : local_count;
         const unsigned long long own_count = local_sum_count[level];
-        for (unsigned long long set = 0ull; set < sets; set += 1ull)
+        for (unsigned long long set = 0ULL; set < sets; set += 1ULL)
         {
-            for (unsigned long long box = 0ull; box < boxes; box += 1ull)
+            for (unsigned long long box = 0ULL; box < boxes; box += 1ULL)
             {
                 const size_t lane = (size_t)(set * boxes + box);
                 index.at[3u * lane] =
-                    (unsigned int)((level == 3u) ? sets * parent_count : set * parent_count + box / 2ull);
+                    (unsigned int)((level == 3u) ? sets * parent_count : set * parent_count + box / 2ULL);
                 const long long own = local_sum_map[level].at[box];
                 index.at[3u * lane + 1u] =
                     (unsigned int)((own >= 0) ? set * own_count + (unsigned long long)own : sets * own_count);
@@ -4096,9 +4096,9 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         }
         const long long l2l_params[1] = {(long long)boxes};
         unsigned int *const shared = turing_shared(owned, &l2l, l2l_params, 1u);
-        unsigned int *const out = turing_alloc(owned, (size_t)((sets * boxes + 1ull) * limbs));
+        unsigned int *const out = turing_alloc(owned, (size_t)((sets * boxes + 1ULL) * limbs));
         unsigned int *const members[3] = {parent, local_sum[level], shared};
-        const unsigned long long bodies[3] = {sets * parent_count + 1ull, sets * own_count + 1ull, 1ull};
+        const unsigned long long bodies[3] = {sets * parent_count + 1ULL, sets * own_count + 1ULL, 1ULL};
         ok = (shared != NULL) && (out != NULL) &&
              turing_sweep(&l2l, members, bodies, index, sets * boxes, out, checked, error, same, TURING_ALSO(boxes));
         turing_words_released(&index);
@@ -4109,10 +4109,10 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
 
     // the near field: the points of the leaves within two of a leaf with poles. Each goes against the poles of the five
     // leaves about its own
-    const long long near_low = -2ll * (long long)width;
-    const long long near_high = ((long long)boundaries + 2ll) * (long long)width;
+    const long long near_low = -2LL * (long long)width;
+    const long long near_high = ((long long)boundaries + 2LL) * (long long)width;
     const unsigned long long near_points = (unsigned long long)(near_high - near_low);
-    unsigned long long near_poles = 1ull;
+    unsigned long long near_poles = 1ULL;
     for (long long leaf = -2; ok && (leaf < (long long)boundaries + 2); leaf += 1)
     {
         const long long lo = (leaf - 2 < 0) ? 0 : leaf - 2;
@@ -4123,24 +4123,24 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
             near_poles = (in_range > near_poles) ? in_range : near_poles;
         }
     }
-    TuringWords near_records = {NULL, 0ull};
+    TuringWords near_records = {NULL, 0ULL};
     if (ok)
     {
         const unsigned long long per = near_points * near_poles;
         const unsigned long long lanes = sets * per;
-        TuringWords index = turing_words_taken(2ull * per);
-        for (unsigned long long h = 0ull; h < near_points; h += 1ull)
+        TuringWords index = turing_words_taken(2ULL * per);
+        for (unsigned long long h = 0ULL; h < near_points; h += 1ULL)
         {
             const long long point = near_low + (long long)h;
             const long long leaf =
                 (point >= 0) ? point / (long long)width : -((-point + (long long)width - 1) / (long long)width);
             const long long lo = (leaf - 2 < 0) ? 0 : leaf - 2;
             const long long hi = (leaf + 3 > (long long)boundaries) ? (long long)boundaries : leaf + 3;
-            const unsigned long long first = (lo < hi) ? (unsigned long long)below_count.at[lo] : 0ull;
-            const unsigned long long in_range = (lo < hi) ? (unsigned long long)below_count.at[hi] - first : 0ull;
-            for (unsigned long long position = 0ull; position < near_poles; position += 1ull)
+            const unsigned long long first = (lo < hi) ? (unsigned long long)below_count.at[lo] : 0ULL;
+            const unsigned long long in_range = (lo < hi) ? (unsigned long long)below_count.at[hi] - first : 0ULL;
+            for (unsigned long long position = 0ULL; position < near_poles; position += 1ULL)
             {
-                index.at[(size_t)(2ull * (h * near_poles + position))] =
+                index.at[(size_t)(2ULL * (h * near_poles + position))] =
                     (unsigned int)((position < in_range) ? first + position : nu);
             }
         }
@@ -4149,17 +4149,17 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         unsigned int *const out = turing_alloc(owned, (size_t)(lanes * near.layout.out_limbs));
         ok = (shared != NULL) && (out != NULL);
         // a lane finds its point from its own number: one run a set, its lanes from 0, each set's first lanes checked
-        for (unsigned long long set = 0ull; ok && (set < sets); set += 1ull)
+        for (unsigned long long set = 0ULL; ok && (set < sets); set += 1ULL)
         {
             unsigned int *const members[3] = {device_pole + set * poles * near.in_limbs[0], shared, NULL};
-            const unsigned long long bodies[3] = {poles, 1ull, 0ull};
+            const unsigned long long bodies[3] = {poles, 1ULL, 0ULL};
             near.swept = 0u;
             ok = turing_sweep(&near, members, bodies, index, per, out + set * per * near.layout.out_limbs, checked,
                               error, same);
         }
         turing_words_released(&index);
         // each point's sum, positioned into a record of two fields of near_limbs limbs, set after set
-        near_records = turing_words_taken((sets * near_points + 1ull) * 2ull * near_limbs);
+        near_records = turing_words_taken((sets * near_points + 1ULL) * 2ULL * near_limbs);
         TuringWords sums = turing_words_taken(sets * near_points * near_limbs);
         for (unsigned int part = 0u; ok && (part < 2u); part += 1u)
         {
@@ -4169,9 +4169,9 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
                 out,        lanes,   near_poles, near.layout.out_limbs, place->out_offset, place->out_bits,
                 near_limbs, sums.at, error};
             ok = cycle_record_sum(&request) != CYCLE_ERROR;
-            for (unsigned long long h = 0ull; ok && (h < sets * near_points); h += 1ull)
+            for (unsigned long long h = 0ULL; ok && (h < sets * near_points); h += 1ULL)
             {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &near_records.at[(h * 2ull + part) * near_limbs],
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &near_records.at[(h * 2ULL + part) * near_limbs],
                            .src = &sums.at[h * near_limbs], .bytes = near_limbs * sizeof(unsigned int));
             }
         }
@@ -4186,12 +4186,12 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
     unsigned int *transform = NULL;
     if (ok)
     {
-        TuringWords index = turing_words_taken(3ull * sets * points);
-        for (unsigned long long set = 0ull; set < sets; set += 1ull)
+        TuringWords index = turing_words_taken(3ULL * sets * points);
+        for (unsigned long long set = 0ULL; set < sets; set += 1ULL)
         {
-            for (unsigned long long o = 0ull; o < points; o += 1ull)
+            for (unsigned long long o = 0ULL; o < points; o += 1ULL)
             {
-                const long long h = (long long)o - (long long)(points / 2ull);
+                const long long h = (long long)o - (long long)(points / 2ULL);
                 const size_t lane = (size_t)(set * points + o);
                 index.at[3u * lane] = (unsigned int)(set * local_count + (o >> beta));
                 index.at[3u * lane + 1u] = (unsigned int)(((h >= near_low) && (h < near_high))
@@ -4202,7 +4202,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         unsigned int *const shared = turing_shared(owned, &eval, NULL, 0u);
         transform = turing_alloc(owned, (size_t)(sets * points * values->out_limbs));
         unsigned int *const members[3] = {local, device_near, shared};
-        const unsigned long long bodies[3] = {sets * local_count + 1ull, sets * near_points + 1ull, 1ull};
+        const unsigned long long bodies[3] = {sets * local_count + 1ULL, sets * near_points + 1ULL, 1ULL};
         ok = (shared != NULL) && (transform != NULL) &&
              turing_sweep(&eval, members, bodies, index, sets * points, transform, checked, error, same,
                           TURING_ALSO(points));
@@ -4217,7 +4217,7 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
         unsigned int *const shared = turing_shared(owned, &twiddle, NULL, 0u);
         twiddles = turing_alloc(owned, (size_t)(points * twiddle.layout.out_limbs));
         unsigned int *const members[3] = {shared, NULL, NULL};
-        const unsigned long long bodies[3] = {1ull, 0ull, 0ull};
+        const unsigned long long bodies[3] = {1ULL, 0ULL, 0ULL};
         ok = (shared != NULL) && (twiddles != NULL) &&
              turing_sweep(&twiddle, members, bodies, turing_no_words, points, twiddles, checked, error, same);
     }
@@ -4226,21 +4226,21 @@ static unsigned int *turing_os(SimResults *job, TuringOwned *owned, unsigned lon
                                      ok ? turing_alloc(owned, (size_t)(sets * points * values->out_limbs)) : NULL};
     for (unsigned int stage = 0u; ok && (stage < p); stage += 1u)
     {
-        const unsigned long long span = 1ull << stage;
-        TuringWords index = turing_words_taken(3ull * sets * points);
-        for (unsigned long long set = 0ull; set < sets; set += 1ull)
+        const unsigned long long span = 1ULL << stage;
+        TuringWords index = turing_words_taken(3ULL * sets * points);
+        for (unsigned long long set = 0ULL; set < sets; set += 1ULL)
         {
-            for (unsigned long long o = 0ull; o < points; o += 1ull)
+            for (unsigned long long o = 0ULL; o < points; o += 1ULL)
             {
-                const unsigned long long e = (o >> stage) & 1ull;
-                const unsigned long long k = o & (span - 1ull);
+                const unsigned long long e = (o >> stage) & 1ULL;
+                const unsigned long long k = o & (span - 1ULL);
                 const unsigned long long j = (o >> (stage + 1u)) * span + k;
-                const unsigned long long at0 = (stage == 0u) ? (j + points / 2ull) % points : j;
-                const unsigned long long at1 = (stage == 0u) ? j : j + points / 2ull;
+                const unsigned long long at0 = (stage == 0u) ? (j + points / 2ULL) % points : j;
+                const unsigned long long at1 = (stage == 0u) ? j : j + points / 2ULL;
                 const size_t lane = (size_t)(set * points + o);
                 index.at[3u * lane] = (unsigned int)(set * points + at0);
                 index.at[3u * lane + 1u] = (unsigned int)(set * points + at1);
-                index.at[3u * lane + 2u] = (unsigned int)(k * (points / (2ull * span)) + e * (points / 2ull));
+                index.at[3u * lane + 2u] = (unsigned int)(k * (points / (2ULL * span)) + e * (points / 2ULL));
             }
         }
         unsigned int *const out = passes[stage % 2u];
@@ -4284,9 +4284,9 @@ static int turing_job(const char *input, const char *output)
     sim_open(&job, job_capacity);
     // the input read once into one cell of the temporary tier, taken at the size of its file. The constants point into
     // it, and the job gives it back at its end
-    TuringInput input_read = {NULL, 0ull, 0ull};
+    TuringInput input_read = {NULL, 0ULL, 0ULL};
     TuringInput *const in = &input_read;
-    unsigned long long input_bytes = 0ull;
+    unsigned long long input_bytes = 0ULL;
     unsigned char *input_cell = NULL;
     if (platform_file_size(input, &input_bytes))
     {
@@ -4313,7 +4313,7 @@ static int turing_job(const char *input, const char *output)
     const int listed_header = (header[9] == 4);
     const long long terms_header = em_header ? header[14] - 1 : header[2];
     read = read && (header[2] >= (em_header ? 1 : 2)) && (header[3] >= 2) && (header[3] < 63) &&
-           (listed_header ? (header[0] >= 1) : (header[0] == (1ll << header[3]))) && (header[1] > 0) &&
+           (listed_header ? (header[0] >= 1) : (header[0] == (1LL << header[3]))) && (header[1] > 0) &&
            (header[4] >= 2) && (header[5] >= 2) && (header[6] >= 2) && (header[7] >= 1) && (header[8] >= 1) &&
            (header[8] <= header[0]) && ((header[0] % header[8]) == 0) && (header[1] <= header[8]) && (header[9] >= 0) &&
            (header[9] <= 4) && (header[10] >= 2) && (header[11] >= 2) &&
@@ -4321,12 +4321,12 @@ static int turing_job(const char *input, const char *output)
            (header[13] >= 2) && (!em_header || ((header[14] >= 2) && (header[15] >= 2))) && (header[16] >= 0) &&
            (header[16] <= 3) && ((header[16] != 2) || (header[9] == 1) || (header[9] == 2) || (header[9] == 4)) &&
            (header[17] >= 1);
-    const unsigned long long points = read ? (unsigned long long)header[0] : 0ull;
-    const unsigned long long checked = read ? (unsigned long long)header[1] : 0ull;
-    const unsigned long long nu = read ? (unsigned long long)header[2] : 0ull;
+    const unsigned long long points = read ? (unsigned long long)header[0] : 0ULL;
+    const unsigned long long checked = read ? (unsigned long long)header[1] : 0ULL;
+    const unsigned long long nu = read ? (unsigned long long)header[2] : 0ULL;
     const unsigned int p = read ? (unsigned int)header[3] : 0u;
     const unsigned int newton = read ? (unsigned int)header[7] : 0u;
-    const unsigned long long piece = read ? (unsigned long long)header[8] : 1ull;
+    const unsigned long long piece = read ? (unsigned long long)header[8] : 1ULL;
     const unsigned int method = read ? (unsigned int)header[9] : 0u;
     const unsigned int order = read ? (unsigned int)header[10] : 0u;
     const unsigned int beta = read ? (unsigned int)header[11] : 0u;
@@ -4355,13 +4355,13 @@ static int turing_job(const char *input, const char *output)
         const unsigned long long cell = (unsigned long long)header[2];
         const unsigned int k_bits = turing_bits_of(widest_k);
         turing_nu_bits = (k_bits > TURING_NU_FLOOR) ? k_bits : TURING_NU_FLOOR;
-        const unsigned int s_bits = turing_bits_of((cell + 1ull) * (cell + 1ull)) + (unsigned int)header[3] + 2u;
+        const unsigned int s_bits = turing_bits_of((cell + 1ULL) * (cell + 1ULL)) + (unsigned int)header[3] + 2u;
         turing_s_bits = (s_bits > TURING_S_FLOOR) ? s_bits : TURING_S_FLOOR;
         unsigned int lane_bits = turing_bits_of((unsigned long long)header[8] * (unsigned long long)terms_header) + 1u;
         lane_bits = (lane_bits > (unsigned int)header[3]) ? lane_bits : (unsigned int)header[3];
         turing_lane_bits = (lane_bits > TURING_LANE_FLOOR) ? lane_bits : TURING_LANE_FLOOR;
-        const unsigned long long near = ((2ull * cell + 1ull) * turing_nu_bits + 9ull * (1ull << header[11])) * cell;
-        unsigned int os_bits = turing_bits_of(8ull * (unsigned long long)header[0]) + 1u;
+        const unsigned long long near = ((2ULL * cell + 1ULL) * turing_nu_bits + 9ULL * (1ULL << header[11])) * cell;
+        unsigned int os_bits = turing_bits_of(8ULL * (unsigned long long)header[0]) + 1u;
         os_bits = (turing_bits_of(near) + 1u > os_bits) ? turing_bits_of(near) + 1u : os_bits;
         turing_os_lane_bits = (os_bits > TURING_OS_LANE_FLOOR) ? os_bits : TURING_OS_LANE_FLOOR;
     }
@@ -4382,7 +4382,7 @@ static int turing_job(const char *input, const char *output)
     TuringConstant *const constants = (TuringConstant *)turing_cleared(constant_count, sizeof(TuringConstant), 1);
     read = read && (constants != NULL);
     TuringConstants lists[6];
-    unsigned long long list_first = 0ull;
+    unsigned long long list_first = 0ULL;
     for (unsigned int list = 0u; list < 6u; list += 1u)
     {
         lists[list].at = (constants != NULL) ? &constants[list_first] : NULL;
@@ -4433,16 +4433,16 @@ static int turing_job(const char *input, const char *output)
     // the listed points j, each below 2^p, a record of two limbs a point, least significant first
     const unsigned int j_limbs = read ? ((unsigned int)header[3] + 2u + 31u) / 32u : 1u;
     // the listed points, counted from the header, in a cell that the job gives back at its end
-    TuringWords listed_j = turing_words_taken((read && listed_header) ? (unsigned long long)header[0] * j_limbs : 0ull);
-    listed_j.count = 0ull;
+    TuringWords listed_j = turing_words_taken((read && listed_header) ? (unsigned long long)header[0] * j_limbs : 0ULL);
+    listed_j.count = 0ULL;
     for (long long k = 0; read && listed_header && (k < header[0]); k += 1)
     {
         long long j = 0;
-        read = turing_word(in, &j) && (j >= 0) && (j < (1ll << header[3]));
+        read = turing_word(in, &j) && (j >= 0) && (j < (1LL << header[3]));
         for (unsigned int limb = 0u; read && (limb < j_limbs); limb += 1u)
         {
-            listed_j.at[listed_j.count] = (unsigned int)(((unsigned long long)j >> (32u * limb)) & 0xFFFFFFFFull);
-            listed_j.count += 1ull;
+            listed_j.at[listed_j.count] = (unsigned int)(((unsigned long long)j >> (32u * limb)) & 0xFFFFFFFFULL);
+            listed_j.count += 1ULL;
         }
     }
     os.cosine = cosine;
@@ -4462,7 +4462,7 @@ static int turing_job(const char *input, const char *output)
         return 2;
     }
     const unsigned long long floor_s = (nu * nu) << p;
-    const unsigned long long step_s = 2ull * nu + 1ull;
+    const unsigned long long step_s = 2ULL * nu + 1ULL;
     const int em_run = (method == 3u);
     const int listed_run = (method == 4u);
     const int pairs_run = (method != 1u);
@@ -4471,7 +4471,7 @@ static int turing_job(const char *input, const char *output)
     const TuringOsConstants *const with_os = transform_run ? &os : NULL;
     // the poles the pole stage takes, and the terms a point the pair stage takes: nu and nu, or N and N - 1
     const unsigned long long poles = em_run ? (unsigned long long)header[14] : nu;
-    const unsigned long long heads = em_run ? poles - 1ull : nu;
+    const unsigned long long heads = em_run ? poles - 1ULL : nu;
 
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -4503,8 +4503,8 @@ static int turing_job(const char *input, const char *output)
         turing_seal(stage);
         if (transform_run)
         {
-            turing_put_small(stage, stage->params[0], 2ull * nu + 1ull, 1);
-            turing_put_small(stage, stage->params[1], 2ull * nu * nu, 1);
+            turing_put_small(stage, stage->params[0], 2ULL * nu + 1ULL, 1);
+            turing_put_small(stage, stage->params[1], 2ULL * nu * nu, 1);
         }
         stage->in_limbs[0] = (unsigned int)stage->shared_count;
         unsigned int at = 0u;
@@ -4523,7 +4523,7 @@ static int turing_job(const char *input, const char *output)
     turing_seal(&point);
     point.in_limbs[0] = (unsigned int)point.shared_count;
     point.in_limbs[1] = listed_run ? j_limbs : 0u;
-    turing_put_small(&point, 0u, 1ull, ((nu - 1ull) % 2ull) ? -1 : 1);
+    turing_put_small(&point, 0u, 1ULL, ((nu - 1ULL) % 2ULL) ? -1 : 1);
     turing_put_small(&point, 1u, floor_s, 1);
     turing_put_small(&point, 2u, step_s, 1);
     turing_put_small(&point, 3u, nu, 1);
@@ -4580,16 +4580,16 @@ static int turing_job(const char *input, const char *output)
     // the records of the multiple evaluation: the local expansion of each box, about 2 P / W of them, and the
     // evaluation. Then the two arrays of the transform and the twiddles, each a few limbs a point. Then the multipoles
     // and near field, a few expansions a pole
-    const unsigned long long expansion_limbs = (2ull * order * (TURING_EXP_BITS + 1u) + 31ull) / 32ull + 1ull;
+    const unsigned long long expansion_limbs = (2ULL * order * (TURING_EXP_BITS + 1u) + 31ULL) / 32ULL + 1ULL;
     const unsigned long long transform_words =
-        (transform_run ? points * (2ull * expansion_limbs / (1ull << beta) + 32ull) + 64ull * nu * expansion_limbs
-                       : 0ull) *
-        (twisted ? 2ull : 1ull);
-    const unsigned long long declared = ((pairs_run ? pair_lanes * ((ok ? pair.layout.out_limbs : 0u) + 3u) : 0ull) +
-                                         2ull * points * sum_limbs + points * 8u * (ok ? point.layout.out_limbs : 0u) +
-                                         (em_run && ok ? points * em.layout.out_limbs : 0ull) + transform_words) *
+        (transform_run ? points * (2ULL * expansion_limbs / (1ULL << beta) + 32ULL) + 64ULL * nu * expansion_limbs
+                       : 0ULL) *
+        (twisted ? 2ULL : 1ULL);
+    const unsigned long long declared = ((pairs_run ? pair_lanes * ((ok ? pair.layout.out_limbs : 0u) + 3u) : 0ULL) +
+                                         2ULL * points * sum_limbs + points * 8u * (ok ? point.layout.out_limbs : 0u) +
+                                         (em_run && ok ? points * em.layout.out_limbs : 0ULL) + transform_words) *
                                             sizeof(unsigned int) +
-                                        (64ull << 20u);
+                                        (64ULL << 20u);
     // the job's name and its two paths, each copied into a line of a fixed bound for the submission
     char named[3][TURING_LINE_BYTES];
     const char *const named_from[3] = {"exact_zeta_turing", input, output};
@@ -4605,10 +4605,10 @@ static int turing_job(const char *input, const char *output)
 
     // the pole and point stages. The pole records end in a zero record, the empty record that each link points at
     int host_pole = 1, host_point = 1, host_pair = 1, host_sums = 1, host_os = 1, host_verdict = 1, host_count = 1;
-    const unsigned long long one[3] = {1ull, 0ull, 0ull};
+    const unsigned long long one[3] = {1ULL, 0ULL, 0ULL};
     unsigned int *const device_pole_shared = ok ? turing_upload_words(&owned, pole.shared, pole.shared_count) : NULL;
     unsigned int *const device_pole =
-        ok ? turing_alloc(&owned, (size_t)((poles + 1ull) * pole.layout.out_limbs)) : NULL;
+        ok ? turing_alloc(&owned, (size_t)((poles + 1ULL) * pole.layout.out_limbs)) : NULL;
     ok = ok && (device_pole_shared != NULL) && (device_pole != NULL);
     {
         unsigned int *const members[3] = {device_pole_shared, NULL, NULL};
@@ -4623,7 +4623,7 @@ static int turing_job(const char *input, const char *output)
         unsigned int *const device_listed = (ok && listed_run) ? turing_upload(&owned, listed_j) : NULL;
         ok = ok && (!listed_run || (device_listed != NULL));
         unsigned int *const members[3] = {device_point_shared, device_listed, NULL};
-        const unsigned long long bodies[3] = {1ull, listed_run ? points : 0ull, 0ull};
+        const unsigned long long bodies[3] = {1ULL, listed_run ? points : 0ULL, 0ULL};
         ok = ok &&
              turing_sweep(&point, members, bodies, turing_no_words, points, device_point, checked, &error, &host_point);
     }
@@ -4633,30 +4633,30 @@ static int turing_job(const char *input, const char *output)
     // the pair stage, a piece of points at a time, each point's nu lanes summed on the device
     TuringWords sums = turing_words_taken(points * sum_limbs);
     // with the listed points sloped, each point's sums of the sine terms, k^(-1/2) sin(phi) and k^(-1/2) ln k sin(phi)
-    TuringWords sine_sums[2] = {turing_words_taken(pairs_sloped ? points * sum_limbs : 0ull),
-                                turing_words_taken(pairs_sloped ? points * sum_limbs : 0ull)};
+    TuringWords sine_sums[2] = {turing_words_taken(pairs_sloped ? points * sum_limbs : 0ULL),
+                                turing_words_taken(pairs_sloped ? points * sum_limbs : 0ULL)};
     if (pairs_run)
     {
         const DeviceRecordStep *const term_place = ok ? turing_place(&pair, 0u) : NULL;
-        TuringWords index = turing_words_taken(3ull * pair_lanes);
-        for (unsigned long long lane = 0ull; lane < pair_lanes; lane += 1ull)
+        TuringWords index = turing_words_taken(3ULL * pair_lanes);
+        for (unsigned long long lane = 0ULL; lane < pair_lanes; lane += 1ULL)
         {
-            index.at[3ull * lane] = (unsigned int)(lane % heads);
-            index.at[3ull * lane + 1ull] = (unsigned int)(lane / heads);
+            index.at[3ULL * lane] = (unsigned int)(lane % heads);
+            index.at[3ULL * lane + 1ULL] = (unsigned int)(lane / heads);
         }
         unsigned int *const device_index = ok ? turing_upload(&owned, index) : NULL;
         unsigned int *const device_pair_shared = ok ? turing_alloc(&owned, pair.shared_count) : NULL;
         unsigned int *const device_pair_out =
             ok ? turing_alloc(&owned, (size_t)(pair_lanes * pair.layout.out_limbs)) : NULL;
         ok = ok && (device_index != NULL) && (device_pair_shared != NULL) && (device_pair_out != NULL);
-        for (unsigned long long start = 0ull; ok && (start < points); start += piece)
+        for (unsigned long long start = 0ULL; ok && (start < points); start += piece)
         {
             turing_put_small(&pair, 6u, start, 1);
             ok =
                 platform_device_crossed_into(device_pair_shared, pair.shared, pair.shared_count * sizeof(unsigned int));
             unsigned int *const members[3] = {device_pole, device_point + start * point.layout.out_limbs,
                                               device_pair_shared};
-            const unsigned long long bodies[3] = {poles + 1ull, points - start, 1ull};
+            const unsigned long long bodies[3] = {poles + 1ULL, points - start, 1ULL};
             ok = ok && turing_run(&pair, members, bodies, device_index, pair_lanes, device_pair_out, &error);
             const CycleRecordSumRequest sum = {device_pair_out,
                                                pair_lanes,
@@ -4682,7 +4682,7 @@ static int turing_job(const char *input, const char *output)
                                                     &error};
                 ok = (cycle_record_sum(&sine) != CYCLE_ERROR);
             }
-            if (ok && (start == 0ull))
+            if (ok && (start == 0ULL))
             {
                 // the first piece's records whole, for the host's sums, and its first `checked` points' pairs run on
                 // the host beside the device
@@ -4691,7 +4691,7 @@ static int turing_job(const char *input, const char *output)
                 // the ring frees the check when its last part settles, and this block frees it where it dispatches none
                 TuringCheck *const check = turing_check_taken();
                 check->layout = pair.layout;
-                check->members[0] = turing_copy_back(device_pole, (size_t)((poles + 1ull) * pole.layout.out_limbs));
+                check->members[0] = turing_copy_back(device_pole, (size_t)((poles + 1ULL) * pole.layout.out_limbs));
                 check->members[1] = turing_copy_back(device_point, (size_t)(points * point.layout.out_limbs));
                 check->members[2] = turing_words_taken(pair.shared_count);
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = check->members[2].at, .src = pair.shared,
@@ -4700,17 +4700,17 @@ static int turing_job(const char *input, const char *output)
                 check->bodies[1] = bodies[1];
                 check->bodies[2] = bodies[2];
                 host_pair =
-                    (records.count != 0ull) && (check->members[0].count != 0ull) && (check->members[1].count != 0ull);
+                    (records.count != 0ULL) && (check->members[0].count != 0ULL) && (check->members[1].count != 0ULL);
                 if (host_pair)
                 {
-                    check->index = turing_words_taken(3ull * tried);
+                    check->index = turing_words_taken(3ULL * tried);
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = check->index.at, .src = index.at,
-                               .bytes = 3ull * tried * sizeof(unsigned int));
+                               .bytes = 3ULL * tried * sizeof(unsigned int));
                     check->records = turing_words_taken(tried * pair.layout.out_limbs);
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = check->records.at, .src = records.at,
                                .bytes = tried * pair.layout.out_limbs * sizeof(unsigned int));
-                    check->records_first = 0ull;
-                    turing_dispatch(check, 0ull, tried, &host_pair);
+                    check->records_first = 0ULL;
+                    turing_dispatch(check, 0ULL, tried, &host_pair);
                 }
                 else
                 {
@@ -4761,7 +4761,7 @@ static int turing_job(const char *input, const char *output)
     if (ok && twisted)
     {
         unsigned int *const shared = turing_upload_words(&owned, pole_twist.shared, pole_twist.shared_count);
-        device_pole_twist = turing_alloc(&owned, (size_t)((poles + 1ull) * pole_twist.layout.out_limbs));
+        device_pole_twist = turing_alloc(&owned, (size_t)((poles + 1ULL) * pole_twist.layout.out_limbs));
         ok = (shared != NULL) && (device_pole_twist != NULL);
         unsigned int *const members[3] = {shared, NULL, NULL};
         ok = ok && turing_sweep(&pole_twist, members, one, turing_no_words, poles, device_pole_twist, poles, &error,
@@ -4786,7 +4786,7 @@ static int turing_job(const char *input, const char *output)
             joined = (turing_place(&pole, at)->out_offset == turing_place(&pole_twist, at)->out_offset) &&
                      (turing_place(&pole, at)->out_bits == turing_place(&pole_twist, at)->out_bits);
         }
-        const size_t pole_words = (size_t)((poles + 1ull) * pole.layout.out_limbs);
+        const size_t pole_words = (size_t)((poles + 1ULL) * pole.layout.out_limbs);
         unsigned int *const both = joined ? turing_alloc(&owned, 2u * pole_words) : NULL;
         ok = !joined ||
              ((both != NULL) && (platform_device_copied(both, device_pole, pole_words * sizeof(unsigned int))) &&
@@ -4806,7 +4806,7 @@ static int turing_job(const char *input, const char *output)
 
     marks[3] = turing_now();
     // with the twist: F' / 2^shift from the evaluation over the weighted poles, and the twist stage
-    TuringWords twist_records = {NULL, 0ull};
+    TuringWords twist_records = {NULL, 0ULL};
     unsigned int *device_twist = NULL;
     if (ok && twisted)
     {
@@ -4828,13 +4828,13 @@ static int turing_job(const char *input, const char *output)
         ok = ok && (device_twist != NULL);
         {
             unsigned int *const twist_members[3] = {device_transform_twist, device_point, NULL};
-            const unsigned long long bodies[3] = {points, points, 0ull};
+            const unsigned long long bodies[3] = {points, points, 0ULL};
             ok = ok && turing_sweep(&twist, twist_members, bodies, turing_no_words, points, device_twist, checked,
                                     &error, &host_twist);
         }
         twist_records =
             ok ? turing_copy_back(device_twist, (size_t)(points * twist.layout.out_limbs)) : turing_no_words;
-        ok = ok && (twist_records.count != 0ull);
+        ok = ok && (twist_records.count != 0ULL);
         turing_defer(ok, &host_twist,
                      "the twist runs over the weighted poles and the host's records equal the device's");
     }
@@ -4848,9 +4848,9 @@ static int turing_job(const char *input, const char *output)
         unsigned int *const device_em_shared = turing_upload_words(&owned, em.shared, em.shared_count);
         device_em = turing_alloc(&owned, (size_t)(points * em.layout.out_limbs));
         ok = (device_em_shared != NULL) && (device_em != NULL);
-        unsigned int *const members[3] = {device_pole + (poles - 1ull) * pole.layout.out_limbs, device_point,
+        unsigned int *const members[3] = {device_pole + (poles - 1ULL) * pole.layout.out_limbs, device_point,
                                           device_em_shared};
-        const unsigned long long bodies[3] = {1ull, points, 1ull};
+        const unsigned long long bodies[3] = {1ULL, points, 1ULL};
         ok = ok && turing_sweep(&em, members, bodies, turing_no_words, points, device_em, checked, &error, &host_em);
         turing_defer(ok, &host_em, "the Euler-Maclaurin stage runs and the host's records equal the device's");
     }
@@ -4882,7 +4882,7 @@ static int turing_job(const char *input, const char *output)
     {
         unsigned int *const members[3] = {transform_run ? device_transform : device_sums,
                                           em_run ? device_em : device_point, device_verdict_shared};
-        const unsigned long long bodies[3] = {points, points, 1ull};
+        const unsigned long long bodies[3] = {points, points, 1ULL};
         ok = ok && turing_sweep(&verdict, members, bodies, turing_no_words, points,
                                 device_verdict + TURING_PADS * verdict_limbs, checked, &error, &host_verdict);
     }
@@ -4915,7 +4915,7 @@ static int turing_job(const char *input, const char *output)
             ok ? turing_upload_words(&owned, verdict_pairs.shared, verdict_pairs.shared_count) : NULL;
         unsigned int *const out = ok ? turing_alloc(&owned, (size_t)(points * verdict_pairs.layout.out_limbs)) : NULL;
         unsigned int *const members[3] = {device_sums, device_point, shared};
-        const unsigned long long bodies[3] = {points, points, 1ull};
+        const unsigned long long bodies[3] = {points, points, 1ULL};
         ok =
             ok && (shared != NULL) && (out != NULL) &&
             turing_sweep(&verdict_pairs, members, bodies, turing_no_words, points, out, checked, &error, &host_verdict);
@@ -4956,7 +4956,7 @@ static int turing_job(const char *input, const char *output)
     // with the listing word 2: Z' at every point, by the twist or by the pairs' sine sums, then each step's hull
     // against the margin. The slope records positioned after one empty record, which point 0's step reads as
     // uncertified
-    TuringWords margin_records = {NULL, 0ull};
+    TuringWords margin_records = {NULL, 0ULL};
     TuringValue slope_apart;
     slope_apart.count = 0u;
     unsigned int *device_margin = NULL;
@@ -4967,12 +4967,12 @@ static int turing_job(const char *input, const char *output)
         unsigned int *device_sines = NULL;
         if (pairs_sloped)
         {
-            TuringWords both = turing_words_taken(2ull * points * sum_limbs);
-            for (unsigned long long lane = 0ull; lane < points; lane += 1ull)
+            TuringWords both = turing_words_taken(2ULL * points * sum_limbs);
+            for (unsigned long long lane = 0ULL; lane < points; lane += 1ULL)
             {
                 for (unsigned int at = 0u; at < 2u; at += 1u)
                 {
-                    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &both.at[(2ull * lane + at) * sum_limbs],
+                    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &both.at[(2ULL * lane + at) * sum_limbs],
                                .src = &sine_sums[at].at[lane * sum_limbs], .bytes = sum_limbs * sizeof(unsigned int));
                 }
             }
@@ -4995,7 +4995,7 @@ static int turing_job(const char *input, const char *output)
         slope.in_limbs[2] = point.layout.out_limbs;
         ok = ok && turing_load(&job, &slope, &error);
         const unsigned int slope_limbs = ok ? slope.layout.out_limbs : 0u;
-        unsigned int *const device_slope = ok ? turing_alloc(&owned, (size_t)((points + 1ull) * slope_limbs)) : NULL;
+        unsigned int *const device_slope = ok ? turing_alloc(&owned, (size_t)((points + 1ULL) * slope_limbs)) : NULL;
         ok = ok && (device_slope != NULL);
         {
             unsigned int *const members[3] = {twisted ? device_twist : device_sines,
@@ -5024,7 +5024,7 @@ static int turing_job(const char *input, const char *output)
                 ok ? turing_copy_back(device_slope + slope_limbs, (size_t)(points * slope_limbs)) : turing_no_words;
             TuringWords by_pairs =
                 ok ? turing_copy_back(out, (size_t)(points * slope_pairs.layout.out_limbs)) : turing_no_words;
-            ok = ok && (by_twist.count != 0ull) && (by_pairs.count != 0ull);
+            ok = ok && (by_twist.count != 0ULL) && (by_pairs.count != 0ULL);
             if (ok)
             {
                 slope_apart = turing_widest(&slope, by_twist, &slope_pairs, by_pairs, 2u, points);
@@ -5050,20 +5050,20 @@ static int turing_job(const char *input, const char *output)
         ok = ok && (device_margin_shared != NULL) && (device_margin != NULL);
         {
             unsigned int *const members[3] = {device_slope + slope_limbs, device_slope, device_margin_shared};
-            const unsigned long long bodies[3] = {points, points + 1ull, 1ull};
+            const unsigned long long bodies[3] = {points, points + 1ULL, 1ULL};
             ok = ok && turing_sweep(&margined, members, bodies, turing_no_words, points, device_margin, checked, &error,
                                     &host_twist);
         }
         margin_records =
             ok ? turing_copy_back(device_margin, (size_t)(points * margined.layout.out_limbs)) : turing_no_words;
-        ok = ok && (margin_records.count != 0ull);
+        ok = ok && (margin_records.count != 0ULL);
         turing_defer(ok, &host_twist, "the slope and margin stages run and the host's records equal the device's");
     }
 
     marks[6] = turing_now();
     // the cell's first and last certified points, read from the signs
     unsigned long long first = points, last = points;
-    for (unsigned long long lane = 0ull; ok && (lane < points); lane += 1ull)
+    for (unsigned long long lane = 0ULL; ok && (lane < points); lane += 1ULL)
     {
         const TuringValue sign = turing_output(&verdict, verdicts, lane, 0u);
         if ((sign.limbs[0] != 0u) && (first == points))
@@ -5094,7 +5094,7 @@ static int turing_job(const char *input, const char *output)
         mmgr_line_put(platform_file_line(out), " ");
         mmgr_line_decimal(platform_file_line(out), (embed_u64)(last), 1u);
         mmgr_line_put(platform_file_line(out), "\n");
-        const unsigned long long marked[3] = {first, last, 0ull};
+        const unsigned long long marked[3] = {first, last, 0ULL};
         const char *const names[3] = {"first", "last", "origin"};
         for (unsigned int at = 0u; at < 3u; at += 1u)
         {
@@ -5106,36 +5106,36 @@ static int turing_job(const char *input, const char *output)
             mmgr_line_put(platform_file_line(out), "\n");
         }
         mmgr_line_put(platform_file_line(out), "control");
-        turing_write_output(out, &verdict, verdicts, 0ull, 6u);
-        turing_write_output(out, &verdict, verdicts, points / 3ull, 6u);
+        turing_write_output(out, &verdict, verdicts, 0ULL, 6u);
+        turing_write_output(out, &verdict, verdicts, points / 3ULL, 6u);
         mmgr_line_put(platform_file_line(out), "\n");
         const unsigned int *const verdict_device_out = device_verdict + TURING_PADS * verdict_limbs;
-        host_ranges &= turing_range(out, "low_before", &verdict, verdict_device_out, verdicts, 0ull, first, 4u, &error);
+        host_ranges &= turing_range(out, "low_before", &verdict, verdict_device_out, verdicts, 0ULL, first, 4u, &error);
         host_ranges &=
             turing_range(out, "low_after", &verdict, verdict_device_out, verdicts, first, points - first, 4u, &error);
-        host_ranges &= turing_range(out, "high_upto", &verdict, verdict_device_out, verdicts, 1ull, first, 5u, &error);
-        host_ranges &= turing_range(out, "high_after", &verdict, verdict_device_out, verdicts, first + 1ull,
-                                    points - first - 1ull, 5u, &error);
+        host_ranges &= turing_range(out, "high_upto", &verdict, verdict_device_out, verdicts, 1ULL, first, 5u, &error);
+        host_ranges &= turing_range(out, "high_after", &verdict, verdict_device_out, verdicts, first + 1ULL,
+                                    points - first - 1ULL, 5u, &error);
         const char *const zero_keys[3][2] = {
             {"zeros_upto", "zeros_after"}, {"zeros_q_upto", "zeros_q_after"}, {"zeros_p_upto", "zeros_p_after"}};
         for (unsigned int output = 0u; output < 3u; output += 1u)
         {
-            host_ranges &= turing_range(out, zero_keys[output][0], &counted, device_count, count_records, 0ull,
-                                        first + 1ull, output, &error);
-            host_ranges &= turing_range(out, zero_keys[output][1], &counted, device_count, count_records, first + 1ull,
-                                        points - first - 1ull, output, &error);
+            host_ranges &= turing_range(out, zero_keys[output][0], &counted, device_count, count_records, 0ULL,
+                                        first + 1ULL, output, &error);
+            host_ranges &= turing_range(out, zero_keys[output][1], &counted, device_count, count_records, first + 1ULL,
+                                        points - first - 1ULL, output, &error);
         }
-        host_ranges &= turing_range(out, "loose", &counted, device_count, count_records, first + 1ull,
-                                    points - first - 1ull, 3u, &error);
+        host_ranges &= turing_range(out, "loose", &counted, device_count, count_records, first + 1ULL,
+                                    points - first - 1ULL, 3u, &error);
         // with the listing word 2, the steps past F that are clean, and those flagged
         if (sloped)
         {
-            host_ranges &= turing_range(out, "clean", &margined, device_margin, margin_records, first + 1ull,
-                                        points - first - 1ull, 0u, &error);
-            host_ranges &= turing_range(out, "flagged", &margined, device_margin, margin_records, first + 1ull,
-                                        points - first - 1ull, 1u, &error);
-            host_ranges &= turing_range(out, "single", &margined, device_margin, margin_records, first + 1ull,
-                                        points - first - 1ull, 2u, &error);
+            host_ranges &= turing_range(out, "clean", &margined, device_margin, margin_records, first + 1ULL,
+                                        points - first - 1ULL, 0u, &error);
+            host_ranges &= turing_range(out, "flagged", &margined, device_margin, margin_records, first + 1ULL,
+                                        points - first - 1ULL, 1u, &error);
+            host_ranges &= turing_range(out, "single", &margined, device_margin, margin_records, first + 1ULL,
+                                        points - first - 1ULL, 2u, &error);
         }
         mmgr_line_put(platform_file_line(out), "host ");
         mmgr_line_decimal_signed(platform_file_line(out), (embed_i64)(int)(host_pole));
@@ -5231,7 +5231,7 @@ static int turing_job(const char *input, const char *output)
             mmgr_line_put(platform_file_line(out), "\n");
         }
         const unsigned int point_outputs[5] = {0u, 1u, 6u, 7u, 8u};
-        for (unsigned long long lane = 0ull; listing && (lane < points); lane += 1ull)
+        for (unsigned long long lane = 0ULL; listing && (lane < points); lane += 1ULL)
         {
             mmgr_line_put(platform_file_line(out), "point");
             for (unsigned int at = 0u; at < 5u; at += 1u)

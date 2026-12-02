@@ -42,21 +42,21 @@ static int answer_key_order(const void *left, const void *right)
 int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = sizeof(*key), .val = 0);
-    const unsigned long long identity_limit = 0x7FFFFFFFFFFFFFFFull;
-    int ok = (truth->nodes < 0xFFFFFFFFull) && (truth->edges < 0xFFFFFFFFull);
+    const unsigned long long identity_limit = 0x7FFFFFFFFFFFFFFFULL;
+    int ok = (truth->nodes < 0xFFFFFFFFULL) && (truth->edges < 0xFFFFFFFFULL);
     AnswerKeyNode *const nodes =
         ok ? (AnswerKeyNode *)platform_cell_taken(((size_t)truth->nodes + 1u) * sizeof(AnswerKeyNode),
                                                   platform_place_g_program_owner, 0)
            : NULL;
     ok = ok && (nodes != NULL);
-    for (unsigned long long node = 0ull; ok && (node < truth->nodes); node += 1ull)
+    for (unsigned long long node = 0ULL; ok && (node < truth->nodes); node += 1ULL)
     {
         ok = (truth->node_identity[node] <= identity_limit);
         nodes[node].identity = (long long)truth->node_identity[node];
         for (unsigned int axis = 0u; ok && (axis < 4u); axis += 1u)
         {
-            const long long place = truth->node_place[(node * 4ull) + axis];
-            ok = (place >= 0ll) && (place <= 0x7FFFFFFFll);
+            const long long place = truth->node_place[(node * 4ULL) + axis];
+            ok = (place >= 0LL) && (place <= 0x7FFFFFFFLL);
             nodes[node].place[axis] = (int)place;
         }
     }
@@ -77,9 +77,9 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
     }
-    for (unsigned long long node = 1ull; ok && (node < truth->nodes); node += 1ull)
+    for (unsigned long long node = 1ULL; ok && (node < truth->nodes); node += 1ULL)
     {
-        ok = (nodes[node - 1ull].identity != nodes[node].identity);
+        ok = (nodes[node - 1ULL].identity != nodes[node].identity);
     }
     key->node_count = ok ? (unsigned int)truth->nodes : 0u;
     key->edge_count = ok ? (unsigned int)truth->edges : 0u;

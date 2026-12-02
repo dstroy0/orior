@@ -122,11 +122,11 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
     {
         const unsigned int type = pair % 4u;
         // a constant below 2^19 in magnitude, shared by every sample
-        const long long constant = (long long)(boundary_random() & 0xFFFFFu) - (1ll << 19u);
+        const long long constant = (long long)(boundary_random() & 0xFFFFFu) - (1LL << 19u);
         for (unsigned int at = 0u; at < n; at += 1u)
         {
             // a base sample below 2^21 in magnitude. Every moved sample stays inside the field
-            const long long base = (long long)(boundary_random() & 0x3FFFFFu) - (1ll << 21u);
+            const long long base = (long long)(boundary_random() & 0x3FFFFFu) - (1LL << 21u);
             long long moved = base;
             if (type == 0u)
             {
@@ -135,9 +135,9 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
             }
             else if (type == 1u)
             {
-                const long long lattice = (long long)(boundary_random() & 0xFFu) - 128ll;
+                const long long lattice = (long long)(boundary_random() & 0xFFu) - 128LL;
                 added[((size_t)pair * n) + at] = lattice;
-                moved = base + (lattice * (1ll << BOUNDARY_TEST_RANGE));
+                moved = base + (lattice * (1LL << BOUNDARY_TEST_RANGE));
             }
             else if (type == 2u)
             {
@@ -145,7 +145,7 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
             }
             else
             {
-                moved = 2ll * base;
+                moved = 2LL * base;
             }
             atoms[((size_t)(2u * pair) * n) + at] = boundary_word(base);
             atoms[((size_t)((2u * pair) + 1u) * n) + at] = boundary_word(moved);
@@ -164,10 +164,10 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
             const DeviceRecordStep *const step = &loaded->layout.step_table[program->outputs[at]];
             const long long before = boundary_read(base, step);
             const long long after = boundary_read(moved, step);
-            long long expected = 0ll;
+            long long expected = 0LL;
             if (type == 0u)
             {
-                expected = before + ((at < lows) ? added[(size_t)pair * n] : 0ll);
+                expected = before + ((at < lows) ? added[(size_t)pair * n] : 0LL);
             }
             else if (type == 1u)
             {
@@ -183,7 +183,7 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
             }
             else
             {
-                expected = 2ll * before;
+                expected = 2LL * before;
             }
             passes = passes && (after == expected);
         }
@@ -214,18 +214,18 @@ static void boundary_through(BoundaryResults *results, BoundaryLoaded *loaded, c
 // one lane's samples in a complexity class: 0 a ramp, 1 a ramp +-8, 2 a ramp +-1024, 3 noise over the field
 void boundary_class_fill(unsigned int *atom, unsigned int type)
 {
-    const long long start = (long long)(boundary_random() & 0xFFFFFu) - (1ll << 19u);
-    const long long slope = (long long)(boundary_random() & 0xFFFu) - 2048ll;
+    const long long start = (long long)(boundary_random() & 0xFFFFFu) - (1LL << 19u);
+    const long long slope = (long long)(boundary_random() & 0xFFFu) - 2048LL;
     for (unsigned int at = 0u; at < BOUNDARY_TEST_SAMPLES; at += 1u)
     {
         long long value = start + (slope * (long long)at);
         if (type == 1u)
         {
-            value += (long long)(boundary_random() % 17u) - 8ll;
+            value += (long long)(boundary_random() % 17u) - 8LL;
         }
         else if (type == 2u)
         {
-            value += (long long)(boundary_random() % 2049u) - 1024ll;
+            value += (long long)(boundary_random() % 2049u) - 1024LL;
         }
         atom[at] = (type == 3u) ? (boundary_random() & ((1u << BOUNDARY_TEST_FIELD_BITS) - 1u)) : boundary_word(value);
     }
@@ -235,9 +235,9 @@ void boundary_class_fill(unsigned int *atom, unsigned int type)
 unsigned int boundary_heap(long long value)
 {
     // the magnitude of any value here is below 2^63
-    unsigned long long magnitude = (value < 0ll) ? (unsigned long long)(-value) : (unsigned long long)value;
+    unsigned long long magnitude = (value < 0LL) ? (unsigned long long)(-value) : (unsigned long long)value;
     unsigned int bits = 0u;
-    while (magnitude != 0ull)
+    while (magnitude != 0ULL)
     {
         magnitude >>= 1u;
         bits += 1u;
@@ -285,8 +285,8 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
     }
     const int ran = (buffers != 0) && (boundary_run(loaded, atoms, lanes, host_out, device_out) != 0);
     unsigned int identified[BOUNDARY_TEST_CLASSES] = {0u, 0u, 0u, 0u};
-    unsigned long long own_heap[BOUNDARY_TEST_CLASSES] = {0ull, 0ull, 0ull, 0ull};
-    unsigned long long null_heap[BOUNDARY_TEST_CLASSES] = {0ull, 0ull, 0ull, 0ull};
+    unsigned long long own_heap[BOUNDARY_TEST_CLASSES] = {0ULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long null_heap[BOUNDARY_TEST_CLASSES] = {0ULL, 0ULL, 0ULL, 0ULL};
     int unchanged = 1;
     // the crystal is a one-to-one identity of its samples: a draw's crystal equals the lane's exactly when the
     // shuffle moved no value, and every draw that moved one must change the crystal
@@ -300,8 +300,8 @@ static void boundary_identity(BoundaryResults *results, BoundaryLoaded *loaded, 
         for (unsigned int member = 0u; member < group; member += 1u)
         {
             const unsigned int lane = first + member;
-            crystal[member] = 0ull;
-            samples[member] = 0ull;
+            crystal[member] = 0ULL;
+            samples[member] = 0ULL;
             for (unsigned int at = 0u; at < n; at += 1u)
             {
                 crystal[member] += boundary_heap(boundary_read(&device_out[(size_t)lane * out_limbs],

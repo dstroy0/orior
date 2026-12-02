@@ -134,7 +134,7 @@ void series_rule_variable(SeriesRuleVariable variable, SeriesRulePolynomial *out
     power.at[variable] = 1u;
     SeriesRulePolynomial made;
     series_rule_polynomial_taken(&made, 1u);
-    series_rule_term_pushed(&made, &power, sim_rational(1ll, 1ll));
+    series_rule_term_pushed(&made, &power, sim_rational(1LL, 1LL));
     series_rule_polynomial_released(out);
     *out = made;
 }
@@ -172,7 +172,7 @@ void series_rule_polynomial_difference(const SeriesRulePolynomial *left, const S
                                        SeriesRulePolynomial *out)
 {
     SeriesRulePolynomial turned = SERIES_RULE_NONE;
-    series_rule_polynomial_scaled(right, sim_rational(-1ll, 1ll), &turned);
+    series_rule_polynomial_scaled(right, sim_rational(-1LL, 1LL), &turned);
     series_rule_polynomial_sum(left, &turned, out);
     series_rule_polynomial_released(&turned);
 }
@@ -228,7 +228,7 @@ static void series_rule_moved(SeriesRuleVariable variable, long long shift, Seri
     SeriesRulePolynomial alone = SERIES_RULE_NONE;
     SeriesRulePolynomial constant = SERIES_RULE_NONE;
     series_rule_variable(variable, &alone);
-    series_rule_constant(sim_rational(shift, 1ll), &constant);
+    series_rule_constant(sim_rational(shift, 1LL), &constant);
     series_rule_polynomial_sum(&alone, &constant, out);
     series_rule_polynomial_released(&alone);
     series_rule_polynomial_released(&constant);
@@ -241,8 +241,8 @@ static void series_rule_l(SeriesRulePolynomial *out)
     const SeriesRulePower eta_square_h = {{2u, 1u, 0u, 0u}};
     SeriesRulePolynomial made;
     series_rule_polynomial_taken(&made, 2u);
-    series_rule_term_pushed(&made, &one, sim_rational(1ll, 1ll));
-    series_rule_term_pushed(&made, &eta_square_h, sim_rational(-2ll, 1ll));
+    series_rule_term_pushed(&made, &one, sim_rational(1LL, 1LL));
+    series_rule_term_pushed(&made, &eta_square_h, sim_rational(-2LL, 1LL));
     series_rule_polynomial_settled(&made, out);
 }
 
@@ -278,7 +278,7 @@ static void series_rule_polynomial_slope(const SeriesRulePolynomial *polynomial,
         power.at[SERIES_RULE_ETA] -= 1u;
         series_rule_term_pushed(
             &made, &power,
-            sim_rational_product(term->value, sim_rational((long long)term->power.at[SERIES_RULE_ETA], 1ll)));
+            sim_rational_product(term->value, sim_rational((long long)term->power.at[SERIES_RULE_ETA], 1LL)));
     }
     series_rule_polynomial_settled(&made, out);
 }
@@ -368,7 +368,7 @@ static void series_rule_part_pushed(SeriesRule *rule, SeriesRuleKey key, const S
             SeriesRulePolynomial mirrored = SERIES_RULE_NONE;
             series_rule_substitute(&made, SERIES_RULE_I, &turned, &mirrored);
             series_rule_polynomial_sum(&made, &mirrored, &made);
-            series_rule_polynomial_scaled(&made, sim_rational(1ll, 2ll), &made);
+            series_rule_polynomial_scaled(&made, sim_rational(1LL, 2LL), &made);
             series_rule_polynomial_released(&mirrored);
         }
         series_rule_polynomial_released(&moved);
@@ -465,7 +465,7 @@ void series_rule_part(const SeriesRulePolynomial *factor, unsigned int power, un
 void series_rule_entry(unsigned int field, SeriesRule *out)
 {
     SeriesRulePolynomial one = SERIES_RULE_NONE;
-    series_rule_constant(sim_rational(1ll, 1ll), &one);
+    series_rule_constant(sim_rational(1LL, 1LL), &one);
     series_rule_part(&one, 0u, field, 0, 0u, out);
     series_rule_polynomial_released(&one);
 }
@@ -502,7 +502,7 @@ void series_rule_difference(const SeriesRule *left, const SeriesRule *right, Ser
 {
     SeriesRulePolynomial minus = SERIES_RULE_NONE;
     SeriesRule turned = SERIES_RULE_NONE;
-    series_rule_constant(sim_rational(-1ll, 1ll), &minus);
+    series_rule_constant(sim_rational(-1LL, 1LL), &minus);
     series_rule_scaled(right, &minus, 0u, &turned);
     series_rule_sum(left, &turned, out);
     series_rule_polynomial_released(&minus);
@@ -561,7 +561,7 @@ void series_rule_slope_x(const SeriesRule *rule, SeriesRule *out)
     SeriesRule shifted = SERIES_RULE_NONE;
     SeriesRulePolynomial next = SERIES_RULE_NONE;
     series_rule_shift(rule, 1, &shifted);
-    series_rule_moved(SERIES_RULE_K, 1ll, &next);
+    series_rule_moved(SERIES_RULE_K, 1LL, &next);
     series_rule_scaled(&shifted, &next, 0u, out);
     series_rule_released(&shifted);
     series_rule_polynomial_released(&next);
@@ -624,7 +624,7 @@ void series_rule_slope_eta(const SeriesRule *rule, SeriesRule *out)
     const SeriesRulePower h_eta_power = {{1u, 1u, 0u, 0u}};
     SeriesRulePolynomial h_eta = SERIES_RULE_NONE;
     series_rule_polynomial_taken(&h_eta, 1u);
-    series_rule_term_pushed(&h_eta, &h_eta_power, sim_rational(4ll, 1ll));
+    series_rule_term_pushed(&h_eta, &h_eta_power, sim_rational(4LL, 1LL));
     SeriesRulePolynomial l = SERIES_RULE_NONE;
     series_rule_l(&l);
     SeriesRulePolynomial slope = SERIES_RULE_NONE;
@@ -644,7 +644,7 @@ void series_rule_slope_eta(const SeriesRule *rule, SeriesRule *out)
         else
         {
             series_rule_polynomial_product(&slope, &l, &slope_l);
-            series_rule_polynomial_scaled(&h_eta, sim_rational((long long)factor.power, 1ll), &h_eta_n);
+            series_rule_polynomial_scaled(&h_eta, sim_rational((long long)factor.power, 1LL), &h_eta_n);
             series_rule_polynomial_product(&h_eta_n, &factor.numerator, &h_eta_part);
             series_rule_polynomial_sum(&slope_l, &h_eta_part, &turned);
             series_rule_part_pushed(&made, part->key, &turned, factor.power + 1u, 1);

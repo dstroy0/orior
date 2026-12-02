@@ -48,9 +48,9 @@ int qasm_exact_ok(QasmParser *parser, OriorExactStatus status)
 void qasm_exact_set(OriorExactInteger *value, unsigned long long magnitude, int negative)
 {
     orior_exact_zero(value);
-    value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFull);
+    value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFULL);
     value->limb[1] = (embed_u32)(magnitude >> 32u);
-    value->sign = (magnitude == 0ull) ? 0 : ((negative != 0) ? -1 : 1);
+    value->sign = (magnitude == 0ULL) ? 0 : ((negative != 0) ? -1 : 1);
 }
 
 void qasm_exact_power_of_two(OriorExactInteger *value, unsigned int bits)
@@ -69,14 +69,14 @@ void qasm_fraction_integer(QasmFraction *value, long long integer)
 {
     qasm_exact_set(&value->num, (integer < 0) ? (unsigned long long)(-integer) : (unsigned long long)integer,
                    integer < 0);
-    qasm_exact_set(&value->den, 1ull, 0);
+    qasm_exact_set(&value->den, 1ULL, 0);
 }
 
 int qasm_fraction_reduce(QasmParser *parser, QasmFraction *value)
 {
     if (qasm_exact_is_zero(&value->num))
     {
-        qasm_exact_set(&value->den, 1ull, 0);
+        qasm_exact_set(&value->den, 1ULL, 0);
         return 1;
     }
     OriorExactInteger divisor;
@@ -226,7 +226,7 @@ int qasm_fixed_constants(QasmParser *parser)
         return 0;
     }
     qasm_exact_power_of_two(&scale, QASM_GUARD_BITS);
-    qasm_exact_set(&ten_power, 1ull, 0);
+    qasm_exact_set(&ten_power, 1ULL, 0);
     if (!qasm_exact_ok(parser, orior_exact_scale_by_ten(&ten_power, places)) ||
         !qasm_exact_ok(parser, orior_exact_multiply(&pi_text, &scale, &product)) ||
         !qasm_exact_ok(parser, orior_exact_divide(&product, &ten_power, &parser->pi_fixed, &remainder)))
@@ -244,7 +244,7 @@ unsigned long long qasm_exact_small(const OriorExactInteger *value)
     {
         if (value->limb[limb] != 0u)
         {
-            return ~0ull;
+            return ~0ULL;
         }
     }
     return ((unsigned long long)value->limb[1] << 32u) | (unsigned long long)value->limb[0];

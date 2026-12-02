@@ -25,7 +25,7 @@ static void tree_written(const char *folder, const char *description, const char
     const char *const slash = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = s_dir, .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '/');
     const char *const backslash = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = s_dir, .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '\\');
     const char *const base = (backslash > slash) ? backslash + 1 : ((slash != NULL) ? slash + 1 : s_dir);
-    memor.cpy(&(MemoriaCfg){.dst = s_base, .src = base, .bytes = CLI_UNITY_LENGTH(base) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_base, .src = base, .bytes = CLI_UNITY_LENGTH(base) + 1ULL});
 }
 
 // the words emptied
@@ -68,7 +68,7 @@ static int same_path(const char *one, const char *other)
 // `text` with s_base in place of `{name}`, in s_named
 static const char *with_base(const char *text)
 {
-    VerbaLinea line = {s_named, sizeof(s_named), 0ull};
+    VerbaLinea line = {s_named, sizeof(s_named), 0ULL};
     const char *const mark = cellul.find(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES, .other = "{name}", .other_cap = CLI_POOL_BYTES});
     // the mark lies in the text, at or past its start
     mmgr_line_put_n(&line, text, (mark != NULL) ? (unsigned long long)(mark - text) : CLI_UNITY_LENGTH(text));
@@ -113,7 +113,7 @@ static void compose_planned(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
 }
 
 void tearDown(void)
@@ -146,7 +146,7 @@ void test_the_tree_is_mounted(void)
     char bind[CLI_PATH_MAX_LEN * 2u];
     image_planned();
     EMBED_CALL(cli_devcontainer_plan_words_image.plan_run_words, CliDevcontainerPlanWordsImageCfg, .plan = &s_plan, .image_read = "python:3.12", .words = words_emptied());
-    VerbaLinea line = {bind, sizeof(bind), 0ull};
+    VerbaLinea line = {bind, sizeof(bind), 0ULL};
     mmgr_line_put(&line, "type=bind,source=");
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, ",target=");
@@ -214,7 +214,7 @@ void test_the_image_is_named_for_the_container(void)
     char image[CLI_PATH_MAX_LEN];
     char required[CLI_PATH_MAX_LEN];
     build_planned(image);
-    VerbaLinea line = {required, sizeof(required), 0ull};
+    VerbaLinea line = {required, sizeof(required), 0ULL};
     mmgr_line_put(&line, EMBED_CALL(cli_devcontainer_plan_at.plan_text, CliDevcontainerPlanAtCfg, .plan = &s_plan, .at = s_plan.name));
     mmgr_line_put(&line, "-image");
     (void)mmgr_line_finish(&line);
@@ -291,28 +291,28 @@ void test_a_description_with_nothing_to_build_reports_it(void)
 {
     tree_written("devcontainer_empty", "{ \"name\": \"empty\" }", ".devcontainer/devcontainer.json");
     TEST_ASSERT_FALSE(EMBED_CALL(cli_devcontainer_root.plan, CliDevcontainerRootCfg, .root = s_dir, .plan_out = &s_plan, .err_msg = &s_err_msg));
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, mmgr_line_finish(&s_err_msg));
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, mmgr_line_finish(&s_err_msg));
     CLI_TEST_ASSERT_CONTAINS("has no image", s_error);
 }
 
 void test_a_description_uses_memory_sized_to_it_and_releases_it(void)
 {
     image_planned();
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_devcontainer_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_devcontainer_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(65536ull, mmgr_owner_hw(g_cli_devcontainer_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_devcontainer_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_devcontainer_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(65536ULL, mmgr_owner_hw(g_cli_devcontainer_owner));
 }
 
 void test_json_with_comments_and_trailing_commas_is_made_plain(void)
 {
     static const char s_text[] = "{\n  // the image\n  \"image\": \"a//b\", /* kept? no */\n  \"list\": [1, 2,],\n}\n";
     char buffer[256];
-    VerbaLinea plain = {buffer, sizeof(buffer), 0ull};
+    VerbaLinea plain = {buffer, sizeof(buffer), 0ULL};
     EMBED_CALL(cli_devcontainer_text.plain_json, CliDevcontainerTextCfg, .text = s_text, .size = sizeof(s_text) - 1u, .plain = &plain);
     (void)mmgr_line_finish(&plain);
     CLI_TEST_ASSERT_CONTAINS("\"image\": \"a//b\"", buffer);
     CLI_TEST_ASSERT_CONTAINS("\"list\": [1, 2]", buffer);
-    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = "// the", .cap = sizeof(buffer), .other_cap = 7ull}));
-    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = "kept?", .cap = sizeof(buffer), .other_cap = 6ull}));
-    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = ",\n}", .cap = sizeof(buffer), .other_cap = 4ull}));
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = "// the", .cap = sizeof(buffer), .other_cap = 7ULL}));
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = "kept?", .cap = sizeof(buffer), .other_cap = 6ULL}));
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = buffer, .other = ",\n}", .cap = sizeof(buffer), .other_cap = 4ULL}));
 }

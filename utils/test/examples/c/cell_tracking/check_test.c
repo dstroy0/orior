@@ -371,11 +371,11 @@ static int check_test_points_write(const char *set, const char *sample, const Ch
         words[11] = points->counts[1];
         words[12] = points->counts[2];
         // a footing found, lo 10, hi 12, a step each
-        words[CHECK_TEST_READINGS + 0u] = 1ull;
-        words[CHECK_TEST_READINGS + 1u] = 10ull;
-        words[CHECK_TEST_READINGS + 2u] = 12ull;
-        words[CHECK_TEST_READINGS + 3u] = 1ull;
-        words[CHECK_TEST_READINGS + 4u] = 1ull;
+        words[CHECK_TEST_READINGS + 0u] = 1ULL;
+        words[CHECK_TEST_READINGS + 1u] = 10ULL;
+        words[CHECK_TEST_READINGS + 2u] = 12ULL;
+        words[CHECK_TEST_READINGS + 3u] = 1ULL;
+        words[CHECK_TEST_READINGS + 4u] = 1ULL;
         ok = check_test_sample_path(path, sizeof(path), set, sample, ".readings") &&
              check_test_file(path, words, (CHECK_TEST_READINGS + 5u) * sizeof(unsigned long long),
                              points->readings_short_by);
@@ -441,10 +441,10 @@ static void check_test_points_ok(CheckTestPoints *a, CheckTestPoints *b)
     const unsigned int head[6] = {2u, 2u, 3u, 4u, 2u, 7u};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = a->head, .src = head, .bytes = sizeof(head));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->head, .src = head, .bytes = sizeof(head));
-    a->counts[0] = 20ull;
-    a->counts[1] = 28ull;
-    b->counts[0] = 8ull;
-    b->counts[2] = 40ull;
+    a->counts[0] = 20ULL;
+    a->counts[1] = 28ULL;
+    b->counts[0] = 8ULL;
+    b->counts[2] = 40ULL;
     a->frame_counts[0] = 2u;
     a->frame_counts[1] = 1u;
     const unsigned int a_voxels[3] = {3u, 17u, 23u};
@@ -482,8 +482,8 @@ static int check_test_points_case(const char *root, PointsCase which)
         b.readings_short_by = 8u;
         break;
     case POINTS_CASE_SUM_PAST_64:
-        a.counts[0] = 0x8000000000000000ull;
-        b.counts[0] = 0x8000000000000000ull;
+        a.counts[0] = 0x8000000000000000ULL;
+        b.counts[0] = 0x8000000000000000ULL;
         break;
     case POINTS_CASE_POINTS_UNREAD:
         b.no_points = 1;
@@ -523,7 +523,7 @@ static int check_test_points_case(const char *root, PointsCase which)
         a.trailing = 1;
         break;
     case POINTS_CASE_READINGS_NOT_VIEW:
-        b.counts[2] = 39ull;
+        b.counts[2] = 39ULL;
         break;
     default:
         break;
@@ -536,18 +536,18 @@ static int check_test_points_case(const char *root, PointsCase which)
     {
         return 0;
     }
-    unsigned long long running = 0ull;
+    unsigned long long running = 0ULL;
     for (unsigned int value = 0u; value < CHECK_TEST_READINGS; value += 1u)
     {
-        running += ((value >= 10u) && (value <= 12u)) ? (a.counts[value - 10u] + b.counts[value - 10u]) : 0ull;
+        running += ((value >= 10u) && (value <= 12u)) ? (a.counts[value - 10u] + b.counts[value - 10u]) : 0ULL;
         contrast[value] = running;
     }
     if (which == POINTS_CASE_HEAD_NOT_REBUILT)
     {
-        contrast[11] += 1ull;
+        contrast[11] += 1ULL;
     }
     unsigned int bits = 0u;
-    while ((bits < 64u) && ((running >> bits) != 0ull))
+    while ((bits < 64u) && ((running >> bits) != 0ULL))
     {
         bits += 1u;
     }
@@ -562,7 +562,7 @@ static int check_test_points_case(const char *root, PointsCase which)
     platform_cell_released(contrast, platform_place_g_program_owner);
     char path[CHECK_TEST_PATH];
     char text[256];
-    const unsigned long long named = (which == POINTS_CASE_SET_NOT_REBUILT) ? (running + 1ull) : running;
+    const unsigned long long named = (which == POINTS_CASE_SET_NOT_REBUILT) ? (running + 1ULL) : running;
     VerbaLinea formed_line_3;
     VerbaLinea formed_line_4;
     const int length =
@@ -615,7 +615,7 @@ static void check_test_gate(CheckTestWords *words, unsigned int source, unsigned
 {
     const unsigned int record[7] = {source,
                                     target,
-                                    (unsigned int)(cost & 0xFFFFFFFFull),
+                                    (unsigned int)(cost & 0xFFFFFFFFULL),
                                     (unsigned int)(cost >> 32u),
                                     1u,
                                     0u,
@@ -736,16 +736,16 @@ static int check_test_graph(const char *set, OutputCase which, int astray)
     check_test_source(&words, 0u, 1u, 2u, astray ? 1u : 0u);
     check_test_source(&words, 1u, 3u, 6u, 1u);
     check_test_source(&words, 3u, 1u, 4u, 2u);
-    check_test_gate(&words, 0u, (which == OUTPUT_CASE_RANGE) ? 2u : 0u, 0x100000005ull, 1);
+    check_test_gate(&words, 0u, (which == OUTPUT_CASE_RANGE) ? 2u : 0u, 0x100000005ULL, 1);
     if (which == OUTPUT_CASE_TWO_OUT)
     {
-        check_test_gate(&words, 0u, 1u, 7ull, 1);
+        check_test_gate(&words, 0u, 1u, 7ULL, 1);
     }
     if (which == OUTPUT_CASE_TWO_IN)
     {
-        check_test_gate(&words, 1u, 0u, 7ull, 1);
+        check_test_gate(&words, 1u, 0u, 7ULL, 1);
     }
-    check_test_gate(&words, 2u, 1u, 9ull, 0);
+    check_test_gate(&words, 2u, 1u, 9ULL, 0);
     check_test_pair(&words, 2u, 0u, 0u, 0u);
     check_test_source(&words, 0u, 1u, 2u, 2u);
     check_test_source(&words, 3u, 5u, 5u, 3u);
@@ -770,9 +770,9 @@ static int check_test_graph(const char *set, OutputCase which, int astray)
     check_test_pair(&second, 2u, 2u, 3u, 2u);
     check_test_source(&second, 0u, 0u, 0u, 0u);
     check_test_source(&second, 0u, 1u, 2u, 0u);
-    check_test_gate(&second, 0u, 0u, 5ull, 0);
-    check_test_gate(&second, 0u, 1u, 0ull, 1);
-    check_test_gate(&second, 1u, 0u, 3ull, 1);
+    check_test_gate(&second, 0u, 0u, 5ULL, 0);
+    check_test_gate(&second, 0u, 1u, 0ULL, 1);
+    check_test_gate(&second, 1u, 0u, 3ULL, 1);
     return ok && check_test_graph_points(set, "second", second_head, second_counts, second_voxels, 0, 0) &&
            check_test_graph_links(set, "second", &second);
 }
@@ -830,14 +830,14 @@ static int check_test_output_case(const char *root, OutputCase which)
 static int check_test_crc(const char *path, unsigned long long *crc)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    unsigned long long running = ~0ull;
+    unsigned long long running = ~0ULL;
     int byte = (file != NULL) ? platform_file_char_get(file) : PLATFORM_FILE_END;
     while (byte != PLATFORM_FILE_END)
     {
         running ^= (unsigned long long)byte;
         for (unsigned int bit = 0u; bit < 8u; bit += 1u)
         {
-            running = ((running & 1ull) != 0ull) ? ((running >> 1u) ^ 0xC96C5795D7870F42ull) : (running >> 1u);
+            running = ((running & 1ULL) != 0ULL) ? ((running >> 1u) ^ 0xC96C5795D7870F42ULL) : (running >> 1u);
         }
         byte = platform_file_char_get(file);
     }
@@ -860,7 +860,7 @@ static int check_test_beside(const char *set, const char *sample, const char *su
                              unsigned int head_words, unsigned int short_by)
 {
     char path[CHECK_TEST_PATH];
-    unsigned long long crc = 0ull;
+    unsigned long long crc = 0ULL;
     if ((check_test_sample_path(path, sizeof(path), set, sample, ".links") == 0) || (check_test_crc(path, &crc) == 0))
     {
         return 0;
@@ -869,7 +869,7 @@ static int check_test_beside(const char *set, const char *sample, const char *su
     CheckTestWords words;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
     const unsigned int head[6] = {
-        view[0], view[1], view[2], view[3], (unsigned int)(crc & 0xFFFFFFFFull), (unsigned int)(crc >> 32u)};
+        view[0], view[1], view[2], view[3], (unsigned int)(crc & 0xFFFFFFFFULL), (unsigned int)(crc >> 32u)};
     for (unsigned int at = 0u; at < head_words; at += 1u)
     {
         check_test_put(&words, head[at]);
@@ -1003,7 +1003,7 @@ static int check_test_faces_files(const char *set, FacesCase which)
     points[19] = (which == FACES_CASE_VERDICT) ? 0x00080202u : points[19];
     view[0] = (which == FACES_CASE_FRAMES) ? 3u : view[0];
     view[3] = (which == FACES_CASE_VIEW) ? 7u : view[3];
-    ok = ok && check_test_beside(set, "chain", ".faces", view, (which == FACES_CASE_CRC) ? 1ull : 0ull, view[0],
+    ok = ok && check_test_beside(set, "chain", ".faces", view, (which == FACES_CASE_CRC) ? 1ULL : 0ULL, view[0],
                                  faces_counts, points, 4u, (which == FACES_CASE_TRAILING) ? 1u : 0u,
                                  (which == FACES_CASE_HEAD) ? 3u : 6u, (which == FACES_CASE_SHORT) ? 4u : 0u);
     // second: the lag (0, 0, 1) onto frame 1; no .shape faces; P and Q first, R and S last, S back past x's low face
@@ -1015,7 +1015,7 @@ static int check_test_faces_files(const char *set, FacesCase which)
                                             0u, 1u, 1u, 0x8u, 0u, 0u, 0xFFFFFFFFu, 0x1008u};
     ok = ok && check_test_drift(set, "second", second_view, second_counts, second_lags, 0u) &&
          check_test_hessian(set, "second", second_view, 0u, 1u, second_counts, second_hessian, 0u);
-    return ok && ((which == FACES_CASE_BARE) || check_test_beside(set, "second", ".faces", second_view, 0ull, 2u,
+    return ok && ((which == FACES_CASE_BARE) || check_test_beside(set, "second", ".faces", second_view, 0ULL, 2u,
                                                                   second_counts, second_points, 4u, 0u, 6u, 0u));
 }
 
@@ -1043,8 +1043,8 @@ static int check_test_faces_case(const char *root, FacesCase which)
         const unsigned int pair_view[4] = {2u, 1u, 2u, 3u};
         const unsigned int pair_counts[1] = {1u};
         const unsigned int pair_divisions[4] = {0u, 1u, 0u, 1u};
-        ok = ok && check_test_divide(set, "chain", chain_view, 0ull, chain_counts, chain_divisions, 0u, 6u, 0u) &&
-             check_test_divide(set, "second", pair_view, 0ull, pair_counts, pair_divisions, 0u, 6u, 0u);
+        ok = ok && check_test_divide(set, "chain", chain_view, 0ULL, chain_counts, chain_divisions, 0u, 6u, 0u) &&
+             check_test_divide(set, "second", pair_view, 0ULL, pair_counts, pair_divisions, 0u, 6u, 0u);
     }
     const char *const nodes = (which == FACES_CASE_DIVIDED)
                                   ? CHECK_TEST_FACED_DIVIDED_NODES
@@ -1075,9 +1075,9 @@ static int check_test_fork(const char *set)
     check_test_pair(&words, 2u, 3u, 3u, 2u);
     check_test_source(&words, 0u, 0u, 0u, 0u);
     check_test_source(&words, 0u, 1u, 2u, 0u);
-    check_test_gate(&words, 0u, 1u, 0ull, 1);
-    check_test_gate(&words, 0u, 2u, 4ull, 0);
-    check_test_gate(&words, 1u, 0u, 3ull, 1);
+    check_test_gate(&words, 0u, 1u, 0ULL, 1);
+    check_test_gate(&words, 0u, 2u, 4ULL, 0);
+    check_test_gate(&words, 1u, 0u, 3ULL, 1);
     return check_test_graph_points(set, "fork", head, counts, voxels, 0, 0) &&
            check_test_graph_links(set, "fork", &words);
 }
@@ -1103,7 +1103,7 @@ static int check_test_divide_case(const char *root, DivideCase which)
     // chain: A divides, retaining its link to A and taking D, which starts
     const unsigned int chain_counts[3] = {1u, 0u, 0u};
     const unsigned int chain_divisions[4] = {0u, 0u, 1u, CHECK_TEST_NONE};
-    ok = ok && check_test_divide(set, "chain", chain_view, 0ull, (which == DIVIDE_CASE_NONE) ? none : chain_counts,
+    ok = ok && check_test_divide(set, "chain", chain_view, 0ULL, (which == DIVIDE_CASE_NONE) ? none : chain_counts,
                                  chain_divisions, 0u, 6u, 0u);
     // second: P divides, retaining its link to S and taking R from Q; broken one way by the case
     unsigned int view[4] = {2u, 1u, 2u, 3u};
@@ -1142,7 +1142,7 @@ static int check_test_divide_case(const char *root, DivideCase which)
     default:
         break;
     }
-    ok = ok && check_test_divide(set, "second", view, (which == DIVIDE_CASE_CRC) ? 1ull : 0ull, counts, divisions,
+    ok = ok && check_test_divide(set, "second", view, (which == DIVIDE_CASE_CRC) ? 1ULL : 0ULL, counts, divisions,
                                  (which == DIVIDE_CASE_TRAILING) ? 1u : 0u, (which == DIVIDE_CASE_HEAD) ? 3u : 6u,
                                  (which == DIVIDE_CASE_SHORT) ? 4u : 0u);
     // fork: no .divide, but one of no divisions beside each sample, and for a division taking from a point that
@@ -1151,7 +1151,7 @@ static int check_test_divide_case(const char *root, DivideCase which)
     const unsigned int fork_divisions[8] = {0u, 1u, 2u, CHECK_TEST_NONE, 1u, 0u, 1u, 0u};
     if ((which == DIVIDE_CASE_NONE) || (which == DIVIDE_CASE_DIVIDES))
     {
-        ok = ok && check_test_divide(set, "fork", pair_view, 0ull, (which == DIVIDE_CASE_NONE) ? none : fork_counts,
+        ok = ok && check_test_divide(set, "fork", pair_view, 0ULL, (which == DIVIDE_CASE_NONE) ? none : fork_counts,
                                      fork_divisions, 0u, 6u, 0u);
     }
     // the files: the divided rows, but the sort's with no divisions and in the case whose files are the sort's. Fork's

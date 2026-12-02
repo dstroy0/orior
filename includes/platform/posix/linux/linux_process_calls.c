@@ -152,20 +152,17 @@ typedef struct
 #define LINUX_SA_RESTART 0x10000000UL
 #define LINUX_SA_RESTORER 0x04000000UL
 
-// The return from a handler of a signal: the call of the kernel that puts back the state of the thread from before the
-// signal. The kernel finds it as the address of return of the handler
+// The return from a handler of a signal on x86-64. It is the call of the kernel that puts back the state of the thread
+// from before the signal. The kernel finds it as the address of return of the handler. It is assembly at file scope,
+// with no frame, as a compiler can give a C function a prologue. AArch64 takes the return from the page of the kernel
 #if defined(__x86_64__)
-__attribute__((naked)) static void linux_signal_returned(void)
-{
-    __asm__ volatile("movq $15, %rax\n"
-                     "syscall\n");
-}
-#else
-__attribute__((naked)) static void linux_signal_returned(void)
-{
-    __asm__ volatile("mov x8, #139\n"
-                     "svc 0\n");
-}
+__asm__(".text\n"
+        ".type linux_signal_returned, @function\n"
+        "linux_signal_returned:\n"
+        "    movq $15, %rax\n"
+        "    syscall\n"
+        ".size linux_signal_returned, . - linux_signal_returned\n");
+void linux_signal_returned(void);
 #endif
 
 KernelHandler kernel_signal(int number, KernelHandler handler)
@@ -179,7 +176,6 @@ KernelHandler kernel_signal(int number, KernelHandler handler)
 #else
     // AArch64 takes the return of the handler from the page of the kernel, which needs no restorer
     asked.flags = LINUX_SA_RESTART;
-    (void)linux_signal_returned;
 #endif
     LinuxAction before;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &before, .bytes = sizeof(before), .val = 0);

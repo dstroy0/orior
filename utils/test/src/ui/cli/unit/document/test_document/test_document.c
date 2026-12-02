@@ -16,15 +16,15 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the cells the pool takes for a search in little capacity, and the max of them
-#define DOCUMENT_TAKEN_CELL (8ull << 20u)
+#define DOCUMENT_TAKEN_CELL (8ULL << 20u)
 #define DOCUMENT_TAKEN_MAX 64u
 
 // the lines of the branch, a comment opened on the first and closed on the one before the last
 #define DOCUMENT_BRANCH_LINES 401u
 
 // the lines of the text an edit moves the state of every line after, and the capacity the test writes the text in
-#define DOCUMENT_ONWARD_LINES 40000ull
-#define DOCUMENT_ONWARD_CAPACITY (4ull << 20u)
+#define DOCUMENT_ONWARD_LINES 40000ULL
+#define DOCUMENT_ONWARD_CAPACITY (4ULL << 20u)
 
 // the lines of the texts colored at once, a comment opened on the first and closed on the middle one, and how many
 // texts
@@ -70,7 +70,7 @@ static int s_paged_step[12];
 // `text` split into s_lines as the page splits a file
 static const CliLines *lines_of(const char *text)
 {
-    s_lines = (CliLines){s_units, sizeof(s_units) / sizeof(s_units[0]), 0ull, s_start, s_length, 256u, 0u, 0};
+    s_lines = (CliLines){s_units, sizeof(s_units) / sizeof(s_units[0]), 0ULL, s_start, s_length, 256u, 0u, 0};
     EMBED_CALL(cli_document_text_size.lines_get, CliDocumentTextSizeCfg, .text = text, .size = CLI_UNITY_LENGTH(text),
                .lines_out = &s_lines);
     return &s_lines;
@@ -87,8 +87,8 @@ static CliDocNeedle needle_of(const char *query, int regex, int match_case, int 
 static void assert_found(const CliLines *lines, CliDocNeedle needle, unsigned long long max, const char *required)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg, .lines = lines,
                                 .needle = &needle, .max = max, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT(required, s_out, out.at);
@@ -99,10 +99,10 @@ static void assert_stored_found(const char *key, const char *query, const char *
 {
     const CliDocNeedle needle = needle_of(query, 0, 1, 0);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_document_out_needle.find, CliDocumentOutNeedleCfg, .key = key, .needle = &needle,
-                     .max = 100ull, .out = &out, .err_msg = &err_msg);
+                     .max = 100ULL, .out = &out, .err_msg = &err_msg);
     CLI_TEST_ASSERT_TEXT(required, s_out, out.at);
 }
 
@@ -113,9 +113,9 @@ static void edits_written(CliShape *shape)
     static const CliEdit s_second[1] = {{{2u, 0u}, {2u, 0u}, "", 0u}};
     const CliEdit *const changes[2] = {s_first, s_second};
     const unsigned int counts[2] = {2u, 1u};
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "edits",
-                                .text = "first line\nsecond line\nthird", .size = 28ull, .shape = shape));
+                                .text = "first line\nsecond line\nthird", .size = 28ULL, .shape = shape));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_err_msg.edit, CliDocumentErrMsgCfg, .key = "edits", .changes = changes,
                                 .edits = counts, .count_u32 = 2u, .shape = shape, .err_msg = &err_msg));
 }
@@ -123,7 +123,7 @@ static void edits_written(CliShape *shape)
 // the branch's text written into s_branch: its bytes
 static unsigned long long branch_text_written(void)
 {
-    VerbaLinea text = {s_branch, sizeof(s_branch), 0ull};
+    VerbaLinea text = {s_branch, sizeof(s_branch), 0ULL};
     mmgr_line_put(&text, "/*\n");
     for (unsigned int line = 1u; line < (DOCUMENT_BRANCH_LINES - 2u); line += 1u)
     {
@@ -155,10 +155,10 @@ static void branch_run_result(void)
                                   .grammar = "branch");
     cli_document_walk();
     s_branch_step[6] =
-        EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = "branch", .from = 100ull, .to = 110ull);
+        EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = "branch", .from = 100ULL, .to = 110ULL);
     // the second line enters in the comment's state, which the states' index answers by its number
     s_branch_step[7] =
-        EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = "branch", .first = 1ull, .last = 1ull,
+        EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = "branch", .first = 1ULL, .last = 1ULL,
                    .state = s_branch_entered, .capacity = sizeof(s_branch_entered), .each = lines_given);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "branch");
 }
@@ -168,10 +168,10 @@ static void branch_run_result(void)
 static void paged_run_result(void)
 {
     char path[CLI_PATH_MAX_LEN];
-    unsigned long long lines = 0ull;
+    unsigned long long lines = 0ULL;
     int whole = 0;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     if (s_paged_run_result)
     {
         return;
@@ -184,14 +184,14 @@ static void paged_run_result(void)
                      .size = size);
     s_paged_step[0] = EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "paged", .path = path, .out = &out,
                                  .err_msg = &err_msg);
-    const unsigned long long until = cli_clock_milliseconds() + 5000ull;
+    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
     while ((!EMBED_CALL(cli_pages.count, CliPagesCfg, .key = "paged", .lines = &lines, .whole = &whole) || !whole) &&
            (cli_clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
     }
     s_paged_step[1] =
-        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = "paged", .from = 350ull, .to = 361ull) &&
+        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = "paged", .from = 350ULL, .to = 361ULL) &&
         EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = "paged", .grammar = "branch");
     cli_document_walk();
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "paged");
@@ -201,7 +201,7 @@ static void paged_run_result(void)
 void setUp(void)
 {
     unsigned int root = CLI_JSON_NONE;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     cli_unity_begun();
     if (!s_begun)
     {
@@ -221,9 +221,9 @@ void test_a_text_is_split_as_the_page_splits_a_file_a_char_end_the_basic_plane_t
 {
     const CliLines *const lines = lines_of("one\r\ntwo\nthree\r\r\n\xF0\x9F\x98\x80");
     TEST_ASSERT_EQUAL_UINT(4u, lines->lines);
-    TEST_ASSERT_EQUAL_UINT64(6ull, lines->length[2]);
+    TEST_ASSERT_EQUAL_UINT64(6ULL, lines->length[2]);
     TEST_ASSERT_EQUAL_UINT16('\r', lines->unit[lines->start[2] + 5u]);
-    TEST_ASSERT_EQUAL_UINT64(2ull, lines->length[3]);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, lines->length[3]);
 }
 
 void test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit_writes_it(void)
@@ -232,19 +232,19 @@ void test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit
     const CliEdit *const changes[1] = {s_character};
     const unsigned int counts[1] = {1u};
     // 100000 lines of 12 characters, in a cell the test releases once the document stores the text
-    const unsigned long long lines = 100000ull;
-    const unsigned long long size = lines * 13ull;
+    const unsigned long long lines = 100000ULL;
+    const unsigned long long size = lines * 13ULL;
     CliShape shape;
-    unsigned long long pool = 0ull;
-    unsigned long long before = 0ull;
-    unsigned long long after = 0ull;
-    unsigned long long temporary = 0ull;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    unsigned long long pool = 0ULL;
+    unsigned long long before = 0ULL;
+    unsigned long long after = 0ULL;
+    unsigned long long temporary = 0ULL;
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     char *const text = g_platform_guard->persistent_buf_alloc(size, g_checks_owner);
     TEST_ASSERT_NOT_NULL(text);
-    for (unsigned long long at = 0ull; at < size; at += 1ull)
+    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
     {
-        text[at] = ((at % 13ull) == 12ull) ? '\n' : 'a';
+        text[at] = ((at % 13ULL) == 12ULL) ? '\n' : 'a';
     }
     (void)EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "large", .text = text, .size = size,
                      .shape = &shape);
@@ -259,11 +259,11 @@ void test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit
     }
     cli_pool_report(&pool, &after, &temporary);
     TEST_ASSERT_TRUE(edited);
-    TEST_ASSERT_EQUAL_UINT64(lines + 1ull, shape.lines);
-    TEST_ASSERT_EQUAL_UINT64((lines * 12ull) + 20ull, shape.units);
+    TEST_ASSERT_EQUAL_UINT64(lines + 1ULL, shape.lines);
+    TEST_ASSERT_EQUAL_UINT64((lines * 12ULL) + 20ULL, shape.units);
     assert_stored_found("large", "xxxxxxxxxxxxxxxxxxxxa", "[[50000,0,21]]");
     // no edit uses a capacity of the text: the cellblock's peak rises by less than one
-    TEST_ASSERT_TRUE((before == 0ull) || ((after - before) < (size * 2ull)));
+    TEST_ASSERT_TRUE((before == 0ULL) || ((after - before) < (size * 2ULL)));
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "large");
 }
 
@@ -271,8 +271,8 @@ void test_edits_are_written_from_the_last_to_the_first_with_the_texts_shape_afte
 {
     CliShape shape;
     edits_written(&shape);
-    TEST_ASSERT_EQUAL_UINT64(3ull, shape.lines);
-    TEST_ASSERT_EQUAL_UINT64(8ull + 13ull + 7ull, shape.units);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, shape.lines);
+    TEST_ASSERT_EQUAL_UINT64(8ULL + 13ULL + 7ULL, shape.units);
     assert_stored_found("edits", "1st line", "[[0,0,8]]");
     assert_stored_found("edits", "second joined", "[[1,0,13]]");
     assert_stored_found("edits", "and ird", "[[2,0,7]]");
@@ -285,7 +285,7 @@ void test_an_edit_end_the_text_is_refused_and_the_text_released(void)
     const CliEdit *const end[1] = {s_end};
     const unsigned int one[1] = {1u};
     CliShape shape;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     edits_written(&shape);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_document_err_msg.edit, CliDocumentErrMsgCfg, .key = "edits", .changes = end,
                                  .edits = one, .count_u32 = 1u, .shape = &shape, .err_msg = &err_msg));
@@ -296,9 +296,9 @@ void test_a_text_is_stored_with_its_shape_until_it_is_released(void)
 {
     CliShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "stored", .text = "one\ntwo\nthree",
-                                .size = 13ull, .shape = &shape));
-    TEST_ASSERT_EQUAL_UINT64(3ull, shape.lines);
-    TEST_ASSERT_EQUAL_UINT64(11ull, shape.units);
+                                .size = 13ULL, .shape = &shape));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, shape.lines);
+    TEST_ASSERT_EQUAL_UINT64(11ULL, shape.units);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "stored");
     TEST_ASSERT_FALSE(EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = "stored", .shape = &shape));
 }
@@ -308,8 +308,8 @@ static void assert_file_put(const char *key, const char *required)
 {
     char put[64];
     char why[128];
-    VerbaLinea out = {put, sizeof(put), 0ull};
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea out = {put, sizeof(put), 0ULL};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_document_out.file_put, CliDocumentOutCfg, .key = key, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT(required, put, out.at);
@@ -319,16 +319,16 @@ void test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read(voi
 {
     CliShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "put", .text = "one\n\xC5\xBFtwo\n",
-                                .size = 10ull, .shape = &shape));
+                                .size = 10ULL, .shape = &shape));
     assert_file_put("put", "one\n\xC5\xBFtwo\n");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "put", .text = "a\r\nb",
-                                .size = 4ull, .shape = &shape));
+                                .size = 4ULL, .shape = &shape));
     assert_file_put("put", "a\r\nb");
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "put");
     char why[128];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     char put[8];
-    VerbaLinea out = {put, sizeof(put), 0ull};
+    VerbaLinea out = {put, sizeof(put), 0ULL};
     TEST_ASSERT_FALSE_MESSAGE(
         EMBED_CALL(cli_document_out.file_put, CliDocumentOutCfg, .key = "put", .out = &out, .err_msg = &err_msg),
         "no text is stored under the key");
@@ -336,25 +336,25 @@ void test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read(voi
 
 void test_find_with_case(void)
 {
-    assert_found(lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), needle_of("line", 0, 1, 0), 100ull,
+    assert_found(lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), needle_of("line", 0, 1, 0), 100ULL,
                  "[[0,9,13],[1,2,6]]");
 }
 
 void test_find_without_case(void)
 {
-    assert_found(lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), needle_of("line", 0, 0, 0), 100ull,
+    assert_found(lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), needle_of("line", 0, 0, 0), 100ULL,
                  "[[0,0,4],[0,9,13],[1,2,6],[1,7,11]]");
 }
 
 void test_find_complete_words(void)
 {
-    assert_found(lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), needle_of("line", 0, 0, 1), 100ull,
+    assert_found(lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), needle_of("line", 0, 0, 1), 100ULL,
                  "[[0,0,4],[0,9,13],[1,7,11]]");
 }
 
 void test_find_folds_the_long_s_and_the_kelvin_sign(void)
 {
-    assert_found(lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), needle_of("star king", 0, 0, 0), 100ull,
+    assert_found(lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), needle_of("star king", 0, 0, 0), 100ULL,
                  "[[2,0,9]]");
 }
 
@@ -362,10 +362,10 @@ void test_the_line_that_reaches_the_max_is_searched_complete(void)
 {
     unsigned int found = CLI_JSON_NONE;
     const CliDocNeedle max = needle_of("line", 0, 0, 0);
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg,
-                     .lines = lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), .needle = &max, .max = 1ull,
+                     .lines = lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), .needle = &max, .max = 1ULL,
                      .out = &out, .err_msg = &err_msg);
     const CliJson *const json = cli_unity_parsed(s_out, out.at, &found);
     TEST_ASSERT_EQUAL_UINT(2u, json->node[found].count);
@@ -373,53 +373,53 @@ void test_the_line_that_reaches_the_max_is_searched_complete(void)
 
 void test_find_without_case_finds_a_character_outside_ascii_in_either_case(void)
 {
-    assert_found(lines_of("Caf\xC3\xA9 caf\xC3\x89\nnone"), needle_of("\xC3\xA9", 0, 0, 0), 100ull,
+    assert_found(lines_of("Caf\xC3\xA9 caf\xC3\x89\nnone"), needle_of("\xC3\xA9", 0, 0, 0), 100ULL,
                  "[[0,3,4],[0,8,9]]");
 }
 
 void test_complete_words_adjacent_text_outside_ascii_a_mark_ends_a_word_a_character_does_not(void)
 {
-    assert_found(lines_of("a line\xD9\x8B here, \xC3\xA9line"), needle_of("line", 0, 1, 1), 100ull, "[[0,2,6]]");
+    assert_found(lines_of("a line\xD9\x8B here, \xC3\xA9line"), needle_of("line", 0, 1, 1), 100ULL, "[[0,2,6]]");
 }
 
 void test_a_pattern_is_found_by_the_regular_expressions_the_colorer_reads(void)
 {
     assert_found(lines_of("x_1 = 10\nx_22 = 3\xF0\x9F\x98\x80"
                           "ab"),
-                 needle_of("x_\\d+", 1, 1, 0), 100ull, "[[0,0,3],[1,0,4]]");
+                 needle_of("x_\\d+", 1, 1, 0), 100ULL, "[[0,0,3],[1,0,4]]");
 }
 
 void test_a_patterns_cols_are_in_utf16_units_end_a_character_outside_the_basic_plane(void)
 {
     assert_found(lines_of("x_1 = 10\nx_22 = 3\xF0\x9F\x98\x80"
                           "ab"),
-                 needle_of("[a-z]b", 1, 1, 0), 100ull, "[[1,10,12]]");
+                 needle_of("[a-z]b", 1, 1, 0), 100ULL, "[[1,10,12]]");
 }
 
 void test_a_pattern_that_does_not_read_is_refused(void)
 {
     const CliDocNeedle needle = needle_of("(", 1, 1, 0);
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg, .lines = lines_of("x_1 = 10"),
-                                 .needle = &needle, .max = 100ull, .out = &out, .err_msg = &err_msg));
+                                 .needle = &needle, .max = 100ULL, .out = &out, .err_msg = &err_msg));
 }
 
 void test_a_finds_cols_are_in_utf16_units(void)
 {
     assert_found(lines_of("x_1 = 10\nx_22 = 3\xF0\x9F\x98\x80"
                           "ab"),
-                 needle_of("ab", 0, 1, 0), 100ull, "[[1,10,12]]");
+                 needle_of("ab", 0, 1, 0), 100ULL, "[[1,10,12]]");
 }
 
 void test_a_find_without_case_finds_an_underscored_prefix(void)
 {
-    assert_found(lines_of("x_1 = 10\nx_22 = 3"), needle_of("X_", 0, 0, 0), 100ull, "[[0,0,2],[1,0,2]]");
+    assert_found(lines_of("x_1 = 10\nx_22 = 3"), needle_of("X_", 0, 0, 0), 100ULL, "[[0,0,2],[1,0,2]]");
 }
 
 void test_nothing_found_runs_over_a_lines_end(void)
 {
-    assert_found(lines_of("x_1 = 10\nx_22 = 3"), needle_of("10\nx", 0, 1, 0), 100ull, "[]");
+    assert_found(lines_of("x_1 = 10\nx_22 = 3"), needle_of("10\nx", 0, 1, 0), 100ULL, "[]");
 }
 
 void test_a_small_text_is_searched_while_the_pool_has_little_capacity(void)
@@ -444,7 +444,7 @@ void test_a_small_text_is_searched_while_the_pool_has_little_capacity(void)
         g_platform_guard->persistent_buf_release(s_allocated[reserved], g_checks_owner);
     }
     (void)EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "little", .text = "one line\ntwo lines",
-                     .size = 18ull, .shape = &shape);
+                     .size = 18ULL, .shape = &shape);
     assert_stored_found("little", "line", "[[0,4,8],[1,4,8]]");
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "little");
     for (unsigned int at = 0u; at < reserved; at += 1u)
@@ -459,9 +459,9 @@ void test_a_stored_text_is_found_and_its_joined_lines_created_again_after_an_edi
     const CliEdit *const changes[1] = {s_split};
     const unsigned int counts[1] = {1u};
     CliShape shape;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     (void)EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "joined", .text = "one two\nthree",
-                     .size = 13ull, .shape = &shape);
+                     .size = 13ULL, .shape = &shape);
     assert_stored_found("joined", "three", "[[1,0,5]]");
     (void)EMBED_CALL(cli_document_err_msg.edit, CliDocumentErrMsgCfg, .key = "joined", .changes = changes,
                      .edits = counts, .count_u32 = 1u, .shape = &shape, .err_msg = &err_msg);
@@ -487,7 +487,7 @@ void test_a_lines_entered_state_reads_back_by_its_number_after_the_walk(void)
     branch_run_result();
     TEST_ASSERT_TRUE(s_branch_step[7]);
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_branch_entered, .cap = sizeof(s_branch_entered), .other = "comment", .other_cap = 8ull}));
+        .src = s_branch_entered, .cap = sizeof(s_branch_entered), .other = "comment", .other_cap = 8ULL}));
 }
 
 // The text whose runs cell the compaction moves while the pool starves. First come its lines and the bytes of its wide
@@ -496,9 +496,9 @@ void test_a_lines_entered_state_reads_back_by_its_number_after_the_walk(void)
 // cut's margin, and the max cells the starved pool takes
 #define DOCUMENT_COMPACT_LINES 4000u
 #define DOCUMENT_COMPACT_WIDE 10000u
-#define DOCUMENT_COMPACT_LEFT (860ull << 10u)
-#define DOCUMENT_COMPACT_HOLE (64ull << 10u)
-#define DOCUMENT_COMPACT_MARGIN (32ull << 10u)
+#define DOCUMENT_COMPACT_LEFT (860ULL << 10u)
+#define DOCUMENT_COMPACT_HOLE (64ULL << 10u)
+#define DOCUMENT_COMPACT_MARGIN (32ULL << 10u)
 #define DOCUMENT_COMPACT_CELLS 4096u
 
 // the cells of the checks' own that starve the pool: the persistent ones, the cut among them, and the temporary ones
@@ -530,7 +530,7 @@ static int pool_taken_until_refused(unsigned long long bytes, int temporary)
 // sweeps for a free run
 static void pool_trimmed(void)
 {
-    TEST_ASSERT_NULL(g_platform_guard->persistent_buf_alloc(64ull << 20u, g_checks_owner));
+    TEST_ASSERT_NULL(g_platform_guard->persistent_buf_alloc(64ULL << 20u, g_checks_owner));
 }
 
 // The pool starved so that a compaction's work cell fits the bytes between the tiers. The cell it moves the runs into
@@ -541,7 +541,7 @@ static void pool_starved(void)
 {
     s_starved_count = 0u;
     s_starved_temporary_count = 0u;
-    TEST_ASSERT_TRUE(pool_taken_until_refused(8ull << 20u, 0) && pool_taken_until_refused(1ull << 20u, 0));
+    TEST_ASSERT_TRUE(pool_taken_until_refused(8ULL << 20u, 0) && pool_taken_until_refused(1ULL << 20u, 0));
     while ((s_starved_count != 0u) &&
            (g_platform_guard->buf_available() < (DOCUMENT_COMPACT_LEFT + DOCUMENT_COMPACT_MARGIN)))
     {
@@ -584,7 +584,7 @@ static void pool_given_back(void)
 static unsigned int runs_of(const char *key, unsigned long long line)
 {
     const unsigned long long number[1] = {line};
-    (void)EMBED_CALL(cli_document_runs.runs_walk, CliDocumentRunsCfg, .key = key, .number = number, .count = 1ull,
+    (void)EMBED_CALL(cli_document_runs.runs_walk, CliDocumentRunsCfg, .key = key, .number = number, .count = 1ULL,
                      .mirrored = 0);
     return EMBED_CALL(cli_document_line_run_table.count, CliDocumentLineRunCfg, .key = key, .line = line,
                       .mirrored = 0);
@@ -597,7 +597,7 @@ static void line_rewritten(const char *key, unsigned int line, unsigned int leng
     const CliEdit *const changes[1] = {edit};
     const unsigned int counts[1] = {1u};
     CliShape shape;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_err_msg.edit, CliDocumentErrMsgCfg, .key = key, .changes = changes,
                                 .edits = counts, .count_u32 = 1u, .shape = &shape, .err_msg = &err_msg));
 }
@@ -611,15 +611,15 @@ void test_a_runs_compaction_the_cells_refuse_leaves_every_lines_runs_as_they_wer
     // line has none. With the pool given back, the next edit colors the text again
     static char s_compact[4u * DOCUMENT_COMPACT_LINES];
     static char s_wide[DOCUMENT_COMPACT_WIDE];
-    VerbaLinea text = {s_compact, sizeof(s_compact), 0ull};
+    VerbaLinea text = {s_compact, sizeof(s_compact), 0ULL};
     mmgr_line_put(&text, "x y\nb\nx y z\n");
     for (unsigned int line = 3u; line < DOCUMENT_COMPACT_LINES; line += 1u)
     {
         mmgr_line_put(&text, "b\n");
     }
-    VerbaLinea wide = {s_wide, sizeof(s_wide), 0ull};
+    VerbaLinea wide = {s_wide, sizeof(s_wide), 0ULL};
     mmgr_line_ch(&wide, 'a');
-    while (mmgr_line_ok(&wide) && (wide.at + 2ull < sizeof(s_wide)))
+    while (mmgr_line_ok(&wide) && (wide.at + 2ULL < sizeof(s_wide)))
     {
         mmgr_line_put(&wide, " a");
     }
@@ -629,25 +629,25 @@ void test_a_runs_compaction_the_cells_refuse_leaves_every_lines_runs_as_they_wer
                                 .size = text.at, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = "compact",
                                 .grammar = "branch"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = "compact", .from = 0ull,
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = "compact", .from = 0ULL,
                                 .to = DOCUMENT_COMPACT_LINES));
     cli_document_walk();
-    TEST_ASSERT_EQUAL_UINT(3u, runs_of("compact", 0ull));
-    TEST_ASSERT_EQUAL_UINT(5u, runs_of("compact", 2ull));
+    TEST_ASSERT_EQUAL_UINT(3u, runs_of("compact", 0ULL));
+    TEST_ASSERT_EQUAL_UINT(5u, runs_of("compact", 2ULL));
     line_rewritten("compact", 1u, 1u, s_wide);
     cli_document_walk();
     line_rewritten("compact", 1u, wide_length, s_wide);
     cli_document_walk();
-    TEST_ASSERT_EQUAL_UINT(wide_length, runs_of("compact", 1ull));
+    TEST_ASSERT_EQUAL_UINT(wide_length, runs_of("compact", 1ULL));
     line_rewritten("compact", 0u, 3u, s_wide);
     pool_starved();
     cli_document_walk();
-    const unsigned int third = runs_of("compact", 2ull);
-    const unsigned int refused = runs_of("compact", 0ull);
+    const unsigned int third = runs_of("compact", 2ULL);
+    const unsigned int refused = runs_of("compact", 0ULL);
     pool_given_back();
     line_rewritten("compact", 1u, wide_length, "a b c");
     cli_document_walk();
-    const unsigned int again = runs_of("compact", 1ull);
+    const unsigned int again = runs_of("compact", 1ULL);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "compact");
     TEST_ASSERT_EQUAL_UINT(5u, third);
     TEST_ASSERT_EQUAL_UINT(0u, refused);
@@ -658,18 +658,18 @@ void test_a_runs_roles_say_whether_a_col_is_inside_a_comment(void)
 {
     CliShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "roles", .text = "x /* y */ z\n",
-                                .size = 12ull, .shape = &shape));
+                                .size = 12ULL, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = "roles",
                                 .grammar = "branch"));
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = "roles", .from = 0ull, .to = 1ull));
+        EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = "roles", .from = 0ULL, .to = 1ULL));
     cli_document_walk();
     const unsigned int outside =
-        EMBED_CALL(cli_document_key_line.run_roles, CliDocumentKeyLineCfg, .key = "roles", .line = 0u, .col = 0ull);
+        EMBED_CALL(cli_document_key_line.run_roles, CliDocumentKeyLineCfg, .key = "roles", .line = 0u, .col = 0ULL);
     const unsigned int inside =
-        EMBED_CALL(cli_document_key_line.run_roles, CliDocumentKeyLineCfg, .key = "roles", .line = 0u, .col = 5ull);
+        EMBED_CALL(cli_document_key_line.run_roles, CliDocumentKeyLineCfg, .key = "roles", .line = 0u, .col = 5ULL);
     const unsigned int none =
-        EMBED_CALL(cli_document_key_line.run_roles, CliDocumentKeyLineCfg, .key = "roles", .line = 1u, .col = 0ull);
+        EMBED_CALL(cli_document_key_line.run_roles, CliDocumentKeyLineCfg, .key = "roles", .line = 1u, .col = 0ULL);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "roles");
     TEST_ASSERT_EQUAL_UINT(0u, outside & CLI_ROLE_QUOTED);
     TEST_ASSERT_EQUAL_UINT(CLI_ROLE_QUOTED, inside & CLI_ROLE_QUOTED);
@@ -703,21 +703,21 @@ void test_find_each_passes_every_match_with_its_line_and_cols(void)
     const CliLines *const lines = lines_of("one two\ntwo one\n");
     const CliDocNeedle needle = needle_of("one", 0, 1, 0);
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_each_count = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_lines.find_each, CliDocumentLinesCfg, .lines = lines, .needle = &needle,
-                                .max = 10ull, .err_msg = &err_msg, .each = each_found, .context = NULL));
+                                .max = 10ULL, .err_msg = &err_msg, .each = each_found, .context = NULL));
     TEST_ASSERT_EQUAL_UINT(2u, s_each_count);
-    TEST_ASSERT_EQUAL_UINT64(0ull, s_each_found[0][0]);
-    TEST_ASSERT_EQUAL_UINT64(0ull, s_each_found[0][1]);
-    TEST_ASSERT_EQUAL_UINT64(3ull, s_each_found[0][2]);
-    TEST_ASSERT_EQUAL_UINT64(1ull, s_each_found[1][0]);
-    TEST_ASSERT_EQUAL_UINT64(4ull, s_each_found[1][1]);
-    TEST_ASSERT_EQUAL_UINT64(7ull, s_each_found[1][2]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_each_found[0][0]);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_each_found[0][1]);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, s_each_found[0][2]);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, s_each_found[1][0]);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, s_each_found[1][1]);
+    TEST_ASSERT_EQUAL_UINT64(7ULL, s_each_found[1][2]);
     // the max bounds the matches passed
     s_each_count = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_lines.find_each, CliDocumentLinesCfg, .lines = lines, .needle = &needle,
-                                .max = 1ull, .err_msg = &err_msg, .each = each_found, .context = NULL));
+                                .max = 1ULL, .err_msg = &err_msg, .each = each_found, .context = NULL));
     TEST_ASSERT_EQUAL_UINT(1u, s_each_count);
 }
 
@@ -726,32 +726,32 @@ void test_the_shape_of_lines_counts_their_lines_and_units(void)
     const CliLines *const lines = lines_of("one\ntwo\n");
     const CliShape shape = EMBED_CALL(cli_document_lines_out.shape_get, CliDocumentLinesOutCfg, .lines = lines);
     TEST_ASSERT_EQUAL_UINT(3u, shape.lines);
-    TEST_ASSERT_EQUAL_UINT64(6ull, shape.units);
+    TEST_ASSERT_EQUAL_UINT64(6ULL, shape.units);
 }
 
 void test_a_stored_lines_units_are_copied_out_and_a_line_past_the_end_is_none(void)
 {
     CliShape shape;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "units", .text = "ab\ncd\n",
-                                .size = 6ull, .shape = &shape));
+                                .size = 6ULL, .shape = &shape));
     unsigned short dst[8];
-    unsigned long long count = 9ull;
-    TEST_ASSERT_EQUAL_UINT64(1ull, EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = "units",
-                                              .line = 1ull, .count = &count, .dst = dst, .capacity = 8ull));
-    TEST_ASSERT_EQUAL_UINT64(2ull, count);
+    unsigned long long count = 9ULL;
+    TEST_ASSERT_EQUAL_UINT64(1ULL, EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = "units",
+                                              .line = 1ULL, .count = &count, .dst = dst, .capacity = 8ULL));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, count);
     TEST_ASSERT_EQUAL_UINT('c', dst[0]);
     TEST_ASSERT_EQUAL_UINT('d', dst[1]);
-    count = 9ull;
-    TEST_ASSERT_EQUAL_UINT64(0ull, EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = "units",
-                                              .line = 9ull, .count = &count, .dst = dst, .capacity = 8ull));
-    TEST_ASSERT_EQUAL_UINT64(0ull, count);
+    count = 9ULL;
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = "units",
+                                              .line = 9ULL, .count = &count, .dst = dst, .capacity = 8ULL));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, count);
     // a text with no last commit's file has no head, and no head line
     TEST_ASSERT_FALSE(EMBED_CALL(cli_document.has_head, CliDocumentCfg, .key = "units"));
-    count = 9ull;
-    TEST_ASSERT_EQUAL_UINT64(0ull,
+    count = 9ULL;
+    TEST_ASSERT_EQUAL_UINT64(0ULL,
                              EMBED_CALL(cli_document_line.head_line_units, CliDocumentLineUnitsCfg, .key = "units",
-                                        .line = 0ull, .count = &count, .dst = dst, .capacity = 8ull));
-    TEST_ASSERT_EQUAL_UINT64(0ull, count);
+                                        .line = 0ULL, .count = &count, .dst = dst, .capacity = 8ULL));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, count);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "units");
     TEST_ASSERT_EQUAL_UINT(0u, cli_document_walkers());
 }
@@ -760,26 +760,26 @@ void test_utf16_units_read_as_characters_and_write_as_utf8_and_json(void)
 {
     // 'a', a surrogate pair for U+1F600, an unpaired low surrogate, and a quote
     const unsigned short units[5] = {'a', 0xD83Du, 0xDE00u, 0xDC00u, '"'};
-    unsigned long long consumed = 0ull;
+    unsigned long long consumed = 0ULL;
     TEST_ASSERT_EQUAL_UINT('a', EMBED_CALL(cli_document_units.unit_character, CliDocumentUnitsCfg, .units = units,
-                                           .count = 5ull, .at = 0ull, .consumed = &consumed));
-    TEST_ASSERT_EQUAL_UINT64(1ull, consumed);
+                                           .count = 5ULL, .at = 0ULL, .consumed = &consumed));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, consumed);
     TEST_ASSERT_EQUAL_UINT(0x1F600u, EMBED_CALL(cli_document_units.unit_character, CliDocumentUnitsCfg, .units = units,
-                                                .count = 5ull, .at = 1ull, .consumed = &consumed));
-    TEST_ASSERT_EQUAL_UINT64(2ull, consumed);
+                                                .count = 5ULL, .at = 1ULL, .consumed = &consumed));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, consumed);
     TEST_ASSERT_EQUAL_UINT(0xFFFDu, EMBED_CALL(cli_document_units.unit_character, CliDocumentUnitsCfg, .units = units,
-                                               .count = 5ull, .at = 3ull, .consumed = &consumed));
-    TEST_ASSERT_EQUAL_UINT64(1ull, consumed);
-    VerbaLinea out = {s_out, sizeof(s_out), 0ull};
-    EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .units = units, .count = 3ull,
+                                               .count = 5ULL, .at = 3ULL, .consumed = &consumed));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, consumed);
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .units = units, .count = 3ULL,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("a\xF0\x9F\x98\x80", s_out, out.at);
-    out.at = 0ull;
-    EMBED_CALL(cli_document_units_count.units_write, CliDocumentUnitsCountCfg, .units = units, .count = 5ull,
+    out.at = 0ULL;
+    EMBED_CALL(cli_document_units_count.units_write, CliDocumentUnitsCountCfg, .units = units, .count = 5ULL,
                .out = &out);
-    TEST_ASSERT_TRUE((out.at >= 4ull) && (s_out[0] == '"') && (s_out[out.at - 1ull] == '"') &&
-                     (s_out[out.at - 2ull] != '\\'));
-    TEST_ASSERT_TRUE((s_out[out.at - 3ull] == '\\') && (s_out[out.at - 2ull] == '"'));
+    TEST_ASSERT_TRUE((out.at >= 4ULL) && (s_out[0] == '"') && (s_out[out.at - 1ULL] == '"') &&
+                     (s_out[out.at - 2ULL] != '\\'));
+    TEST_ASSERT_TRUE((s_out[out.at - 3ULL] == '\\') && (s_out[out.at - 2ULL] == '"'));
 }
 
 void test_the_walks_telemetry_switches_on_and_off_around_a_walk(void)
@@ -787,12 +787,12 @@ void test_the_walks_telemetry_switches_on_and_off_around_a_walk(void)
     CliShape shape;
     cli_document_telemetry_on();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "telemetry", .text = "a b\n",
-                                .size = 4ull, .shape = &shape));
+                                .size = 4ULL, .shape = &shape));
     cli_document_walk();
     cli_document_telemetry_off();
     cli_document_walk();
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "telemetry");
-    TEST_ASSERT_EQUAL_UINT64(2ull, shape.lines);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, shape.lines);
 }
 
 // the words a call passes, each put after the others with a space, and their count
@@ -835,11 +835,11 @@ void test_the_states_of_deep_blocks_hold_through_the_merges_of_the_index(void)
     static char s_opened[8192];
     static char s_closed[8192];
     unsigned int root = CLI_JSON_NONE;
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const CliJson *const json = cli_unity_parsed(s_nest_grammar, sizeof(s_nest_grammar) - 1u, &root);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = "nest", .json = json,
                                 .def = root, .err_msg = &err_msg));
-    VerbaLinea text = {s_text, sizeof(s_text), 0ull};
+    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
     for (unsigned int line = 0u; line < (4u * DEPTH); line += 1u)
     {
         mmgr_line_ch(&text, s_signs[line / DEPTH]);
@@ -852,8 +852,8 @@ void test_the_states_of_deep_blocks_hold_through_the_merges_of_the_index(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = "nest",
                                 .grammar = "nest"));
     cli_document_walk();
-    (void)EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = "nest", .from = 0ull,
-                     .to = 4ull * DEPTH);
+    (void)EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = "nest", .from = 0ULL,
+                     .to = 4ULL * DEPTH);
     for (unsigned int depth = 0u; depth < DEPTH; depth += 7u)
     {
         nest_entered(depth, s_opened, sizeof(s_opened));
@@ -866,7 +866,7 @@ void test_the_states_of_deep_blocks_hold_through_the_merges_of_the_index(void)
     nest_entered(DEPTH, s_opened, sizeof(s_opened));
     nest_entered(3u * DEPTH, s_closed, sizeof(s_closed));
     // root and a `/brace` for each depth, at the deepest
-    TEST_ASSERT_EQUAL_UINT64(4ull + (6ull * DEPTH),
+    TEST_ASSERT_EQUAL_UINT64(4ULL + (6ULL * DEPTH),
                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_opened, .cap = sizeof(s_opened)));
     TEST_ASSERT_TRUE(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_opened, .cap = sizeof(s_opened),
                                  .other = s_closed, .other_cap = sizeof(s_closed)));
@@ -882,7 +882,7 @@ void test_the_names_on_a_texts_lines_come_once_each_the_cursors_own_left_out(voi
     CliShape shape;
     char grammar[CLI_NAME_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "words", .text = s_names,
                                 .size = sizeof(s_names) - 1u, .shape = &shape));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "c", .key = grammar,
@@ -892,9 +892,9 @@ void test_the_names_on_a_texts_lines_come_once_each_the_cursors_own_left_out(voi
     cli_document_walk();
     const unsigned long long held = mmgr_owner_in_use(g_cli_editor_owner);
     s_words_count = 0u;
-    s_words_line = (VerbaLinea){s_words, sizeof(s_words), 0ull};
-    EMBED_CALL(cli_document_words.words_each, CliDocumentWordsCfg, .key = "words", .first = 0ull, .last = 2ull,
-               .cursor = {1ull, 3ull}, .each = word_noted, .context = NULL);
+    s_words_line = (VerbaLinea){s_words, sizeof(s_words), 0ULL};
+    EMBED_CALL(cli_document_words.words_each, CliDocumentWordsCfg, .key = "words", .first = 0ULL, .last = 2ULL,
+               .cursor = {1ULL, 3ULL}, .each = word_noted, .context = NULL);
     (void)mmgr_line_finish(&s_words_line);
     TEST_ASSERT_EQUAL_UINT(3u, s_words_count);
     CLI_TEST_ASSERT_CONTAINS("beta", s_words);

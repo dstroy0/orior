@@ -90,7 +90,7 @@ int program_main(int count, char **arguments)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = piece, .bytes = sizeof(piece), .val = 'x');
         unsigned long left =
             (unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = NULL, .base = 10);
-        while (left != 0ul)
+        while (left != 0UL)
         {
             const size_t now = (left < sizeof(piece)) ? (size_t)left : sizeof(piece);
             {

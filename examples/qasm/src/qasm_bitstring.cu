@@ -106,7 +106,7 @@ int program_main(int count, char **arguments)
         mmgr_line_decimal(&formed_line_1, circuit.gate_count, 1u);
         (void)mmgr_line_finish(&formed_line_1);
         const int length = (int)formed_line_1.at;
-        const unsigned long long bytes = (length > 0) ? (unsigned long long)length : 0ull;
+        const unsigned long long bytes = (length > 0) ? (unsigned long long)length : 0ULL;
         if (qasm_job_submit((const unsigned char *)named, bytes, qasm_device_bytes(&circuit), &job, &error) ==
             QASM_ERROR)
         {

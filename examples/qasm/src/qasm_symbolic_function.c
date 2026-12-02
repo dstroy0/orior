@@ -34,7 +34,7 @@ static long qasm_function_make(const QasmPolynomial *numerator, const QasmPolyno
 {
     if (numerator->count == 0u)
     {
-        const long status = qasm_polynomial_alloc(0, 0ull, &made->numerator, error);
+        const long status = qasm_polynomial_alloc(0, 0ULL, &made->numerator, error);
         return (status == 0L) ? qasm_polynomial_copy(&qasm_symbolic_zero.denominator, &made->denominator, error)
                               : status;
     }
@@ -89,7 +89,7 @@ long qasm_rational_function_set(QasmRationalFunction *value, const QasmNumber *c
 {
     QasmPolynomial numerator = QASM_POLYNOMIAL_EMPTY;
     QasmRationalFunction result = QASM_FUNCTION_EMPTY;
-    long status = qasm_polynomial_alloc(exponent, 1ull, &numerator, error);
+    long status = qasm_polynomial_alloc(exponent, 1ULL, &numerator, error);
     if (status == 0L)
     {
         numerator.coefficients[0] = *coefficient;
@@ -175,7 +175,7 @@ long qasm_rational_function_invert(const QasmRationalFunction *value, QasmRation
 // w^e goes to w^-e: the coefficients reversed, each conjugated, the lowest power the negated highest
 static long qasm_polynomial_conjugate(const QasmPolynomial *value, QasmPolynomial *conjugate, EngineError *error)
 {
-    const long long low = (value->count > 0u) ? -qasm_polynomial_high(value) : 0ll;
+    const long long low = (value->count > 0u) ? -qasm_polynomial_high(value) : 0LL;
     const long status = qasm_polynomial_alloc(low, value->count, conjugate, error);
     for (unsigned int index = 0u; (status == 0L) && (index < value->count); index += 1u)
     {

@@ -22,7 +22,7 @@ void setUp(void)
 {
     cli_unity_begun();
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
 }
 
@@ -325,7 +325,7 @@ void test_a_row_with_items_opens_them_beside_it(void)
 static char s_filled[32];
 static void tool_windows_filled(const char *name)
 {
-    memor.cpy(&(MemoriaCfg){.dst = s_filled, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_filled, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ULL});
     cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = "First", .command = "pane-open", .keys = "", .args = "run", .needs = "", .checks = ""}});
     cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = "Second", .command = "pane-open", .keys = "", .args = "git", .needs = "", .checks = ""}});
 }
@@ -336,7 +336,7 @@ void test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own(v
     for (unsigned int at = 0u; at < cli_menu_titles(); at += 1u)
     {
         const char *const title = cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})});
-        view = cellul.eq(&(CatenaFinitaCfg){.src = title, .other = "View", .cap = 16ull}) ? at : view;
+        view = cellul.eq(&(CatenaFinitaCfg){.src = title, .other = "View", .cap = 16ULL}) ? at : view;
     }
     TEST_ASSERT_TRUE(view < cli_menu_titles());
     cli_menus_title_open(&(CliMenusCfg){.at = view, .marked = 0});
@@ -345,7 +345,7 @@ void test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own(v
     for (unsigned int at = 0u; (tools < 0) && cli_menus_row(&(CliMenusCfg){.level = 0u, .at = at, .item = &row}); at += 1u)
     {
         // a row's place is far inside what an int represents
-        tools = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Tool Windows", .cap = 32ull}) ? (int)at : -1;
+        tools = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Tool Windows", .cap = 32ULL}) ? (int)at : -1;
     }
     TEST_ASSERT_TRUE(tools >= 0);
     g_cli_menus_open.fill = tool_windows_filled;
@@ -375,7 +375,7 @@ void test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item(vo
     CliItem item;
     TEST_ASSERT_TRUE(cli_menus_named(&(CliMenusCfg){.name = "keys", .item = &item}));
     static char s_listed_keys[CLI_LABEL_MAX_LEN];
-    VerbaLinea listed = {s_listed_keys, sizeof(s_listed_keys), 0ull};
+    VerbaLinea listed = {s_listed_keys, sizeof(s_listed_keys), 0ULL};
     mmgr_line_put(&listed, (item.keys != NULL) ? item.keys : "");
     (void)mmgr_line_finish(&listed);
     cli_commands_keys_own(&(CliMenusCfg){.command = "keys", .keys = "Ctrl+Alt+K"});

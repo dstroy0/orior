@@ -15,13 +15,13 @@ static void test_device_error(TestResults *results)
     unsigned char signa[OBSIGNATIO_SIGNUM_BYTES];
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const ObsignatioManyRequest many = {bytes, 1ull, 1ull, 1ull, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
+    const ObsignatioManyRequest many = {bytes, 1ULL, 1ULL, 1ULL, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
     test_count(results, (obsignatio_many(&many) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_RESOURCE) &&
                             (error.module == ENGINE_MODULE_OBSIGNATIO));
     test_count(results, obsignatio_many(NULL) == OBSIGNATIO_ERROR);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    const unsigned long long offsets[2] = {0ull, 0ull};
-    const ObsignatioBitsRequest bits = {NULL, offsets, 1ull, 0ull, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
+    const unsigned long long offsets[2] = {0ULL, 0ULL};
+    const ObsignatioBitsRequest bits = {NULL, offsets, 1ULL, 0ULL, NULL, OBSIGNATIO_MODE_HASH, signa, &error};
     test_count(results, (obsignatio_bits(&bits) == OBSIGNATIO_ERROR) && (error.type == ENGINE_ERROR_RESOURCE) &&
                             (error.module == ENGINE_MODULE_OBSIGNATIO));
     test_count(results, obsignatio_bits(NULL) == OBSIGNATIO_ERROR);
@@ -55,9 +55,9 @@ static int test_report(const TestResults *tallies, unsigned int count, const cha
     const unsigned long long capacity =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = "  obsignatio against \n", .cap = PLATFORM_TEXT_TO_TERMINATOR) +
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vectors_path, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
-        (count * TEST_REPORT_ROW) + 1ull;
+        (count * TEST_REPORT_ROW) + 1ULL;
     VerbaLinea line = {(char *)platform_cell_taken((size_t)capacity, platform_place_g_program_owner, 0), capacity,
-                       0ull};
+                       0ULL};
     if (line.out == NULL)
     {
         return 0;
@@ -74,7 +74,7 @@ static int test_report(const TestResults *tallies, unsigned int count, const cha
         test_staged(&line, " cases, ", 0u);
         mmgr_line_decimal(&line, results->failures, 1u);
         test_staged(&line, " failed", 0u);
-        if (results->failures != 0ull)
+        if (results->failures != 0ULL)
         {
             test_staged(&line, ", first at case ", 0u);
             mmgr_line_decimal(&line, results->first_failure, 1u);
@@ -121,7 +121,7 @@ int program_main(int argc, char **argv)
                                 sizeof("  the test could not place its pattern\n") - 1ULL);
         return 2;
     }
-    for (unsigned long long byte = 0ull; byte <= vectors.longest; byte += 1ull)
+    for (unsigned long long byte = 0ULL; byte <= vectors.longest; byte += 1ULL)
     {
         // a byte index taken modulo 251 lies below 256
         pattern[byte] = (unsigned char)(byte % TEST_PATTERN_PERIOD);
@@ -142,21 +142,21 @@ int program_main(int argc, char **argv)
         return 2;
     }
 #if defined(__CUDACC__)
-    TestResults tallies[] = {{"host vectors", 0ull, 0ull, 0ull},
-                             {"device vectors", 0ull, 0ull, 0ull},
-                             {"device context", 0ull, 0ull, 0ull},
-                             {"every length", 0ull, 0ull, 0ull},
-                             {"bit flips", 0ull, 0ull, 0ull},
-                             {"determinism", 0ull, 0ull, 0ull},
-                             {"fail closed", 0ull, 0ull, 0ull},
-                             {"level keys", 0ull, 0ull, 0ull},
-                             {"lanes reference", 0ull, 0ull, 0ull},
-                             {"lanes locality", 0ull, 0ull, 0ull},
-                             {"lanes closed", 0ull, 0ull, 0ull},
-                             {"bits reference", 0ull, 0ull, 0ull},
-                             {"bits locality", 0ull, 0ull, 0ull},
-                             {"bits closed", 0ull, 0ull, 0ull},
-                             {"seal", 0ull, 0ull, 0ull}};
+    TestResults tallies[] = {{"host vectors", 0ULL, 0ULL, 0ULL},
+                             {"device vectors", 0ULL, 0ULL, 0ULL},
+                             {"device context", 0ULL, 0ULL, 0ULL},
+                             {"every length", 0ULL, 0ULL, 0ULL},
+                             {"bit flips", 0ULL, 0ULL, 0ULL},
+                             {"determinism", 0ULL, 0ULL, 0ULL},
+                             {"fail closed", 0ULL, 0ULL, 0ULL},
+                             {"level keys", 0ULL, 0ULL, 0ULL},
+                             {"lanes reference", 0ULL, 0ULL, 0ULL},
+                             {"lanes locality", 0ULL, 0ULL, 0ULL},
+                             {"lanes closed", 0ULL, 0ULL, 0ULL},
+                             {"bits reference", 0ULL, 0ULL, 0ULL},
+                             {"bits locality", 0ULL, 0ULL, 0ULL},
+                             {"bits closed", 0ULL, 0ULL, 0ULL},
+                             {"seal", 0ULL, 0ULL, 0ULL}};
     test_host_vectors(&vectors, pattern, context_key, &tallies[0]);
     test_device_vectors(&vectors, pattern, context_key, &tallies[1]);
     test_device_context(&vectors, context_key, &tallies[2]);
@@ -173,10 +173,10 @@ int program_main(int argc, char **argv)
     test_bits_closed(&vectors, &tallies[13]);
     test_seal(pattern, &tallies[14]);
 #else
-    TestResults tallies[] = {{"host vectors", 0ull, 0ull, 0ull},
-                             {"level keys", 0ull, 0ull, 0ull},
-                             {"seal", 0ull, 0ull, 0ull},
-                             {"device errored", 0ull, 0ull, 0ull}};
+    TestResults tallies[] = {{"host vectors", 0ULL, 0ULL, 0ULL},
+                             {"level keys", 0ULL, 0ULL, 0ULL},
+                             {"seal", 0ULL, 0ULL, 0ULL},
+                             {"device errored", 0ULL, 0ULL, 0ULL}};
     test_host_vectors(&vectors, pattern, context_key, &tallies[0]);
     test_level_keys(&tallies[1]);
     test_seal(pattern, &tallies[2]);
@@ -184,7 +184,7 @@ int program_main(int argc, char **argv)
 #endif
     const unsigned int count = (unsigned int)(sizeof(tallies) / sizeof(tallies[0]));
     const int reported = test_report(tallies, count, argv[1]);
-    unsigned long long failures = (reported != 0) ? 0ull : 1ull;
+    unsigned long long failures = (reported != 0) ? 0ULL : 1ULL;
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         failures += tallies[index].failures;
@@ -195,5 +195,5 @@ int program_main(int argc, char **argv)
 #endif
     platform_cell_released(pattern, platform_place_g_program_owner);
     test_vectors_release(&vectors);
-    return (failures == 0ull) ? 0 : 1;
+    return (failures == 0ULL) ? 0 : 1;
 }

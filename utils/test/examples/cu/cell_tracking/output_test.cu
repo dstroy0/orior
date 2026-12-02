@@ -201,7 +201,7 @@ static int output_test_points(const char *set, const char *sample, const unsigne
     PlatformFile *const file =
         engine_sample_path(path, sizeof(path), set, sample, ".points") ? platform_file_open(path, "wb") : NULL;
     int ok = (file != NULL) && (platform_file_write_items(head, sizeof(unsigned int), 6u, file) == 6u);
-    const unsigned long long zero = 0ull;
+    const unsigned long long zero = 0ULL;
     for (unsigned int at = 0u; ok && (at < (1u + SCAN_READINGS)); at += 1u)
     {
         ok = platform_file_write_items(&zero, sizeof(zero), 1u, file) == 1u;
@@ -274,7 +274,7 @@ static void output_test_gate(OutputTestWords *words, unsigned int source, unsign
                              unsigned int flags)
 {
     const unsigned int record[SORT_GATE_WORDS] = {
-        source, target, (unsigned int)(cost & 0xFFFFFFFFull), (unsigned int)(cost >> 32u), 1u, 0u, flags};
+        source, target, (unsigned int)(cost & 0xFFFFFFFFULL), (unsigned int)(cost >> 32u), 1u, 0u, flags};
     for (unsigned int at = 0u; at < SORT_GATE_WORDS; at += 1u)
     {
         output_test_put(words, record[at]);
@@ -326,17 +326,17 @@ static int output_test_chain_as(const char *set, const char *sample, OutputFlaw 
     output_test_source(&words, 0u);
     output_test_source(&words, SORT_SOURCE_OUTSIDE);
     output_test_source(&words, SORT_SOURCE_CARRIED);
-    output_test_gate(&words, 0u, (flaw == OUTPUT_FLAW_RANGE) ? 2u : 0u, 0x100000005ull,
+    output_test_gate(&words, 0u, (flaw == OUTPUT_FLAW_RANGE) ? 2u : 0u, 0x100000005ULL,
                      SORT_GATE_CHOSEN | SORT_GATE_FORWARD | SORT_GATE_BACKWARD);
     if (flaw == OUTPUT_FLAW_OUT)
     {
-        output_test_gate(&words, 0u, 1u, 7ull, SORT_GATE_CHOSEN | SORT_GATE_FORWARD);
+        output_test_gate(&words, 0u, 1u, 7ULL, SORT_GATE_CHOSEN | SORT_GATE_FORWARD);
     }
     if (flaw == OUTPUT_FLAW_IN)
     {
-        output_test_gate(&words, 1u, 0u, 7ull, SORT_GATE_CHOSEN | SORT_GATE_BACKWARD);
+        output_test_gate(&words, 1u, 0u, 7ULL, SORT_GATE_CHOSEN | SORT_GATE_BACKWARD);
     }
-    output_test_gate(&words, 2u, 1u, 9ull, SORT_GATE_FORWARD);
+    output_test_gate(&words, 2u, 1u, 9ULL, SORT_GATE_FORWARD);
     output_test_pair(&words, 2u, 0u, 0u, 0u);
     output_test_source(&words, SORT_SOURCE_CARRIED);
     output_test_source(&words, SORT_SOURCE_OUTSIDE | SORT_SOURCE_CARRIED);
@@ -404,12 +404,12 @@ static int output_test_second_as(const char *set, const char *sample, OutputSeco
                      (form == OUTPUT_SECOND_FEWER) ? 1u : 2u);
     output_test_source(&words, 0u);
     output_test_source(&words, 0u);
-    output_test_gate(&words, 0u, 0u, 5ull, chosen[form][0] | SORT_GATE_FORWARD);
-    output_test_gate(&words, 0u, 1u, 0ull, chosen[form][1] | SORT_GATE_BACKWARD);
-    output_test_gate(&words, 1u, 0u, 3ull, chosen[form][2] | SORT_GATE_FORWARD | SORT_GATE_BACKWARD);
+    output_test_gate(&words, 0u, 0u, 5ULL, chosen[form][0] | SORT_GATE_FORWARD);
+    output_test_gate(&words, 0u, 1u, 0ULL, chosen[form][1] | SORT_GATE_BACKWARD);
+    output_test_gate(&words, 1u, 0u, 3ULL, chosen[form][2] | SORT_GATE_FORWARD | SORT_GATE_BACKWARD);
     if (form == OUTPUT_SECOND_CROSSED)
     {
-        output_test_gate(&words, 1u, 1u, 3ull, chosen[form][3] | SORT_GATE_BACKWARD);
+        output_test_gate(&words, 1u, 1u, 3ULL, chosen[form][3] | SORT_GATE_BACKWARD);
     }
     return output_test_directory(set, sample) && output_test_points(set, sample, head, counts, voxels, 0) &&
            output_test_links(set, sample, &words);
@@ -433,9 +433,9 @@ static int output_test_fork(const char *set, const char *sample)
     output_test_pair(&words, 2u, 3u, 3u, 2u);
     output_test_source(&words, 0u);
     output_test_source(&words, 0u);
-    output_test_gate(&words, 0u, 1u, 0ull, SORT_GATE_CHOSEN | SORT_GATE_BACKWARD);
-    output_test_gate(&words, 0u, 2u, 4ull, SORT_GATE_FORWARD | SORT_GATE_BACKWARD);
-    output_test_gate(&words, 1u, 0u, 3ull, SORT_GATE_CHOSEN | SORT_GATE_FORWARD | SORT_GATE_BACKWARD);
+    output_test_gate(&words, 0u, 1u, 0ULL, SORT_GATE_CHOSEN | SORT_GATE_BACKWARD);
+    output_test_gate(&words, 0u, 2u, 4ULL, SORT_GATE_FORWARD | SORT_GATE_BACKWARD);
+    output_test_gate(&words, 1u, 0u, 3ULL, SORT_GATE_CHOSEN | SORT_GATE_FORWARD | SORT_GATE_BACKWARD);
     return output_test_directory(set, sample) && output_test_points(set, sample, head, counts, voxels, 0) &&
            output_test_links(set, sample, &words);
 }
@@ -449,7 +449,7 @@ static unsigned long long output_test_crc_bytes(unsigned long long crc, const un
         crc ^= bytes[at];
         for (unsigned int bit = 0u; bit < 8u; bit += 1u)
         {
-            crc = ((crc & 1ull) != 0ull) ? ((crc >> 1u) ^ 0xC96C5795D7870F42ull) : (crc >> 1u);
+            crc = ((crc & 1ULL) != 0ULL) ? ((crc >> 1u) ^ 0xC96C5795D7870F42ULL) : (crc >> 1u);
         }
     }
     return crc;
@@ -460,7 +460,7 @@ static unsigned long long output_test_file_crc(const char *path, int *read)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
     unsigned char chunk[4096];
-    unsigned long long crc = ~0ull;
+    unsigned long long crc = ~0ULL;
     size_t got = 0u;
     do
     {
@@ -472,7 +472,7 @@ static unsigned long long output_test_file_crc(const char *path, int *read)
     {
         platform_file_close(file);
     }
-    return *read ? ~crc : 0ull;
+    return *read ? ~crc : 0ULL;
 }
 
 // how a .divide is broken, each errored in the output
@@ -518,11 +518,11 @@ static int output_test_beside(const char *set, const char *sample, const char *s
     int read = 0;
     const unsigned long long crc = engine_sample_path(path, sizeof(path), set, sample, ".links")
                                        ? (output_test_file_crc(path, &read) + skew)
-                                       : 0ull;
+                                       : 0ULL;
     OutputTestWords words;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &words, .bytes = sizeof(words), .val = 0);
     const unsigned int head[DIVIDE_HEADER_WORDS] = {
-        view[0], view[1], view[2], view[3], (unsigned int)(crc & 0xFFFFFFFFull), (unsigned int)(crc >> 32u)};
+        view[0], view[1], view[2], view[3], (unsigned int)(crc & 0xFFFFFFFFULL), (unsigned int)(crc >> 32u)};
     for (unsigned int at = 0u; at < head_words; at += 1u)
     {
         output_test_put(&words, head[at]);
@@ -587,7 +587,7 @@ static int output_test_chain_divide(const char *set)
     const unsigned int view[4] = {4u, 4u, 5u, 6u};
     const unsigned int counts[3] = {1u, 0u, 0u};
     const unsigned int divisions[DIVIDE_WORDS] = {0u, 0u, 1u, DIVIDE_NONE};
-    return output_test_divide(set, "chain", view, 0ull, counts, divisions, 0u, DIVIDE_HEADER_WORDS, 0u);
+    return output_test_divide(set, "chain", view, 0ULL, counts, divisions, 0u, DIVIDE_HEADER_WORDS, 0u);
 }
 
 // a copy of second as `sample` and its .divide, as worked or broken one way. As worked, P divides, keeps its link to S,
@@ -632,7 +632,7 @@ static int output_test_second_divide(const char *set, const char *sample, Output
         break;
     }
     return output_test_second_as(set, sample, OUTPUT_SECOND_WORKED) &&
-           output_test_divide(set, sample, view, (flaw == OUTPUT_DIVIDE_CRC) ? 1ull : 0ull, counts, divisions,
+           output_test_divide(set, sample, view, (flaw == OUTPUT_DIVIDE_CRC) ? 1ULL : 0ULL, counts, divisions,
                               (flaw == OUTPUT_DIVIDE_TRAILING) ? 1u : 0u,
                               (flaw == OUTPUT_DIVIDE_HEAD) ? 3u : DIVIDE_HEADER_WORDS,
                               (flaw == OUTPUT_DIVIDE_SHORT) ? DIVIDE_WORDS : 0u);
@@ -645,7 +645,7 @@ static int output_test_fork_divide(const char *set, const char *sample)
     const unsigned int counts[1] = {2u};
     const unsigned int divisions[2u * DIVIDE_WORDS] = {0u, 1u, 2u, DIVIDE_NONE, 1u, 0u, 1u, 0u};
     return output_test_fork(set, sample) &&
-           output_test_divide(set, sample, view, 0ull, counts, divisions, 0u, DIVIDE_HEADER_WORDS, 0u);
+           output_test_divide(set, sample, view, 0ULL, counts, divisions, 0u, DIVIDE_HEADER_WORDS, 0u);
 }
 
 // the sample's .faces taken away, or none there
@@ -749,7 +749,7 @@ static int output_test_chain_faces(const char *set, const char *sample, OutputFa
         break;
     }
     return output_test_chain_as(set, sample, OUTPUT_FLAW_NONE) &&
-           output_test_faces(set, sample, view, (flaw == OUTPUT_FACES_CRC) ? 1ull : 0ull, counts, points,
+           output_test_faces(set, sample, view, (flaw == OUTPUT_FACES_CRC) ? 1ULL : 0ULL, counts, points,
                              (flaw == OUTPUT_FACES_TRAILING) ? 1u : 0u,
                              (flaw == OUTPUT_FACES_HEAD) ? 3u : FACES_HEADER_WORDS,
                              (flaw == OUTPUT_FACES_SHORT) ? FACES_POINT_WORDS : 0u);
@@ -759,7 +759,7 @@ static int output_test_chain_faces(const char *set, const char *sample, OutputFa
 static int output_test_empty_faces(const char *set)
 {
     const unsigned int view[4] = {0u, 4u, 5u, 6u};
-    return output_test_faces(set, "empty", view, 0ull, NULL, NULL, 0u, FACES_HEADER_WORDS, 0u);
+    return output_test_faces(set, "empty", view, 0ULL, NULL, NULL, 0u, FACES_HEADER_WORDS, 0u);
 }
 
 // second's .faces, beside second as it is: P and Q, at frame 0, carry their places back. At frame 1, the last, R
@@ -785,7 +785,7 @@ static int output_test_second_faces(const char *set, int moved)
                                                          0u,
                                                          0xFFFFFFFFu,
                                                          FACES_LAST | OUTPUT_TEST_BACK(0x10u)};
-    return output_test_faces(set, "second", view, 0ull, counts, points, 0u, FACES_HEADER_WORDS, 0u);
+    return output_test_faces(set, "second", view, 0ULL, counts, points, 0u, FACES_HEADER_WORDS, 0u);
 }
 
 // the whole file's bytes, or NULL
@@ -983,9 +983,9 @@ static int output_test_counts(char *expected, size_t capacity, const OutputTestL
 // outside. Its starts are D at frame 1, and E and F at frame 3
 static int output_test_report(char *expected, size_t capacity)
 {
-    const OutputTestLine lines[3] = {{"chain", 4ull, 7ull, 1ull, "4 (2; 2), 3 (2); satisfied on 3 of 3 frame pairs"},
-                                     {"empty", 0ull, 0ull, 0ull, "0 (0; 0), 0 (0); satisfied on 0 of 0 frame pairs"},
-                                     {"second", 2ull, 4ull, 2ull, "0 (0; 0), 0 (0); satisfied on 1 of 1 frame pairs"}};
+    const OutputTestLine lines[3] = {{"chain", 4ULL, 7ULL, 1ULL, "4 (2; 2), 3 (2); satisfied on 3 of 3 frame pairs"},
+                                     {"empty", 0ULL, 0ULL, 0ULL, "0 (0; 0), 0 (0); satisfied on 0 of 0 frame pairs"},
+                                     {"second", 2ULL, 4ULL, 2ULL, "0 (0; 0), 0 (0); satisfied on 1 of 1 frame pairs"}};
     return output_test_counts(expected, capacity, lines,
                               "  checked 3 of 3 samples: 6 frames, 11 nodes, 3 edges; no point has two links in or two"
                               " out, and none divides; 4 ends (2 with their prediction outside the view), 3 starts,"
@@ -1029,11 +1029,11 @@ static const char OUTPUT_TEST_DIVIDED_SUBMISSION[] = OUTPUT_SUBMISSION_HEADER "0
 static int output_test_divided_report(char *expected, size_t capacity)
 {
     const OutputTestLine lines[3] = {
-        {"chain", 4ull, 7ull, 2ull,
+        {"chain", 4ULL, 7ULL, 2ULL,
          "4 (2; 2), 2 (2); satisfied on 3 of 3 frame pairs; its .divide: 1 divisions, 0 of them"
          " moving a link"},
-        {"empty", 0ull, 0ull, 0ull, "0 (0; 0), 0 (0); satisfied on 0 of 0 frame pairs"},
-        {"second", 2ull, 4ull, 2ull,
+        {"empty", 0ULL, 0ULL, 0ULL, "0 (0; 0), 0 (0); satisfied on 0 of 0 frame pairs"},
+        {"second", 2ULL, 4ULL, 2ULL,
          "1 (0; 1), 0 (0); satisfied on 1 of 1 frame pairs; its .divide: 1 divisions, 1 of them"
          " moving a link"}};
     return output_test_counts(expected, capacity, lines,
@@ -1070,13 +1070,13 @@ static const char OUTPUT_TEST_FACED_NODES[] = OUTPUT_TEST_NODES_HEADER
 static int output_test_faced_report(char *expected, size_t capacity)
 {
     const OutputTestLine lines[3] = {
-        {"chain", 4ull, 7ull, 1ull,
+        {"chain", 4ULL, 7ULL, 1ULL,
          "4 (2; 2), 3 (2); satisfied on 3 of 3 frame pairs; its .faces: 2 of the ends leave the"
          " view, 2 of the starts enter it; 3 points in the first frame, 2 in the last"},
-        {"empty", 0ull, 0ull, 0ull,
+        {"empty", 0ULL, 0ULL, 0ULL,
          "0 (0; 0), 0 (0); satisfied on 0 of 0 frame pairs; its .faces: 0 of the ends leave the"
          " view, 0 of the starts enter it; 0 points in the first frame, 0 in the last"},
-        {"second", 2ull, 4ull, 2ull,
+        {"second", 2ULL, 4ULL, 2ULL,
          "0 (0; 0), 0 (0); satisfied on 1 of 1 frame pairs; its .faces: 0 of the ends leave the"
          " view, 0 of the starts enter it; 2 points in the first frame, 2 in the last"}};
     return output_test_counts(expected, capacity, lines,
@@ -1110,14 +1110,14 @@ static const char OUTPUT_TEST_FACED_DIVIDED_NODES[] = OUTPUT_TEST_NODES_HEADER
 static int output_test_faced_divided_report(char *expected, size_t capacity)
 {
     const OutputTestLine lines[3] = {
-        {"chain", 4ull, 7ull, 2ull,
+        {"chain", 4ULL, 7ULL, 2ULL,
          "4 (2; 2), 2 (2); satisfied on 3 of 3 frame pairs; its .divide: 1 divisions, 0 of them"
          " moving a link; its .faces: 2 of the ends leave the view, 1 of the starts enter"
          " it; 3 points in the first frame, 2 in the last"},
-        {"empty", 0ull, 0ull, 0ull,
+        {"empty", 0ULL, 0ULL, 0ULL,
          "0 (0; 0), 0 (0); satisfied on 0 of 0 frame pairs; its .faces: 0 of the ends leave the"
          " view, 0 of the starts enter it; 0 points in the first frame, 0 in the last"},
-        {"second", 2ull, 4ull, 2ull,
+        {"second", 2ULL, 4ULL, 2ULL,
          "1 (0; 1), 0 (0); satisfied on 1 of 1 frame pairs; its .divide: 1 divisions, 1 of them"
          " moving a link; its .faces: 0 of the ends leave the view, 0 of the starts enter"
          " it; 2 points in the first frame, 2 in the last"}};
@@ -1205,9 +1205,9 @@ static int output_test_undivided(const char *set)
     const unsigned int empty[4] = {0u, 4u, 5u, 6u};
     const unsigned int second[4] = {2u, 1u, 2u, 3u};
     const unsigned int counts[3] = {0u, 0u, 0u};
-    return output_test_divide(set, "chain", chain, 0ull, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u) &&
-           output_test_divide(set, "empty", empty, 0ull, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u) &&
-           output_test_divide(set, "second", second, 0ull, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u);
+    return output_test_divide(set, "chain", chain, 0ULL, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u) &&
+           output_test_divide(set, "empty", empty, 0ULL, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u) &&
+           output_test_divide(set, "second", second, 0ULL, counts, NULL, 0u, DIVIDE_HEADER_WORDS, 0u);
 }
 
 // S7's divisions: the set with chain's .divide and second's, every row and count checked against the hand's. Then each
@@ -1504,9 +1504,9 @@ static void output_test_skewed(OutputTestResults *results, const char *set, int 
         divided ? (output_test_chain_divide(set) && output_test_second_divide(set, "second", OUTPUT_DIVIDE_OK))
                 : output_test_second(set, OUTPUT_SECOND_WORKED);
     int closed_all = 0;
-    output_test_skew = 1ull;
+    output_test_skew = 1ULL;
     const long result = written ? output_test_run(set, samples, 3u, "skewed", &files, &closed_all) : 0L;
-    output_test_skew = 0ull;
+    output_test_skew = 0ULL;
     output_test_check(results,
                       written && closed_all && (result == OUTPUT_ERROR) &&
                           output_test_same(files.nodes, OUTPUT_TEST_NODES_HEADER) &&

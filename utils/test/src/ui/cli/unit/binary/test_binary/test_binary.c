@@ -94,7 +94,7 @@ static void linux_program_written(void)
 
 #if defined(_WIN32)
 static char s_lines[1u << 14u];
-static VerbaLinea s_report_lines = {s_lines, sizeof(s_lines), 0ull};
+static VerbaLinea s_report_lines = {s_lines, sizeof(s_lines), 0ULL};
 static char s_copied[256];
 static char s_program[CLI_PATH_MAX_LEN];
 static char s_app[CLI_PATH_MAX_LEN];
@@ -162,7 +162,7 @@ static void program_read(void)
 void setUp(void)
 {
     cli_unity_begun();
-    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ull};
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
     memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = sizeof(s_report)});
 }
 
@@ -239,7 +239,7 @@ void test_windows_the_library_only_impero_finds_is_reported(void)
 #if defined(_WIN32)
     program_read();
     const QuerySink sink = {report_line_recorded, NULL};
-    s_report_lines.at = 0ull;
+    s_report_lines.at = 0ULL;
     EMBED_CALL(cli_binary_report.report_print, CliBinaryReportCfg, .report_read = &s_report, .sink = sink);
     (void)mmgr_line_finish(&s_report_lines);
     CLI_TEST_ASSERT_CONTAINS("helper.dll, which main.exe loads, is found through the folders impero puts on its PATH", s_lines);
@@ -253,7 +253,7 @@ void test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program(v
 #if defined(_WIN32)
     char path[CLI_PATH_MAX_LEN];
     program_read();
-    VerbaLinea copied = {s_copied, sizeof(s_copied), 0ull};
+    VerbaLinea copied = {s_copied, sizeof(s_copied), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_binary_path.copy_adjacent, CliBinaryPathCfg, .path = s_program, .report_read = &s_report, .copied = name_copied, .context = &copied, .err_msg = &s_err_msg));
     CLI_TEST_ASSERT_TEXT("helper.dll\n", s_copied, copied.at);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_app, .relative = "helper.dll", .joined = path);

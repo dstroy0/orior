@@ -74,7 +74,7 @@ static unsigned int brightest(const GuiRaster *raster, GuiRect rect)
 static void field_set(char *field, const char *text)
 {
     const unsigned long long length = text_length(text);
-    memor.cpy(&(MemoriaCfg){.dst = field, .src = text, .bytes = length + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = field, .src = text, .bytes = length + 1ULL});
 }
 
 // add one row to `values`
@@ -113,7 +113,7 @@ int program_main(int word_count, char **words)
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ull};
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     static GuiGlyphs glyphs;
     cli_check(EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why),
               "the glyphs are read");
@@ -539,11 +539,11 @@ int program_main(int word_count, char **words)
                .palette = palette, .name = "Enter", .change = &change);
     cli_check(preferences.entering && (preferences.entered_length == 0u), "Enter begins typing a value");
     cli_check(EMBED_CALL(gui_preferences_size.type, GuiPreferencesSizeCfg, .preferences = &preferences, .text = "#12a",
-                         .size = 4ull) &&
+                         .size = 4ULL) &&
                   (preferences.entered_length == 4u),
               "the hex typed is taken");
     cli_check(EMBED_CALL(gui_preferences_size.type, GuiPreferencesSizeCfg, .preferences = &preferences, .text = "z",
-                         .size = 1ull) &&
+                         .size = 1ULL) &&
                   (preferences.entered_length == 4u),
               "what is no hex is passed over");
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
@@ -554,7 +554,7 @@ int program_main(int word_count, char **words)
     cli_check(preferences.entering && (change.type == GUI_PREFERENCE_NOTHING),
               "what is no color is not taken and the typing goes on");
     (void)EMBED_CALL(gui_preferences_size.type, GuiPreferencesSizeCfg, .preferences = &preferences, .text = "a4c5e6",
-                     .size = 6ull);
+                     .size = 6ULL);
     cli_check(preferences.entered_length == 7u + 2u, "typing goes on after it");
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "Escape", .change = &change);
@@ -563,7 +563,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "Enter", .change = &change);
     (void)EMBED_CALL(gui_preferences_size.type, GuiPreferencesSizeCfg, .preferences = &preferences, .text = "#a1b2c3",
-                     .size = 7ull);
+                     .size = 7ULL);
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "Enter", .change = &change);
     cli_check((change.type == GUI_PREFERENCE_COLORED) && (change.at == 0u) &&
@@ -695,7 +695,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = &plugin.colors, .name = "Enter", .change = &change);
     (void)EMBED_CALL(gui_preferences_size.type, GuiPreferencesSizeCfg, .preferences = &preferences, .text = "#0a0b0c",
-                     .size = 7ull);
+                     .size = 7ULL);
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = &plugin.colors, .name = "Enter", .change = &change);
     cli_check((change.type == GUI_PREFERENCE_COLORED) && (change.at == preferences.color_first + 1u),

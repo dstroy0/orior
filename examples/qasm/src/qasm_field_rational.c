@@ -145,9 +145,9 @@ static void qasm_integer_set(OriorExactInteger *value, long long signed_value)
     orior_exact_zero(value);
     // the magnitude is taken in unsigned arithmetic, where negating LLONG_MIN is defined
     const unsigned long long magnitude =
-        (signed_value < 0LL) ? (0ull - (unsigned long long)signed_value) : (unsigned long long)signed_value;
+        (signed_value < 0LL) ? (0ULL - (unsigned long long)signed_value) : (unsigned long long)signed_value;
     // each limb takes 32 bits of the magnitude
-    value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFull);
+    value->limb[0] = (embed_u32)(magnitude & 0xFFFFFFFFULL);
     value->limb[1] = (embed_u32)(magnitude >> 32u);
     value->sign = (signed_value < 0LL) ? -1 : ((signed_value > 0LL) ? 1 : 0);
 }

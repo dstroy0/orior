@@ -27,7 +27,7 @@
 
 #define HESSIAN_TEST_LIMBS_MAX 12u
 
-#define HESSIAN_TEST_TYPES 8ull
+#define HESSIAN_TEST_TYPES 8ULL
 
 #define HESSIAN_TEST_VOXELS_MAX (16u * 32u * 32u)
 
@@ -35,21 +35,21 @@
 #define HESSIAN_TEST_PADDED_MAX (32u * 64u * 64u)
 
 // the volumes the engine's drift stores on the device
-#define HESSIAN_TEST_DRIFT_VOLUMES 4ull
+#define HESSIAN_TEST_DRIFT_VOLUMES 4ULL
 
 #define HESSIAN_TEST_CHAINS 5u
 
 #define HESSIAN_TEST_FRAMES 4u
 
-#define HESSIAN_TEST_DENSITIES 8ull
+#define HESSIAN_TEST_DENSITIES 8ULL
 
 // the max the test puts on the device at once: the residual, the points, their faces and differences, the drift's
 // volumes, and the positive sets
 #define HESSIAN_TEST_DECLARED                                                                                          \
     (((unsigned long long)HESSIAN_TEST_VOXELS_MAX *                                                                    \
-      (HESSIAN_TEST_LIMBS_MAX + 2ull + (HESSIAN_ENTRIES * (HESSIAN_TEST_LIMBS_MAX + 1ull))) * sizeof(unsigned int)) +  \
+      (HESSIAN_TEST_LIMBS_MAX + 2ULL + (HESSIAN_ENTRIES * (HESSIAN_TEST_LIMBS_MAX + 1ULL))) * sizeof(unsigned int)) +  \
      (HESSIAN_TEST_DRIFT_VOLUMES * HESSIAN_TEST_PADDED_MAX * sizeof(unsigned int)) +                                   \
-     (4ull * DRIFT_WORDS(HESSIAN_TEST_VOXELS_MAX) * sizeof(unsigned long long)))
+     (4ULL * DRIFT_WORDS(HESSIAN_TEST_VOXELS_MAX) * sizeof(unsigned long long)))
 
 static_assert(ORIOR_EXACT_LIMBS > HESSIAN_TEST_LIMBS_MAX,
               "hessian_test: the exact integer must fit the widest difference, one limb past the widest residual");
@@ -62,7 +62,7 @@ static const unsigned int HESSIAN_TEST_WIDTH[HESSIAN_TEST_WIDTHS] = {1u, 9u, 10u
 static const unsigned int HESSIAN_TEST_CHAIN[HESSIAN_TEST_CHAINS][3] = {
     {8u, 16u, 16u}, {5u, 7u, 8u}, {1u, 1u, 1u}, {3u, 1u, 7u}, {16u, 32u, 32u}};
 
-static const unsigned long long HESSIAN_TEST_DENSITY[HESSIAN_TEST_FRAMES] = {3ull, 1ull, 5ull, 0ull};
+static const unsigned long long HESSIAN_TEST_DENSITY[HESSIAN_TEST_FRAMES] = {3ULL, 1ULL, 5ULL, 0ULL};
 
 typedef struct
 {
@@ -82,7 +82,7 @@ static void hessian_test_value(unsigned long long key, unsigned long long voxel,
     // a remainder below the types' count fits unsigned int
     const unsigned int type = (unsigned int)(draw % HESSIAN_TEST_TYPES);
     // a remainder below 3, plus one, fits unsigned int
-    const unsigned int small = 1u + (unsigned int)((draw >> 8u) % 3ull);
+    const unsigned int small = 1u + (unsigned int)((draw >> 8u) % 3ULL);
     const unsigned int middle = limbs / 2u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = residual, .bytes = limbs * sizeof(unsigned int), .val = 0);
     if (type == 1u)
@@ -261,14 +261,14 @@ static void hessian_test_prove(SimResults *results, HessianTestField *field)
     sim_check(results, counted, "the hessian answers for every point");
     int faces_agree = counted;
     int differences_agree = counted;
-    unsigned long long defined = 0ull;
-    unsigned long long faced = 0ull;
+    unsigned long long defined = 0ULL;
+    unsigned long long faced = 0ULL;
     for (unsigned int point = 0u; counted && (point < voxels); point += 1u)
     {
         const unsigned int voxel = points[point];
         const unsigned int expected_faces = hessian_test_faces(field, voxel);
         faces_agree = faces_agree && (faces[point] == expected_faces);
-        faced += (expected_faces != 0u) ? 1ull : 0ull;
+        faced += (expected_faces != 0u) ? 1ULL : 0ULL;
         for (unsigned int entry = 0u; entry < HESSIAN_ENTRIES; entry += 1u)
         {
             const unsigned int *const difference = &differences[(((size_t)point * HESSIAN_ENTRIES) + entry) * wide];
@@ -278,18 +278,18 @@ static void hessian_test_prove(SimResults *results, HessianTestField *field)
             hessian_test_exact(difference, wide, &got);
             differences_agree = differences_agree && (is_defined >= 0) &&
                                 ((is_defined > 0) ? (orior_exact_compare(&got, &want) == 0) : (got.sign == 0));
-            defined += (is_defined > 0) ? 1ull : 0ull;
+            defined += (is_defined > 0) ? 1ULL : 0ULL;
         }
     }
     sim_check(results, faces_agree, "each point's faces are the host's");
     sim_check(results, differences_agree,
               "each defined difference is the exact integer library's, and each undefined one is zero");
-    unsigned long long positive_count = 0ull;
+    unsigned long long positive_count = 0ULL;
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
         const int positive = (field->values[voxel].sign > 0);
-        expected[voxel / 64u] |= (positive != 0) ? (1ull << (voxel % 64u)) : 0ull;
-        positive_count += (positive != 0) ? 1ull : 0ull;
+        expected[voxel / 64u] |= (positive != 0) ? (1ULL << (voxel % 64u)) : 0ULL;
+        positive_count += (positive != 0) ? 1ULL : 0ULL;
     }
     const DriftPositiveRequest pack = {device, field->depth, field->height, field->width, limbs, packed};
     const long positives = ok ? drift_positive(&pack) : DRIFT_ERROR;
@@ -335,7 +335,7 @@ static void hessian_test_fields(SimResults *results, unsigned int width_at)
         const int ok = hessian_test_reserve(&field, HESSIAN_TEST_EXTENT[extent][0], HESSIAN_TEST_EXTENT[extent][1],
                                             HESSIAN_TEST_EXTENT[extent][2], limbs);
         sim_check(results, ok, "the field is allocated on the host");
-        const unsigned long long key = 0x5EA9Eull + ((unsigned long long)width_at * HESSIAN_TEST_EXTENTS) + extent;
+        const unsigned long long key = 0x5EA9EULL + ((unsigned long long)width_at * HESSIAN_TEST_EXTENTS) + extent;
         for (unsigned int voxel = 0u; ok && (voxel < field.voxels); voxel += 1u)
         {
             hessian_test_value(key, voxel, limbs, &field.residual[(size_t)voxel * limbs]);
@@ -356,7 +356,7 @@ static void hessian_test_draw_set(unsigned long long key, unsigned int voxels, u
     for (unsigned int voxel = 0u; voxel < voxels; voxel += 1u)
     {
         set[voxel / 64u] |=
-            ((sim_draw(key, voxel) % HESSIAN_TEST_DENSITIES) < density) ? (1ull << (voxel % 64u)) : 0ull;
+            ((sim_draw(key, voxel) % HESSIAN_TEST_DENSITIES) < density) ? (1ULL << (voxel % 64u)) : 0ULL;
     }
 }
 
@@ -420,15 +420,15 @@ static void hessian_test_chains(SimResults *results)
     unsigned long long *const frames = (unsigned long long *)platform_cell_taken(
         ((HESSIAN_TEST_FRAMES * words) + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
     sim_check(results, frames != NULL, "the drawn frames are allocated on the host");
-    unsigned long long pairs = 0ull;
-    unsigned long long agreed = 0ull;
+    unsigned long long pairs = 0ULL;
+    unsigned long long agreed = 0ULL;
     for (unsigned int chain = 0u; (frames != NULL) && (chain < HESSIAN_TEST_CHAINS); chain += 1u)
     {
         const unsigned int *const extents = HESSIAN_TEST_CHAIN[chain];
         const unsigned int voxels = extents[0] * extents[1] * extents[2];
         for (unsigned int frame = 0u; frame < HESSIAN_TEST_FRAMES; frame += 1u)
         {
-            hessian_test_draw_set(0xD41F7ull + ((unsigned long long)chain * HESSIAN_TEST_FRAMES) + frame, voxels,
+            hessian_test_draw_set(0xD41F7ULL + ((unsigned long long)chain * HESSIAN_TEST_FRAMES) + frame, voxels,
                                   HESSIAN_TEST_DENSITY[frame], &frames[(size_t)frame * words]);
         }
         for (unsigned int frame = 1u; frame < HESSIAN_TEST_FRAMES; frame += 1u)
@@ -436,8 +436,8 @@ static void hessian_test_chains(SimResults *results)
             int lag[3];
             const int agree = hessian_test_agree(extents, weights, &frames[(size_t)(frame - 1u) * words],
                                                  &frames[(size_t)frame * words], lag);
-            pairs += 1ull;
-            agreed += (agree != 0) ? 1ull : 0ull;
+            pairs += 1ULL;
+            agreed += (agree != 0) ? 1ULL : 0ULL;
             sim_check(results, agree, "the device's drift is the host's, frame after frame as the scan calls it");
         }
     }
@@ -446,8 +446,8 @@ static void hessian_test_chains(SimResults *results)
     int lag[3];
     const int weighed = (frames != NULL) && hessian_test_agree(extents, other_weights, &frames[0], &frames[words], lag);
     sim_check(results, weighed, "the device's drift is the host's under weights 9, 4, 25");
-    pairs += 1ull;
-    agreed += (weighed != 0) ? 1ull : 0ull;
+    pairs += 1ULL;
+    agreed += (weighed != 0) ? 1ULL : 0ULL;
     mmgr_line_put(&results->line,
                   "  the drift on the device is the host's in lag, agreement, padding and every count on ");
     mmgr_line_decimal(&results->line, agreed, 1u);
@@ -473,7 +473,7 @@ static void hessian_test_known_shift(SimResults *results)
     sim_check(results, ok, "the shifted sets are allocated on the host");
     if (ok)
     {
-        hessian_test_draw_set(0x5A1F7ull, voxels, 2ull, before);
+        hessian_test_draw_set(0x5A1F7ULL, voxels, 2ULL, before);
     }
     const unsigned int plane = extents[1] * extents[2];
     for (unsigned int voxel = 0u; ok && (voxel < voxels); voxel += 1u)
@@ -482,14 +482,14 @@ static void hessian_test_known_shift(SimResults *results)
         const long long place[3] = {(long long)(voxel / plane), (long long)((voxel % plane) / extents[2]),
                                     (long long)(voxel % extents[2])};
         const long long moved[3] = {place[0] + shift[0], place[1] + shift[1], place[2] + shift[2]};
-        const int inside = (moved[0] >= 0ll) && (moved[0] < (long long)extents[0]) && (moved[1] >= 0ll) &&
-                           (moved[1] < (long long)extents[1]) && (moved[2] >= 0ll) &&
+        const int inside = (moved[0] >= 0LL) && (moved[0] < (long long)extents[0]) && (moved[1] >= 0LL) &&
+                           (moved[1] < (long long)extents[1]) && (moved[2] >= 0LL) &&
                            (moved[2] < (long long)extents[2]);
-        const int set = (before[voxel / 64u] >> (voxel % 64u)) & 1ull;
+        const int set = (before[voxel / 64u] >> (voxel % 64u)) & 1ULL;
         // an inside place's index is below the voxels. It narrows to unsigned int exactly
         const unsigned int to =
             inside ? (unsigned int)((((moved[0] * extents[1]) + moved[1]) * extents[2]) + moved[2]) : 0u;
-        after[to / 64u] |= (inside && set) ? (1ull << (to % 64u)) : 0ull;
+        after[to / 64u] |= (inside && set) ? (1ULL << (to % 64u)) : 0ULL;
     }
     int lag[3] = {0, 0, 0};
     const int agree = ok && hessian_test_agree(extents, weights, before, after, lag);
@@ -523,9 +523,9 @@ static void hessian_test_retained(SimResults *results)
     sim_check(results, ok, "the retained sets are allocated on the host, with one word count for both extents");
     if (ok)
     {
-        hessian_test_draw_set(0x6E97ull, first[0] * first[1] * first[2], 3ull, &sets[0]);
-        hessian_test_draw_set(0x6E98ull, first[0] * first[1] * first[2], 3ull, &sets[words]);
-        hessian_test_draw_set(0x6E99ull, voxels, 3ull, &sets[2u * words]);
+        hessian_test_draw_set(0x6E97ULL, first[0] * first[1] * first[2], 3ULL, &sets[0]);
+        hessian_test_draw_set(0x6E98ULL, first[0] * first[1] * first[2], 3ULL, &sets[words]);
+        hessian_test_draw_set(0x6E99ULL, voxels, 3ULL, &sets[2u * words]);
     }
     int lag[3];
     const int earlier = ok && hessian_test_agree(first, weights, &sets[0], &sets[words], lag);
@@ -543,11 +543,11 @@ static void hessian_test_retained(SimResults *results)
 
 static void hessian_test_weights(SimResults *results)
 {
-    const unsigned long long measured[3] = {1625000ull, 406250ull, 406250ull};
-    const unsigned long long coprime[3] = {6ull, 4ull, 10ull};
-    const unsigned long long widest[3] = {65535ull, 1ull, 1ull};
-    const unsigned long long over_limit[3] = {65536ull, 1ull, 1ull};
-    const unsigned long long empty[3] = {1ull, 0ull, 1ull};
+    const unsigned long long measured[3] = {1625000ULL, 406250ULL, 406250ULL};
+    const unsigned long long coprime[3] = {6ULL, 4ULL, 10ULL};
+    const unsigned long long widest[3] = {65535ULL, 1ULL, 1ULL};
+    const unsigned long long over_limit[3] = {65536ULL, 1ULL, 1ULL};
+    const unsigned long long empty[3] = {1ULL, 0ULL, 1ULL};
     unsigned int weights[3] = {0u, 0u, 0u};
     const int ok = drift_weights(measured, weights);
     sim_check(results, ok && (weights[0] == 16u) && (weights[1] == 1u) && (weights[2] == 1u),
@@ -581,7 +581,7 @@ static void hessian_test_errors(SimResults *results)
     unsigned int outside = 1u;
     unsigned int faces = 0u;
     unsigned int differences[HESSIAN_ENTRIES * 2u];
-    unsigned long long positive[1] = {0ull};
+    unsigned long long positive[1] = {0ULL};
     const HessianRequest none = {NULL, 1u, 1u, 1u, 1u, 1u, &inside, &faces, differences};
     const HessianRequest flat = {device, 0u, 1u, 1u, 1u, 1u, &inside, &faces, differences};
     const HessianRequest narrow = {device, 1u, 1u, 1u, 0u, 1u, &inside, &faces, differences};

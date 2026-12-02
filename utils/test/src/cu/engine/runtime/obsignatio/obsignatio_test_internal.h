@@ -13,15 +13,15 @@
 
 #define TEST_FLIP_BATCH (TEST_PATTERN_PERIOD * TEST_BYTE_BITS)
 
-#define TEST_LAYOUT_MESSAGES 3ull
+#define TEST_LAYOUT_MESSAGES 3ULL
 
 #define TEST_NAME_COLUMNS 16u
 
 #define TEST_COUNT_COLUMNS 20u
 
 #define TEST_REPORT_ROW                                                                                                \
-    (2ull + TEST_NAME_COLUMNS + TEST_COUNT_COLUMNS + sizeof(" cases, ") + TEST_COUNT_COLUMNS + sizeof(" failed") +     \
-     sizeof(", first at case ") + TEST_COUNT_COLUMNS + 1ull)
+    (2ULL + TEST_NAME_COLUMNS + TEST_COUNT_COLUMNS + sizeof(" cases, ") + TEST_COUNT_COLUMNS + sizeof(" failed") +     \
+     sizeof(", first at case ") + TEST_COUNT_COLUMNS + 1ULL)
 
 typedef struct
 {

@@ -17,7 +17,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#define TABLE_TEST_LINE 8192ull
+#define TABLE_TEST_LINE 8192ULL
 
 #define TABLE_TEST_ALPHABET 65536u
 
@@ -30,8 +30,8 @@
 
 // the max the test puts on the device at once: two tables over the alphabet, and a sweep's atoms and records
 #define TABLE_TEST_DECLARED                                                                                            \
-    ((2ull * TABLE_TEST_ALPHABET * sizeof(unsigned int)) +                                                             \
-     ((unsigned long long)TABLE_TEST_LANES * (1ull + ORIOR_RECORD_OUT_WORDS) * sizeof(unsigned int)))
+    ((2ULL * TABLE_TEST_ALPHABET * sizeof(unsigned int)) +                                                             \
+     ((unsigned long long)TABLE_TEST_LANES * (1ULL + ORIOR_RECORD_OUT_WORDS) * sizeof(unsigned int)))
 
 typedef struct
 {

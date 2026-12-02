@@ -57,8 +57,8 @@ _Static_assert((7u * (CASMI_THRIFT_VARINT_BYTES_MAX - 1u)) < 64u,
 #define CASMI_THRIFT_VARINT_LAST_GROUP_BITS (64u - (7u * (CASMI_THRIFT_VARINT_BYTES_MAX - 1u)))
 
 /** A Thrift field id is an i16: the least and the max a field header may carry. */
-#define CASMI_THRIFT_FIELD_ID_LEAST (-32768ll)
-#define CASMI_THRIFT_FIELD_ID_MAX 32767ll
+#define CASMI_THRIFT_FIELD_ID_LEAST (-32768LL)
+#define CASMI_THRIFT_FIELD_ID_MAX 32767LL
 
 /** Schema repetition types. */
 #define CASMI_PARQUET_REQUIRED 0u
@@ -175,7 +175,7 @@ CASMI_ALWAYS_INLINE unsigned int parquet_byte_read(ParquetCursor *cursor)
         return 0u;
     }
     const unsigned int byte = cursor->bytes[cursor->position];
-    cursor->position += 1ull;
+    cursor->position += 1ULL;
     return byte;
 }
 
@@ -186,7 +186,7 @@ CASMI_ALWAYS_INLINE unsigned int parquet_byte_read(ParquetCursor *cursor)
  */
 CASMI_ALWAYS_INLINE unsigned long long parquet_varint_read(ParquetCursor *cursor)
 {
-    unsigned long long value = 0ull;
+    unsigned long long value = 0ULL;
     for (unsigned int group = 0u; group < CASMI_THRIFT_VARINT_BYTES_MAX; group += 1u)
     {
         const unsigned int byte = parquet_byte_read(cursor);
@@ -195,7 +195,7 @@ CASMI_ALWAYS_INLINE unsigned long long parquet_varint_read(ParquetCursor *cursor
             ((group_bits >> CASMI_THRIFT_VARINT_LAST_GROUP_BITS) != 0u))
         {
             cursor->broken = 1u;
-            return 0ull;
+            return 0ULL;
         }
         // Widened to 64 bits before the shift, which reaches 63; the last group was limited above to the bits
         // that land below bit 64; no bit is lost.
@@ -206,7 +206,7 @@ CASMI_ALWAYS_INLINE unsigned long long parquet_varint_read(ParquetCursor *cursor
         }
     }
     cursor->broken = 1u;
-    return 0ull;
+    return 0ULL;
 }
 
 /** A zigzag varint: the signed form every Thrift compact integer takes. */
@@ -216,17 +216,17 @@ CASMI_ALWAYS_INLINE long long parquet_zigzag_read(ParquetCursor *cursor)
     // The bits above the sign bit are below 2^63; the conversion to long long is exact. The low
     // bit alone decides the sign: set, the value is -value_bits - 1, which reaches -2^63 at max.
     const long long value_bits = (long long)(stored >> 1u);
-    return ((stored & 1ull) != 0ull) ? (-value_bits - 1ll) : value_bits;
+    return ((stored & 1ULL) != 0ULL) ? (-value_bits - 1LL) : value_bits;
 }
 
 /** A zigzag integer that a count, size or offset field contains, refused where negative. */
 CASMI_ALWAYS_INLINE unsigned long long parquet_nonnegative_integer_read(ParquetCursor *cursor)
 {
     const long long value = parquet_zigzag_read(cursor);
-    if (value < 0ll)
+    if (value < 0LL)
     {
         cursor->broken = 1u;
-        return 0ull;
+        return 0ULL;
     }
     // Negative values were refused above; the conversion is exact.
     return (unsigned long long)value;
@@ -239,7 +239,7 @@ CASMI_ALWAYS_INLINE const unsigned char *parquet_binary_read(ParquetCursor *curs
     if (cursor->broken || (*length > (cursor->byte_count - cursor->position)))
     {
         cursor->broken = 1u;
-        *length = 0ull;
+        *length = 0ULL;
         return cursor->bytes;
     }
     const unsigned char *const start = cursor->bytes + cursor->position;
@@ -253,7 +253,7 @@ CASMI_ALWAYS_INLINE unsigned long long parquet_list_header_read(ParquetCursor *c
     const unsigned int header = parquet_byte_read(cursor);
     *element_type = header & 0x0Fu;
     const unsigned long long short_count = header >> 4u;
-    return (short_count == 15ull) ? parquet_varint_read(cursor) : short_count;
+    return (short_count == 15ULL) ? parquet_varint_read(cursor) : short_count;
 }
 
 /**
@@ -303,12 +303,12 @@ CASMI_ALWAYS_INLINE void parquet_scalar_skip(ParquetCursor *cursor, unsigned int
         break;
     }
     case CASMI_THRIFT_DOUBLE: {
-        cursor->broken |= ((cursor->byte_count - cursor->position) < 8ull) ? 1u : 0u;
-        cursor->position += cursor->broken ? 0ull : 8ull;
+        cursor->broken |= ((cursor->byte_count - cursor->position) < 8ULL) ? 1u : 0u;
+        cursor->position += cursor->broken ? 0ULL : 8ULL;
         break;
     }
     case CASMI_THRIFT_BINARY: {
-        unsigned long long length = 0ull;
+        unsigned long long length = 0ULL;
         parquet_binary_read(cursor, &length);
         break;
     }
@@ -345,10 +345,10 @@ CASMI_ALWAYS_INLINE void parquet_value_skip(ParquetCursor *cursor, unsigned int 
         {
             ParquetThriftFrame *const opened_frame = &frame[depth];
             opened_frame->container_type = (next_type == CASMI_THRIFT_SET) ? CASMI_THRIFT_LIST : next_type;
-            opened_frame->values_left = 0ull;
+            opened_frame->values_left = 0ULL;
             opened_frame->key_type = 0u;
             opened_frame->value_type = 0u;
-            opened_frame->field_id = 0ll;
+            opened_frame->field_id = 0LL;
             if (opened_frame->container_type == CASMI_THRIFT_LIST)
             {
                 opened_frame->values_left = parquet_list_header_read(cursor, &opened_frame->value_type);
@@ -357,11 +357,11 @@ CASMI_ALWAYS_INLINE void parquet_value_skip(ParquetCursor *cursor, unsigned int 
             else if (opened_frame->container_type == CASMI_THRIFT_MAP)
             {
                 const unsigned long long entry_count = parquet_varint_read(cursor);
-                const unsigned int map_type_byte = (entry_count != 0ull) ? parquet_byte_read(cursor) : 0u;
+                const unsigned int map_type_byte = (entry_count != 0ULL) ? parquet_byte_read(cursor) : 0u;
                 // Every entry takes at least one byte; more entries than bytes left is refused, and
                 // the doubling to count keys and values apart cannot wrap.
                 cursor->broken |= (entry_count > (cursor->byte_count - cursor->position)) ? 1u : 0u;
-                opened_frame->values_left = cursor->broken ? 0ull : (2ull * entry_count);
+                opened_frame->values_left = cursor->broken ? 0ULL : (2ULL * entry_count);
                 opened_frame->key_type = map_type_byte >> 4u;
                 opened_frame->value_type = map_type_byte & 0x0Fu;
             }
@@ -377,11 +377,11 @@ CASMI_ALWAYS_INLINE void parquet_value_skip(ParquetCursor *cursor, unsigned int 
             {
                 next_type = parquet_field_read(cursor, &innermost_frame->field_id);
             }
-            else if (innermost_frame->values_left != 0ull)
+            else if (innermost_frame->values_left != 0ULL)
             {
-                innermost_frame->values_left -= 1ull;
+                innermost_frame->values_left -= 1ULL;
                 // A map counts down from an even total; an odd count left means a key comes next.
-                next_type = ((innermost_frame->values_left & 1ull) != 0ull) ? innermost_frame->key_type
+                next_type = ((innermost_frame->values_left & 1ULL) != 0ULL) ? innermost_frame->key_type
                                                                             : innermost_frame->value_type;
                 // A boolean inside a list or map is one byte, not a type code carrying the value.
                 next_type = ((next_type == CASMI_THRIFT_TRUE) || (next_type == CASMI_THRIFT_FALSE)) ? CASMI_THRIFT_BYTE
@@ -411,7 +411,7 @@ CASMI_ALWAYS_INLINE int parquet_range_read(const ParquetFileRange *range)
     // the seek of the platform takes a signed 64-bit offset, and no parquet file reaches 2^63 bytes
     const int seek = platform_file_seek(file, (long long)range->first_byte, PLATFORM_FILE_FROM_START);
     const unsigned long long got =
-        (seek == 0) ? platform_file_read_items(range->out, 1u, range->byte_count, file) : 0ull;
+        (seek == 0) ? platform_file_read_items(range->out, 1u, range->byte_count, file) : 0ULL;
     platform_file_close(file);
     return (seek == 0) && (got == range->byte_count);
 }
@@ -433,7 +433,7 @@ CASMI_ALWAYS_INLINE long long parquet_file_size_read(const char *path)
 /** An unsigned integer stored little-endian in count bytes, count at max eight. */
 CASMI_ALWAYS_INLINE unsigned long long parquet_little_endian_read(const unsigned char *bytes, unsigned int count)
 {
-    unsigned long long value = 0ull;
+    unsigned long long value = 0ULL;
     for (unsigned int byte = 0u; byte < count; byte += 1u)
     {
         value |= (unsigned long long)bytes[byte] << (8u * byte);
@@ -473,33 +473,33 @@ CASMI_ALWAYS_INLINE unsigned int parquet_value_width_measure(const CasmiParquetL
 CASMI_ALWAYS_INLINE int parquet_schema_element_read(ParquetCursor *cursor, CasmiParquetFooter *footer,
                                                     ParquetSchemaFrame *stack, unsigned int *depth, char *path)
 {
-    long long field_id = 0ll;
-    unsigned long long physical = 0ull;
-    unsigned long long fixed_bytes = 0ull;
+    long long field_id = 0LL;
+    unsigned long long physical = 0ULL;
+    unsigned long long fixed_bytes = 0ULL;
     unsigned long long repetition_type = CASMI_PARQUET_REQUIRED;
-    unsigned long long children = 0ull;
+    unsigned long long children = 0ULL;
     const unsigned char *name = NULL;
-    unsigned long long name_bytes = 0ull;
+    unsigned long long name_bytes = 0ULL;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != CASMI_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
     {
-        if ((field_id == 1ll) && (type == CASMI_THRIFT_I32))
+        if ((field_id == 1LL) && (type == CASMI_THRIFT_I32))
         {
             physical = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 2ll) && (type == CASMI_THRIFT_I32))
+        else if ((field_id == 2LL) && (type == CASMI_THRIFT_I32))
         {
             fixed_bytes = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 3ll) && (type == CASMI_THRIFT_I32))
+        else if ((field_id == 3LL) && (type == CASMI_THRIFT_I32))
         {
             repetition_type = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 4ll) && (type == CASMI_THRIFT_BINARY))
+        else if ((field_id == 4LL) && (type == CASMI_THRIFT_BINARY))
         {
             name = parquet_binary_read(cursor, &name_bytes);
         }
-        else if ((field_id == 5ll) && (type == CASMI_THRIFT_I32))
+        else if ((field_id == 5LL) && (type == CASMI_THRIFT_I32))
         {
             children = parquet_nonnegative_integer_read(cursor);
         }
@@ -518,38 +518,38 @@ CASMI_ALWAYS_INLINE int parquet_schema_element_read(ParquetCursor *cursor, Casmi
         stack[0].children_left = children;
         stack[0].definition_max = 0u;
         stack[0].repetition_max = 0u;
-        stack[0].path_bytes = 0ull;
+        stack[0].path_bytes = 0ULL;
         *depth = 1u;
-        return children != 0ull;
+        return children != 0ULL;
     }
     ParquetSchemaFrame *const parent = &stack[*depth - 1u];
-    if (parent->children_left == 0ull)
+    if (parent->children_left == 0ULL)
     {
         return 0;
     }
-    parent->children_left -= 1ull;
+    parent->children_left -= 1ULL;
     const unsigned int definition = parent->definition_max + ((repetition_type != CASMI_PARQUET_REQUIRED) ? 1u : 0u);
     const unsigned int repetition = parent->repetition_max + ((repetition_type == CASMI_PARQUET_REPEATED) ? 1u : 0u);
-    const unsigned long long separator = (parent->path_bytes == 0ull) ? 0ull : 1ull;
+    const unsigned long long separator = (parent->path_bytes == 0ULL) ? 0ULL : 1ULL;
     const unsigned long long path_bytes = parent->path_bytes + separator + name_bytes;
     if ((name == NULL) || (path_bytes >= CASMI_PARQUET_PATH_BYTES))
     {
         return 0;
     }
-    if (separator != 0ull)
+    if (separator != 0ULL)
     {
         path[parent->path_bytes] = '.';
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + parent->path_bytes + separator, .src = name, .bytes = name_bytes);
     path[path_bytes] = '\0';
-    if (children == 0ull)
+    if (children == 0ULL)
     {
         if (footer->leaf_count >= CASMI_PARQUET_LEAVES_MAX)
         {
             return 0;
         }
         CasmiParquetLeaf *const leaf = &footer->leaf[footer->leaf_count];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = leaf->path, .src = path, .bytes = path_bytes + 1ull);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = leaf->path, .src = path, .bytes = path_bytes + 1ULL);
         // A physical type is 0 through 7 and a fixed width is a few bytes. The writer stored both as
         // i32; neither narrowing loses a value the format allows. An unknown type is refused when
         // its column is bounded.
@@ -571,7 +571,7 @@ CASMI_ALWAYS_INLINE int parquet_schema_element_read(ParquetCursor *cursor, Casmi
         stack[*depth].path_bytes = path_bytes;
         *depth += 1u;
     }
-    while ((*depth > 1u) && (stack[*depth - 1u].children_left == 0ull))
+    while ((*depth > 1u) && (stack[*depth - 1u].children_left == 0ULL))
     {
         *depth -= 1u;
     }
@@ -590,7 +590,7 @@ CASMI_ALWAYS_INLINE int parquet_schema_read(ParquetCursor *cursor, CasmiParquetF
     ParquetSchemaFrame stack[CASMI_PARQUET_SCHEMA_DEPTH_MAX];
     char path[CASMI_PARQUET_PATH_BYTES];
     unsigned int depth = 0u;
-    for (unsigned long long element = 0ull; element < count; element += 1ull)
+    for (unsigned long long element = 0ULL; element < count; element += 1ULL)
     {
         if (!parquet_schema_element_read(cursor, footer, stack, &depth, path))
         {
@@ -609,16 +609,16 @@ CASMI_ALWAYS_INLINE int parquet_path_match(ParquetCursor *cursor, const char *le
     {
         return 0;
     }
-    unsigned long long at = 0ull;
+    unsigned long long at = 0ULL;
     int matches = 1;
-    for (unsigned long long part = 0ull; part < parts; part += 1ull)
+    for (unsigned long long part = 0ULL; part < parts; part += 1ULL)
     {
-        unsigned long long length = 0ull;
+        unsigned long long length = 0ULL;
         const unsigned char *const name = parquet_binary_read(cursor, &length);
-        if (part != 0ull)
+        if (part != 0ULL)
         {
             matches = matches && (leaf_path[at] == '.');
-            at += 1ull;
+            at += 1ULL;
         }
         matches = matches && ((at + length) < CASMI_PARQUET_PATH_BYTES) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = leaf_path + at, .other = name, .bytes = length) == 0);
@@ -631,14 +631,14 @@ CASMI_ALWAYS_INLINE int parquet_path_match(ParquetCursor *cursor, const char *le
 CASMI_ALWAYS_INLINE int parquet_column_metadata_read(ParquetCursor *cursor, const CasmiParquetLeaf *leaf,
                                                      CasmiParquetChunk *chunk)
 {
-    long long field_id = 0ll;
-    unsigned long long data_page_offset = 0ull;
-    unsigned long long dictionary_page_offset = 0ull;
+    long long field_id = 0LL;
+    unsigned long long data_page_offset = 0ULL;
+    unsigned long long dictionary_page_offset = 0ULL;
     int path_seen = 0;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != CASMI_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
     {
-        if ((field_id == 3ll) && (type == CASMI_THRIFT_LIST))
+        if ((field_id == 3LL) && (type == CASMI_THRIFT_LIST))
         {
             if (!parquet_path_match(cursor, leaf->path))
             {
@@ -646,28 +646,28 @@ CASMI_ALWAYS_INLINE int parquet_column_metadata_read(ParquetCursor *cursor, cons
             }
             path_seen = 1;
         }
-        else if ((field_id == 4ll) && (type == CASMI_THRIFT_I32))
+        else if ((field_id == 4LL) && (type == CASMI_THRIFT_I32))
         {
             // A codec is 0 through 7, stored as i32; an unknown one is refused when a page is decoded.
             chunk->codec = (CasmiParquetCodec)parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 5ll) && (type == CASMI_THRIFT_I64))
+        else if ((field_id == 5LL) && (type == CASMI_THRIFT_I64))
         {
             chunk->level_count = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 6ll) && (type == CASMI_THRIFT_I64))
+        else if ((field_id == 6LL) && (type == CASMI_THRIFT_I64))
         {
             chunk->uncompressed_bytes = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 7ll) && (type == CASMI_THRIFT_I64))
+        else if ((field_id == 7LL) && (type == CASMI_THRIFT_I64))
         {
             chunk->compressed_bytes = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 9ll) && (type == CASMI_THRIFT_I64))
+        else if ((field_id == 9LL) && (type == CASMI_THRIFT_I64))
         {
             data_page_offset = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 11ll) && (type == CASMI_THRIFT_I64))
+        else if ((field_id == 11LL) && (type == CASMI_THRIFT_I64))
         {
             dictionary_page_offset = parquet_nonnegative_integer_read(cursor);
         }
@@ -682,7 +682,7 @@ CASMI_ALWAYS_INLINE int parquet_column_metadata_read(ParquetCursor *cursor, cons
     }
     // A writer that stores no dictionary may still write the field as zero; a dictionary offset
     // counts only where it is nonzero and ahead of the first data page.
-    const int has_dictionary = (dictionary_page_offset != 0ull) && (dictionary_page_offset < data_page_offset);
+    const int has_dictionary = (dictionary_page_offset != 0ULL) && (dictionary_page_offset < data_page_offset);
     chunk->first_byte = has_dictionary ? dictionary_page_offset : data_page_offset;
     return path_seen;
 }
@@ -691,12 +691,12 @@ CASMI_ALWAYS_INLINE int parquet_column_metadata_read(ParquetCursor *cursor, cons
 CASMI_ALWAYS_INLINE int parquet_column_chunk_read(ParquetCursor *cursor, const CasmiParquetLeaf *leaf,
                                                   CasmiParquetChunk *chunk)
 {
-    long long field_id = 0ll;
+    long long field_id = 0LL;
     int metadata_seen = 0;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != CASMI_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
     {
-        if ((field_id == 3ll) && (type == CASMI_THRIFT_STRUCT))
+        if ((field_id == 3LL) && (type == CASMI_THRIFT_STRUCT))
         {
             if (!parquet_column_metadata_read(cursor, leaf, chunk))
             {
@@ -720,12 +720,12 @@ CASMI_ALWAYS_INLINE int parquet_column_chunk_read(ParquetCursor *cursor, const C
 CASMI_ALWAYS_INLINE int parquet_row_group_read(ParquetCursor *cursor, const CasmiParquetFooter *footer,
                                                CasmiParquetRowGroup *row_group)
 {
-    long long field_id = 0ll;
+    long long field_id = 0LL;
     int columns_seen = 0;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != CASMI_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
     {
-        if ((field_id == 1ll) && (type == CASMI_THRIFT_LIST))
+        if ((field_id == 1LL) && (type == CASMI_THRIFT_LIST))
         {
             unsigned int element_type = 0u;
             const unsigned long long count = parquet_list_header_read(cursor, &element_type);
@@ -742,7 +742,7 @@ CASMI_ALWAYS_INLINE int parquet_row_group_read(ParquetCursor *cursor, const Casm
             }
             columns_seen = 1;
         }
-        else if ((field_id == 3ll) && (type == CASMI_THRIFT_I64))
+        else if ((field_id == 3LL) && (type == CASMI_THRIFT_I64))
         {
             row_group->rows = parquet_nonnegative_integer_read(cursor);
         }
@@ -761,12 +761,12 @@ CASMI_ALWAYS_INLINE int parquet_row_group_read(ParquetCursor *cursor, const Casm
 /** Read the FileMetaData: the schema first, then the row count and the row groups. */
 CASMI_ALWAYS_INLINE int parquet_file_metadata_read(ParquetCursor *cursor, CasmiParquetFooter *footer)
 {
-    long long field_id = 0ll;
+    long long field_id = 0LL;
     int schema_seen = 0;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != CASMI_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
     {
-        if ((field_id == 2ll) && (type == CASMI_THRIFT_LIST))
+        if ((field_id == 2LL) && (type == CASMI_THRIFT_LIST))
         {
             if (!parquet_schema_read(cursor, footer))
             {
@@ -774,11 +774,11 @@ CASMI_ALWAYS_INLINE int parquet_file_metadata_read(ParquetCursor *cursor, CasmiP
             }
             schema_seen = 1;
         }
-        else if ((field_id == 3ll) && (type == CASMI_THRIFT_I64))
+        else if ((field_id == 3LL) && (type == CASMI_THRIFT_I64))
         {
             footer->rows = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 4ll) && (type == CASMI_THRIFT_LIST) && schema_seen)
+        else if ((field_id == 4LL) && (type == CASMI_THRIFT_LIST) && schema_seen)
         {
             unsigned int element_type = 0u;
             const unsigned long long count = parquet_list_header_read(cursor, &element_type);
@@ -786,7 +786,7 @@ CASMI_ALWAYS_INLINE int parquet_file_metadata_read(ParquetCursor *cursor, CasmiP
             {
                 return 0;
             }
-            for (unsigned long long group = 0ull; group < count; group += 1ull)
+            for (unsigned long long group = 0ULL; group < count; group += 1ULL)
             {
                 if (!parquet_row_group_read(cursor, footer, &footer->row_group[group]))
                 {
@@ -843,7 +843,7 @@ CASMI_ALWAYS_INLINE long long parquet_footer_decode(const CasmiParquetFooterRead
     CasmiParquetFooter *const decoded = platform_cell_taken(sizeof(*decoded), platform_place_g_program_owner, 0);
     const ParquetFileRange footer_range = {args->path, file_size - CASMI_PARQUET_TRAILER_BYTES - footer_bytes,
                                            footer_bytes, footer_text};
-    ParquetCursor cursor = {footer_text, footer_bytes, 0ull, 0u};
+    ParquetCursor cursor = {footer_text, footer_bytes, 0ULL, 0u};
     int good = (decoded != NULL) && parquet_range_read(&footer_range);
     if (good)
     {
@@ -894,13 +894,13 @@ CASMI_ALWAYS_INLINE int parquet_column_rooms_measure(const CasmiParquetColumnRea
         return 0;
     }
     rooms->fixed_bytes = value_width;
-    rooms->row_start_room = args->footer->row_group[args->row_group].rows + 1ull;
-    rooms->value_offset_room = variable ? (chunk->level_count + 1ull) : 0ull;
+    rooms->row_start_room = args->footer->row_group[args->row_group].rows + 1ULL;
+    rooms->value_offset_room = variable ? (chunk->level_count + 1ULL) : 0ULL;
     rooms->value_bytes_room = variable ? chunk->uncompressed_bytes : (chunk->level_count * value_width);
     // Two dictionary tables of eight bytes per entry, three level or index tables of four bytes per
     // level, the compressed chunk, one uncompressed page and one uncompressed dictionary page.
-    rooms->scratch_room = (16ull * (chunk->level_count + 1ull)) + (12ull * chunk->level_count) +
-                          chunk->compressed_bytes + (2ull * chunk->uncompressed_bytes);
+    rooms->scratch_room = (16ULL * (chunk->level_count + 1ULL)) + (12ULL * chunk->level_count) +
+                          chunk->compressed_bytes + (2ULL * chunk->uncompressed_bytes);
     return 1;
 }
 
@@ -923,10 +923,10 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
     {
         return 0;
     }
-    ParquetCursor cursor = {read->bytes, read->byte_count, 0ull, 0u};
-    unsigned long long written = 0ull;
+    ParquetCursor cursor = {read->bytes, read->byte_count, 0ULL, 0u};
+    unsigned long long written = 0ULL;
     const unsigned int value_bytes = (read->bit_width + 7u) / 8u;
-    const unsigned long long mask = (1ull << read->bit_width) - 1ull;
+    const unsigned long long mask = (1ULL << read->bit_width) - 1ULL;
     while (written < read->value_count)
     {
         const unsigned long long header = parquet_varint_read(&cursor);
@@ -934,10 +934,10 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
         {
             return 0;
         }
-        if ((header & 1ull) == 0ull)
+        if ((header & 1ULL) == 0ULL)
         {
             const unsigned long long run = header >> 1u;
-            if ((run == 0ull) || ((cursor.byte_count - cursor.position) < value_bytes))
+            if ((run == 0ULL) || ((cursor.byte_count - cursor.position) < value_bytes))
             {
                 return 0;
             }
@@ -947,11 +947,11 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
             {
                 return 0;
             }
-            for (unsigned long long step = 0ull; (step < run) && (written < read->value_count); step += 1ull)
+            for (unsigned long long step = 0ULL; (step < run) && (written < read->value_count); step += 1ULL)
             {
                 // value was checked against a mask of at max 32 bits; it fits unsigned int.
                 read->out[written] = (unsigned int)value;
-                written += 1ull;
+                written += 1ULL;
             }
         }
         else
@@ -959,7 +959,7 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
             const unsigned long long groups = header >> 1u;
             // A group of eight values takes bit_width bytes. At any nonzero width more groups than
             // bytes left cannot fit; refusing them first prevents the product below from wrapping.
-            if ((groups == 0ull) || ((read->bit_width != 0u) && (groups > (cursor.byte_count - cursor.position))))
+            if ((groups == 0ULL) || ((read->bit_width != 0u) && (groups > (cursor.byte_count - cursor.position))))
             {
                 return 0;
             }
@@ -969,8 +969,8 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
                 return 0;
             }
             const unsigned long long packed_end = cursor.position + packed_bytes;
-            const unsigned long long packed_values = groups * 8ull;
-            for (unsigned long long step = 0ull; (step < packed_values) && (written < read->value_count); step += 1ull)
+            const unsigned long long packed_values = groups * 8ULL;
+            for (unsigned long long step = 0ULL; (step < packed_values) && (written < read->value_count); step += 1ULL)
             {
                 // A value of at max 32 bits starts within its first byte's low 7 bits. The eight
                 // bytes from that byte contain it whole; the window is cut short only at the run's end.
@@ -978,11 +978,11 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
                 const unsigned long long first_byte = cursor.position + (first_bit >> 3u);
                 const unsigned long long bytes_left = packed_end - first_byte;
                 // bytes_left is below 8 on the narrowing arm; it fits unsigned int.
-                const unsigned int window_bytes = (bytes_left < 8ull) ? (unsigned int)bytes_left : 8u;
+                const unsigned int window_bytes = (bytes_left < 8ULL) ? (unsigned int)bytes_left : 8u;
                 const unsigned long long window = parquet_little_endian_read(cursor.bytes + first_byte, window_bytes);
                 // The masked value contains bit_width bits, at max 32; it fits unsigned int.
-                read->out[written] = (unsigned int)((window >> (first_bit & 7ull)) & mask);
-                written += 1ull;
+                read->out[written] = (unsigned int)((window >> (first_bit & 7ULL)) & mask);
+                written += 1ULL;
             }
             cursor.position = packed_end;
         }
@@ -994,7 +994,7 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
 CASMI_ALWAYS_INLINE unsigned int parquet_level_width_measure(unsigned int max)
 {
     unsigned int width = 0u;
-    while ((1ull << width) <= max)
+    while ((1ULL << width) <= max)
     {
         width += 1u;
     }
@@ -1004,64 +1004,64 @@ CASMI_ALWAYS_INLINE unsigned int parquet_level_width_measure(unsigned int max)
 /** Read one page header: its type, sizes, level count and encodings, for all three page types. */
 CASMI_ALWAYS_INLINE int parquet_page_header_read(ParquetCursor *cursor, ParquetPageHeader *header)
 {
-    long long field_id = 0ll;
+    long long field_id = 0LL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = header, .bytes = sizeof(*header), .val = 0);
     header->values_compressed = 1u;
     for (unsigned int type = parquet_field_read(cursor, &field_id); type != CASMI_THRIFT_STOP;
          type = parquet_field_read(cursor, &field_id))
     {
-        if ((field_id == 1ll) && (type == CASMI_THRIFT_I32))
+        if ((field_id == 1LL) && (type == CASMI_THRIFT_I32))
         {
             // A page type is 0 through 3, stored as i32.
             header->page_type = (unsigned int)parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 2ll) && (type == CASMI_THRIFT_I32))
+        else if ((field_id == 2LL) && (type == CASMI_THRIFT_I32))
         {
             header->uncompressed_bytes = parquet_nonnegative_integer_read(cursor);
         }
-        else if ((field_id == 3ll) && (type == CASMI_THRIFT_I32))
+        else if ((field_id == 3LL) && (type == CASMI_THRIFT_I32))
         {
             header->compressed_bytes = parquet_nonnegative_integer_read(cursor);
         }
-        else if (((field_id == 5ll) || (field_id == 7ll) || (field_id == 8ll)) && (type == CASMI_THRIFT_STRUCT))
+        else if (((field_id == 5LL) || (field_id == 7LL) || (field_id == 8LL)) && (type == CASMI_THRIFT_STRUCT))
         {
             // Field 5 is a V1 data page header, 7 a dictionary page header, 8 a V2 data page header.
             const long long page_type = field_id;
-            long long inner_id = 0ll;
+            long long inner_id = 0LL;
             for (unsigned int inner = parquet_field_read(cursor, &inner_id); inner != CASMI_THRIFT_STOP;
                  inner = parquet_field_read(cursor, &inner_id))
             {
                 // Encodings are 0 through 9 and level byte counts fit a page, all stored as i32;
                 // each narrowing below preserves its value.
-                if ((inner_id == 1ll) && (inner == CASMI_THRIFT_I32))
+                if ((inner_id == 1LL) && (inner == CASMI_THRIFT_I32))
                 {
                     header->level_count = parquet_nonnegative_integer_read(cursor);
                 }
-                else if ((page_type != 8ll) && (inner_id == 2ll) && (inner == CASMI_THRIFT_I32))
+                else if ((page_type != 8LL) && (inner_id == 2LL) && (inner == CASMI_THRIFT_I32))
                 {
                     header->encoding = (unsigned int)parquet_nonnegative_integer_read(cursor);
                 }
-                else if ((page_type == 5ll) && (inner_id == 3ll) && (inner == CASMI_THRIFT_I32))
+                else if ((page_type == 5LL) && (inner_id == 3LL) && (inner == CASMI_THRIFT_I32))
                 {
                     header->definition_encoding = (unsigned int)parquet_nonnegative_integer_read(cursor);
                 }
-                else if ((page_type == 5ll) && (inner_id == 4ll) && (inner == CASMI_THRIFT_I32))
+                else if ((page_type == 5LL) && (inner_id == 4LL) && (inner == CASMI_THRIFT_I32))
                 {
                     header->repetition_encoding = (unsigned int)parquet_nonnegative_integer_read(cursor);
                 }
-                else if ((page_type == 8ll) && (inner_id == 4ll) && (inner == CASMI_THRIFT_I32))
+                else if ((page_type == 8LL) && (inner_id == 4LL) && (inner == CASMI_THRIFT_I32))
                 {
                     header->encoding = (unsigned int)parquet_nonnegative_integer_read(cursor);
                 }
-                else if ((page_type == 8ll) && (inner_id == 5ll) && (inner == CASMI_THRIFT_I32))
+                else if ((page_type == 8LL) && (inner_id == 5LL) && (inner == CASMI_THRIFT_I32))
                 {
                     header->definition_bytes = parquet_nonnegative_integer_read(cursor);
                 }
-                else if ((page_type == 8ll) && (inner_id == 6ll) && (inner == CASMI_THRIFT_I32))
+                else if ((page_type == 8LL) && (inner_id == 6LL) && (inner == CASMI_THRIFT_I32))
                 {
                     header->repetition_bytes = parquet_nonnegative_integer_read(cursor);
                 }
-                else if ((page_type == 8ll) && (inner_id == 7ll) &&
+                else if ((page_type == 8LL) && (inner_id == 7LL) &&
                          ((inner == CASMI_THRIFT_TRUE) || (inner == CASMI_THRIFT_FALSE)))
                 {
                     header->values_compressed = (inner == CASMI_THRIFT_TRUE) ? 1u : 0u;
@@ -1110,7 +1110,7 @@ CASMI_ALWAYS_INLINE int parquet_body_inflate(const EngineBytesRequest *request, 
         written = zstd_decode(request);
     }
     // A refusal is negative; only a nonnegative count reaches the comparison as unsigned.
-    return (written >= 0ll) && ((unsigned long long)written == request->out_capacity);
+    return (written >= 0LL) && ((unsigned long long)written == request->out_capacity);
 }
 
 /**
@@ -1140,15 +1140,15 @@ CASMI_ALWAYS_INLINE int parquet_dictionary_page_decode(ParquetColumnWalk *walk, 
     {
         return (header->level_count * column->fixed_bytes) <= header->uncompressed_bytes;
     }
-    ParquetCursor entries = {target, header->uncompressed_bytes, 0ull, 0u};
-    for (unsigned long long entry = 0ull; entry < header->level_count; entry += 1ull)
+    ParquetCursor entries = {target, header->uncompressed_bytes, 0ULL, 0u};
+    for (unsigned long long entry = 0ULL; entry < header->level_count; entry += 1ULL)
     {
-        if ((entries.byte_count - entries.position) < 4ull)
+        if ((entries.byte_count - entries.position) < 4ULL)
         {
             return 0;
         }
         const unsigned long long length = parquet_little_endian_read(entries.bytes + entries.position, 4u);
-        entries.position += 4ull;
+        entries.position += 4ULL;
         if (length > (entries.byte_count - entries.position))
         {
             return 0;
@@ -1173,12 +1173,12 @@ CASMI_ALWAYS_INLINE int parquet_levels_v1_decode(ParquetCursor *page, unsigned i
         EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = level_count * sizeof(*out), .val = 0);
         return 1;
     }
-    if ((page->byte_count - page->position) < 4ull)
+    if ((page->byte_count - page->position) < 4ULL)
     {
         return 0;
     }
     const unsigned long long length = parquet_little_endian_read(page->bytes + page->position, 4u);
-    page->position += 4ull;
+    page->position += 4ULL;
     if (length > (page->byte_count - page->position))
     {
         return 0;
@@ -1201,22 +1201,22 @@ CASMI_ALWAYS_INLINE int parquet_values_decode(ParquetColumnWalk *walk, unsigned 
     }
     if ((encoding == CASMI_PARQUET_PLAIN_DICTIONARY) || (encoding == CASMI_PARQUET_RLE_DICTIONARY))
     {
-        if (present == 0ull)
+        if (present == 0ULL)
         {
             return 1;
         }
-        if (values->byte_count == 0ull)
+        if (values->byte_count == 0ULL)
         {
             return 0;
         }
         // The first byte is the index bit width; the hybrid decoder refuses one past 32 bits.
-        const ParquetHybridRead read = {values->bytes + 1u, values->byte_count - 1ull, values->bytes[0], present,
+        const ParquetHybridRead read = {values->bytes + 1u, values->byte_count - 1ULL, values->bytes[0], present,
                                         walk->dictionary_index};
         if (!parquet_hybrid_decode(&read))
         {
             return 0;
         }
-        for (unsigned long long value = 0ull; value < present; value += 1ull)
+        for (unsigned long long value = 0ULL; value < present; value += 1ULL)
         {
             const unsigned long long entry = walk->dictionary_index[value];
             if (entry >= walk->dictionary_count)
@@ -1255,14 +1255,14 @@ CASMI_ALWAYS_INLINE int parquet_values_decode(ParquetColumnWalk *walk, unsigned 
         return 1;
     }
     ParquetCursor plain = *values;
-    for (unsigned long long value = 0ull; value < present; value += 1ull)
+    for (unsigned long long value = 0ULL; value < present; value += 1ULL)
     {
-        if ((plain.byte_count - plain.position) < 4ull)
+        if ((plain.byte_count - plain.position) < 4ULL)
         {
             return 0;
         }
         const unsigned long long length = parquet_little_endian_read(plain.bytes + plain.position, 4u);
-        plain.position += 4ull;
+        plain.position += 4ULL;
         if ((length > (plain.byte_count - plain.position)) ||
             (length > (column->value_bytes_room - walk->value_bytes_used)))
         {
@@ -1289,24 +1289,24 @@ CASMI_ALWAYS_INLINE int parquet_rows_assemble(ParquetColumnWalk *walk, unsigned 
 {
     CasmiParquetColumn *const column = walk->args->column;
     unsigned long long counted = walk->values_done;
-    for (unsigned long long level = 0ull; level < level_count; level += 1ull)
+    for (unsigned long long level = 0ULL; level < level_count; level += 1ULL)
     {
         if ((walk->leaf->repetition_max == 0u) || (walk->repetition_level[level] == 0u))
         {
-            if ((walk->rows_done + 1ull) >= column->row_start_room)
+            if ((walk->rows_done + 1ULL) >= column->row_start_room)
             {
                 return 0;
             }
             column->row_start[walk->rows_done] = counted;
-            walk->rows_done += 1ull;
+            walk->rows_done += 1ULL;
         }
-        else if (walk->rows_done == 0ull)
+        else if (walk->rows_done == 0ULL)
         {
             return 0;
         }
         if (walk->definition_level[level] == walk->leaf->definition_max)
         {
-            counted += 1ull;
+            counted += 1ULL;
         }
         else if (walk->definition_level[level] > walk->leaf->definition_max)
         {
@@ -1326,7 +1326,7 @@ CASMI_ALWAYS_INLINE int parquet_data_page_decode(ParquetColumnWalk *walk, const 
     {
         return 0;
     }
-    ParquetCursor values = {walk->page_bytes, 0ull, 0ull, 0u};
+    ParquetCursor values = {walk->page_bytes, 0ULL, 0ULL, 0u};
     if (header->page_type == CASMI_PARQUET_DATA_PAGE)
     {
         const EngineBytesRequest request = {body, header->compressed_bytes, walk->page_bytes,
@@ -1337,7 +1337,7 @@ CASMI_ALWAYS_INLINE int parquet_data_page_decode(ParquetColumnWalk *walk, const 
         {
             return 0;
         }
-        ParquetCursor page = {walk->page_bytes, header->uncompressed_bytes, 0ull, 0u};
+        ParquetCursor page = {walk->page_bytes, header->uncompressed_bytes, 0ULL, 0u};
         if (!parquet_levels_v1_decode(&page, walk->leaf->repetition_max, header->level_count, walk->repetition_level) ||
             !parquet_levels_v1_decode(&page, walk->leaf->definition_max, header->level_count, walk->definition_level))
         {
@@ -1389,7 +1389,7 @@ CASMI_ALWAYS_INLINE int parquet_data_page_decode(ParquetColumnWalk *walk, const 
         }
         values.byte_count = request.out_capacity;
     }
-    unsigned long long present = 0ull;
+    unsigned long long present = 0ULL;
     if (!parquet_rows_assemble(walk, header->level_count, &present) ||
         !parquet_values_decode(walk, header->encoding, &values, present))
     {
@@ -1402,7 +1402,7 @@ CASMI_ALWAYS_INLINE int parquet_data_page_decode(ParquetColumnWalk *walk, const 
 /** Walk every page of the chunk already read into walk->chunk_bytes. */
 CASMI_ALWAYS_INLINE int parquet_pages_decode(ParquetColumnWalk *walk)
 {
-    ParquetCursor pages = {walk->chunk_bytes, walk->chunk->compressed_bytes, 0ull, 0u};
+    ParquetCursor pages = {walk->chunk_bytes, walk->chunk->compressed_bytes, 0ULL, 0u};
     while (walk->levels_done < walk->chunk->level_count)
     {
         ParquetPageHeader header;
@@ -1446,9 +1446,9 @@ CASMI_ALWAYS_INLINE long long parquet_column_decode(const CasmiParquetColumnRead
     // The scratch is carved in the order parquet_column_rooms_measure sized it, the eight-byte tables
     // first so every table lands on its own alignment inside one allocation.
     unsigned long long *const dictionary_offset = (unsigned long long *)(void *)args->column->scratch;
-    unsigned long long *const dictionary_length = dictionary_offset + (chunk->level_count + 1ull);
-    unsigned int *const repetition = (unsigned int *)(void *)(dictionary_length + (chunk->level_count + 1ull));
-    unsigned char *const chunk_bytes = (unsigned char *)(void *)(repetition + (3ull * chunk->level_count));
+    unsigned long long *const dictionary_length = dictionary_offset + (chunk->level_count + 1ULL);
+    unsigned int *const repetition = (unsigned int *)(void *)(dictionary_length + (chunk->level_count + 1ULL));
+    unsigned char *const chunk_bytes = (unsigned char *)(void *)(repetition + (3ULL * chunk->level_count));
     ParquetColumnWalk walk = {0};
     walk.args = args;
     walk.leaf = &args->footer->leaf[args->leaf];
@@ -1465,8 +1465,8 @@ CASMI_ALWAYS_INLINE long long parquet_column_decode(const CasmiParquetColumnRead
     const ParquetFileRange range = {args->path, chunk->first_byte, chunk->compressed_bytes, chunk_bytes};
     const int good = parquet_range_read(&range) && parquet_pages_decode(&walk) &&
                      (walk.rows_done == args->footer->row_group[args->row_group].rows);
-    args->column->rows = good ? walk.rows_done : 0ull;
-    args->column->values = good ? walk.values_done : 0ull;
+    args->column->rows = good ? walk.rows_done : 0ULL;
+    args->column->values = good ? walk.values_done : 0ULL;
     if (!good)
     {
         return ENGINE_BYTES_ERROR;

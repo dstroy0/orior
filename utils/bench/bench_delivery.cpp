@@ -124,7 +124,7 @@ embed_u32 fractional_word(embed_u32 prime, unsigned degree)
     // the root is below 2^41: the prime is below 2^9, and the scale is 2^32
     for (unsigned bit = 41u; bit > 0u; bit -= 1u)
     {
-        const embed_u64 trial = root | (1ull << (bit - 1u));
+        const embed_u64 trial = root | (1ULL << (bit - 1u));
         OriorExactInteger base;
         orior_exact_zero(&base);
         // Explicit casts split the trial, below 2^41, into its low and high limbs

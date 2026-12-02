@@ -14,11 +14,11 @@
 
 #define SCAN_MEASUREMENT_MAX 65535u
 
-#define SCAN_SEED_SCALE 100ull
+#define SCAN_SEED_SCALE 100ULL
 
-#define SCAN_SEED_LOW 1ull
+#define SCAN_SEED_LOW 1ULL
 
-#define SCAN_SEED_HIGH 99ull
+#define SCAN_SEED_HIGH 99ULL
 
 // .points and .shape each open with frames, depth, height, width, the residual's limbs, and a sixth word: the set's
 // contrast bits in .points, the shape's limbs (the residual's and one more) in .shape. A .shape frame is its count,
@@ -96,10 +96,10 @@ static void scan_exact_unsigned(OriorExactInteger *value, unsigned long long num
 {
     orior_exact_zero(value);
     // the low half of a 64-bit word fits one 32-bit limb
-    value->limb[0] = (embed_u32)(number & 0xFFFFFFFFull);
+    value->limb[0] = (embed_u32)(number & 0xFFFFFFFFULL);
     // the high half, shifted down, is below 2^32
     value->limb[1] = (embed_u32)(number >> 32u);
-    value->sign = (number == 0ull) ? 0 : 1;
+    value->sign = (number == 0ULL) ? 0 : 1;
 }
 
 static void scan_classes(const unsigned long long *counts, unsigned int first, unsigned int split, unsigned int last,
@@ -126,7 +126,7 @@ static int scan_midpoint(const ScanClass *lower, const ScanClass *upper, unsigne
     scan_exact_unsigned(&upper_count, upper->count);
     scan_exact_unsigned(&lower_sum, lower->sum);
     scan_exact_unsigned(&upper_sum, upper->sum);
-    scan_exact_unsigned(&two, 2ull);
+    scan_exact_unsigned(&two, 2ULL);
     OriorExactInteger across;
     OriorExactInteger numerator;
     OriorExactInteger denominator;
@@ -152,7 +152,7 @@ static int scan_two_means(const unsigned long long *counts, unsigned int first, 
 {
     unsigned int at = seed;
     unsigned int next = seed;
-    unsigned long long taken = 0ull;
+    unsigned long long taken = 0ULL;
     int ok = 1;
     do
     {
@@ -160,8 +160,8 @@ static int scan_two_means(const unsigned long long *counts, unsigned int first, 
         ScanClass lower;
         ScanClass upper;
         scan_classes(counts, first, at, last, &lower, &upper);
-        ok = (lower.count != 0ull) && (upper.count != 0ull) && (scan_midpoint(&lower, &upper, &next) != 0);
-        taken += 1ull;
+        ok = (lower.count != 0ULL) && (upper.count != 0ULL) && (scan_midpoint(&lower, &upper, &next) != 0);
+        taken += 1ULL;
     } while (ok && (next != at) && (taken <= (last - first + 1u)));
     *split = at;
     *steps = taken;
@@ -176,13 +176,13 @@ static void scan_footing(const unsigned long long *counts, unsigned long long to
     unsigned int median = SCAN_READINGS;
     unsigned int low_seed = SCAN_READINGS;
     unsigned int high_seed = SCAN_READINGS;
-    unsigned long long running = 0ull;
+    unsigned long long running = 0ULL;
     for (unsigned int value = 0u; value < SCAN_READINGS; value += 1u)
     {
         running += counts[value];
-        least = ((least == SCAN_READINGS) && (counts[value] != 0ull)) ? value : least;
-        max = (counts[value] != 0ull) ? value : max;
-        median = ((median == SCAN_READINGS) && ((2ull * running) >= total)) ? value : median;
+        least = ((least == SCAN_READINGS) && (counts[value] != 0ULL)) ? value : least;
+        max = (counts[value] != 0ULL) ? value : max;
+        median = ((median == SCAN_READINGS) && ((2ULL * running) >= total)) ? value : median;
         low_seed = ((low_seed == SCAN_READINGS) && ((SCAN_SEED_SCALE * running) >= (SCAN_SEED_LOW * total))) ? value
                                                                                                              : low_seed;
         high_seed = ((high_seed == SCAN_READINGS) && ((SCAN_SEED_SCALE * running) >= (SCAN_SEED_HIGH * total)))
@@ -193,9 +193,9 @@ static void scan_footing(const unsigned long long *counts, unsigned long long to
     for (unsigned int value = median + 1u;
          (median < SCAN_MEASUREMENT_MAX) && (above == SCAN_READINGS) && (value < SCAN_READINGS); value += 1u)
     {
-        above = (counts[value] != 0ull) ? value : above;
+        above = (counts[value] != 0ULL) ? value : above;
     }
-    const int lower_half = (total != 0ull) && (median < SCAN_READINGS) && (least < median);
+    const int lower_half = (total != 0ULL) && (median < SCAN_READINGS) && (least < median);
     const int upper_half = lower_half && (above < max);
     unsigned int lo = 0u;
     unsigned int hi = 0u;
@@ -205,7 +205,7 @@ static void scan_footing(const unsigned long long *counts, unsigned long long to
         lower_half && (scan_two_means(counts, least, lower_seed, median, &lo, &footing->lo_steps) != 0);
     const int upper_found =
         upper_half && (scan_two_means(counts, above, upper_seed, max, &hi, &footing->hi_steps) != 0);
-    footing->found = (lower_found && upper_found) ? 1ull : 0ull;
+    footing->found = (lower_found && upper_found) ? 1ULL : 0ULL;
     footing->lo = lo;
     footing->hi = hi;
 }
@@ -216,14 +216,14 @@ static int scan_load(const ScanRequest *request, const char *sample, ScanVolume 
     EngineSignum root;
     const int loaded =
         (engine_iapx_load(request->set, sample, volume->extent, &volume->lanes, &root, NULL, request->error) == 0L) &&
-        (volume->extent[0] != 0ull) && (volume->extent[0] <= 0xFFFFFFFFull) && (volume->extent[1] != 0ull) &&
-        (volume->extent[2] != 0ull) && (volume->extent[2] <= 0xFFFFFFFFull) && (volume->extent[3] != 0ull) &&
-        (volume->extent[3] <= 0xFFFFFFFFull);
-    const unsigned long long plane = loaded ? (volume->extent[2] * volume->extent[3]) : 0ull;
-    const int sized = loaded && (plane <= (0x7FFFFFFFull / volume->extent[1]));
-    volume->voxels = sized ? (plane * volume->extent[1]) : 0ull;
+        (volume->extent[0] != 0ULL) && (volume->extent[0] <= 0xFFFFFFFFULL) && (volume->extent[1] != 0ULL) &&
+        (volume->extent[2] != 0ULL) && (volume->extent[2] <= 0xFFFFFFFFULL) && (volume->extent[3] != 0ULL) &&
+        (volume->extent[3] <= 0xFFFFFFFFULL);
+    const unsigned long long plane = loaded ? (volume->extent[2] * volume->extent[3]) : 0ULL;
+    const int sized = loaded && (plane <= (0x7FFFFFFFULL / volume->extent[1]));
+    volume->voxels = sized ? (plane * volume->extent[1]) : 0ULL;
     const int summed =
-        sized && (volume->extent[0] <= ((0xFFFFFFFFFFFFFFFFull / SCAN_MEASUREMENT_MAX) / volume->voxels));
+        sized && (volume->extent[0] <= ((0xFFFFFFFFFFFFFFFFULL / SCAN_MEASUREMENT_MAX) / volume->voxels));
     if (summed == 0)
     {
         {
@@ -304,15 +304,15 @@ static unsigned long long scan_on_face(const unsigned int *voxels, unsigned int 
                                        unsigned int height, unsigned int width)
 {
     const unsigned int plane = height * width;
-    unsigned long long on_face = 0ull;
+    unsigned long long on_face = 0ULL;
     for (unsigned int point = 0u; point < count; point += 1u)
     {
         const unsigned int z = voxels[point] / plane;
         const unsigned int y = (voxels[point] % plane) / width;
         const unsigned int x = voxels[point] % width;
         on_face += ((z == 0u) || (z + 1u == depth) || (y == 0u) || (y + 1u == height) || (x == 0u) || (x + 1u == width))
-                       ? 1ull
-                       : 0ull;
+                       ? 1ULL
+                       : 0ULL;
     }
     return on_face;
 }
@@ -403,20 +403,20 @@ static int scan_ingest(const ScanRequest *request, const char *sample, unsigned 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sample_counts, .bytes = SCAN_READINGS * sizeof(unsigned long long),
                .val = 0);
     const unsigned long long total = volume.extent[0] * volume.voxels;
-    for (unsigned long long measurement = 0ull; measurement < total; measurement += 1ull)
+    for (unsigned long long measurement = 0ULL; measurement < total; measurement += 1ULL)
     {
-        sample_counts[volume.lanes[measurement]] += 1ull;
+        sample_counts[volume.lanes[measurement]] += 1ULL;
     }
     platform_cell_released(volume.lanes, platform_place_g_program_owner);
     ScanFooting footing;
     scan_footing(sample_counts, total, &footing);
-    const int counted = (total <= (0xFFFFFFFFFFFFFFFFull - *readings)) &&
+    const int counted = (total <= (0xFFFFFFFFFFFFFFFFULL - *readings)) &&
                         scan_readings_write(request->set, sample, sample_counts, &footing);
     for (unsigned int value = 0u; counted && (value < SCAN_READINGS); value += 1u)
     {
         set_counts[value] += sample_counts[value];
     }
-    *readings += counted ? total : 0ull;
+    *readings += counted ? total : 0ULL;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ingest ");
@@ -426,7 +426,7 @@ static int scan_ingest(const ScanRequest *request, const char *sample, unsigned 
         mmgr_line_put(output_line, " readings; footing ");
         platform_line_out_ended();
     }
-    if (footing.found != 0ull)
+    if (footing.found != 0ULL)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_decimal(output_line, footing.lo, 1u);
@@ -562,11 +562,11 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         results->hessian_microseconds += engine_clock_microseconds() - mark;
         // the faces the device recorded name a face for exactly the points the host finds on one
         const unsigned long long on_face =
-            ok ? scan_on_face(points->voxels, count, header[1], header[2], header[3]) : 0ull;
-        unsigned long long faced = 0ull;
+            ok ? scan_on_face(points->voxels, count, header[1], header[2], header[3]) : 0ULL;
+        unsigned long long faced = 0ULL;
         for (unsigned int point = 0u; ok && (point < count); point += 1u)
         {
-            faced += (points->faces[point] != 0u) ? 1ull : 0ull;
+            faced += (points->faces[point] != 0u) ? 1ULL : 0ULL;
         }
         if (ok && (faced != on_face))
         {
@@ -623,19 +623,19 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
             }
             ok = (agreed == 0L) && scan_write(drift_file, agreement.lag, ENGINE_AXES * sizeof(int)) &&
                  scan_write(drift_file, &agreement.agreement, sizeof(agreement.agreement));
-            results->pairs += ok ? 1ull : 0ull;
+            results->pairs += ok ? 1ULL : 0ULL;
             results->moved +=
-                (ok && ((agreement.lag[0] != 0) || (agreement.lag[1] != 0) || (agreement.lag[2] != 0))) ? 1ull : 0ull;
+                (ok && ((agreement.lag[0] != 0) || (agreement.lag[1] != 0) || (agreement.lag[2] != 0))) ? 1ULL : 0ULL;
         }
         unsigned long long *const carried = points->before;
         points->before = points->after;
         points->after = carried;
         results->drift_microseconds += engine_clock_microseconds() - mark;
-        results->frames += ok ? 1ull : 0ull;
-        results->points += ok ? count : 0ull;
+        results->frames += ok ? 1ULL : 0ULL;
+        results->points += ok ? count : 0ULL;
         results->max = (ok && (count > results->max)) ? count : results->max;
         results->least = (ok && (count < results->least)) ? count : results->least;
-        results->on_face += ok ? on_face : 0ull;
+        results->on_face += ok ? on_face : 0ULL;
     }
     const int closed = (file != NULL) && (platform_file_close(file) == 0);
     const int hessian_closed = (hessian_file != NULL) && (platform_file_close(hessian_file) == 0);
@@ -673,7 +673,7 @@ static int scan_sample(const ScanRequest *request, const char *sample, ScanContr
                        ScanResults *results)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = sizeof(*results), .val = 0);
-    results->least = ~0ull;
+    results->least = ~0ULL;
     ScanVolume volume;
     const int ok = (scan_load(request, sample, &volume) != 0) &&
                    (scan_frames(request, sample, &volume, contrast, points, results) != 0);
@@ -683,14 +683,14 @@ static int scan_sample(const ScanRequest *request, const char *sample, ScanContr
 
 static unsigned int scan_residual_limbs(const ScanRequest *request, unsigned int bits)
 {
-    unsigned long long residual_bits = (unsigned long long)bits + 1ull;
+    unsigned long long residual_bits = (unsigned long long)bits + 1ULL;
     for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
     {
         residual_bits += (unsigned long long)request->smooth_orders[axis] + request->background_orders[axis];
     }
-    const unsigned long long limbs = (residual_bits + 31ull) / 32ull;
+    const unsigned long long limbs = (residual_bits + 31ULL) / 32ULL;
     // a width past 2^32 limbs errors as no width at all; below it the limbs narrow to unsigned int exactly
-    return (limbs <= 0xFFFFFFFFull) ? (unsigned int)limbs : 0u;
+    return (limbs <= 0xFFFFFFFFULL) ? (unsigned int)limbs : 0u;
 }
 
 extern "C" long scan_set(const ScanRequest *request)
@@ -747,13 +747,13 @@ extern "C" long scan_set(const ScanRequest *request)
     {
         ok = scan_ingest(request, request->samples[at], cumulative, sample_counts, &contrast.readings);
     }
-    unsigned long long running = 0ull;
+    unsigned long long running = 0ULL;
     for (unsigned int value = 0u; ok && (value < SCAN_READINGS); value += 1u)
     {
         running += cumulative[value];
         cumulative[value] = running;
     }
-    while (ok && (contrast.bits < 64u) && ((contrast.readings >> contrast.bits) != 0ull))
+    while (ok && (contrast.bits < 64u) && ((contrast.readings >> contrast.bits) != 0ULL))
     {
         contrast.bits += 1u;
     }
@@ -806,7 +806,7 @@ extern "C" long scan_set(const ScanRequest *request)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &points, .bytes = sizeof(points), .val = 0);
     ScanResults totals;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &totals, .bytes = sizeof(totals), .val = 0);
-    totals.least = ~0ull;
+    totals.least = ~0ULL;
     unsigned int failed = 0u;
     for (unsigned int at = 0u; at < request->count; at += 1u)
     {
@@ -878,7 +878,7 @@ extern "C" long scan_set(const ScanRequest *request)
         mmgr_line_put(output_line, " frames, ");
         mmgr_line_decimal(output_line, totals.points, 1u);
         mmgr_line_put(output_line, " points, ");
-        mmgr_line_decimal(output_line, (totals.frames != 0ull) ? totals.least : 0ull, 1u);
+        mmgr_line_decimal(output_line, (totals.frames != 0ULL) ? totals.least : 0ULL, 1u);
         mmgr_line_put(output_line, "..");
         mmgr_line_decimal(output_line, totals.max, 1u);
         mmgr_line_put(output_line, " a frame, ");

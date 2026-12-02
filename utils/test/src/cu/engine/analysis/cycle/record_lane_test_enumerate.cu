@@ -7,8 +7,8 @@
 #include "record_lane_test_internal.h"
 
 // every lane hits, one in 2^4, 2^8, 2^12 and 2^16, and none
-static const unsigned long long s_lane_thresholds[LANE_TEST_THRESHOLDS] = {1ull << 32u, 1ull << 28u, 1ull << 24u,
-                                                                           1ull << 20u, 1ull << 16u, 0ull};
+static const unsigned long long s_lane_thresholds[LANE_TEST_THRESHOLDS] = {1ULL << 32u, 1ULL << 28u, 1ULL << 24u,
+                                                                           1ULL << 20u, 1ULL << 16u, 0ULL};
 
 // The search over 2^16 lanes of one shared record at each threshold: the host, the interpreter and the compiled
 // program word for word, every lane's l, x, hash and hit against the host's arithmetic, and the latch three ways
@@ -55,8 +55,8 @@ static void lane_enumerate(LaneResults *results)
     lane_check(results, ok, "the search's records are allocated on the host and the device");
     int ran_all = ok;
     int words_all = ok;
-    unsigned long long lanes_right = 0ull;
-    unsigned long long lanes_read = 0ull;
+    unsigned long long lanes_right = 0ULL;
+    unsigned long long lanes_read = 0ULL;
     int latched_all = ok;
     mmgr_line_put(&results->line, "  enumerate: x = base + l over ");
     mmgr_line_decimal(&results->line, lanes, 1u);
@@ -70,7 +70,7 @@ static void lane_enumerate(LaneResults *results)
         const unsigned long long threshold = s_lane_thresholds[pick];
         unsigned int shared[LANE_TEST_SHARED_LIMBS];
         lane_shared(shared, LANE_TEST_BASE, threshold);
-        const CycleRecordHostRequest host = {&compiled.layout, {shared, NULL, NULL}, {1ull, 0ull, 0ull}, NULL, lanes,
+        const CycleRecordHostRequest host = {&compiled.layout, {shared, NULL, NULL}, {1ULL, 0ULL, 0ULL}, NULL, lanes,
                                              host_out,         &compiled.error};
         const int host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
         int device_ran =
@@ -85,7 +85,7 @@ static void lane_enumerate(LaneResults *results)
                                 .bytes = words * sizeof(unsigned int)) == 0) &&
                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = compiled_out,
                                 .bytes = words * sizeof(unsigned int)) == 0);
-        for (unsigned long long lane = 0ull; host_ran && (lane < lanes); lane += 1ull)
+        for (unsigned long long lane = 0ULL; host_ran && (lane < lanes); lane += 1ULL)
         {
             const unsigned int *const record = &host_out[lane * out_limbs];
             int lane_fits = 0;
@@ -97,17 +97,17 @@ static void lane_enumerate(LaneResults *results)
             const unsigned long long hash = lane_take(record, &steps[program.outputs[search.hash]], &hash_fits);
             const unsigned long long hit = lane_take(record, &steps[program.outputs[search.hit]], &hit_fits);
             const unsigned long long native = (unsigned long long)lane_hash(LANE_TEST_BASE + lane);
-            lanes_read += 1ull;
+            lanes_read += 1ULL;
             lanes_right += (lane_fits && value_fits && hash_fits && hit_fits && (read_lane == lane) &&
                             (value == (LANE_TEST_BASE + lane)) && (hash == native) &&
-                            (hit == ((native < threshold) ? 1ull : 0ull)))
-                               ? 1ull
-                               : 0ull;
+                            (hit == ((native < threshold) ? 1ULL : 0ULL)))
+                               ? 1ULL
+                               : 0ULL;
         }
         const DeviceRecordStep *const hit_step = &steps[program.outputs[search.hit]];
-        unsigned long long interpreted_first = 0ull;
-        unsigned long long compiled_first = 0ull;
-        unsigned long long host_first = 0ull;
+        unsigned long long interpreted_first = 0ULL;
+        unsigned long long compiled_first = 0ULL;
+        unsigned long long host_first = 0ULL;
         const int latched =
             device_ran && host_ran &&
             lane_latch_device(&interpreted, hit_step, device_interpreted, lanes, &interpreted_first,
@@ -138,7 +138,7 @@ static void lane_enumerate(LaneResults *results)
     lane_check(results, kernel, "the search program compiles to its own kernel (NVRTC and nvJitLink found)");
     lane_check(results, ran_all, "every run of the search, host and device, runs every lane of one shared record");
     lane_check(results, words_all, "the host, the interpreter and the compiled program agree word for word");
-    lane_check(results, (lanes_read != 0ull) && (lanes_right == lanes_read),
+    lane_check(results, (lanes_read != 0ULL) && (lanes_right == lanes_read),
                "every lane reads its own number, base + l, the hash and the hit the host's arithmetic gives");
     lane_check(results, latched_all,
                "the latch on the device, over the interpreter's and the compiled program's records, returns the lane "
@@ -171,7 +171,7 @@ static void lane_scale(LaneResults *results)
     lane_shared(shared, LANE_TEST_SCALE_BASE, LANE_TEST_SCALE_THRESHOLD);
     unsigned int *device_shared = NULL;
     unsigned int *device_out = NULL;
-    unsigned long long first = 0ull;
+    unsigned long long first = 0ULL;
     const int ran =
         (platform_device_room_taken(sizeof(shared), platform_place_g_program_owner, 1, (void **)&device_shared)) &&
         (platform_device_room_taken((size_t)lanes * loaded.layout.out_limbs * sizeof(unsigned int),
@@ -235,51 +235,51 @@ static void lane_edges(LaneResults *results)
         const unsigned int offset = offsets[edge];
         const unsigned int bits = widths[edge];
         // every bit outside the field set, in every record
-        for (unsigned long long lane = 0ull; lane < lanes; lane += 1ull)
+        for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
         {
             records[lane * LANE_TEST_EDGE_LIMBS] = 0xFFFFFFFFu;
             records[(lane * LANE_TEST_EDGE_LIMBS) + 1u] = 0xFFFFFFFFu;
-            lane_put(&records[lane * LANE_TEST_EDGE_LIMBS], offset, bits, 0ull);
+            lane_put(&records[lane * LANE_TEST_EDGE_LIMBS], offset, bits, 0ULL);
         }
         unsigned long long expected = CYCLE_LATCH_NONE;
         if (edge == 1u)
         {
-            lane_put(&records[0], offset, bits, 1ull);
-            lane_put(&records[777ull * LANE_TEST_EDGE_LIMBS], offset, bits, 3ull);
-            lane_put(&records[(lanes - 1ull) * LANE_TEST_EDGE_LIMBS], offset, bits, 31ull);
-            expected = 0ull;
+            lane_put(&records[0], offset, bits, 1ULL);
+            lane_put(&records[777ULL * LANE_TEST_EDGE_LIMBS], offset, bits, 3ULL);
+            lane_put(&records[(lanes - 1ULL) * LANE_TEST_EDGE_LIMBS], offset, bits, 31ULL);
+            expected = 0ULL;
         }
         else if (edge == 2u)
         {
-            lane_put(&records[(lanes - 1ull) * LANE_TEST_EDGE_LIMBS], offset, bits, 16ull);
-            expected = lanes - 1ull;
+            lane_put(&records[(lanes - 1ULL) * LANE_TEST_EDGE_LIMBS], offset, bits, 16ULL);
+            expected = lanes - 1ULL;
         }
         else if (edge == 3u)
         {
             for (unsigned int many = 0u; many < 64u; many += 1u)
             {
                 const unsigned long long lane = lane_random() % lanes;
-                lane_put(&records[lane * LANE_TEST_EDGE_LIMBS], offset, bits, 1ull + (lane_random() % 31ull));
+                lane_put(&records[lane * LANE_TEST_EDGE_LIMBS], offset, bits, 1ULL + (lane_random() % 31ULL));
                 expected = (lane < expected) ? lane : expected;
             }
         }
         else if (edge == 4u)
         {
             // bit 33 of the record, the field's fourth, lies in the second limb
-            const unsigned long long lane = 1ull + (lane_random() % (lanes - 1ull));
-            lane_put(&records[lane * LANE_TEST_EDGE_LIMBS], offset, bits, 8ull);
+            const unsigned long long lane = 1ULL + (lane_random() % (lanes - 1ULL));
+            lane_put(&records[lane * LANE_TEST_EDGE_LIMBS], offset, bits, 8ULL);
             expected = lane;
         }
         else if (edge == 5u)
         {
-            const unsigned long long lane = lanes / 2ull;
-            lane_put(&records[lane * LANE_TEST_EDGE_LIMBS], offset, bits, 0x80000000ull);
+            const unsigned long long lane = lanes / 2ULL;
+            lane_put(&records[lane * LANE_TEST_EDGE_LIMBS], offset, bits, 0x80000000ULL);
             expected = lane;
         }
         const CycleRecordLatchRequest device = {device_records, lanes, LANE_TEST_EDGE_LIMBS, offset, bits,
                                                 NULL,           &error};
-        unsigned long long device_first = 0ull;
-        unsigned long long host_first = 0ull;
+        unsigned long long device_first = 0ULL;
+        unsigned long long host_first = 0ULL;
         CycleRecordLatchRequest device_latch = device;
         device_latch.first = &device_first;
         CycleRecordLatchRequest host_latch = device;
@@ -309,12 +309,12 @@ static void lane_edges(LaneResults *results)
         "the latch returns the positioned-out lane on the device and the host at every edge, and none where only bits "
         "outside the field are set");
     // a field past the record, and no lanes, error
-    unsigned long long error_first = 0ull;
+    unsigned long long error_first = 0ULL;
     const CycleRecordLatchRequest over_limit = {device_records, lanes, LANE_TEST_EDGE_LIMBS, 60u, 5u,
                                                 &error_first,   &error};
     CycleRecordLatchRequest over_limit_host = over_limit;
     over_limit_host.records = records;
-    const CycleRecordLatchRequest empty = {device_records, 0ull, LANE_TEST_EDGE_LIMBS, 0u, 1u, &error_first, &error};
+    const CycleRecordLatchRequest empty = {device_records, 0ULL, LANE_TEST_EDGE_LIMBS, 0u, 1u, &error_first, &error};
     lane_check(results,
                passed && (cycle_record_latch(&over_limit) == CYCLE_ERROR) &&
                    (cycle_record_latch_host(&over_limit_host) == CYCLE_ERROR) &&
@@ -354,10 +354,10 @@ static void lane_indexed(LaneResults *results)
     int ran = (records != NULL) && (index != NULL) && (host_out != NULL) && (device_copy != NULL);
     for (unsigned int lane = 0u; ran && (lane < lanes); lane += 1u)
     {
-        lane_shared(&records[lane * LANE_TEST_SHARED_LIMBS], (unsigned long long)lane << 20u, 0ull);
+        lane_shared(&records[lane * LANE_TEST_SHARED_LIMBS], (unsigned long long)lane << 20u, 0ULL);
         index[lane] = lanes - 1u - lane;
     }
-    const CycleRecordHostRequest host = {&loaded.layout, {records, NULL, NULL}, {lanes, 0ull, 0ull}, index, lanes,
+    const CycleRecordHostRequest host = {&loaded.layout, {records, NULL, NULL}, {lanes, 0ULL, 0ULL}, index, lanes,
                                          host_out,       &loaded.error};
     ran = ran && (cycle_record_run_host(&host) != CYCLE_ERROR) &&
           (platform_device_room_taken((size_t)lanes * LANE_TEST_SHARED_LIMBS * sizeof(unsigned int),
@@ -372,7 +372,7 @@ static void lane_indexed(LaneResults *results)
     if (ran)
     {
         const CycleRecordRunRequest run = {
-            loaded.record, {device_records, NULL, NULL}, {lanes, 0ull, 0ull}, device_index, lanes, device_out,
+            loaded.record, {device_records, NULL, NULL}, {lanes, 0ULL, 0ULL}, device_index, lanes, device_out,
             &loaded.error};
         ran = (cycle_record_run(&run) != CYCLE_ERROR) &&
               (platform_device_crossed_out(device_copy, device_out, (size_t)lanes * out_limbs * sizeof(unsigned int)));
@@ -391,10 +391,10 @@ static void lane_indexed(LaneResults *results)
     const int words = ran && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = host_out, .other = device_copy,
                                          .bytes = (size_t)lanes * out_limbs * sizeof(unsigned int)) == 0);
     // a member of two records and no index: three lanes error on the host and on the device
-    const CycleRecordHostRequest short_host = {&loaded.layout, {records, NULL, NULL}, {2ull, 0ull, 0ull}, NULL, 3ull,
+    const CycleRecordHostRequest short_host = {&loaded.layout, {records, NULL, NULL}, {2ULL, 0ULL, 0ULL}, NULL, 3ULL,
                                                host_out,       &loaded.error};
     const CycleRecordRunRequest short_run = {
-        loaded.record, {device_records, NULL, NULL}, {2ull, 0ull, 0ull}, NULL, 3ull, device_out, &loaded.error};
+        loaded.record, {device_records, NULL, NULL}, {2ULL, 0ULL, 0ULL}, NULL, 3ULL, device_out, &loaded.error};
     const int error =
         ran && (cycle_record_run_host(&short_host) == CYCLE_ERROR) && (cycle_record_run(&short_run) == CYCLE_ERROR);
     mmgr_line_put(&results->line, "  indexed: ");
@@ -421,11 +421,11 @@ extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 int program_main(int count, char **arguments)
 {
     LaneResults results;
-    results.checks = 0ull;
-    results.failures = 0ull;
+    results.checks = 0ULL;
+    results.failures = 0ULL;
     results.line.capacity = LANE_TEST_LINE;
     results.line.out = (char *)platform_cell_taken((size_t)LANE_TEST_LINE, platform_place_g_program_owner, 0);
-    results.line.at = 0ull;
+    results.line.at = 0ULL;
     if (results.line.out == NULL)
     {
         return 2;
@@ -443,7 +443,7 @@ int program_main(int count, char **arguments)
     }
     sim_job_release(&job);
     sim_flush(&job);
-    lane_check(&results, (admitted != 0) && (job.failures == 0ull),
+    lane_check(&results, (admitted != 0) && (job.failures == 0ULL),
                "tessera: the device's daemon admits the test's job and it releases");
     mmgr_line_put(&results.line, "  record lane test: ");
     mmgr_line_decimal(&results.line, results.checks, 1u);
@@ -453,5 +453,5 @@ int program_main(int count, char **arguments)
     (void)(mmgr_line_ok(&results.line) &&
            (platform_line_out_put(results.line.out, mmgr_line_finish(&results.line)) == results.line.at));
     platform_cell_released(results.line.out, platform_place_g_program_owner);
-    return (results.failures == 0ull) ? 0 : 1;
+    return (results.failures == 0ULL) ? 0 : 1;
 }

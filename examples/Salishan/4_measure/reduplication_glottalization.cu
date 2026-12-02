@@ -94,7 +94,7 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
     {
         return 0;
     }
-    const unsigned long long bound = input->lines.size + 1ull;
+    const unsigned long long bound = input->lines.size + 1ULL;
     input->verdict = (unsigned char *)stage_cell(bound, 1u);
     input->root = (DoubledRoot *)stage_cell(input->lines.count, sizeof(DoubledRoot));
     input->language = (DoubledLanguage *)stage_cell(input->lines.count, sizeof(DoubledLanguage));
@@ -104,7 +104,7 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
     }
     const char *heads[2] = {"identical", "split"};
     StageFields fields;
-    for (unsigned long long at = 0ull; at < 2ull; at += 1ull)
+    for (unsigned long long at = 0ULL; at < 2ULL; at += 1ULL)
     {
         stage_split(input->lines.line[at], &fields);
         if (!stage_fields_are(&fields, 3u) || !stage_same(fields.field[0], heads[at]))
@@ -116,7 +116,7 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
         shares[at][1] = (unsigned long long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[2],
                                                        .end = NULL, .base = 10);
     }
-    unsigned long long at = 2ull;
+    unsigned long long at = 2ULL;
     while (at < input->lines.count)
     {
         stage_split(input->lines.line[at], &fields);
@@ -125,14 +125,14 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
             return 0;
         }
         DoubledLanguage *const language = &input->language[input->languages];
-        input->languages += 1ull;
+        input->languages += 1ULL;
         language->name = fields.field[1];
         language->table = fields.field[2];
         language->first = input->roots;
         const unsigned long long count = (unsigned long long)EMBED_CALL(
             cellul.to_ulong_in, TransfiguroCfg, .src = fields.field[3], .end = NULL, .base = 10);
-        at += 1ull;
-        for (unsigned long long one = 0ull; one < count; one += 1ull, at += 1ull)
+        at += 1ULL;
+        for (unsigned long long one = 0ULL; one < count; one += 1ULL, at += 1ULL)
         {
             if (at >= input->lines.count)
             {
@@ -144,7 +144,7 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
                 return 0;
             }
             DoubledRoot *const root = &input->root[input->roots];
-            input->roots += 1ull;
+            input->roots += 1ULL;
             root->paper = fields.field[0];
             root->first = input->verdicts;
             // the verdicts split in place at their commas, each IDENTICAL or SPLIT
@@ -163,7 +163,7 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
                     return 0;
                 }
                 input->verdict[input->verdicts] = (unsigned char)identical;
-                input->verdicts += 1ull;
+                input->verdicts += 1ULL;
                 if (comma == NULL)
                 {
                     break;
@@ -174,7 +174,7 @@ static int doubled_read(const char *path, unsigned long long shares[2][2], Doubl
         }
         language->count = input->roots - language->first;
     }
-    return (shares[0][1] > 0ull) && (shares[1][1] > 0ull);
+    return (shares[0][1] > 0ULL) && (shares[1][1] > 0ULL);
 }
 
 // the roots the order of papers sorts, for memor.sort
@@ -195,7 +195,7 @@ static void doubled_tally_program(StageProgram *program)
     const unsigned int identical = stage_field(program, bit);
     const unsigned int split = stage_field(program, bit);
     const unsigned int first = stage_field(program, bit);
-    const unsigned int zero = stage_constant(program, 0ull);
+    const unsigned int zero = stage_constant(program, 0ULL);
     stage_output(program, stage_step(program, ENGINE_RECORD_SUM, identical, zero));
     stage_output(program, stage_step(program, ENGINE_RECORD_SUM, split, zero));
     stage_output(program, stage_step(program, ENGINE_RECORD_SUM, first, zero));
@@ -237,9 +237,9 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    unsigned long long shares[2][2] = {{0ull, 0ull}, {0ull, 0ull}};
+    unsigned long long shares[2][2] = {{0ULL, 0ULL}, {0ULL, 0ULL}};
     DoubledInput input;
-    if (!doubled_read(arguments[1], shares, &input) || (input.languages == 0ull))
+    if (!doubled_read(arguments[1], shares, &input) || (input.languages == 0ULL))
     {
         {
             EngineNote engine_note;
@@ -256,11 +256,11 @@ int program_main(int count, char **arguments)
     const unsigned long long language_count = input.languages;
 
     // the tally program: each language's verdicts, padded to the longest run with lanes that contain no bit
-    unsigned long long run = 1ull;
-    for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+    unsigned long long run = 1ULL;
+    for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
     {
-        unsigned long long verdicts = 0ull;
-        for (unsigned long long root = 0ull; root < languages[at].count; root += 1ull)
+        unsigned long long verdicts = 0ULL;
+        for (unsigned long long root = 0ULL; root < languages[at].count; root += 1ULL)
         {
             verdicts += input.root[languages[at].first + root].count;
         }
@@ -273,20 +273,20 @@ int program_main(int count, char **arguments)
     unsigned long long *const by_paper_room = (unsigned long long *)stage_cell(input.roots, sizeof(unsigned long long));
     int ok = (first_of_paper != NULL) && (by_paper != NULL) && (by_paper_room != NULL);
     s_doubled_roots = input.root;
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         const unsigned long long first = languages[at].first;
         const unsigned long long roots = languages[at].count;
-        for (unsigned long long root = 0ull; root < roots; root += 1ull)
+        for (unsigned long long root = 0ULL; root < roots; root += 1ULL)
         {
             by_paper[root] = first + root;
         }
         EMBED_CALL(memor.sort, MemoriaCfg, .dst = by_paper, .bytes = sizeof(unsigned long long),
                    .scratch = by_paper_room, .count = roots, .order = doubled_paper_order);
-        for (unsigned long long place = 0ull; place < roots; place += 1ull)
+        for (unsigned long long place = 0ULL; place < roots; place += 1ULL)
         {
             first_of_paper[by_paper[place]] =
-                (unsigned char)((place == 0ull) || !stage_same(input.root[by_paper[place - 1ull]].paper,
+                (unsigned char)((place == 0ULL) || !stage_same(input.root[by_paper[place - 1ULL]].paper,
                                                                input.root[by_paper[place]].paper));
         }
     }
@@ -301,20 +301,20 @@ int program_main(int count, char **arguments)
     const unsigned int limbs = (tally_stage.program.record_bits + 31u) / 32u;
     unsigned int *const records = (unsigned int *)stage_cell(lanes * limbs, sizeof(unsigned int));
     ok = ok && (records != NULL);
-    const StageWhole one = stage_whole(1ull);
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    const StageWhole one = stage_whole(1ULL);
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         unsigned long long lane = at * run;
-        for (unsigned long long root = 0ull; root < languages[at].count; root += 1ull)
+        for (unsigned long long root = 0ULL; root < languages[at].count; root += 1ULL)
         {
             const unsigned long long root_at = languages[at].first + root;
             const DoubledRoot *const doubled = &input.root[root_at];
-            for (unsigned long long verdict = 0ull; verdict < doubled->count; verdict += 1ull, lane += 1ull)
+            for (unsigned long long verdict = 0ULL; verdict < doubled->count; verdict += 1ULL, lane += 1ULL)
             {
                 unsigned int *record = &records[lane * limbs];
                 const unsigned int field = (input.verdict[doubled->first + verdict] != 0u) ? 0u : 1u;
                 stage_put(record, tally_stage.program.field_offset[field], 1u, one);
-                if ((verdict == 0ull) && (first_of_paper[root_at] != 0u))
+                if ((verdict == 0ULL) && (first_of_paper[root_at] != 0u))
                 {
                     stage_put(record, tally_stage.program.field_offset[2], 1u, one);
                 }
@@ -323,15 +323,15 @@ int program_main(int count, char **arguments)
     }
     ok = ok && sim_job_submit(&job, "reduplication_glottalization", count, arguments,
                               lanes * (limbs + (ok ? tally_stage.layout.out_limbs : 1u)) * sizeof(unsigned int));
-    StageTable tallies = {NULL, 0ull, 0u};
+    StageTable tallies = {NULL, 0ULL, 0u};
     const unsigned int tally_outputs[3] = {0u, 1u, 2u};
     ok =
         ok && stage_summed(&job, &tally_stage, records, lanes * limbs, lanes, run, tally_outputs, 3u, &tallies, &error);
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
-        languages[at].identical = stage_row(&tallies, 0ull)[at];
-        languages[at].split = stage_row(&tallies, 1ull)[at];
-        languages[at].papers = stage_row(&tallies, 2ull)[at];
+        languages[at].identical = stage_row(&tallies, 0ULL)[at];
+        languages[at].split = stage_row(&tallies, 1ULL)[at];
+        languages[at].papers = stage_row(&tallies, 2ULL)[at];
     }
 
     // the reading program: each language's share against both bounds
@@ -347,9 +347,9 @@ int program_main(int count, char **arguments)
         share_bits = (wider > share_bits) ? wider : share_bits;
     }
     doubled_reading_program(stage_bits(stage_whole(run)) + 1u, share_bits, &reading_stage.program);
-    StageTable rows = {NULL, 0ull, 0u};
+    StageTable rows = {NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&rows, language_count, 6u);
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         StageWhole *const row = stage_row(&rows, at);
         row[0] = languages[at].identical;
@@ -359,7 +359,7 @@ int program_main(int count, char **arguments)
         row[4] = stage_whole(shares[1][0]);
         row[5] = stage_whole(shares[1][1]);
     }
-    StageTable readings = {NULL, 0ull, 0u};
+    StageTable readings = {NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &reading_stage, &rows, &readings, &error);
 
     // the digits program: each share
@@ -367,17 +367,17 @@ int program_main(int count, char **arguments)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &digits_stage, .bytes = sizeof(digits_stage), .val = 0);
     digits_stage.name = "digits";
     stage_digits_program(stage_bits(stage_whole(run)) + 1u, &digits_stage.program);
-    StageTable digit_rows = {NULL, 0ull, 0u};
+    StageTable digit_rows = {NULL, 0ULL, 0u};
     ok = ok && stage_table_taken(&digit_rows, language_count, 2u);
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         stage_row(&digit_rows, at)[0] = languages[at].identical;
         stage_row(&digit_rows, at)[1] = stage_row(&readings, at)[2];
     }
-    StageTable digits = {NULL, 0ull, 0u};
+    StageTable digits = {NULL, 0ULL, 0u};
     ok = ok && stage_rows(&job, &digits_stage, &digit_rows, &digits, &error);
 
-    for (unsigned long long at = 0ull; ok && (at < language_count); at += 1ull)
+    for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
         const unsigned int high_bits = reading_stage.layout.step_table[reading_stage.program.outputs[0]].out_bits;
         const unsigned int low_bits = reading_stage.layout.step_table[reading_stage.program.outputs[1]].out_bits;
@@ -401,7 +401,7 @@ int program_main(int count, char **arguments)
             mmgr_line_decimal(platform_file_line(out), shares[1][1], 1u);
             mmgr_line_put(platform_file_line(out), "\n");
         }
-        for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+        for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
         {
             const DoubledLanguage &language = languages[at];
             {
@@ -444,7 +444,7 @@ int program_main(int count, char **arguments)
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        for (unsigned long long at = 0ull; at < language_count; at += 1ull)
+        for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
         {
             const DoubledLanguage &language = languages[at];
             const int judged = !stage_same(language.table, "-") && !stage_same(language.table, "UNCLEAR");

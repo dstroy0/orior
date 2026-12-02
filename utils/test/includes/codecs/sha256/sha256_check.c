@@ -69,7 +69,7 @@ static int check_messages(const char *path, unsigned int *passed, unsigned int *
         return 0;
     }
     // a byte file counts its length in bits too, every one a multiple of 8
-    unsigned long long bits = 0ull;
+    unsigned long long bits = 0ULL;
     size_t message_bytes = 0u;
     int have_length = 0;
     int have_message = 0;
@@ -99,7 +99,7 @@ static int check_messages(const char *path, unsigned int *passed, unsigned int *
             unsigned char expected[SHA256_BYTES];
             unsigned char digest[SHA256_BYTES];
             const int read = check_hex(value, expected, sizeof(expected)) == SHA256_BYTES;
-            const int fits = (bits + 7ull) / 8ull <= (unsigned long long)message_bytes;
+            const int fits = (bits + 7ULL) / 8ULL <= (unsigned long long)message_bytes;
             if (fits)
             {
                 sha256_bits(s_message, bits, digest);

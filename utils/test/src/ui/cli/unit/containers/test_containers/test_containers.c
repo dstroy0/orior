@@ -35,6 +35,6 @@ void tearDown(void)
 void test_an_unknown_action_is_refused(void)
 {
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(cli_containers.act, CliContainersCfg, .name = "loose", .act = "remove", .err_msg = &err_msg));
 }

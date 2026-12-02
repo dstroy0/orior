@@ -21,7 +21,7 @@ static void line_printed(const CliEachLineSizeCfg *args)
 {
     if (s_line_count < 8u)
     {
-        VerbaLinea line = {s_lines[s_line_count], sizeof(s_lines[0]), 0ull};
+        VerbaLinea line = {s_lines[s_line_count], sizeof(s_lines[0]), 0ULL};
         mmgr_line_put_n(&line, args->line, args->size);
         (void)mmgr_line_finish(&line);
         s_line_count += 1u;
@@ -44,7 +44,7 @@ static int printed_contains(const char *text)
 // a writer's record of 3 records, 1234567 bytes and 2.25 ms, in s_blob
 static void account_written(void)
 {
-    static const unsigned long long s_words[6] = {3ull, 1234567ull, 0ull, 0ull, 0ull, 2250000ull};
+    static const unsigned long long s_words[6] = {3ULL, 1234567ULL, 0ULL, 0ULL, 0ULL, 2250000ULL};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         for (unsigned int byte = 0u; byte < 8u; byte += 1u)
@@ -63,7 +63,7 @@ void setUp(void)
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ULL});
     for (char *at = s_root; at[0] != '\0'; at += 1)
     {
         at[0] = (at[0] == '\\') ? '/' : at[0];
@@ -81,10 +81,10 @@ void tearDown(void)
 void test_the_writers_account_is_read_from_its_record(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(query_retention_blob_internal.account_read, QueryRetentionBlobCtx, .blob = s_blob, .size = sizeof(s_blob), .account = &s_account));
-    TEST_ASSERT_EQUAL_UINT64(3ull, s_account.records);
-    TEST_ASSERT_EQUAL_UINT64(1234567ull, s_account.bytes);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, s_account.records);
+    TEST_ASSERT_EQUAL_UINT64(1234567ULL, s_account.bytes);
     TEST_ASSERT_EQUAL_DOUBLE(2.25, s_account.ms);
-    TEST_ASSERT_EQUAL_UINT64(0ull, s_account.panics);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_account.panics);
 }
 
 void test_an_accounts_rate_is_in_mebibytes_a_second(void)
@@ -95,7 +95,7 @@ void test_an_accounts_rate_is_in_mebibytes_a_second(void)
 
 void test_bytes_that_are_no_account_are_refused(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(query_retention_blob_internal.account_read, QueryRetentionBlobCtx, .blob = (const unsigned char *)"nothing here", .size = 12ull, .account = &s_account));
+    TEST_ASSERT_FALSE(EMBED_CALL(query_retention_blob_internal.account_read, QueryRetentionBlobCtx, .blob = (const unsigned char *)"nothing here", .size = 12ULL, .account = &s_account));
 }
 
 void test_no_time_writing_is_no_rate(void)
@@ -127,22 +127,22 @@ void test_no_process_is_not_this_trees(void)
 
 void test_the_parts_allowed_use_defaults_to_ten(void)
 {
-    TEST_ASSERT_EQUAL_INT64(10ll, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = NULL));
+    TEST_ASSERT_EQUAL_INT64(10LL, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = NULL));
 }
 
 void test_the_parts_allowed_use_is_read(void)
 {
-    TEST_ASSERT_EQUAL_INT64(25ll, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = "25"));
+    TEST_ASSERT_EQUAL_INT64(25LL, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = "25"));
 }
 
 void test_a_negative_bound_is_read_and_marks_the_part_used(void)
 {
-    TEST_ASSERT_EQUAL_INT64(-1ll, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = "-1"));
+    TEST_ASSERT_EQUAL_INT64(-1LL, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = "-1"));
 }
 
 void test_a_bound_that_is_not_a_number_uses_the_default(void)
 {
-    TEST_ASSERT_EQUAL_INT64(10ll, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = "many"));
+    TEST_ASSERT_EQUAL_INT64(10LL, EMBED_CALL(query_retention_input_internal.part_used_max, QueryRetentionInputCtx, .supplied = "many"));
 }
 
 void test_folders_with_runs_skip_gits_and_the_restored(void)
@@ -162,7 +162,7 @@ void test_folders_with_runs_skip_gits_and_the_restored(void)
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = s_files[at], .joined = path);
-        TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ull));
+        TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ULL));
     }
     const unsigned int count = EMBED_CALL(query_retention_root_found_internal.folders_with_runs, QueryRetentionRootFoundCtx, .root = base, .found = s_found, .capacity = 64u);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "a/qry", .joined = path);
@@ -221,7 +221,7 @@ void test_a_folder_whose_newest_writer_runs_is_left(void)
 {
     char compiler[QUERY_PATH_MAX_LEN];
     char why[1024];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context, .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
@@ -232,15 +232,15 @@ void test_a_folder_whose_newest_writer_runs_is_left(void)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/retained_live", .joined = base);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "qry", .joined = folder);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.run_start, QueryFolderContextCtx, .run = &s_live, .root = s_root, .folder = folder, .programs = &s_programs, .context = &s_context, .err_msg = &err_msg));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "query0-20250101T000000.qry", .joined = old);
-    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = old, .bytes = "", .size = 0ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = old, .bytes = "", .size = 0ULL));
     s_line_count = 0u;
     EMBED_CALL(query_retention_context_own_internal.folder, QueryRetentionContextOwnCtx, .context = &s_context, .folder = folder, .crystal = NULL, .max = 64u, .own = &s_live.writer);
     const int printed = printed_contains("left as it is, its newest run's writer runs");
     const int stayed = EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = old);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     (void)EMBED_CALL(query_context_err_msg_run_internal.run_stop, QueryContextErrMsgRunCtx, .run = &s_live, .err_msg = &err_msg);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
     TEST_ASSERT_TRUE(printed);

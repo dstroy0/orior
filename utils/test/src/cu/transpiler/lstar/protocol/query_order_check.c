@@ -46,18 +46,18 @@ int program_main(int argc, char **argv)
 #if defined(_WIN32)
     // the clock, found by probing: the first word of the shared page's head that advances inside `turns` reads, and
     // the order waits on its turns as long
-    const unsigned long long page = 0x7ffe0000ull;
-    const unsigned long long turns = 1ull << 26;
-    unsigned long long clock = 0ull;
-    for (unsigned long long word = 0ull; (word < 16ull) && (clock == 0ull); word += 1ull)
+    const unsigned long long page = 0x7ffe0000ULL;
+    const unsigned long long turns = 1ULL << 26;
+    unsigned long long clock = 0ULL;
+    for (unsigned long long word = 0ULL; (word < 16ULL) && (clock == 0ULL); word += 1ULL)
     {
         Query counts = {0};
-        counts.address = page + (word * 4ull);
+        counts.address = page + (word * 4ULL);
         counts.qualifier = QUERY_ADVANCES;
         counts.turns = turns;
-        clock = (query_put(&counts) == 1u) ? counts.address : 0ull;
+        clock = (query_put(&counts) == 1u) ? counts.address : 0ULL;
     }
-    check_that(clock != 0ull, "a word of the shared page advances, and it is the clock");
+    check_that(clock != 0ULL, "a word of the shared page advances, and it is the clock");
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  the clock, found by probing: 0x");
@@ -74,7 +74,7 @@ int program_main(int argc, char **argv)
         // a pointer widened to the 64-bit integer a query carries, which host_entry.h narrows back to the same pointer
         link[number].address = (unsigned long long)&s_owned[number * 16u];
         link[number].qualifier = QUERY_ADVANCES;
-        link[number].turns = 64ull * number;
+        link[number].turns = 64ULL * number;
     }
 
     QueryOrder order = {0};

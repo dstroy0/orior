@@ -15,7 +15,7 @@
 #include "ui/cli/src/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-#define PAGE 4096ull
+#define PAGE 4096ULL
 
 static unsigned long long s_pool;
 static unsigned long long s_persistent;
@@ -51,7 +51,7 @@ static void assert_full_text_pages(const char *name, unsigned int pages)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = name, .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = s_bytes,
                                 .size = pages * PAGE, .fresh = 1));
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_checks_owner);
     TEST_ASSERT_NOT_NULL(bytes);
@@ -66,10 +66,10 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("pool", s_folder);
-    for (unsigned long long at = 0ull; at < sizeof(s_bytes); at += 1ull)
+    for (unsigned long long at = 0ULL; at < sizeof(s_bytes); at += 1ULL)
     {
         // a character of the alphabet
-        s_bytes[at] = (char)('a' + (at % 26ull));
+        s_bytes[at] = (char)('a' + (at % 26ULL));
     }
 }
 
@@ -80,44 +80,44 @@ void tearDown(void)
 
 void test_a_pool_emptied_for_a_request_is_idle_with_no_cell_allocated(void)
 {
-    TEST_ASSERT_TRUE(cli_pool_made(64ull << 20u));
+    TEST_ASSERT_TRUE(cli_pool_made(64ULL << 20u));
     TEST_ASSERT_TRUE(mmgr_series_cellularum_idle(platform_pool_series()));
 }
 
 void test_a_request_past_the_pool_declared_is_refused(void)
 {
-    TEST_ASSERT_FALSE(cli_pool_made(CLI_POOL_BYTES + 1ull));
+    TEST_ASSERT_FALSE(cli_pool_made(CLI_POOL_BYTES + 1ULL));
 }
 
 void test_a_cell_is_allocated_from_a_pool_emptied_for_a_request(void)
 {
-    TEST_ASSERT_TRUE(cli_pool_made(64ull << 20u));
-    unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ull, g_checks_owner);
+    TEST_ASSERT_TRUE(cli_pool_made(64ULL << 20u));
+    unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     TEST_ASSERT_NOT_NULL(cell);
     g_platform_guard->persistent_buf_release(cell, g_checks_owner);
 }
 
 void test_the_pool_is_not_emptied_while_a_cell_is_allocated(void)
 {
-    unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ull, g_checks_owner);
-    const int made = cli_pool_made(32ull << 20u);
+    unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
+    const int made = cli_pool_made(32ULL << 20u);
     g_platform_guard->persistent_buf_release(cell, g_checks_owner);
     TEST_ASSERT_FALSE(made);
 }
 
 void test_the_pool_is_emptied_once_the_cell_is_released(void)
 {
-    unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ull, g_checks_owner);
+    unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     g_platform_guard->persistent_buf_release(cell, g_checks_owner);
-    TEST_ASSERT_TRUE(cli_pool_made(32ull << 20u));
+    TEST_ASSERT_TRUE(cli_pool_made(32ULL << 20u));
 }
 
 void test_a_new_pool_has_reached_nothing(void)
 {
     pool_created_anew();
     peaks_read();
-    TEST_ASSERT_EQUAL_UINT64(0ull, s_persistent);
-    TEST_ASSERT_EQUAL_UINT64(0ull, s_temporary);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_persistent);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_temporary);
 }
 
 void test_the_owner_table_holds_every_owner_declared_at_its_place(void)
@@ -144,7 +144,7 @@ void test_a_walks_paths_stay_out_of_the_persistent_tier(void)
     EMBED_CALL(cli_files_root_each_context.walk, CliFilesRootEachContextCfg, .root = ".", .each = path_counted,
                .context = &found);
     peaks_read();
-    TEST_ASSERT_EQUAL_UINT64(0ull, s_persistent);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_persistent);
 }
 
 void test_a_walks_paths_are_in_the_temporary_tier(void)
@@ -154,19 +154,19 @@ void test_a_walks_paths_are_in_the_temporary_tier(void)
     EMBED_CALL(cli_files_root_each_context.walk, CliFilesRootEachContextCfg, .root = ".", .each = path_counted,
                .context = &found);
     peaks_read();
-    TEST_ASSERT_NOT_EQUAL(0ull, s_temporary);
+    TEST_ASSERT_NOT_EQUAL(0ULL, s_temporary);
 }
 
 void test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier(void)
 {
     CliFiles files;
     pool_created_anew();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_bytes_internal.work_init, CliFilesBytesCtx, .files = &files, .count = 2ull,
-                                .bytes = 8ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_bytes_internal.work_init, CliFilesBytesCtx, .files = &files, .count = 2ULL,
+                                .bytes = 8ULL));
     (void)EMBED_CALL(cli_files_path_length_internal.put, CliFilesPathLengthCtx, .files = &files, .path = "b",
-                     .length = 1ull);
+                     .length = 1ULL);
     (void)EMBED_CALL(cli_files_path_length_internal.put, CliFilesPathLengthCtx, .files = &files, .path = "a",
-                     .length = 1ull);
+                     .length = 1ULL);
     peaks_read();
     const unsigned long long list_entries = s_persistent;
     const int sorted = EMBED_CALL(cli_files_bytes_internal.sort, CliFilesBytesCtx, .files = &files);
@@ -174,7 +174,7 @@ void test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier
     peaks_read();
     EMBED_CALL(cli_files_bytes_internal.clear, CliFilesBytesCtx, .files = &files);
     TEST_ASSERT_TRUE(sorted);
-    TEST_ASSERT_EQUAL_UINT64(2ull, first);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, first);
     TEST_ASSERT_EQUAL_UINT64(list_entries, s_persistent);
 }
 
@@ -185,8 +185,8 @@ void test_the_languages_are_read_in_the_temporary_tier_and_kept_in_one_cell_size
     TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
                                 .path = "build.zig", .id_out = id));
     peaks_read();
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ull * CLI_NAME_MAX_LEN, s_temporary);
-    TEST_ASSERT_LESS_THAN_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ull * CLI_NAME_MAX_LEN, s_persistent);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ULL * CLI_NAME_MAX_LEN, s_temporary);
+    TEST_ASSERT_LESS_THAN_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ULL * CLI_NAME_MAX_LEN, s_persistent);
 }
 
 void test_a_grammar_a_call_reads_takes_no_persistent_cell(void)
@@ -212,16 +212,16 @@ void test_the_walks_and_the_lists_cells_are_released(void)
     unsigned int found = 0u;
     EMBED_CALL(cli_files_root_each_context.walk, CliFilesRootEachContextCfg, .root = ".", .each = path_counted,
                .context = &found);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_files_views_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_files_views_owner));
 }
 
 void test_a_take_is_counted_to_its_owner(void)
 {
-    void *const counted = g_platform_guard->persistent_buf_alloc(1000ull, g_checks_owner);
+    void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     TEST_ASSERT_NOT_NULL(counted);
     const unsigned long long in_use = mmgr_owner_in_use(g_checks_owner);
     g_platform_guard->persistent_buf_release(counted, g_checks_owner);
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(1000ull, in_use);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(1000ULL, in_use);
 }
 
 // the bytes in use the audit's line for the owner `name` gives, 0 where it has no line
@@ -238,13 +238,13 @@ static unsigned long long listed_in_use(const char *listing, const char *name)
         line += cellul.span_not(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES, .other = "\n"});
         line += (*line != '\0') ? 1u : 0u;
     }
-    return 0ull;
+    return 0ULL;
 }
 
 void test_the_audit_lists_the_owner_with_its_bytes(void)
 {
-    void *const counted = g_platform_guard->persistent_buf_alloc(1000ull, g_checks_owner);
-    VerbaLinea listing = {s_list_result, sizeof(s_list_result), 0ull};
+    void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
+    VerbaLinea listing = {s_list_result, sizeof(s_list_result), 0ULL};
     cli_pool_owners_write(&listing);
     TEST_ASSERT_TRUE(mmgr_line_ok(&listing));
     (void)mmgr_line_finish(&listing);
@@ -256,14 +256,14 @@ void test_the_audit_lists_the_owner_with_its_bytes(void)
 
 void test_a_released_cell_comes_off_its_owner(void)
 {
-    void *const counted = g_platform_guard->persistent_buf_alloc(1000ull, g_checks_owner);
+    void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     g_platform_guard->persistent_buf_release(counted, g_checks_owner);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_checks_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
 void test_a_cell_answers_the_owner_it_counts_to(void)
 {
-    void *const counted = g_platform_guard->persistent_buf_alloc(1000ull, g_checks_owner);
+    void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     TEST_ASSERT_EQUAL_PTR(g_checks_owner, mmgr_owner_of_buf(platform_pool_series(), counted));
     g_platform_guard->persistent_buf_release(counted, g_checks_owner);
     TEST_ASSERT_NULL(mmgr_owner_of_buf(platform_pool_series(), counted));
@@ -273,7 +273,7 @@ void test_a_take_past_the_pool_is_refused_and_counts_nothing(void)
 {
     // the pool's size is a size_t's on the machines this runs on
     TEST_ASSERT_NULL(g_platform_guard->persistent_buf_alloc((size_t)CLI_POOL_BYTES, g_checks_owner));
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_checks_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
 void test_a_file_of_one_page_ends_where_the_file_ends(void)
@@ -314,7 +314,7 @@ void test_a_grown_line_holds_a_long_text_whole(void)
         TEST_ASSERT_EQUAL_MEMORY(s_piece, grown.cell + ((unsigned long long)piece * PIECE), PIECE);
     }
     platform_text_ended(&grown);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_checks_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
 void test_a_grown_line_fills_at_the_max_it_is_given(void)
@@ -325,32 +325,32 @@ void test_a_grown_line_fills_at_the_max_it_is_given(void)
     };
     static char s_piece[PIECE];
     PlatformText grown;
-    platform_text_begun(&grown, 3ull * PIECE, platform_place_g_checks_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&grown, 3ULL * PIECE, platform_place_g_checks_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned int piece = 0u; piece < 4u; piece += 1u)
     {
         mmgr_line_put_n(&grown.line, s_piece, sizeof(s_piece));
     }
     TEST_ASSERT_FALSE(mmgr_line_ok(&grown.line));
-    TEST_ASSERT_EQUAL_UINT64((3ull * PIECE) - 1ull, platform_text_size(&grown));
+    TEST_ASSERT_EQUAL_UINT64((3ULL * PIECE) - 1ULL, platform_text_size(&grown));
     TEST_ASSERT_EQUAL_CHAR('\0', grown.cell[platform_text_size(&grown)]);
     platform_text_ended(&grown);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_checks_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
 void test_a_grown_line_begun_over_again_keeps_its_cell_at_the_size_it_grew_to(void)
 {
     PlatformText grown;
-    platform_text_begun(&grown, 1ull << 20u, platform_place_g_checks_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&grown, 1ULL << 20u, platform_place_g_checks_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_put(&grown.line, "some text that grows the line past its first cell's worth of bytes");
     const unsigned long long capacity = grown.capacity;
     platform_text_reset(&grown);
-    TEST_ASSERT_EQUAL_UINT64(0ull, platform_text_size(&grown));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, platform_text_size(&grown));
     TEST_ASSERT_EQUAL_UINT64(capacity, grown.capacity);
     mmgr_line_put(&grown.line, "ab");
-    TEST_ASSERT_EQUAL_UINT64(2ull, platform_text_size(&grown));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, platform_text_size(&grown));
     TEST_ASSERT_EQUAL_MEMORY("ab", grown.cell, 2u);
     platform_text_ended(&grown);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_checks_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
 void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run(void)
@@ -359,7 +359,7 @@ void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports
     char pool[32];
     VerbaLinea out = mmgr_line_over(text, sizeof(text));
     VerbaLinea pool_line = mmgr_line_over(pool, sizeof(pool));
-    void *const counted = g_platform_guard->persistent_buf_alloc(1000ull, g_checks_owner);
+    void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     g_platform_guard->persistent_buf_release(counted, g_checks_owner);
     cli_pool_owner_usage_write(g_checks_owner, &out);
     (void)mmgr_line_finish(&out);
@@ -371,7 +371,7 @@ void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports
         EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = text, .size = out.at, .suffix = " 0"),
         text);
     TEST_ASSERT_EQUAL_UINT64(
-        2ull, EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = text, .size = out.at, .byte = ' '));
+        2ULL, EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = text, .size = out.at, .byte = ' '));
     // a process in no run reports nothing, and the telemetry line goes to the error stream
     cli_pool_peaks_report();
     cli_pool_reported("checks", &out);
@@ -408,14 +408,14 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
     const unsigned long long began = cli_clock_milliseconds();
     while ((g_platform_guard->buf_available() <= gap) && ((cli_clock_milliseconds() - began) < PATIENCE_MS))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 50ull);
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 50ULL);
     }
     TEST_ASSERT_GREATER_THAN_UINT64(gap, g_platform_guard->buf_available());
     TEST_ASSERT_TRUE(
         g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = cell, .dst = s_read, .bytes = CELL_BYTES}));
     TEST_ASSERT_EQUAL_MEMORY(s_written, s_read, CELL_BYTES);
     TEST_ASSERT_TRUE(g_platform_guard->movable_buf_release(cell, g_checks_owner));
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_checks_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
     // a pool reset stops the mover first and then restarts it: a movable allocation succeeds after the reset as before
     TEST_ASSERT_TRUE_MESSAGE(cli_pool_made(CLI_POOL_BYTES), "the pool made anew with the mover running");
     const CarcerMovableEntry *const again = g_platform_guard->movable_buf_alloc(CELL_BYTES, g_checks_owner);

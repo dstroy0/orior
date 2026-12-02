@@ -38,7 +38,7 @@ static void print_discarded(const CliEachLineSizeCfg *args)
 // the folder of `path`, its last part cut, into `folder`, QUERY_PATH_MAX_LEN bytes
 static void folder_of(const char *path, char *folder)
 {
-    memor.cpy(&(MemoriaCfg){.dst = folder, .src = path, .bytes = CLI_UNITY_LENGTH(path) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = folder, .src = path, .bytes = CLI_UNITY_LENGTH(path) + 1ULL});
     char *cut = folder + CLI_UNITY_LENGTH(folder);
     while ((cut > folder) && (cut[-1] != '/') && (cut[-1] != '\\'))
     {
@@ -65,7 +65,7 @@ static void tree_required(void)
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ULL});
     for (char *at = s_root; at[0] != '\0'; at += 1)
     {
         at[0] = (at[0] == '\\') ? '/' : at[0];
@@ -76,7 +76,7 @@ static void tree_required(void)
 static void writer_built(const char *name, char *out, QueryWriter *writer)
 {
     char compiler[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     tree_required();
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
                     .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
@@ -84,7 +84,7 @@ static void writer_built(const char *name, char *out, QueryWriter *writer)
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
     }
     char under[QUERY_PATH_MAX_LEN];
-    VerbaLinea line = {under, sizeof(under), 0ull};
+    VerbaLinea line = {under, sizeof(under), 0ULL};
     mmgr_line_put(&line, "build/query_test/");
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
@@ -92,7 +92,7 @@ static void writer_built(const char *name, char *out, QueryWriter *writer)
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out));
     memor.set(&(MemoriaCfg){.dst = writer, .val = 0, .bytes = sizeof(*writer)});
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     const int built = EMBED_CALL(query_name_capacity_internal.tool_built_into, QueryNameCapacityCtx, .root = s_root,
                                  .programs = &s_programs, .name = "orior_qry_writer", .out_text = out,
                                  .binary = writer->binary, .capacity = sizeof(writer->binary), .err_msg = &err_msg);
@@ -100,7 +100,7 @@ static void writer_built(const char *name, char *out, QueryWriter *writer)
     // where the build fails, the message gives the build's own error
     TEST_ASSERT_TRUE_MESSAGE(built, s_error);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "query1-test.qry", .joined = writer->qry);
-    memor.cpy(&(MemoriaCfg){.dst = writer->top, .src = s_root, .bytes = CLI_UNITY_LENGTH(s_root) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = writer->top, .src = s_root, .bytes = CLI_UNITY_LENGTH(s_root) + 1ULL});
     writer->path = s_programs.run_path(s_programs.context);
 }
 
@@ -108,7 +108,7 @@ static void writer_built(const char *name, char *out, QueryWriter *writer)
 static int latest_is(const QueryWriter *writer, const char *name, const char *text)
 {
     const unsigned char *bytes = NULL;
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     return EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = writer, .name = name,
                       .bytes_u8s = &bytes, .size_pointer = &size) &&
            (size == CLI_UNITY_LENGTH(text)) &&
@@ -124,34 +124,34 @@ static void run_lived(void)
         return;
     }
     char out[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     writer_built("writer", out, &s_writer);
     s_life.run_result = 1;
     s_life.running_before_start = EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &s_writer);
-    unsigned long long process = 0ull;
+    unsigned long long process = 0ULL;
     s_life.started = EMBED_CALL(query_writer_internal.writer_start, QueryWriterCtx, .writer = &s_writer,
                                 .process_u64s = &process, .err_msg = &err_msg);
     s_life.ready = EMBED_CALL(query_writer_internal.writer_init, QueryWriterCtx, .writer = &s_writer) &&
                    EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &s_writer);
     s_life.joined =
         EMBED_CALL(query_err_msg_writer_internal.writer_join, QueryErrMsgWriterCtx, .writer_out = &s_writer);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_writer, .name = "a.txt",
-                     .bytes = "one\ntwo\n", .size = 8ull, .priority = QRY_ORDINARY, .err_msg = &err_msg);
+                     .bytes = "one\ntwo\n", .size = 8ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg);
     s_life.record_read = latest_is(&s_writer, "a.txt", "one\ntwo\n");
     const unsigned char *bytes = NULL;
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     s_life.absent_read = EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_writer,
                                     .name = "none.txt", .bytes_u8s = &bytes, .size_pointer = &size);
     EMBED_CALL(query_err_msg_writer_internal.writer_part, QueryErrMsgWriterCtx, .writer_out = &s_writer);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     (void)EMBED_CALL(query_err_msg_writer_internal.writer_stop, QueryErrMsgWriterCtx, .writer_out = &s_writer,
                      .err_msg = &err_msg);
-    PlatformProgram waited = {process, 0ull};
+    PlatformProgram waited = {process, 0ULL};
     (void)EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &waited);
     s_life.running_after_stop = EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &s_writer);
     s_life.read_after_stop = latest_is(&s_writer, "a.txt", "one\ntwo\n");
-    VerbaLinea line = {s_life.whole, sizeof(s_life.whole), 0ull};
+    VerbaLinea line = {s_life.whole, sizeof(s_life.whole), 0ULL};
     s_life.patterns_read = EMBED_CALL(query_count_name_internal.writer_read, QueryCountNameCtx, .writer = &s_writer,
                                       .name = "a.txt", .joined = &line);
     s_life.full_size = line.at;
@@ -183,7 +183,7 @@ void test_every_role_has_a_readable_name(void)
 void test_the_c_compiler_is_found_on_the_path_or_reported(void)
 {
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const int found = EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
                                  .role = QUERY_ROLE_C, .path = path, .capacity = sizeof(path), .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -200,7 +200,7 @@ void test_the_c_compiler_is_found_on_the_path_or_reported(void)
 void test_a_program_adjacent_nvcc_is_looked_for_adjacent_it(void)
 {
     char nvcc[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
                     .role = QUERY_ROLE_NVCC, .path = nvcc, .capacity = sizeof(nvcc), .err_msg = &err_msg))
     {
@@ -210,7 +210,7 @@ void test_a_program_adjacent_nvcc_is_looked_for_adjacent_it(void)
     char real[QUERY_PATH_MAX_LEN];
     char one[QUERY_PATH_MAX_LEN];
     char other[QUERY_PATH_MAX_LEN];
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
                                 .role = QUERY_ROLE_NVDISASM, .path = nvdisasm, .capacity = sizeof(nvdisasm),
                                 .err_msg = &err_msg));
@@ -226,11 +226,11 @@ void test_a_missing_program_is_reported_by_its_name(void)
 {
     const QueryPrograms nothing = {nothing_found, NULL, NULL};
     char path[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_FALSE(EMBED_CALL(nothing.program, QueryEachRolePathCapacityErrMsgCfg, .context = nothing.context,
                                  .role = QUERY_ROLE_PYTHON, .path = path, .capacity = sizeof(path),
                                  .err_msg = &err_msg));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_line_finish(&err_msg));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&err_msg));
     TEST_ASSERT_EQUAL_STRING("python is not found", s_error);
 }
 
@@ -290,15 +290,15 @@ void test_a_programs_exit_code_and_output_are_teed_into_the_run(void)
     static char s_console[4096];
     char out[QUERY_PATH_MAX_LEN];
     char python[QUERY_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ull};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     writer_built("tee", out, &s_writer);
     if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
                     .role = QUERY_ROLE_PYTHON, .path = python, .capacity = sizeof(python), .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no Python to tee with");
     }
-    unsigned long long process = 0ull;
-    err_msg.at = 0ull;
+    unsigned long long process = 0ULL;
+    err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(query_writer_internal.writer_start, QueryWriterCtx, .writer = &s_writer,
                                 .process_u64s = &process, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(query_writer_internal.writer_init, QueryWriterCtx, .writer = &s_writer));
@@ -308,25 +308,25 @@ void test_a_programs_exit_code_and_output_are_teed_into_the_run(void)
                             0u,     ""};
     const char *const words[4] = {python, "-c", "import sys; print('out'); print('err', file=sys.stderr); sys.exit(3)",
                                   NULL};
-    long long code = 0ll;
-    err_msg.at = 0ull;
+    long long code = 0LL;
+    err_msg.at = 0ULL;
     const int teed =
         EMBED_CALL(query_words_name_internal.writer_tee, QueryWordsNameCtx, .writer = &s_writer, .context = &context,
                    .name = "teed", .words = words, .code = &code, .err_msg = &err_msg);
-    VerbaLinea console = {s_console, sizeof(s_console), 0ull};
+    VerbaLinea console = {s_console, sizeof(s_console), 0ULL};
     // the tee writes a piece at a time, a blob each: every blob joined is the console
     (void)EMBED_CALL(query_count_name_internal.writer_read, QueryCountNameCtx, .writer = &s_writer,
                      .name = "teed.console", .joined = &console);
     (void)mmgr_line_finish(&console);
     EMBED_CALL(query_err_msg_writer_internal.writer_part, QueryErrMsgWriterCtx, .writer_out = &s_writer);
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     (void)EMBED_CALL(query_err_msg_writer_internal.writer_stop, QueryErrMsgWriterCtx, .writer_out = &s_writer,
                      .err_msg = &err_msg);
-    PlatformProgram waited = {process, 0ull};
+    PlatformProgram waited = {process, 0ULL};
     (void)EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &waited);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
     TEST_ASSERT_TRUE(teed);
-    TEST_ASSERT_EQUAL_INT64(3ll, code);
+    TEST_ASSERT_EQUAL_INT64(3LL, code);
     CLI_TEST_ASSERT_CONTAINS("out", s_console);
     CLI_TEST_ASSERT_CONTAINS("err", s_console);
 }

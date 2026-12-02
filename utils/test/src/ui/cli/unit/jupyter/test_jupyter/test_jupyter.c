@@ -8,7 +8,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // how long a kernel is waited for, in milliseconds
-#define JUPYTER_PATIENCE 30000ull
+#define JUPYTER_PATIENCE 30000ULL
 
 static const char s_header[] = "{\"msg_id\":\"m1\",\"msg_type\":\"execute_request\"}";
 static const char s_content[] = "{\"code\":\"1\"}";
@@ -56,33 +56,33 @@ static unsigned int s_debug_port_again;
 static void frames_signed(void)
 {
     char signed_text[256];
-    VerbaLinea signed_parts = {signed_text, sizeof(signed_text), 0ull};
+    VerbaLinea signed_parts = {signed_text, sizeof(signed_text), 0ULL};
     mmgr_line_put(&signed_parts, s_header);
     mmgr_line_put(&signed_parts, "{}{}");
     mmgr_line_put(&signed_parts, s_content);
-    VerbaLinea hex = {s_signature, sizeof(s_signature), 0ull};
-    EMBED_CALL(cli_digest_text.hmac_sha256_text, CliDigestTextCfg, .key = "secret", .key_size = 6ull, .message = signed_text, .message_size = signed_parts.at, .text = &hex);
+    VerbaLinea hex = {s_signature, sizeof(s_signature), 0ULL};
+    EMBED_CALL(cli_digest_text.hmac_sha256_text, CliDigestTextCfg, .key = "secret", .key_size = 6ULL, .message = signed_text, .message_size = signed_parts.at, .text = &hex);
     s_signature_size = hex.at;
-    memor.cpy(&(MemoriaCfg){.dst = s_kernel.key, .src = "secret", .bytes = 7ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_kernel.key, .src = "secret", .bytes = 7ULL});
     s_reader.kernel = &s_kernel;
     s_reader.channel = "shell";
-    s_frames[0] = (CliZmtpFrame){(const unsigned char *)"route", 5ull};
-    s_frames[1] = (CliZmtpFrame){(const unsigned char *)"<IDS|MSG>", 9ull};
+    s_frames[0] = (CliZmtpFrame){(const unsigned char *)"route", 5ULL};
+    s_frames[1] = (CliZmtpFrame){(const unsigned char *)"<IDS|MSG>", 9ULL};
     s_frames[2] = (CliZmtpFrame){(const unsigned char *)s_signature, s_signature_size};
     s_frames[3] = (CliZmtpFrame){(const unsigned char *)s_header, sizeof(s_header) - 1u};
-    s_frames[4] = (CliZmtpFrame){(const unsigned char *)"{}", 2ull};
-    s_frames[5] = (CliZmtpFrame){(const unsigned char *)"{}", 2ull};
+    s_frames[4] = (CliZmtpFrame){(const unsigned char *)"{}", 2ULL};
+    s_frames[5] = (CliZmtpFrame){(const unsigned char *)"{}", 2ULL};
     s_frames[6] = (CliZmtpFrame){(const unsigned char *)s_content, sizeof(s_content) - 1u};
 }
 
 // a message a kernel sent recorded, a line each
 static void message_recorded(const CliKernelRecvCfg *args)
 {
-    if (s_messages_at + args->size + 1ull < sizeof(s_messages))
+    if (s_messages_at + args->size + 1ULL < sizeof(s_messages))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_messages + s_messages_at, .src = args->message, .bytes = args->size});
         s_messages[s_messages_at + args->size] = '\n';
-        s_messages_at += args->size + 1ull;
+        s_messages_at += args->size + 1ULL;
     }
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
@@ -93,7 +93,7 @@ static unsigned int message_found(const char *id, const char *type, const char *
 {
     const unsigned long long size = s_messages_at;
     memor.cpy(&(MemoriaCfg){.dst = s_seen, .src = s_messages, .bytes = size});
-    for (unsigned long long at = 0ull; at < size;)
+    for (unsigned long long at = 0ULL; at < size;)
     {
         const char *const end = memor.chr(&(MemoriaCfg){.src = s_seen + at, .val = '\n', .bytes = size - at});
         // a line ends inside what was seen, past its start
@@ -101,7 +101,7 @@ static unsigned int message_found(const char *id, const char *type, const char *
         unsigned int one = CLI_JSON_NONE;
         const CliJson *const json = cli_unity_parsed(s_seen + at, length, &one);
         s_json = json;
-        at += length + 1ull;
+        at += length + 1ULL;
         const char *const msg_type = cli_unity_member_text(one, "msg_type");
         const int parent_matches = cellul.eq(&(CatenaFinitaCfg){.src = cli_unity_member_text(one, "parent"), .other = id, .cap = CLI_POOL_BYTES});
         const int type_matches = cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = type, .cap = CLI_POOL_BYTES}) || ((other != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = other, .cap = CLI_POOL_BYTES}));
@@ -125,7 +125,7 @@ static void idle_waited(const char *id)
     const unsigned long long until = cli_clock_milliseconds() + JUPYTER_PATIENCE;
     while ((message_found(id, "status", NULL, "execution_state", NULL, "idle") == CLI_JSON_NONE) && (cli_clock_milliseconds() < until))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ull);
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ULL);
     }
 }
 
@@ -138,7 +138,7 @@ static int python_found(void)
         return s_python_found;
     }
     s_python_known = 1;
-    VerbaLinea out = {s_specs, sizeof(s_specs), 0ull};
+    VerbaLinea out = {s_specs, sizeof(s_specs), 0ULL};
     EMBED_CALL(cli_jupyter_out.specs_write, CliJupyterOutCfg, .out = &out);
     unsigned int specs = CLI_JSON_NONE;
     const CliJson *const json = cli_unity_parsed(s_specs, out.at, &specs);
@@ -160,7 +160,7 @@ static int python_found(void)
 static void code_run(CliKernel *kernel, const char *code, char *id)
 {
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     id[0] = '\0';
     (void)EMBED_CALL(cli_jupyter_err_msg_kernel_length.execute, CliJupyterErrMsgKernelLengthCfg, .kernel = kernel, .code = code, .length = CLI_UNITY_LENGTH(code), .id = id, .err_msg = &err_msg);
 }
@@ -175,7 +175,7 @@ static void cells_run_result(void)
     s_cells_run_result = 1;
     char folder[CLI_PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("jupyter_cells", folder);
     CliKernel *const kernel = EMBED_CALL(cli_jupyter_spec.start, CliJupyterSpecCfg, .spec_read = &s_spec, .folder = folder, .recv = message_recorded, .context = NULL, .err_msg = &err_msg);
     s_cells_started = kernel != NULL;
@@ -198,7 +198,7 @@ static void cells_run_result(void)
     s_interrupted = EMBED_CALL(cli_jupyter_err_msg_kernel_file.interrupt, CliJupyterErrMsgKernelFileCfg, .kernel = kernel, .err_msg = &err_msg);
     idle_waited(looping);
     s_interrupt_stopped = message_found(looping, "error", NULL, "ename", NULL, "KeyboardInterrupt") != CLI_JSON_NONE;
-    s_kernel_stopped = !EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ull);
+    s_kernel_stopped = !EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
     EMBED_CALL(cli_jupyter_err_msg_kernel_file.free, CliJupyterErrMsgKernelFileCfg, .kernel = kernel);
 }
 
@@ -209,10 +209,10 @@ static const char *run_result(const char *id)
     unsigned int found = message_found(id, "execute_result", "error", NULL, NULL, NULL);
     while ((found == CLI_JSON_NONE) && (cli_clock_milliseconds() < until))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ull);
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ULL);
         found = message_found(id, "execute_result", "error", NULL, NULL, NULL);
     }
-    VerbaLinea result = {s_result, sizeof(s_result), 0ull};
+    VerbaLinea result = {s_result, sizeof(s_result), 0ULL};
     if (found != CLI_JSON_NONE)
     {
         const unsigned int content = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = found, .name = "content");
@@ -241,7 +241,7 @@ static void debug_run_result(void)
     s_debug_run_result = 1;
     char folder[CLI_PATH_MAX_LEN];
     char file[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_debug_error, sizeof(s_debug_error), 0ull};
+    VerbaLinea err_msg = {s_debug_error, sizeof(s_debug_error), 0ULL};
     cli_unity_folder("jupyter_debug_cell", folder);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "cell.py", .joined = file);
     (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file, .bytes = s_file_code, .size = sizeof(s_file_code) - 1u);
@@ -251,12 +251,12 @@ static void debug_run_result(void)
     {
         return;
     }
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     if (!EMBED_CALL(cli_jupyter_err_msg_kernel_file.debug_next, CliJupyterErrMsgKernelFileCfg, .kernel = kernel, .file = file, .port = &s_debug_port, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
         s_debugpy_absent = 1;
-        (void)EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ull);
+        (void)EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
         EMBED_CALL(cli_jupyter_err_msg_kernel_file.free, CliJupyterErrMsgKernelFileCfg, .kernel = kernel);
         return;
     }
@@ -264,14 +264,14 @@ static void debug_run_result(void)
     code_run(kernel, "import sys\nsys._getframe().f_code.co_filename + ''", id);
     s_other_code_named_by_file = cellul.find(&(CatenaFinitaCfg){.src = run_result(id), .cap = CLI_POOL_BYTES, .other = "cell.py", .other_cap = CLI_POOL_BYTES}) != NULL;
     code_run(kernel, s_file_code, id);
-    VerbaLinea named = {s_debug_named, sizeof(s_debug_named), 0ull};
+    VerbaLinea named = {s_debug_named, sizeof(s_debug_named), 0ULL};
     mmgr_line_put(&named, run_result(id));
     (void)mmgr_line_finish(&named);
     code_run(kernel, s_file_code, id);
     s_later_run_named_by_file = cellul.find(&(CatenaFinitaCfg){.src = run_result(id), .cap = CLI_POOL_BYTES, .other = "cell.py", .other_cap = CLI_POOL_BYTES}) != NULL;
-    err_msg.at = 0ull;
+    err_msg.at = 0ULL;
     s_debug_prepared_again = EMBED_CALL(cli_jupyter_err_msg_kernel_file.debug_next, CliJupyterErrMsgKernelFileCfg, .kernel = kernel, .file = file, .port = &s_debug_port_again, .err_msg = &err_msg);
-    (void)EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ull);
+    (void)EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
     EMBED_CALL(cli_jupyter_err_msg_kernel_file.free, CliJupyterErrMsgKernelFileCfg, .kernel = kernel);
 }
 
@@ -303,7 +303,7 @@ void test_a_signed_message_reads_back_with_its_type(void)
 {
     char out[512];
     char parent[CLI_KERNEL_ID];
-    VerbaLinea message = {out, sizeof(out), 0ull};
+    VerbaLinea message = {out, sizeof(out), 0ULL};
     frames_signed();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_jupyter_out_internal.kernel_message_write, CliJupyterOutCtx, .reader = &s_reader, .frames = s_frames, .count = 7u, .out = &message, .parent_out = parent));
     unsigned int root = CLI_JSON_NONE;
@@ -315,7 +315,7 @@ void test_a_signed_message_reads_back_with_its_content(void)
 {
     char out[512];
     char parent[CLI_KERNEL_ID];
-    VerbaLinea message = {out, sizeof(out), 0ull};
+    VerbaLinea message = {out, sizeof(out), 0ULL};
     frames_signed();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_jupyter_out_internal.kernel_message_write, CliJupyterOutCtx, .reader = &s_reader, .frames = s_frames, .count = 7u, .out = &message, .parent_out = parent));
     unsigned int root = CLI_JSON_NONE;
@@ -327,7 +327,7 @@ void test_a_forged_message_does_not_read_back(void)
 {
     char out[512];
     char parent[CLI_KERNEL_ID];
-    VerbaLinea message = {out, sizeof(out), 0ull};
+    VerbaLinea message = {out, sizeof(out), 0ULL};
     frames_signed();
     s_frames[6].bytes = (const unsigned char *)s_forged;
     s_frames[6].size = sizeof(s_forged) - 1u;

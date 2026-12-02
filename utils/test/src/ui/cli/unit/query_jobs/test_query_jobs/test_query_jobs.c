@@ -26,7 +26,7 @@ static void line_recorded(const CliEachDisplayedCfg *args)
 {
     if (s_displayed_count < 4u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = s_displayed[s_displayed_count], .src = args->displayed, .bytes = CLI_UNITY_LENGTH(args->displayed) + 1ull});
+        memor.cpy(&(MemoriaCfg){.dst = s_displayed[s_displayed_count], .src = args->displayed, .bytes = CLI_UNITY_LENGTH(args->displayed) + 1ULL});
         s_displayed_count += 1u;
     }
 }
@@ -40,14 +40,14 @@ static unsigned int lines_displayed(unsigned int job, const char *const *pairs, 
         char key[CLI_NAME_MAX_LEN];
         const char *const equals = cellul.chr(&(CatenaFinitaCfg){.src = pairs[at], .cap = CLI_POOL_BYTES, .byte = '='});
         // the `=` lies in the pair, past its start
-        const unsigned long long length = (equals != NULL) ? (unsigned long long)(equals - pairs[at]) : 0ull;
+        const unsigned long long length = (equals != NULL) ? (unsigned long long)(equals - pairs[at]) : 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = key, .src = pairs[at], .bytes = length});
         key[length] = '\0';
         EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = key, .value = (equals != NULL) ? equals + 1 : "");
     }
     s_displayed_count = 0u;
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_runner_err_msg_root.show, CliRunnerErrMsgRootCfg, .root = s_root, .catalog = &s_catalog, .job = job, .values = &s_values, .each = line_recorded, .context = NULL, .err_msg = &err_msg);
     return s_displayed_count;
 }
@@ -80,7 +80,7 @@ void setUp(void)
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = table, .relative = s_coordinates[at], .joined = path);
-        TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ull));
+        TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "", .size = 0ULL));
     }
     EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 64u, .params = s_params, .params_max = 512u, .steps = s_steps, .steps_max = 64u, .request = s_args, .args_max = 1024u, .lists = s_lists, .lists_max = 2048u, .text_out = s_text, .text_max = sizeof(s_text));
     EMBED_CALL(cli_catalog_root.query_jobs, CliCatalogRootCfg, .root = s_root, .catalog = &s_catalog);
@@ -166,7 +166,7 @@ void test_the_toolchains_find_the_c_compiler_or_report_error(void)
     const QueryPrograms programs = cli_protocol_programs();
     char path[CLI_PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int found = EMBED_CALL(programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = programs.context, .role = QUERY_ROLE_C, .path = path, .capacity = sizeof(path), .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     if (found)

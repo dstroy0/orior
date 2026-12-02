@@ -8,7 +8,7 @@
 
 #define TEST_EVENTS 64u
 #define TEST_SCENARIO_JOBS 12u
-#define TEST_NEVER 0xFFFFFFFFFFFFFFFFull
+#define TEST_NEVER 0xFFFFFFFFFFFFFFFFULL
 
 typedef struct
 {

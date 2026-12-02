@@ -39,7 +39,7 @@ static void check_that(int passed, const char *what)
 }
 
 // the file joined as a check reads it
-static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ull];
+static char s_text_bytes[QRY_WRITER_RING_BYTES / 2ULL];
 
 // `file`'s lines joined, each ended by a newline, into s_text_bytes: s_text_bytes, or NULL where they did not fit
 static const char *joined(const KrfFile *file)

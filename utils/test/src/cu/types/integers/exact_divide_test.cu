@@ -12,7 +12,7 @@
 #define DIVIDE_WIDE_TRIALS 4000u
 #define EXACT_TRIALS 20000u
 #define GCD_TRIALS 4000u
-#define DIVIDE_KEY 0x444956ull
+#define DIVIDE_KEY 0x444956ULL
 
 static int s_checks = 0;
 static int s_failed = 0;
@@ -44,18 +44,18 @@ static void check(const char *name, int ok)
 static unsigned long long divide_mix(unsigned long long value)
 {
     value ^= value >> 33u;
-    value *= 0xFF51AFD7ED558CCDull;
+    value *= 0xFF51AFD7ED558CCDULL;
     value ^= value >> 33u;
-    value *= 0xC4CEB9FE1A85EC53ull;
+    value *= 0xC4CEB9FE1A85EC53ULL;
     value ^= value >> 33u;
     return value;
 }
 
-static unsigned long long s_counter = 0ull;
+static unsigned long long s_counter = 0ULL;
 
 static unsigned int divide_draw(void)
 {
-    s_counter += 1ull;
+    s_counter += 1ULL;
     // the low word of the mixed counter
     return (unsigned int)divide_mix(DIVIDE_KEY ^ divide_mix(s_counter));
 }

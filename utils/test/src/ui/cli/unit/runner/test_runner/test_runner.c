@@ -36,7 +36,7 @@ static void bash_required(void)
 {
     char bash[CLI_PATH_MAX_LEN];
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_runner_name.bash, CliRunnerNameCfg, .path = bash, .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("the machine has no bash");
@@ -46,9 +46,9 @@ static void bash_required(void)
 // the command of the catalog's first step with the values, its line into s_displayed
 static void command_created(void)
 {
-    VerbaLinea line = {s_displayed, sizeof(s_displayed), 0ull};
+    VerbaLinea line = {s_displayed, sizeof(s_displayed), 0ULL};
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_runner_command_table.command, CliRunnerCommandCfg, .root = ".", .catalog = &s_catalog, .step = &s_catalog.step[0], .values = &s_values, .command = &s_command, .displayed = &line, .err_msg = &err_msg));
     (void)mmgr_line_finish(&line);
 }
@@ -84,12 +84,12 @@ static int words_split(const char *text)
     s_words.used = 0u;
     s_words.full = 0;
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_runner_text.shell_words, CliRunnerTextCfg, .text = text, .words = &s_words, .err_msg = &err_msg))
     {
         return 0;
     }
-    VerbaLinea line = {s_words_text, sizeof(s_words_text), 0ull};
+    VerbaLinea line = {s_words_text, sizeof(s_words_text), 0ULL};
     for (unsigned int at = 0u; at < s_words.count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -114,7 +114,7 @@ void test_stop_ends_a_build_at_once(void)
     char root[CLI_PATH_MAX_LEN];
     char src[CLI_PATH_MAX_LEN];
     char why[512];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)cli_container_init();
     cli_unity_folder("runner_stop", root);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "src", .joined = src);
@@ -126,14 +126,14 @@ void test_stop_ends_a_build_at_once(void)
     EMBED_CALL(cli_catalog_key_values.values_begin, CliCatalogKeyValuesCfg, .values_out = &s_values);
     EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "arguments", .value = "");
     EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "trace", .value = "quiet");
-    unsigned long long run = 0ull;
+    unsigned long long run = 0ULL;
     const CliRunSink sink = {run_ended, NULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_runner_err_msg.runs_start, CliRunnerErrMsgCfg, .sink = sink, .root = root, .catalog = &s_catalog, .job = job, .values = &s_values, .run_number_pointer = &run, .err_msg = &err_msg));
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1500u);
     const unsigned long long stop_ms = cli_clock_milliseconds();
     (void)EMBED_CALL(cli_runner_err_msg_run_number.runs_stop, CliRunnerErrMsgRunNumberCfg, .run_number = run, .err_msg = &err_msg);
     EMBED_CALL(cli_runner_err_msg_run_number.runs_wait, CliRunnerErrMsgRunNumberCfg, .run_number = run);
-    TEST_ASSERT_LESS_THAN_UINT64(5000ull, cli_clock_milliseconds() - stop_ms);
+    TEST_ASSERT_LESS_THAN_UINT64(5000ULL, cli_clock_milliseconds() - stop_ms);
 }
 
 void test_a_setting_is_set_in_the_steps_environment(void)
@@ -223,13 +223,13 @@ void test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared(v
     s_lines.text_bytes = s_line_text;
     s_lines.line_bytes = s_line_records;
     s_lines.positioned = 0;
-    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = "alpha", .length = 5ull);
-    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = "be", .length = 2ull);
+    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = "alpha", .length = 5ULL);
+    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = "be", .length = 2ULL);
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = &s_lines));
-    TEST_ASSERT_EQUAL_UINT64(5ull, EMBED_CALL(cli_runner_lines_index.lines_longest, CliRunnerLinesIndexCfg, .lines_read = &s_lines));
-    TEST_ASSERT_EQUAL_UINT64(5ull, EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg, .lines_read = &s_lines, .index = 0u, .out = out, .capacity = sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, EMBED_CALL(cli_runner_lines_index.lines_longest, CliRunnerLinesIndexCfg, .lines_read = &s_lines));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg, .lines_read = &s_lines, .index = 0u, .out = out, .capacity = sizeof(out)));
     TEST_ASSERT_EQUAL_STRING("alpha", out);
-    TEST_ASSERT_EQUAL_UINT64(2ull, EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg, .lines_read = &s_lines, .index = 1u, .out = out, .capacity = sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg, .lines_read = &s_lines, .index = 1u, .out = out, .capacity = sizeof(out)));
     TEST_ASSERT_EQUAL_STRING("be", out);
     cli_lines_clear(&(CliRunLinesCfg){.lines = &s_lines});
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = &s_lines));

@@ -4,7 +4,7 @@
 #include "../../../../../../../includes/platform/platform_device.h"
 #include "record_tower_test_internal.h"
 
-static unsigned long long s_tower_test_state = 0x243F6A8885A308D3ull;
+static unsigned long long s_tower_test_state = 0x243F6A8885A308D3ULL;
 
 unsigned int tower_test_random(void)
 {
@@ -43,25 +43,25 @@ unsigned short tower_test_sample(unsigned int volume, unsigned int position)
 // `bits` of a field's word read back signed
 long long tower_test_signed(unsigned int word, unsigned int bits)
 {
-    const unsigned long long raw = (bits < 32u) ? ((unsigned long long)word & ((1ull << bits) - 1ull)) : word;
-    const unsigned long long top = 1ull << (bits - 1u);
+    const unsigned long long raw = (bits < 32u) ? ((unsigned long long)word & ((1ULL << bits) - 1ULL)) : word;
+    const unsigned long long top = 1ULL << (bits - 1u);
     // the raw value is below 2^32. It and 2 top widen to long long exactly
-    return ((raw & top) != 0ull) ? ((long long)raw - (long long)(2ull * top)) : (long long)raw;
+    return ((raw & top) != 0ULL) ? ((long long)raw - (long long)(2ULL * top)) : (long long)raw;
 }
 
 // one output's value from a lane's record: its out_bits of two's complement, the top written bit the sign; every
 // output here is narrower than 64 bits
 long long tower_test_take(const unsigned int *record, const DeviceRecordStep *step)
 {
-    unsigned long long word = 0ull;
+    unsigned long long word = 0ULL;
     for (unsigned int bit = 0u; bit < step->out_bits; bit += 1u)
     {
         const unsigned int from = step->out_offset + bit;
         word |= (unsigned long long)((record[from / 32u] >> (from % 32u)) & 1u) << bit;
     }
-    if ((step->out_bits < 64u) && (((word >> (step->out_bits - 1u)) & 1ull) != 0ull))
+    if ((step->out_bits < 64u) && (((word >> (step->out_bits - 1u)) & 1ULL) != 0ULL))
     {
-        word |= ~0ull << step->out_bits;
+        word |= ~0ULL << step->out_bits;
     }
     // the word is the value's two's complement. The conversion reads it back signed
     return (long long)word;
@@ -70,9 +70,9 @@ long long tower_test_take(const unsigned int *record, const DeviceRecordStep *st
 // the oracle's floor of value / 2^shift: C's quotient toward zero, one less where a negative value leaves a remainder
 static long long tower_test_floor(long long value, unsigned int shift)
 {
-    const long long divisor = 1ll << shift;
+    const long long divisor = 1LL << shift;
     const long long quotient = value / divisor;
-    return ((value % divisor) != 0ll) && (value < 0ll) ? (quotient - 1ll) : quotient;
+    return ((value % divisor) != 0LL) && (value < 0LL) ? (quotient - 1LL) : quotient;
 }
 
 // the most levels of a block: each halves every extent, and so an extent below 2^64 reaches 1 in 64
@@ -83,17 +83,17 @@ static long long tower_test_floor(long long value, unsigned int shift)
 void tower_test_oracle(const unsigned long long extent[4], const TowerLiftingStep *rules, unsigned int rule_count,
                        long long *values, int inverse)
 {
-    const unsigned long long stride[4] = {extent[1] * extent[2] * extent[3], extent[2] * extent[3], extent[3], 1ull};
+    const unsigned long long stride[4] = {extent[1] * extent[2] * extent[3], extent[2] * extent[3], extent[3], 1ULL};
     unsigned long long levels[TOWER_TEST_LEVELS][4];
     unsigned int level_count = 0u;
     unsigned long long active[4] = {extent[0], extent[1], extent[2], extent[3]};
-    while (((active[0] > 1ull) || (active[1] > 1ull) || (active[2] > 1ull) || (active[3] > 1ull)) &&
+    while (((active[0] > 1ULL) || (active[1] > 1ULL) || (active[2] > 1ULL) || (active[3] > 1ULL)) &&
            (level_count < TOWER_TEST_LEVELS))
     {
         for (unsigned int axis = 0u; axis < 4u; axis += 1u)
         {
             levels[level_count][axis] = active[axis];
-            active[axis] = (active[axis] + 1ull) / 2ull;
+            active[axis] = (active[axis] + 1ULL) / 2ULL;
         }
         level_count += 1u;
     }
@@ -106,34 +106,34 @@ void tower_test_oracle(const unsigned long long extent[4], const TowerLiftingSte
         {
             const unsigned int axis = (inverse != 0) ? (3u - turn) : turn;
             const unsigned long long length = level[axis];
-            if (length < 2ull)
+            if (length < 2ULL)
             {
                 continue;
             }
-            const unsigned long long lows = (length + 1ull) / 2ull;
-            for (unsigned long long first = 0ull; first < (level[0] * level[1] * level[2] * level[3]); first += 1ull)
+            const unsigned long long lows = (length + 1ULL) / 2ULL;
+            for (unsigned long long first = 0ULL; first < (level[0] * level[1] * level[2] * level[3]); first += 1ULL)
             {
                 unsigned long long rest = first;
-                unsigned long long line = 0ull;
+                unsigned long long line = 0ULL;
                 int on_start = 1;
                 for (unsigned int each = 4u; each > 0u; each -= 1u)
                 {
                     const unsigned long long digit = rest % level[each - 1u];
                     rest /= level[each - 1u];
                     line += digit * stride[each - 1u];
-                    on_start = on_start && (((each - 1u) != axis) || (digit == 0ull));
+                    on_start = on_start && (((each - 1u) != axis) || (digit == 0ULL));
                 }
                 if (on_start == 0)
                 {
                     continue;
                 }
-                unsigned long long band_count[2] = {0ull, 0ull};
-                for (unsigned long long along = 0ull; along < length; along += 1ull)
+                unsigned long long band_count[2] = {0ULL, 0ULL};
+                for (unsigned long long along = 0ULL; along < length; along += 1ULL)
                 {
                     const long long value = values[line + (along * stride[axis])];
-                    const int odd = (inverse != 0) ? (along >= lows) : ((along % 2ull) == 1ull);
+                    const int odd = (inverse != 0) ? (along >= lows) : ((along % 2ULL) == 1ULL);
                     band[odd][band_count[odd]] = value;
-                    band_count[odd] += 1ull;
+                    band_count[odd] += 1ULL;
                 }
                 for (unsigned int step = 0u; step < rule_count; step += 1u)
                 {
@@ -142,26 +142,26 @@ void tower_test_oracle(const unsigned long long extent[4], const TowerLiftingSte
                     long long *const target = band[target_band];
                     const long long *const other = band[1u - target_band];
                     // a band's count is at max a line's length, far below 2^63
-                    const long long last = (long long)band_count[1u - target_band] - 1ll;
-                    for (unsigned long long at = 0ull; at < band_count[target_band]; at += 1ull)
+                    const long long last = (long long)band_count[1u - target_band] - 1LL;
+                    for (unsigned long long at = 0ULL; at < band_count[target_band]; at += 1ULL)
                     {
                         long long sum = (long long)rule.rounding;
                         for (unsigned int tap = 0u; tap < rule.taps; tap += 1u)
                         {
                             long long taken = (long long)at + rule.offset[tap];
-                            taken = (taken < 0ll) ? 0ll : ((taken > last) ? last : taken);
+                            taken = (taken < 0LL) ? 0LL : ((taken > last) ? last : taken);
                             sum += (long long)rule.weight[tap] * other[taken];
                         }
                         const long long moved = tower_test_floor(sum, rule.shift);
                         target[at] += ((rule.sign > 0) != (inverse != 0)) ? moved : -moved;
                     }
                 }
-                for (unsigned long long along = 0ull; along < length; along += 1ull)
+                for (unsigned long long along = 0ULL; along < length; along += 1ULL)
                 {
-                    long long value = 0ll;
+                    long long value = 0LL;
                     if (inverse != 0)
                     {
-                        value = band[along % 2ull][along / 2ull];
+                        value = band[along % 2ULL][along / 2ULL];
                     }
                     else
                     {
@@ -234,7 +234,7 @@ int tower_test_run(TowerTestLoaded *loaded, const unsigned int *atoms, unsigned 
     {
         return 0;
     }
-    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {volumes, 0ull, 0ull}, NULL, volumes,
+    const CycleRecordHostRequest host = {&loaded->layout, {atoms, NULL, NULL}, {volumes, 0ULL, 0ULL}, NULL, volumes,
                                          host_out,        &loaded->error};
     const int host_ran = cycle_record_run_host(&host) != CYCLE_ERROR;
     unsigned int *device_atoms = NULL;
@@ -247,7 +247,7 @@ int tower_test_run(TowerTestLoaded *loaded, const unsigned int *atoms, unsigned 
     if (ok != 0)
     {
         const CycleRecordRunRequest run = {
-            loaded->record, {device_atoms, NULL, NULL}, {volumes, 0ull, 0ull}, NULL, volumes, device_record,
+            loaded->record, {device_atoms, NULL, NULL}, {volumes, 0ULL, 0ULL}, NULL, volumes, device_record,
             &loaded->error};
         ok = (cycle_record_run(&run) != CYCLE_ERROR) &&
              (platform_device_crossed_out(out, device_record, (size_t)volumes * out_limbs * sizeof(unsigned int)));
@@ -282,7 +282,7 @@ int tower_test_kernels(const unsigned long long extent[4], const unsigned short 
     int ok = (platform_device_crossed_into(device_volume, source, (size_t)lanes * sizeof(unsigned short))) &&
              (tower_lift(&lift) == 0L) &&
              (platform_device_crossed_out(crystal, coefficients, (size_t)lanes * sizeof(int)));
-    unsigned long long mismatches = 1ull;
+    unsigned long long mismatches = 1ULL;
     const unsigned short *device_rebuilt = NULL;
     TowerLowerRequest lower;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
@@ -292,7 +292,7 @@ int tower_test_kernels(const unsigned long long extent[4], const unsigned short 
     lower.device_rebuilt = &device_rebuilt;
     lower.rebuilt = rebuilt;
     lower.error = &error;
-    ok = ok && (tower_lower(&lower) == 0L) && (mismatches == 0ull);
+    ok = ok && (tower_lower(&lower) == 0L) && (mismatches == 0ULL);
     return ok && (error.type == ENGINE_ERROR_NONE);
 }
 
@@ -301,12 +301,12 @@ int tower_test_kernels(const unsigned long long extent[4], const unsigned short 
 void tower_test_operation(const unsigned long long extent[4], const unsigned short *samples, unsigned int lanes,
                           long long *sum, long long *energy)
 {
-    *sum = 0ll;
-    *energy = 0ll;
+    *sum = 0LL;
+    *energy = 0LL;
     for (unsigned int position = 0u; position < lanes; position += 1u)
     {
         *sum += (long long)samples[position];
-        if ((position % extent[3]) < (extent[3] - 1ull))
+        if ((position % extent[3]) < (extent[3] - 1ULL))
         {
             const long long difference = (long long)samples[position + 1u] - (long long)samples[position];
             *energy += difference * difference;

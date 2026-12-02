@@ -33,7 +33,7 @@ static unsigned s_failures = 0u;
  */
 static embed_u32 next_random(embed_u64 *state)
 {
-    *state = (*state * 6364136223846793005ull) + 1442695040888963407ull;
+    *state = (*state * 6364136223846793005ULL) + 1442695040888963407ULL;
     return (embed_u32)(*state >> 32u);
 }
 
@@ -45,7 +45,7 @@ static embed_u32 next_random(embed_u64 *state)
  */
 static void fill_uniform(embed_u8 *corpus, size_t length)
 {
-    embed_u64 state = 0x0123456789abcdefull;
+    embed_u64 state = 0x0123456789abcdefULL;
     for (size_t at = 0u; at < length; at += 1u)
     {
         corpus[at] = (embed_u8)(next_random(&state) >> 24u);
@@ -60,7 +60,7 @@ static void fill_uniform(embed_u8 *corpus, size_t length)
  */
 static void fill_skewed(embed_u8 *corpus, size_t length)
 {
-    embed_u64 state = 0xfedcba9876543210ull;
+    embed_u64 state = 0xfedcba9876543210ULL;
     for (size_t at = 0u; at < length; at += 1u)
     {
         embed_u32 draw = next_random(&state);

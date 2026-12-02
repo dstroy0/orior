@@ -44,7 +44,7 @@ static const CliParam *param_of(unsigned int job, const char *key)
 // the line the job's step shows recorded
 static void line_recorded(const CliEachDisplayedCfg *args)
 {
-    memor.cpy(&(MemoriaCfg){.dst = s_displayed, .src = args->displayed, .bytes = CLI_UNITY_LENGTH(args->displayed) + 1ull});
+    memor.cpy(&(MemoriaCfg){.dst = s_displayed, .src = args->displayed, .bytes = CLI_UNITY_LENGTH(args->displayed) + 1ULL});
 }
 
 // the line the job shows with its trace `trace`, in s_displayed, the test ignored where it shows none for want of bash
@@ -54,7 +54,7 @@ static void line_displayed(const char *trace)
     EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = CLI_TRACE, .value = trace);
     s_displayed[0] = '\0';
     char why[256];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_runner_err_msg_root.show, CliRunnerErrMsgRootCfg, .root = s_root, .catalog = &s_catalog, .job = 0u, .values = &s_values, .each = line_recorded, .context = NULL, .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("the job shows no line, the machine having no bash");
@@ -194,7 +194,7 @@ void test_a_catalog_that_grows_reads_the_tree_as_one_of_fixed_size(void)
     TEST_ASSERT_EQUAL_UINT(s_catalog.lists, grown.lists);
     TEST_ASSERT_EQUAL_UINT64(s_catalog.used, grown.used);
     TEST_ASSERT_EQUAL_MEMORY(s_catalog.text, grown.text, grown.used);
-    TEST_ASSERT_GREATER_THAN_UINT64(0ull, mmgr_owner_in_use(g_checks_grown_owner));
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, mmgr_owner_in_use(g_checks_grown_owner));
     const CellOwner *const cells = grown.cells;
     if (cells != NULL)
     {
@@ -203,7 +203,7 @@ void test_a_catalog_that_grows_reads_the_tree_as_one_of_fixed_size(void)
     EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = (&grown), .jobs = NULL, .jobs_max = 0u,
                .params = NULL, .params_max = 0u, .steps = NULL, .steps_max = 0u, .request = NULL, .args_max = 0u,
                .lists = NULL, .lists_max = 0u, .text_out = NULL, .text_max = 0u);
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_checks_grown_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_grown_owner));
 }
 
 void test_a_drivers_parts_are_read_from_its_usage(void)
@@ -224,8 +224,8 @@ void test_a_drivers_parts_are_read_from_its_usage(void)
 void test_the_catalogs_memory_is_released_as_the_tree_is_read(void)
 {
     tree_read();
-    TEST_ASSERT_EQUAL_UINT64(0ull, mmgr_owner_in_use(g_cli_catalog_owner));
-    TEST_ASSERT_NOT_EQUAL(0ull, mmgr_owner_hw(g_cli_catalog_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_catalog_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_catalog_owner));
 }
 
 void test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs(void)
@@ -236,7 +236,7 @@ void test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_
     EMBED_CALL(cli_catalog_from_index.job_extent, CliCatalogFromIndexCfg, .from = &s_catalog, .index = 0u, .extent = &extent);
     TEST_ASSERT_EQUAL_UINT(s_catalog.job[0].params, extent.params);
     TEST_ASSERT_EQUAL_UINT(s_catalog.job[0].steps, extent.steps);
-    TEST_ASSERT_GREATER_THAN_UINT64(16ull, extent.text);
+    TEST_ASSERT_GREATER_THAN_UINT64(16ULL, extent.text);
     const unsigned int before = s_catalog.jobs;
     EMBED_CALL(cli_catalog_root.deploy_jobs, CliCatalogRootCfg, .catalog = &s_catalog, .root = s_root);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(before, s_catalog.jobs);

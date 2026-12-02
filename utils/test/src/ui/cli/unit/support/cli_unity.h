@@ -18,7 +18,7 @@
     do                                                                                                                 \
     {                                                                                                                  \
         TEST_ASSERT_EQUAL_UINT64(CLI_UNITY_LENGTH(requested_), (size_));                                               \
-        if ((size_) > 0ull)                                                                                            \
+        if ((size_) > 0ULL)                                                                                            \
         {                                                                                                              \
             TEST_ASSERT_EQUAL_MEMORY((requested_), (text_), (size_));                                                  \
         }                                                                                                              \

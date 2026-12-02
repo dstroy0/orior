@@ -133,13 +133,13 @@ static unsigned long long qasm_lens_fiber_count(QasmLensState *table, unsigned i
                          .count = size, .order = qasm_lens_state_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
-    unsigned long long distinct = 1ull;
+    unsigned long long distinct = 1ULL;
     for (unsigned int image = 1u; image < size; image += 1u)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &table[image], .other = &table[image - 1u],
                        .bytes = sizeof(QasmLensState)) != 0)
         {
-            distinct += 1ull;
+            distinct += 1ULL;
         }
     }
     return distinct;

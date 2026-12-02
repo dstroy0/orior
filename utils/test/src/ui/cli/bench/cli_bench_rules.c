@@ -18,12 +18,12 @@ static RegexpWorkState s_work_state;
 static BenchMeasure rules_tried(const Regexp *regexp, const BenchFile *files, unsigned int count, unsigned int repeat,
                                 unsigned int *characters, unsigned long long *matched)
 {
-    BenchMeasure measure = {0ull, ~0ull};
+    BenchMeasure measure = {0ULL, ~0ULL};
     RegexpSpan groups[REGEXP_GROUPS + 1u];
     for (unsigned int round = 0u; round < repeat; round += 1u)
     {
-        unsigned long long bytes = 0ull;
-        unsigned long long hits = 0ull;
+        unsigned long long bytes = 0ULL;
+        unsigned long long hits = 0ULL;
         const unsigned long long began = cli_clock_microseconds();
         for (unsigned int file = 0u; file < count; file += 1u)
         {
@@ -34,13 +34,13 @@ static BenchMeasure rules_tried(const Regexp *regexp, const BenchFile *files, un
             const unsigned long long length =
                 EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = (const char *)files[file].bytes,
                            .size = files[file].size, .characters = characters, .capacity_u64 = files[file].size);
-            for (unsigned long long at = 0ull; at < length;)
+            for (unsigned long long at = 0ULL; at < length;)
             {
                 const int found = EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = regexp,
                                              .text_u32s = characters, .length = length, .at = at, .groups = groups);
-                const unsigned long long span = (found && groups[0].set) ? (groups[0].to - groups[0].from) : 0ull;
-                hits += found ? 1ull : 0ull;
-                at += (span > 0ull) ? span : 1ull;
+                const unsigned long long span = (found && groups[0].set) ? (groups[0].to - groups[0].from) : 0ULL;
+                hits += found ? 1ULL : 0ULL;
+                at += (span > 0ULL) ? span : 1ULL;
             }
             bytes += files[file].size;
         }
@@ -81,7 +81,7 @@ static void rules_cut_down(const CliJson *json, unsigned int grammar, const Benc
                                               .object = grammar, .name = "tokenizer");
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        const unsigned long long created_capacity = 1ull << 16u;
+        const unsigned long long created_capacity = 1ULL << 16u;
         char *const created_cell = g_platform_guard->temporary_buf_alloc(created_capacity, g_checks_owner);
         VerbaLinea made = mmgr_line_over(created_cell, created_capacity);
         if (made.out == NULL)
@@ -118,10 +118,10 @@ static void rules_cut_down(const CliJson *json, unsigned int grammar, const Benc
         mmgr_line_put(&made, "}}");
         CliJson cut;
         char why[CLI_ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ull};
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const unsigned int top = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
                                             .json = &cut, .text = made.out, .size = made.at, .nodes_more = 0u,
-                                            .text_more = 0ull, .err_msg = &err_msg, .owner = g_checks_owner);
+                                            .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
         if ((top != CLI_JSON_NONE) && EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg,
                                                  .key = "bench-cut", .json = &cut, .def = top, .err_msg = &err_msg))
         {
@@ -149,7 +149,7 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "ui/plugins/c/plugin.json",
                .joined = path);
-    unsigned long long size = 0ull;
+    unsigned long long size = 0ULL;
     const unsigned char *const text = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
                                                  .size_pointer = &size, .owner = g_checks_owner);
     if (text == NULL)
@@ -158,10 +158,10 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
     }
     CliJson json;
     char why[CLI_ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ull};
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int top = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
                                         .json = &json, .text = (const char *)text, .size = size, .nodes_more = 0u,
-                                        .text_more = 0ull, .err_msg = &err_msg, .owner = g_checks_owner);
+                                        .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
     const unsigned int grammar = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
                                             .object = top, .name = "grammar");
     const unsigned int rules =
@@ -174,14 +174,14 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
                                                    .json_read = &json, .object = grammar, .name = "ignoreCase"),
                                 .type = CFG_JSON_TRUE);
     unsigned int *const characters =
-        g_platform_guard->persistent_buf_alloc((largest + 1ull) * sizeof(unsigned int), g_checks_owner);
+        g_platform_guard->persistent_buf_alloc((largest + 1ULL) * sizeof(unsigned int), g_checks_owner);
     for (unsigned int index = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                              .json_read = &json, .array = rules, .index = index) != CLI_JSON_NONE;
          index += 1u)
     {
         const unsigned int rule = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                              .json_read = &json, .array = rules, .index = index);
-        unsigned long long length = 0ull;
+        unsigned long long length = 0ULL;
         const char *const source =
             EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
                        .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
@@ -193,24 +193,24 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
         }
         // the pattern as a terminated text of its own, the tree's being bounded by its length alone
         char pattern[1024];
-        VerbaLinea pattern_line = {pattern, sizeof(pattern), 0ull};
+        VerbaLinea pattern_line = {pattern, sizeof(pattern), 0ULL};
         mmgr_line_put_n(&pattern_line, source, length);
-        if (mmgr_line_finish(&pattern_line) == 0ull)
+        if (mmgr_line_finish(&pattern_line) == 0ULL)
         {
             continue;
         }
         Regexp regexp;
         EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = &regexp, .work_state = &s_work_state);
-        err_msg.at = 0ull;
+        err_msg.at = 0ULL;
         if (!EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = &regexp, .source = pattern,
                         .flags = fold ? "i" : "", .err_msg = &err_msg))
         {
             continue;
         }
-        unsigned long long matched = 0ull;
+        unsigned long long matched = 0ULL;
         const BenchMeasure measure = rules_tried(&regexp, files, count, repeat, characters, &matched);
         char name[BENCH_RULE_NAME + 24u];
-        VerbaLinea name_line = {name, sizeof(name), 0ull};
+        VerbaLinea name_line = {name, sizeof(name), 0ULL};
         mmgr_line_put(&name_line, "rule:");
         mmgr_line_put_max(&name_line, pattern, BENCH_RULE_NAME);
         mmgr_line_put(&name_line, " hits=");

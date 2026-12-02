@@ -256,7 +256,7 @@ int program_main(int argc, char **argv)
         header[2] = (embed_u8)((tag >> 16) & 0xFFu);
         header[3] = (embed_u8)((tag >> 24) & 0xFFu);
 
-        for (embed_u64 nonce = 0u; nonce <= 0xFFFFFFFFull; ++nonce)
+        for (embed_u64 nonce = 0u; nonce <= 0xFFFFFFFFULL; ++nonce)
         {
             header[76] = (embed_u8)(nonce & 0xFFu);
             header[77] = (embed_u8)((nonce >> 8) & 0xFFu);

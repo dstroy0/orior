@@ -40,24 +40,24 @@ int program_main(int word_count, char **words)
     const unsigned long long monitor = window_bytes(MONITOR_WIDTH, MONITOR_HEIGHT);
     cli_check((capacity >= monitor) && (capacity < (monitor + GUI_BLOCK_POSITION)),
               "the capacity is the monitor's, to the next place boundary and no more");
-    cli_check((capacity % GUI_BLOCK_POSITION) == 0ull, "and lies on a place boundary");
+    cli_check((capacity % GUI_BLOCK_POSITION) == 0ULL, "and lies on a place boundary");
     for (unsigned int at = 0u; at < GUI_FRAMEBUFFER_RASTERS; at += 1u)
     {
         const GuiRaster *const raster = &framebuffer.raster[at];
         cli_check((raster->width == EMBED_CALL(gui_raster_width.pitch, GuiRasterWidthCfg, .width = 1920u)) &&
                       (raster->height == 1080u),
                   "each is the window's size");
-        cli_check((raster->positioned % GUI_BLOCK_POSITION) == 0ull, "each starts on a place boundary of its pages");
+        cli_check((raster->positioned % GUI_BLOCK_POSITION) == 0ULL, "each starts on a place boundary of its pages");
         cli_check((raster->pixels[0] == 0u) &&
-                      (((const unsigned char *)raster->pixels)[window_bytes(1920u, 1080u) - 1ull] == 0u),
+                      (((const unsigned char *)raster->pixels)[window_bytes(1920u, 1080u) - 1ULL] == 0u),
                   "and all of the window's bytes are clear");
     }
     cli_check(framebuffer.raster[1].positioned == capacity, "the second framebuffer is the second segment");
-    cli_check(framebuffer.raster[0].pages_bytes == (2ull * capacity), "the two lie in pages of twice the capacity");
+    cli_check(framebuffer.raster[0].pages_bytes == (2ULL * capacity), "the two lie in pages of twice the capacity");
     cli_check((framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND].pages == framebuffer.background_pages) &&
                   (framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND].pages_bytes == capacity),
               "the ground lies in pages of its own, of the capacity");
-    cli_check(owner_bytes() == 0ull, "the pages are the block's and count to no owner");
+    cli_check(owner_bytes() == 0ULL, "the pages are the block's and count to no owner");
 
     GuiRaster *const first = &framebuffer.raster[0];
     GuiRaster *const second = &framebuffer.raster[1];
@@ -92,7 +92,7 @@ int program_main(int word_count, char **words)
 
     EMBED_CALL(gui_framebuffer_rings.free, GuiFramebufferRingsCfg, .framebuffer = &framebuffer);
     cli_check((framebuffer.pages == NULL) && (framebuffer.background_pages == NULL), "the pages are given back");
-    cli_check(owner_bytes() == 0ull, "and come off the owner");
+    cli_check(owner_bytes() == 0ULL, "and come off the owner");
     cli_check(!EMBED_CALL(gui_framebuffer.fits, GuiFramebufferCfg, .framebuffer_read = &framebuffer, .width = 8u,
                           .height = 8u),
               "with no pages nothing fits");
@@ -110,13 +110,13 @@ int program_main(int word_count, char **words)
                   &framebuffer.raster[1],
               "the rings starting anew");
     EMBED_CALL(gui_framebuffer_rings.free, GuiFramebufferRingsCfg, .framebuffer = &framebuffer);
-    cli_check(owner_bytes() == 0ull, "and come off the owner again");
+    cli_check(owner_bytes() == 0ULL, "and come off the owner again");
 
     GuiFramebuffer none;
     cli_check(!EMBED_CALL(gui_block_framebuffer.init, GuiBlockFramebufferCfg, .framebuffer = &none, .width = 0u,
                           .height = 0u),
               "no size at all makes nothing");
-    cli_check((none.pages == NULL) && (owner_bytes() == 0ull), "and nothing is retained or counted");
+    cli_check((none.pages == NULL) && (owner_bytes() == 0ULL), "and nothing is retained or counted");
     EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
     return cli_on_check();
 }

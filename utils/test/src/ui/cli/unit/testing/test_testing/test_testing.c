@@ -17,14 +17,14 @@ static const char s_ini[] = "[pytest]\ntestpaths =\n    tests\n    more\npython_
 
 static CliTestRules s_rules;
 static char s_ids[4096];
-static VerbaLinea s_found = {s_ids, sizeof(s_ids), 0ull};
+static VerbaLinea s_found = {s_ids, sizeof(s_ids), 0ULL};
 static unsigned int s_count;
 static unsigned int s_second_line;
 
 // a found test appended to the others, `|` between them
 static void found_recorded(const CliTestEachCfg *args)
 {
-    mmgr_line_put(&s_found, (s_found.at > 0ull) ? "|" : "");
+    mmgr_line_put(&s_found, (s_found.at > 0ULL) ? "|" : "");
     mmgr_line_put(&s_found, args->test->id);
     s_second_line = (s_count == 1u) ? args->test->line : s_second_line;
     s_count += 1u;
@@ -33,14 +33,14 @@ static void found_recorded(const CliTestEachCfg *args)
 // the found tests cleared
 static void found_cleared(void)
 {
-    s_found.at = 0ull;
+    s_found.at = 0ULL;
     s_count = 0u;
 }
 
 // the values of a rule, `|` between them, into `out`, 256 bytes
 static const char *rule_values(const CliTestRule *rule, char *out)
 {
-    VerbaLinea line = {out, 256u, 0ull};
+    VerbaLinea line = {out, 256u, 0ULL};
     for (unsigned int at = 0u; at < rule->count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
@@ -135,22 +135,22 @@ void test_a_pytest_ini_sets_the_test_classes(void)
 
 void test_a_file_without_the_section_sets_no_rules(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_testing_rules.test_rules_in, CliTestingRulesCfg, .text = "[other]\nx = 1\n", .size = 14ull, .section = "[pytest]", .rules = &s_rules));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_testing_rules.test_rules_in, CliTestingRulesCfg, .text = "[other]\nx = 1\n", .size = 14ULL, .section = "[pytest]", .rules = &s_rules));
 }
 
 void test_a_prefix_glob_matches(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = "test_*.py", .name = "test_a.py", .size = 9ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = "test_*.py", .name = "test_a.py", .size = 9ULL));
 }
 
 void test_a_suffix_glob_matches(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = "*_test.py", .name = "a_test.py", .size = 9ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = "*_test.py", .name = "a_test.py", .size = 9ULL));
 }
 
 void test_a_glob_does_not_match_another_name(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = "test_*.py", .name = "a_test.py", .size = 9ull));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = "test_*.py", .name = "a_test.py", .size = 9ULL));
 }
 
 void test_a_trees_tests_are_found_and_its_environment_is_skipped(void)
@@ -165,19 +165,19 @@ void test_a_name_matches_a_rules_values_and_the_trees_rules_come_from_its_files(
 {
     char dir[CLI_PATH_MAX_LEN];
     tree_written(dir);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = &s_rules, .rule = &s_rules.functions, .name = "test_alpha", .size = 10ull));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = &s_rules, .rule = &s_rules.functions, .name = "check_alpha", .size = 11ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = &s_rules, .rule = &s_rules.functions, .name = "test_alpha", .size = 10ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = &s_rules, .rule = &s_rules.functions, .name = "check_alpha", .size = 11ULL));
     tree_file(dir, "pytest.ini", "[pytest]\npython_functions = check_*\n");
     EMBED_CALL(cli_testing_rules.test_rules_get, CliTestingRulesCfg, .rules = &s_rules, .root = dir);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = &s_rules, .rule = &s_rules.functions, .name = "check_alpha", .size = 11ull));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = &s_rules, .rule = &s_rules.functions, .name = "test_alpha", .size = 10ull));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = &s_rules, .rule = &s_rules.functions, .name = "check_alpha", .size = 11ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = &s_rules, .rule = &s_rules.functions, .name = "test_alpha", .size = 10ULL));
 }
 
 void test_a_test_is_written_as_the_window_reads_one_and_the_python_tests_come_file_by_file(void)
 {
     char dir[CLI_PATH_MAX_LEN];
     char text[256];
-    VerbaLinea out = {text, sizeof(text), 0ull};
+    VerbaLinea out = {text, sizeof(text), 0ULL};
     const CliTest test = {"tests/test_a.py::test_a", "tests/test_a.py", "", "test_a", 1u};
     EMBED_CALL(cli_testing.test_write, CliTestingCfg, .test = &test, .out = &out);
     CLI_TEST_ASSERT_TEXT("{\"id\":\"tests/test_a.py::test_a\",\"file\":\"tests/test_a.py\",\"class\":\"\",\"name\":\"test_a\",\"line\":1}", text, out.at);

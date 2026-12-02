@@ -375,10 +375,10 @@ PLATFORM_DEVICE_KERNEL(integral_sum, unsigned dimension, const unsigned *positio
 #if defined(__CUDACC__)
 __device__ __forceinline__ embed_u64 splitmix(embed_u64 &state)
 {
-    state += 0x9e3779b97f4a7c15ull;
+    state += 0x9e3779b97f4a7c15ULL;
     embed_u64 mixed = state;
-    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
-    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
+    mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebULL;
     return mixed ^ (mixed >> 31);
 }
 #endif
@@ -413,7 +413,7 @@ PLATFORM_DEVICE_KERNEL(narrow_walk, embed_u64 trials, embed_u64 seed, unsigned w
 
     for (embed_u64 at = (embed_u64)blockIdx.x * blockDim.x + threadIdx.x; at < trials; at += stride)
     {
-        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dull);
+        embed_u64 generator = seed + (at * 0x2545f4914f6cdd1dULL);
 
         embed_u32 words[24];
         for (unsigned slot = 0u; slot < 24u; slot += 1u)
@@ -766,8 +766,8 @@ int program_main(int argc, char **argv)
                         int all_zero = 1;
                         for (unsigned trial = 0u; (trial < 8u) && (all_zero != 0); trial += 1u)
                         {
-                            embed_u64 base = 0x0123456789abcdefull;
-                            base ^= (embed_u64)trial * 0x9e3779b97f4a7c15ull;
+                            embed_u64 base = 0x0123456789abcdefULL;
+                            base ^= (embed_u64)trial * 0x9e3779b97f4a7c15ULL;
 
                             (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
                             PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, dimension, device_positions, base, width,
@@ -860,7 +860,7 @@ int program_main(int argc, char **argv)
             }
             (void)platform_device_crossed_into(device_positions, ten, 10u * sizeof(unsigned));
             (void)platform_device_filled(device_total, (unsigned char)(0), sizeof(unsigned long long));
-            PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, 10u, device_positions, 0x0123456789abcdefull, width,
+            PLATFORM_DEVICE_LAUNCH(integral_sum, 256, 256, 0u, 10u, device_positions, 0x0123456789abcdefULL, width,
                                    rounds, 1, device_words, device_total);
             (void)platform_device_waited();
             unsigned long long whole = 0u;
@@ -878,7 +878,7 @@ int program_main(int argc, char **argv)
             unsigned long long assembled = 0u;
             for (unsigned coset = 0u; coset < 4u; coset += 1u)
             {
-                embed_u64 shifted = 0x0123456789abcdefull;
+                embed_u64 shifted = 0x0123456789abcdefULL;
                 if ((coset & 1u) != 0u)
                 {
                     shifted ^= (embed_u64)1u << ten[8];
@@ -1037,7 +1037,7 @@ int program_main(int argc, char **argv)
             {
                 (void)platform_device_filled(device_sums, (unsigned char)(0), 8u * sizeof(unsigned long long));
                 (void)platform_device_filled(device_seen, (unsigned char)(0), sizeof(unsigned long long));
-                PLATFORM_DEVICE_LAUNCH(narrow_walk, 2048, 128, 0u, many, 20260909ull + (rounds * 7919ull) + width,
+                PLATFORM_DEVICE_LAUNCH(narrow_walk, 2048, 128, 0u, many, 20260909ULL + (rounds * 7919ULL) + width,
                                        width, rounds, 0, device_sums, device_seen);
                 (void)platform_device_waited();
 

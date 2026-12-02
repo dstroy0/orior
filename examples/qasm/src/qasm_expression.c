@@ -221,7 +221,7 @@ static int qasm_bound_gate(QasmParser *parser, const QasmGate *gate)
     parser->circuit->rounded_gates += 1u;
     // a 2x2 whose components are each within one unit: ||.||_2 <= ||.||_F <= sqrt(8) < 3; a diagonal: sqrt(2) < 2
     const unsigned long long delta =
-        (gate->exact_entries != 0u) ? 0ull : ((gate->type == QASM_GATE_PAIR) ? 3ull : 2ull);
+        (gate->exact_entries != 0u) ? 0ULL : ((gate->type == QASM_GATE_PAIR) ? 3ULL : 2ULL);
     const unsigned int m = parser->circuit->qubits - gate->control_count;
     const unsigned int t_bits = (m + 2u) / 2u;
     OriorExactInteger bound;
@@ -241,7 +241,7 @@ static int qasm_bound_gate(QasmParser *parser, const QasmGate *gate)
     if (!qasm_exact_is_zero(&remainder))
     {
         OriorExactInteger one;
-        qasm_exact_set(&one, 1ull, 0);
+        qasm_exact_set(&one, 1ULL, 0);
         if (!qasm_exact_ok(parser, orior_exact_add(&grown, &one, &grown)))
         {
             return 0;

@@ -122,7 +122,7 @@ void test_an_empty_entry_or_one_with_a_line_end_changes_nothing(void)
     TEST_ASSERT_EQUAL_UINT(before, listed(CLI_RECENT_COMMANDS, rows));
     TEST_ASSERT_EQUAL_STRING(first, rows[0]);
     // a list past the lists has no bytes and reads none
-    TEST_ASSERT_EQUAL_UINT64(0ull, EMBED_CALL(cli_recent.bytes, CliRecentCfg, .list = CLI_RECENT_LISTS));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_recent.bytes, CliRecentCfg, .list = CLI_RECENT_LISTS));
     TEST_ASSERT_EQUAL_UINT(0u, listed(CLI_RECENT_LISTS, rows));
 }
 

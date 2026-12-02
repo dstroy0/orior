@@ -170,7 +170,7 @@ void qasm_test_bits(unsigned long long index, unsigned int sites, unsigned char 
     for (unsigned int site = 0u; site < sites; site += 1u)
     {
         // one bit of the index, 0 or 1
-        bits[site] = (unsigned char)((index >> site) & 1ull);
+        bits[site] = (unsigned char)((index >> site) & 1ULL);
     }
 }
 
@@ -326,7 +326,7 @@ int qasm_test_cross(QasmTestBuild build, EngineError *error)
     int agree = (qasm_chain_alloc(&chain, &qasm_number_field, 6u, error) == 0L) &&
                 (qasm_dense_alloc(&dense, 6u, error) == 0L) && (build(&on_chain, 6u, error) == 0L) &&
                 (build(&on_dense, 6u, error) == 0L);
-    for (unsigned long long index = 0ull; (agree != 0) && (index < 64ull); index += 1ull)
+    for (unsigned long long index = 0ULL; (agree != 0) && (index < 64ULL); index += 1ULL)
     {
         unsigned char bits[6];
         QasmNumber amplitude = qasm_number_zero;

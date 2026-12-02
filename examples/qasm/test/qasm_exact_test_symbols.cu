@@ -18,7 +18,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
     const int bell_built =
         (qasm_chain_alloc(&bell, &qasm_number_field, 2u, &error) == 0L) && (qasm_test_ghz(&on_bell, 2u, &error) == 0L);
     qasm_test_check(results,
-                    bell_built && qasm_test_bonds_are(&bell, bell_bonds) && (qasm_chain_elements(&bell) == 8ull) &&
+                    bell_built && qasm_test_bonds_are(&bell, bell_bonds) && (qasm_chain_elements(&bell) == 8ULL) &&
                         qasm_test_norm_is_one(&bell, &error) &&
                         qasm_test_amplitude_is(&bell, 0u, "1/2*sqrt2 + 0 i", &error) &&
                         qasm_test_amplitude_is(&bell, 1u, "1/2*sqrt2 + 0 i", &error),
@@ -32,7 +32,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
                               (qasm_test_ghz(&on_ghz_six, 6u, &error) == 0L);
     qasm_test_check(results,
                     ghz_six_built && qasm_test_bonds_are(&ghz_six, ghz_six_bonds) &&
-                        (qasm_chain_elements(&ghz_six) == 40ull) && qasm_test_norm_is_one(&ghz_six, &error) &&
+                        (qasm_chain_elements(&ghz_six) == 40ULL) && qasm_test_norm_is_one(&ghz_six, &error) &&
                         qasm_test_amplitude_is(&ghz_six, 0u, "1/2*sqrt2 + 0 i", &error) &&
                         qasm_test_amplitude_is(&ghz_six, 1u, "1/2*sqrt2 + 0 i", &error),
                     "mps: GHZ-6, bonds [2, 2, 2, 2, 2], 40 elements, <psi|psi> exactly 1");
@@ -44,7 +44,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
     const int ghz_t_built = (qasm_chain_alloc(&ghz_t, &qasm_number_field, 4u, &error) == 0L) &&
                             (qasm_test_ghz_t(&on_ghz_t, 4u, &error) == 0L);
     qasm_test_check(results,
-                    ghz_t_built && qasm_test_bonds_are(&ghz_t, ghz_t_bonds) && (qasm_chain_elements(&ghz_t) == 24ull) &&
+                    ghz_t_built && qasm_test_bonds_are(&ghz_t, ghz_t_bonds) && (qasm_chain_elements(&ghz_t) == 24ULL) &&
                         qasm_test_norm_is_one(&ghz_t, &error) &&
                         qasm_test_amplitude_is(&ghz_t, 0u, "1/2*sqrt2 + 0 i", &error) &&
                         qasm_test_amplitude_is(&ghz_t, 1u, "1/2 + 1/2 i", &error),
@@ -63,7 +63,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
         widest = (bond > widest) ? bond : widest;
     }
     qasm_test_check(results,
-                    hundred_built && (widest == 2u) && (qasm_chain_elements(&ghz_hundred) == 792ull) &&
+                    hundred_built && (widest == 2u) && (qasm_chain_elements(&ghz_hundred) == 792ULL) &&
                         qasm_test_norm_is_one(&ghz_hundred, &error) &&
                         qasm_test_amplitude_is(&ghz_hundred, 0u, "1/2*sqrt2 + 0 i", &error) &&
                         qasm_test_amplitude_is(&ghz_hundred, 1u, "1/2*sqrt2 + 0 i", &error),
@@ -88,7 +88,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
                                 (qasm_test_scrambler(&on_scrambled, 10u, 6u, &error) == 0L);
     qasm_test_check(results,
                     scrambled_built && qasm_test_bonds_are(&scrambled, scrambled_bonds) &&
-                        (qasm_chain_elements(&scrambled) == 552ull) && qasm_test_norm_is_one(&scrambled, &error),
+                        (qasm_chain_elements(&scrambled) == 552ULL) && qasm_test_norm_is_one(&scrambled, &error),
                     "mps: scrambler 10 x 6, bonds [2, 3, 6, 8, 8, 8, 6, 3, 2], 552 elements, <psi|psi> exactly 1");
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -127,7 +127,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
                  (qasm_test_two(&on_round_trip, qasm_test_cnot, 1u, &error) == 0L) &&
                  (qasm_test_two(&on_round_trip, qasm_test_cnot, 0u, &error) == 0L) &&
                  (qasm_test_one(&on_round_trip, qasm_test_hadamard, 0u, &error) == 0L);
-    for (unsigned long long index = 0ull; (turned != 0) && (index < 32ull); index += 1ull)
+    for (unsigned long long index = 0ULL; (turned != 0) && (index < 32ULL); index += 1ULL)
     {
         unsigned char bits[5];
         QasmNumber returned = qasm_number_zero;
@@ -404,7 +404,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
     unit.limb[0] = 1u;
     unit.sign = 1;
     // the width's bits are a power of two far below 2^31. Bits - 1 fits in an int
-    const int widest_power = (int)(ORIOR_EXACT_BITS - 1ull);
+    const int widest_power = (int)(ORIOR_EXACT_BITS - 1ULL);
     const int widest_read = (qasm_rational_set(&two.real.rational, 2LL, 1LL, &error) == 0L) &&
                             (qasm_rational_function_set(&widest, &qasm_number_one, widest_power, &error) == 0L) &&
                             (qasm_rational_function_evaluate(&widest, &two, &evaluated, &error) == 0L);
@@ -462,14 +462,14 @@ static void qasm_test_boundary_lens(QasmResults *results)
     int every = 1;
     for (unsigned int rounds = 16u; rounds <= 30u; rounds += 1u)
     {
-        const QasmLensRequest request = {13u, 13u, 8u, 6u, 2024ull, 0ull, rounds};
+        const QasmLensRequest request = {13u, 13u, 8u, 6u, 2024ULL, 0ULL, rounds};
         QasmLensMeasurement measurement;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
         const int read = (qasm_lens_read(&request, &measurement, &error) == 0L);
         const int ok = read && (measurement.raw_rank == 126u) && (measurement.complement == 130u) &&
                        (measurement.lift_extra_rank == 0u) && (measurement.forward_vanish == 30u) &&
-                       (measurement.backward_vanish == 14u) && (measurement.forward_fiber == 64ull) &&
-                       (measurement.backward_fiber == 64ull) && (measurement.reversible != 0) &&
+                       (measurement.backward_vanish == 14u) && (measurement.forward_fiber == 64ULL) &&
+                       (measurement.backward_fiber == 64ULL) && (measurement.reversible != 0) &&
                        (measurement.root_stable != 0);
         if (ok == 0)
         {
@@ -504,7 +504,7 @@ static void qasm_test_boundary_lens(QasmResults *results)
                     "fibers 64 and 64, the clock closed and the root stable, as the Python did");
     unsigned char clean[ENGINE_SIGNUM_BYTES];
     unsigned char flipped[ENGINE_SIGNUM_BYTES];
-    const QasmLensRequest seal_request = {13u, 13u, 8u, 6u, 2024ull, 0ull, 30u};
+    const QasmLensRequest seal_request = {13u, 13u, 8u, 6u, 2024ULL, 0ULL, 30u};
     qasm_test_check(
         results,
         (qasm_lens_seal_check(&seal_request, clean, flipped, &error) == 0L) &&
@@ -513,7 +513,7 @@ static void qasm_test_boundary_lens(QasmResults *results)
     EngineError engine_error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &engine_error, .bytes = sizeof(engine_error), .val = 0);
     QasmLensMeasurement measurement;
-    const QasmLensRequest too_wide = {13u, 13u, 8u, QASM_LENS_BITS_MAX + 1u, 2024ull, 0ull, 30u};
+    const QasmLensRequest too_wide = {13u, 13u, 8u, QASM_LENS_BITS_MAX + 1u, 2024ULL, 0ULL, 30u};
     qasm_test_check(results,
                     qasm_test_error_here(qasm_lens_read(&too_wide, &measurement, &engine_error), &engine_error),
                     "lens: an aperture past the widest errors, a request error from qasm");
