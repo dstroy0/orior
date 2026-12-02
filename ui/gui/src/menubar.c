@@ -447,7 +447,18 @@ int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
                                          menubar_list_holds(row.list, args->command, 0u));
                 if (found)
                 {
-                    *args->rect_out = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = args->menubar_read,
+                    // the row scrolled into its menu's view by the least that shows it whole
+                    const GuiRect menu = args->menubar->menu_rect[level - 1u];
+                    const GuiRect row_at = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = args->menubar,
+                                                      .level = level - 1u, .index = at, .scale = args->scale);
+                    const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MENU_PAD,
+                                               .scale = args->scale);
+                    const int above = (menu.y + pad) - row_at.y;
+                    const int below = (row_at.y + row_at.height) - (menu.y + menu.height - pad);
+                    args->menubar->scrolled[level - 1u] -= (above > 0) ? above : 0;
+                    args->menubar->scrolled[level - 1u] += (below > 0) ? below : 0;
+                    EMBED_CALL(menubar_scroll_clamp, MenubarCtx, .menubar_out = args->menubar, .level = level - 1u);
+                    *args->rect_out = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = args->menubar,
                                                  .level = level - 1u, .index = at, .scale = args->scale);
                     return 1;
                 }
@@ -455,12 +466,12 @@ int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
         }
     }
     // where no menu is open, the title of the menu that holds it on the bar
-    for (unsigned int at = 0u; (g_cli_menus_open.levels == 0u) && (at < args->menubar_read->titles); at += 1u)
+    for (unsigned int at = 0u; (g_cli_menus_open.levels == 0u) && (at < args->menubar->titles); at += 1u)
     {
-        const unsigned int menu = cli_menu_title_menu(&(CliMenusCfg){.at = args->menubar_read->title[at].menu});
+        const unsigned int menu = cli_menu_title_menu(&(CliMenusCfg){.at = args->menubar->title[at].menu});
         if (menubar_list_holds(cli_menu_list(&(CliMenusCfg){.menu = menu}), args->command, 0u))
         {
-            *args->rect_out = args->menubar_read->title[at].rect;
+            *args->rect_out = args->menubar->title[at].rect;
             return 1;
         }
     }

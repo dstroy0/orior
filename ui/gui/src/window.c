@@ -8072,7 +8072,7 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "item"))
     {
-        return EMBED_CALL(gui_menubar_item.item_rect, GuiMenubarItemCfg, .menubar_read = &window->menubar,
+        return EMBED_CALL(gui_menubar_item.item_rect, GuiMenubarItemCfg, .menubar = &window->menubar,
                           .scale = frame->scale, .command = name, .rect_out = args->rect_out);
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "menu"))

@@ -17,7 +17,13 @@
 #
 # The window's telemetry is on for the sweep. Each command that reaches the window writes where it got to into
 # window.log: its chain, its part and what came of it. The report names each command that got to no part, which has no
-# handler, and counts the rest by their part.
+# handler, and counts the rest by their way and part.
+#
+# After the command line, each command that acts in the window goes three ways more. The mouse chooses it with the
+# window's own pointer, through its menu's title and the rows that hold it. The keys press each chord of the help's
+# shortcuts. The comms layer records the commands as door macros and sends each one through a session on this machine.
+# Each way's span of window.log tells which way brought each line. The report names each window command that the mouse
+# or the comms layer did not bring.
 #
 # The sweep does not run a form that would reach another machine, a container or the bug tracker, or one that opens
 # another window. The report names it. Each form's record keeps its words, its exit code, how long it took, the ends of
@@ -67,6 +73,12 @@ FILLED = {
     "template": "sweep", "retained": "count", "hits": "1", "word": "sweep",
 }
 VALUE = "sweep"
+
+# The menus open at once at most, as the window's CLI_MENU_LEVELS is. Also the steps of one door macro at most, as its
+# CLI_DOOR_MACRO_STEPS is. Last, the seconds that window.log rests before the sweep counts a macro's steps as done
+MENU_LEVELS = 4
+MACRO_STEPS = 64
+REST_S = 1.5
 
 # The forms not run, by the word that marks them, and why
 BLOCKED = {
@@ -211,22 +223,136 @@ class CliSweeper:
         self.window = isolated.Window(self.out, options.display)
         self.telemetry_on()
         self.records = []
+        # each way's span of window.log after the command line's: the way, and the bytes it began and ended at
+        self.spans = []
+        # the window commands that the mouse and the comms layer run, as the run sets them
+        self.commands = []
 
     def telemetry_on(self):
         """The window's telemetry turned on. Each command that reaches it then writes its line into window.log: its
         chain, the part it got to, and what came of it."""
         subprocess.run([str(CLI), "help", "telemetry", "on"], cwd=self.window.tree, env=self.window.env, capture_output=True, timeout=self.options.wait, stdin=subprocess.DEVNULL)
 
+    def log_at(self):
+        """The bytes that window.log holds now: where the next way's lines begin."""
+        log = self.out / "window.log"
+        return log.stat().st_size if log.exists() else 0
+
     def commands_landed(self):
-        """Each `command <chain> <part> <outcome>` line of window.log, as (chain, part, outcome), in their order."""
+        """Each `command <chain> <part> <outcome>` line of window.log, as (way, chain, part, outcome), in their order.
+        The span of the log that holds the line names its way: the command line, the mouse, the keys or the comms."""
         landed = []
         log = self.out / "window.log"
-        if log.exists():
-            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-                parts = line.split()
-                if len(parts) == 4 and parts[0] == "command":
-                    landed.append((parts[1], parts[2], parts[3]))
+        if not log.exists():
+            return landed
+        text = log.read_bytes()
+        at = 0
+        for line in text.split(b"\n"):
+            parts = line.decode("utf-8", "replace").split()
+            if len(parts) == 4 and parts[0] == "command":
+                way = next((one for one, begun, ended in self.spans if begun <= at < ended), "command line")
+                landed.append((way, parts[1], parts[2], parts[3]))
+            at += len(line) + 1
         return landed
+
+    def imp(self, *words):
+        """impero run on the sweep's window with `words`: its exit code, or None where it did not end in its time."""
+        try:
+            return subprocess.run([str(CLI)] + list(words), cwd=self.window.tree, env=self.window.env, capture_output=True, timeout=self.options.wait, stdin=subprocess.DEVNULL).returncode
+        except subprocess.TimeoutExpired:
+            return None
+
+    def span(self, way, run):
+        """`run` called as the way `way`, with its span of window.log kept for the report."""
+        begun = self.log_at()
+        try:
+            run()
+        finally:
+            if not self.window.alive():
+                self.window.restarted()
+                self.telemetry_on()
+            self.spans.append((way, begun, self.log_at()))
+
+    def mouse_ran(self, commands):
+        """Each command chosen with the window's own pointer. It goes to the title of its menu, then to each row whose
+        items hold it, and last to its own row. It clicks at each. The pointer goes on until the command's line comes, or
+        no control leads further. Escape closes what it left open."""
+        for menu, command in commands:
+            begun = self.log_at()
+            for _ in range(MENU_LEVELS + 1):
+                if self.imp("help", "pointer", "to", "item", command, "--speed", "0") != 0:
+                    break
+                # a row that the move marks can scroll its menu, and the second aim finds it where it came to rest
+                time.sleep(0.15)
+                self.imp("help", "pointer", "to", "item", command, "--speed", "0")
+                self.imp("help", "pointer", "click")
+                time.sleep(0.2)
+                if f"command {command} ".encode() in (self.out / "window.log").read_bytes()[begun:]:
+                    break
+            self.window.keys("Escape")
+            self.window.keys("Escape")
+        self.imp("help", "pointer", "off")
+
+    def keys_ran(self):
+        """Each chord that `imp help keys` lists pressed as the keyboard presses it, but those of a command that leaves
+        the sweep's window. Escape closes what each left open."""
+        # the labels of the commands that leave the sweep's window, as the help gives them after their usage
+        helped = subprocess.run([str(CLI), "help"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        blocked = set()
+        for line in helped.splitlines():
+            words = line.split()
+            if len(words) >= 3 and words[0] == "imp" and words[2] in BLOCKED and "* " in line:
+                blocked.add(line.split("* ", 1)[1].strip())
+        told = subprocess.run([str(CLI), "help", "keys"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        for line in told.splitlines():
+            parts = re.split(r"\s{2,}", line.strip())
+            if not line.startswith("  ") or len(parts) != 2 or parts[0] in blocked:
+                continue
+            self.window.keys(*parts[1].split())
+            time.sleep(0.2)
+            self.window.keys("Escape")
+
+    def comms_ran(self, commands):
+        """The commands sent over the comms layer. A session joins the sweep's own tree on this machine. Each run of up
+        to MACRO_STEPS commands goes into a door macro of their chains, and the macro goes to every host. The far end on
+        this machine sends each step to the sweep's window. The record's own runs fall outside the span"""
+        address = f"local:{self.window.tree}"
+        if self.imp("sessions", "session-join", address) != 0:
+            return
+        for first in range(0, len(commands), MACRO_STEPS):
+            self.imp("sessions", "door-record", "sweep")
+            for menu, command in commands[first : first + MACRO_STEPS]:
+                self.imp(menu, command)
+                self.window.keys("Escape")
+            self.imp("sessions", "door-stop")
+            begun = self.log_at()
+            self.imp("sessions", "door-send", "sweep")
+            # the steps go one at a time as the host answers each, and the span ends once the log rests
+            self.log_rested()
+            self.spans.append(("comms", begun, self.log_at()))
+        self.imp("sessions", "session-leave", address)
+
+    def log_rested(self):
+        """A wait until window.log grows no more for REST_S seconds, MACRO_STEPS times that at most."""
+        until = time.time() + (REST_S * MACRO_STEPS)
+        size = self.log_at()
+        rested = time.time()
+        while time.time() < until and time.time() - rested < REST_S:
+            time.sleep(0.1)
+            now = self.log_at()
+            if now != size:
+                size, rested = now, time.time()
+
+    def window_commands(self, every):
+        """Each command that acts in the window, once, as its menu's word and its command, from the usages of the help.
+        Those that leave the sweep's window are not among them."""
+        seen = []
+        for usage in every:
+            head = usage["head"]
+            pair = (head[0], head[-1]) if len(head) >= 2 else None
+            if usage["window"] and pair and pair not in seen and pair[1] not in BLOCKED:
+                seen.append(pair)
+        return seen
 
     def tree_retained(self, words):
         """The window put back on the sweep's tree after a form that opens another. The forms after it reach the window
@@ -274,6 +400,7 @@ class CliSweeper:
                 every += [(one, usage["window"]) for one in forms(usage)]
             if self.options.only:
                 every = [one for one in every if self.options.only in " ".join(one[0])]
+            listed = usages()
             print(f"{len(every)} forms; the window's tree is {self.window.tree}")
             for index, (words, acts) in enumerate(every, 1):
                 record = self.ran(words)
@@ -288,6 +415,16 @@ class CliSweeper:
                 state = record.get("blocked") or ("did not end" if record.get("late") else f"exit {record['code']}")
                 state += f", the window ended {record['window_ended']}" if "window_ended" in record else ""
                 print(f"{index:4d}/{len(every)} {' '.join(words)[:70]:70s} {state}", flush=True)
+            # the window's commands again by the mouse, by the keys and over the comms layer
+            commands = self.window_commands(listed)
+            if self.options.only:
+                commands = [one for one in commands if self.options.only in " ".join(one)]
+            self.commands = commands
+            print(f"{len(commands)} window commands by the mouse, the keys and the comms layer", flush=True)
+            self.span("mouse", lambda: self.mouse_ran(commands))
+            if not self.options.only:
+                self.span("keys", self.keys_ran)
+            self.comms_ran(commands)
         finally:
             self.write()
             self.window.close()
@@ -310,15 +447,21 @@ class CliSweeper:
             ("Not run", blocked, lambda one: one["blocked"]),
         ):
             lines += [f"## {title}", ""] + [f"- `imp {' '.join(one['words'])}`: {detail(one)}" for one in records] + [""]
-        # Where each command got to in the window, from its telemetry. A chain that got nowhere has no part, and the
-        # report names it first. The rest count by their part
+        # Where each command got to in the window, from its telemetry, by each way. A chain that got nowhere has no
+        # part, and the report names it first. A window command that the mouse or the comms layer did not bring is
+        # next. The rest count by their way and part
         landed = self.commands_landed()
-        nowhere = sorted({chain for chain, _, outcome in landed if outcome == "none"})
+        nowhere = sorted({(way, chain) for way, chain, _, outcome in landed if outcome == "none"})
+        lines += ["## Got nowhere in the window", ""] + [f"- `{chain}` by the {way}" for way, chain in nowhere] + [""]
+        commands = [command for _, command in self.commands]
+        for way in ("mouse", "comms"):
+            brought = {chain for one, chain, _, _ in landed if one == way}
+            missed = [command for command in commands if command not in brought]
+            lines += [f"## Not brought by the {way}", ""] + [f"- `{command}`" for command in missed] + [""]
         parts = {}
-        for chain, part, _ in landed:
-            parts.setdefault(part, set()).add(chain)
-        lines += ["## Got nowhere in the window", ""] + [f"- `{chain}`" for chain in nowhere] + [""]
-        lines += ["## Where the commands got to", ""] + [f"- {part}: {len(chains)}" for part, chains in sorted(parts.items())] + [""]
+        for way, chain, part, _ in landed:
+            parts.setdefault((way, part), set()).add(chain)
+        lines += ["## Where the commands got to", ""] + [f"- by the {way}, {part}: {len(chains)}" for (way, part), chains in sorted(parts.items())] + [""]
         (self.out / "cli_sweep.json").write_text(json.dumps({"forms": self.records, "landed": landed}, indent=1), encoding="utf-8")
         (self.out / "cli_sweep.md").write_text("\n".join(lines), encoding="utf-8")
         print(f"the report is {self.out / 'cli_sweep.md'}")
