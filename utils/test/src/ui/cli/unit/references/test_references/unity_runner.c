@@ -110,13 +110,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/references/test_references/test_references.c");
   run_test(test_the_references_of_a_name_are_listed_by_file, "test_the_references_of_a_name_are_listed_by_file", 83);
-  run_test(test_a_reference_row_names_its_place_and_marks_the_name, "test_a_reference_row_names_its_place_and_marks_the_name", 101);
-  run_test(test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line, "test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line", 116);
-  run_test(test_a_file_row_pressed_closes_and_opens_its_references, "test_a_file_row_pressed_closes_and_opens_its_references", 135);
-  run_test(test_the_definition_is_the_declaration_the_hover_shows_first, "test_the_definition_is_the_declaration_the_hover_shows_first", 152);
-  run_test(test_a_place_on_no_name_gives_no_references, "test_a_place_on_no_name_gives_no_references", 176);
-  run_test(test_a_rename_writes_the_name_in_every_files_view, "test_a_rename_writes_the_name_in_every_files_view", 186);
-  run_test(test_a_rename_to_no_name_is_refused, "test_a_rename_to_no_name_is_refused", 236);
+  run_test(test_a_reference_row_names_its_place_and_marks_the_name, "test_a_reference_row_names_its_place_and_marks_the_name", 102);
+  run_test(test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line, "test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line", 117);
+  run_test(test_a_file_row_pressed_closes_and_opens_its_references, "test_a_file_row_pressed_closes_and_opens_its_references", 137);
+  run_test(test_the_definition_is_the_declaration_the_hover_shows_first, "test_the_definition_is_the_declaration_the_hover_shows_first", 154);
+  run_test(test_a_place_on_no_name_gives_no_references, "test_a_place_on_no_name_gives_no_references", 178);
+  run_test(test_a_rename_writes_the_name_in_every_files_view, "test_a_rename_writes_the_name_in_every_files_view", 189);
+  run_test(test_a_rename_to_no_name_is_refused, "test_a_rename_to_no_name_is_refused", 239);
 
   return UNITY_END();
 }

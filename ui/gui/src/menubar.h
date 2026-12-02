@@ -108,8 +108,9 @@ int gui_menubar_holds(const GuiMenubarXCfg *args);
 // The rows' count where it is on none of them. CLI_HIT_NONE, CLI_HIT_MENU_TITLE or CLI_HIT_MENU_ROW
 unsigned int gui_menubar_hit(const GuiMenubarXCfg *args);
 // The next control on the way to the item that runs the command `command`, its rectangle at the scale into `rect_out`.
-// That is the item's row where an open menu shows it, the deepest menu first. Else it is the row whose items hold it,
-// or where no menu is open, the title of the menu that holds it. 1, or 0 where nothing on the bar leads to it
+// That is the item's row where an open menu has it, the deepest menu first. Else it is the row whose items hold it, or
+// where no menu is open, the title of the menu that holds it. A row out of its menu's view scrolls into it by the least
+// that shows it whole, as a marked row does. 1, or 0 where nothing on the bar leads to it
 int gui_menubar_item_rect(const GuiMenubarItemCfg *args);
 // the pointer moved to x, y, with the title that it is on marked. 1 where that changed
 int gui_menubar_move(const GuiMenubarGlyphsFrameXCfg *args);
@@ -173,7 +174,7 @@ struct GuiMenubarCfg
 
 struct GuiMenubarItemCfg
 {
-    const GuiMenubar *menubar_read;
+    GuiMenubar *menubar;
     int scale;
     const char *command;
     GuiRect *rect_out;

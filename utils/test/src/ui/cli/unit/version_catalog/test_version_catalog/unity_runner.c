@@ -134,22 +134,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/version_catalog/test_version_catalog/test_version_catalog.c");
   run_test(test_a_catalog_reads_its_sections_in_order_with_no_error, "test_a_catalog_reads_its_sections_in_order_with_no_error", 61);
-  run_test(test_a_librarys_alias_reads_its_module_and_version, "test_a_librarys_alias_reads_its_module_and_version", 122);
-  run_test(test_a_bundles_alias_reads_its_libraries, "test_a_bundles_alias_reads_its_libraries", 137);
-  run_test(test_a_version_reference_no_version_names_is_found, "test_a_version_reference_no_version_names_is_found", 151);
-  run_test(test_a_bundles_library_no_library_names_is_found, "test_a_bundles_library_no_library_names_is_found", 156);
-  run_test(test_a_library_of_two_parts_is_found, "test_a_library_of_two_parts_is_found", 161);
-  run_test(test_a_snapshot_is_a_note, "test_a_snapshot_is_a_note", 166);
-  run_test(test_a_section_no_catalog_has_is_found, "test_a_section_no_catalog_has_is_found", 175);
-  run_test(test_the_nearest_version_is_offered, "test_the_nearest_version_is_offered", 180);
-  run_test(test_a_snapshot_offers_the_command_that_refreshes_it, "test_a_snapshot_offers_the_command_that_refreshes_it", 187);
-  run_test(test_nothing_else_is_found, "test_nothing_else_is_found", 194);
-  run_test(test_a_sections_name_completes, "test_a_sections_name_completes", 200);
-  run_test(test_a_version_reference_completes, "test_a_version_reference_completes", 205);
-  run_test(test_a_tables_key_completes, "test_a_tables_key_completes", 212);
-  run_test(test_a_tables_key_completes_after_a_dot, "test_a_tables_key_completes_after_a_dot", 217);
-  run_test(test_a_bundles_library_completes, "test_a_bundles_library_completes", 224);
-  run_test(test_every_catalogs_memory_is_released, "test_every_catalogs_memory_is_released", 231);
+  run_test(test_a_librarys_alias_reads_its_module_and_version, "test_a_librarys_alias_reads_its_module_and_version", 83);
+  run_test(test_a_bundles_alias_reads_its_libraries, "test_a_bundles_alias_reads_its_libraries", 98);
+  run_test(test_a_version_reference_no_version_names_is_found, "test_a_version_reference_no_version_names_is_found", 112);
+  run_test(test_a_bundles_library_no_library_names_is_found, "test_a_bundles_library_no_library_names_is_found", 117);
+  run_test(test_a_library_of_two_parts_is_found, "test_a_library_of_two_parts_is_found", 122);
+  run_test(test_a_snapshot_is_a_note, "test_a_snapshot_is_a_note", 127);
+  run_test(test_a_section_no_catalog_has_is_found, "test_a_section_no_catalog_has_is_found", 136);
+  run_test(test_the_nearest_version_is_offered, "test_the_nearest_version_is_offered", 141);
+  run_test(test_a_snapshot_offers_the_command_that_refreshes_it, "test_a_snapshot_offers_the_command_that_refreshes_it", 148);
+  run_test(test_nothing_else_is_found, "test_nothing_else_is_found", 155);
+  run_test(test_a_sections_name_completes, "test_a_sections_name_completes", 161);
+  run_test(test_a_version_reference_completes, "test_a_version_reference_completes", 166);
+  run_test(test_a_tables_key_completes, "test_a_tables_key_completes", 173);
+  run_test(test_a_tables_key_completes_after_a_dot, "test_a_tables_key_completes_after_a_dot", 178);
+  run_test(test_a_bundles_library_completes, "test_a_bundles_library_completes", 185);
+  run_test(test_every_catalogs_memory_is_released, "test_every_catalogs_memory_is_released", 192);
 
   return UNITY_END();
 }
