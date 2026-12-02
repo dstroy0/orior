@@ -23,6 +23,7 @@ static const char *const s_field_labels[CLI_DB_FORM_FIELDS] = {"Name",     "Host
 static const char *const s_add_choices[1] = {"Add"};
 static const char *const s_save_choices[2] = {"Save", "Remove"};
 #define FORM_FIELD_MAX 1024ULL
+EMBED_STATIC_ASSERT(FORM_FIELD_MAX <= CLI_DB_PANE_ROW_TEXT, "a pane row's own bytes hold a form field's whole text");
 
 typedef struct
 {
@@ -33,7 +34,7 @@ typedef struct
     const char *root;
 } DbFormCtx;
 
-void cli_db_pane_form_positioned(const CliDbPaneCtx *args)
+static void cli_db_pane_form_positioned_run(const CliDbPaneCtx *args)
 {
     (void)args;
     CliDbPaneForm *const form = &g_cli_db_pane_state.form;
@@ -75,6 +76,24 @@ void cli_db_pane_form_positioned(const CliDbPaneCtx *args)
     form->rows = rows;
 }
 
+// One cli_db_pane_form_positioned as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCtx *args;
+} CliDbPaneFormPositionedJob;
+
+static void cli_db_pane_form_positioned_job(void *context)
+{
+    CliDbPaneFormPositionedJob *const job = context;
+    cli_db_pane_form_positioned_run(job->args);
+}
+
+void cli_db_pane_form_positioned(const CliDbPaneCtx *args)
+{
+    CliDbPaneFormPositionedJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_form_positioned_job, &job);
+}
+
 // the field `at` begun with `size` bytes of `text`
 EMBED_INLINE void field_set(const DbFormCtx *args)
 {
@@ -87,7 +106,7 @@ EMBED_INLINE void field_set(const DbFormCtx *args)
     }
 }
 
-void cli_db_pane_form_close(const CliDbPaneCtx *args)
+static void cli_db_pane_form_close_run(const CliDbPaneCtx *args)
 {
     (void)args;
     CliDbPaneForm *const form = &g_cli_db_pane_state.form;
@@ -99,7 +118,25 @@ void cli_db_pane_form_close(const CliDbPaneCtx *args)
     form->focused = CLI_DB_PANE_NONE;
 }
 
-void cli_db_pane_form_open(const CliDbPaneCtx *args)
+// One cli_db_pane_form_close as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCtx *args;
+} CliDbPaneFormCloseJob;
+
+static void cli_db_pane_form_close_job(void *context)
+{
+    CliDbPaneFormCloseJob *const job = context;
+    cli_db_pane_form_close_run(job->args);
+}
+
+void cli_db_pane_form_close(const CliDbPaneCtx *args)
+{
+    CliDbPaneFormCloseJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_form_close_job, &job);
+}
+
+static void cli_db_pane_form_open_run(const CliDbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     CliDbPaneForm *const form = &pane->form;
@@ -146,7 +183,25 @@ void cli_db_pane_form_open(const CliDbPaneCtx *args)
     EMBED_CALL(cli_db_pane_internal.form_positioned, CliDbPaneCtx, .at = 0u);
 }
 
-int cli_db_pane_form_row(const CliDbPaneCtx *args)
+// One cli_db_pane_form_open as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCtx *args;
+} CliDbPaneFormOpenJob;
+
+static void cli_db_pane_form_open_job(void *context)
+{
+    CliDbPaneFormOpenJob *const job = context;
+    cli_db_pane_form_open_run(job->args);
+}
+
+void cli_db_pane_form_open(const CliDbPaneCtx *args)
+{
+    CliDbPaneFormOpenJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_form_open_job, &job);
+}
+
+static int cli_db_pane_form_row_run(const CliDbPaneCtx *args)
 {
     const CliDbPaneForm *const form = &g_cli_db_pane_state.form;
     if (args->at >= form->rows)
@@ -160,12 +215,10 @@ int cli_db_pane_form_row(const CliDbPaneCtx *args)
         row->type = CLI_DB_PANE_ROW_FIELD;
         row->text = s_field_labels[place];
         row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = 32ULL});
-        // the field's text copied out of the typed text's cell into the form's own buffer, which the caller reads
-        // before the next row
-        static char s_detail[FORM_FIELD_MAX];
-        row->detail_length = EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed_read = &form->field[place], .dst = s_detail,
-                                        .capacity = sizeof(s_detail));
-        row->detail = s_detail;
+        // the field's text copied out of the typed text's cell into the row's own bytes
+        row->detail_length = EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed_read = &form->field[place],
+                                        .dst = row->detail_copied, .capacity = FORM_FIELD_MAX);
+        row->detail = row->detail_copied;
         row->focused = form->focused == place;
         return 1;
     }
@@ -211,6 +264,26 @@ int cli_db_pane_form_row(const CliDbPaneCtx *args)
     row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = 64ULL});
     row->detail_length = cellul.len(&(CatenaFinitaCfg){.src = row->detail, .cap = 64ULL});
     return 1;
+}
+
+// One cli_db_pane_form_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCtx *args;
+    int out;
+} CliDbPaneFormRowJob;
+
+static void cli_db_pane_form_row_job(void *context)
+{
+    CliDbPaneFormRowJob *const job = context;
+    job->out = cli_db_pane_form_row_run(job->args);
+}
+
+int cli_db_pane_form_row(const CliDbPaneCtx *args)
+{
+    CliDbPaneFormRowJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_form_row_job, &job);
+    return job.out;
 }
 
 // the refusal of the last save set to `size` bytes of `text`, cut to the form's refusal bytes, none where `text` is
@@ -315,7 +388,7 @@ EMBED_INLINE void form_removed(const DbFormCtx *args)
     EMBED_CALL(cli_db_pane.read, CliDbPaneCfg, .root = args->root);
 }
 
-int cli_db_pane_form_press(const CliDbPaneCtx *args)
+static int cli_db_pane_form_press_run(const CliDbPaneCtx *args)
 {
     CliDbPaneForm *const form = &g_cli_db_pane_state.form;
     if (args->at >= form->rows)
@@ -357,7 +430,27 @@ int cli_db_pane_form_press(const CliDbPaneCtx *args)
     return 0;
 }
 
-void cli_db_pane_type(const CliDbPaneInputCfg *args)
+// One cli_db_pane_form_press as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCtx *args;
+    int out;
+} CliDbPaneFormPressJob;
+
+static void cli_db_pane_form_press_job(void *context)
+{
+    CliDbPaneFormPressJob *const job = context;
+    job->out = cli_db_pane_form_press_run(job->args);
+}
+
+int cli_db_pane_form_press(const CliDbPaneCtx *args)
+{
+    CliDbPaneFormPressJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_form_press_job, &job);
+    return job.out;
+}
+
+static void cli_db_pane_type_run(const CliDbPaneInputCfg *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     if (pane->asking && EMBED_CALL(cli_prompt.asked, CliPromptCfg, .context = pane))
@@ -374,7 +467,25 @@ void cli_db_pane_type(const CliDbPaneInputCfg *args)
                .max = FORM_FIELD_MAX, .owner = g_cli_db_pane_owner);
 }
 
-int cli_db_pane_key(const CliDbPaneInputCfg *args)
+// One cli_db_pane_type as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneInputCfg *args;
+} CliDbPaneTypeJob;
+
+static void cli_db_pane_type_job(void *context)
+{
+    CliDbPaneTypeJob *const job = context;
+    cli_db_pane_type_run(job->args);
+}
+
+void cli_db_pane_type(const CliDbPaneInputCfg *args)
+{
+    CliDbPaneTypeJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_type_job, &job);
+}
+
+static int cli_db_pane_key_run(const CliDbPaneInputCfg *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     if (pane->asking && EMBED_CALL(cli_prompt.asked, CliPromptCfg, .context = pane))
@@ -422,4 +533,24 @@ int cli_db_pane_key(const CliDbPaneInputCfg *args)
         return 1;
     }
     return 0;
+}
+
+// One cli_db_pane_key as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneInputCfg *args;
+    int out;
+} CliDbPaneKeyJob;
+
+static void cli_db_pane_key_job(void *context)
+{
+    CliDbPaneKeyJob *const job = context;
+    job->out = cli_db_pane_key_run(job->args);
+}
+
+int cli_db_pane_key(const CliDbPaneInputCfg *args)
+{
+    CliDbPaneKeyJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_key_job, &job);
+    return job.out;
 }

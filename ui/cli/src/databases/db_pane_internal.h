@@ -160,6 +160,8 @@ typedef struct
 } CliDbPaneState;
 
 extern CliDbPaneState g_cli_db_pane_state;
+// the job `run` run with `context` on the ring of the pane's jobs, after the jobs before it (db_pane.c)
+void cli_db_pane_jobs_run(void (*run)(void *context), void *context);
 
 // the places in the connections cell of the connection `at_`, of its open one, of its transaction and of its retained
 // tree

@@ -47,7 +47,7 @@ EMBED_INLINE void text_read(const DbPaneTreeCtx *args)
     args->text_out[copied] = '\0';
 }
 
-void cli_db_pane_schema_released(const CliDbPaneCtx *args)
+static void cli_db_pane_schema_released_run(const CliDbPaneCtx *args)
 {
     (void)args;
     CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -73,7 +73,25 @@ void cli_db_pane_schema_released(const CliDbPaneCtx *args)
     pane->menu_node = CLI_DB_PANE_NONE;
 }
 
-void cli_db_pane_tree_retained(const CliDbPaneCtx *args)
+// One cli_db_pane_schema_released as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCtx *args;
+} CliDbPaneSchemaReleasedJob;
+
+static void cli_db_pane_schema_released_job(void *context)
+{
+    CliDbPaneSchemaReleasedJob *const job = context;
+    cli_db_pane_schema_released_run(job->args);
+}
+
+void cli_db_pane_schema_released(const CliDbPaneCtx *args)
+{
+    CliDbPaneSchemaReleasedJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_schema_released_job, &job);
+}
+
+static void cli_db_pane_tree_retained_run(const CliDbPaneCtx *args)
 {
     (void)args;
     CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -122,7 +140,25 @@ void cli_db_pane_tree_retained(const CliDbPaneCtx *args)
     pane->menu_node = CLI_DB_PANE_NONE;
 }
 
-int cli_db_pane_tree_restored(const CliDbPaneCtx *args)
+// One cli_db_pane_tree_retained as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCtx *args;
+} CliDbPaneTreeRetainedJob;
+
+static void cli_db_pane_tree_retained_job(void *context)
+{
+    CliDbPaneTreeRetainedJob *const job = context;
+    cli_db_pane_tree_retained_run(job->args);
+}
+
+void cli_db_pane_tree_retained(const CliDbPaneCtx *args)
+{
+    CliDbPaneTreeRetainedJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_tree_retained_job, &job);
+}
+
+static int cli_db_pane_tree_restored_run(const CliDbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     if ((pane->connections_cell == NULL) || (args->at >= pane->connections))
@@ -154,6 +190,26 @@ int cli_db_pane_tree_restored(const CliDbPaneCtx *args)
                                                                   .src = retained,
                                                                   .bytes = sizeof(CliDbPaneTree)});
     return 1;
+}
+
+// One cli_db_pane_tree_restored as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCtx *args;
+    int out;
+} CliDbPaneTreeRestoredJob;
+
+static void cli_db_pane_tree_restored_job(void *context)
+{
+    CliDbPaneTreeRestoredJob *const job = context;
+    job->out = cli_db_pane_tree_restored_run(job->args);
+}
+
+int cli_db_pane_tree_restored(const CliDbPaneCtx *args)
+{
+    CliDbPaneTreeRestoredJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_tree_restored_job, &job);
+    return job.out;
 }
 
 // the bytes of a string member `name` of the object `node`, 0 where it has none
@@ -263,7 +319,7 @@ EMBED_INLINE int store_grown(const DbPaneTreeCtx *args)
     return 1;
 }
 
-int cli_db_pane_level_read(const CliDbPaneCtx *args)
+static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     CliDbOpen *open = NULL;
@@ -432,7 +488,27 @@ int cli_db_pane_level_read(const CliDbPaneCtx *args)
     return 1;
 }
 
-void cli_db_pane_displayed_positioned(const CliDbPaneCtx *args)
+// One cli_db_pane_level_read as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCtx *args;
+    int out;
+} CliDbPaneLevelReadJob;
+
+static void cli_db_pane_level_read_job(void *context)
+{
+    CliDbPaneLevelReadJob *const job = context;
+    job->out = cli_db_pane_level_read_run(job->args);
+}
+
+int cli_db_pane_level_read(const CliDbPaneCtx *args)
+{
+    CliDbPaneLevelReadJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_level_read_job, &job);
+    return job.out;
+}
+
+static void cli_db_pane_displayed_positioned_run(const CliDbPaneCtx *args)
 {
     (void)args;
     CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -503,6 +579,24 @@ void cli_db_pane_displayed_positioned(const CliDbPaneCtx *args)
     pane->displayed_count = (displayed != NULL) ? count : 0u;
 }
 
+// One cli_db_pane_displayed_positioned as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCtx *args;
+} CliDbPaneDisplayedPositionedJob;
+
+static void cli_db_pane_displayed_positioned_job(void *context)
+{
+    CliDbPaneDisplayedPositionedJob *const job = context;
+    cli_db_pane_displayed_positioned_run(job->args);
+}
+
+void cli_db_pane_displayed_positioned(const CliDbPaneCtx *args)
+{
+    CliDbPaneDisplayedPositionedJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_displayed_positioned_job, &job);
+}
+
 // the next connection, or the first, chosen. The tree of the one chosen until now stays. The newly chosen one shows
 // with its tree as it was. Where the pane keeps none and it is open, the call reads its schema afresh
 EMBED_INLINE void chosen_set(const DbPaneTreeCtx *args)
@@ -545,7 +639,7 @@ EMBED_INLINE void chosen_set(const DbPaneTreeCtx *args)
     }
 }
 
-int cli_db_pane_press(const CliDbPaneTreeCfg *args)
+static int cli_db_pane_press_run(const CliDbPaneTreeCfg *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     if (pane->asking && EMBED_CALL(cli_prompt.asked, CliPromptCfg, .context = pane))
@@ -594,6 +688,26 @@ int cli_db_pane_press(const CliDbPaneTreeCfg *args)
     return 0;
 }
 
+// One cli_db_pane_press as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneTreeCfg *args;
+    int out;
+} CliDbPanePressJob;
+
+static void cli_db_pane_press_job(void *context)
+{
+    CliDbPanePressJob *const job = context;
+    job->out = cli_db_pane_press_run(job->args);
+}
+
+int cli_db_pane_press(const CliDbPaneTreeCfg *args)
+{
+    CliDbPanePressJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_press_job, &job);
+    return job.out;
+}
+
 // whether the node `at` is a table, a view, a materialized view or a foreign table under a schema, whose first rows the
 // call can read
 EMBED_INLINE int node_readable(const DbPaneTreeCtx *args)
@@ -617,7 +731,7 @@ EMBED_INLINE int node_readable(const DbPaneTreeCtx *args)
     return readable && (node.path_count == CLI_DB_PANE_PATH);
 }
 
-int cli_db_pane_menu(const CliDbPaneTreeCfg *args)
+static int cli_db_pane_menu_run(const CliDbPaneTreeCfg *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     if (args->at == CLI_DB_PANE_NONE)
@@ -677,6 +791,26 @@ int cli_db_pane_menu(const CliDbPaneTreeCfg *args)
     return 1;
 }
 
+// One cli_db_pane_menu as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneTreeCfg *args;
+    int out;
+} CliDbPaneMenuJob;
+
+static void cli_db_pane_menu_job(void *context)
+{
+    CliDbPaneMenuJob *const job = context;
+    job->out = cli_db_pane_menu_run(job->args);
+}
+
+int cli_db_pane_menu(const CliDbPaneTreeCfg *args)
+{
+    CliDbPaneMenuJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_menu_job, &job);
+    return job.out;
+}
+
 // the first rows of the table `table` under the schema `name` positioned as a statement and run on the chosen
 // connection
 EMBED_INLINE int first_rows_run(const DbPaneTreeCtx *args)
@@ -707,7 +841,7 @@ EMBED_INLINE int first_rows_run(const DbPaneTreeCtx *args)
                       .root = pane->root);
 }
 
-int cli_db_pane_command(const CliDbPaneTreeCfg *args)
+static int cli_db_pane_command_run(const CliDbPaneTreeCfg *args)
 {
     const CliDbPaneState *const pane = &g_cli_db_pane_state;
     const char *const first_word = (args->count != 0u) ? args->words[0] : NULL;
@@ -768,4 +902,24 @@ int cli_db_pane_command(const CliDbPaneTreeCfg *args)
         return 1;
     }
     return 0;
+}
+
+// One cli_db_pane_command as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneTreeCfg *args;
+    int out;
+} CliDbPaneCommandJob;
+
+static void cli_db_pane_command_job(void *context)
+{
+    CliDbPaneCommandJob *const job = context;
+    job->out = cli_db_pane_command_run(job->args);
+}
+
+int cli_db_pane_command(const CliDbPaneTreeCfg *args)
+{
+    CliDbPaneCommandJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_command_job, &job);
+    return job.out;
 }

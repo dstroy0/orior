@@ -49,10 +49,30 @@ EMBED_INLINE void open_written(const DbPaneActCtx *args)
                                                                   .bytes = sizeof(transaction)});
 }
 
-unsigned int cli_db_pane_head_rows(const CliDbPaneHeadCfg *args)
+static unsigned int cli_db_pane_head_rows_run(const CliDbPaneHeadCfg *args)
 {
     (void)args;
     return CLI_DB_PANE_HEAD_ROWS;
+}
+
+// One cli_db_pane_head_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneHeadCfg *args;
+    unsigned int out;
+} CliDbPaneHeadRowsJob;
+
+static void cli_db_pane_head_rows_job(void *context)
+{
+    CliDbPaneHeadRowsJob *const job = context;
+    job->out = cli_db_pane_head_rows_run(job->args);
+}
+
+unsigned int cli_db_pane_head_rows(const CliDbPaneHeadCfg *args)
+{
+    CliDbPaneHeadRowsJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_head_rows_job, &job);
+    return job.out;
 }
 
 // whether the chosen connection is open
@@ -68,7 +88,7 @@ EMBED_INLINE int chosen_open(const DbPaneActCtx *args)
     return (pane->chosen != CLI_DB_PANE_NONE) && (open != NULL);
 }
 
-const char *cli_db_pane_head_tool(const CliDbPaneHeadCfg *args)
+static const char *cli_db_pane_head_tool_run(const CliDbPaneHeadCfg *args)
 {
     const CliDbPaneState *const pane = &g_cli_db_pane_state;
     const int open = EMBED_CALL(chosen_open, DbPaneActCtx, .text = NULL);
@@ -129,6 +149,26 @@ const char *cli_db_pane_head_tool(const CliDbPaneHeadCfg *args)
     return label;
 }
 
+// One cli_db_pane_head_tool as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneHeadCfg *args;
+    const char *out;
+} CliDbPaneHeadToolJob;
+
+static void cli_db_pane_head_tool_job(void *context)
+{
+    CliDbPaneHeadToolJob *const job = context;
+    job->out = cli_db_pane_head_tool_run(job->args);
+}
+
+const char *cli_db_pane_head_tool(const CliDbPaneHeadCfg *args)
+{
+    CliDbPaneHeadToolJob job = {args, NULL};
+    cli_db_pane_jobs_run(cli_db_pane_head_tool_job, &job);
+    return job.out;
+}
+
 // whether a failure is the server's refusal of the password
 EMBED_INLINE int refused_password(const DbPaneActCtx *args)
 {
@@ -173,7 +213,7 @@ static void password_answered(const CliPromptCfg *args)
     g_platform_guard->persistent_buf_release(password, g_cli_db_pane_owner);
 }
 
-int cli_db_pane_connected(const CliDbPaneCtx *args)
+static int cli_db_pane_connected_run(const CliDbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     if (pane->chosen == CLI_DB_PANE_NONE)
@@ -210,6 +250,26 @@ int cli_db_pane_connected(const CliDbPaneCtx *args)
     return 1;
 }
 
+// One cli_db_pane_connected as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCtx *args;
+    int out;
+} CliDbPaneConnectedJob;
+
+static void cli_db_pane_connected_job(void *context)
+{
+    CliDbPaneConnectedJob *const job = context;
+    job->out = cli_db_pane_connected_run(job->args);
+}
+
+int cli_db_pane_connected(const CliDbPaneCtx *args)
+{
+    CliDbPaneConnectedJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_connected_job, &job);
+    return job.out;
+}
+
 // the chosen connection closed, the grid's result of it let go
 EMBED_INLINE void chosen_closed(const DbPaneActCtx *args)
 {
@@ -228,7 +288,7 @@ EMBED_INLINE void chosen_closed(const DbPaneActCtx *args)
     EMBED_CALL(cli_db_pane_internal.note_set, CliDbPaneCtx, .text = NULL);
 }
 
-void cli_db_pane_action(const CliDbPaneHeadCfg *args)
+static void cli_db_pane_action_run(const CliDbPaneHeadCfg *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     int enabled = 0;
@@ -289,4 +349,22 @@ void cli_db_pane_action(const CliDbPaneHeadCfg *args)
     default:
         return;
     }
+}
+
+// One cli_db_pane_action as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneHeadCfg *args;
+} CliDbPaneActionJob;
+
+static void cli_db_pane_action_job(void *context)
+{
+    CliDbPaneActionJob *const job = context;
+    cli_db_pane_action_run(job->args);
+}
+
+void cli_db_pane_action(const CliDbPaneHeadCfg *args)
+{
+    CliDbPaneActionJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_action_job, &job);
 }

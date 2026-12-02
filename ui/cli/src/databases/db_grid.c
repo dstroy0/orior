@@ -1,4 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+#include "../command_line/job_ring.h"
 #include "../text/text.h"
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_grid.c: a statement's result as the grid draws it. The adopt reads the run's answer into a tree for the call
@@ -93,6 +94,9 @@ typedef struct
 } Grid;
 
 static Grid s_grid;
+
+// The jobs of the grid, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_grid_jobs = CLI_JOB_RING_INIT(s_grid_jobs);
 
 // the place of the column `at_`'s numbers in the head cell, and of the line `at_`'s place in it
 #define GRID_COLUMN_AT(at_) ((unsigned long long)(at_) * sizeof(GridColumn))
@@ -379,7 +383,7 @@ EMBED_INLINE void title_retained(const GridCtx *args)
     s_grid.title_length = args->size;
 }
 
-void cli_db_grid_clear(const CliDbGridCfg *args)
+static void cli_db_grid_clear_run(const CliDbGridCfg *args)
 {
     if ((args->open != NULL) && (args->open != s_grid.open))
     {
@@ -410,6 +414,24 @@ void cli_db_grid_clear(const CliDbGridCfg *args)
     (void)mmgr_line_put(&line, args->title);
     (void)mmgr_line_put(&line, "\xE2\x80\xA6");
     s_grid.sentence_length = mmgr_line_finish(&line);
+}
+
+// One cli_db_grid_clear as a job: what the caller asks
+typedef struct
+{
+    const CliDbGridCfg *args;
+} CliDbGridClearJob;
+
+static void cli_db_grid_clear_job(void *context)
+{
+    CliDbGridClearJob *const job = context;
+    cli_db_grid_clear_run(job->args);
+}
+
+void cli_db_grid_clear(const CliDbGridCfg *args)
+{
+    CliDbGridClearJob job = {args};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_clear_job, &job);
 }
 
 // the failure `failure` adopted for the connection `title`: its lines, the message with its code, the detail and the
@@ -492,7 +514,7 @@ EMBED_INLINE void widths_positioned(const GridCtx *args)
     }
 }
 
-int cli_db_grid_adopt(const CliDbGridCfg *args)
+static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
 {
     EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = NULL);
     if (args->answer == NULL)
@@ -658,25 +680,105 @@ int cli_db_grid_adopt(const CliDbGridCfg *args)
     return 1;
 }
 
-const char *cli_db_grid_title(const CliDbGridCfg *args)
+// One cli_db_grid_adopt as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    int out;
+} CliDbGridAdoptJob;
+
+static void cli_db_grid_adopt_job(void *context)
+{
+    CliDbGridAdoptJob *const job = context;
+    job->out = cli_db_grid_adopt_run(job->args);
+}
+
+int cli_db_grid_adopt(const CliDbGridCfg *args)
+{
+    CliDbGridAdoptJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_adopt_job, &job);
+    return job.out;
+}
+
+static const char *cli_db_grid_title_run(const CliDbGridCfg *args)
 {
     *args->length_out = s_grid.title_length;
     return s_grid.title_text;
 }
 
-const char *cli_db_grid_head_text(const CliDbGridCfg *args)
+// One cli_db_grid_title as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    const char *out;
+} CliDbGridTitleJob;
+
+static void cli_db_grid_title_job(void *context)
+{
+    CliDbGridTitleJob *const job = context;
+    job->out = cli_db_grid_title_run(job->args);
+}
+
+const char *cli_db_grid_title(const CliDbGridCfg *args)
+{
+    CliDbGridTitleJob job = {args, NULL};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_title_job, &job);
+    return job.out;
+}
+
+static const char *cli_db_grid_head_text_run(const CliDbGridCfg *args)
 {
     *args->length_out = s_grid.sentence_length;
     return s_grid.sentence;
 }
 
-unsigned int cli_db_grid_columns(const CliDbGridCfg *args)
+// One cli_db_grid_head_text as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    const char *out;
+} CliDbGridHeadTextJob;
+
+static void cli_db_grid_head_text_job(void *context)
+{
+    CliDbGridHeadTextJob *const job = context;
+    job->out = cli_db_grid_head_text_run(job->args);
+}
+
+const char *cli_db_grid_head_text(const CliDbGridCfg *args)
+{
+    CliDbGridHeadTextJob job = {args, NULL};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_head_text_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_db_grid_columns_run(const CliDbGridCfg *args)
 {
     (void)args;
     return s_grid.columns;
 }
 
-int cli_db_grid_column(const CliDbGridCfg *args)
+// One cli_db_grid_columns as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    unsigned int out;
+} CliDbGridColumnsJob;
+
+static void cli_db_grid_columns_job(void *context)
+{
+    CliDbGridColumnsJob *const job = context;
+    job->out = cli_db_grid_columns_run(job->args);
+}
+
+unsigned int cli_db_grid_columns(const CliDbGridCfg *args)
+{
+    CliDbGridColumnsJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_columns_job, &job);
+    return job.out;
+}
+
+static int cli_db_grid_column_run(const CliDbGridCfg *args)
 {
     if ((args->column_at >= s_grid.columns) || (s_grid.head_cell == NULL))
     {
@@ -708,7 +810,27 @@ int cli_db_grid_column(const CliDbGridCfg *args)
     return 1;
 }
 
-unsigned long long cli_db_grid_rows(const CliDbGridCfg *args)
+// One cli_db_grid_column as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    int out;
+} CliDbGridColumnJob;
+
+static void cli_db_grid_column_job(void *context)
+{
+    CliDbGridColumnJob *const job = context;
+    job->out = cli_db_grid_column_run(job->args);
+}
+
+int cli_db_grid_column(const CliDbGridCfg *args)
+{
+    CliDbGridColumnJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_column_job, &job);
+    return job.out;
+}
+
+static unsigned long long cli_db_grid_rows_run(const CliDbGridCfg *args)
 {
     (void)args;
     if (s_grid.columns == 0u)
@@ -716,6 +838,26 @@ unsigned long long cli_db_grid_rows(const CliDbGridCfg *args)
         return s_grid.lines;
     }
     return s_grid.read + (s_grid.done ? 0ULL : 1ULL);
+}
+
+// One cli_db_grid_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    unsigned long long out;
+} CliDbGridRowsJob;
+
+static void cli_db_grid_rows_job(void *context)
+{
+    CliDbGridRowsJob *const job = context;
+    job->out = cli_db_grid_rows_run(job->args);
+}
+
+unsigned long long cli_db_grid_rows(const CliDbGridCfg *args)
+{
+    CliDbGridRowsJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_rows_job, &job);
+    return job.out;
 }
 
 // the row `row` set to `type` with `size` bytes of `text`, which are as long as the program
@@ -728,7 +870,7 @@ EMBED_INLINE void row_worded(const GridCtx *args)
     row->length = args->size;
 }
 
-int cli_db_grid_row(const CliDbGridCfg *args)
+static int cli_db_grid_row_run(const CliDbGridCfg *args)
 {
     CliDbGridRow *const row = args->row;
     if (s_grid.columns == 0u)
@@ -771,7 +913,27 @@ int cli_db_grid_row(const CliDbGridCfg *args)
     return 1;
 }
 
-int cli_db_grid_cell(const CliDbGridCfg *args)
+// One cli_db_grid_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    int out;
+} CliDbGridRowJob;
+
+static void cli_db_grid_row_job(void *context)
+{
+    CliDbGridRowJob *const job = context;
+    job->out = cli_db_grid_row_run(job->args);
+}
+
+int cli_db_grid_row(const CliDbGridCfg *args)
+{
+    CliDbGridRowJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_row_job, &job);
+    return job.out;
+}
+
+static int cli_db_grid_cell_run(const CliDbGridCfg *args)
 {
     if ((args->column_at >= s_grid.columns) || (args->at < s_grid.first) ||
         (args->at >= s_grid.first + s_grid.stored) || (s_grid.stretch_cell == NULL) || (s_grid.head_cell == NULL))
@@ -805,12 +967,50 @@ int cli_db_grid_cell(const CliDbGridCfg *args)
     return 1;
 }
 
-void cli_db_grid_reach(const CliDbGridCfg *args)
+// One cli_db_grid_cell as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    int out;
+} CliDbGridCellJob;
+
+static void cli_db_grid_cell_job(void *context)
+{
+    CliDbGridCellJob *const job = context;
+    job->out = cli_db_grid_cell_run(job->args);
+}
+
+int cli_db_grid_cell(const CliDbGridCfg *args)
+{
+    CliDbGridCellJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_cell_job, &job);
+    return job.out;
+}
+
+static void cli_db_grid_reach_run(const CliDbGridCfg *args)
 {
     const unsigned long long last = (args->last >= args->first) ? args->last : args->first;
     s_grid.refused = s_grid.refused && (args->first == s_grid.view_first) && (last == s_grid.view_last);
     s_grid.view_first = args->first;
     s_grid.view_last = last;
+}
+
+// One cli_db_grid_reach as a job: what the caller asks
+typedef struct
+{
+    const CliDbGridCfg *args;
+} CliDbGridReachJob;
+
+static void cli_db_grid_reach_job(void *context)
+{
+    CliDbGridReachJob *const job = context;
+    cli_db_grid_reach_run(job->args);
+}
+
+void cli_db_grid_reach(const CliDbGridCfg *args)
+{
+    CliDbGridReachJob job = {args};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_reach_job, &job);
 }
 
 // whether the stretch stored covers the rows in view the run has or can give
@@ -823,23 +1023,83 @@ EMBED_INLINE int view_covered(const GridCtx *args)
            ((s_grid.view_first >= s_grid.first) && (seen_last <= s_grid.first + s_grid.stored));
 }
 
-unsigned long long cli_db_grid_deadline_ms(const CliDbGridStepCfg *args)
+static unsigned long long cli_db_grid_deadline_ms_run(const CliDbGridStepCfg *args)
 {
     const int wanting = (s_grid.open != NULL) && (s_grid.columns != 0u) && !s_grid.refused &&
                         !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
     return wanting ? args->now_ms : 0ULL;
 }
 
-unsigned long long cli_db_grid_stored(const CliDbGridCfg *args)
+// One cli_db_grid_deadline_ms as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridStepCfg *args;
+    unsigned long long out;
+} CliDbGridDeadlineMsJob;
+
+static void cli_db_grid_deadline_ms_job(void *context)
+{
+    CliDbGridDeadlineMsJob *const job = context;
+    job->out = cli_db_grid_deadline_ms_run(job->args);
+}
+
+unsigned long long cli_db_grid_deadline_ms(const CliDbGridStepCfg *args)
+{
+    CliDbGridDeadlineMsJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_deadline_ms_job, &job);
+    return job.out;
+}
+
+static unsigned long long cli_db_grid_stored_run(const CliDbGridCfg *args)
 {
     *args->first_out = s_grid.first;
     return s_grid.stored;
 }
 
-CliDbOpen *cli_db_grid_open(const CliDbGridCfg *args)
+// One cli_db_grid_stored as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    unsigned long long out;
+} CliDbGridStoredJob;
+
+static void cli_db_grid_stored_job(void *context)
+{
+    CliDbGridStoredJob *const job = context;
+    job->out = cli_db_grid_stored_run(job->args);
+}
+
+unsigned long long cli_db_grid_stored(const CliDbGridCfg *args)
+{
+    CliDbGridStoredJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_stored_job, &job);
+    return job.out;
+}
+
+static CliDbOpen *cli_db_grid_open_run(const CliDbGridCfg *args)
 {
     (void)args;
     return s_grid.open;
+}
+
+// One cli_db_grid_open as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridCfg *args;
+    CliDbOpen *out;
+} CliDbGridOpenJob;
+
+static void cli_db_grid_open_job(void *context)
+{
+    CliDbGridOpenJob *const job = context;
+    job->out = cli_db_grid_open_run(job->args);
+}
+
+CliDbOpen *cli_db_grid_open(const CliDbGridCfg *args)
+{
+    CliDbGridOpenJob job = {args, NULL};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_open_job, &job);
+    return job.out;
 }
 
 // What one call of cli_db_grid_read_ahead works in, a cell of the temporary tier that the call takes and gives back
@@ -949,7 +1209,7 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
     return changed;
 }
 
-int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
+static int cli_db_grid_read_ahead_run(const CliDbGridStepCfg *args)
 {
     CliDbGridReadAheadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
     if (cell == NULL)
@@ -963,7 +1223,27 @@ int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
     return done;
 }
 
-int cli_db_grid_pan(const CliDbGridStepCfg *args)
+// One cli_db_grid_read_ahead as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridStepCfg *args;
+    int out;
+} CliDbGridReadAheadJob;
+
+static void cli_db_grid_read_ahead_job(void *context)
+{
+    CliDbGridReadAheadJob *const job = context;
+    job->out = cli_db_grid_read_ahead_run(job->args);
+}
+
+int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
+{
+    CliDbGridReadAheadJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_read_ahead_job, &job);
+    return job.out;
+}
+
+static int cli_db_grid_pan_run(const CliDbGridStepCfg *args)
 {
     if (s_grid.columns == 0u)
     {
@@ -980,7 +1260,27 @@ int cli_db_grid_pan(const CliDbGridStepCfg *args)
     return moved;
 }
 
-int cli_db_grid_key(const CliDbGridStepCfg *args)
+// One cli_db_grid_pan as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridStepCfg *args;
+    int out;
+} CliDbGridPanJob;
+
+static void cli_db_grid_pan_job(void *context)
+{
+    CliDbGridPanJob *const job = context;
+    job->out = cli_db_grid_pan_run(job->args);
+}
+
+int cli_db_grid_pan(const CliDbGridStepCfg *args)
+{
+    CliDbGridPanJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_pan_job, &job);
+    return job.out;
+}
+
+static int cli_db_grid_key_run(const CliDbGridStepCfg *args)
 {
     // the columns are far fewer than a signed count reaches
     const int all = (int)s_grid.columns;
@@ -1005,4 +1305,24 @@ int cli_db_grid_key(const CliDbGridStepCfg *args)
         return 1;
     }
     return 0;
+}
+
+// One cli_db_grid_key as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbGridStepCfg *args;
+    int out;
+} CliDbGridKeyJob;
+
+static void cli_db_grid_key_job(void *context)
+{
+    CliDbGridKeyJob *const job = context;
+    job->out = cli_db_grid_key_run(job->args);
+}
+
+int cli_db_grid_key(const CliDbGridStepCfg *args)
+{
+    CliDbGridKeyJob job = {args, 0};
+    cli_job_ring_run(&s_grid_jobs, cli_db_grid_key_job, &job);
+    return job.out;
 }

@@ -11,6 +11,7 @@
 // A statement runs on a thread of its own into a cell sized to the max that an answer takes. The thread sets its end
 // and wakes the view's thread. That thread's step takes the answer into the grid, or opens the ask where the run
 // confirms first. It gives the run's cells back
+#include "../command_line/job_ring.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
 #include "embed_types.h"
@@ -24,7 +25,17 @@
 
 static const char *const s_run_choices[2] = {"Run It", "Do Not Run It"};
 
+// The pane's state. Only a job of the pane reads and writes it, but the run's thread, which reads its own run and the
+// wake
 CliDbPaneState g_cli_db_pane_state;
+
+// The jobs of the pane, on a claim and job ring of their own
+static CliJobRing s_db_pane_jobs = CLI_JOB_RING_INIT(s_db_pane_jobs);
+
+void cli_db_pane_jobs_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_db_pane_jobs, run, context);
+}
 
 typedef struct
 {
@@ -51,7 +62,7 @@ EMBED_INLINE void transaction_written(const DbPaneCtx *args)
                                                                   .bytes = sizeof(transaction)});
 }
 
-void cli_db_pane_begin(const CliDbPaneCfg *args)
+static void cli_db_pane_begin_run(const CliDbPaneCfg *args)
 {
     g_cli_db_pane_state.woken = args->woken;
     g_cli_db_pane_state.chosen = CLI_DB_PANE_NONE;
@@ -59,7 +70,25 @@ void cli_db_pane_begin(const CliDbPaneCfg *args)
     g_cli_db_pane_state.form.focused = CLI_DB_PANE_NONE;
 }
 
-void cli_db_pane_labels_positioned(const CliDbPaneCtx *args)
+// One cli_db_pane_begin as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCfg *args;
+} CliDbPaneBeginJob;
+
+static void cli_db_pane_begin_job(void *context)
+{
+    CliDbPaneBeginJob *const job = context;
+    cli_db_pane_begin_run(job->args);
+}
+
+void cli_db_pane_begin(const CliDbPaneCfg *args)
+{
+    CliDbPaneBeginJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_begin_job, &job);
+}
+
+static void cli_db_pane_labels_positioned_run(const CliDbPaneCtx *args)
 {
     (void)args;
     CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -117,7 +146,25 @@ void cli_db_pane_labels_positioned(const CliDbPaneCtx *args)
     g_platform_guard->persistent_buf_release(positioned, g_cli_db_pane_owner);
 }
 
-unsigned long long cli_db_pane_label_read(const CliDbPaneCtx *args)
+// One cli_db_pane_labels_positioned as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCtx *args;
+} CliDbPaneLabelsPositionedJob;
+
+static void cli_db_pane_labels_positioned_job(void *context)
+{
+    CliDbPaneLabelsPositionedJob *const job = context;
+    cli_db_pane_labels_positioned_run(job->args);
+}
+
+void cli_db_pane_labels_positioned(const CliDbPaneCtx *args)
+{
+    CliDbPaneLabelsPositionedJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_labels_positioned_job, &job);
+}
+
+static unsigned long long cli_db_pane_label_read_run(const CliDbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     pane->label[0] = '\0';
@@ -139,7 +186,27 @@ unsigned long long cli_db_pane_label_read(const CliDbPaneCtx *args)
     return length;
 }
 
-void cli_db_pane_note_set(const CliDbPaneCtx *args)
+// One cli_db_pane_label_read as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCtx *args;
+    unsigned long long out;
+} CliDbPaneLabelReadJob;
+
+static void cli_db_pane_label_read_job(void *context)
+{
+    CliDbPaneLabelReadJob *const job = context;
+    job->out = cli_db_pane_label_read_run(job->args);
+}
+
+unsigned long long cli_db_pane_label_read(const CliDbPaneCtx *args)
+{
+    CliDbPaneLabelReadJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_label_read_job, &job);
+    return job.out;
+}
+
+static void cli_db_pane_note_set_run(const CliDbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     char words[CLI_NAME_MAX_LEN + sizeof(PANE_NOT_CONNECTED)];
@@ -187,6 +254,24 @@ void cli_db_pane_note_set(const CliDbPaneCtx *args)
     pane->note_failed = pane->noted && args->failed;
 }
 
+// One cli_db_pane_note_set as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCtx *args;
+} CliDbPaneNoteSetJob;
+
+static void cli_db_pane_note_set_job(void *context)
+{
+    CliDbPaneNoteSetJob *const job = context;
+    cli_db_pane_note_set_run(job->args);
+}
+
+void cli_db_pane_note_set(const CliDbPaneCtx *args)
+{
+    CliDbPaneNoteSetJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_note_set_job, &job);
+}
+
 // the connection of the name `name` among the open ones before the read, NULL where none is
 EMBED_INLINE CliDbOpen *open_named(const DbPaneCtx *args)
 {
@@ -212,7 +297,7 @@ EMBED_INLINE CliDbOpen *open_named(const DbPaneCtx *args)
     return NULL;
 }
 
-void cli_db_pane_read(const CliDbPaneCfg *args)
+static void cli_db_pane_read_run(const CliDbPaneCfg *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     pane->root = args->root;
@@ -376,7 +461,25 @@ void cli_db_pane_read(const CliDbPaneCfg *args)
     }
 }
 
-const char *cli_db_pane_title(const CliDbPaneCfg *args)
+// One cli_db_pane_read as a job: what the caller asks
+typedef struct
+{
+    const CliDbPaneCfg *args;
+} CliDbPaneReadJob;
+
+static void cli_db_pane_read_job(void *context)
+{
+    CliDbPaneReadJob *const job = context;
+    cli_db_pane_read_run(job->args);
+}
+
+void cli_db_pane_read(const CliDbPaneCfg *args)
+{
+    CliDbPaneReadJob job = {args};
+    cli_db_pane_jobs_run(cli_db_pane_read_job, &job);
+}
+
+static const char *cli_db_pane_title_run(const CliDbPaneCfg *args)
 {
     const CliDbPaneState *const pane = &g_cli_db_pane_state;
     if ((pane->chosen == CLI_DB_PANE_NONE) || (pane->labels == NULL))
@@ -388,6 +491,26 @@ const char *cli_db_pane_title(const CliDbPaneCfg *args)
     return pane->label;
 }
 
+// One cli_db_pane_title as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCfg *args;
+    const char *out;
+} CliDbPaneTitleJob;
+
+static void cli_db_pane_title_job(void *context)
+{
+    CliDbPaneTitleJob *const job = context;
+    job->out = cli_db_pane_title_run(job->args);
+}
+
+const char *cli_db_pane_title(const CliDbPaneCfg *args)
+{
+    CliDbPaneTitleJob job = {args, NULL};
+    cli_db_pane_jobs_run(cli_db_pane_title_job, &job);
+    return job.out;
+}
+
 // whether the ask is for the pane
 EMBED_INLINE int pane_asking(const DbPaneCtx *args)
 {
@@ -395,7 +518,7 @@ EMBED_INLINE int pane_asking(const DbPaneCtx *args)
     return g_cli_db_pane_state.asking && EMBED_CALL(cli_prompt.asked, CliPromptCfg, .context = &g_cli_db_pane_state);
 }
 
-unsigned int cli_db_pane_rows(const CliDbPaneCfg *args)
+static unsigned int cli_db_pane_rows_run(const CliDbPaneCfg *args)
 {
     (void)args;
     const CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -410,7 +533,27 @@ unsigned int cli_db_pane_rows(const CliDbPaneCfg *args)
     return pane->noted ? 1u : pane->displayed_count;
 }
 
-int cli_db_pane_row(const CliDbPaneCfg *args)
+// One cli_db_pane_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCfg *args;
+    unsigned int out;
+} CliDbPaneRowsJob;
+
+static void cli_db_pane_rows_job(void *context)
+{
+    CliDbPaneRowsJob *const job = context;
+    job->out = cli_db_pane_rows_run(job->args);
+}
+
+unsigned int cli_db_pane_rows(const CliDbPaneCfg *args)
+{
+    CliDbPaneRowsJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_rows_job, &job);
+    return job.out;
+}
+
+static int cli_db_pane_row_run(const CliDbPaneCfg *args)
 {
     const CliDbPaneState *const pane = &g_cli_db_pane_state;
     CliDbPaneRow *const row = args->row;
@@ -479,6 +622,26 @@ int cli_db_pane_row(const CliDbPaneCfg *args)
     return 1;
 }
 
+// One cli_db_pane_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCfg *args;
+    int out;
+} CliDbPaneRowJob;
+
+static void cli_db_pane_row_job(void *context)
+{
+    CliDbPaneRowJob *const job = context;
+    job->out = cli_db_pane_row_run(job->args);
+}
+
+int cli_db_pane_row(const CliDbPaneCfg *args)
+{
+    CliDbPaneRowJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_row_job, &job);
+    return job.out;
+}
+
 // The run on its own thread: the statement run on the query link into the answer's cell, the end set and the view's
 // thread woken. No caller waits for the thread, and the statement runs in cells of the pool. Thus the run holds a pass
 // of the pool, and a close of the pool stops the statement first (pane_closed). Where the pool closed before the run
@@ -515,7 +678,7 @@ static void pane_closed(void)
     }
 }
 
-int cli_db_pane_run(const CliDbPaneCfg *args)
+static int cli_db_pane_run_run(const CliDbPaneCfg *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     if (pane->run.located || (pane->chosen == CLI_DB_PANE_NONE))
@@ -580,10 +743,50 @@ int cli_db_pane_run(const CliDbPaneCfg *args)
     return 1;
 }
 
-int cli_db_pane_running(const CliDbPaneCfg *args)
+// One cli_db_pane_run as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCfg *args;
+    int out;
+} CliDbPaneRunJob;
+
+static void cli_db_pane_run_job(void *context)
+{
+    CliDbPaneRunJob *const job = context;
+    job->out = cli_db_pane_run_run(job->args);
+}
+
+int cli_db_pane_run(const CliDbPaneCfg *args)
+{
+    CliDbPaneRunJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_run_job, &job);
+    return job.out;
+}
+
+static int cli_db_pane_running_run(const CliDbPaneCfg *args)
 {
     (void)args;
     return g_cli_db_pane_state.run.located;
+}
+
+// One cli_db_pane_running as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCfg *args;
+    int out;
+} CliDbPaneRunningJob;
+
+static void cli_db_pane_running_job(void *context)
+{
+    CliDbPaneRunningJob *const job = context;
+    job->out = cli_db_pane_running_run(job->args);
+}
+
+int cli_db_pane_running(const CliDbPaneCfg *args)
+{
+    CliDbPaneRunningJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_running_job, &job);
+    return job.out;
 }
 
 // the ask before a guarded statement answered: the statement it confirms run, Run It pressed, or let go
@@ -682,7 +885,7 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
                               .choices = s_run_choices, .count = 2u, .then = pane_confirmed, .context = pane);
 }
 
-int cli_db_pane_step(const CliDbPaneCfg *args)
+static int cli_db_pane_step_run(const CliDbPaneCfg *args)
 {
     (void)args;
     CliDbPaneState *const pane = &g_cli_db_pane_state;
@@ -729,4 +932,24 @@ int cli_db_pane_step(const CliDbPaneCfg *args)
     run->statement = NULL;
     run->answer = NULL;
     return 1;
+}
+
+// One cli_db_pane_step as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDbPaneCfg *args;
+    int out;
+} CliDbPaneStepJob;
+
+static void cli_db_pane_step_job(void *context)
+{
+    CliDbPaneStepJob *const job = context;
+    job->out = cli_db_pane_step_run(job->args);
+}
+
+int cli_db_pane_step(const CliDbPaneCfg *args)
+{
+    CliDbPaneStepJob job = {args, 0};
+    cli_db_pane_jobs_run(cli_db_pane_step_job, &job);
+    return job.out;
 }
