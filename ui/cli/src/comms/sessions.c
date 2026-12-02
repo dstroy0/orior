@@ -3,6 +3,7 @@
 // sessions.c: the sessions that one window holds, each a far end started over a link. Also the far end itself, which
 // sends what it reads to the window on its host
 #include "sessions.h"
+#include "../command_line/job_ring.h"
 #include "../machine/install.h"
 #include "../machine/overseer.h"
 #include "../machine/reach.h"
@@ -63,6 +64,9 @@ typedef struct
 } SessionsOpCtx;
 
 static SessionsCtx s_sessions;
+
+// The jobs of the sessions, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_sessions_jobs = CLI_JOB_RING_INIT(s_sessions_jobs);
 
 EMBED_INLINE void relay_text_put(const SessionsOpCtx *args);
 
@@ -167,13 +171,31 @@ EMBED_INLINE void sessions_answer_begin(const SessionsOpCtx *args)
     s_sessions.done = args->done;
 }
 
-void cli_sessions_refused(const CliSessionsCfg *args)
+static void cli_sessions_refused_run(const CliSessionsCfg *args)
 {
     EMBED_CALL(sessions_answer_begin, SessionsOpCtx, .done = 0);
     mmgr_line_put_n(&s_sessions.line, args->err_msg->out, args->err_msg->at);
 }
 
-int cli_sessions_join_words(const CliSessionsCfg *args)
+// One cli_sessions_refused as a job: what the caller asks
+typedef struct
+{
+    const CliSessionsCfg *args;
+} CliSessionsRefusedJob;
+
+static void cli_sessions_refused_job(void *context)
+{
+    CliSessionsRefusedJob *const job = context;
+    cli_sessions_refused_run(job->args);
+}
+
+void cli_sessions_refused(const CliSessionsCfg *args)
+{
+    CliSessionsRefusedJob job = {args};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_refused_job, &job);
+}
+
+static int cli_sessions_join_words_run(const CliSessionsCfg *args)
 {
     if (s_sessions.pending)
     {
@@ -244,6 +266,26 @@ int cli_sessions_join_words(const CliSessionsCfg *args)
     mmgr_line_put(&s_sessions.line, "joined ");
     mmgr_line_put(&s_sessions.line, args->address);
     return 1;
+}
+
+// One cli_sessions_join_words as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliSessionsCfg *args;
+    int out;
+} CliSessionsJoinWordsJob;
+
+static void cli_sessions_join_words_job(void *context)
+{
+    CliSessionsJoinWordsJob *const job = context;
+    job->out = cli_sessions_join_words_run(job->args);
+}
+
+int cli_sessions_join_words(const CliSessionsCfg *args)
+{
+    CliSessionsJoinWordsJob job = {args, 0};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_join_words_job, &job);
+    return job.out;
 }
 
 // What one call of cli_sessions_join works in, a cell of the temporary tier that the call takes and gives back
@@ -383,7 +425,7 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
                       .err_msg = args->err_msg);
 }
 
-int cli_sessions_join(const CliSessionsCfg *args)
+static int cli_sessions_join_run(const CliSessionsCfg *args)
 {
     CliSessionsJoinCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
     if (cell == NULL)
@@ -397,7 +439,27 @@ int cli_sessions_join(const CliSessionsCfg *args)
     return done;
 }
 
-int cli_sessions_leave(const CliSessionsCfg *args)
+// One cli_sessions_join as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliSessionsCfg *args;
+    int out;
+} CliSessionsJoinJob;
+
+static void cli_sessions_join_job(void *context)
+{
+    CliSessionsJoinJob *const job = context;
+    job->out = cli_sessions_join_run(job->args);
+}
+
+int cli_sessions_join(const CliSessionsCfg *args)
+{
+    CliSessionsJoinJob job = {args, 0};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_join_job, &job);
+    return job.out;
+}
+
+static int cli_sessions_leave_run(const CliSessionsCfg *args)
 {
     if (s_sessions.pending)
     {
@@ -437,7 +499,27 @@ int cli_sessions_leave(const CliSessionsCfg *args)
     return 1;
 }
 
-void cli_sessions_list(const CliSessionsCfg *args)
+// One cli_sessions_leave as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliSessionsCfg *args;
+    int out;
+} CliSessionsLeaveJob;
+
+static void cli_sessions_leave_job(void *context)
+{
+    CliSessionsLeaveJob *const job = context;
+    job->out = cli_sessions_leave_run(job->args);
+}
+
+int cli_sessions_leave(const CliSessionsCfg *args)
+{
+    CliSessionsLeaveJob job = {args, 0};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_leave_job, &job);
+    return job.out;
+}
+
+static void cli_sessions_list_run(const CliSessionsCfg *args)
 {
     VerbaLinea *const out = (args->out != NULL) ? args->out : &s_sessions.line;
     if (args->out == NULL)
@@ -464,6 +546,24 @@ void cli_sessions_list(const CliSessionsCfg *args)
             mmgr_line_put(out, " ended");
         }
     }
+}
+
+// One cli_sessions_list as a job: what the caller asks
+typedef struct
+{
+    const CliSessionsCfg *args;
+} CliSessionsListJob;
+
+static void cli_sessions_list_job(void *context)
+{
+    CliSessionsListJob *const job = context;
+    cli_sessions_list_run(job->args);
+}
+
+void cli_sessions_list(const CliSessionsCfg *args)
+{
+    CliSessionsListJob job = {args};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_list_job, &job);
 }
 
 // What one call of cli_sessions_send works in, a cell of the temporary tier that the call takes and gives back
@@ -524,7 +624,7 @@ static int cli_sessions_send_with(const CliSessionsCfg *args, CliSessionsSendCel
     return 1;
 }
 
-int cli_sessions_send(const CliSessionsCfg *args)
+static int cli_sessions_send_run(const CliSessionsCfg *args)
 {
     CliSessionsSendCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
     if (cell == NULL)
@@ -538,9 +638,48 @@ int cli_sessions_send(const CliSessionsCfg *args)
     return done;
 }
 
-int cli_sessions_pending(void)
+// One cli_sessions_send as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliSessionsCfg *args;
+    int out;
+} CliSessionsSendJob;
+
+static void cli_sessions_send_job(void *context)
+{
+    CliSessionsSendJob *const job = context;
+    job->out = cli_sessions_send_run(job->args);
+}
+
+int cli_sessions_send(const CliSessionsCfg *args)
+{
+    CliSessionsSendJob job = {args, 0};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_send_job, &job);
+    return job.out;
+}
+
+static int cli_sessions_pending_run(void)
 {
     return s_sessions.pending;
+}
+
+// One cli_sessions_pending as a job: what the job gives back
+typedef struct
+{
+    int out;
+} CliSessionsPendingJob;
+
+static void cli_sessions_pending_job(void *context)
+{
+    CliSessionsPendingJob *const job = context;
+    job->out = cli_sessions_pending_run();
+}
+
+int cli_sessions_pending(void)
+{
+    CliSessionsPendingJob job = {0};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_pending_job, &job);
+    return job.out;
 }
 
 // what waits on the session's output, read into its answer, and whether the answer is whole. The call gives 1 where it
@@ -619,7 +758,7 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
     mmgr_line_put_n(out, body + id + 2ULL, size - id - 2ULL);
 }
 
-int cli_sessions_step(const CliSessionsCfg *args)
+static int cli_sessions_step_run(const CliSessionsCfg *args)
 {
     if (!s_sessions.pending)
     {
@@ -657,7 +796,27 @@ int cli_sessions_step(const CliSessionsCfg *args)
     return 1;
 }
 
-void cli_sessions_close(void)
+// One cli_sessions_step as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliSessionsCfg *args;
+    int out;
+} CliSessionsStepJob;
+
+static void cli_sessions_step_job(void *context)
+{
+    CliSessionsStepJob *const job = context;
+    job->out = cli_sessions_step_run(job->args);
+}
+
+int cli_sessions_step(const CliSessionsCfg *args)
+{
+    CliSessionsStepJob job = {args, 0};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_step_job, &job);
+    return job.out;
+}
+
+static void cli_sessions_close_run(void)
 {
     for (unsigned int at = 0u; at < s_sessions.count; at += 1u)
     {
@@ -683,6 +842,18 @@ void cli_sessions_close(void)
         s_sessions.port = 0u;
         s_sessions.served[0] = '\0';
     }
+}
+
+// cli_sessions_close as a job, with no context
+static void cli_sessions_close_job(void *context)
+{
+    (void)context;
+    cli_sessions_close_run();
+}
+
+void cli_sessions_close(void)
+{
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_close_job, NULL);
 }
 
 // the words `words`, ended by a NULL, run in the folder `root`, NULL for the working folder. The call gives 1 where
@@ -726,7 +897,7 @@ EMBED_INLINE const char *sessions_tree_name(const SessionsOpCtx *args)
     return args->root + cut;
 }
 
-int cli_sessions_served(const CliSessionsCfg *args)
+static int cli_sessions_served_run(const CliSessionsCfg *args)
 {
     const int up = (s_sessions.port != 0u) &&
                    cellul.eq(&(CatenaFinitaCfg){.src = s_sessions.served, .other = args->root, .cap = CLI_POOL_BYTES});
@@ -827,6 +998,26 @@ int cli_sessions_served(const CliSessionsCfg *args)
     return 1;
 }
 
+// One cli_sessions_served as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliSessionsCfg *args;
+    int out;
+} CliSessionsServedJob;
+
+static void cli_sessions_served_job(void *context)
+{
+    CliSessionsServedJob *const job = context;
+    job->out = cli_sessions_served_run(job->args);
+}
+
+int cli_sessions_served(const CliSessionsCfg *args)
+{
+    CliSessionsServedJob job = {args, 0};
+    cli_job_ring_run(&s_sessions_jobs, cli_sessions_served_job, &job);
+    return job.out;
+}
+
 int cli_sessions_pull(const CliSessionsCfg *args)
 {
     const char *const ref = (args->count > 0u) ? args->request[0] : "HEAD";
@@ -879,29 +1070,30 @@ EMBED_INLINE void relay_text_put(const SessionsOpCtx *args)
     mmgr_line_put_n(out, text + from, ((to - from) < fits) ? (to - from) : fits);
 }
 
-// What one call of relay_answered works in, a cell of the temporary tier that the call takes and gives back
+// What one call of relay_answered works in, a cell of the temporary tier that the call takes and gives back. That is
+// the reply, the words of the run, and the program's own path. The words are the path, a root word and its folder, the
+// fields, and the NULL a run ends at
 typedef struct
 {
     char reply[SESSIONS_ANSWER];
+    const char *word[CLI_WORDS_MAX + CLI_REACH_HEAD_FIELDS + 4u];
+    char program[CLI_PATH_MAX_LEN];
 } CliRelayAnsweredCell;
 
 // relay_answered, working in `cell`
 EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnsweredCell *cell)
 {
     const char *const body = (const char *)args->bytes_read;
-    // the program's own path, a root word and its folder, the fields, and the NULL a run ends at
-    static const char *s_word[CLI_WORDS_MAX + CLI_REACH_HEAD_FIELDS + 4u];
-    static char s_program[CLI_PATH_MAX_LEN];
     unsigned int fields = 0u;
     unsigned long long at = 0ULL;
     const char *id = "0";
     unsigned int words = 0u;
-    s_word[words] = s_program;
+    cell->word[words] = cell->program;
     words += 1u;
     if (args->root != NULL)
     {
-        s_word[words] = "--root";
-        s_word[words + 1u] = args->root;
+        cell->word[words] = "--root";
+        cell->word[words + 1u] = args->root;
         words += 2u;
     }
     while ((fields < CLI_WORDS_MAX + CLI_REACH_HEAD_FIELDS) && (at < args->size))
@@ -912,13 +1104,13 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
         }
         else
         {
-            s_word[words] = body + at;
+            cell->word[words] = body + at;
             words += 1u;
         }
         fields += 1u;
         at += cellul.len(&(CatenaFinitaCfg){.src = body + at, .cap = args->size - at}) + 1ULL;
     }
-    s_word[words] = NULL;
+    cell->word[words] = NULL;
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int framed = (fields >= CLI_REACH_HEAD_FIELDS) && (at <= args->size) && (body[args->size - 1ULL] == '\0');
@@ -928,8 +1120,8 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
     {
         mmgr_line_put(&err_msg, "the request's fields are not whole");
     }
-    else if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = s_program,
-                         .capacity_bytes = sizeof(s_program)))
+    else if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = cell->program,
+                         .capacity_bytes = sizeof(cell->program)))
     {
         mmgr_line_put(&err_msg, "impero finds no path of its own to run");
     }
@@ -937,7 +1129,7 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
     {
         run_result = cli_run_result_alloc();
         ran = (run_result != NULL) &&
-              EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = s_word, .folder = NULL, .settings = NULL,
+              EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = cell->word, .folder = NULL, .settings = NULL,
                          .count = 0u, .run_result = run_result, .err_msg = &err_msg);
     }
     const int done = ran && (run_result->code == 0LL);

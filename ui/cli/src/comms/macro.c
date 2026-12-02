@@ -6,6 +6,7 @@
 // sends one step through the sessions at a time
 #include "macro.h"
 #include "../command_line/commands.h"
+#include "../command_line/job_ring.h"
 #include "sessions.h"
 
 // A macro: whether its record is in use, its name, and the steps and where each starts in the bytes. Also the bytes in
@@ -55,6 +56,9 @@ typedef struct
 } DoorMacroOpCtx;
 
 static DoorMacroCtx s_macros;
+
+// The jobs of the macros, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_macros_jobs = CLI_JOB_RING_INIT(s_macros_jobs);
 
 // the record at `at` read into `macro`, and `macro_read` written at `at`
 EMBED_INLINE void macro_read(const DoorMacroOpCtx *args)
@@ -172,7 +176,7 @@ EMBED_INLINE void macro_answer_begin(const DoorMacroOpCtx *args)
     s_macros.done = args->done;
 }
 
-int cli_door_macro_record(const CliDoorMacroCfg *args)
+static int cli_door_macro_record_run(const CliDoorMacroCfg *args)
 {
     if (s_macros.recording)
     {
@@ -207,7 +211,27 @@ int cli_door_macro_record(const CliDoorMacroCfg *args)
     return 1;
 }
 
-int cli_door_macro_stop(const CliDoorMacroCfg *args)
+// One cli_door_macro_record as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDoorMacroCfg *args;
+    int out;
+} CliDoorMacroRecordJob;
+
+static void cli_door_macro_record_job(void *context)
+{
+    CliDoorMacroRecordJob *const job = context;
+    job->out = cli_door_macro_record_run(job->args);
+}
+
+int cli_door_macro_record(const CliDoorMacroCfg *args)
+{
+    CliDoorMacroRecordJob job = {args, 0};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_record_job, &job);
+    return job.out;
+}
+
+static int cli_door_macro_stop_run(const CliDoorMacroCfg *args)
 {
     if (!s_macros.recording)
     {
@@ -224,12 +248,51 @@ int cli_door_macro_stop(const CliDoorMacroCfg *args)
     return 1;
 }
 
-int cli_door_macro_recording(void)
+// One cli_door_macro_stop as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDoorMacroCfg *args;
+    int out;
+} CliDoorMacroStopJob;
+
+static void cli_door_macro_stop_job(void *context)
+{
+    CliDoorMacroStopJob *const job = context;
+    job->out = cli_door_macro_stop_run(job->args);
+}
+
+int cli_door_macro_stop(const CliDoorMacroCfg *args)
+{
+    CliDoorMacroStopJob job = {args, 0};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_stop_job, &job);
+    return job.out;
+}
+
+static int cli_door_macro_recording_run(void)
 {
     return s_macros.recording;
 }
 
-int cli_door_macro_recorded(const CliDoorMacroCfg *args)
+// One cli_door_macro_recording as a job: what the job gives back
+typedef struct
+{
+    int out;
+} CliDoorMacroRecordingJob;
+
+static void cli_door_macro_recording_job(void *context)
+{
+    CliDoorMacroRecordingJob *const job = context;
+    job->out = cli_door_macro_recording_run();
+}
+
+int cli_door_macro_recording(void)
+{
+    CliDoorMacroRecordingJob job = {0};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_recording_job, &job);
+    return job.out;
+}
+
+static int cli_door_macro_recorded_run(const CliDoorMacroCfg *args)
 {
     if (!s_macros.recording || (args->command == NULL))
     {
@@ -268,7 +331,27 @@ int cli_door_macro_recorded(const CliDoorMacroCfg *args)
     return 1;
 }
 
-void cli_door_macro_list(const CliDoorMacroCfg *args)
+// One cli_door_macro_recorded as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDoorMacroCfg *args;
+    int out;
+} CliDoorMacroRecordedJob;
+
+static void cli_door_macro_recorded_job(void *context)
+{
+    CliDoorMacroRecordedJob *const job = context;
+    job->out = cli_door_macro_recorded_run(job->args);
+}
+
+int cli_door_macro_recorded(const CliDoorMacroCfg *args)
+{
+    CliDoorMacroRecordedJob job = {args, 0};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_recorded_job, &job);
+    return job.out;
+}
+
+static void cli_door_macro_list_run(const CliDoorMacroCfg *args)
 {
     EMBED_CALL(macro_answer_begin, DoorMacroOpCtx, .done = 1);
     VerbaLinea *const out = (args->out != NULL) ? args->out : &s_macros.line;
@@ -300,7 +383,25 @@ void cli_door_macro_list(const CliDoorMacroCfg *args)
     }
 }
 
-int cli_door_macro_forget(const CliDoorMacroCfg *args)
+// One cli_door_macro_list as a job: what the caller asks
+typedef struct
+{
+    const CliDoorMacroCfg *args;
+} CliDoorMacroListJob;
+
+static void cli_door_macro_list_job(void *context)
+{
+    CliDoorMacroListJob *const job = context;
+    cli_door_macro_list_run(job->args);
+}
+
+void cli_door_macro_list(const CliDoorMacroCfg *args)
+{
+    CliDoorMacroListJob job = {args};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_list_job, &job);
+}
+
+static int cli_door_macro_forget_run(const CliDoorMacroCfg *args)
 {
     DoorMacro macro;
     unsigned int at = 0u;
@@ -318,6 +419,26 @@ int cli_door_macro_forget(const CliDoorMacroCfg *args)
     macro.used = 0;
     EMBED_CALL(macro_write, DoorMacroOpCtx, .at = at, .macro_read = &macro);
     return 1;
+}
+
+// One cli_door_macro_forget as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDoorMacroCfg *args;
+    int out;
+} CliDoorMacroForgetJob;
+
+static void cli_door_macro_forget_job(void *context)
+{
+    CliDoorMacroForgetJob *const job = context;
+    job->out = cli_door_macro_forget_run(job->args);
+}
+
+int cli_door_macro_forget(const CliDoorMacroCfg *args)
+{
+    CliDoorMacroForgetJob job = {args, 0};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_forget_job, &job);
+    return job.out;
 }
 
 // The step that the cursor is at, sent to every host through the sessions. The call reads the step's fields off the
@@ -376,7 +497,7 @@ EMBED_INLINE int macro_step_sent(const DoorMacroOpCtx *args)
     return 1;
 }
 
-int cli_door_macro_send(const CliDoorMacroCfg *args)
+static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
 {
     if (s_macros.sending || s_macros.pending)
     {
@@ -429,12 +550,51 @@ int cli_door_macro_send(const CliDoorMacroCfg *args)
     return 1;
 }
 
-int cli_door_macro_pending(void)
+// One cli_door_macro_send as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDoorMacroCfg *args;
+    int out;
+} CliDoorMacroSendJob;
+
+static void cli_door_macro_send_job(void *context)
+{
+    CliDoorMacroSendJob *const job = context;
+    job->out = cli_door_macro_send_run(job->args);
+}
+
+int cli_door_macro_send(const CliDoorMacroCfg *args)
+{
+    CliDoorMacroSendJob job = {args, 0};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_send_job, &job);
+    return job.out;
+}
+
+static int cli_door_macro_pending_run(void)
 {
     return s_macros.pending;
 }
 
-int cli_door_macro_step(const CliDoorMacroCfg *args)
+// One cli_door_macro_pending as a job: what the job gives back
+typedef struct
+{
+    int out;
+} CliDoorMacroPendingJob;
+
+static void cli_door_macro_pending_job(void *context)
+{
+    CliDoorMacroPendingJob *const job = context;
+    job->out = cli_door_macro_pending_run();
+}
+
+int cli_door_macro_pending(void)
+{
+    CliDoorMacroPendingJob job = {0};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_pending_job, &job);
+    return job.out;
+}
+
+static int cli_door_macro_step_run(const CliDoorMacroCfg *args)
 {
     if (!s_macros.pending)
     {
@@ -494,13 +654,51 @@ int cli_door_macro_step(const CliDoorMacroCfg *args)
     return 1;
 }
 
-void cli_door_macro_answered(const CliDoorMacroCfg *args)
+// One cli_door_macro_step as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDoorMacroCfg *args;
+    int out;
+} CliDoorMacroStepJob;
+
+static void cli_door_macro_step_job(void *context)
+{
+    CliDoorMacroStepJob *const job = context;
+    job->out = cli_door_macro_step_run(job->args);
+}
+
+int cli_door_macro_step(const CliDoorMacroCfg *args)
+{
+    CliDoorMacroStepJob job = {args, 0};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_step_job, &job);
+    return job.out;
+}
+
+static void cli_door_macro_answered_run(const CliDoorMacroCfg *args)
 {
     EMBED_CALL(macro_answer_begin, DoorMacroOpCtx, .done = args->ok);
     mmgr_line_put_n(&s_macros.line, args->out->out, args->out->at);
 }
 
-void cli_door_macro_close(void)
+// One cli_door_macro_answered as a job: what the caller asks
+typedef struct
+{
+    const CliDoorMacroCfg *args;
+} CliDoorMacroAnsweredJob;
+
+static void cli_door_macro_answered_job(void *context)
+{
+    CliDoorMacroAnsweredJob *const job = context;
+    cli_door_macro_answered_run(job->args);
+}
+
+void cli_door_macro_answered(const CliDoorMacroCfg *args)
+{
+    CliDoorMacroAnsweredJob job = {args};
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_answered_job, &job);
+}
+
+static void cli_door_macro_close_run(void)
 {
     if (s_macros.cell != NULL)
     {
@@ -510,4 +708,16 @@ void cli_door_macro_close(void)
     s_macros.recording = 0;
     s_macros.sending = 0;
     s_macros.pending = 0;
+}
+
+// cli_door_macro_close as a job, with no context
+static void cli_door_macro_close_job(void *context)
+{
+    (void)context;
+    cli_door_macro_close_run();
+}
+
+void cli_door_macro_close(void)
+{
+    cli_job_ring_run(&s_macros_jobs, cli_door_macro_close_job, NULL);
 }
