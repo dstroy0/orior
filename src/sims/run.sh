@@ -144,7 +144,7 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
         SIM_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${WIDTH[@]}" "${INCLUDES[@]}") ;;
     *)
-        SIM_WORDS=(cc -std=c11 -O2 -fPIC "${FILE_DEFS_LTO_CC[@]}" "${WIDTH[@]}" "${INCLUDES[@]}") ;;
+        SIM_WORDS=(cc -std=c11 -O2 -fPIC "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" "${WIDTH[@]}" "${INCLUDES[@]}") ;;
 esac
 # Each source compiles one time for its words (shared_objects.sh). The line of MMgr, the cellblock and the device hooks
 # compile as CUDA (exact_types_device_line). The sim and the daemon link them with nvcc's device link. The process

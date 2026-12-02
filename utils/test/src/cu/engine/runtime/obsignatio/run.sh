@@ -44,11 +44,11 @@ if ! command -v nvcc > /dev/null 2>&1; then
     for source in "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}"; do
         object="$OUT/$(basename "$source" .c)_test.$EXTENSION"
         rm -f "$object"
-        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -Wall -Wextra "${INCLUDES[@]}" -c "$source" -o "$object"
+        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -Wall -Wextra "${INCLUDES[@]}" -c "$source" -o "$object"
         [ -f "$object" ] || { echo "  build failed: $(basename "$source") did not compile"; exit 1; }
         OBJECTS+=("$object")
     done
-    "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -o "$BINARY" \
+    "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -o "$BINARY" \
         -x c++ "$TEST"/obsignatio_test_{vectors,properties,streams,main}.cu "$MODULE_CU"/obsignatio_{hash,seal}.cu \
         -x none "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$BINARY" ] || { echo "  build failed: c++ could not build the test"; exit 1; }

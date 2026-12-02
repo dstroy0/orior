@@ -46,7 +46,7 @@ case "$(uname -s)" in
         OBJECT=o
         build_host()
         {
-            cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -Wall -Wextra "${INCLUDES[@]}" "$@"
+            cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -Wall -Wextra "${INCLUDES[@]}" "$@"
         }
         if command -v nvcc > /dev/null 2>&1; then
             build_device()
@@ -63,11 +63,11 @@ case "$(uname -s)" in
             # tests the daemon and tessera_run, and leaves out the two tests that take device memory
             build_device()
             {
-                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" "$@" -ldl -lpthread
+                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" "$@" -ldl -lpthread
             }
             build_seal()
             {
-                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -c -x c++ "$@"
+                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -c -x c++ "$@"
             }
             DEVICE_TOOLCHAIN=0
         fi
