@@ -50,47 +50,92 @@ int cli_file_line_end(const CliLineCtx *args)
                       .whole = whole && mmgr_line_ok(args->line));
 }
 
-// the stage and the file of the writes this writes whole, one at a time
-static char s_stage[CLI_STAGE_BYTES + 1u];
-static CliFileWriting s_file;
+// What one write works in: its stage and its file, a cell of the temporary tier that each entry takes and gives back.
+// The begin sets each field of the file that the write reads. The write puts each byte of the stage before it reads it.
+// Thus the cell needs no fill
+typedef struct
+{
+    char stage[CLI_STAGE_BYTES + 1u];
+    CliFileWriting file;
+} CliFileWritingScratch;
+
+typedef struct
+{
+    const CliPathPutCtx *put;
+    const CliPathCountCtx *pieces;
+    CliFileWritingScratch *scratch;
+} FileWritingCtx;
+
+// the text of the caller's `put` written whole through the cell `scratch`. 1, or 0 where the write failed
+static int file_put_write_with(const FileWritingCtx *args)
+{
+    CliFileWriting *const file = &args->scratch->file;
+    if (!EMBED_CALL(cli_path_file_internal.file_begin, CliPathFileCtx, .file = file, .path = args->put->path))
+    {
+        return 0;
+    }
+    VerbaLinea line =
+        EMBED_CALL(cli_file_stage_internal.file_line, CliFileStageCtx, .file = file, .stage = args->scratch->stage);
+    if (!args->put->put(&line, args->put->context))
+    {
+        (void)EMBED_CALL(cli_file_internal.file_end, CliFileCtx, .file = file, .whole = 0);
+        return 0;
+    }
+    return EMBED_CALL(cli_line_internal.file_line_end, CliLineCtx, .file = file, .line = &line);
+}
 
 int cli_file_put_write(const CliPathPutCtx *args)
 {
-    if (!EMBED_CALL(cli_path_file_internal.file_begin, CliPathFileCtx, .file = &s_file, .path = args->path))
+    CliFileWritingScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
+    // where the cells cannot meet the call, the write fails and changes no file
+    if (scratch == NULL)
     {
         return 0;
     }
-    VerbaLinea line = EMBED_CALL(cli_file_stage_internal.file_line, CliFileStageCtx, .file = &s_file, .stage = s_stage);
-    if (!args->put(&line, args->context))
-    {
-        (void)EMBED_CALL(cli_file_internal.file_end, CliFileCtx, .file = &s_file, .whole = 0);
-        return 0;
-    }
-    return EMBED_CALL(cli_line_internal.file_line_end, CliLineCtx, .file = &s_file, .line = &line);
+    const int written = EMBED_CALL(file_put_write_with, FileWritingCtx, .put = args, .scratch = scratch);
+    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    return written;
 }
 
-int cli_file_pieces_write(const CliPathCountCtx *args)
+// the caller's `pieces` written whole through the cell `scratch`. 1, or 0 where the write failed
+static int file_pieces_write_with(const FileWritingCtx *args)
 {
     static const char s_zeros[4096] = {0};
-    if (!EMBED_CALL(cli_path_file_internal.file_begin, CliPathFileCtx, .file = &s_file, .path = args->path))
+    CliFileWriting *const file = &args->scratch->file;
+    if (!EMBED_CALL(cli_path_file_internal.file_begin, CliPathFileCtx, .file = file, .path = args->pieces->path))
     {
         return 0;
     }
-    VerbaLinea line = EMBED_CALL(cli_file_stage_internal.file_line, CliFileStageCtx, .file = &s_file, .stage = s_stage);
-    for (unsigned int at = 0u; at < args->count; at += 1u)
+    VerbaLinea line =
+        EMBED_CALL(cli_file_stage_internal.file_line, CliFileStageCtx, .file = file, .stage = args->scratch->stage);
+    for (unsigned int at = 0u; at < args->pieces->count; at += 1u)
     {
-        if (args->pieces[at].bytes != NULL)
+        if (args->pieces->pieces[at].bytes != NULL)
         {
-            mmgr_line_put_n(&line, (const char *)args->pieces[at].bytes, args->pieces[at].size);
+            mmgr_line_put_n(&line, (const char *)args->pieces->pieces[at].bytes, args->pieces->pieces[at].size);
             continue;
         }
-        for (unsigned long long left = args->pieces[at].size; left > 0ULL;)
+        for (unsigned long long left = args->pieces->pieces[at].size; left > 0ULL;)
         {
             const unsigned long long piece = (left < sizeof(s_zeros)) ? left : sizeof(s_zeros);
             mmgr_line_put_n(&line, s_zeros, piece);
             left -= piece;
         }
     }
-    const int written = EMBED_CALL(cli_line_internal.file_line_end, CliLineCtx, .file = &s_file, .line = &line);
+    return EMBED_CALL(cli_line_internal.file_line_end, CliLineCtx, .file = file, .line = &line);
+}
+
+int cli_file_pieces_write(const CliPathCountCtx *args)
+{
+    CliFileWritingScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
+    // where the cells cannot meet the call, the write fails and changes no file
+    if (scratch == NULL)
+    {
+        return 0;
+    }
+    const int written = EMBED_CALL(file_pieces_write_with, FileWritingCtx, .pieces = args, .scratch = scratch);
+    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
     return written;
 }
