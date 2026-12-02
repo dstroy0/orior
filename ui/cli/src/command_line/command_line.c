@@ -10,8 +10,12 @@
 #include "callback_cfg.h"
 #include "command_line_internal.h"
 #include "embed_types.h"
+#include "job_ring.h"
 
 static CliCatalog s_catalog;
+
+// The jobs of the catalog, on a claim and job ring of their own. Only a job takes, empties and reads the catalog
+static CliJobRing s_catalog_jobs = CLI_JOB_RING_INIT(s_catalog_jobs);
 
 void cli_out_line(const CliCommandLineTextSizeCtx *args)
 {
@@ -147,7 +151,7 @@ void cli_quoted_word(const CliCommandLineOutCtx *args)
     mmgr_line_ch(out, '"');
 }
 
-void cli_command_line_catalog_alloc(void)
+static void cli_command_line_catalog_alloc_run(void)
 {
     if (s_catalog.job != NULL)
     {
@@ -160,13 +164,25 @@ void cli_command_line_catalog_alloc(void)
                .jobs_max = CLI_LINE_JOBS);
 }
 
-CliCatalog *cli_command_line_catalog(const CliCommandLineWordCtx *args)
+// cli_command_line_catalog_alloc as a job, with no context
+static void cli_command_line_catalog_alloc_job(void *context)
+{
+    (void)context;
+    cli_command_line_catalog_alloc_run();
+}
+
+void cli_command_line_catalog_alloc(void)
+{
+    cli_job_ring_run(&s_catalog_jobs, cli_command_line_catalog_alloc_job, NULL);
+}
+
+static CliCatalog *cli_command_line_catalog_run(const CliCommandLineWordCtx *args)
 {
     const char *root = args->root;
     // the catalog's cell is for the process: each read empties it and reads the tree's jobs into it again
     if (s_catalog.job == NULL)
     {
-        cli_command_line_catalog_alloc();
+        cli_command_line_catalog_alloc_run();
     }
     else
     {
@@ -174,6 +190,26 @@ CliCatalog *cli_command_line_catalog(const CliCommandLineWordCtx *args)
     }
     EMBED_CALL(cli_catalog_root.read, CliCatalogRootCfg, .root = root, .catalog = &s_catalog);
     return &s_catalog;
+}
+
+// One cli_command_line_catalog as a job: what the caller asks, and the catalog read
+typedef struct
+{
+    const CliCommandLineWordCtx *args;
+    CliCatalog *out;
+} CliCommandLineCatalogJob;
+
+static void cli_command_line_catalog_job(void *context)
+{
+    CliCommandLineCatalogJob *const job = context;
+    job->out = cli_command_line_catalog_run(job->args);
+}
+
+CliCatalog *cli_command_line_catalog(const CliCommandLineWordCtx *args)
+{
+    CliCommandLineCatalogJob job = {args, NULL};
+    cli_job_ring_run(&s_catalog_jobs, cli_command_line_catalog_job, &job);
+    return job.out;
 }
 
 // What one call of cli_job_by_name works in, a cell of the temporary tier that the call takes and gives back

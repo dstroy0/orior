@@ -326,8 +326,6 @@ typedef struct
     int ended;
 } CliLineRun;
 
-static CliLineRun s_run;
-
 typedef struct
 {
     const char *lead;
@@ -377,9 +375,10 @@ static void jobs_run_event(const CliEachEventCfg *args)
     {
         EMBED_CALL(jobs_err_prefix, CommandLineJobsCtx, .lead = "made ", .text = args->event->made);
     }
-    s_run.has_code = args->event->has_code;
-    s_run.code = args->event->code;
-    s_run.ended = 1;
+    CliLineRun *const ended = args->context;
+    ended->has_code = args->event->has_code;
+    ended->code = args->event->code;
+    ended->ended = 1;
 }
 
 int cli_job_run(const CliCommandLineRootCtx *args)
@@ -400,10 +399,10 @@ int cli_job_run(const CliCommandLineRootCtx *args)
         g_platform_guard->persistent_buf_release(values, g_cli_command_line_owner);
         return CLI_WRONG;
     }
-    s_run.ended = 0;
-    s_run.has_code = 0;
+    // how the run ended, which the sink's context carries to each event
+    CliLineRun ended = {0, 0LL, 0};
     cli_runs_attach();
-    const CliRunSink sink = {jobs_run_event, NULL};
+    const CliRunSink sink = {jobs_run_event, &ended};
     unsigned long long run = 0ULL;
     err_msg.at = 0ULL;
     const int started =
@@ -418,5 +417,5 @@ int cli_job_run(const CliCommandLineRootCtx *args)
     }
     EMBED_CALL(cli_runner_err_msg_run_number.runs_wait, CliRunnerErrMsgRunNumberCfg, .run_number = run);
     // the call cuts the code to the system's exit code
-    return (s_run.ended && s_run.has_code) ? (int)s_run.code : CLI_NO_CODE;
+    return (ended.ended && ended.has_code) ? (int)ended.code : CLI_NO_CODE;
 }

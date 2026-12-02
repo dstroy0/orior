@@ -14,9 +14,6 @@
 #include "command_line_internal.h"
 #include "pool.h"
 
-// the found toolchains, read as a tree with their size while the call lists them
-static CliJson s_json;
-
 // the max bytes of a line of the listing or a tool's setup line, and of the toolchains found as JSON
 #define CLI_TOOLCHAINS_LINE (CLI_PATH_MAX_LEN * 4u)
 #define CLI_TOOLCHAINS_FOUND (1u << 20u)
@@ -33,6 +30,8 @@ typedef struct
     const char *id;
     VerbaLinea *out_out;
     VerbaLinea *err_msg_out;
+    // the found toolchains, read as a tree while the call lists them
+    const CliJson *json;
 } CommandLineToolchainsCtx;
 // a line put out; an empty line where it did not fit
 EMBED_INLINE void toolchains_line_out(const CommandLineToolchainsCtx *args)
@@ -41,20 +40,21 @@ EMBED_INLINE void toolchains_line_out(const CommandLineToolchainsCtx *args)
                .size = mmgr_line_ok(args->line) ? args->line->at : 0ULL);
 }
 
-// What the listing is writing: the toolchains found, and the widest id among them
+// What the listing is writing: the toolchains found, the widest id among them, and the tree that holds them
 typedef struct
 {
     unsigned int found;
     unsigned long long pixel_width;
+    const CliJson *json;
 } CliToolchainsListing;
 
 // a string member of a toolchain found, NULL where it has none
 EMBED_INLINE const char *toolchains_text(const CommandLineToolchainsCtx *args)
 {
     const char *name = args->name;
-    return EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &s_json,
-                      .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
-                                         .object = args->tool, .name = name),
+    return EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
+                      .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                         .json_read = args->json, .object = args->tool, .name = name),
                       .length_pointer = NULL);
 }
 
@@ -64,7 +64,7 @@ EMBED_INLINE void toolchains_print(const CommandLineToolchainsCtx *args)
     static const char *const s_states[4][2] = {
         {"env", "named"}, {"chosen", "chosen"}, {"path", "on PATH"}, {"found", "not on PATH"}};
     const char *const state =
-        EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .tool = args->tool, .name = "state");
+        EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = args->json, .tool = args->tool, .name = "state");
     const char *displayed = "missing";
     for (unsigned int at = 0u; (at < 4u) && (state != NULL); at += 1u)
     {
@@ -72,13 +72,14 @@ EMBED_INLINE void toolchains_print(const CommandLineToolchainsCtx *args)
                         ? s_states[at][1]
                         : displayed;
     }
-    const char *const id = EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .tool = args->tool, .name = "id");
-    const char *const program =
-        EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .tool = args->tool, .name = "program");
-    const char *const version =
-        EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .tool = args->tool, .name = "version");
-    const char *const install =
-        EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .tool = args->tool, .name = "install");
+    const char *const id =
+        EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = args->json, .tool = args->tool, .name = "id");
+    const char *const program = EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = args->json,
+                                           .tool = args->tool, .name = "program");
+    const char *const version = EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = args->json,
+                                           .tool = args->tool, .name = "version");
+    const char *const install = EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = args->json,
+                                           .tool = args->tool, .name = "install");
     char text[CLI_TOOLCHAINS_LINE];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     const char *const named = (id != NULL) ? id : "";
@@ -127,15 +128,15 @@ static void toolchains_group(const CliEachGroupCfg *args)
     mmgr_line_put(&line, args->group);
     EMBED_CALL(toolchains_line_out, CommandLineToolchainsCtx, .line = &line);
     int any = 0;
-    for (unsigned int tool = s_json.node[list_entries->found].first; tool != CLI_JSON_NONE;
-         tool = s_json.node[tool].next)
+    for (unsigned int tool = list_entries->json->node[list_entries->found].first; tool != CLI_JSON_NONE;
+         tool = list_entries->json->node[tool].next)
     {
-        const char *const tool_group =
-            EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .tool = tool, .name = "group");
+        const char *const tool_group = EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = list_entries->json,
+                                                  .tool = tool, .name = "group");
         if ((tool_group != NULL) &&
             (cellul.eq(&(CatenaFinitaCfg){.src = tool_group, .other = args->group, .cap = CLI_POOL_BYTES})))
         {
-            EMBED_CALL(toolchains_print, CommandLineToolchainsCtx, .tool = tool,
+            EMBED_CALL(toolchains_print, CommandLineToolchainsCtx, .json = list_entries->json, .tool = tool,
                        .pixel_width = list_entries->pixel_width);
             any = 1;
         }
@@ -156,24 +157,27 @@ static int toolchains_list(void)
                .context_read = NULL, .out = &found.line);
     const unsigned long long found_size = (mmgr_line_finish(&found.line) != 0ULL) ? platform_text_size(&found) : 0ULL;
     const char *const found_text = found.cell;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
+    // the tree that holds the found toolchains, for this listing alone
+    CliJson json;
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[512];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
     CliToolchainsListing list_entries = {
         (found_size != 0ULL) ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
-                                          .json = &s_json, .text = found_text, .size = found_size, .nodes_more = 0u,
+                                          .json = &json, .text = found_text, .size = found_size, .nodes_more = 0u,
                                           .text_more = 0ULL, .err_msg = &unread, .owner = g_cli_toolchains_words_owner)
                              : CLI_JSON_NONE,
-        0ULL};
+        0ULL, &json};
     platform_text_ended(&found);
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_json,
+    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json,
                    .node = list_entries.found, .type = CFG_JSON_ARRAY))
     {
-        for (unsigned int tool = s_json.node[list_entries.found].first; tool != CLI_JSON_NONE;
-             tool = s_json.node[tool].next)
+        for (unsigned int tool = json.node[list_entries.found].first; tool != CLI_JSON_NONE;
+             tool = json.node[tool].next)
         {
-            const char *const id = EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .tool = tool, .name = "id");
+            const char *const id =
+                EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = &json, .tool = tool, .name = "id");
             const unsigned long long size =
                 (id != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES}) : 0ULL;
             list_entries.pixel_width = (size > list_entries.pixel_width) ? size : list_entries.pixel_width;
@@ -181,8 +185,8 @@ static int toolchains_list(void)
         EMBED_CALL(cli_toolchains_each.groups, CliToolchainsEachCfg, .each = toolchains_group,
                    .context = &list_entries);
     }
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char folder[CLI_PATH_MAX_LEN];
     int on_path = 0;
