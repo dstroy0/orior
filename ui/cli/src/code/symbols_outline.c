@@ -3,6 +3,7 @@
 // symbols_outline.c: the outline of one text, its declarations as rows. The code reads the text whole from its document
 // and passes it to the declaration reader in its path's language. It copies each declaration's name and type beside the
 // rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text
+#include "../command_line/job_ring.h"
 #include "symbols.h"
 
 #include "../command_line/pool.h"
@@ -46,6 +47,9 @@ static unsigned long long s_outline_text_at;
 // outline. An outline of no text has no key.
 static char s_outline_key[CLI_NAME_MAX_LEN];
 static unsigned long long s_outline_serial;
+
+// The jobs of the outline, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_outline_jobs = CLI_JOB_RING_INIT(s_outline_jobs);
 
 // the kept outline let go, none kept
 static void outline_released(void)
@@ -170,7 +174,7 @@ static void outline_text_read(const CliEachTextLengthCfg *args)
     EMBED_CALL(outline_depths_read, OutlineCtx, .text = args->text, .length = args->length);
 }
 
-int cli_outline_read(const CliOutlineCfg *args)
+static int cli_outline_read_run(const CliOutlineCfg *args)
 {
     CliDocumentMarks marks;
     const int stored = (args->key != NULL) && cli_document_marks(args->key, &marks);
@@ -214,13 +218,53 @@ int cli_outline_read(const CliOutlineCfg *args)
     return 1;
 }
 
-unsigned int cli_outline_rows(const CliOutlineCfg *args)
+// One cli_outline_read as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliOutlineCfg *args;
+    int out;
+} CliOutlineReadJob;
+
+static void cli_outline_read_job(void *context)
+{
+    CliOutlineReadJob *const job = context;
+    job->out = cli_outline_read_run(job->args);
+}
+
+int cli_outline_read(const CliOutlineCfg *args)
+{
+    CliOutlineReadJob job = {args, 0};
+    cli_job_ring_run(&s_outline_jobs, cli_outline_read_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_outline_rows_run(const CliOutlineCfg *args)
 {
     (void)args;
     return s_outline_count;
 }
 
-int cli_outline_row(const CliOutlineCfg *args)
+// One cli_outline_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliOutlineCfg *args;
+    unsigned int out;
+} CliOutlineRowsJob;
+
+static void cli_outline_rows_job(void *context)
+{
+    CliOutlineRowsJob *const job = context;
+    job->out = cli_outline_rows_run(job->args);
+}
+
+unsigned int cli_outline_rows(const CliOutlineCfg *args)
+{
+    CliOutlineRowsJob job = {args, 0};
+    cli_job_ring_run(&s_outline_jobs, cli_outline_rows_job, &job);
+    return job.out;
+}
+
+static int cli_outline_row_run(const CliOutlineCfg *args)
 {
     if (args->at >= s_outline_count)
     {
@@ -256,4 +300,24 @@ int cli_outline_row(const CliOutlineCfg *args)
     args->row->line = row.line;
     args->row->depth = row.depth;
     return 1;
+}
+
+// One cli_outline_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliOutlineCfg *args;
+    int out;
+} CliOutlineRowJob;
+
+static void cli_outline_row_job(void *context)
+{
+    CliOutlineRowJob *const job = context;
+    job->out = cli_outline_row_run(job->args);
+}
+
+int cli_outline_row(const CliOutlineCfg *args)
+{
+    CliOutlineRowJob job = {args, 0};
+    cli_job_ring_run(&s_outline_jobs, cli_outline_row_job, &job);
+    return job.out;
 }

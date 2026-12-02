@@ -456,7 +456,7 @@ EMBED_INLINE unsigned long long usages_name_at(const SymbolsUsagesCtx *args)
 }
 
 // the paths of the tree's files the tree reads, but `path` and the mounts', each with a 0 after, into `paths`
-EMBED_INLINE void usages_tree_paths(const SymbolsUsagesCtx *args)
+static void usages_tree_paths_run(const SymbolsUsagesCtx *args)
 {
     const char *path = args->path;
     for (unsigned int at = 0u; at < g_cli_branch_count; at += 1u)
@@ -476,6 +476,24 @@ EMBED_INLINE void usages_tree_paths(const SymbolsUsagesCtx *args)
             mmgr_line_ch(&args->paths->line, '\0');
         }
     }
+}
+
+// One usages_tree_paths as a job: what the caller asks
+typedef struct
+{
+    const SymbolsUsagesCtx *args;
+} UsagesTreePathsJob;
+
+static void usages_tree_paths_job(void *context)
+{
+    UsagesTreePathsJob *const job = context;
+    usages_tree_paths_run(job->args);
+}
+
+EMBED_INLINE void usages_tree_paths(const SymbolsUsagesCtx *args)
+{
+    UsagesTreePathsJob job = {args};
+    cli_tree_run(usages_tree_paths_job, &job);
 }
 
 // the usages read across the tree's files but `path`. The call walks each file that holds the name, and passes on the
