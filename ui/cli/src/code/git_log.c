@@ -12,6 +12,7 @@
 // For an opened commit, the call reads the files that it changed once, through git_lists.c. They go into a movable cell
 // of its own, with their paths under the tree. The call reads that cell a record at a time. It finds the commit again
 // by its id as the graph lists again. The opened commits' records are in a movable cell of their count.
+#include "../command_line/job_ring.h"
 #include "embed_types.h"
 #include "git.h"
 
@@ -90,6 +91,9 @@ typedef struct
 } GitLog;
 
 static GitLog s_log;
+
+// The jobs of the commit graph, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_log_jobs = CLI_JOB_RING_INIT(s_log_jobs);
 static void (*s_woken)(void);
 static embed_atomic_u32 s_stale;
 
@@ -668,7 +672,7 @@ EMBED_INLINE void changed(const GitLogCtx *args)
     s_log.changed_ms = args->now_ms;
 }
 
-void cli_git_log_begin(const CliGitLogCfg *args)
+static void cli_git_log_begin_run(const CliGitLogCfg *args)
 {
     s_woken = args->woken;
     char saved_text[16];
@@ -677,7 +681,25 @@ void cli_git_log_begin(const CliGitLogCfg *args)
     s_log.authors = (saved != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = saved, .other = "true", .cap = 8ULL});
 }
 
-void cli_git_log_type(const CliGitLogCfg *args)
+// One cli_git_log_begin as a job: what the caller asks
+typedef struct
+{
+    const CliGitLogCfg *args;
+} CliGitLogBeginJob;
+
+static void cli_git_log_begin_job(void *context)
+{
+    CliGitLogBeginJob *const job = context;
+    cli_git_log_begin_run(job->args);
+}
+
+void cli_git_log_begin(const CliGitLogCfg *args)
+{
+    CliGitLogBeginJob job = {args};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_begin_job, &job);
+}
+
+static void cli_git_log_type_run(const CliGitLogCfg *args)
 {
     const unsigned long long before = s_log.query.length;
     EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &s_log.query, .text = args->text, .size = args->size,
@@ -688,7 +710,25 @@ void cli_git_log_type(const CliGitLogCfg *args)
     }
 }
 
-int cli_git_log_key(const CliGitLogCfg *args)
+// One cli_git_log_type as a job: what the caller asks
+typedef struct
+{
+    const CliGitLogCfg *args;
+} CliGitLogTypeJob;
+
+static void cli_git_log_type_job(void *context)
+{
+    CliGitLogTypeJob *const job = context;
+    cli_git_log_type_run(job->args);
+}
+
+void cli_git_log_type(const CliGitLogCfg *args)
+{
+    CliGitLogTypeJob job = {args};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_type_job, &job);
+}
+
+static int cli_git_log_key_run(const CliGitLogCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
     {
@@ -705,7 +745,27 @@ int cli_git_log_key(const CliGitLogCfg *args)
     return 0;
 }
 
-void cli_git_log_option(const CliGitLogCfg *args)
+// One cli_git_log_key as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    int out;
+} CliGitLogKeyJob;
+
+static void cli_git_log_key_job(void *context)
+{
+    CliGitLogKeyJob *const job = context;
+    job->out = cli_git_log_key_run(job->args);
+}
+
+int cli_git_log_key(const CliGitLogCfg *args)
+{
+    CliGitLogKeyJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_key_job, &job);
+    return job.out;
+}
+
+static void cli_git_log_option_run(const CliGitLogCfg *args)
 {
     if ((args->which != CLI_GIT_LOG_REPO) || (s_log.repositories < 2u))
     {
@@ -715,7 +775,25 @@ void cli_git_log_option(const CliGitLogCfg *args)
     EMBED_CALL(list, GitLogCtx, .root = args->root);
 }
 
-void cli_git_log_authors_set(const CliGitLogCfg *args)
+// One cli_git_log_option as a job: what the caller asks
+typedef struct
+{
+    const CliGitLogCfg *args;
+} CliGitLogOptionJob;
+
+static void cli_git_log_option_job(void *context)
+{
+    CliGitLogOptionJob *const job = context;
+    cli_git_log_option_run(job->args);
+}
+
+void cli_git_log_option(const CliGitLogCfg *args)
+{
+    CliGitLogOptionJob job = {args};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_option_job, &job);
+}
+
+static void cli_git_log_authors_set_run(const CliGitLogCfg *args)
 {
     s_log.authors = args->on;
     // the folder that the setting goes into and the error line, for the save alone
@@ -736,30 +814,126 @@ void cli_git_log_authors_set(const CliGitLogCfg *args)
     EMBED_CALL(changed, GitLogCtx, .now_ms = args->now_ms - CLI_GIT_LOG_REST_MS);
 }
 
-int cli_git_log_authors(const CliGitLogCfg *args)
+// One cli_git_log_authors_set as a job: what the caller asks
+typedef struct
+{
+    const CliGitLogCfg *args;
+} CliGitLogAuthorsSetJob;
+
+static void cli_git_log_authors_set_job(void *context)
+{
+    CliGitLogAuthorsSetJob *const job = context;
+    cli_git_log_authors_set_run(job->args);
+}
+
+void cli_git_log_authors_set(const CliGitLogCfg *args)
+{
+    CliGitLogAuthorsSetJob job = {args};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_authors_set_job, &job);
+}
+
+static int cli_git_log_authors_run(const CliGitLogCfg *args)
 {
     (void)args;
     return s_log.authors;
 }
 
-unsigned long long cli_git_log_query(const CliGitLogCfg *args)
+// One cli_git_log_authors as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    int out;
+} CliGitLogAuthorsJob;
+
+static void cli_git_log_authors_job(void *context)
+{
+    CliGitLogAuthorsJob *const job = context;
+    job->out = cli_git_log_authors_run(job->args);
+}
+
+int cli_git_log_authors(const CliGitLogCfg *args)
+{
+    CliGitLogAuthorsJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_authors_job, &job);
+    return job.out;
+}
+
+static unsigned long long cli_git_log_query_run(const CliGitLogCfg *args)
 {
     return EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &s_log.query, .dst = args->text_out,
                       .capacity = CLI_GIT_LOG_QUERY_MAX);
 }
 
-const char *cli_git_log_repo(const CliGitLogCfg *args)
+// One cli_git_log_query as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    unsigned long long out;
+} CliGitLogQueryJob;
+
+static void cli_git_log_query_job(void *context)
+{
+    CliGitLogQueryJob *const job = context;
+    job->out = cli_git_log_query_run(job->args);
+}
+
+unsigned long long cli_git_log_query(const CliGitLogCfg *args)
+{
+    CliGitLogQueryJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_query_job, &job);
+    return job.out;
+}
+
+static const char *cli_git_log_repo_run(const CliGitLogCfg *args)
 {
     *args->count_out = s_log.listed ? s_log.repositories : 0u;
     return s_log.label;
 }
 
-void cli_git_log_relist(const CliGitLogCfg *args)
+// One cli_git_log_repo as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    const char *out;
+} CliGitLogRepoJob;
+
+static void cli_git_log_repo_job(void *context)
+{
+    CliGitLogRepoJob *const job = context;
+    job->out = cli_git_log_repo_run(job->args);
+}
+
+const char *cli_git_log_repo(const CliGitLogCfg *args)
+{
+    CliGitLogRepoJob job = {args, NULL};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_repo_job, &job);
+    return job.out;
+}
+
+static void cli_git_log_relist_run(const CliGitLogCfg *args)
 {
     EMBED_CALL(list, GitLogCtx, .root = args->root);
 }
 
-int cli_git_log_step(const CliGitLogCfg *args)
+// One cli_git_log_relist as a job: what the caller asks
+typedef struct
+{
+    const CliGitLogCfg *args;
+} CliGitLogRelistJob;
+
+static void cli_git_log_relist_job(void *context)
+{
+    CliGitLogRelistJob *const job = context;
+    cli_git_log_relist_run(job->args);
+}
+
+void cli_git_log_relist(const CliGitLogCfg *args)
+{
+    CliGitLogRelistJob job = {args};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_relist_job, &job);
+}
+
+static int cli_git_log_step_run(const CliGitLogCfg *args)
 {
     if (!args->on)
     {
@@ -774,10 +948,50 @@ int cli_git_log_step(const CliGitLogCfg *args)
     return 0;
 }
 
-unsigned long long cli_git_log_deadline_ms(const CliGitLogCfg *args)
+// One cli_git_log_step as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    int out;
+} CliGitLogStepJob;
+
+static void cli_git_log_step_job(void *context)
+{
+    CliGitLogStepJob *const job = context;
+    job->out = cli_git_log_step_run(job->args);
+}
+
+int cli_git_log_step(const CliGitLogCfg *args)
+{
+    CliGitLogStepJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_step_job, &job);
+    return job.out;
+}
+
+static unsigned long long cli_git_log_deadline_ms_run(const CliGitLogCfg *args)
 {
     (void)args;
     return s_log.waits ? s_log.changed_ms + CLI_GIT_LOG_REST_MS : 0ULL;
+}
+
+// One cli_git_log_deadline_ms as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    unsigned long long out;
+} CliGitLogDeadlineMsJob;
+
+static void cli_git_log_deadline_ms_job(void *context)
+{
+    CliGitLogDeadlineMsJob *const job = context;
+    job->out = cli_git_log_deadline_ms_run(job->args);
+}
+
+unsigned long long cli_git_log_deadline_ms(const CliGitLogCfg *args)
+{
+    CliGitLogDeadlineMsJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_deadline_ms_job, &job);
+    return job.out;
 }
 
 void cli_git_log_stale(const CliGitLogCfg *args)
@@ -790,13 +1004,33 @@ void cli_git_log_stale(const CliGitLogCfg *args)
     }
 }
 
-unsigned int cli_git_log_rows(const CliGitLogCfg *args)
+static unsigned int cli_git_log_rows_run(const CliGitLogCfg *args)
 {
     (void)args;
     return s_log.rows;
 }
 
-int cli_git_log_row(const CliGitLogCfg *args)
+// One cli_git_log_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    unsigned int out;
+} CliGitLogRowsJob;
+
+static void cli_git_log_rows_job(void *context)
+{
+    CliGitLogRowsJob *const job = context;
+    job->out = cli_git_log_rows_run(job->args);
+}
+
+unsigned int cli_git_log_rows(const CliGitLogCfg *args)
+{
+    CliGitLogRowsJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_rows_job, &job);
+    return job.out;
+}
+
+static int cli_git_log_row_run(const CliGitLogCfg *args)
 {
     const GitLog *const log = &s_log;
     CliGitLogRow *const row = args->row;
@@ -905,7 +1139,27 @@ int cli_git_log_row(const CliGitLogCfg *args)
     return 1;
 }
 
-int cli_git_log_ref(const CliGitLogCfg *args)
+// One cli_git_log_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    int out;
+} CliGitLogRowJob;
+
+static void cli_git_log_row_job(void *context)
+{
+    CliGitLogRowJob *const job = context;
+    job->out = cli_git_log_row_run(job->args);
+}
+
+int cli_git_log_row(const CliGitLogCfg *args)
+{
+    CliGitLogRowJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_row_job, &job);
+    return job.out;
+}
+
+static int cli_git_log_ref_run(const CliGitLogCfg *args)
 {
     const GitLog *const log = &s_log;
     CliGitLogRef *const ref = args->ref;
@@ -948,6 +1202,26 @@ int cli_git_log_ref(const CliGitLogCfg *args)
     return 1;
 }
 
+// One cli_git_log_ref as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    int out;
+} CliGitLogRefJob;
+
+static void cli_git_log_ref_job(void *context)
+{
+    CliGitLogRefJob *const job = context;
+    job->out = cli_git_log_ref_run(job->args);
+}
+
+int cli_git_log_ref(const CliGitLogCfg *args)
+{
+    CliGitLogRefJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_ref_job, &job);
+    return job.out;
+}
+
 // the commit at the graph's place `which` opened or closed, its files read from the tree at `root` as it first opens,
 // and the rows indexed again
 EMBED_INLINE void commit_toggle(const GitLogCtx *args)
@@ -972,7 +1246,7 @@ EMBED_INLINE void commit_toggle(const GitLogCtx *args)
     EMBED_CALL(rows_index, GitLogCtx, .at = 0u);
 }
 
-void cli_git_log_toggle(const CliGitLogCfg *args)
+static void cli_git_log_toggle_run(const CliGitLogCfg *args)
 {
     unsigned int under = 0u;
     GitLogOpened record;
@@ -985,7 +1259,25 @@ void cli_git_log_toggle(const CliGitLogCfg *args)
     }
 }
 
-int cli_git_log_toggle_id(const CliGitLogCfg *args)
+// One cli_git_log_toggle as a job: what the caller asks
+typedef struct
+{
+    const CliGitLogCfg *args;
+} CliGitLogToggleJob;
+
+static void cli_git_log_toggle_job(void *context)
+{
+    CliGitLogToggleJob *const job = context;
+    cli_git_log_toggle_run(job->args);
+}
+
+void cli_git_log_toggle(const CliGitLogCfg *args)
+{
+    CliGitLogToggleJob job = {args};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_toggle_job, &job);
+}
+
+static int cli_git_log_toggle_id_run(const CliGitLogCfg *args)
 {
     for (unsigned int at = 0u; s_log.listed && (at < s_log.commits); at += 1u)
     {
@@ -1000,7 +1292,27 @@ int cli_git_log_toggle_id(const CliGitLogCfg *args)
     return 0;
 }
 
-int cli_git_log_message(const CliGitLogCfg *args)
+// One cli_git_log_toggle_id as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    int out;
+} CliGitLogToggleIdJob;
+
+static void cli_git_log_toggle_id_job(void *context)
+{
+    CliGitLogToggleIdJob *const job = context;
+    job->out = cli_git_log_toggle_id_run(job->args);
+}
+
+int cli_git_log_toggle_id(const CliGitLogCfg *args)
+{
+    CliGitLogToggleIdJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_toggle_id_job, &job);
+    return job.out;
+}
+
+static int cli_git_log_message_run(const CliGitLogCfg *args)
 {
     if (!s_log.listed || (args->root == NULL))
     {
@@ -1022,7 +1334,27 @@ int cli_git_log_message(const CliGitLogCfg *args)
     return read;
 }
 
-int cli_git_log_menu(const CliGitLogCfg *args)
+// One cli_git_log_message as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    int out;
+} CliGitLogMessageJob;
+
+static void cli_git_log_message_job(void *context)
+{
+    CliGitLogMessageJob *const job = context;
+    job->out = cli_git_log_message_run(job->args);
+}
+
+int cli_git_log_message(const CliGitLogCfg *args)
+{
+    CliGitLogMessageJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_message_job, &job);
+    return job.out;
+}
+
+static int cli_git_log_menu_run(const CliGitLogCfg *args)
 {
     CliGitLogRow row;
     if (!EMBED_CALL(cli_git_log.row, CliGitLogCfg, .at = args->at, .row = &row) ||
@@ -1070,4 +1402,24 @@ int cli_git_log_menu(const CliGitLogCfg *args)
     cli_menus_own_row(&(CliMenusCfg){
         .item = &(CliItem){"Copy Commit Message", "commit-copy-message", "", row.id, "", "", 0, 0, 0, 0, 0u}});
     return 1;
+}
+
+// One cli_git_log_menu as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitLogCfg *args;
+    int out;
+} CliGitLogMenuJob;
+
+static void cli_git_log_menu_job(void *context)
+{
+    CliGitLogMenuJob *const job = context;
+    job->out = cli_git_log_menu_run(job->args);
+}
+
+int cli_git_log_menu(const CliGitLogCfg *args)
+{
+    CliGitLogMenuJob job = {args, 0};
+    cli_job_ring_run(&s_log_jobs, cli_git_log_menu_job, &job);
+    return job.out;
 }
