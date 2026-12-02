@@ -15,6 +15,10 @@
 # shots/. Then Escape closes what the form left open. Where the window ends under a form, the sweep records it as
 # crashed by that form. It starts the window again on its home and tree, and goes on.
 #
+# The window's telemetry is on for the sweep. Each command that reaches the window writes where it got to into
+# window.log: its chain, its part and what came of it. The report names each command that got to no part, which has no
+# handler, and counts the rest by their part.
+#
 # The sweep does not run a form that would reach another machine, a container or the bug tracker, or one that opens
 # another window. The report names it. Each form's record keeps its words, its exit code, how long it took, the ends of
 # what it said and its picture. The report flags those that crashed first, then those that did not end in their time.
@@ -205,7 +209,24 @@ class CliSweeper:
         self.shots = self.out / "shots"
         self.shots.mkdir()
         self.window = isolated.Window(self.out, options.display)
+        self.telemetry_on()
         self.records = []
+
+    def telemetry_on(self):
+        """The window's telemetry turned on. Each command that reaches it then writes its line into window.log: its
+        chain, the part it got to, and what came of it."""
+        subprocess.run([str(CLI), "help", "telemetry", "on"], cwd=self.window.tree, env=self.window.env, capture_output=True, timeout=self.options.wait, stdin=subprocess.DEVNULL)
+
+    def commands_landed(self):
+        """Each `command <chain> <part> <outcome>` line of window.log, as (chain, part, outcome), in their order."""
+        landed = []
+        log = self.out / "window.log"
+        if log.exists():
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+                parts = line.split()
+                if len(parts) == 4 and parts[0] == "command":
+                    landed.append((parts[1], parts[2], parts[3]))
+        return landed
 
     def tree_retained(self, words):
         """The window put back on the sweep's tree after a form that opens another. The forms after it reach the window
@@ -262,6 +283,7 @@ class CliSweeper:
                 if not self.window.alive():
                     # the window ended under the form: recorded as its crash, and started again for the forms after it
                     record["window_ended"] = self.window.restarted()
+                    self.telemetry_on()
                 self.records.append(record)
                 state = record.get("blocked") or ("did not end" if record.get("late") else f"exit {record['code']}")
                 state += f", the window ended {record['window_ended']}" if "window_ended" in record else ""
@@ -271,7 +293,6 @@ class CliSweeper:
             self.window.close()
 
     def write(self):
-        (self.out / "cli_sweep.json").write_text(json.dumps(self.records, indent=1), encoding="utf-8")
         crashed = [one for one in self.records if (isinstance(one.get("code"), int) and (one["code"] < 0 or one["code"] >= 0xC0000000)) or "window_ended" in one]
         late = [one for one in self.records if one.get("late")]
         failed = [one for one in self.records if isinstance(one.get("code"), int) and 0 < one["code"] < 0xC0000000]
@@ -289,6 +310,16 @@ class CliSweeper:
             ("Not run", blocked, lambda one: one["blocked"]),
         ):
             lines += [f"## {title}", ""] + [f"- `imp {' '.join(one['words'])}`: {detail(one)}" for one in records] + [""]
+        # Where each command got to in the window, from its telemetry. A chain that got nowhere has no part, and the
+        # report names it first. The rest count by their part
+        landed = self.commands_landed()
+        nowhere = sorted({chain for chain, _, outcome in landed if outcome == "none"})
+        parts = {}
+        for chain, part, _ in landed:
+            parts.setdefault(part, set()).add(chain)
+        lines += ["## Got nowhere in the window", ""] + [f"- `{chain}`" for chain in nowhere] + [""]
+        lines += ["## Where the commands got to", ""] + [f"- {part}: {len(chains)}" for part, chains in sorted(parts.items())] + [""]
+        (self.out / "cli_sweep.json").write_text(json.dumps({"forms": self.records, "landed": landed}, indent=1), encoding="utf-8")
         (self.out / "cli_sweep.md").write_text("\n".join(lines), encoding="utf-8")
         print(f"the report is {self.out / 'cli_sweep.md'}")
 

@@ -12,6 +12,7 @@ extern void test_an_ssh_address_names_its_host_as_the_machine(void);
 extern void test_a_written_address_parses_back_to_itself(void);
 extern void test_a_docker_address(void);
 extern void test_a_wsl_address(void);
+extern void test_a_local_address_is_this_machine_and_writes_back_as_itself(void);
 extern void test_an_address_with_no_folder_is_refused(void);
 extern void test_a_quote_in_a_word_is_escaped(void);
 
@@ -93,6 +94,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_wsl_address");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_local_address_is_this_machine_and_writes_back_as_itself");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_an_address_with_no_folder_is_refused");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_quote_in_a_word_is_escaped");
@@ -108,8 +111,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_written_address_parses_back_to_itself, "test_a_written_address_parses_back_to_itself", 47);
   run_test(test_a_docker_address, "test_a_docker_address", 62);
   run_test(test_a_wsl_address, "test_a_wsl_address", 71);
-  run_test(test_an_address_with_no_folder_is_refused, "test_an_address_with_no_folder_is_refused", 79);
-  run_test(test_a_quote_in_a_word_is_escaped, "test_a_quote_in_a_word_is_escaped", 87);
+  run_test(test_a_local_address_is_this_machine_and_writes_back_as_itself,
+           "test_a_local_address_is_this_machine_and_writes_back_as_itself", 79);
+  run_test(test_an_address_with_no_folder_is_refused, "test_an_address_with_no_folder_is_refused", 96);
+  run_test(test_a_quote_in_a_word_is_escaped, "test_a_quote_in_a_word_is_escaped", 104);
 
   return UNITY_END();
 }

@@ -16,14 +16,17 @@
 #include "../../../../../ui/cli/src/command_line/command_line.h"
 #include "../../../../../ui/cli/src/comms/sessions.h"
 #include "../../../../../ui/cli/src/editor/document.h"
+#include "../../../../../ui/cli/src/editor/quick.h"
 #include "../../../../../ui/cli/src/editor/view.h"
 #include "../../../../../ui/cli/src/machine/reach.h"
+#include "../../../../../ui/cli/src/machine/settings_sync.h"
 #include "../../../../../ui/cli/src/machine/state.h"
 #include "../../../../../ui/cli/src/machine/trust.h"
 #include "../../../../../ui/cli/src/plugins/templates.h"
 #include "../../../../../ui/cli/src/runs/job_runs.h"
 #include "../../../../../ui/cli/src/servers/servers.h"
 #include "../../../../../ui/cli/src/terminal/terminal_tabs.h"
+#include "../../../../../ui/cli/src/tests/testing.h"
 #include "../../../../../ui/cli/src/text/text.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/run.h"
@@ -1808,6 +1811,35 @@ static void pointer_checked(void)
                   EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = file_title,
                              .x = s_window.driven[0].x, .y = s_window.driven[0].y),
               "to menu File queues a move inside the File title");
+    // An item goes by the command it runs. With no menu open, the move goes to the title of the menu that holds it
+    s_window.driven_count = 0u;
+    const char *const to_title[5] = {"to", "item", "create-file", "--speed", "0"};
+    cli_check(asked_words("pointer", to_title, 5u) && (s_window.driven_count == 1u) &&
+                  EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = file_title,
+                             .x = s_window.driven[0].x, .y = s_window.driven[0].y),
+              "to item create-file with no menu open queues a move inside the File title that holds it");
+    // In the open menu, the move goes to the row whose items hold it, and to an item's own row where the menu shows it
+    cli_menus_title_open(&(CliMenusCfg){.at = 0u, .marked = 0});
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &s_window.menubar, .glyphs = &s_window.glyphs,
+               .frame = &s_window.frame);
+    s_window.driven_count = 0u;
+    cli_check(asked_words("pointer", to_title, 5u) && (s_window.driven_count == 1u) &&
+                  EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_window.menubar.menu_rect[0],
+                             .x = s_window.driven[0].x, .y = s_window.driven[0].y) &&
+                  (s_window.driven[0].y < s_window.menubar.menu_rect[0].y + (s_window.menubar.menu_rect[0].height / 4)),
+              "with File open, it queues a move to the New row near the menu's top, whose items hold it");
+    s_window.driven_count = 0u;
+    const char *const to_item[5] = {"to", "item", "save-all", "--speed", "0"};
+    cli_check(asked_words("pointer", to_item, 5u) && (s_window.driven_count == 1u) &&
+                  EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_window.menubar.menu_rect[0],
+                             .x = s_window.driven[0].x, .y = s_window.driven[0].y),
+              "to item save-all queues a move inside the open File menu");
+    s_window.driven_count = 0u;
+    const char *const to_shut[5] = {"to", "item", "nowhere-command", "--speed", "0"};
+    cli_check(!asked_words("pointer", to_shut, 5u) && (s_window.driven_count == 0u),
+              "an item no open menu holds is refused");
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    stepped();
     s_window.driven_count = 0u;
     const char *const to_tab[5] = {"to", "tab", "pointed.txt", "--speed", "0"};
     cli_check(asked_words("pointer", to_tab, 5u) && (s_window.driven_count == 1u) &&
@@ -2311,6 +2343,264 @@ static void view_checked(void)
     cli_check(asked("comms-view", NULL) && (s_window.side_menu.foot == GUI_SIDE_MENU_NONE), "and closes it again");
 }
 
+// The Run menu's test commands. The parallel switch goes off and on, by its word and from where it is. Then a stop
+// with no run, and a run of the failed tests with none failed. The switch ends as it began
+static void tests_menu_checked(void)
+{
+    const int began = EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u);
+    cli_check(asked("parallel-tests", "off") && !EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u),
+              "parallel-tests off runs the files one after another");
+    cli_check(asked("parallel-tests", "on") && EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u),
+              "and on spreads them over the cores");
+    cli_check(asked("parallel-tests", NULL) && !EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u),
+              "and without a word turns it from where it is");
+    cli_check(asked("stop-tests", NULL) && !EMBED_CALL(cli_tests_pane.running, CliTestsPaneCfg, .at = 0u),
+              "stop-tests runs with no run going on");
+    cli_check(asked("run-failed-tests", NULL), "run-failed-tests runs");
+    EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
+    (void)asked("parallel-tests", began ? "on" : "off");
+}
+
+// The sync's place saved for this machine in orior's own folder, the place an export or an import with none takes
+static void sync_place_checked(void)
+{
+    cli_check(asked("sync.place", "sync_place_checked"), "sync.place runs with its file or folder");
+    char folder[CLI_PATH_MAX_LEN];
+    (void)EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder);
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    char saved_text[CLI_PATH_MAX_LEN];
+    const char *const saved = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = &entries, .key = CLI_SYNC_PLACE_KEY, .out = saved_text, .capacity = sizeof(saved_text)});
+    cli_check((saved != NULL) && same(saved, "sync_place_checked"), "and saves it as this machine's place");
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+}
+
+// whether the explorer has a row at `path`
+static int explorer_has(const char *path)
+{
+    CliExplorerRow row;
+    int has = 0;
+    for (unsigned int at = 0u; !has && cli_files_explorer_row(&(CliFilesExplorerCfg){.at = at, .row = &row}); at += 1u)
+    {
+        has = cellul.eq(&(CatenaFinitaCfg){.src = row.path, .other = path, .cap = CLI_PATH_MAX_LEN});
+    }
+    return has;
+}
+
+// A folder and a file from beside the tree added to the window and taken away. The folder is the tree's path with
+// `_added` after it, and the file is in that folder
+static void added_checked(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {folder, sizeof(folder), 0ULL};
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "_added");
+    (void)mmgr_line_finish(&line);
+    char file[CLI_PATH_MAX_LEN];
+    VerbaLinea file_line = {file, sizeof(file), 0ULL};
+    mmgr_line_put(&file_line, folder);
+    mmgr_line_put(&file_line, "/beside.txt");
+    (void)mmgr_line_finish(&file_line);
+    (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
+    (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = file, .bytes = "beside\n",
+                     .size = 7ULL, .fresh = 1);
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = sizeof(folder)});
+    const char *const base =
+        folder + length - cellul.span_not_last(&(CatenaFinitaCfg){.src = folder, .cap = length, .other = "/\\"});
+    char mounted[CLI_PATH_MAX_LEN];
+    VerbaLinea mounted_line = {mounted, sizeof(mounted), 0ULL};
+    mmgr_line_ch(&mounted_line, '@');
+    mmgr_line_put(&mounted_line, base);
+    (void)mmgr_line_finish(&mounted_line);
+    if (cli_files_explorer_rows() == 0u)
+    {
+        cli_files_explorer_show(&(CliFilesExplorerCfg){.root = s_root});
+    }
+    cli_check(asked("add-folder", folder) && explorer_has(mounted), "add-folder lists the folder in the explorer");
+    const int file_asked = asked("add-file", file);
+    const int file_at = cli_view_displayed();
+    char file_path[CLI_PATH_MAX_LEN];
+    cli_check(file_asked && (file_at >= 0) &&
+                  cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)file_at, .path_out = file_path}) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = file_path, .other = "@beside.txt", .cap = CLI_PATH_MAX_LEN}),
+              "add-file opens the file in a tab");
+    (void)asked("close-editor", NULL);
+    cli_check(asked("file-remove", mounted) && !explorer_has(mounted),
+              "file-remove takes the folder out of the explorer");
+    cli_check(asked("file-remove", "beside.txt") && !asked("file-remove", "beside.txt"),
+              "file-remove takes the file away once, and refuses a name with no mount");
+    file_written("empty.code-workspace", "{ \"folders\": [] }\n");
+    char workspace[CLI_PATH_MAX_LEN];
+    tree_path("empty.code-workspace", workspace);
+    cli_check(!asked("open-workspace", workspace) && cli_notice_failed(),
+              "open-workspace refuses a workspace file that names no folder");
+}
+
+// A report of `count` diagnostics for the tree's file `path`, passed to the problems as a server hands one. Each is at
+// the line of its place among them, from its column 0 to its column 4, with the message `x`
+static void problems_reported(const char *path, unsigned int count)
+{
+    const size_t path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u;
+    const unsigned long long path_at = CLI_SERVER_REPORT_ITEM_AT(count);
+    const unsigned long long message_at = path_at + path_bytes;
+    const CarcerMovableEntry *const report = g_platform_guard->movable_buf_alloc(message_at + 2u, g_cli_servers_owner);
+    if (report == NULL)
+    {
+        return;
+    }
+    const CliServerReportHead head = {count, path_at};
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = report, .offset = path_at, .src = path, .bytes = path_bytes});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = report, .offset = message_at, .src = "x", .bytes = 2u});
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const CliServerStoredDiagnostic item = {at, 0ULL, at, 4ULL, 1u, message_at, 1u};
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = report, .offset = CLI_SERVER_REPORT_ITEM_AT(at), .src = &item, .bytes = sizeof(item)});
+    }
+    const CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = s_root});
+    int taken = 0;
+    sink.diagnostics(
+        &(CliServerDiagnosticsCfg){.path = path, .item = NULL, .count = count, .report = report, .taken = &taken});
+    if (!taken)
+    {
+        cli_servers_report_release(&(CliServersReportCfg){.report = report});
+    }
+    stepped();
+}
+
+// the displayed view's cursor line, or the max where no view shows
+static unsigned long long cursor_line(void)
+{
+    stepped();
+    const CliViewFrame *const frame = editor_frame();
+    return (frame != NULL) ? frame->cursor.line : 0xffffffffffffffffULL;
+}
+
+// F8 and Shift+F8 step through a file's diagnostics by their places, and past the last come round to the first
+static void problems_go_checked(void)
+{
+    file_written("problems_a.txt", "a\nb\nc\nd\n");
+    problems_reported("problems_a.txt", 3u);
+    cli_check(tab_opened("problems_a.txt") && (cursor_line() == 0ULL), "the file with problems opens at its top");
+    key_pressed("F8");
+    cli_check(cursor_line() == 1ULL, "F8 goes to the next problem after the cursor");
+    key_pressed("Shift+F8");
+    cli_check(cursor_line() == 0ULL, "Shift+F8 goes back to the problem before the cursor");
+    // Other files of the tree can hold problems of their own servers. F8 once for each problem of them all comes round
+    // to the first again, through every file
+    const unsigned int items = cli_servers_problems_counts().items;
+    for (unsigned int at = 0u; at < items; at += 1u)
+    {
+        key_pressed("F8");
+    }
+    char shown[CLI_PATH_MAX_LEN];
+    const int displayed = cli_view_displayed();
+    cli_check((displayed >= 0) && cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = shown}) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = shown, .other = "problems_a.txt", .cap = CLI_PATH_MAX_LEN}) &&
+                  (cursor_line() == 0ULL),
+              "F8 after the last problem of them all comes round to the first");
+    problems_reported("problems_a.txt", 0u);
+    (void)asked("close-editor", NULL);
+}
+
+// whether the side pane shows, after the window steps past its slide
+static int side_shown(void)
+{
+    stepped_for(600ULL);
+    return EMBED_CALL(gui_sides.is, GuiSidesCfg, .sides_read = &s_window.sides, .side_menu_read = &s_window.side_menu,
+                      .time_ms = cli_clock_milliseconds());
+}
+
+// create-file makes a file with its folders and opens it, refuses one that is there, and Ctrl+N asks for its path
+static void create_file_checked(void)
+{
+    cli_check(asked("create-file", "made_here/new_file.txt") && tab_opened("made_here/new_file.txt") &&
+                  file_reads("made_here/new_file.txt", ""),
+              "create-file makes an empty file with its folder and opens it");
+    cli_check(!asked("create-file", "made_here/new_file.txt") && cli_notice_failed(),
+              "create-file refuses a file that is there already");
+    (void)asked("close-editor", NULL);
+    key_pressed("Ctrl+N");
+    cli_check(s_window.words.open, "Ctrl+N opens the box that asks for the file's path");
+    key_pressed("Escape");
+}
+
+// Ctrl+B hides the side pane where it shows, and shows it again
+static void side_bar_checked(void)
+{
+    const int before = side_shown();
+    key_pressed("Ctrl+B");
+    const int once = side_shown();
+    key_pressed("Ctrl+B");
+    const int twice = side_shown();
+    cli_check((once != before) && (twice == before), "Ctrl+B hides the side pane and shows it again");
+}
+
+// the zoom moved by its keys and its commands, and set back
+static void zoom_checked(void)
+{
+    (void)asked("zoom-reset", NULL);
+    const unsigned int start = s_window.preference_values.zoom_step;
+    key_pressed("Ctrl+=");
+    cli_check(s_window.preference_values.zoom_step == start + 1u, "Ctrl+= zooms in a step");
+    key_pressed("Ctrl+-");
+    key_pressed("Ctrl+-");
+    cli_check(s_window.preference_values.zoom_step == start - 1u, "Ctrl+- zooms out a step");
+    cli_check(asked("zoom-reset", NULL) && (s_window.preference_values.zoom_step == GUI_PREFERENCE_ZOOM_DEFAULT_STEP),
+              "zoom-reset sets the zoom back to its default");
+}
+
+// The menus' commands that act at once, each run by the way a reader runs it: by its keys, its menu or its words. The
+// servers' stop leaves the servers that a tab needs
+static void commands_run_checked(void)
+{
+    zoom_checked();
+    problems_go_checked();
+    side_bar_checked();
+    create_file_checked();
+    key_pressed("Ctrl+E");
+    CliQuickView quick;
+    cli_quick_view(&(CliQuickCfg){.view_out = &quick});
+    cli_check(quick.open && (quick.mode == CLI_QUICK_FILES) && (quick.length == 0ULL),
+              "Ctrl+E opens Recent Files, the file box with no text, which lists the files opened last first");
+    key_pressed("Escape");
+    cli_check(asked("servers-stop-idle", NULL), "servers-stop-idle runs");
+    cli_check(asked("about", NULL) && cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = "terminal-keys"}),
+              "a command the command line runs, about, runs in a terminal tab that takes the keys");
+    (void)asked("terminal-close", NULL);
+    cli_check(!asked("open-repository", NULL), "open-repository without an address is refused");
+    // A folder that is not a repository: the clone runs on its own thread, fails, and the window says why
+    char nowhere[CLI_PATH_MAX_LEN];
+    tree_path("no_repository_here", nowhere);
+    const int started = asked("open-repository", nowhere);
+    const unsigned long long until = cli_clock_milliseconds() + 30000ULL;
+    int said = 0;
+    while (started && !said && (cli_clock_milliseconds() < until))
+    {
+        stepped_for(20ULL);
+        const char *const notice = cli_notice_displayed();
+        said = (notice != NULL) && cli_notice_failed() &&
+               cellul.has(
+                   &(CatenaFinitaCfg){.src = notice, .cap = CLI_POOL_BYTES, .other = "cannot clone", .other_cap = 12u});
+    }
+    cli_check(started && said, "open-repository of a folder that is no repository fails on its thread with why");
+    const int notes_asked = asked("whats-new", NULL);
+    const int notes_at = cli_view_displayed();
+    char notes_path[CLI_PATH_MAX_LEN];
+    cli_check(notes_asked && (notes_at >= 0) &&
+                  cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)notes_at, .path_out = notes_path}) &&
+                  cellul.has(&(CatenaFinitaCfg){
+                      .src = notes_path, .cap = CLI_PATH_MAX_LEN, .other = "release_notes.md", .other_cap = 16u}),
+              "whats-new opens the release notes in a tab");
+    (void)asked("close-editor", NULL);
+    added_checked();
+}
+
 // The check's catalog for the Run pane holds one job with one word param.
 static CliJob s_run_jobs[4];
 static CliParam s_run_params[4];
@@ -2628,6 +2918,14 @@ static void edit_checked(void)
                   file_reads("macro.txt", "ab\nab\nab\nab\n"),
               "macro-play by name plays the retained macro");
     cli_check(!asked("macro-play", "nowhere"), "macro-play with a name none is retained under is refused");
+    const char *const bound[2] = {"two", "Ctrl+Alt+F12"};
+    cli_check(asked_words("macro-keys", bound, 2u) && state_saved("keys.macro.two", "Ctrl+Alt+F12"),
+              "macro-keys binds the retained macro to its keys and saves them");
+    key_pressed("Ctrl+Alt+F12");
+    cli_check(asked("save", NULL) && file_reads("macro.txt", "ab\nab\nab\nab\nab\n"), "and its keys play it");
+    cli_check(asked("macro-keys", "two"), "macro-keys with no keys takes them off");
+    key_pressed("Ctrl+Alt+F12");
+    cli_check(asked("save", NULL) && file_reads("macro.txt", "ab\nab\nab\nab\nab\n"), "and the keys play it no more");
     (void)cli_clipboard_text_write(&(CliSizeTextCtx){.size = 3ULL, .text = "ab\n"});
     cli_check(asked("compare-clipboard", NULL), "compare-clipboard opens the clipboard against the file");
     key_pressed("Escape");
@@ -2889,6 +3187,30 @@ static void hover_checked(void)
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = GUI_MOVED_INPUT(x + word.width, y));
     cli_check(!s_window.pending, "a pointer moved within the hover's word owes no frame");
+    // Quick Documentation asks the same hover at the cursor, with the pointer away from the text
+    key_pressed("Escape");
+    moved(0, 0);
+    stepped();
+    cursor_put(3ULL, 12ULL);
+    const int asked_doc = asked("quick-doc", NULL);
+    waits = 0u;
+    while ((s_window.hover.panel == NULL) && (waits < 200u))
+    {
+        stepped_for(50ULL);
+        waits += 1u;
+    }
+    cli_check(asked_doc && (s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
+              "Quick Documentation brings the hover of the word at the cursor");
+    key_pressed("Escape");
+    // Parameter Info asks the signature of the call the cursor is in, inside its brackets. The symbols check before it
+    // can rename area to extent, and the bracket then stands two columns on
+    const int renamed =
+        file_reads("sym/use.c", "#include \"shape.h\"\nint total(int n)\n{\n    int w = extent(n) + SIDES;\n"
+                                "    return w + extent(1);\n}\n");
+    cursor_put(3ULL, renamed ? 19ULL : 17ULL);
+    cli_check(asked("parameter-info", NULL) && (cli_servers_panels_signature() != NULL),
+              "Parameter Info shows the signature of the call at the cursor");
+    key_pressed("Escape");
 }
 
 // Return whether the check named `name` runs. Every check runs if ORIOR_WINDOW_CHECKS has no value. Otherwise those it
@@ -2959,6 +3281,9 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"themes", themes_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
+                                       {"tests_menu", tests_menu_checked},
+                                       {"sync_place", sync_place_checked},
+                                       {"commands_run", commands_run_checked},
                                        {"edit", edit_checked},
                                        {"clipboard", clipboard_checked},
                                        {"symbols", symbols_checked},

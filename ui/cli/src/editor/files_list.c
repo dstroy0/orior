@@ -392,6 +392,27 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
         return NULL;
     }
     EMBED_CALL(cli_entries_sort, FilesListCtx, .listing = listing, .owner = NULL);
+    // the tree's top lists each mount after its own entries, as `@` and its name, in the order of the mounts
+    const CliMounts mounts = cli_capacity_names_internal.mounts();
+    for (unsigned int at = 0u; (args->dir[0] == '\0') && (at < mounts.count); at += 1u)
+    {
+        CliMount mount;
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = mounts.cell,
+                                                                     .offset = (embed_word)at * sizeof(CliMount),
+                                                                     .dst = &mount,
+                                                                     .bytes = sizeof(CliMount)});
+        char mounted[CLI_NAME_MAX_LEN + 1u];
+        VerbaLinea line = {mounted, sizeof(mounted), 0ULL};
+        mmgr_line_ch(&line, '@');
+        mmgr_line_put(&line, mount.name);
+        if (mmgr_line_finish(&line) != 0ULL)
+        {
+            EMBED_CALL(cli_entry_append, FilesListCtx, .listing = listing, .name = mount.name, .path = mounted,
+                       .dir =
+                           EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = mount.path),
+                       .ignored = 0, .archive = 0, .raw = NULL);
+        }
+    }
     entries = EMBED_CALL(cli_entries_alloc, FilesListCtx, .listing = listing, .owner = args->owner);
     list_release(listing);
     return entries;

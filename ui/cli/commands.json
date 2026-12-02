@@ -15,7 +15,7 @@
         {
           "label": "New",
           "items": [
-            { "label": "File…", "command": "create-file", "keys": "Ctrl+N", "args": "[path]" },
+            { "label": "File…", "command": "create-file", "keys": "Ctrl+N", "args": "[path]", "input": "File path", "hint": "src/main.c" },
             { "label": "Folder…", "command": "create-folder", "args": "[path]", "input": "Folder path", "hint": "src/tools" },
             { "label": "Repository…", "command": "create-repository", "args": "[folder]" },
             { "label": "Project from Template…", "command": "create-project", "args": "[template]", "input": "Template, project name and folder", "hint": "library my_project" }
@@ -26,7 +26,7 @@
           "items": [
             { "label": "File…", "command": "open-file", "keys": "Ctrl+O", "args": "[file]" },
             { "label": "Folder…", "command": "open-folder", "args": "[folder]" },
-            { "label": "Repository…", "command": "open-repository", "args": "[url]" },
+            { "label": "Repository…", "command": "open-repository", "args": "[url]", "input": "Address of the repository", "hint": "https://github.com/dstroy0/MMgr.git" },
             { "label": "Workspace…", "command": "open-workspace", "args": "[file]" },
             { "label": "Folder on Another Machine…", "command": "open-remote", "args": "[user@host:folder|docker:container:folder|wsl:distribution:folder]", "input": "Remote folder", "hint": "user@host:folder" }
           ]
@@ -168,6 +168,7 @@
         { "label": "Reduce Motion", "command": "reduce-motion", "args": "[on|off]", "checks": "reduce-motion" },
         { "label": "Flick Scrolling", "command": "flick-scroll", "args": "[on|off]", "checks": "flick-scroll" },
         { "label": "Breadcrumbs", "command": "breadcrumbs", "args": "[on|off]", "checks": "breadcrumbs" },
+        { "label": "Breadcrumb Symbol", "command": "symbol-go", "args": "<symbol>", "hidden": true },
         { "label": "Bracket Pair Colorization", "command": "bracket-pairs", "args": "[on|off]", "checks": "bracket-pairs" },
         { "label": "Inferred Types", "command": "type-hints", "args": "[on|off]", "checks": "type-hints" },
         { "label": "Parameter Names", "command": "parameter-hints", "args": "[on|off]", "checks": "parameter-hints" },
@@ -264,6 +265,7 @@
         "-",
         { "label": "Next Change", "command": "next-change", "keys": "Alt+F5", "needs": "changes" },
         { "label": "Previous Change", "command": "previous-change", "keys": "Shift+Alt+F5", "needs": "changes" },
+        { "label": "Peek Change", "command": "change-peek", "needs": "changes", "hidden": true },
         "-",
         { "label": "Next Match", "command": "next-match", "keys": "F3", "needs": "editor" },
         { "label": "Previous Match", "command": "previous-match", "keys": "Shift+F3", "needs": "editor" }
@@ -501,7 +503,7 @@
       "title": "Sessions",
       "popup": true,
       "items": [
-        { "label": "Join a Host…", "command": "session-join", "args": "<user@host[:folder]|docker:container:folder|wsl:distribution:folder> [--git]" },
+        { "label": "Join a Host…", "command": "session-join", "args": "<user@host[:folder]|docker:container:folder|wsl:distribution:folder|local:folder> [--git]" },
         { "label": "Leave a Host", "command": "session-leave", "args": "<address>" },
         { "label": "List", "command": "sessions" },
         { "label": "Send to Every Host…", "command": "session-send", "args": "<menu> <command> [words]" },
@@ -546,7 +548,7 @@
         { "label": "Move Up", "command": "mark-up", "args": "<file>" },
         { "label": "Let Go", "command": "mark-let-go", "args": "<file>" },
         { "label": "Stop Servers No Open Tab Needs", "command": "servers-stop-idle" },
-        { "label": "Keys…", "command": "macro-keys", "args": "<macro> [keys]" },
+        { "label": "Keys…", "command": "macro-keys", "args": "<macro> [keys]", "input": "Macro name and keys", "hint": "format-block Ctrl+Alt+F" },
         { "label": "Forget", "command": "macro-forget", "args": "<macro>", "input": "Macro name", "hint": "format-block" }
       ]
     },
@@ -636,7 +638,7 @@
         { "label": "Your settings.json", "command": "settings-own" },
         { "label": "The project's settings.json", "command": "settings-tree" },
         { "label": "Settings on Every Machine", "command": "sync", "items": [
-            { "label": "File or folder", "command": "place", "args": "[path]", "machine": true },
+            { "label": "File or folder", "command": "place", "args": "[path]", "input": "File or folder", "machine": true },
             { "label": "Export", "command": "export", "args": "[path]", "terminal": true },
             { "label": "Import…", "command": "import", "args": "[path] [file|setting]...", "terminal": true },
             { "label": "Undo", "command": "undo", "args": "<import>", "terminal": true }

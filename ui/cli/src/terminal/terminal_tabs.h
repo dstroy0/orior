@@ -80,6 +80,9 @@ void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args);
 void cli_terminal_tabs_end(void);
 // the terminal's command `name` run with its `count` `words`: 1, or 0 where it is none of the terminal's
 int cli_terminal_tabs_command(const CliTerminalTabsCfg *args);
+// a tab added and shown that runs the program at `name` with its `count` `words` in place of the reader's shell. It
+// starts in the tree's top folder as its pane gets a size. 1, or 0 where the tabs are full or the words pass its room
+int cli_terminal_tabs_run(const CliTerminalTabsCfg *args);
 // whether the state `name` is on. The state terminal-split is on while a shell is beside the one displayed. The state
 // terminal-chosen is on while the pane that the keys go to holds a choice of text. The state terminal-keys is on while
 // the panel takes the keys

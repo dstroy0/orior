@@ -8,6 +8,7 @@
 #include "at_terminal.h"
 #include "../code/git.h"
 #include "../machine/settings_sync.h"
+#include "../machine/state.h"
 #include "../tests/testing.h"
 #include "../text/text.h"
 #include "commands.h"
@@ -65,6 +66,23 @@ EMBED_INLINE int at_terminal_home(const AtTerminalCtx *args)
         return 0;
     }
     return 1;
+}
+
+// the place for the settings' sync that this machine keeps, `sync.place` in orior's own folder, into `home`, sized for
+// CLI_PATH_MAX_LEN: `home`, or NULL where it keeps none
+EMBED_INLINE const char *at_terminal_sync_place(const AtTerminalCtx *args)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        return NULL;
+    }
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    const char *const value = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = &entries, .key = CLI_SYNC_PLACE_KEY, .out = args->home, .capacity = CLI_PATH_MAX_LEN});
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    return ((value != NULL) && (value[0] != '\0')) ? args->home : NULL;
 }
 
 // every branch, the one the tree is on marked, each with its last commit's subject, a line each
@@ -364,21 +382,32 @@ int cli_at_terminal_run(const CliAtTerminalCommandCfg *args)
                           .count = count, .cover = cover, .out = out, .err_msg = err_msg);
     }
     char home[CLI_PATH_MAX_LEN];
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.export", .cap = CLI_POOL_BYTES}))
+    // An export or an import with no file or folder takes the place that this machine saved as `sync.place`
+    char placed[CLI_PATH_MAX_LEN];
+    const int sync_export =
+        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.export", .cap = CLI_POOL_BYTES});
+    const int sync_import =
+        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.import", .cap = CLI_POOL_BYTES});
+    const char *const saved = ((sync_export || sync_import) && ((count == 0u) || (args->request[0][0] == '\0')))
+                                  ? EMBED_CALL(at_terminal_sync_place, AtTerminalCtx, .home = placed)
+                                  : NULL;
+    const char *const *const request = (saved != NULL) ? &saved : args->request;
+    const unsigned int given = (saved != NULL) ? 1u : count;
+    if (sync_export)
     {
-        name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                          .count = count, .what = "the file or folder the settings go to", .err_msg = err_msg);
+        name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = request,
+                          .count = given, .what = "the file or folder the settings go to", .err_msg = err_msg);
         return (name != NULL) && EMBED_CALL(at_terminal_home, AtTerminalCtx, .home = home, .err_msg = err_msg) &&
                EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = home, .to = name,
                           .out = out, .err_msg = err_msg);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.import", .cap = CLI_POOL_BYTES}))
+    if (sync_import)
     {
-        name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                          .count = count, .what = "the file or folder the settings come from", .err_msg = err_msg);
+        name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = request,
+                          .count = given, .what = "the file or folder the settings come from", .err_msg = err_msg);
         return (name != NULL) && EMBED_CALL(at_terminal_home, AtTerminalCtx, .home = home, .err_msg = err_msg) &&
                EMBED_CALL(cli_at_terminal_count.take, CliAtTerminalCountCfg, .home = home, .from = name,
-                          .chosen = args->request + 1, .count = count - 1u, .out = out, .err_msg = err_msg);
+                          .chosen = request + 1, .count = given - 1u, .out = out, .err_msg = err_msg);
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.undo", .cap = CLI_POOL_BYTES}))
     {

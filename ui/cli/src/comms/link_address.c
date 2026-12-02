@@ -106,9 +106,20 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
             (first_size == 6u) && (memor.cmp(&(MemoriaCfg){.src = trimmed, .other = "docker", .bytes = 6u}) == 0);
         const int wsl =
             (first_size == 3u) && (memor.cmp(&(MemoriaCfg){.src = trimmed, .other = "wsl", .bytes = 3u}) == 0);
+        const int local =
+            (first_size == 5u) && (memor.cmp(&(MemoriaCfg){.src = trimmed, .other = "local", .bytes = 5u}) == 0);
         const char *const rest = first + 1;
         const unsigned long long remainder_size = size - first_size - 1u;
-        if (docker || wsl)
+        if (local)
+        {
+            // this machine has the name `local`, and the rest is the folder on it
+            args->address_out->way = CLI_LINK_LOCAL;
+            read = EMBED_CALL(address_field_set, LinkAddressCtx, .field = args->address_out->name, .text = trimmed,
+                              .size_value = first_size) &&
+                   EMBED_CALL(address_field_set, LinkAddressCtx, .field = args->address_out->folder, .text = rest,
+                              .size_value = remainder_size);
+        }
+        else if (docker || wsl)
         {
             const char *const second =
                 memor.chr(&(MemoriaCfg){.src = rest, .val = ':', .bytes = (embed_word)remainder_size});
@@ -135,15 +146,16 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
     if (!read)
     {
         mmgr_line_put_n(args->err_msg, trimmed, size);
-        mmgr_line_put(args->err_msg, " is not a machine and folder: use user@host:folder, docker:container:folder or "
-                                     "wsl:distribution:folder");
+        mmgr_line_put(args->err_msg, " is not a machine and folder: use user@host:folder, docker:container:folder, "
+                                     "wsl:distribution:folder or local:folder");
     }
     return read;
 }
 
 void cli_link_address_text(const CliLinkOutCfg *args)
 {
-    static const char *const ways[3] = {"", "docker:", "wsl:"};
+    // the local way's name is `local` already, and it takes no word before it
+    static const char *const ways[4] = {"", "docker:", "wsl:", ""};
     mmgr_line_put(args->out, ways[args->address->way]);
     mmgr_line_put(args->out, args->address->name);
     mmgr_line_ch(args->out, ':');
@@ -215,7 +227,7 @@ void cli_link_runs(const CliLinkAddressCfg *args)
         EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->address->name);
     }
-    else
+    else if (args->address->way == CLI_LINK_WSL)
     {
         EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
                    .word_text = "wsl");

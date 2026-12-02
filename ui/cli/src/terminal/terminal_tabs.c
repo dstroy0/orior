@@ -58,10 +58,18 @@
 #define TERMINAL_PLACE_KEY "terminal.place"
 #define TERMINAL_PLACE_REST_MS 800ULL
 
+// the max words of a program that a tab runs in place of the reader's shell, the program among them. Also the max bytes
+// of the words with their ends
+#define TERMINAL_RUN_WORDS 32u
+#define TERMINAL_RUN_BYTES 4096u
+
 // One tab: its xterm, which knows where in the text its rows and its history are, and its shell. Also whether the xterm
 // has a size yet, and whether its text is in the store with its view open. Also its number, which names its key and its
 // file, the key, and the file's path. Then the lines the file keeps, and the clock's reading when the shell last wrote.
-// Last, the folder that its shell last reported, or the one read back for it, empty for none
+// Then the folder that its shell last reported, or the one read back for it, empty for none.
+//
+// Last, the program and its words that the tab runs in place of the reader's shell. They are the texts, and the words
+// that point into them with NULL after the last. The first is NULL where the tab runs the reader's shell
 typedef struct
 {
     CliTerminalXterm xterm;
@@ -74,6 +82,8 @@ typedef struct
     unsigned long long retain;
     unsigned long long wrote_ms;
     char folder[CLI_PATH_MAX_LEN];
+    char run_text[TERMINAL_RUN_BYTES];
+    const char *run[TERMINAL_RUN_WORDS + 1u];
 } TerminalTab;
 
 // The terminal: its tabs, TERMINAL_TABS_MAX at max. Each is one of as many fixed places outside the pool, which punch
@@ -560,7 +570,8 @@ EMBED_INLINE void terminal_start(const TerminalCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     mmgr_line_put(&err_msg, "\r\n");
     if (!EMBED_CALL(cli_terminal_shell.start, CliTerminalShellCfg, .shell = &tab->shell, .xterm = &tab->xterm,
-                    .words = NULL, .folder = own_folder ? folder : s_terminal.root, .err_msg = &err_msg))
+                    .words = (tab->run[0] != NULL) ? tab->run : NULL, .folder = own_folder ? folder : s_terminal.root,
+                    .err_msg = &err_msg))
     {
         mmgr_line_put(&err_msg, "\r\n");
         EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &tab->xterm,
@@ -875,6 +886,39 @@ EMBED_INLINE void terminal_paste(const TerminalCtx *args)
         EMBED_CALL(terminal_send, TerminalCtx, .bytes = text, .size = line.at);
     }
     g_platform_guard->persistent_buf_release(text, g_cli_terminal_owner);
+}
+
+int cli_terminal_tabs_run(const CliTerminalTabsCfg *args)
+{
+    // the words fit the tab's room, the program and its words each with its end, before the call adds the tab
+    unsigned long long bytes = 0ULL;
+    for (unsigned int at = 0u; at <= args->count; at += 1u)
+    {
+        const char *const word = (at == 0u) ? args->name : args->words[at - 1u];
+        bytes += cellul.len(&(CatenaFinitaCfg){.src = word, .cap = TERMINAL_RUN_BYTES}) + 1ULL;
+    }
+    if ((args->count >= TERMINAL_RUN_WORDS) || (bytes > TERMINAL_RUN_BYTES))
+    {
+        return 0;
+    }
+    const int added = EMBED_CALL(terminal_add, TerminalCtx, .number = 0u);
+    if (added < 0)
+    {
+        return 0;
+    }
+    TerminalTab *const tab = s_terminal.tab[added];
+    unsigned long long used = 0ULL;
+    for (unsigned int at = 0u; at <= args->count; at += 1u)
+    {
+        const char *const word = (at == 0u) ? args->name : args->words[at - 1u];
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = TERMINAL_RUN_BYTES});
+        memor.cpy(&(MemoriaCfg){.dst = tab->run_text + used, .src = word, .bytes = length + 1ULL});
+        tab->run[at] = tab->run_text + used;
+        used += length + 1ULL;
+    }
+    tab->run[args->count + 1u] = NULL;
+    EMBED_CALL(terminal_show, TerminalCtx, .at = added);
+    return 1;
 }
 
 int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)

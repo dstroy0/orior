@@ -233,6 +233,9 @@ int cli_menus_named(const CliMenusCfg *args);
 // the bytes of commands.json in the program (plugins_bundled.c, which the build writes)
 extern const unsigned char g_cli_commands_json[];
 extern const unsigned long long g_cli_commands_json_size;
+// the bytes of release_notes.md in the program, the notes of this release (plugins_bundled.c, which the build writes)
+extern const unsigned char g_cli_release_notes[];
+extern const unsigned long long g_cli_release_notes_size;
 
 // the list read: 1, or 0 with why given (commands.c)
 int cli_commands_read(const CliCommandsCfg *args);

@@ -7,9 +7,11 @@
 // toolchains.json as g_cli_toolchains_json. Then the menus and the command line's words, the bytes of commands.json as
 // g_cli_commands_json
 //
-// Last comes the host that runs a script plugin's code, the bytes of scripts/host.js as g_cli_scripts_host. Run it as
-// `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <out.c>`. The program writes the file a piece
-// at a time. Each piece's text goes in a cell of the temporary tier, sized to the bytes it encodes
+// Then comes the host that runs a script plugin's code, the bytes of scripts/host.js as g_cli_scripts_host. Last come
+// the notes of the release, the bytes of release_notes.md as g_cli_release_notes. Run it as
+// `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <out.c>`. The program
+// writes the file a piece at a time. Each piece's text goes in a cell of the temporary tier, sized to the bytes it
+// encodes
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "../plugins/plugins.h"
@@ -474,11 +476,11 @@ int program_main(int count, char **words)
         "#include \"command_line/commands.h\"\n#include \"plugins/plugins.h\"\n#include "
         "\"scripts/scripts.h\"\n#include \"toolchains/toolchains.h\"\n\n";
     (void)cli_pool_made(CLI_POOL_BYTES);
-    if (count != 6)
+    if (count != 7)
     {
         return 2;
     }
-    const char *const written = words[5];
+    const char *const written = words[6];
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = words[1], .each = cli_folder_each,
                .context_bytess = &found);
     if (!EMBED_CALL(cli_found_sorted, PluginsBundleCtx, .found = &found) ||
@@ -505,6 +507,10 @@ int program_main(int count, char **words)
         !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
                     .fresh = 0) ||
         !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[4], .name = "g_cli_scripts_host",
+                    .written = written) ||
+        !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
+                    .fresh = 0) ||
+        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[5], .name = "g_cli_release_notes",
                     .written = written))
     {
         return 1;

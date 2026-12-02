@@ -104,9 +104,10 @@ typedef struct
     const char *keys;
 } CliQuickChoice;
 
-// the quick open opened by the command `command`: palette, file, symbol, symbol-tree, line or search-everywhere. It is
-// for the tree at `root` and the displayed view under `key`, NULL for none. `length` bytes of `text` go after what the
-// command reads, with `displayed` rows in the box, at `now_ms`. 1, or 0 where the command is none of these
+// the quick open opened by the command `command`: palette, file, symbol, symbol-tree, line, search-everywhere or
+// recent-files. It is for the tree at `root` and the displayed view under `key`, NULL for none. `length` bytes of
+// `text` go after what the command reads, with `displayed` rows in the box, at `now_ms`. 1, or 0 where the command is
+// none of these
 int cli_quick_open(const CliQuickCfg *args);
 // `length` bytes of `text` typed at the caret at `now_ms`. A control character and what follows it stay out
 void cli_quick_type(const CliQuickCfg *args);

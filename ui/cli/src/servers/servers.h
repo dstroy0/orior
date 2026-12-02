@@ -50,6 +50,7 @@ typedef struct CliServersRootSinkCountCfg CliServersRootSinkCountCfg;
 typedef struct CliServersCapacityCfg CliServersCapacityCfg;
 typedef struct CliServersOutCfg CliServersOutCfg;
 typedef struct CliServersCfg CliServersCfg;
+typedef struct CliServersPathsCfg CliServersPathsCfg;
 typedef struct CliServersPathSizeTypeCfg CliServersPathSizeTypeCfg;
 
 // One diagnostic of a file: its span's first place and the place after it, each a line and a column in units. Its
@@ -215,6 +216,10 @@ void cli_servers_panels_wheel(const CliServersPanelsCfg *args);
 int cli_servers_panels_step(void);
 unsigned long long cli_servers_panels_due_ms(void);
 int cli_servers_panels_hover(const CliServersPanelsCfg *args);
+// the hover asked for at the cursor of the view displayed, as the pointer asks for it at its cell. Then the signature
+// of the call that the cursor is in, asked for and shown
+void cli_servers_panels_caret_hover(void);
+void cli_servers_panels_signature_show(void);
 int cli_servers_panels_completion(const CliServersPanelsCfg *args);
 int cli_servers_panels_completion_row(const CliServersPanelsCfg *args);
 const CliSignaturePanel *cli_servers_panels_signature(void);
@@ -392,6 +397,9 @@ typedef struct
 unsigned int cli_servers_list(const CliServersCfg *args);
 unsigned int cli_servers_tools_for(const CliServersCapacityCfg *args);
 void cli_servers_stop_all(void);
+// each running server that has none of the `count` files at `paths` open, stopped on a thread of the servers' with no
+// wait. A server that starts stays. The count stopped (servers_running.c)
+unsigned int cli_servers_stop_idle(const CliServersPathsCfg *args);
 void cli_servers_let_go(void);
 
 // the tree's check started over `files`, `count` of them, each by its path in the tree at `root`: the count that
@@ -552,6 +560,12 @@ struct CliServersCfg
 {
     CliServerListing *servers;
     unsigned int capacity;
+};
+
+struct CliServersPathsCfg
+{
+    const char *const *paths;
+    unsigned int count;
 };
 
 struct CliServersPathSizeTypeCfg
