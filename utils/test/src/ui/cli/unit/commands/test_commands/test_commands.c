@@ -8,13 +8,6 @@
 
 static CliItem s_items[CLI_ITEMS_MAX];
 
-// the menus open, copied out of the jobs of the menus at this read
-static CliMenusOpen menus_open(void)
-{
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
-    return open_menus;
-}
 static char s_words[CLI_MENUS_MAX][CLI_LABEL_MAX_LEN];
 
 // the item with `args` requires `needed` arguments
@@ -152,18 +145,19 @@ void test_a_menu_opened_anew_takes_a_new_serial_and_retains_it_while_it_is_open(
 {
     cli_menus_bar(&(CliMenusCfg){.displayed = cli_menu_titles(), .folded = 0});
     cli_menus_title_press(&(CliMenusCfg){.at = title_at("View")});
-    TEST_ASSERT_EQUAL_UINT(1u, menus_open().levels);
-    const unsigned int serial = menus_open().level[0].serial;
+    TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
+    const unsigned int serial = cli_menus_level_serial(&(CliMenusCfg){.level = 0});
     // the View menu's second row is a line, which no pointer marks: its third is marked
     cli_menus_row_move(&(CliMenusCfg){.level = 0u, .at = 1u});
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(1, menus_open().level[0].pointed, "a line is never marked");
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(1, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}), "a line is never marked");
     cli_menus_row_move(&(CliMenusCfg){.level = 0u, .at = 2u});
-    TEST_ASSERT_EQUAL_INT(2, menus_open().level[0].pointed);
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(serial, menus_open().level[0].serial, "a row marked leaves the menu the one opened");
+    TEST_ASSERT_EQUAL_INT(2, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(serial, cli_menus_level_serial(&(CliMenusCfg){.level = 0}),
+                                   "a row marked leaves the menu the one opened");
     cli_menus_close(&(CliMenusCfg){.level = 0u});
-    TEST_ASSERT_EQUAL_UINT(0u, menus_open().levels);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_menus_levels());
     cli_menus_title_press(&(CliMenusCfg){.at = title_at("View")});
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(serial, menus_open().level[0].serial,
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(serial, cli_menus_level_serial(&(CliMenusCfg){.level = 0}),
                                   "the menu closed and opened again is opened anew");
     cli_menus_close(&(CliMenusCfg){.level = 0u});
 }
@@ -292,15 +286,15 @@ void test_a_title_opened_marks_its_first_row_and_a_row_pressed_is_chosen_with_ev
     CliItem chosen;
     cli_menus_bar(&(CliMenusCfg){.displayed = cli_menu_titles(), .folded = 0});
     cli_menus_title_open(&(CliMenusCfg){.at = title_at("Help"), .marked = 1});
-    TEST_ASSERT_EQUAL_UINT(1u, menus_open().levels);
-    TEST_ASSERT_EQUAL_INT(0, menus_open().level[0].pointed);
+    TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
+    TEST_ASSERT_EQUAL_INT(0, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}));
     TEST_ASSERT_TRUE(cli_menus_row_press(&(CliMenusCfg){.level = 0u, .at = 0u, .chosen = &chosen}));
     TEST_ASSERT_EQUAL_STRING("keys", chosen.command);
-    TEST_ASSERT_EQUAL_UINT(0u, menus_open().levels);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_menus_levels());
     // the pointer moved onto another title while a menu is open opens that title's
     cli_menus_title_press(&(CliMenusCfg){.at = title_at("View")});
     cli_menus_title_move(&(CliMenusCfg){.at = title_at("Help")});
-    TEST_ASSERT_EQUAL_INT((int)title_at("Help"), menus_open().open);
+    TEST_ASSERT_EQUAL_INT((int)title_at("Help"), cli_menus_open_title());
     cli_menus_close(&(CliMenusCfg){.level = 0u});
     TEST_ASSERT_FALSE(cli_menus_rest());
 }
@@ -326,12 +320,12 @@ void test_a_row_with_items_opens_them_beside_it(void)
         }
     }
     TEST_ASSERT_TRUE(with_items >= 0);
-    TEST_ASSERT_EQUAL_UINT(1u, menus_open().levels);
+    TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
     cli_menus_row_open(&(CliMenusCfg){.level = 0u, .at = (unsigned int)with_items, .marked = 1});
-    TEST_ASSERT_EQUAL_UINT(2u, menus_open().levels);
-    TEST_ASSERT_EQUAL_INT(with_items, menus_open().level[0].opened);
+    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_levels());
+    TEST_ASSERT_EQUAL_INT(with_items, cli_menus_level_opened(&(CliMenusCfg){.level = 0}));
     cli_menus_close(&(CliMenusCfg){.level = 0u});
-    TEST_ASSERT_EQUAL_UINT(0u, menus_open().levels);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_menus_levels());
 }
 
 // the rows a fill named `tool-windows` gets: two, which the test reads back; the name the fill came with kept
@@ -371,7 +365,7 @@ void test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own(v
     cli_menus_row_open(&(CliMenusCfg){.level = 0u, .at = (unsigned int)tools, .marked = 1});
     cli_menus_answers(&(CliMenusOpenCfg){.fill = NULL});
     TEST_ASSERT_EQUAL_STRING("tool-windows", s_filled);
-    TEST_ASSERT_EQUAL_UINT(2u, menus_open().level[1].rows);
+    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_level_rows(&(CliMenusCfg){.level = 1}));
     TEST_ASSERT_TRUE(cli_menus_row(&(CliMenusCfg){.level = 1u, .at = 1u, .item = &row}));
     TEST_ASSERT_EQUAL_STRING("Second", row.label);
     TEST_ASSERT_EQUAL_STRING("git", row.args);

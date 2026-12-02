@@ -826,14 +826,14 @@ static void menus_answered(void)
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
-    g_cli_menus_open.disabled = menu_item_disabled;
-    g_cli_menus_open.checked = menu_item_checked;
+    cli_menus_answers(&(CliMenusOpenCfg){.disabled = menu_item_disabled, .checked = menu_item_checked});
 }
 
 // the row of the first menu open whose label is `label`, a C string, into `item`, asserted found
 static void menu_row(const char *label, CliItem *item)
 {
-    for (unsigned int at = 0u; (g_cli_menus_open.levels != 0u) && (at < g_cli_menus_open.level[0].rows); at += 1u)
+    for (unsigned int at = 0u; (cli_menus_levels() != 0u) && (at < cli_menus_level_rows(&(CliMenusCfg){.level = 0}));
+         at += 1u)
     {
         if (cli_menus_row(&(CliMenusCfg){.level = 0u, .at = at, .item = item}) &&
             cellul.eq(&(CatenaFinitaCfg){
@@ -875,13 +875,15 @@ void test_the_terminal_menu_shows_split_terminal_on_while_a_shell_is_beside_the_
     CliItem toggle;
     menu_row("Split Terminal", &split);
     menu_row("Toggle Terminal", &toggle);
-    TEST_ASSERT_FALSE_MESSAGE(g_cli_menus_open.checked(&split), "Split Terminal is off with one shell displayed");
+    TEST_ASSERT_FALSE_MESSAGE(cli_menus_checked(&(CliMenusCfg){.rows = &split}),
+                              "Split Terminal is off with one shell displayed");
     TEST_ASSERT_EQUAL_STRING_MESSAGE("", toggle.checks, "Toggle Terminal is neither on nor off");
     cli_menus_close(&(CliMenusCfg){.level = 0u});
     TEST_ASSERT_TRUE(cli_terminal_tabs_command(&(CliTerminalTabsCfg){.name = "split", .words = NULL, .count = 0u}));
     terminal_menu_opened();
     menu_row("Split Terminal", &split);
-    TEST_ASSERT_TRUE_MESSAGE(g_cli_menus_open.checked(&split), "Split Terminal is on while a shell is beside");
+    TEST_ASSERT_TRUE_MESSAGE(cli_menus_checked(&(CliMenusCfg){.rows = &split}),
+                             "Split Terminal is on while a shell is beside");
     cli_menus_close(&(CliMenusCfg){.level = 0u});
     terminal_ended();
 }
@@ -917,14 +919,14 @@ void test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_th
     cli_terminal_tabs_restore(&(CliTerminalTabsCfg){.entries = NULL, .root = NULL});
     TEST_ASSERT_TRUE(cli_terminal_tabs_command(&(CliTerminalTabsCfg){.name = "toggle", .words = NULL, .count = 0u}));
     terminal_menu_asked(300, 400);
-    TEST_ASSERT_EQUAL_UINT(1u, g_cli_menus_open.levels);
-    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, g_cli_menus_open.open, "a menu asked for is under no title of the bar");
-    TEST_ASSERT_EQUAL_UINT(CLI_MENU_PLACE_POINT, g_cli_menus_open.place);
-    TEST_ASSERT_EQUAL_INT(300, g_cli_menus_open.x);
-    TEST_ASSERT_EQUAL_INT(400, g_cli_menus_open.y);
+    TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
+    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, cli_menus_open_title(), "a menu asked for is under no title of the bar");
+    TEST_ASSERT_EQUAL_UINT(CLI_MENU_PLACE_POINT, cli_menus_place());
+    TEST_ASSERT_EQUAL_INT(300, cli_menus_x());
+    TEST_ASSERT_EQUAL_INT(400, cli_menus_y());
     static const char *const labels[7] = {"Copy", "Paste", "", "Clear", "New Terminal", "Split Terminal", "Close"};
     static const char *const keys[7] = {"Ctrl+Shift+C", "Ctrl+Shift+V", "", "Ctrl+L", "Ctrl+Shift+`", "", "Ctrl+`"};
-    TEST_ASSERT_EQUAL_UINT(7u, g_cli_menus_open.level[0].rows);
+    TEST_ASSERT_EQUAL_UINT(7u, cli_menus_level_rows(&(CliMenusCfg){.level = 0}));
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         CliItem row;
@@ -937,27 +939,29 @@ void test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_th
     }
     CliItem split;
     TEST_ASSERT_TRUE(cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 5u, .item = &split}));
-    TEST_ASSERT_FALSE_MESSAGE(g_cli_menus_open.checked(&split), "Split Terminal is off with one shell");
+    TEST_ASSERT_FALSE_MESSAGE(cli_menus_checked(&(CliMenusCfg){.rows = &split}),
+                              "Split Terminal is off with one shell");
     TEST_ASSERT_FALSE_MESSAGE(cli_menus_selectable(&(CliMenusCfg){.level = 0u, .at = 0u}),
                               "Copy cannot be chosen while nothing is chosen");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(1, g_cli_menus_open.level[0].pointed, "the first row that can be chosen is marked");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}),
+                                  "the first row that can be chosen is marked");
     // Right opens no title of the bar from a menu asked for, Down marks the next row, and Enter chooses it
     menus_key("Right");
     menus_key("Down");
-    TEST_ASSERT_EQUAL_INT(-1, g_cli_menus_open.open);
-    TEST_ASSERT_EQUAL_UINT(1u, g_cli_menus_open.levels);
-    TEST_ASSERT_EQUAL_INT(3, g_cli_menus_open.level[0].pointed);
+    TEST_ASSERT_EQUAL_INT(-1, cli_menus_open_title());
+    TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
+    TEST_ASSERT_EQUAL_INT(3, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}));
     menus_key("Down");
     menus_key("Down");
     menus_key("Enter");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, g_cli_menus_open.levels, "a row chosen closes the menu");
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, cli_menus_levels(), "a row chosen closes the menu");
     TEST_ASSERT_TRUE_MESSAGE(cli_terminal_tabs_panel().beside >= 0,
                              "Split Terminal chosen shows a shell beside the one displayed");
     terminal_menu_asked(20, 30);
-    TEST_ASSERT_TRUE(g_cli_menus_open.checked(&split));
+    TEST_ASSERT_TRUE(cli_menus_checked(&(CliMenusCfg){.rows = &split}));
     // Tab closes it
     menus_key("Tab");
-    TEST_ASSERT_EQUAL_UINT(0u, g_cli_menus_open.levels);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_menus_levels());
     terminal_ended();
 }
 

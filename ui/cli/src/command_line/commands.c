@@ -1241,30 +1241,158 @@ const char *cli_commands_text(const CliCommandsSizeCfg *args)
     return job.out;
 }
 
-// the menus open, which only the jobs of the menus read and write. The window reads a copy
+// the menus open, which only the jobs of the menus read and write
 static CliMenusOpen s_menus_open = {.open = -1};
 
-static void cli_menus_open_copy_run(const CliMenusOpenCfg *args)
+// The token of the cell of the menus open as the jobs of the menus put them last, and 0 before the first. The atomic
+// word holds the integer of the token's address. A reader reads the cell inside a pass of these turnstiles, and no call
+// writes a cell after its exchange
+static embed_atomic_word s_menus_put;
+static EmbedTurnstiles s_menus_put_turnstiles;
+
+// The menus open put in a new cell, and the new cell exchanged for the one in place. The passes before the exchange
+// drain, and then the old cell goes back. Where the cells cannot meet the new cell, the cell in place stays
+static void commands_menus_put(void)
 {
-    *args->open_out = s_menus_open;
+    const CarcerMovableEntry *const cell =
+        g_platform_guard->movable_buf_alloc(sizeof(s_menus_open), g_cli_command_line_owner);
+    if ((cell == NULL) || !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                              .cell = cell, .offset = 0ULL, .src = &s_menus_open, .bytes = sizeof(s_menus_open)}))
+    {
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_command_line_owner);
+        return;
+    }
+    // the token goes through the atomic word as the integer of its address
+    const CarcerMovableEntry *const before = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+        embed_atomic_word_exchange, EmbedAtomicWordExchangeCfg, .word = &s_menus_put,
+        .value = (embed_atomic_word_value)(embed_word)cell);
+    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_menus_put_turnstiles);
+    (void)g_platform_guard->movable_buf_release(before, g_cli_command_line_owner);
 }
 
-// One cli_menus_open_copy as a job: what the caller asks
 typedef struct
 {
-    const CliMenusOpenCfg *args;
-} CliMenusOpenCopyJob;
+    unsigned long long offset;
+    void *dst;
+    unsigned long long bytes;
+} CommandsPutCtx;
 
-static void cli_menus_open_copy_job(void *context)
+// The `bytes` at `offset` of the menus open, as the cell in place holds them, read into `dst` inside one pass. Before
+// the first put, `dst` keeps what the caller gave it
+EMBED_INLINE void commands_menus_put_read(const CommandsPutCtx *args)
 {
-    CliMenusOpenCopyJob *const job = context;
-    cli_menus_open_copy_run(job->args);
+    // Explicit cast carries the address of a local of the caller as the place that the pass enters at
+    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_menus_put_turnstiles,
+                                          (embed_atomic_uptr_value)(embed_word)args->dst);
+    // the atomic word holds the integer of the token's address
+    const CarcerMovableEntry *const cell = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
+        embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_menus_put);
+    if (cell != NULL)
+    {
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = cell, .offset = args->offset, .dst = args->dst, .bytes = args->bytes});
+    }
+    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_menus_put_turnstiles, place);
 }
 
-void cli_menus_open_copy(const CliMenusOpenCfg *args)
+unsigned int cli_menus_levels(void)
 {
-    CliMenusOpenCopyJob job = {args};
-    cli_job_ring_run(&s_menus_jobs, cli_menus_open_copy_job, &job);
+    unsigned int levels = 0u;
+    EMBED_CALL(commands_menus_put_read, CommandsPutCtx, .offset = offsetof(CliMenusOpen, levels), .dst = &levels,
+               .bytes = sizeof(levels));
+    return levels;
+}
+
+int cli_menus_open_title(void)
+{
+    int open = -1;
+    EMBED_CALL(commands_menus_put_read, CommandsPutCtx, .offset = offsetof(CliMenusOpen, open), .dst = &open,
+               .bytes = sizeof(open));
+    return open;
+}
+
+unsigned int cli_menus_place(void)
+{
+    unsigned int place = 0u;
+    EMBED_CALL(commands_menus_put_read, CommandsPutCtx, .offset = offsetof(CliMenusOpen, place), .dst = &place,
+               .bytes = sizeof(place));
+    return place;
+}
+
+int cli_menus_x(void)
+{
+    int x = 0;
+    EMBED_CALL(commands_menus_put_read, CommandsPutCtx, .offset = offsetof(CliMenusOpen, x), .dst = &x,
+               .bytes = sizeof(x));
+    return x;
+}
+
+int cli_menus_y(void)
+{
+    int y = 0;
+    EMBED_CALL(commands_menus_put_read, CommandsPutCtx, .offset = offsetof(CliMenusOpen, y), .dst = &y,
+               .bytes = sizeof(y));
+    return y;
+}
+
+unsigned long long cli_menus_rest_due(void)
+{
+    unsigned long long due_ms = 0ULL;
+    EMBED_CALL(commands_menus_put_read, CommandsPutCtx, .offset = offsetof(CliMenusOpen, rest_due_ms), .dst = &due_ms,
+               .bytes = sizeof(due_ms));
+    return due_ms;
+}
+
+unsigned int cli_menus_level_rows(const CliMenusCfg *args)
+{
+    unsigned int rows = 0u;
+    if (args->level < CLI_MENU_LEVELS)
+    {
+        EMBED_CALL(commands_menus_put_read, CommandsPutCtx,
+                   .offset = offsetof(CliMenusOpen, level) + ((unsigned long long)args->level * sizeof(CliMenuOpen)) +
+                             offsetof(CliMenuOpen, rows),
+                   .dst = &rows, .bytes = sizeof(rows));
+    }
+    return rows;
+}
+
+int cli_menus_level_pointed(const CliMenusCfg *args)
+{
+    int pointed = -1;
+    if (args->level < CLI_MENU_LEVELS)
+    {
+        EMBED_CALL(commands_menus_put_read, CommandsPutCtx,
+                   .offset = offsetof(CliMenusOpen, level) + ((unsigned long long)args->level * sizeof(CliMenuOpen)) +
+                             offsetof(CliMenuOpen, pointed),
+                   .dst = &pointed, .bytes = sizeof(pointed));
+    }
+    return pointed;
+}
+
+int cli_menus_level_opened(const CliMenusCfg *args)
+{
+    int opened = -1;
+    if (args->level < CLI_MENU_LEVELS)
+    {
+        EMBED_CALL(commands_menus_put_read, CommandsPutCtx,
+                   .offset = offsetof(CliMenusOpen, level) + ((unsigned long long)args->level * sizeof(CliMenuOpen)) +
+                             offsetof(CliMenuOpen, opened),
+                   .dst = &opened, .bytes = sizeof(opened));
+    }
+    return opened;
+}
+
+unsigned int cli_menus_level_serial(const CliMenusCfg *args)
+{
+    unsigned int serial = 0u;
+    if (args->level < CLI_MENU_LEVELS)
+    {
+        EMBED_CALL(commands_menus_put_read, CommandsPutCtx,
+                   .offset = offsetof(CliMenusOpen, level) + ((unsigned long long)args->level * sizeof(CliMenuOpen)) +
+                             offsetof(CliMenuOpen, serial),
+                   .dst = &serial, .bytes = sizeof(serial));
+    }
+    return serial;
 }
 
 static void cli_menus_answers_run(const CliMenusOpenCfg *args)
@@ -1284,6 +1412,7 @@ static void cli_menus_answers_job(void *context)
 {
     CliMenusAnswersJob *const job = context;
     cli_menus_answers_run(job->args);
+    commands_menus_put();
 }
 
 void cli_menus_answers(const CliMenusOpenCfg *args)
@@ -1314,6 +1443,31 @@ int cli_menus_disabled(const CliMenusCfg *args)
 {
     CliMenusDisabledJob job = {args, 0};
     cli_job_ring_run(&s_menus_jobs, cli_menus_disabled_job, &job);
+    return job.out;
+}
+
+static int cli_menus_checked_run(const CliMenusCfg *args)
+{
+    return (s_menus_open.checked != NULL) && s_menus_open.checked(args->rows);
+}
+
+// One cli_menus_checked as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusCheckedJob;
+
+static void cli_menus_checked_job(void *context)
+{
+    CliMenusCheckedJob *const job = context;
+    job->out = cli_menus_checked_run(job->args);
+}
+
+int cli_menus_checked(const CliMenusCfg *args)
+{
+    CliMenusCheckedJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_checked_job, &job);
     return job.out;
 }
 
@@ -1622,6 +1776,7 @@ static void cli_menus_close_job(void *context)
 {
     CliMenusCloseJob *const job = context;
     cli_menus_close_run(job->args);
+    commands_menus_put();
 }
 
 void cli_menus_close(const CliMenusCfg *args)
@@ -1646,6 +1801,7 @@ static void cli_menus_bar_job(void *context)
 {
     CliMenusBarJob *const job = context;
     cli_menus_bar_run(job->args);
+    commands_menus_put();
 }
 
 void cli_menus_bar(const CliMenusCfg *args)
@@ -1689,6 +1845,7 @@ static void cli_menus_title_open_job(void *context)
 {
     CliMenusTitleOpenJob *const job = context;
     cli_menus_title_open_run(job->args);
+    commands_menus_put();
 }
 
 void cli_menus_title_open(const CliMenusCfg *args)
@@ -1736,6 +1893,7 @@ static void cli_menus_row_open_job(void *context)
 {
     CliMenusRowOpenJob *const job = context;
     cli_menus_row_open_run(job->args);
+    commands_menus_put();
 }
 
 void cli_menus_row_open(const CliMenusCfg *args)
@@ -1766,6 +1924,7 @@ static void cli_menus_own_open_job(void *context)
 {
     CliMenusOwnOpenJob *const job = context;
     cli_menus_own_open_run(job->args);
+    commands_menus_put();
 }
 
 void cli_menus_own_open(const CliMenusCfg *args)
@@ -2172,6 +2331,7 @@ static void cli_menus_row_press_job(void *context)
 {
     CliMenusRowPressJob *const job = context;
     job->out = cli_menus_row_press_run(job->args);
+    commands_menus_put();
 }
 
 int cli_menus_row_press(const CliMenusCfg *args)
@@ -2245,6 +2405,7 @@ static void cli_menus_row_move_job(void *context)
 {
     CliMenusRowMoveJob *const job = context;
     cli_menus_row_move_run(job->args);
+    commands_menus_put();
 }
 
 void cli_menus_row_move(const CliMenusCfg *args)
@@ -2283,6 +2444,7 @@ static void cli_menus_rest_job(void *context)
 {
     CliMenusRestJob *const job = context;
     job->out = cli_menus_rest_run();
+    commands_menus_put();
 }
 
 int cli_menus_rest(void)
@@ -2516,6 +2678,7 @@ static void cli_menus_key_job(void *context)
 {
     CliMenusKeyJob *const job = context;
     job->out = cli_menus_key_run(job->args);
+    commands_menus_put();
 }
 
 int cli_menus_key(const CliMenusCfg *args)

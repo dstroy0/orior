@@ -92,12 +92,9 @@ EMBED_INLINE int menubar_row_height(const MenubarCtx *args)
 // state on or off, which sets every label in
 EMBED_INLINE int menubar_label_x(const MenubarCtx *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
-    const CliMenuOpen *const level = &open_menus.level[args->level];
+    const unsigned int level_rows = cli_menus_level_rows(&(CliMenusCfg){.level = args->level});
     int checks = 0;
-    for (unsigned int at = 0u; (at < level->rows) && !checks; at += 1u)
+    for (unsigned int at = 0u; (at < level_rows) && !checks; at += 1u)
     {
         const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = args->level, .index = at);
         checks = row.checks[0] != '\0';
@@ -129,12 +126,9 @@ EMBED_INLINE GuiRect menubar_row_rect(const MenubarCtx *args)
 // `adjacent` is that item's rectangle. It goes to the item's other side where the right has no room
 static void menubar_menu_position(const MenubarCtx *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
     GuiMenubar *menubar = args->menubar_out;
     GuiGlyphs *glyphs = args->glyphs;
-    const CliMenuOpen *const level = &open_menus.level[args->level];
+    const unsigned int level_rows = cli_menus_level_rows(&(CliMenusCfg){.level = args->level});
     const int scale = args->frame->scale;
     const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                                                        .pixels = (int)GUI_HEAD_SIZE, .scale = scale);
@@ -149,7 +143,7 @@ static void menubar_menu_position(const MenubarCtx *args)
     int pixel_width =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MENU_WIDTH_MIN, .scale = scale);
     int pixel_height = 2 * pad;
-    for (unsigned int at = 0u; at < level->rows; at += 1u)
+    for (unsigned int at = 0u; at < level_rows; at += 1u)
     {
         const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = args->level, .index = at);
         pixel_height += EMBED_CALL(menubar_row_height, MenubarCtx, .row = &row, .scale = scale);
@@ -209,30 +203,29 @@ EMBED_INLINE void menubar_scroll_clamp(const MenubarCtx *args)
 // marked anew scrolls into view by the least that shows it whole, as a browser scrolls what takes the keys
 static void menubar_scroll_layout(const MenubarCtx *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
     GuiMenubar *const menubar = args->menubar_out;
     const unsigned int at_level = args->level;
-    const CliMenuOpen *const level = &open_menus.level[at_level];
-    if (level->serial != menubar->serial[at_level])
+    const int level_pointed = cli_menus_level_pointed(&(CliMenusCfg){.level = at_level});
+    const unsigned int level_rows = cli_menus_level_rows(&(CliMenusCfg){.level = at_level});
+    const unsigned int level_serial = cli_menus_level_serial(&(CliMenusCfg){.level = at_level});
+    if (level_serial != menubar->serial[at_level])
     {
-        menubar->serial[at_level] = level->serial;
+        menubar->serial[at_level] = level_serial;
         menubar->scrolled[at_level] = 0;
         menubar->pointed_seen[at_level] = -1;
     }
     // the marked row is among the rows past the test
-    if ((level->pointed >= 0) && (level->pointed != menubar->pointed_seen[at_level]) &&
-        ((unsigned int)level->pointed < level->rows))
+    if ((level_pointed >= 0) && (level_pointed != menubar->pointed_seen[at_level]) &&
+        ((unsigned int)level_pointed < level_rows))
     {
         int top = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MENU_PAD, .scale = args->scale);
-        for (unsigned int at = 0u; at < (unsigned int)level->pointed; at += 1u)
+        for (unsigned int at = 0u; at < (unsigned int)level_pointed; at += 1u)
         {
             const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = at_level, .index = at);
             top += EMBED_CALL(menubar_row_height, MenubarCtx, .row = &row, .scale = args->scale);
         }
         const CliItem pointed =
-            EMBED_CALL(menubar_row, MenubarCtx, .level = at_level, .index = (unsigned int)level->pointed);
+            EMBED_CALL(menubar_row, MenubarCtx, .level = at_level, .index = (unsigned int)level_pointed);
         const int bottom = top + EMBED_CALL(menubar_row_height, MenubarCtx, .row = &pointed, .scale = args->scale);
         const int visible = menubar->menu_rect[at_level].height;
         if (top < menubar->scrolled[at_level])
@@ -244,36 +237,34 @@ static void menubar_scroll_layout(const MenubarCtx *args)
             menubar->scrolled[at_level] = bottom - visible;
         }
     }
-    menubar->pointed_seen[at_level] = level->pointed;
+    menubar->pointed_seen[at_level] = level_pointed;
     EMBED_CALL(menubar_scroll_clamp, MenubarCtx, .menubar_out = menubar, .level = at_level);
 }
 
 void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
     GuiMenubar *const menubar = args->menubar;
-    const CliMenusOpen *const menus = &open_menus;
-    if ((menus->levels == 0u) || ((menus->open >= 0) && (menubar->titles == 0u)))
+    if ((cli_menus_levels() == 0u) || ((cli_menus_open_title() >= 0) && (menubar->titles == 0u)))
     {
         return;
     }
-    if (menus->open < 0)
+    if (cli_menus_open_title() < 0)
     {
         // a menu that the reader asked for has its top left at its point, or at the terminal's key field. That is the
         // panel's foot at its left, the one-pixel field that it gives the keys
-        const int keys = menus->place == CLI_MENU_PLACE_TERMINAL_KEYS;
+        const int keys = cli_menus_place() == CLI_MENU_PLACE_TERMINAL_KEYS;
         EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .glyphs = args->glyphs,
-                   .frame = args->frame, .level = 0u, .x = keys ? args->frame->terminal.x : menus->x,
-                   .y = keys ? (args->frame->terminal.y + args->frame->terminal.height) : menus->y, .adjacent = NULL);
+                   .frame = args->frame, .level = 0u, .x = keys ? args->frame->terminal.x : cli_menus_x(),
+                   .y = keys ? (args->frame->terminal.y + args->frame->terminal.height) : cli_menus_y(),
+                   .adjacent = NULL);
     }
     else
     {
         // the open title is not negative past the test, and a title the bar no longer shows opens from the last it
         // does
-        const unsigned int open =
-            ((unsigned int)menus->open < menubar->titles) ? (unsigned int)menus->open : (menubar->titles - 1u);
+        const unsigned int open = ((unsigned int)cli_menus_open_title() < menubar->titles)
+                                      ? (unsigned int)cli_menus_open_title()
+                                      : (menubar->titles - 1u);
         EMBED_CALL(menubar_menu_position, MenubarCtx, .menubar_out = menubar, .glyphs = args->glyphs,
                    .frame = args->frame, .level = 0u, .x = menubar->title[open].rect.x,
                    .y = args->frame->top_menu.y + args->frame->top_menu.height +
@@ -282,9 +273,9 @@ void gui_menubar_menus_layout(const GuiMenubarBarCfg *args)
                    .adjacent = NULL);
     }
     EMBED_CALL(menubar_scroll_layout, MenubarCtx, .menubar_out = menubar, .level = 0u, .scale = args->frame->scale);
-    for (unsigned int level = 1u; (level < menus->levels) && (level < GUI_MENU_LEVELS); level += 1u)
+    for (unsigned int level = 1u; (level < cli_menus_levels()) && (level < GUI_MENU_LEVELS); level += 1u)
     {
-        const int opened = menus->level[level - 1u].opened;
+        const int opened = cli_menus_level_opened(&(CliMenusCfg){.level = level - 1u});
         // the row that its items open from is among the rows. Where nothing names it, the menu follows the one before
         const GuiRect adjacent = (opened >= 0)
                                      ? EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = menubar, .level = level - 1u,
@@ -315,15 +306,12 @@ void gui_menubar_titles_alloc(const GuiMenubarFrameCfg *args)
 
 void gui_menubar_titles_layout(const GuiMenubarBarCfg *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
     GuiMenubar *const menubar = args->menubar;
     const unsigned int count = cli_menu_titles();
     menubar->titles = 0u;
     // the bar moves under a pointer stationary, which marks no title until it moves, while a menu open saves its
     // own
-    if (open_menus.levels == 0u)
+    if (cli_menus_levels() == 0u)
     {
         menubar->pointed = -1;
     }
@@ -449,9 +437,9 @@ int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
     // the item's own row where an open menu shows it, else the row of a list on the way to it, the deepest menu first
     for (unsigned int pass = 0u; pass < 2u; pass += 1u)
     {
-        for (unsigned int level = g_cli_menus_open.levels; level > 0u; level -= 1u)
+        for (unsigned int level = cli_menus_levels(); level > 0u; level -= 1u)
         {
-            for (unsigned int at = 0u; at < g_cli_menus_open.level[level - 1u].rows; at += 1u)
+            for (unsigned int at = 0u; at < cli_menus_level_rows(&(CliMenusCfg){.level = level - 1u}); at += 1u)
             {
                 const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = level - 1u, .index = at);
                 const int found = (pass == 0u)
@@ -470,7 +458,7 @@ int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
         }
     }
     // where no menu is open, the title of the menu that holds it on the bar
-    for (unsigned int at = 0u; (g_cli_menus_open.levels == 0u) && (at < args->menubar_read->titles); at += 1u)
+    for (unsigned int at = 0u; (cli_menus_levels() == 0u) && (at < args->menubar_read->titles); at += 1u)
     {
         const unsigned int menu = cli_menu_title_menu(&(CliMenusCfg){.at = args->menubar_read->title[at].menu});
         if (menubar_list_holds(cli_menu_list(&(CliMenusCfg){.menu = menu}), args->command, 0u))
@@ -484,9 +472,6 @@ int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
 
 unsigned int gui_menubar_hit(const GuiMenubarXCfg *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
     const GuiMenubar *const menubar = args->menubar_read;
     const int title = EMBED_CALL(menubar_title_at, MenubarCtx, .menubar = menubar, .x = args->x, .y = args->y);
     if (title >= 0)
@@ -495,8 +480,7 @@ unsigned int gui_menubar_hit(const GuiMenubarXCfg *args)
         *args->index = (unsigned int)title;
         return CLI_HIT_MENU_TITLE;
     }
-    const CliMenusOpen *const menus = &open_menus;
-    for (unsigned int level = menus->levels; level > 0u; level -= 1u)
+    for (unsigned int level = cli_menus_levels(); level > 0u; level -= 1u)
     {
         if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = menubar->menu_rect[level - 1u],
                         .x = args->x, .y = args->y))
@@ -505,8 +489,8 @@ unsigned int gui_menubar_hit(const GuiMenubarXCfg *args)
         }
         *args->level = level - 1u;
         // a pixel in the menu on no row names a place past its rows, where the reader can choose nothing
-        *args->index = menus->level[level - 1u].rows;
-        for (unsigned int at = 0u; at < menus->level[level - 1u].rows; at += 1u)
+        *args->index = cli_menus_level_rows(&(CliMenusCfg){.level = level - 1u});
+        for (unsigned int at = 0u; at < cli_menus_level_rows(&(CliMenusCfg){.level = level - 1u}); at += 1u)
         {
             if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
                            .rect = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = menubar, .level = level - 1u,
@@ -532,11 +516,8 @@ int gui_menubar_move(const GuiMenubarGlyphsFrameXCfg *args)
 
 int gui_menubar_wheel(const GuiMenubarGlyphsFrameXCfg *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
     GuiMenubar *const menubar = args->menubar;
-    for (unsigned int level = open_menus.levels; level > 0u; level -= 1u)
+    for (unsigned int level = cli_menus_levels(); level > 0u; level -= 1u)
     {
         if ((level <= GUI_MENU_LEVELS) &&
             EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = menubar->menu_rect[level - 1u],
@@ -556,9 +537,6 @@ int gui_menubar_wheel(const GuiMenubarGlyphsFrameXCfg *args)
 
 void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
     GuiRaster *raster = args->raster;
     GuiGlyphs *glyphs = args->glyphs;
     const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
@@ -566,7 +544,7 @@ void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
     // the titles are in the bar's pane, the slat its edge shows
     const GuiRect pane = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->frame->top_menu_band,
                                     .other = args->frame->top_menu);
-    const int open = open_menus.open;
+    const int open = cli_menus_open_title();
     for (unsigned int at = 0u; at < args->menubar_read->titles; at += 1u)
     {
         const GuiTitle *const title = &args->menubar_read->title[at];
@@ -603,13 +581,9 @@ void gui_menubar_titles_draw(const GuiMenubarGlyphsFrameCfg *args)
 
 void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
 {
-    // the menus open, copied out of the jobs of the menus
-    CliMenusOpen open_menus;
-    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
     GuiRaster *raster = args->raster;
     GuiGlyphs *glyphs = args->glyphs;
     const int scale = args->frame->scale;
-    const CliMenusOpen *const menus = &open_menus;
     const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                                                        .pixels = (int)GUI_HEAD_SIZE, .scale = scale);
     const unsigned int keys_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
@@ -618,9 +592,11 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_ITEM_PAD_X, .scale = scale);
     const int check_x =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_ITEM_CHECK_X, .scale = scale);
-    for (unsigned int level = 0u; (level < menus->levels) && (level < GUI_MENU_LEVELS); level += 1u)
+    for (unsigned int level = 0u; (level < cli_menus_levels()) && (level < GUI_MENU_LEVELS); level += 1u)
     {
-        const CliMenuOpen *const menu = &menus->level[level];
+        const int menu_opened = cli_menus_level_opened(&(CliMenusCfg){.level = level});
+        const int menu_pointed = cli_menus_level_pointed(&(CliMenusCfg){.level = level});
+        const unsigned int menu_rows = cli_menus_level_rows(&(CliMenusCfg){.level = level});
         const GuiRect menu_rect = args->menubar_read->menu_rect[level];
         const int label_x =
             EMBED_CALL(menubar_label_x, MenubarCtx, .menubar = args->menubar_read, .level = level, .scale = scale);
@@ -635,7 +611,7 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
         // the rows scroll under the border, each drawn as much of it as shows inside
         const GuiRect inner = {menu_rect.x + thick, menu_rect.y + thick, menu_rect.width - (2 * thick),
                                menu_rect.height - (2 * thick)};
-        for (unsigned int at = 0u; at < menu->rows; at += 1u)
+        for (unsigned int at = 0u; at < menu_rows; at += 1u)
         {
             const CliItem item = EMBED_CALL(menubar_row, MenubarCtx, .level = level, .index = at);
             const CliItem *const row = &item;
@@ -659,14 +635,14 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
                 continue;
             }
             // the rows are fewer than an int counts
-            if ((int)at == menu->pointed)
+            if ((int)at == menu_pointed)
             {
                 EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster, .rect = displayed,
                            .radius = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4,
                                                               .scale = scale),
                            .color = args->palette->selection);
             }
-            else if ((int)at == menu->opened)
+            else if ((int)at == menu_opened)
             {
                 EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster, .rect = displayed,
                            .radius = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4,
@@ -678,7 +654,7 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args)
                            .size = size, .top = rect.y, .pixel_height = rect.height);
             // the reader can always choose a row of items, and a state shows on only as the window answers it
             const int disabled = (row->list == 0u) && !cli_menus_selectable(&(CliMenusCfg){.level = level, .at = at});
-            const int checked = (row->checks[0] != '\0') && (open_menus.checked != NULL) && open_menus.checked(row);
+            const int checked = (row->checks[0] != '\0') && cli_menus_checked(&(CliMenusCfg){.rows = row});
             const GuiColor color = disabled ? args->palette->text_3 : args->palette->text;
             if (checked)
             {

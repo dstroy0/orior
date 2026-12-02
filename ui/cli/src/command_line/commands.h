@@ -121,20 +121,27 @@ typedef struct
     void (*fill)(const char *name);
 } CliMenusOpen;
 
-// What the window gives the open menus: a record that a copy of them goes into. Or its answers: whether the reader
-// cannot choose an item, and the state that an item shows. Also how it fills a list's rows by name
+// What the window gives the open menus: its answers to whether the reader cannot choose an item, and to the state that
+// an item shows. Also how it fills a list's rows by name
 typedef struct
 {
-    CliMenusOpen *open_out;
     int (*disabled)(const CliItem *item);
     int (*checked)(const CliItem *item);
     void (*fill)(const char *name);
 } CliMenusOpenCfg;
 
-// the menus open, copied into `open_out` (commands.c)
-void cli_menus_open_copy(const CliMenusOpenCfg *args);
 // the window's answers `disabled`, `checked` and `fill` given to the open menus (commands.c)
 void cli_menus_answers(const CliMenusOpenCfg *args);
+
+// The menus open as the jobs of the menus put them last. Each value comes from one pass of their turnstiles. They are
+// how many levels are open, and the title whose menu is open, -1 for none. Then the place, x and y of a menu asked
+// for, and when the rest of the pointer ends in milliseconds, 0 for none (commands.c)
+unsigned int cli_menus_levels(void);
+int cli_menus_open_title(void);
+unsigned int cli_menus_place(void);
+int cli_menus_x(void);
+int cli_menus_y(void);
+unsigned long long cli_menus_rest_due(void);
 
 // how many menus take a title on the bar (commands.c)
 unsigned int cli_menu_titles(void);
@@ -180,6 +187,16 @@ const char *cli_menu_title_text(const CliMenusCfg *args);
 // 1 where the window's answer says that the reader cannot choose the item at `rows`, and 0 where it has no answer
 // (commands.c)
 int cli_menus_disabled(const CliMenusCfg *args);
+// 1 where the window's answer says that the item at `rows` shows its state on, and 0 where it has no answer
+// (commands.c)
+int cli_menus_checked(const CliMenusCfg *args);
+// The menu open at `level` as the jobs of the menus put it last. Each value comes from one pass of their turnstiles.
+// They are its rows, the row marked and the row whose items are open, each -1 for none. Last, the number that it took
+// (commands.c)
+unsigned int cli_menus_level_rows(const CliMenusCfg *args);
+int cli_menus_level_pointed(const CliMenusCfg *args);
+int cli_menus_level_opened(const CliMenusCfg *args);
+unsigned int cli_menus_level_serial(const CliMenusCfg *args);
 // the row `at` of the menu open at `level`, read into `item`: 1, or 0 past its rows (commands.c)
 int cli_menus_row(const CliMenusCfg *args);
 // whether the reader can mark the row: a row of items, or an item that the reader can choose (commands.c)
