@@ -62,14 +62,18 @@ typedef struct
     CliThread reporter;
 } CliIpcJoined;
 
-// The interface's container side: whether it is open, and its address. Also the thread that takes the processes that
-// join, and their places, NULL where it takes none
+// The interface's container side: whether it is open, and its address, which only a job of the comms reads and
+// writes. Also the thread that takes the processes that join.
+//
+// Then their places, each a claim word that holds the integer of the joined record's address, and 0 for a free
+// place. The accepter takes a place with one compare-and-swap from 0, and the last thread of the place gives it back
+// with a store of 0
 typedef struct
 {
     int open;
     char address[CLI_PATH_MAX_LEN];
     CliThread accepter;
-    CliIpcJoined *joined[CLI_IPC_JOINED];
+    embed_atomic_word joined[CLI_IPC_JOINED];
 } CliIpcServed;
 
 // the interface's container side, and the cells its places and the processes it lists occupy

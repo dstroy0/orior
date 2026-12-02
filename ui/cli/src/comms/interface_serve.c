@@ -6,6 +6,7 @@
 #include "interface_serve.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/rings.h"
+#include "comms_internal.h"
 
 #include "container.h"
 
@@ -180,7 +181,8 @@ EMBED_INLINE void serve_thread_end(const InterfaceServeCtx *args)
         return;
     }
     EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &args->joined->end);
-    g_cli_ipc_served.joined[args->joined->place] = NULL;
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
+               .word = &g_cli_ipc_served.joined[args->joined->place], .value = 0u);
 }
 
 // the process's end, which takes no more: the code lets its reader go, and writes nothing more
@@ -372,22 +374,24 @@ static void serve_accept(void *context)
             EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
             continue;
         }
-        CliIpcJoined *joined = NULL;
-        unsigned int place = CLI_IPC_JOINED;
-        {
-            unsigned int at = 0u;
-            while ((at < CLI_IPC_JOINED) && (place == CLI_IPC_JOINED))
-            {
-                place = (g_cli_ipc_served.joined[at] == NULL) ? at : place;
-                at += 1u;
-            }
-        }
         // a joined process's record, frame, queued bodies and answer are the buffers of its two threads. Thus they
-        // stand fixed outside the pool, one set for each place, where they punch no hole in the persistent tier
+        // stand fixed outside the pool, one set for each place, where they punch no hole in the persistent tier. The
+        // claim word of a place guards its set
         static CliIpcJoined s_places[CLI_IPC_JOINED];
         static char s_bytes[CLI_IPC_JOINED]
                            [CLI_IPC_FRAME + (CLI_IPC_ENTRIES * CLI_IPC_ENTRY_BODY) + CLI_IPC_SERVE_ANSWER];
-        joined = (place < CLI_IPC_JOINED) ? &s_places[place] : NULL;
+        unsigned int place = CLI_IPC_JOINED;
+        for (unsigned int at = 0u; (at < CLI_IPC_JOINED) && (place == CLI_IPC_JOINED); at += 1u)
+        {
+            embed_atomic_word_value free_claim = 0u;
+            // the claim word holds the integer of the record's address
+            place = EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg,
+                               .word = &g_cli_ipc_served.joined[at], .expected = &free_claim,
+                               .value = (embed_atomic_word_value)(embed_word)&s_places[at])
+                        ? at
+                        : place;
+        }
+        CliIpcJoined *const joined = (place < CLI_IPC_JOINED) ? &s_places[place] : NULL;
         if (joined != NULL)
         {
             memor.set(&(MemoriaCfg){.dst = joined, .val = 0, .bytes = sizeof(*joined)});
@@ -410,7 +414,6 @@ static void serve_accept(void *context)
             joined->answer = joined->frame + CLI_IPC_FRAME + ((unsigned long long)CLI_IPC_ENTRIES * CLI_IPC_ENTRY_BODY);
             joined->place = place;
             EMBED_ATOMIC_STORE(&joined->going, 2u);
-            g_cli_ipc_served.joined[place] = joined;
         }
         if (joined == NULL)
         {
@@ -444,7 +447,7 @@ static void serve_accept(void *context)
     }
 }
 
-int cli_ipc_open(const CliIpcAddressCfg *args)
+static int cli_ipc_open_run(const CliIpcAddressCfg *args)
 {
     if (g_cli_ipc_served.open)
     {
@@ -471,6 +474,26 @@ int cli_ipc_open(const CliIpcAddressCfg *args)
         .src = g_cli_ipc_served.address,
         .bytes = cellul.len(&(CatenaFinitaCfg){.src = g_cli_ipc_served.address, .cap = CLI_POOL_BYTES}) + 1u});
     return 1;
+}
+
+// One cli_ipc_open as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliIpcAddressCfg *args;
+    int out;
+} CliIpcOpenJob;
+
+static void cli_ipc_open_job(void *context)
+{
+    CliIpcOpenJob *const job = context;
+    job->out = cli_ipc_open_run(job->args);
+}
+
+int cli_ipc_open(const CliIpcAddressCfg *args)
+{
+    CliIpcOpenJob job = {args, 0};
+    cli_comms_run(cli_ipc_open_job, &job);
+    return job.out;
 }
 
 int cli_ipc_listen_request(const CliIpcServeChannelCfg *args)
