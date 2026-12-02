@@ -10,6 +10,22 @@ PLATFORM_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The toolchains that a build runs, as this tree's imp finds them: the CUDA toolkit's programs, off the PATH too
 source "$PLATFORM_TOP/../../ui/cli/toolchain_where.sh"
 
+# `platform_device_choice "$@"` reads where a script's run goes from its words: --host, or --device, which is also
+# the choice of no word. PLATFORM_RUN_HOST is 1 for the host. A host run leaves out each program that measures the
+# device. A device run starts them, and each says to run with --host where the machine has no device
+platform_device_choice()
+{
+    PLATFORM_RUN_HOST=0
+    local word
+    for word in "$@"; do
+        case "$word" in
+            --host) PLATFORM_RUN_HOST=1 ;;
+            --device) PLATFORM_RUN_HOST=0 ;;
+            *) ;;
+        esac
+    done
+}
+
 # the calls of the platform into the system, which every program links, and the calls built on them that are the same
 # on every system. They take no cell of the pool
 PLATFORM_SYSTEM=("$PLATFORM_TOP/windows/platform_windows.c" "$PLATFORM_TOP/posix/platform_posix.c"

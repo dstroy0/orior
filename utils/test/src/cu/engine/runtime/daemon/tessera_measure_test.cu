@@ -90,8 +90,11 @@ static int measure_test_child_ends(unsigned long long *failed)
 
 int program_main(int word_count, char **words)
 {
-    (void)word_count;
-    (void)words;
+    // every check here is of the device, which the words choose and the machine must have
+    if (!platform_device_required(&word_count, words))
+    {
+        return 1;
+    }
     unsigned long long failed = 0ULL;
     unsigned long long cases = 0ULL;
     PlatformDeviceIdentity properties;

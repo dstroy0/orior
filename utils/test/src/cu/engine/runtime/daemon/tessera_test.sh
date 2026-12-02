@@ -15,6 +15,12 @@ source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/exact_types/exact_types.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/utils/maint/engine/tessera_build.sh"
+# it measures the device, and a host run leaves it out
+platform_device_choice "$@"
+if [ "$PLATFORM_RUN_HOST" = 1 ]; then
+    echo "  tessera_device_test: it measures the device, which a host run leaves out"
+    exit 0
+fi
 build_stamp tessera_device_test
 
 HOST_FLAGS=()

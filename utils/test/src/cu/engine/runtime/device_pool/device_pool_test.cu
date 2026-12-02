@@ -397,6 +397,11 @@ static void device_pool_test_cost(SimResults *results)
 
 int program_main(int count, char **arguments)
 {
+    // every check here is of the device, which the words choose and the machine must have
+    if (!platform_device_required(&count, arguments))
+    {
+        return 1;
+    }
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);

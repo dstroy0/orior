@@ -13,6 +13,11 @@ TOP="$REPOSITORY" build_stamp tessera_test
 
 source "$TOP/../includes/file_defs/file_defs.sh"
 source "$TOP/../includes/exact_types/exact_types.sh"
+# where the run goes, --host or --device; a host run leaves out the two tests that measure the device
+platform_device_choice "$@"
+# a program of Linux links no C library, and macOS keeps its loader and its threads
+SYSTEM_LIBRARIES=()
+[ "$(uname -s)" = Linux ] || SYSTEM_LIBRARIES=(-ldl -lpthread)
 OBSIGNATIO="$TOP/cu/engine/runtime/obsignatio"
 OBSIGNATIO_CU="$TOP/cu/engine/runtime/obsignatio"
 INCLUDES=(-I "$TOP/cu/engine" -I "$MODULE" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
@@ -48,7 +53,7 @@ case "$(uname -s)" in
         if command -v nvcc > /dev/null 2>&1; then
             build_device()
             {
-                daemon_split_linked "$@" -ldl
+                daemon_split_linked "$@" "${SYSTEM_LIBRARIES[@]}"
             }
             build_seal()
             {
@@ -56,11 +61,11 @@ case "$(uname -s)" in
             }
             DEVICE_TOOLCHAIN=1
         else
-            # A part with no CUDA toolchain (the Pi) builds the seal as C++ and links with c++. The script builds and
-            # tests the daemon and tessera_run, and leaves out the two tests that take device memory
+            # A part with no CUDA toolchain builds the seal as C++ and links with c++. The script builds and tests
+            # the daemon and tessera_run, and leaves out the two tests that take device memory
             build_device()
             {
-                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" "$@" -ldl -lpthread
+                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" "$@" "${SYSTEM_LIBRARIES[@]}"
             }
             build_seal()
             {
@@ -133,7 +138,9 @@ run_one tessera_ledger_test
 build_host "$TEST/tessera_frame_test.c" "$MODULE/tessera_frame.c" "${PLATFORM_LINK[@]}" -o "$OUT/tessera_frame_test$SUFFIX"
 run_one tessera_frame_test
 if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
-    if [ "$DEVICE_TOOLCHAIN" = "1" ]; then
+    if [ "$PLATFORM_RUN_HOST" = 1 ]; then
+        echo "  tessera_measure_test: it measures the device, which a host run leaves out"
+    elif [ "$DEVICE_TOOLCHAIN" = "1" ]; then
         MEASURE_OBJECT="$OUT/tessera_measure_host.$OBJECT"
         SELF_OBJECT="$OUT/tessera_self_host.$OBJECT"
         rm -f "$MEASURE_OBJECT" "$SELF_OBJECT"
@@ -200,12 +207,14 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         echo "  build failed: tessera_history_test did not compile"
         FAILED=1
     fi
-    if [ "$DEVICE_TOOLCHAIN" = "1" ]; then
+    if [ "$PLATFORM_RUN_HOST" != 1 ] && [ "$DEVICE_TOOLCHAIN" = "1" ]; then
         build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$TEST/tessera_job_test.cu" "${CLIENT_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DEVICE_LINK[@]}" \
             "${LONG_PATHS[@]}" \
             -o "$OUT/tessera_job_test$SUFFIX"
     fi
-    if [ "$DEVICE_TOOLCHAIN" != "1" ]; then
+    if [ "$PLATFORM_RUN_HOST" = 1 ]; then
+        echo "  tessera_job_test: it measures the device, which a host run leaves out"
+    elif [ "$DEVICE_TOOLCHAIN" != "1" ]; then
         echo "  tessera_job_test not built: no CUDA toolchain"
     elif [ -f "$OUT/tessera_job_test$SUFFIX" ]; then
         "$OUT/tessera_job_test$SUFFIX" "$(cygpath -w "$OUT/tessera_daemon$SUFFIX" 2>/dev/null || echo "$OUT/tessera_daemon$SUFFIX")"

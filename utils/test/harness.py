@@ -13,6 +13,8 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
     harness.py run --report-out PATH      and write the run's summary as a Markdown table
     harness.py run --at HASH              the suites of orior as it was at a commit
     harness.py run --idle SECONDS         a suite silent this long once admitted is hung (1800; 0 never)
+    harness.py run --host | --device      each job on the host, with the suites that measure the device left out, or on
+                                          the device, which says to run with --host on a machine with none
     harness.py build gui | cli | mmgr     the window's and the command line's programs, and MMgr's suites, built
     harness.py build tessera              the system's tessera daemon and tessera_run, built and published to
                                           build/tessera_host
@@ -542,8 +544,9 @@ def pinned_root(commit):
     return tree
 
 
-def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD):
-    """The command line and the environment one env's suite runs under."""
+def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, place=()):
+    """The command line and the environment one env's suite runs under. `place` is the word of the run's place,
+    --host or --device, which the suite's script reads, and empty for a script's own choice."""
     out = os.path.join(script_build, name)
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ)
@@ -571,7 +574,7 @@ def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD):
             "%s=%s" % (k, wsl_path(v) if k == "BUILD_OUT" else v)
             for k, v in sorted(list(e.get("env", {}).items()) + [("BUILD_OUT", out)])
         )
-        return ["wsl.exe", "bash", "-lc", "%s bash %s" % (sets, where)], env
+        return ["wsl.exe", "bash", "-lc", " ".join(["%s bash %s" % (sets, where), *place])], env
     cmd = [
         tessera,
         "--processors",
@@ -581,6 +584,7 @@ def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD):
         "--",
         script_bash(),
         script.replace("\\", "/"),
+        *place,
     ]
     return cmd, env
 
@@ -597,12 +601,12 @@ def script_end_tree(process):
     process.wait()
 
 
-def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=IDLE_SECONDS):
+def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=IDLE_SECONDS, place=()):
     """Run one env's suite. Returns (name, status, checks, failed, exit, log path, seconds). After the daemon admits
     it, a suite is hung where its log does not grow for `idle` seconds (the env's "idle_seconds" where it names one).
     The harness then ends its job and every process it started, and the suite fails. The wait for the daemon prints
     nothing, and the count of idle seconds starts after it. The count for a WSL suite starts at the suite's start."""
-    cmd, env = script_command(name, e, tessera, root, script_build)
+    cmd, env = script_command(name, e, tessera, root, script_build, place)
     log = os.path.join(script_build, name + ".log")
     idle = e.get("idle_seconds", idle)
     t0 = time.time()
@@ -705,7 +709,9 @@ def cmd_run(a):
     t0 = time.time()
     # the daemon decides what runs beside what. The suites go to it together; -j bounds how many wait at once
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
-        futures = [pool.submit(script_run_one, n, table[n], tessera, root, script_build, a.idle) for n in names]
+        # the place that the run names goes to each suite's script, and none leaves each script its own
+        place = ["--host"] if a.host else (["--device"] if a.device else [])
+        futures = [pool.submit(script_run_one, n, table[n], tessera, root, script_build, a.idle, place) for n in names]
         for i, f in enumerate(concurrent.futures.as_completed(futures), 1):
             name, status, checks, failed, rc, log, secs = f.result()
             results.append((name, status, checks, failed, rc, log, secs))
@@ -821,6 +827,9 @@ def build_parser():
     p.add_argument("--report-out", metavar="PATH", help="write the run's summary here")
     p.add_argument("--at", metavar="HASH", help="run the suites of orior as it was at this commit (fetched from origin if need be)")
     p.add_argument("--idle", type=int, default=IDLE_SECONDS, metavar="SECONDS", help="end a suite whose log has not grown this long once admitted (0: never)")
+    place = p.add_mutually_exclusive_group()
+    place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
+    place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)
     for module in (harness_build, harness_cli, harness_container, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_lng, harness_mirror, harness_package, harness_services, harness_sonarqube, harness_window, harness_wsl):
         module.register(sub)

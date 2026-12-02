@@ -129,6 +129,11 @@ static int job_ticket_sealed(const char *lost_path)
 
 int program_main(int count, char **arguments)
 {
+    // every check here is of the device, which the words choose and the machine must have
+    if (!platform_device_required(&count, arguments))
+    {
+        return 1;
+    }
     if (count < 2)
     {
         {
@@ -144,7 +149,7 @@ int program_main(int count, char **arguments)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  tessera job test: no device");
+            mmgr_line_put(output_line, "  tessera job test: the device gave no identity");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }

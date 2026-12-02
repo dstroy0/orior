@@ -1865,6 +1865,51 @@ extern "C" int platform_device_identity_read(PlatformDeviceIdentity *identity)
     return 1;
 }
 
+extern "C" int platform_device_chosen(int *count, char **words, int *on_host)
+{
+    // the last of --host and --device that the words give is the choice, and each goes out of the words
+    *on_host = 0;
+    int kept = (*count > 0) ? 1 : 0;
+    for (int at = 1; at < *count; at += 1)
+    {
+        const int host = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                    .other = "--host", .ci = EMBED_FALSE);
+        const int device = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at],
+                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "--device", .ci = EMBED_FALSE);
+        if (host || device)
+        {
+            *on_host = host;
+            continue;
+        }
+        words[kept] = words[at];
+        kept += 1;
+    }
+    *count = kept;
+    if (!*on_host && !platform_device_driver())
+    {
+        static const char s_none[] = "no device on this machine: run with --host to run the job on the host\n";
+        platform_terminal_write(1, s_none, sizeof(s_none) - 1u);
+        return 0;
+    }
+    return 1;
+}
+
+extern "C" int platform_device_required(int *count, char **words)
+{
+    int on_host = 0;
+    if (!platform_device_chosen(count, words, &on_host))
+    {
+        return 0;
+    }
+    if (on_host)
+    {
+        static const char s_device[] = "this program measures the device: run it with --device\n";
+        platform_terminal_write(1, s_device, sizeof(s_device) - 1u);
+        return 0;
+    }
+    return 1;
+}
+
 #endif
 
 // The cellblock of the device over that pool, and the storage of its movable option. Each pass of nvcc has its own copy

@@ -251,6 +251,16 @@ extern "C"
     // the identity of the device written into `identity`
     PLATFORM_DEVICE_EXPORT int platform_device_identity_read(PlatformDeviceIdentity *identity);
 
+    // Where a program's job runs, as its words choose: --host, or --device, which is also the choice of no word. The
+    // word goes out of `words`, and `*count` drops by one for it. `*on_host` is 1 for the host. A program that chooses
+    // the device on a machine with none gets the line that says to run with --host, and the call gives 0. 1 for a
+    // choice it can run
+    PLATFORM_DEVICE_EXPORT int platform_device_chosen(int *count, char **words, int *on_host);
+
+    // The choice of platform_device_chosen, for a program that measures the device and has no work on the host. It
+    // refuses --host, and says to run with --device. 1 where the words choose the device and the machine has one
+    PLATFORM_DEVICE_EXPORT int platform_device_required(int *count, char **words);
+
 // The tiles of a prefix sum at max, and the bytes of the temporary cell of their sums at max. A caller counts those
 // bytes in the pool that it needs
 #define PLATFORM_DEVICE_SCAN_TILES_MOST 1024ULL

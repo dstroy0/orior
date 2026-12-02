@@ -226,6 +226,11 @@ static void device_test_round(DeviceTestResults *results, unsigned int round, un
 
 int program_main(int count, char **arguments)
 {
+    // every check here is of the device, which the words choose and the machine must have
+    if (!platform_device_required(&count, arguments))
+    {
+        return 1;
+    }
     DeviceTestResults results = {0u, 0u};
     char job_capacity[SIM_LINE_CAPACITY];
     SimResults job;

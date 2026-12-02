@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/platform/platform_device.h"
 #include "../../../src/cu/engine/engine_note.h"
 #include "qasm.h"
 
@@ -40,16 +41,16 @@ static void qasm_print_error(const char *what, const EngineError *error)
 
 int program_main(int count, char **arguments)
 {
+    // where the circuit runs, as the words choose; with no device the call says to run with --host
     int on_host = 0;
+    if (!platform_device_chosen(&count, arguments, &on_host))
+    {
+        return QASM_EXIT_USAGE;
+    }
     const char *path = NULL;
     for (int at = 1; at < count; at += 1)
     {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = "--host", .ci = EMBED_FALSE))
-        {
-            on_host = 1;
-        }
-        else if ((path == NULL) && (arguments[at][0] != '-'))
+        if ((path == NULL) && (arguments[at][0] != '-'))
         {
             path = arguments[at];
         }
@@ -64,7 +65,7 @@ int program_main(int count, char **arguments)
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "usage: qasm_bitstring [--host] circuit.qasm");
+            mmgr_line_put(&engine_note.line, "usage: qasm_bitstring [--host | --device] circuit.qasm");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
