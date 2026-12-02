@@ -59,7 +59,7 @@ void platform_child_placed(const PlatformStart *start)
     (void)start;
 }
 
-int platform_child_watched(pid_t child, unsigned long long microseconds)
+int platform_child_watched(kernel_pid child, unsigned long long microseconds)
 {
     // macOS gives no descriptor of a process, and the caller waits in steps
     (void)child;
@@ -67,14 +67,14 @@ int platform_child_watched(pid_t child, unsigned long long microseconds)
     return 0;
 }
 
-int platform_terminal_pair(int *leader, int *follower, struct winsize *size)
+int platform_terminal_pair(int *leader, int *follower, KernelWindow *size)
 {
-    return openpty(leader, follower, NULL, NULL, size) == 0;
+    return kernel_openpty(leader, follower, size) == 0;
 }
 
 int platform_terminal_led(int follower)
 {
-    return login_tty(follower) == 0;
+    return kernel_login_tty(follower) == 0;
 }
 
 unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsigned long long grace, unsigned int code)

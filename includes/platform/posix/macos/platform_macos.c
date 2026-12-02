@@ -26,11 +26,11 @@ extern int __ulock_wake(uint32_t operation, void *address, uint64_t wake_value);
 
 const int g_platform_pages_discard = MADV_FREE;
 
-unsigned long long platform_stat_changed_milliseconds(const struct stat *found)
+unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)
 {
     // a file's change since 1970 is not negative here
-    return ((unsigned long long)found->st_mtimespec.tv_sec * 1000ULL) +
-           ((unsigned long long)found->st_mtimespec.tv_nsec / 1000000ULL);
+    return ((unsigned long long)found->st_mtim.tv_sec * 1000ULL) +
+           ((unsigned long long)found->st_mtim.tv_nsec / 1000000ULL);
 }
 
 int platform_socket_peer(int fd, unsigned int *peer)

@@ -65,6 +65,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libssl-dev build-essential clang lld llvm cmake ninja-build ruby
 
+      # the language servers that the server suites start in their boxes: rust-analyzer through the runner's rustup,
+      # and Pyright from npm
+      - name: The language servers
+        if: runner.os == 'Linux'
+        run: |
+          rustup component add rust-analyzer
+          npm install -g pyright
+
       # the servers that the database suites sign in to, on the runner's own Docker. The suites ignore their live cases
       # on a runner with none
       - name: The suites' services

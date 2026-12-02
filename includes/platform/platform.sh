@@ -20,6 +20,9 @@ PLATFORM_LINUX_CALLS=("$PLATFORM_TOP/posix/linux/linux_calls.c" "$PLATFORM_TOP/p
     "$PLATFORM_TOP/posix/linux/linux_socket_calls.c" "$PLATFORM_TOP/posix/linux/linux_terminal_calls.c")
 PLATFORM_SYSTEM+=("${PLATFORM_LINUX_CALLS[@]}")
 
+# the same calls on macOS, each the wrapper of libSystem, as Apple keeps no stable interface of system calls
+PLATFORM_SYSTEM+=("$PLATFORM_TOP/posix/macos/macos_calls.c")
+
 # Both POSIX systems build these calls of posix_kernel.h on those of the kernel. They are the environment, the search
 # along PATH, the walk of the frames, the local time and the address of a host
 PLATFORM_SYSTEM+=("$PLATFORM_TOP/posix/posix_kernel_shared.c" "$PLATFORM_TOP/posix/posix_zone.c"
