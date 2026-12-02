@@ -93,7 +93,8 @@ void test_the_references_of_a_name_are_listed_by_file(void)
     TEST_ASSERT_EQUAL_UINT64(4ULL, row.folder_length);
     CLI_TEST_ASSERT_TEXT("src/", row.path, row.folder_length);
     unsigned long long length = 0ULL;
-    const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length});
+    char copied[CLI_ERR_MSG_MAX_LEN];
+    const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied});
     CLI_TEST_ASSERT_TEXT("4 references of area in 3 files", report, length);
     TEST_ASSERT_FALSE(cli_references_row(&(CliReferencesAtRowCfg){.at = 7u, .row = &row}));
 }
@@ -122,7 +123,8 @@ void test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line(vo
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, found, s_why);
     TEST_ASSERT_EQUAL_UINT(2u, cli_references_rows());
     unsigned long long length = 0ULL;
-    const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length});
+    char copied[CLI_ERR_MSG_MAX_LEN];
+    const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied});
     CLI_TEST_ASSERT_TEXT("1 caller in 1 file", report, length);
     CliReferenceRow row;
     TEST_ASSERT_TRUE(cli_references_row(&(CliReferencesAtRowCfg){.at = 1u, .row = &row}));
@@ -179,7 +181,8 @@ void test_a_place_on_no_name_gives_no_references(void)
                                  .path = "src/use.c", .line = 2u, .col = 0u, .err_msg = &s_err_msg}));
     TEST_ASSERT_EQUAL_UINT(0u, cli_references_rows());
     unsigned long long length = 0ULL;
-    const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length});
+    char copied[CLI_ERR_MSG_MAX_LEN];
+    const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied});
     CLI_TEST_ASSERT_TEXT("No references", report, length);
 }
 

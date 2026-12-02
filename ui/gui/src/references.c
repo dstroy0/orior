@@ -30,7 +30,9 @@ static int references_head(const GuiPaneCfg *args)
 static void references_head_draw(const GuiPaneCfg *args)
 {
     unsigned long long reported = 0ULL;
-    const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &reported});
+    char copied[CLI_ERR_MSG_MAX_LEN];
+    const char *const report =
+        cli_references_report(&(CliReferencesLengthCfg){.length_out = &reported, .text_out = copied});
     if (reported == 0ULL)
     {
         return;

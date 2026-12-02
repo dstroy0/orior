@@ -62,6 +62,7 @@ typedef struct
 typedef struct
 {
     unsigned long long *length_out;
+    char *text_out;
 } CliReferencesLengthCfg;
 // how many rows the table has
 unsigned int cli_references_rows(void);
@@ -70,8 +71,8 @@ int cli_references_row(const CliReferencesAtRowCfg *args);
 // a press on the row `at`: a file's rows closed or opened, or a reference's row into `row`. 1 where it was a
 // reference's, with its file to open at its place
 int cli_references_press(const CliReferencesAtRowCfg *args);
-// the report: the counted references and files with the name, or that the call found none, with its bytes into
-// `length_out`
+// the report: the counted references and files with the name, or that the call found none. The call copies it with
+// its zero into `text_out`, CLI_ERR_MSG_MAX_LEN bytes, and its bytes into `length_out`. Returns `text_out`
 const char *cli_references_report(const CliReferencesLengthCfg *args);
 // the table released
 void cli_references_end(void);

@@ -7,6 +7,7 @@
 // Thus each earlier place stays where the tree read it
 #include "references.h"
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../editor/view.h"
 #include "../servers/servers.h"
@@ -60,6 +61,9 @@ typedef struct
 } References;
 
 static References s_references;
+
+// The jobs of the references table, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_references_jobs = CLI_JOB_RING_INIT(s_references_jobs);
 
 // The references as the tree passes them: the files' records, the references' records and the bytes, each a line that
 // grows. Also the path of the file that the last reference was in, and whether every write fit
@@ -217,12 +221,12 @@ static void references_caller(const CliCallReachedCfg *args)
     const ReferencesRead *const read = args->context;
     const unsigned long long length = references_line_read(read->root, args->path, args->line, text);
     references_each(&(CliUsageCfg){.context = args->context,
-                                    .path = args->path,
-                                    .line = args->line,
-                                    .from = args->from,
-                                    .to = args->to,
-                                    .text = text,
-                                    .length = length});
+                                   .path = args->path,
+                                   .line = args->line,
+                                   .from = args->from,
+                                   .to = args->to,
+                                   .text = text,
+                                   .length = length});
 }
 
 // the rows counted: a row a file, and a row a reference under a file not closed
@@ -367,16 +371,56 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     return found;
 }
 
-int cli_references_find(const CliReferencesPlaceCfg *args)
+static int cli_references_find_run(const CliReferencesPlaceCfg *args)
 {
     return EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line, .col = args->col,
                       .err_msg = args->err_msg);
 }
 
-int cli_references_callers(const CliReferencesPlaceCfg *args)
+// One cli_references_find as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliReferencesPlaceCfg *args;
+    int out;
+} CliReferencesFindJob;
+
+static void cli_references_find_job(void *context)
+{
+    CliReferencesFindJob *const job = context;
+    job->out = cli_references_find_run(job->args);
+}
+
+int cli_references_find(const CliReferencesPlaceCfg *args)
+{
+    CliReferencesFindJob job = {args, 0};
+    cli_job_ring_run(&s_references_jobs, cli_references_find_job, &job);
+    return job.out;
+}
+
+static int cli_references_callers_run(const CliReferencesPlaceCfg *args)
 {
     return EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line, .col = args->col,
                       .err_msg = args->err_msg, .root = args->root, .callers = 1);
+}
+
+// One cli_references_callers as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliReferencesPlaceCfg *args;
+    int out;
+} CliReferencesCallersJob;
+
+static void cli_references_callers_job(void *context)
+{
+    CliReferencesCallersJob *const job = context;
+    job->out = cli_references_callers_run(job->args);
+}
+
+int cli_references_callers(const CliReferencesPlaceCfg *args)
+{
+    CliReferencesCallersJob job = {args, 0};
+    cli_job_ring_run(&s_references_jobs, cli_references_callers_job, &job);
+    return job.out;
 }
 
 // whether `name` is a name: a letter or an underline first, letters, digits and underlines after
@@ -488,7 +532,7 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
     return written;
 }
 
-int cli_references_rename(const CliReferencesPlaceCfg *args)
+static int cli_references_rename_run(const CliReferencesPlaceCfg *args)
 {
     const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN});
     if (!EMBED_CALL(references_is_name, ReferencesCtx, .name = args->name, .name_length = name_length))
@@ -521,9 +565,38 @@ int cli_references_rename(const CliReferencesPlaceCfg *args)
     return written;
 }
 
+// One cli_references_rename as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliReferencesPlaceCfg *args;
+    int out;
+} CliReferencesRenameJob;
+
+static void cli_references_rename_job(void *context)
+{
+    CliReferencesRenameJob *const job = context;
+    job->out = cli_references_rename_run(job->args);
+}
+
+int cli_references_rename(const CliReferencesPlaceCfg *args)
+{
+    CliReferencesRenameJob job = {args, 0};
+    cli_job_ring_run(&s_references_jobs, cli_references_rename_job, &job);
+    return job.out;
+}
+
+// the rows of the table, which a job reads into `context`
+static void cli_references_rows_job(void *context)
+{
+    unsigned int *const rows = context;
+    *rows = (s_references.cell != NULL) ? s_references.rows : 0u;
+}
+
 unsigned int cli_references_rows(void)
 {
-    return (s_references.cell != NULL) ? s_references.rows : 0u;
+    unsigned int rows = 0u;
+    cli_job_ring_run(&s_references_jobs, cli_references_rows_job, &rows);
+    return rows;
 }
 
 // the file whose rows the row `at` is in and the row's place from the file's own: 1 with them, or 0 past the rows
@@ -547,7 +620,7 @@ EMBED_INLINE int references_row_find(const ReferencesCtx *args)
     return 0;
 }
 
-int cli_references_row(const CliReferencesAtRowCfg *args)
+static int cli_references_row_run(const CliReferencesAtRowCfg *args)
 {
     unsigned int file_at = 0u;
     unsigned int inside = 0u;
@@ -609,7 +682,27 @@ int cli_references_row(const CliReferencesAtRowCfg *args)
     return 1;
 }
 
-int cli_references_press(const CliReferencesAtRowCfg *args)
+// One cli_references_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliReferencesAtRowCfg *args;
+    int out;
+} CliReferencesRowJob;
+
+static void cli_references_row_job(void *context)
+{
+    CliReferencesRowJob *const job = context;
+    job->out = cli_references_row_run(job->args);
+}
+
+int cli_references_row(const CliReferencesAtRowCfg *args)
+{
+    CliReferencesRowJob job = {args, 0};
+    cli_job_ring_run(&s_references_jobs, cli_references_row_job, &job);
+    return job.out;
+}
+
+static int cli_references_press_run(const CliReferencesAtRowCfg *args)
 {
     if (!cli_references_row(&(CliReferencesAtRowCfg){.at = args->at, .row = args->row}))
     {
@@ -632,17 +725,67 @@ int cli_references_press(const CliReferencesAtRowCfg *args)
     return 0;
 }
 
-const char *cli_references_report(const CliReferencesLengthCfg *args)
+// One cli_references_press as a job: what the caller asks, and what the job gives back
+typedef struct
 {
-    *args->length_out = s_references.report_length;
-    return s_references.report;
+    const CliReferencesAtRowCfg *args;
+    int out;
+} CliReferencesPressJob;
+
+static void cli_references_press_job(void *context)
+{
+    CliReferencesPressJob *const job = context;
+    job->out = cli_references_press_run(job->args);
 }
 
-void cli_references_end(void)
+int cli_references_press(const CliReferencesAtRowCfg *args)
 {
+    CliReferencesPressJob job = {args, 0};
+    cli_job_ring_run(&s_references_jobs, cli_references_press_job, &job);
+    return job.out;
+}
+
+static const char *cli_references_report_run(const CliReferencesLengthCfg *args)
+{
+    memor.cpy(&(MemoriaCfg){
+        .dst = args->text_out, .src = s_references.report, .bytes = (embed_word)s_references.report_length});
+    args->text_out[s_references.report_length] = '\0';
+    *args->length_out = s_references.report_length;
+    return args->text_out;
+}
+
+// One cli_references_report as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliReferencesLengthCfg *args;
+    const char *out;
+} CliReferencesReportJob;
+
+static void cli_references_report_job(void *context)
+{
+    CliReferencesReportJob *const job = context;
+    job->out = cli_references_report_run(job->args);
+}
+
+const char *cli_references_report(const CliReferencesLengthCfg *args)
+{
+    CliReferencesReportJob job = {args, NULL};
+    cli_job_ring_run(&s_references_jobs, cli_references_report_job, &job);
+    return job.out;
+}
+
+// the table released, as a job
+static void cli_references_end_job(void *context)
+{
+    (void)context;
     if (s_references.cell != NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_references.cell, g_cli_servers_owner);
     }
     memor.set(&(MemoriaCfg){.dst = &s_references, .val = 0, .bytes = sizeof(s_references)});
+}
+
+void cli_references_end(void)
+{
+    cli_job_ring_run(&s_references_jobs, cli_references_end_job, NULL);
 }
