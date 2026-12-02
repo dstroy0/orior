@@ -21,8 +21,12 @@ typedef struct
     char path[CLI_PATH_TEXT];
 } CliProgramsReadState;
 
-static char s_err_buf[1u << 14u];
-static char s_line[1u << 16u];
+// What one call works in: its scratch texts, a cell of the temporary tier that each entry takes and gives back
+typedef struct
+{
+    char err_buf[1u << 14u];
+    char line[1u << 16u];
+} CliProgramsScratch;
 
 // a line printed written to the output
 static void programs_out(const CliEachLineSizeCfg *args)
@@ -47,6 +51,7 @@ typedef struct
     const char *named;
     const char *const *words;
     unsigned int count;
+    CliProgramsScratch *scratch;
 } CommandLineProgramsCtx;
 // why given written to the errors, and `code`
 EMBED_INLINE int programs_fail(const CommandLineProgramsCtx *args)
@@ -72,7 +77,7 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
         return CLI_WRONG;
     }
     char root_text[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
     if ((named != NULL) ? !EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = named,
                                       .root = root_text, .err_msg = &err_msg)
                         : !EMBED_CALL(cli_path_capacity_internal.folder_current, CliPathCapacityCtx,
@@ -121,7 +126,7 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
                .size = sizeof(read_state->path));
     // the PATH's folders in the cell the process holds them in
     const CliToolchainsFolders folders = cli_toolchains_run_folders();
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
     const int read = EMBED_CALL(cli_binary_path_orior_path.read, CliBinaryPathOriorPathCfg, .path = args->words[1],
                                 .orior_path = folders.cell, .count = folders.count, .report = &read_state->report,
                                 .err_msg = &err_msg);
@@ -134,13 +139,13 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
     for (unsigned int at = 0u; at < report->libraries; at += 1u)
     {
         const CliLibrary *const one = &report->library[at];
-        VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+        VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
         mmgr_line_put(&line, one->name);
         mmgr_line_put(&line, "  ");
         mmgr_line_put(&line, (one->found < (sizeof(s_found) / sizeof(s_found[0]))) ? s_found[one->found] : "");
         mmgr_line_put(&line, "  ");
         mmgr_line_put(&line, one->has_at ? one->at : "");
-        EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = s_line,
+        EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
     const QuerySink sink = {programs_err, NULL};
@@ -163,7 +168,7 @@ EMBED_INLINE int programs_sea(const CommandLineProgramsCtx *args)
                        (cellul.eq(&(CatenaFinitaCfg){.src = args->words[3], .other = "module", .cap = CLI_POOL_BYTES}));
     char node[CLI_PATH_MAX_LEN];
     char made[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
     const QuerySink sink = {programs_out, NULL};
     if (!EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "node", .name = "node", .path = node,
                     .err_msg = &err_msg) ||
@@ -172,15 +177,16 @@ EMBED_INLINE int programs_sea(const CommandLineProgramsCtx *args)
     {
         return EMBED_CALL(programs_fail, CommandLineProgramsCtx, .err_msg = &err_msg, .code = CLI_WRONG);
     }
-    VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+    VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
     mmgr_line_put(&line, "made ");
     mmgr_line_put(&line, made);
-    EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = s_line,
+    EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     return 0;
 }
 
-int cli_line_program(const CliCommandLineWordsCtx *args)
+// cli_line_program, with its scratch texts in the cell `scratch`
+static int cli_line_program_with(const CliCommandLineWordsCtx *args, CliProgramsScratch *scratch)
 {
     int *code = args->code;
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "write-raised", .cap = CLI_POOL_BYTES}))
@@ -192,7 +198,7 @@ int cli_line_program(const CliCommandLineWordsCtx *args)
             *code = CLI_WRONG;
             return 1;
         }
-        VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+        VerbaLinea err_msg = {scratch->err_buf, sizeof(scratch->err_buf), 0ULL};
         *code = EMBED_CALL(cli_raised_from.copy_over, CliRaisedFromCfg, .from = args->words[1], .to = args->words[2],
                            .err_msg = &err_msg)
                     ? 0
@@ -201,19 +207,38 @@ int cli_line_program(const CliCommandLineWordsCtx *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "deploy", .cap = CLI_POOL_BYTES}))
     {
-        *code = EMBED_CALL(programs_deploy, CommandLineProgramsCtx, .named = args->named, .words = args->words,
-                           .count = args->count);
+        *code = EMBED_CALL(programs_deploy, CommandLineProgramsCtx, .scratch = scratch, .named = args->named,
+                           .words = args->words, .count = args->count);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "libraries", .cap = CLI_POOL_BYTES}))
     {
-        *code = EMBED_CALL(programs_libraries, CommandLineProgramsCtx, .words = args->words, .count = args->count);
+        *code = EMBED_CALL(programs_libraries, CommandLineProgramsCtx, .scratch = scratch, .words = args->words,
+                           .count = args->count);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "sea", .cap = CLI_POOL_BYTES}))
     {
-        *code = EMBED_CALL(programs_sea, CommandLineProgramsCtx, .words = args->words, .count = args->count);
+        *code = EMBED_CALL(programs_sea, CommandLineProgramsCtx, .scratch = scratch, .words = args->words,
+                           .count = args->count);
         return 1;
     }
     return 0;
+}
+
+int cli_line_program(const CliCommandLineWordsCtx *args)
+{
+    CliProgramsScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
+    // where the cells cannot meet the call, it ends the run as a step that could not start
+    if (scratch == NULL)
+    {
+        *args->code = CLI_NO_CODE;
+        return 1;
+    }
+    // the cell starts zero, as the statics did
+    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
+    const int done = cli_line_program_with(args, scratch);
+    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    return done;
 }

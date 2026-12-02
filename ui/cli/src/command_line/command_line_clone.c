@@ -7,14 +7,16 @@
 #include "callback_cfg.h"
 #include "command_line_internal.h"
 
-// the line written to the terminal
-static char s_line[1u << 16u];
+// the bytes of the line written to the terminal, a cell of each run
+#define CLI_CLONE_LINE (1u << 16u)
 
-// What git's progress wrote on the terminal's line: the characters of the line displayed last, and whether git wrote
+// What git's progress wrote on the terminal's line: the characters of the line displayed last, and whether git wrote.
+// Also the run's cell of CLI_CLONE_LINE bytes that each line goes into
 typedef struct
 {
     unsigned long long displayed;
     int wrote;
+    char *line;
 } CliCloneDisplayed;
 
 // a line of git's progress written over the one before it, ended where git ended it
@@ -25,7 +27,7 @@ static void files_clone_line(const CliEachLineEndedCfg *args)
     const unsigned long long width =
         EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = args->line,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->line, .cap = CLI_POOL_BYTES}));
-    VerbaLinea over = {s_line, sizeof(s_line), 0ULL};
+    VerbaLinea over = {displayed->line, CLI_CLONE_LINE, 0ULL};
     mmgr_line_ch(&over, '\r');
     mmgr_line_put(&over, args->line);
     for (unsigned long long at = width; at < displayed->displayed; at += 1ULL)
@@ -36,7 +38,7 @@ static void files_clone_line(const CliEachLineEndedCfg *args)
     {
         mmgr_line_ch(&over, '\n');
     }
-    EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = s_line,
+    EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = displayed->line,
                .length = mmgr_line_ok(&over) ? over.at : 0ULL);
     displayed->displayed = args->ended ? 0ULL : width;
 }
@@ -66,10 +68,16 @@ int cli_clone_words(const CliCommandLineWordsCountCtx *args)
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return CLI_WRONG;
     }
-    CliCloneDisplayed displayed = {0ULL, 0};
+    CliCloneDisplayed displayed = {0ULL, 0,
+                                   g_platform_guard->temporary_buf_alloc(CLI_CLONE_LINE, g_cli_command_line_owner)};
+    if (displayed.line == NULL)
+    {
+        return CLI_NO_CODE;
+    }
     if (!EMBED_CALL(cli_git_err_msg.clone, CliGitErrMsgCfg, .url = url, .target = target,
                     .progress_line = files_clone_line, .context = &displayed, .err_msg = &err_msg))
     {
+        g_platform_guard->persistent_buf_release(displayed.line, g_cli_command_line_owner);
         // where git wrote why, it is on the screen already
         if (!displayed.wrote)
         {
@@ -78,17 +86,18 @@ int cli_clone_words(const CliCommandLineWordsCountCtx *args)
         }
         return CLI_NO_CODE;
     }
-    VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+    VerbaLinea line = {displayed.line, CLI_CLONE_LINE, 0ULL};
     mmgr_line_put(&line, "Cloned into ");
     mmgr_line_put(&line, target);
     mmgr_line_ch(&line, '.');
-    EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = s_line,
+    EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = displayed.line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     line.at = 0ULL;
     mmgr_line_put(&line, "imp --root \"");
     mmgr_line_put(&line, target);
     mmgr_line_put(&line, "\" opens it in the window.");
-    EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = s_line,
+    EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = displayed.line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+    g_platform_guard->persistent_buf_release(displayed.line, g_cli_command_line_owner);
     return 0;
 }
