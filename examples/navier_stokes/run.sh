@@ -88,7 +88,7 @@ OBJECTS+=("${SHARED_OBJECTS[@]}")
 
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=()
-exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "${OBJECTS[@]}"
+exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "${OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $PROGRAM"; exit 1; }
 
 "$BINARY" "$CFG"

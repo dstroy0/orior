@@ -103,7 +103,7 @@ daemon_split_linked()
         fi
     done
     EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-    exact_types_split_link "$program" "${items[@]}"
+    exact_types_split_link "$program" "${items[@]}" "${PLATFORM_LINUX_LINK[@]}"
 }
 
 # The seal: the source $1 compiled in both passes. SEAL_OBJECT names its host object, which carries its cubins

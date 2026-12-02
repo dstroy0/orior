@@ -38,6 +38,6 @@ exact_types_split_built CU_WORDS "$HERE/$NAME.cu" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=()
-exact_types_split_link "$BINARY" "${OBJECTS[@]}"
+exact_types_split_link "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $NAME"; exit 1; }
 echo "$BINARY"

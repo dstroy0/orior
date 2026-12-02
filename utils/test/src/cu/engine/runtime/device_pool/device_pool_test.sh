@@ -29,7 +29,12 @@ case "$(uname -s)" in
     *)
         BINARY="$OUT/device_pool_test"
         HOST_FLAGS=(-Xcompiler -fPIC)
-        MEASURE_LIBRARIES=(-ldl)
+        # a program of Linux links no C library, its static link in EXACT_TYPES_LIBRARIES; macOS keeps its libraries
+        if [ "$(uname -s)" = Linux ]; then
+            MEASURE_LIBRARIES=()
+        else
+            MEASURE_LIBRARIES=(-ldl)
+        fi
         ;;
 esac
 
@@ -63,7 +68,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST/device_pool_test.cu" "$TOP/src/sims/cu/sim_job.cu" "$DEVICE_POOL_CU/device_pool.cu" "$TESSERA_MEASURE" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${MEASURE_LIBRARIES[@]}"
+exact_types_split_link "$BINARY" "$TEST/device_pool_test.cu" "$TOP/src/sims/cu/sim_job.cu" "$DEVICE_POOL_CU/device_pool.cu" "$TESSERA_MEASURE" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${MEASURE_LIBRARIES[@]}" "${PLATFORM_LINUX_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

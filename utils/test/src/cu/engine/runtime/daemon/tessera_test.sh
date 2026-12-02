@@ -63,7 +63,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST/tessera_test.cu" "$TOP/src/sims/cu/sim_job.cu" "$DAEMON_CU/tessera.cu" "$TESSERA_LEDGER" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}"
+exact_types_split_link "$BINARY" "$TEST/tessera_test.cu" "$TOP/src/sims/cu/sim_job.cu" "$DAEMON_CU/tessera.cu" "$TESSERA_LEDGER" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

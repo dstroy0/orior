@@ -62,7 +62,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST"/period_test_{reference,main}.cu "$TOP/src/sims/cu/sim_job.cu" "$MODULE_CU"/period_{measure,select}.cu "$DEVICE_POOL_CU/device_pool.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}"
+exact_types_split_link "$BINARY" "$TEST"/period_test_{reference,main}.cu "$TOP/src/sims/cu/sim_job.cu" "$MODULE_CU"/period_{measure,select}.cu "$DEVICE_POOL_CU/device_pool.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 if [ "${BUILD_ONLY:-0}" = "1" ]; then
     echo "  built $BINARY"

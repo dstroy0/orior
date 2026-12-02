@@ -65,7 +65,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST/sort_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$SORT/sort_link.cu" "$SCAN/drift.cu" "$DEVICE_POOL_CU/device_pool.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}"
+exact_types_split_link "$BINARY" "$TEST/sort_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$SORT/sort_link.cu" "$SCAN/drift.cu" "$DEVICE_POOL_CU/device_pool.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 # BUILD_ONLY=1 builds and stops. The device run can be its own launch
 if [ "${BUILD_ONLY:-}" = "1" ]; then

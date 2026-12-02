@@ -130,7 +130,7 @@ tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-exact_types_split_link "$BINARY" -fmad=false "${LINK_FLAGS[@]}" "${SOURCES[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}"
+exact_types_split_link "$BINARY" -fmad=false "${LINK_FLAGS[@]}" "${SOURCES[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build knee_period"; exit 1; }
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) cygpath -m "$BINARY" ;;

@@ -33,7 +33,7 @@ case "$(uname -s)" in
         link_all()
         {
             EXACT_TYPES_PROGRAM_FLAGS=()
-            exact_types_split_link "$BINARY" "$@"
+            exact_types_split_link "$BINARY" "$@" "${PLATFORM_LINUX_LINK[@]}"
         }
         ;;
     *)

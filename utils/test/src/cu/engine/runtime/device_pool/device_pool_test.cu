@@ -306,11 +306,7 @@ typedef struct
 static int device_pool_test_read(const DevicePoolTestCounter *counter, unsigned long long *used)
 {
     // the counter settles a moment after the driver maps or unmaps a page
-#if defined(_WIN32)
-    Sleep(DEVICE_POOL_TEST_SETTLE_MILLISECONDS);
-#else
-    usleep(DEVICE_POOL_TEST_SETTLE_MILLISECONDS * 1000u);
-#endif
+    platform_paused(DEVICE_POOL_TEST_SETTLE_MILLISECONDS);
     return tessera_measure_process(counter->measure, counter->pid, used);
 }
 

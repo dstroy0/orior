@@ -136,7 +136,12 @@ case "$(uname -s)" in
         EXACT_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -g -fPIC "${EXACT_FLAGS[@]}")
         DAEMON_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -g -fPIC "${FUNCTIONAL_INCLUDES[@]}")
         SUFFIX=
-        DAEMON_LIBRARIES=(-ldl -lpthread)
+        # a program of Linux links no C library, its static link in EXACT_TYPES_LIBRARIES; macOS keeps its libraries
+        if [ "$(uname -s)" = Linux ]; then
+            DAEMON_LIBRARIES=()
+        else
+            DAEMON_LIBRARIES=(-ldl -lpthread)
+        fi
         ;;
 esac
 # Each source compiles one time for its words (shared_objects.sh). The line of MMgr, the cellblock and the device hooks
@@ -179,7 +184,7 @@ exact_types_split_built FUNCTIONAL_WORDS "${FUNCTIONAL_SOURCES[@]}" || exit 1
 FUNCTIONAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=()
-exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "${FUNCTIONAL_OBJECTS[@]}" "${PORTABLE_OBJECTS[@]}"
+exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "${FUNCTIONAL_OBJECTS[@]}" "${PORTABLE_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]}"
 STATUS=$?
 if [ "$STATUS" -ne 0 ] || [ ! -f "$BINARY" ]; then
     echo "  build failed: nvcc exited $STATUS"

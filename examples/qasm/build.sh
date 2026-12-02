@@ -45,7 +45,12 @@ qasm_host_setup()
         *)
             EXECUTABLE=
             HOST_FLAGS=(-Xcompiler -fPIC)
-            DAEMON_LIBRARIES=(-ldl -lpthread)
+            # a program of Linux links no C library, its static link in EXACT_TYPES_LIBRARIES; macOS keeps its libraries
+            if [ "$(uname -s)" = Linux ]; then
+                DAEMON_LIBRARIES=()
+            else
+                DAEMON_LIBRARIES=(-ldl -lpthread)
+            fi
             ;;
     esac
     ARCHES="${QASM_ARCHES:-}"
@@ -122,7 +127,7 @@ qasm_link()
     BINARY="$OUT/$name$EXECUTABLE"
     rm -f "$BINARY"
     EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-    exact_types_split_link "$BINARY" "${LONG_PATHS[@]}" "${sources[@]}" "${OBJECTS[@]}"
+    exact_types_split_link "$BINARY" "${LONG_PATHS[@]}" "${sources[@]}" "${OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]}"
     [ -f "$BINARY" ] || { echo "  build failed: $name did not link"; return 1; }
     return 0
 }

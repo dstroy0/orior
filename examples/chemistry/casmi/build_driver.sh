@@ -133,7 +133,7 @@ ENGINE_OBJECTS=("${SHARED_OBJECTS[@]}")
 
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${COMPILE_FLAGS[@]}")
-exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "$ROOT/src/casmi_driver/casmi_driver.cu" "$ROOT/src/ingest/ingest.cu" "$ROOT"/src/rank/rank*.cu "${ENGINE_OBJECTS[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}"
+exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "$ROOT/src/casmi_driver/casmi_driver.cu" "$ROOT/src/ingest/ingest.cu" "$ROOT"/src/rank/rank*.cu "${ENGINE_OBJECTS[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build casmi_driver"; exit 1; }
 echo "  built $BINARY"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) DAEMON="$OUT/tessera_daemon.exe" ;; *) DAEMON="$OUT/tessera_daemon" ;; esac
