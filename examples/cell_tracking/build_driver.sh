@@ -125,9 +125,9 @@ PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer/qry_member.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c")
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        PORTABLE_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${FUNCTIONAL_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-        EXACT_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_FLAGS[@]}")
-        DAEMON_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${FUNCTIONAL_INCLUDES[@]}")
+        PORTABLE_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${FUNCTIONAL_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
+        EXACT_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_FLAGS[@]}")
+        DAEMON_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${FUNCTIONAL_INCLUDES[@]}")
         SUFFIX=.exe
         DAEMON_LIBRARIES=(-lpdh)
         ;;
@@ -169,7 +169,7 @@ shared_objects_built DAEMON_WORDS "${PLATFORM_PROGRAMS[@]}" || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 DAEMON="$OUT/tessera_daemon$SUFFIX"
 rm -f "$DAEMON"
-SEAL_WORDS=(nvcc "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${FUNCTIONAL_INCLUDES[@]}")
+SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${FUNCTIONAL_INCLUDES[@]}")
 exact_types_split_built SEAL_WORDS "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 EXACT_TYPES_PROGRAM_FLAGS=()
@@ -178,7 +178,7 @@ exact_types_split_link "$DAEMON" "${LINK_FLAGS[@]}" "${TESSERA_DAEMON_OBJECTS[@]
 echo "  built $DAEMON"
 
 # the engine's .cu sources, each compiled one time for these words, with -rdc=true for the device link
-FUNCTIONAL_WORDS=(nvcc "${HOST_FLAGS[@]}" -std=c++20 -O2 -fmad=false -rdc=true "${GENCODE[@]}" "${EXTRA_DEFINES[@]}"
+FUNCTIONAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -fmad=false -rdc=true "${GENCODE[@]}" "${EXTRA_DEFINES[@]}"
                   "${FUNCTIONAL_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
 exact_types_split_built FUNCTIONAL_WORDS "${FUNCTIONAL_SOURCES[@]}" || exit 1
 FUNCTIONAL_OBJECTS=("${SHARED_OBJECTS[@]}")

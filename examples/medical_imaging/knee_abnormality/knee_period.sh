@@ -109,8 +109,8 @@ PORTABLE_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        PORTABLE_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-        EXACT_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_FLAGS[@]}")
+        PORTABLE_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
+        EXACT_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_FLAGS[@]}")
         ;;
     *)
         PORTABLE_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -fPIC "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")

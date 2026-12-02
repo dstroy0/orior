@@ -55,12 +55,13 @@ Linux) PLATFORM_LINUX_PROGRAM=("$PLATFORM_TOP/posix/linux/linux_runtime.c"
 *) PLATFORM_LINUX_PROGRAM=() ;;
 esac
 # The words that compile a program of Linux with no C library, as ui/cli/build.sh compiles one. No math call sets
-# errno. An atomic on aarch64 is the processor's own instruction, with no call into libgcc
+# errno. An atomic on aarch64 is the processor's own instruction, with no call into libgcc. C++ compiles with no
+# exceptions: nothing throws, and the unwind of an exception is a call into the runtime of C++
 PLATFORM_LINUX_WORDS=()
 PLATFORM_LINUX_LINK=()
 case "$(uname -s)" in
 Linux)
-    PLATFORM_LINUX_WORDS=(-fno-math-errno)
+    PLATFORM_LINUX_WORDS=(-fno-math-errno -fno-exceptions)
     case "$(uname -m)" in
     aarch64) PLATFORM_LINUX_WORDS+=(-mno-outline-atomics) ;;
     *) ;;
@@ -69,6 +70,13 @@ Linux)
     ;;
 *) ;;
 esac
+# The same words for the host compiler that nvcc runs, each one passed to it through -Xcompiler. An nvcc line that
+# compiles host code takes them, and its atomics and its math call into no library
+PLATFORM_LINUX_NVCC_WORDS=()
+for platform_word in "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}"; do
+    PLATFORM_LINUX_NVCC_WORDS+=(-Xcompiler "$platform_word")
+done
+unset platform_word
 
 # the run of the qry writer: its shared memory, its file and its clock
 PLATFORM_QRY_RUN=("$PLATFORM_TOP/windows/windows_qry_run.c" "$PLATFORM_TOP/posix/posix_qry_run.c")

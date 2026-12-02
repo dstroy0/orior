@@ -46,7 +46,7 @@ rm -f "$BINARY"
 # each source compiled one time for its words (shared_objects.sh)
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        C_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}") ;;
+        C_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}") ;;
     *)
         C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 "${INCLUDES[@]}") ;;
 esac

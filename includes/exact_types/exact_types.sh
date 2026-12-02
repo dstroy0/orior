@@ -72,7 +72,7 @@ exact_types_compile()
     local words
     case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*)
-        words=(nvcc "${host[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics"
+        words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${host[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics"
             "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}")
         ;;
     *) words=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
@@ -146,9 +146,9 @@ exact_types_split_built()
     local host_words
     case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*)
-        host_words=(nvcc "${host[@]}" -x c++ -Xcompiler "/std:c++20 /Zc:__cplusplus /EHsc /O2" "${flags[@]+"${flags[@]}"}")
+        host_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${host[@]}" -x c++ -Xcompiler "/std:c++20 /Zc:__cplusplus /EHsc /O2" "${flags[@]+"${flags[@]}"}")
         ;;
-    *) host_words=(nvcc "${host[@]}" -x c++ -std=c++20 -O2 -Xcompiler -fPIC "${flags[@]+"${flags[@]}"}") ;;
+    *) host_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${host[@]}" -x c++ -std=c++20 -O2 -Xcompiler -fPIC "${flags[@]+"${flags[@]}"}") ;;
     esac
     shared_objects_built host_words "$@" || return 1
     local objects=("${SHARED_OBJECTS[@]}")
@@ -156,7 +156,7 @@ exact_types_split_built()
     local arch
     local index
     for arch in "${EXACT_TYPES_ARCHES[@]}"; do
-        local device_words=(nvcc "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
+        local device_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
         SHARED_OBJECTS_PHASE=-dc SHARED_OBJECTS_SUFFIX="lto.$SHARED_OBJECTS_EXTENSION" shared_objects_built device_words "$@" || return 1
         for index in "${!objects[@]}"; do
             EXACT_TYPES_SPLIT_DEVICE_OF["$arch|${objects[$index]}"]="${SHARED_OBJECTS[$index]}"
@@ -186,7 +186,7 @@ exact_types_split_device_added()
     local arch
     local index
     for arch in "${EXACT_TYPES_ARCHES[@]}"; do
-        local device_words=(nvcc "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
+        local device_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
         SHARED_OBJECTS_PHASE=-dc SHARED_OBJECTS_SUFFIX="lto.$SHARED_OBJECTS_EXTENSION" shared_objects_built device_words "$@" || return 1
         for index in "${!objects[@]}"; do
             EXACT_TYPES_SPLIT_DEVICE_OF["$arch|${objects[$index]}"]="${SHARED_OBJECTS[$index]}"
@@ -211,7 +211,7 @@ exact_types_device_line()
     exact_types_compile "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_CARCER[@]}" || return 1
     local line_objects=("${EXACT_TYPES_OBJECTS[@]}")
     EXACT_TYPES_OBJECTS=("${caller[@]+"${caller[@]}"}")
-    local words=(nvcc "${extra[@]+"${extra[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
+    local words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${extra[@]+"${extra[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
     exact_types_split_device_added words "${line_objects[@]}" -- "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_CARCER[@]}" ||
         return 1
     exact_types_split_built words "$PLATFORM_TOP/platform_device.cu" \
@@ -239,7 +239,7 @@ exact_types_split_link()
         *) items+=("$item") ;;
         esac
     done
-    local flags=(nvcc "${EXACT_TYPES_PROGRAM_FLAGS[@]+"${EXACT_TYPES_PROGRAM_FLAGS[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
+    local flags=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${EXACT_TYPES_PROGRAM_FLAGS[@]+"${EXACT_TYPES_PROGRAM_FLAGS[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
     exact_types_split_built flags "${sources[@]+"${sources[@]}"}" || return 1
     items=("${SHARED_OBJECTS[@]+"${SHARED_OBJECTS[@]}"}" "${items[@]+"${items[@]}"}")
     local host=("${HOST_FLAGS[@]+"${HOST_FLAGS[@]}"}")
@@ -254,9 +254,9 @@ exact_types_split_link()
         for item in "${items[@]}"; do
             [ -n "${EXACT_TYPES_SPLIT_DEVICE_OF["$arch|$item"]+set}" ] && cubins+=("${EXACT_TYPES_SPLIT_DEVICE_OF["$arch|$item"]}")
         done
-        nvcc "${host[@]}" -dlink -dlto -cubin "-arch=sm_$arch" -o "$stem.sm_$arch.cubin" "${cubins[@]}" || return 1
+        nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${host[@]}" -dlink -dlto -cubin "-arch=sm_$arch" -o "$stem.sm_$arch.cubin" "${cubins[@]}" || return 1
     done
-    nvcc "${host[@]}" -cudart none -o "$program" "${items[@]}" || return 1
+    nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${host[@]}" -cudart none -o "$program" "${items[@]}" || return 1
     return 0
 }
 

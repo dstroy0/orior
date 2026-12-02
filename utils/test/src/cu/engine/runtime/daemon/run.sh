@@ -30,7 +30,7 @@ case "$(uname -s)" in
         OBJECT=obj
         build_host()
         {
-            nvcc -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /W4" "${INCLUDES[@]}" "$@"
+            nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /W4" "${INCLUDES[@]}" "$@"
         }
         build_device()
         {
@@ -114,7 +114,7 @@ daemon_split_linked()
 # The seal: the source $1 compiled in both passes. SEAL_OBJECT names its host object, which carries its cubins
 daemon_split_sealed()
 {
-    local words=(nvcc "${INCLUDES[@]}")
+    local words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${INCLUDES[@]}")
     exact_types_split_built words "$1" || return 1
     SEAL_OBJECT="${SHARED_OBJECTS[0]}"
 }

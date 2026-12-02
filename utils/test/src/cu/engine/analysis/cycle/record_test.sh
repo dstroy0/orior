@@ -28,8 +28,8 @@ case "$(uname -s)" in
         BINARY="$OUT/record_test.exe"
         MSVC_BIN="$(toolchain_folder msvc cl)"
         [ -n "$MSVC_BIN" ] || { echo "  no host compiler nvcc accepts on this platform was found."; exit 1; }
-        C_WORDS=(nvcc -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}")
-        CPP_WORDS=(nvcc -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor -std=c++20 -O2 -x c++ "${INCLUDES[@]}")
+        C_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}")
+        CPP_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor -std=c++20 -O2 -x c++ "${INCLUDES[@]}")
         link_all()
         {
             EXACT_TYPES_PROGRAM_FLAGS=()

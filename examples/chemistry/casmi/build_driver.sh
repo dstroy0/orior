@@ -112,7 +112,7 @@ PORTABLE+=("$ROOT/src/parquet/parquet.c" "$ROOT/src/mass/mass.c" "$TOP/includes/
     "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        PORTABLE_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}") ;;
+        PORTABLE_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}") ;;
     *)
         PORTABLE_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -fPIC "${INCLUDES[@]}" "${EXACT_FLAGS[@]}") ;;
 esac
@@ -127,7 +127,7 @@ tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 # The engine's sources, each compiled one time for these words. They reach the tables of MMgr in each pass, and they
 # compile with -rdc=true
 COMPILE_FLAGS=("${HOST_FLAGS[@]}" -std=c++20 -O2 -fmad=false -rdc=true "${GENCODE[@]}" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-ENGINE_WORDS=(nvcc "${COMPILE_FLAGS[@]}")
+ENGINE_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${COMPILE_FLAGS[@]}")
 exact_types_split_built ENGINE_WORDS "${SOURCES[@]}" "$TOP/src/sims/cu/sim_job.cu" || exit 1
 ENGINE_OBJECTS=("${SHARED_OBJECTS[@]}")
 

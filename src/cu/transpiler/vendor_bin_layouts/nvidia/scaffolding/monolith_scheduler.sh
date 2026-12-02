@@ -46,7 +46,7 @@ while IFS= read -r source; do
     name="$(printf '%s' "${source#"$TOP"/}" | tr '/' '_')"
     cubin="$OUT/cubins/${name%.cu}.cubin"
     if [ ! -f "$cubin" ] || [ "$source" -nt "$cubin" ]; then
-        if ! nvcc "${HOST_FLAGS[@]}" -cubin -arch="$ARCH" -O3 -I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" \
+        if ! nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" -cubin -arch="$ARCH" -O3 -I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" \
             -I "$(dirname "$source")" -o "$cubin" "$source" > /dev/null 2>&1; then
             rm -f "$cubin"
             passed=$(( passed + 1 ))

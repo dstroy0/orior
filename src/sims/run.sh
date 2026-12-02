@@ -139,7 +139,7 @@ fi
 rm -f "$BINARY"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        SIM_WORDS=(nvcc "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${WIDTH[@]}" "${INCLUDES[@]}") ;;
+        SIM_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${WIDTH[@]}" "${INCLUDES[@]}") ;;
     *)
         SIM_WORDS=(cc -std=c11 -O2 -fPIC "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" "${WIDTH[@]}" "${INCLUDES[@]}") ;;
 esac
@@ -164,7 +164,7 @@ DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
 # the client starts the system's daemon through the programs of the platform, which the sim links
 shared_objects_built SIM_WORDS "${PLATFORM_PROGRAMS[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
-SEAL_WORDS=(nvcc "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${WIDTH[@]}" "${INCLUDES[@]}")
+SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${WIDTH[@]}" "${INCLUDES[@]}")
 exact_types_split_built SEAL_WORDS "$OBSIGNATIO_CU"/obsignatio_{hash,seal}.cu || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 case "$(uname -s)" in
