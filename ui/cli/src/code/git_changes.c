@@ -20,6 +20,7 @@
 // movable cell of CLI_CHANGES_REFUSAL_MAX bytes. The call takes every cell but a part's once, at its max. A part's cell
 // has the size of the changes that the diff counts. The watch marks the changes stale from its thread, and the step
 // reads them again.
+#include "../command_line/job_ring.h"
 #include "git.h"
 
 #include "../command_line/commands.h"
@@ -120,6 +121,9 @@ typedef struct
 } Changes;
 
 static Changes s_changes;
+
+// The jobs of the changes list, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_changes_jobs = CLI_JOB_RING_INIT(s_changes_jobs);
 static void (*s_woken)(void);
 static embed_atomic_u32 s_stale;
 
@@ -881,7 +885,7 @@ void cli_changes_stale(const CliGitChangesCfg *args)
     }
 }
 
-int cli_changes_step(const CliGitChangesCfg *args)
+static int cli_changes_step_run(const CliGitChangesCfg *args)
 {
     if (!args->on || (EMBED_ATOMIC_EXCHANGE_32(&s_stale, 0u) == 0u) || !s_changes.listed)
     {
@@ -891,7 +895,27 @@ int cli_changes_step(const CliGitChangesCfg *args)
     return 1;
 }
 
-void cli_changes_read(const CliGitChangesCfg *args)
+// One cli_changes_step as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesStepJob;
+
+static void cli_changes_step_job(void *context)
+{
+    CliChangesStepJob *const job = context;
+    job->out = cli_changes_step_run(job->args);
+}
+
+int cli_changes_step(const CliGitChangesCfg *args)
+{
+    CliChangesStepJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_step_job, &job);
+    return job.out;
+}
+
+static void cli_changes_read_run(const CliGitChangesCfg *args)
 {
     // the list's texts are between the window's frames
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &s_changed.text);
@@ -938,7 +962,25 @@ void cli_changes_read(const CliGitChangesCfg *args)
     }
 }
 
-unsigned int cli_changes_rows(const CliGitChangesCfg *args)
+// One cli_changes_read as a job: what the caller asks
+typedef struct
+{
+    const CliGitChangesCfg *args;
+} CliChangesReadJob;
+
+static void cli_changes_read_job(void *context)
+{
+    CliChangesReadJob *const job = context;
+    cli_changes_read_run(job->args);
+}
+
+void cli_changes_read(const CliGitChangesCfg *args)
+{
+    CliChangesReadJob job = {args};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_read_job, &job);
+}
+
+static unsigned int cli_changes_rows_run(const CliGitChangesCfg *args)
 {
     (void)args;
     unsigned int first_row = 0u;
@@ -950,13 +992,53 @@ unsigned int cli_changes_rows(const CliGitChangesCfg *args)
     return s_changes.rows_located ? first_row : s_changed.count;
 }
 
-unsigned int cli_changes_files(const CliGitChangesCfg *args)
+// One cli_changes_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    unsigned int out;
+} CliChangesRowsJob;
+
+static void cli_changes_rows_job(void *context)
+{
+    CliChangesRowsJob *const job = context;
+    job->out = cli_changes_rows_run(job->args);
+}
+
+unsigned int cli_changes_rows(const CliGitChangesCfg *args)
+{
+    CliChangesRowsJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_rows_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_changes_files_run(const CliGitChangesCfg *args)
 {
     (void)args;
     return s_changed.count;
 }
 
-int cli_changes_row(const CliGitChangesCfg *args)
+// One cli_changes_files as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    unsigned int out;
+} CliChangesFilesJob;
+
+static void cli_changes_files_job(void *context)
+{
+    CliChangesFilesJob *const job = context;
+    job->out = cli_changes_files_run(job->args);
+}
+
+unsigned int cli_changes_files(const CliGitChangesCfg *args)
+{
+    CliChangesFilesJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_files_job, &job);
+    return job.out;
+}
+
+static int cli_changes_row_run(const CliGitChangesCfg *args)
 {
     unsigned int rows = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -1085,7 +1167,27 @@ int cli_changes_row(const CliGitChangesCfg *args)
     return 1;
 }
 
-void cli_changes_toggle(const CliGitChangesCfg *args)
+// One cli_changes_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesRowJob;
+
+static void cli_changes_row_job(void *context)
+{
+    CliChangesRowJob *const job = context;
+    job->out = cli_changes_row_run(job->args);
+}
+
+int cli_changes_row(const CliGitChangesCfg *args)
+{
+    CliChangesRowJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_row_job, &job);
+    return job.out;
+}
+
+static void cli_changes_toggle_run(const CliGitChangesCfg *args)
 {
     CliChangedRow row;
     if (!EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = args->at, .row = &row) || !s_changes.out_located)
@@ -1206,7 +1308,25 @@ void cli_changes_toggle(const CliGitChangesCfg *args)
                             .bytes = sizeof(ChangesPart)});
 }
 
-int cli_changes_open(const CliGitChangesCfg *args)
+// One cli_changes_toggle as a job: what the caller asks
+typedef struct
+{
+    const CliGitChangesCfg *args;
+} CliChangesToggleJob;
+
+static void cli_changes_toggle_job(void *context)
+{
+    CliChangesToggleJob *const job = context;
+    cli_changes_toggle_run(job->args);
+}
+
+void cli_changes_toggle(const CliGitChangesCfg *args)
+{
+    CliChangesToggleJob job = {args};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_toggle_job, &job);
+}
+
+static int cli_changes_open_run(const CliGitChangesCfg *args)
 {
     CliChangedRow row;
     if (!EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = args->at, .row = &row) ||
@@ -1294,13 +1414,53 @@ int cli_changes_open(const CliGitChangesCfg *args)
     return 1;
 }
 
-unsigned int cli_changes_taken(const CliGitChangesCfg *args)
+// One cli_changes_open as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesOpenJob;
+
+static void cli_changes_open_job(void *context)
+{
+    CliChangesOpenJob *const job = context;
+    job->out = cli_changes_open_run(job->args);
+}
+
+int cli_changes_open(const CliGitChangesCfg *args)
+{
+    CliChangesOpenJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_open_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_changes_taken_run(const CliGitChangesCfg *args)
 {
     (void)args;
     return s_changes.taken;
 }
 
-void cli_changes_take_all(const CliGitChangesCfg *args)
+// One cli_changes_taken as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    unsigned int out;
+} CliChangesTakenJob;
+
+static void cli_changes_taken_job(void *context)
+{
+    CliChangesTakenJob *const job = context;
+    job->out = cli_changes_taken_run(job->args);
+}
+
+unsigned int cli_changes_taken(const CliGitChangesCfg *args)
+{
+    CliChangesTakenJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_taken_job, &job);
+    return job.out;
+}
+
+static void cli_changes_take_all_run(const CliGitChangesCfg *args)
 {
     if (!s_changes.out_located)
     {
@@ -1316,6 +1476,24 @@ void cli_changes_take_all(const CliGitChangesCfg *args)
                                 .bytes = 1ULL});
     }
     EMBED_CALL(choice_settled, ChangesCtx, .size = 0ULL);
+}
+
+// One cli_changes_take_all as a job: what the caller asks
+typedef struct
+{
+    const CliGitChangesCfg *args;
+} CliChangesTakeAllJob;
+
+static void cli_changes_take_all_job(void *context)
+{
+    CliChangesTakeAllJob *const job = context;
+    cli_changes_take_all_run(job->args);
+}
+
+void cli_changes_take_all(const CliGitChangesCfg *args)
+{
+    CliChangesTakeAllJob job = {args};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_take_all_job, &job);
 }
 
 int cli_changes_menu(const CliGitChangesCfg *args)
@@ -1340,13 +1518,31 @@ int cli_changes_menu(const CliGitChangesCfg *args)
     return 1;
 }
 
-void cli_changes_type(const CliGitChangesCfg *args)
+static void cli_changes_type_run(const CliGitChangesCfg *args)
 {
     EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &s_changes.message, .text = args->text, .size = args->size,
                .max = CLI_CHANGES_MESSAGE_MAX, .owner = g_cli_git_owner);
 }
 
-int cli_changes_key(const CliGitChangesCfg *args)
+// One cli_changes_type as a job: what the caller asks
+typedef struct
+{
+    const CliGitChangesCfg *args;
+} CliChangesTypeJob;
+
+static void cli_changes_type_job(void *context)
+{
+    CliChangesTypeJob *const job = context;
+    cli_changes_type_run(job->args);
+}
+
+void cli_changes_type(const CliGitChangesCfg *args)
+{
+    CliChangesTypeJob job = {args};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_type_job, &job);
+}
+
+static int cli_changes_key_run(const CliGitChangesCfg *args)
 {
     if (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
     {
@@ -1356,13 +1552,53 @@ int cli_changes_key(const CliGitChangesCfg *args)
     return 1;
 }
 
-unsigned long long cli_changes_message(const CliGitChangesCfg *args)
+// One cli_changes_key as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesKeyJob;
+
+static void cli_changes_key_job(void *context)
+{
+    CliChangesKeyJob *const job = context;
+    job->out = cli_changes_key_run(job->args);
+}
+
+int cli_changes_key(const CliGitChangesCfg *args)
+{
+    CliChangesKeyJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_key_job, &job);
+    return job.out;
+}
+
+static unsigned long long cli_changes_message_run(const CliGitChangesCfg *args)
 {
     return EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &s_changes.message, .dst = args->text_out,
                       .capacity = CLI_CHANGES_MESSAGE_MAX);
 }
 
-int cli_changes_commit(const CliGitChangesCfg *args)
+// One cli_changes_message as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    unsigned long long out;
+} CliChangesMessageJob;
+
+static void cli_changes_message_job(void *context)
+{
+    CliChangesMessageJob *const job = context;
+    job->out = cli_changes_message_run(job->args);
+}
+
+unsigned long long cli_changes_message(const CliGitChangesCfg *args)
+{
+    CliChangesMessageJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_message_job, &job);
+    return job.out;
+}
+
+static int cli_changes_commit_run(const CliGitChangesCfg *args)
 {
     s_changes.refusal_length = 0ULL;
     const unsigned int taken = s_changes.taken;
@@ -1504,7 +1740,27 @@ int cli_changes_commit(const CliGitChangesCfg *args)
     return committed;
 }
 
-unsigned long long cli_changes_refusal(const CliGitChangesCfg *args)
+// One cli_changes_commit as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesCommitJob;
+
+static void cli_changes_commit_job(void *context)
+{
+    CliChangesCommitJob *const job = context;
+    job->out = cli_changes_commit_run(job->args);
+}
+
+int cli_changes_commit(const CliGitChangesCfg *args)
+{
+    CliChangesCommitJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_commit_job, &job);
+    return job.out;
+}
+
+static unsigned long long cli_changes_refusal_run(const CliGitChangesCfg *args)
 {
     if (args->text_out != NULL)
     {
@@ -1518,14 +1774,54 @@ unsigned long long cli_changes_refusal(const CliGitChangesCfg *args)
     return s_changes.refusal_length;
 }
 
-int cli_changes_sync(const CliGitChangesCfg *args)
+// One cli_changes_refusal as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    unsigned long long out;
+} CliChangesRefusalJob;
+
+static void cli_changes_refusal_job(void *context)
+{
+    CliChangesRefusalJob *const job = context;
+    job->out = cli_changes_refusal_run(job->args);
+}
+
+unsigned long long cli_changes_refusal(const CliGitChangesCfg *args)
+{
+    CliChangesRefusalJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_refusal_job, &job);
+    return job.out;
+}
+
+static int cli_changes_sync_run(const CliGitChangesCfg *args)
 {
     *args->ahead = s_changes.ahead;
     *args->behind = s_changes.behind;
     return s_changes.followed;
 }
 
-int cli_changes_pull(const CliGitChangesCfg *args)
+// One cli_changes_sync as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesSyncJob;
+
+static void cli_changes_sync_job(void *context)
+{
+    CliChangesSyncJob *const job = context;
+    job->out = cli_changes_sync_run(job->args);
+}
+
+int cli_changes_sync(const CliGitChangesCfg *args)
+{
+    CliChangesSyncJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_sync_job, &job);
+    return job.out;
+}
+
+static int cli_changes_pull_run(const CliGitChangesCfg *args)
 {
     const int pulled =
         EMBED_CALL(remote_run, ChangesCtx, .root = args->root, .run = cli_git_root_out_count_err_msg.pull);
@@ -1533,7 +1829,27 @@ int cli_changes_pull(const CliGitChangesCfg *args)
     return pulled;
 }
 
-int cli_changes_push(const CliGitChangesCfg *args)
+// One cli_changes_pull as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesPullJob;
+
+static void cli_changes_pull_job(void *context)
+{
+    CliChangesPullJob *const job = context;
+    job->out = cli_changes_pull_run(job->args);
+}
+
+int cli_changes_pull(const CliGitChangesCfg *args)
+{
+    CliChangesPullJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_pull_job, &job);
+    return job.out;
+}
+
+static int cli_changes_push_run(const CliGitChangesCfg *args)
 {
     const int pushed =
         EMBED_CALL(remote_run, ChangesCtx, .root = args->root, .run = cli_git_root_out_count_err_msg.push);
@@ -1541,7 +1857,27 @@ int cli_changes_push(const CliGitChangesCfg *args)
     return pushed;
 }
 
-int cli_changes_rollback(const CliGitChangesCfg *args)
+// One cli_changes_push as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesPushJob;
+
+static void cli_changes_push_job(void *context)
+{
+    CliChangesPushJob *const job = context;
+    job->out = cli_changes_push_run(job->args);
+}
+
+int cli_changes_push(const CliGitChangesCfg *args)
+{
+    CliChangesPushJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_push_job, &job);
+    return job.out;
+}
+
+static int cli_changes_rollback_run(const CliGitChangesCfg *args)
 {
     if (s_changes.taken == 0u)
     {
@@ -1577,4 +1913,24 @@ int cli_changes_rollback(const CliGitChangesCfg *args)
         }
     }
     return 1;
+}
+
+// One cli_changes_rollback as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliGitChangesCfg *args;
+    int out;
+} CliChangesRollbackJob;
+
+static void cli_changes_rollback_job(void *context)
+{
+    CliChangesRollbackJob *const job = context;
+    job->out = cli_changes_rollback_run(job->args);
+}
+
+int cli_changes_rollback(const CliGitChangesCfg *args)
+{
+    CliChangesRollbackJob job = {args, 0};
+    cli_job_ring_run(&s_changes_jobs, cli_changes_rollback_job, &job);
+    return job.out;
 }
