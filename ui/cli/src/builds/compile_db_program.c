@@ -17,8 +17,6 @@ typedef struct
     CliProgram best;
 } CliProgramSearch;
 
-static CliProgramSearch s_search;
-
 typedef struct
 {
     const char *path;
@@ -48,6 +46,7 @@ typedef struct
     const char *reply_folder;
     const char *compiler_read;
     const char *info;
+    CliProgramSearch *search;
 } CompileDbProgramCtx;
 // a path as the search compares paths: with forward slashes, and on Windows in lower case
 EMBED_INLINE void cli_same(const CompileDbProgramCtx *args)
@@ -89,14 +88,14 @@ EMBED_INLINE void cli_program_append(const CompileDbProgramCtx *args)
 {
     int debugging = args->debugging;
     unsigned long long time = args->time;
-    const int higher = !s_search.found || (debugging > s_search.debugging) ||
-                       ((debugging == s_search.debugging) && (time >= s_search.time));
+    const int higher = !args->search->found || (debugging > args->search->debugging) ||
+                       ((debugging == args->search->debugging) && (time >= args->search->time));
     if (higher)
     {
-        s_search.found = 1;
-        s_search.debugging = debugging;
-        s_search.time = time;
-        s_search.best = *args->program;
+        args->search->found = 1;
+        args->search->debugging = debugging;
+        args->search->time = time;
+        args->search->best = *args->program;
     }
 }
 
@@ -148,7 +147,7 @@ EMBED_INLINE int cli_source_want(const CompileDbProgramCtx *args)
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->source, .relative = path, .joined = full);
     }
     EMBED_CALL(cli_same, CompileDbProgramCtx, .path = full, .out = compared);
-    return cellul.eq(&(CatenaFinitaCfg){.src = compared, .other = s_search.required, .cap = CLI_POOL_BYTES});
+    return cellul.eq(&(CatenaFinitaCfg){.src = compared, .other = args->search->required, .cap = CLI_POOL_BYTES});
 }
 
 // the first artifact of the target that is a program, not its symbols or import library, into `program`: 1, or 0
@@ -228,8 +227,8 @@ EMBED_INLINE void cli_cmake_target(const CompileDbProgramCtx *args)
          (matched == CLI_REPLY_NONE) && (one != CLI_REPLY_NONE);
          one = EMBED_CALL(cli_reply.next, CliReplyCfg, .reply = args->target, .item = one))
     {
-        matched = EMBED_CALL(cli_source_want, CompileDbProgramCtx, .target = args->target, .item = one,
-                             .source = args->source)
+        matched = EMBED_CALL(cli_source_want, CompileDbProgramCtx, .search = args->search, .target = args->target,
+                             .item = one, .source = args->source)
                       ? one
                       : CLI_REPLY_NONE;
     }
@@ -278,7 +277,7 @@ EMBED_INLINE void cli_cmake_target(const CompileDbProgramCtx *args)
     }
     EMBED_CALL(cli_chain_compiler, CompileDbProgramCtx, .chains_file = args->chains_file, .chains = args->chains,
                .language = language, .compiler = found.compiler);
-    EMBED_CALL(cli_program_append, CompileDbProgramCtx,
+    EMBED_CALL(cli_program_append, CompileDbProgramCtx, .search = args->search,
                .debugging = EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = args->config, .one = "debug",
                                        .other = "relwithdebinfo"),
                .time = args->time, .program = &found);
@@ -373,8 +372,9 @@ EMBED_INLINE void cli_cmake_programs(const CompileDbProgramCtx *args)
             if (EMBED_CALL(cli_reply_file_read, CompileDbProgramCtx, .reply = &model, .node = at,
                            .folder = args->reply_folder, .file = &target))
             {
-                EMBED_CALL(cli_cmake_target, CompileDbProgramCtx, .target = &target, .chains_file = &chains_file,
-                           .chains = chains, .source = source, .build = build, .config = config, .time = stamped.time);
+                EMBED_CALL(cli_cmake_target, CompileDbProgramCtx, .search = args->search, .target = &target,
+                           .chains_file = &chains_file, .chains = chains, .source = source, .build = build,
+                           .config = config, .time = stamped.time);
                 EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .reply_out = &target);
             }
         }
@@ -427,7 +427,7 @@ EMBED_INLINE int cli_sources_required(const CompileDbProgramCtx *args)
             continue;
         }
         EMBED_CALL(cli_same, CompileDbProgramCtx, .path = path, .out = compared);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = compared, .other = s_search.required, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = compared, .other = args->search->required, .cap = CLI_POOL_BYTES}))
         {
             return 1;
         }
@@ -477,8 +477,10 @@ EMBED_INLINE void cli_meson_programs(const CompileDbProgramCtx *args)
         {
             const unsigned long long sources = EMBED_CALL(cli_reply_object.member, CliReplyObjectCfg, .reply = &reply,
                                                           .object = one, .key = "sources");
-            group =
-                EMBED_CALL(cli_sources_required, CompileDbProgramCtx, .reply = &reply, .node = sources) ? one : group;
+            group = EMBED_CALL(cli_sources_required, CompileDbProgramCtx, .search = args->search, .reply = &reply,
+                               .node = sources)
+                        ? one
+                        : group;
         }
         CliProgram found;
         if ((group == CLI_REPLY_NONE) ||
@@ -513,7 +515,7 @@ EMBED_INLINE void cli_meson_programs(const CompileDbProgramCtx *args)
         EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.config, .size = sizeof(found.config), .text = config);
         EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = found.compiler, .size = sizeof(found.compiler),
                    .text = EMBED_CALL(cli_meson_compiler_type, CompileDbProgramCtx, .compiler_read = compiler));
-        EMBED_CALL(cli_program_append, CompileDbProgramCtx,
+        EMBED_CALL(cli_program_append, CompileDbProgramCtx, .search = args->search,
                    .debugging = EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = config, .one = "debug",
                                            .other = "debugoptimized"),
                    .time = stamped.time, .program = &found);
@@ -521,36 +523,51 @@ EMBED_INLINE void cli_meson_programs(const CompileDbProgramCtx *args)
     EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .reply_out = &reply);
 }
 
-int cli_compile_db_program_get(const CliCompileDbRootFileCfg *args)
+// cli_compile_db_program_get, with its state in the cell `search`
+static int cli_compile_db_program_get_with(const CliCompileDbRootFileCfg *args, CliProgramSearch *search)
 {
     CliProgram *program = args->program;
     static const char *const s_reply[4] = {".cmake", "api", "v1", "reply"};
     static const char *const s_info[1] = {"meson-info"};
-    EMBED_CALL(cli_same, CompileDbProgramCtx, .path = args->file, .out = s_search.required);
-    s_search.found = 0;
+    EMBED_CALL(cli_same, CompileDbProgramCtx, .path = args->file, .out = search->required);
+    search->found = 0;
     EMBED_CALL(cli_compile_db_found_top_internal.compile_found_alloc, CliCompileDbFoundTopCtx,
-               .found = &s_search.folders);
+               .found = &search->folders);
     char top[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = "build/cmake", .joined = top);
     EMBED_CALL(cli_compile_db_found_internal.compile_folders_by_name, CliCompileDbFoundCtx, .top = top, .tail = s_reply,
-               .count = 4u, .found = &s_search.folders);
-    for (unsigned int at = 0u; at < s_search.folders.count; at += 1u)
+               .count = 4u, .found = &search->folders);
+    for (unsigned int at = 0u; at < search->folders.count; at += 1u)
     {
-        EMBED_CALL(cli_cmake_programs, CompileDbProgramCtx, .reply_folder = s_search.folders.path[at]);
+        EMBED_CALL(cli_cmake_programs, CompileDbProgramCtx, .search = search, .reply_folder = search->folders.path[at]);
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = "build/meson", .joined = top);
     EMBED_CALL(cli_compile_db_found_internal.compile_folders_by_name, CliCompileDbFoundCtx, .top = top, .tail = s_info,
-               .count = 1u, .found = &s_search.folders);
-    for (unsigned int at = 0u; at < s_search.folders.count; at += 1u)
+               .count = 1u, .found = &search->folders);
+    for (unsigned int at = 0u; at < search->folders.count; at += 1u)
     {
-        EMBED_CALL(cli_meson_programs, CompileDbProgramCtx, .info = s_search.folders.path[at]);
+        EMBED_CALL(cli_meson_programs, CompileDbProgramCtx, .search = search, .info = search->folders.path[at]);
     }
-    const int found = s_search.found;
+    const int found = search->found;
     if (found)
     {
-        *program = s_search.best;
+        *program = search->best;
     }
-    g_platform_guard->persistent_buf_release(s_search.folders.path, g_cli_compile_owner);
-    s_search.folders = (CliFoundFolders){NULL, 0u, 0u};
+    g_platform_guard->persistent_buf_release(search->folders.path, g_cli_compile_owner);
+    search->folders = (CliFoundFolders){NULL, 0u, 0u};
     return found;
+}
+
+int cli_compile_db_program_get(const CliCompileDbRootFileCfg *args)
+{
+    CliProgramSearch *const search = g_platform_guard->temporary_buf_alloc(sizeof(*search), g_cli_compile_owner);
+    if (search == NULL)
+    {
+        return 0;
+    }
+    // the cell starts zero, as the static did
+    memor.set(&(MemoriaCfg){.dst = search, .val = 0, .bytes = sizeof(*search)});
+    const int done = cli_compile_db_program_get_with(args, search);
+    g_platform_guard->persistent_buf_release(search, g_cli_compile_owner);
+    return done;
 }
