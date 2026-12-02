@@ -8,8 +8,52 @@
 #include "command_line.h"
 #include "command_line_internal.h"
 
-static const char *s_input[CLI_LAUNCH_ARGS];
-static CliOutcome s_outcome;
+// What the process works in: the words that it took, what they came to, and the texts of a command that acts in the
+// window. It is a cell of the temporary tier that the main takes and gives back
+typedef struct
+{
+    const char *input[CLI_LAUNCH_ARGS];
+    CliOutcome outcome;
+    char words[CLI_LAUNCH_TEXT];
+    char msg_buf[(CLI_LAUNCH_TEXT * 2u) + 64u];
+} CliImperoScratch;
+
+typedef struct
+{
+    int count;
+    char **supplied;
+    CliImperoScratch *scratch;
+} ImperoCtx;
+
+// the command of the words `supplied` run through the cell `scratch`, and its code
+static int impero_with(const ImperoCtx *args)
+{
+    CliImperoScratch *const scratch = args->scratch;
+    const unsigned int words =
+        EMBED_CALL(cli_capacity_count_internal.arguments, CliCapacityCountCtx, .count_i32 = args->count,
+                   .supplied = args->supplied, .words_read = scratch->input, .capacity_u32 = CLI_LAUNCH_ARGS);
+    // the one command this process runs is one lane's: its own cells are the lane's and are rewound as it ends
+    EMBED_CALL(cli_command_line_input.run, CliCommandLineInputCfg, .supplied = scratch->input, .count = words,
+               .outcome = &scratch->outcome);
+    cli_scripts_end();
+    cli_overseer_end();
+    cli_pool_peaks_report();
+    if (!scratch->outcome.window)
+    {
+        return scratch->outcome.code;
+    }
+    VerbaLinea launch = {scratch->words, sizeof(scratch->words), 0ULL};
+    EMBED_CALL(cli_command_line_launch_out.launch_words, CliCommandLineLaunchOutCfg, .launch = &scratch->outcome,
+               .out = &launch);
+    (void)mmgr_line_finish(&launch);
+    VerbaLinea msg = {scratch->msg_buf, sizeof(scratch->msg_buf), 0ULL};
+    mmgr_line_put(&msg, scratch->words);
+    mmgr_line_put(&msg, " acts in the window, which impero opens: imp ");
+    mmgr_line_put(&msg, scratch->words);
+    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->msg_buf,
+               .size = mmgr_line_ok(&msg) ? msg.at : 0ULL);
+    return CLI_WRONG;
+}
 
 int program_main(int count, char **supplied)
 {
@@ -29,30 +73,15 @@ int program_main(int count, char **supplied)
     }
     // every process a command starts is under this one, and ends with it
     (void)cli_container_init();
-    const unsigned int words =
-        EMBED_CALL(cli_capacity_count_internal.arguments, CliCapacityCountCtx, .count_i32 = count, .supplied = supplied,
-                   .words_read = s_input, .capacity_u32 = CLI_LAUNCH_ARGS);
-    // the one command this process runs is one lane's: its own cells are the lane's and are rewound as it ends
-    EMBED_CALL(cli_command_line_input.run, CliCommandLineInputCfg, .supplied = s_input, .count = words,
-               .outcome = &s_outcome);
-    cli_scripts_end();
-    cli_overseer_end();
-    cli_pool_peaks_report();
-    if (!s_outcome.window)
+    CliImperoScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
+    // where the cells cannot meet the process, it ends as a step that could not start
+    if (scratch == NULL)
     {
-        return s_outcome.code;
+        return CLI_NO_CODE;
     }
-    static char s_words[CLI_LAUNCH_TEXT];
-    VerbaLinea launch = {s_words, sizeof(s_words), 0ULL};
-    EMBED_CALL(cli_command_line_launch_out.launch_words, CliCommandLineLaunchOutCfg, .launch = &s_outcome,
-               .out = &launch);
-    (void)mmgr_line_finish(&launch);
-    static char s_msg_buf[CLI_LAUNCH_TEXT * 2u + 64u];
-    VerbaLinea msg = {s_msg_buf, sizeof(s_msg_buf), 0ULL};
-    mmgr_line_put(&msg, s_words);
-    mmgr_line_put(&msg, " acts in the window, which impero opens: imp ");
-    mmgr_line_put(&msg, s_words);
-    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_msg_buf,
-               .size = mmgr_line_ok(&msg) ? msg.at : 0ULL);
-    return CLI_WRONG;
+    // the cell starts zero, as the statics did
+    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
+    const int code = EMBED_CALL(impero_with, ImperoCtx, .count = count, .supplied = supplied, .scratch = scratch);
+    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    return code;
 }
