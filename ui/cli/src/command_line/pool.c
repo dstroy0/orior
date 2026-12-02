@@ -4,6 +4,7 @@
 // program's request while no cell is out. Also the lines that grow on the temporary tier, and the reports. The reports
 // read the cellblock's peaks and the owner table off their atomic words. The call writes them at a command's end
 #include "pool.h"
+#include "job_ring.h"
 #include "rings.h"
 
 #include "cli_internal.h"
@@ -108,15 +109,16 @@ int cli_pool_made(unsigned long long bytes)
     // The rings' records take their places over their parts of the rings block before any thread takes a ticket. That
     // is with each emptied pool, and at the first request whether the pool empties. The block is no part of the
     // pool. The entry of the platform can leave a cell out before program_main, and the first request then empties
-    // nothing
-    static int s_rings_placed;
+    // nothing. The mark of the first places goes to 1, and the old mark comes back, in one exchange
+    static embed_atomic_u32 s_rings_placed;
     const int emptied = (bytes <= CLI_POOL_BYTES) &&
                         platform_open(CLI_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA) &&
                         platform_pool_emptied(bytes);
-    if (emptied || !s_rings_placed)
+    const unsigned int placed =
+        EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg, .word = &s_rings_placed, .value = 1u);
+    if (emptied || (placed == 0u))
     {
         cli_rings.positioned();
-        s_rings_placed = 1;
     }
     return emptied;
 }
@@ -164,10 +166,13 @@ void cli_pool_owners_write(VerbaLinea *out)
     }
 }
 
-// the in-use count of each owner at the last telemetry line, which only the window's main thread reads and writes
+// the in-use count of each owner at the last telemetry line
 static unsigned long long s_pool_telemetry_in_use[MMGR_CARCER_OWNERS];
 
-void cli_pool_telemetry_log(void)
+// The jobs of the telemetry lines, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_pool_telemetry_jobs = CLI_JOB_RING_INIT(s_pool_telemetry_jobs);
+
+static void cli_pool_telemetry_log_run(void)
 {
     // The reads come first and the writes after them, because a line can take a cell of the same cellblock
     PoolOwnerRead owners[MMGR_CARCER_OWNERS];
@@ -251,6 +256,18 @@ void cli_pool_telemetry_log(void)
             EMBED_CALL(pool_log, PoolCtx, .type = "touches", .line = &line);
         }
     }
+}
+
+// cli_pool_telemetry_log as a job, with no context
+static void cli_pool_telemetry_log_job(void *context)
+{
+    (void)context;
+    cli_pool_telemetry_log_run();
+}
+
+void cli_pool_telemetry_log(void)
+{
+    cli_job_ring_run(&s_pool_telemetry_jobs, cli_pool_telemetry_log_job, NULL);
 }
 
 void cli_pool_peaks_report(void)
