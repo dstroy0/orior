@@ -33,6 +33,14 @@
 #include "embed_types.h"
 #include "test_clock.h"
 
+// the menus open, copied out of the jobs of the menus at this read
+static CliMenusOpen menus_open(void)
+{
+    CliMenusOpen open_menus;
+    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
+    return open_menus;
+}
+
 static GuiWindow s_window;
 static char s_root[CLI_PATH_MAX_LEN];
 
@@ -277,7 +285,7 @@ static int row_chosen(const char *title, const char *label, CliItem *item)
     cli_menus_bar(&(CliMenusCfg){.displayed = cli_menu_titles(), .folded = 0});
     cli_menus_title_press(&(CliMenusCfg){.at = at});
     int chosen = -1;
-    for (unsigned int row = 0u; (g_cli_menus_open.levels != 0u) && (row < g_cli_menus_open.level[0].rows); row += 1u)
+    for (unsigned int row = 0u; (menus_open().levels != 0u) && (row < menus_open().level[0].rows); row += 1u)
     {
         if (cli_menus_row(&(CliMenusCfg){.level = 0u, .at = row, .item = item}) &&
             cellul.eq(&(CatenaFinitaCfg){
@@ -297,7 +305,7 @@ static int reduce_motion_on(void)
 {
     CliItem item;
     (void)row_chosen("View", "Reduce Motion", &item);
-    return g_cli_menus_open.checked(&item);
+    return menus_open().checked(&item);
 }
 
 static void saves_checked(void)
@@ -2028,22 +2036,22 @@ static void terminal_menu_checked(void)
     cli_check(caret_ink_at(cli_clock_milliseconds()) == 0u,
               "the editor's caret is hidden while the terminal has the keys");
     key_pressed("ContextMenu");
-    cli_check(g_cli_menus_open.levels == 1u, "the menu key opens a menu");
-    cli_check(g_cli_menus_open.open == -1, "under no title of the bar");
-    cli_check(g_cli_menus_open.place == CLI_MENU_PLACE_TERMINAL_KEYS, "at the terminal's key field");
+    cli_check(menus_open().levels == 1u, "the menu key opens a menu");
+    cli_check(menus_open().open == -1, "under no title of the bar");
+    cli_check(menus_open().place == CLI_MENU_PLACE_TERMINAL_KEYS, "at the terminal's key field");
     CliItem first;
     cli_check(
         cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 0u, .item = &first}) &&
             cellul.eq(&(CatenaFinitaCfg){.src = first.label, .cap = CLI_POOL_BYTES, .other = "Copy", .other_cap = 5u}),
         "the terminal's menu, Copy first");
-    cli_check(g_cli_menus_open.level[0].pointed == 1, "the first row that can be chosen marked");
+    cli_check(menus_open().level[0].pointed == 1, "the first row that can be chosen marked");
     key_pressed("Down");
     key_pressed("ContextMenu");
-    cli_check((g_cli_menus_open.levels == 1u) && (g_cli_menus_open.level[0].pointed == 3),
+    cli_check((menus_open().levels == 1u) && (menus_open().level[0].pointed == 3),
               "the menu key on a menu open does nothing");
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(GuiInput){.type = GUI_INPUT_MENU, .x = 700, .y = 200});
-    cli_check(g_cli_menus_open.levels == 0u, "a right press away from it closes it");
+    cli_check(menus_open().levels == 0u, "a right press away from it closes it");
     (void)asked("toggle", NULL);
 }
 
@@ -2059,8 +2067,7 @@ static void tab_menu_checked(void)
     const GuiRect tabs = s_window.frame.tabs;
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(GuiInput){.type = GUI_INPUT_MENU, .x = tabs.x + 20, .y = tabs.y + (tabs.height / 2)});
-    cli_check((g_cli_menus_open.levels == 1u) && (g_cli_menus_open.open == -1),
-              "a right press on the tab opens its menu");
+    cli_check((menus_open().levels == 1u) && (menus_open().open == -1), "a right press on the tab opens its menu");
     CliItem row;
     cli_check(
         cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 0u, .item = &row}) &&
@@ -2075,9 +2082,9 @@ static void tab_menu_checked(void)
               "Close All third");
     cli_check(cli_menus_row(&(CliMenusCfg){.level = 0u, .at = 3u, .item = &row}) && row.line,
               "a line after the closes");
-    cli_check(g_cli_menus_open.level[0].rows == 14u, "fourteen rows, the list's Tab popup");
+    cli_check(menus_open().level[0].rows == 14u, "fourteen rows, the list's Tab popup");
     key_pressed("Escape");
-    cli_check(g_cli_menus_open.levels == 0u, "Escape closes it");
+    cli_check(menus_open().levels == 0u, "Escape closes it");
 }
 
 // The view's menu from the keys. The menu key and Shift+F10 open the editor's menu at the caret while the editor has
@@ -2088,15 +2095,14 @@ static void editor_menu_checked(void)
     cli_check(tab_opened("first.txt"), "a file opens for the editor's menu");
     typed("x");
     key_pressed("ContextMenu");
-    cli_check((g_cli_menus_open.levels == 1u) && (g_cli_menus_open.open == -1) &&
-                  (g_cli_menus_open.place == CLI_MENU_PLACE_POINT),
+    cli_check((menus_open().levels == 1u) && (menus_open().open == -1) && (menus_open().place == CLI_MENU_PLACE_POINT),
               "the menu key opens the editor's menu at a point while the editor has the keys");
     key_pressed("Escape");
-    cli_check(g_cli_menus_open.levels == 0u, "Escape closes the editor's menu");
+    cli_check(menus_open().levels == 0u, "Escape closes the editor's menu");
     key_pressed("Shift+F10");
-    cli_check(g_cli_menus_open.levels == 1u, "Shift+F10 opens the editor's menu too");
+    cli_check(menus_open().levels == 1u, "Shift+F10 opens the editor's menu too");
     key_pressed("Escape");
-    cli_check(g_cli_menus_open.levels == 0u, "and Escape closes it again");
+    cli_check(menus_open().levels == 0u, "and Escape closes it again");
 }
 
 // Read the theme `at` of the window's into a record of the check's. Return the record, zero if `at` names none.
@@ -2198,7 +2204,7 @@ static int view_checked_on(const char *label)
 {
     CliItem item;
     (void)row_chosen("View", label, &item);
-    return g_cli_menus_open.checked(&item);
+    return menus_open().checked(&item);
 }
 
 // The sticky rows stop short of the controls' pane. The check places the view inside a long function with the edges
@@ -2461,7 +2467,7 @@ static void file_checked(void)
               "create-repository makes the folder a repository");
     CliItem item;
     (void)row_chosen("File", "Auto Save", &item);
-    cli_check(asked("auto-save", "on") && s_window.autosave && g_cli_menus_open.checked(&item),
+    cli_check(asked("auto-save", "on") && s_window.autosave && menus_open().checked(&item),
               "auto-save on shows checked");
     cli_check(!asked("auto-save-after", NULL) && (s_window.autosave_ms == GUI_WINDOW_AUTOSAVE_DEFAULT_MS),
               "auto-save-after without the seconds is refused and the rest is");
@@ -2535,7 +2541,7 @@ static void file_checked(void)
     key_pressed("Mod+Z");
     cli_check(changed(0u), "one undo takes the tidy back whole, and the tab reads changed");
     (void)row_chosen("File", "Format on Save", &item);
-    cli_check(asked("format-on-save", "on") && s_window.format_on_save && g_cli_menus_open.checked(&item),
+    cli_check(asked("format-on-save", "on") && s_window.format_on_save && menus_open().checked(&item),
               "format-on-save on shows checked");
     cli_check(asked("save", NULL) && file_reads("tidy.txt", "xalpha\nbeta\ngamma\n"),
               "a save with Format on Save on writes a file whose language no formatter formats, tidied");
@@ -2593,7 +2599,7 @@ static int state_saved(const char *key, const char *required)
 static int checks_on(const char *checks)
 {
     const CliItem item = {.label = "", .command = "", .keys = "", .args = "", .needs = "", .checks = checks};
-    return g_cli_menus_open.checked(&item);
+    return menus_open().checked(&item);
 }
 
 // The Edit menu's commands through the interface. The check fills a paragraph to the documentation margin. It records

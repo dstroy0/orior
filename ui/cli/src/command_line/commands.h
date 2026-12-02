@@ -121,7 +121,20 @@ typedef struct
     void (*fill)(const char *name);
 } CliMenusOpen;
 
-extern CliMenusOpen g_cli_menus_open;
+// What the window gives the open menus: a record that a copy of them goes into. Or its answers: whether the reader
+// cannot choose an item, and the state that an item shows. Also how it fills a list's rows by name
+typedef struct
+{
+    CliMenusOpen *open_out;
+    int (*disabled)(const CliItem *item);
+    int (*checked)(const CliItem *item);
+    void (*fill)(const char *name);
+} CliMenusOpenCfg;
+
+// the menus open, copied into `open_out` (commands.c)
+void cli_menus_open_copy(const CliMenusOpenCfg *args);
+// the window's answers `disabled`, `checked` and `fill` given to the open menus (commands.c)
+void cli_menus_answers(const CliMenusOpenCfg *args);
 
 // how many menus take a title on the bar (commands.c)
 unsigned int cli_menu_titles(void);
@@ -164,6 +177,9 @@ typedef struct
 unsigned int cli_menu_title_menu(const CliMenusCfg *args);
 // the title of the menu `menu`, which lasts as long as the program runs (commands.c)
 const char *cli_menu_title_text(const CliMenusCfg *args);
+// 1 where the window's answer says that the reader cannot choose the item at `rows`, and 0 where it has no answer
+// (commands.c)
+int cli_menus_disabled(const CliMenusCfg *args);
 // the row `at` of the menu open at `level`, read into `item`: 1, or 0 past its rows (commands.c)
 int cli_menus_row(const CliMenusCfg *args);
 // whether the reader can mark the row: a row of items, or an item that the reader can choose (commands.c)

@@ -14,6 +14,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
+#include "job_ring.h"
 #include "pool.h"
 
 // the list as the program holds it, with a zero after it, read where it lies. Also its tokens, a cell of their count
@@ -30,7 +31,10 @@ static unsigned int s_menus;
 // the array of the command line's own words, 0 where the list has none
 static unsigned int s_line;
 
-int cli_commands_read(const CliCommandsCfg *args)
+// The jobs of the commands and the menus, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_menus_jobs = CLI_JOB_RING_INIT(s_menus_jobs);
+
+static int cli_commands_read_run(const CliCommandsCfg *args)
 {
     if (s_count != 0u)
     {
@@ -116,14 +120,72 @@ int cli_commands_read(const CliCommandsCfg *args)
     return 1;
 }
 
-unsigned int cli_menus(void)
+// One cli_commands_read as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsCfg *args;
+    int out;
+} CliCommandsReadJob;
+
+static void cli_commands_read_job(void *context)
+{
+    CliCommandsReadJob *const job = context;
+    job->out = cli_commands_read_run(job->args);
+}
+
+int cli_commands_read(const CliCommandsCfg *args)
+{
+    CliCommandsReadJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_commands_read_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_menus_run(void)
 {
     return s_menus;
 }
 
-unsigned int cli_line_list(void)
+// One cli_menus as a job: what the job gives back
+typedef struct
+{
+    unsigned int out;
+} CliMenusJob;
+
+static void cli_menus_job(void *context)
+{
+    CliMenusJob *const job = context;
+    job->out = cli_menus_run();
+}
+
+unsigned int cli_menus(void)
+{
+    CliMenusJob job = {0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_line_list_run(void)
 {
     return s_line;
+}
+
+// One cli_line_list as a job: what the job gives back
+typedef struct
+{
+    unsigned int out;
+} CliLineListJob;
+
+static void cli_line_list_job(void *context)
+{
+    CliLineListJob *const job = context;
+    job->out = cli_line_list_run();
+}
+
+unsigned int cli_line_list(void)
+{
+    CliLineListJob job = {0};
+    cli_job_ring_run(&s_menus_jobs, cli_line_list_job, &job);
+    return job.out;
 }
 
 typedef struct CommandsCell CommandsCell;
@@ -174,7 +236,7 @@ EMBED_INLINE void cli_member_text(const CommandsCtx *args)
     }
 }
 
-void cli_menu_title(const CliCommandsMenuTitleCfg *args)
+static void cli_menu_title_run(const CliCommandsMenuTitleCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -186,7 +248,25 @@ void cli_menu_title(const CliCommandsMenuTitleCfg *args)
                .capacity = CLI_LABEL_MAX_LEN);
 }
 
-void cli_menu_word(const CliCommandsMenuWordCfg *args)
+// One cli_menu_title as a job: what the caller asks
+typedef struct
+{
+    const CliCommandsMenuTitleCfg *args;
+} CliMenuTitleJob;
+
+static void cli_menu_title_job(void *context)
+{
+    CliMenuTitleJob *const job = context;
+    cli_menu_title_run(job->args);
+}
+
+void cli_menu_title(const CliCommandsMenuTitleCfg *args)
+{
+    CliMenuTitleJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_title_job, &job);
+}
+
+static void cli_menu_word_run(const CliCommandsMenuWordCfg *args)
 {
     EMBED_CALL(cli_commands_menu_title.menu_title, CliCommandsMenuTitleCfg, .menu = args->menu,
                .title = args->word_out);
@@ -194,7 +274,25 @@ void cli_menu_word(const CliCommandsMenuWordCfg *args)
                .size = cellul.len(&(CatenaFinitaCfg){.src = args->word_out, .cap = CLI_POOL_BYTES}));
 }
 
-void cli_menu_split(const CliCommandsMenuSplitCfg *args)
+// One cli_menu_word as a job: what the caller asks
+typedef struct
+{
+    const CliCommandsMenuWordCfg *args;
+} CliMenuWordJob;
+
+static void cli_menu_word_job(void *context)
+{
+    CliMenuWordJob *const job = context;
+    cli_menu_word_run(job->args);
+}
+
+void cli_menu_word(const CliCommandsMenuWordCfg *args)
+{
+    CliMenuWordJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_word_job, &job);
+}
+
+static void cli_menu_split_run(const CliCommandsMenuSplitCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -206,7 +304,25 @@ void cli_menu_split(const CliCommandsMenuSplitCfg *args)
                .capacity = CLI_LABEL_MAX_LEN);
 }
 
-unsigned int cli_menu_groups(const CliCommandsMenuGroupsCfg *args)
+// One cli_menu_split as a job: what the caller asks
+typedef struct
+{
+    const CliCommandsMenuSplitCfg *args;
+} CliMenuSplitJob;
+
+static void cli_menu_split_job(void *context)
+{
+    CliMenuSplitJob *const job = context;
+    cli_menu_split_run(job->args);
+}
+
+void cli_menu_split(const CliCommandsMenuSplitCfg *args)
+{
+    CliMenuSplitJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_split_job, &job);
+}
+
+static unsigned int cli_menu_groups_run(const CliCommandsMenuGroupsCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -231,6 +347,26 @@ unsigned int cli_menu_groups(const CliCommandsMenuGroupsCfg *args)
         at = s_tokens[at].next;
     }
     return count;
+}
+
+// One cli_menu_groups as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsMenuGroupsCfg *args;
+    unsigned int out;
+} CliMenuGroupsJob;
+
+static void cli_menu_groups_job(void *context)
+{
+    CliMenuGroupsJob *const job = context;
+    job->out = cli_menu_groups_run(job->args);
+}
+
+unsigned int cli_menu_groups(const CliCommandsMenuGroupsCfg *args)
+{
+    CliMenuGroupsJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_groups_job, &job);
+    return job.out;
 }
 
 // the string member `name` of the object at token `object`, located as long as the program runs; empty where it has
@@ -355,7 +491,7 @@ static unsigned long long commands_own_keys_at(const CommandsCtx *args)
     return CLI_TEXT_NONE;
 }
 
-void cli_commands_keys_own(const CliMenusCfg *args)
+static void cli_commands_keys_own_run(const CliMenusCfg *args)
 {
     const unsigned long long command_length =
         cellul.len(&(CatenaFinitaCfg){.src = args->command, .cap = CLI_LABEL_MAX_LEN});
@@ -407,6 +543,24 @@ void cli_commands_keys_own(const CliMenusCfg *args)
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = s_keys_own.pair.cell, .offset = (embed_word)pair_at, .src = &pair, .bytes = sizeof(pair)});
     s_keys_own.count += (at == s_keys_own.count) ? 1u : 0u;
+}
+
+// One cli_commands_keys_own as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliCommandsKeysOwnJob;
+
+static void cli_commands_keys_own_job(void *context)
+{
+    CliCommandsKeysOwnJob *const job = context;
+    cli_commands_keys_own_run(job->args);
+}
+
+void cli_commands_keys_own(const CliMenusCfg *args)
+{
+    CliCommandsKeysOwnJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_commands_keys_own_job, &job);
 }
 
 // The texts of the one row last read through cli_menus_row or cli_menus_own_read: its label, its args and its keys. The
@@ -552,7 +706,7 @@ static unsigned int cli_flat_count(const CommandsCtx *args)
     return count;
 }
 
-unsigned int cli_menu_items_count(const CliMenusCfg *args)
+static unsigned int cli_menu_items_count_run(const CliMenusCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -566,12 +720,52 @@ unsigned int cli_menu_items_count(const CliMenusCfg *args)
                : 0u;
 }
 
-unsigned int cli_rows_count(const CliMenusCfg *args)
+// One cli_menu_items_count as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    unsigned int out;
+} CliMenuItemsCountJob;
+
+static void cli_menu_items_count_job(void *context)
+{
+    CliMenuItemsCountJob *const job = context;
+    job->out = cli_menu_items_count_run(job->args);
+}
+
+unsigned int cli_menu_items_count(const CliMenusCfg *args)
+{
+    CliMenuItemsCountJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_items_count_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_rows_count_run(const CliMenusCfg *args)
 {
     return (args->list != 0u) ? s_tokens[args->list].count : 0u;
 }
 
-CliItem *cli_items_alloc(const CliMenusCfg *args)
+// One cli_rows_count as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    unsigned int out;
+} CliRowsCountJob;
+
+static void cli_rows_count_job(void *context)
+{
+    CliRowsCountJob *const job = context;
+    job->out = cli_rows_count_run(job->args);
+}
+
+unsigned int cli_rows_count(const CliMenusCfg *args)
+{
+    CliRowsCountJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_rows_count_job, &job);
+    return job.out;
+}
+
+static CliItem *cli_items_alloc_run(const CliMenusCfg *args)
 {
     if (args->count == 0u)
     {
@@ -589,12 +783,50 @@ CliItem *cli_items_alloc(const CliMenusCfg *args)
     return items;
 }
 
-void cli_items_release(const CliMenusCfg *args)
+// One cli_items_alloc as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    CliItem *out;
+} CliItemsAllocJob;
+
+static void cli_items_alloc_job(void *context)
+{
+    CliItemsAllocJob *const job = context;
+    job->out = cli_items_alloc_run(job->args);
+}
+
+CliItem *cli_items_alloc(const CliMenusCfg *args)
+{
+    CliItemsAllocJob job = {args, NULL};
+    cli_job_ring_run(&s_menus_jobs, cli_items_alloc_job, &job);
+    return job.out;
+}
+
+static void cli_items_release_run(const CliMenusCfg *args)
 {
     g_platform_guard->persistent_buf_release(args->items, g_cli_command_line_owner);
 }
 
-unsigned int cli_menu_rows(const CliMenusCfg *args)
+// One cli_items_release as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliItemsReleaseJob;
+
+static void cli_items_release_job(void *context)
+{
+    CliItemsReleaseJob *const job = context;
+    cli_items_release_run(job->args);
+}
+
+void cli_items_release(const CliMenusCfg *args)
+{
+    CliItemsReleaseJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_items_release_job, &job);
+}
+
+static unsigned int cli_menu_rows_run(const CliMenusCfg *args)
 {
     unsigned int count = 0u;
     unsigned int at = args->list + 1u;
@@ -626,7 +858,27 @@ unsigned int cli_menu_rows(const CliMenusCfg *args)
     return count;
 }
 
-unsigned int cli_menu_list(const CliMenusCfg *args)
+// One cli_menu_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    unsigned int out;
+} CliMenuRowsJob;
+
+static void cli_menu_rows_job(void *context)
+{
+    CliMenuRowsJob *const job = context;
+    job->out = cli_menu_rows_run(job->args);
+}
+
+unsigned int cli_menu_rows(const CliMenusCfg *args)
+{
+    CliMenuRowsJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_rows_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_menu_list_run(const CliMenusCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -638,7 +890,27 @@ unsigned int cli_menu_list(const CliMenusCfg *args)
     return ((list != 0u) && (s_tokens[list].type == CFG_JSON_ARRAY)) ? list : 0u;
 }
 
-int cli_menu_displayed(const CliMenusCfg *args)
+// One cli_menu_list as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    unsigned int out;
+} CliMenuListJob;
+
+static void cli_menu_list_job(void *context)
+{
+    CliMenuListJob *const job = context;
+    job->out = cli_menu_list_run(job->args);
+}
+
+unsigned int cli_menu_list(const CliMenusCfg *args)
+{
+    CliMenuListJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_list_job, &job);
+    return job.out;
+}
+
+static int cli_menu_displayed_run(const CliMenusCfg *args)
 {
     const unsigned int list = cli_menu_list(&(CliMenusCfg){.menu = args->menu});
     unsigned int menu_token = 0u;
@@ -653,7 +925,27 @@ int cli_menu_displayed(const CliMenusCfg *args)
            !((popup != 0u) && (s_tokens[popup].type == CFG_JSON_TRUE));
 }
 
-unsigned int cli_menu_items(const CliCommandsMenuCapacityCfg *args)
+// One cli_menu_displayed as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenuDisplayedJob;
+
+static void cli_menu_displayed_job(void *context)
+{
+    CliMenuDisplayedJob *const job = context;
+    job->out = cli_menu_displayed_run(job->args);
+}
+
+int cli_menu_displayed(const CliMenusCfg *args)
+{
+    CliMenuDisplayedJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_displayed_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_menu_items_run(const CliCommandsMenuCapacityCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -670,7 +962,27 @@ unsigned int cli_menu_items(const CliCommandsMenuCapacityCfg *args)
                : 0u;
 }
 
-int cli_menu_command(const CliCommandsMenuCfg *args)
+// One cli_menu_items as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsMenuCapacityCfg *args;
+    unsigned int out;
+} CliMenuItemsJob;
+
+static void cli_menu_items_job(void *context)
+{
+    CliMenuItemsJob *const job = context;
+    job->out = cli_menu_items_run(job->args);
+}
+
+unsigned int cli_menu_items(const CliCommandsMenuCapacityCfg *args)
+{
+    CliMenuItemsJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_items_job, &job);
+    return job.out;
+}
+
+static int cli_menu_command_run(const CliCommandsMenuCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -683,10 +995,50 @@ int cli_menu_command(const CliCommandsMenuCfg *args)
            EMBED_CALL(cli_flat_find, CommandsCtx, .list = list, .word_text = args->word_text, .item = args->item);
 }
 
-int cli_item_command(const CliCommandsMenuCfg *args)
+// One cli_menu_command as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsMenuCfg *args;
+    int out;
+} CliMenuCommandJob;
+
+static void cli_menu_command_job(void *context)
+{
+    CliMenuCommandJob *const job = context;
+    job->out = cli_menu_command_run(job->args);
+}
+
+int cli_menu_command(const CliCommandsMenuCfg *args)
+{
+    CliMenuCommandJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_command_job, &job);
+    return job.out;
+}
+
+static int cli_item_command_run(const CliCommandsMenuCfg *args)
 {
     return (args->list != 0u) && (s_tokens[args->list].type == CFG_JSON_ARRAY) &&
            EMBED_CALL(cli_flat_find, CommandsCtx, .list = args->list, .word_text = args->word_text, .item = args->item);
+}
+
+// One cli_item_command as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsMenuCfg *args;
+    int out;
+} CliItemCommandJob;
+
+static void cli_item_command_job(void *context)
+{
+    CliItemCommandJob *const job = context;
+    job->out = cli_item_command_run(job->args);
+}
+
+int cli_item_command(const CliCommandsMenuCfg *args)
+{
+    CliItemCommandJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_item_command_job, &job);
+    return job.out;
 }
 
 // the node among the rows of `list` and the rows under them whose chain is `word_text`, with its parts joined by dots,
@@ -718,7 +1070,7 @@ static int cli_chain_walk(const CommandsCtx *args)
     return 0;
 }
 
-int cli_setting_node(const CliCommandsMenuCfg *args)
+static int cli_setting_node_run(const CliCommandsMenuCfg *args)
 {
     char why[CLI_LABEL_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -729,7 +1081,27 @@ int cli_setting_node(const CliCommandsMenuCfg *args)
                       .word_text = args->word_text, .item = args->item);
 }
 
-int cli_chain_item(const CliCommandsMenuCfg *args)
+// One cli_setting_node as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsMenuCfg *args;
+    int out;
+} CliSettingNodeJob;
+
+static void cli_setting_node_job(void *context)
+{
+    CliSettingNodeJob *const job = context;
+    job->out = cli_setting_node_run(job->args);
+}
+
+int cli_setting_node(const CliCommandsMenuCfg *args)
+{
+    CliSettingNodeJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_setting_node_job, &job);
+    return job.out;
+}
+
+static int cli_chain_item_run(const CliCommandsMenuCfg *args)
 {
     char why[CLI_LABEL_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -748,7 +1120,27 @@ int cli_chain_item(const CliCommandsMenuCfg *args)
     return 0;
 }
 
-unsigned int cli_item_words_need(const CliCommandsItemCfg *args)
+// One cli_chain_item as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsMenuCfg *args;
+    int out;
+} CliChainItemJob;
+
+static void cli_chain_item_job(void *context)
+{
+    CliChainItemJob *const job = context;
+    job->out = cli_chain_item_run(job->args);
+}
+
+int cli_chain_item(const CliCommandsMenuCfg *args)
+{
+    CliChainItemJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_chain_item_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_item_words_need_run(const CliCommandsItemCfg *args)
 {
     unsigned int needed = 0u;
     unsigned int depth = 0u;
@@ -766,7 +1158,27 @@ unsigned int cli_item_words_need(const CliCommandsItemCfg *args)
     return needed;
 }
 
-int cli_menu_by_name(const CliCommandsWordCfg *args)
+// One cli_item_words_need as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsItemCfg *args;
+    unsigned int out;
+} CliItemWordsNeedJob;
+
+static void cli_item_words_need_job(void *context)
+{
+    CliItemWordsNeedJob *const job = context;
+    job->out = cli_item_words_need_run(job->args);
+}
+
+unsigned int cli_item_words_need(const CliCommandsItemCfg *args)
+{
+    CliItemWordsNeedJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_item_words_need_job, &job);
+    return job.out;
+}
+
+static int cli_menu_by_name_run(const CliCommandsWordCfg *args)
 {
     unsigned int *menu = args->menu_pointer;
     for (unsigned int at = 0u; at < s_menus; at += 1u)
@@ -782,16 +1194,130 @@ int cli_menu_by_name(const CliCommandsWordCfg *args)
     return 0;
 }
 
-const char *cli_commands_text(const CliCommandsSizeCfg *args)
+// One cli_menu_by_name as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsWordCfg *args;
+    int out;
+} CliMenuByNameJob;
+
+static void cli_menu_by_name_job(void *context)
+{
+    CliMenuByNameJob *const job = context;
+    job->out = cli_menu_by_name_run(job->args);
+}
+
+int cli_menu_by_name(const CliCommandsWordCfg *args)
+{
+    CliMenuByNameJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_by_name_job, &job);
+    return job.out;
+}
+
+static const char *cli_commands_text_run(const CliCommandsSizeCfg *args)
 {
     unsigned long long *size = args->size;
     *size = s_size;
     return s_text;
 }
 
-CliMenusOpen g_cli_menus_open = {.open = -1};
+// One cli_commands_text as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCommandsSizeCfg *args;
+    const char *out;
+} CliCommandsTextJob;
 
-unsigned int cli_menu_titles(void)
+static void cli_commands_text_job(void *context)
+{
+    CliCommandsTextJob *const job = context;
+    job->out = cli_commands_text_run(job->args);
+}
+
+const char *cli_commands_text(const CliCommandsSizeCfg *args)
+{
+    CliCommandsTextJob job = {args, NULL};
+    cli_job_ring_run(&s_menus_jobs, cli_commands_text_job, &job);
+    return job.out;
+}
+
+// the menus open, which only the jobs of the menus read and write. The window reads a copy
+static CliMenusOpen s_menus_open = {.open = -1};
+
+static void cli_menus_open_copy_run(const CliMenusOpenCfg *args)
+{
+    *args->open_out = s_menus_open;
+}
+
+// One cli_menus_open_copy as a job: what the caller asks
+typedef struct
+{
+    const CliMenusOpenCfg *args;
+} CliMenusOpenCopyJob;
+
+static void cli_menus_open_copy_job(void *context)
+{
+    CliMenusOpenCopyJob *const job = context;
+    cli_menus_open_copy_run(job->args);
+}
+
+void cli_menus_open_copy(const CliMenusOpenCfg *args)
+{
+    CliMenusOpenCopyJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_open_copy_job, &job);
+}
+
+static void cli_menus_answers_run(const CliMenusOpenCfg *args)
+{
+    s_menus_open.disabled = args->disabled;
+    s_menus_open.checked = args->checked;
+    s_menus_open.fill = args->fill;
+}
+
+// One cli_menus_answers as a job: what the caller asks
+typedef struct
+{
+    const CliMenusOpenCfg *args;
+} CliMenusAnswersJob;
+
+static void cli_menus_answers_job(void *context)
+{
+    CliMenusAnswersJob *const job = context;
+    cli_menus_answers_run(job->args);
+}
+
+void cli_menus_answers(const CliMenusOpenCfg *args)
+{
+    CliMenusAnswersJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_answers_job, &job);
+}
+
+static int cli_menus_disabled_run(const CliMenusCfg *args)
+{
+    return (s_menus_open.disabled != NULL) && s_menus_open.disabled(args->rows);
+}
+
+// One cli_menus_disabled as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusDisabledJob;
+
+static void cli_menus_disabled_job(void *context)
+{
+    CliMenusDisabledJob *const job = context;
+    job->out = cli_menus_disabled_run(job->args);
+}
+
+int cli_menus_disabled(const CliMenusCfg *args)
+{
+    CliMenusDisabledJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_disabled_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_menu_titles_run(void)
 {
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < s_menus; at += 1u)
@@ -801,7 +1327,26 @@ unsigned int cli_menu_titles(void)
     return count;
 }
 
-unsigned int cli_menu_title_menu(const CliMenusCfg *args)
+// One cli_menu_titles as a job: what the job gives back
+typedef struct
+{
+    unsigned int out;
+} CliMenuTitlesJob;
+
+static void cli_menu_titles_job(void *context)
+{
+    CliMenuTitlesJob *const job = context;
+    job->out = cli_menu_titles_run();
+}
+
+unsigned int cli_menu_titles(void)
+{
+    CliMenuTitlesJob job = {0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_titles_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_menu_title_menu_run(const CliMenusCfg *args)
 {
     unsigned int seen = 0u;
     for (unsigned int menu = 0u; menu < s_menus; menu += 1u)
@@ -818,7 +1363,27 @@ unsigned int cli_menu_title_menu(const CliMenusCfg *args)
     return 0u;
 }
 
-const char *cli_menu_title_text(const CliMenusCfg *args)
+// One cli_menu_title_menu as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    unsigned int out;
+} CliMenuTitleMenuJob;
+
+static void cli_menu_title_menu_job(void *context)
+{
+    CliMenuTitleMenuJob *const job = context;
+    job->out = cli_menu_title_menu_run(job->args);
+}
+
+unsigned int cli_menu_title_menu(const CliMenusCfg *args)
+{
+    CliMenuTitleMenuJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_title_menu_job, &job);
+    return job.out;
+}
+
+static const char *cli_menu_title_text_run(const CliMenusCfg *args)
 {
     if (args->menu >= s_menus)
     {
@@ -831,6 +1396,26 @@ const char *cli_menu_title_text(const CliMenusCfg *args)
                             .dst = &menu_token,
                             .bytes = sizeof(menu_token)});
     return EMBED_CALL(cli_member_string, CommandsCtx, .object = menu_token, .name = "title");
+}
+
+// One cli_menu_title_text as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    const char *out;
+} CliMenuTitleTextJob;
+
+static void cli_menu_title_text_job(void *context)
+{
+    CliMenuTitleTextJob *const job = context;
+    job->out = cli_menu_title_text_run(job->args);
+}
+
+const char *cli_menu_title_text(const CliMenusCfg *args)
+{
+    CliMenuTitleTextJob job = {args, NULL};
+    cli_job_ring_run(&s_menus_jobs, cli_menu_title_text_job, &job);
+    return job.out;
 }
 
 // the row `at` of the list `list` as a menu shows it. That is a line, or an item that is neither hidden nor filled in
@@ -896,10 +1481,10 @@ static unsigned int commands_list_rows(const CommandsCtx *args)
     return count;
 }
 
-int cli_menus_row(const CliMenusCfg *args)
+static int cli_menus_row_run(const CliMenusCfg *args)
 {
-    const CliMenuOpen *const menu = &g_cli_menus_open.level[args->level];
-    if ((args->level >= g_cli_menus_open.levels) || (args->at >= menu->rows))
+    const CliMenuOpen *const menu = &s_menus_open.level[args->level];
+    if ((args->level >= s_menus_open.levels) || (args->at >= menu->rows))
     {
         return 0;
     }
@@ -922,7 +1507,7 @@ int cli_menus_row(const CliMenusCfg *args)
         return EMBED_CALL(commands_list_row, CommandsCtx, .list = menu->list, .at = args->at, .item = args->item);
     }
     // the titles folded from the bar, each a row of its menu's items
-    const unsigned int title_menu = cli_menu_title_menu(&(CliMenusCfg){.at = g_cli_menus_open.displayed + args->at});
+    const unsigned int title_menu = cli_menu_title_menu(&(CliMenusCfg){.at = s_menus_open.displayed + args->at});
     *args->item = (CliItem){.label = cli_menu_title_text(&(CliMenusCfg){.menu = title_menu}),
                             .command = "",
                             .keys = "",
@@ -933,17 +1518,56 @@ int cli_menus_row(const CliMenusCfg *args)
     return 1;
 }
 
-int cli_menus_selectable(const CliMenusCfg *args)
+// One cli_menus_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusRowJob;
+
+static void cli_menus_row_job(void *context)
+{
+    CliMenusRowJob *const job = context;
+    job->out = cli_menus_row_run(job->args);
+}
+
+int cli_menus_row(const CliMenusCfg *args)
+{
+    CliMenusRowJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_row_job, &job);
+    return job.out;
+}
+
+static int cli_menus_selectable_run(const CliMenusCfg *args)
 {
     CliItem item;
     if (!cli_menus_row(&(CliMenusCfg){.level = args->level, .at = args->at, .item = &item}) || item.line)
     {
         return 0;
     }
-    const int disabled =
-        (item.list == 0u) &&
-        ((item.command[0] == '\0') || ((g_cli_menus_open.disabled != NULL) && g_cli_menus_open.disabled(&item)));
+    const int disabled = (item.list == 0u) && ((item.command[0] == '\0') ||
+                                               ((s_menus_open.disabled != NULL) && s_menus_open.disabled(&item)));
     return !disabled;
+}
+
+// One cli_menus_selectable as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusSelectableJob;
+
+static void cli_menus_selectable_job(void *context)
+{
+    CliMenusSelectableJob *const job = context;
+    job->out = cli_menus_selectable_run(job->args);
+}
+
+int cli_menus_selectable(const CliMenusCfg *args)
+{
+    CliMenusSelectableJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_selectable_job, &job);
+    return job.out;
 }
 
 // the row that the mark steps to from `from` by `by` around the menu at `level`, past lines and rows that the reader
@@ -951,7 +1575,7 @@ int cli_menus_selectable(const CliMenusCfg *args)
 static int commands_row_step(const CommandsCtx *args)
 {
     // the rows are fewer than an int counts
-    const int rows = (int)g_cli_menus_open.level[args->level].rows;
+    const int rows = (int)s_menus_open.level[args->level].rows;
     int at = args->from;
     for (int step = 0; (rows != 0) && (step < rows); step += 1)
     {
@@ -967,42 +1591,77 @@ static int commands_row_step(const CommandsCtx *args)
 // the menu at `level` opened on `list` or `own` rows, the next number taken
 static void commands_level_open(const CommandsCtx *args)
 {
-    g_cli_menus_open.serials += 1u;
-    g_cli_menus_open.level[args->level] =
-        (CliMenuOpen){args->list, args->own, 0, args->rows, -1, -1, g_cli_menus_open.serials};
+    s_menus_open.serials += 1u;
+    s_menus_open.level[args->level] = (CliMenuOpen){args->list, args->own, 0, args->rows, -1, -1, s_menus_open.serials};
 }
 
-void cli_menus_close(const CliMenusCfg *args)
+static void cli_menus_close_run(const CliMenusCfg *args)
 {
-    g_cli_menus_open.rest_due_ms = 0ULL;
-    if (args->level < g_cli_menus_open.levels)
+    s_menus_open.rest_due_ms = 0ULL;
+    if (args->level < s_menus_open.levels)
     {
-        g_cli_menus_open.levels = args->level;
+        s_menus_open.levels = args->level;
         if (args->level != 0u)
         {
-            g_cli_menus_open.level[args->level - 1u].opened = -1;
+            s_menus_open.level[args->level - 1u].opened = -1;
         }
     }
     if (args->level == 0u)
     {
-        g_cli_menus_open.open = -1;
+        s_menus_open.open = -1;
     }
+}
+
+// One cli_menus_close as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusCloseJob;
+
+static void cli_menus_close_job(void *context)
+{
+    CliMenusCloseJob *const job = context;
+    cli_menus_close_run(job->args);
+}
+
+void cli_menus_close(const CliMenusCfg *args)
+{
+    CliMenusCloseJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_close_job, &job);
+}
+
+static void cli_menus_bar_run(const CliMenusCfg *args)
+{
+    s_menus_open.displayed = args->displayed;
+    s_menus_open.folded = args->folded;
+}
+
+// One cli_menus_bar as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusBarJob;
+
+static void cli_menus_bar_job(void *context)
+{
+    CliMenusBarJob *const job = context;
+    cli_menus_bar_run(job->args);
 }
 
 void cli_menus_bar(const CliMenusCfg *args)
 {
-    g_cli_menus_open.displayed = args->displayed;
-    g_cli_menus_open.folded = args->folded;
+    CliMenusBarJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_bar_job, &job);
 }
 
-void cli_menus_title_open(const CliMenusCfg *args)
+static void cli_menus_title_open_run(const CliMenusCfg *args)
 {
     cli_menus_close(&(CliMenusCfg){.level = 0u});
     const unsigned int titles = cli_menu_titles();
-    if (g_cli_menus_open.folded && (args->at >= g_cli_menus_open.displayed))
+    if (s_menus_open.folded && (args->at >= s_menus_open.displayed))
     {
         EMBED_CALL(commands_level_open, CommandsCtx, .level = 0u, .list = 0u, .own = NULL,
-                   .rows = (titles > g_cli_menus_open.displayed) ? (titles - g_cli_menus_open.displayed) : 0u);
+                   .rows = (titles > s_menus_open.displayed) ? (titles - s_menus_open.displayed) : 0u);
     }
     else
     {
@@ -1013,14 +1672,32 @@ void cli_menus_title_open(const CliMenusCfg *args)
         EMBED_CALL(commands_level_open, CommandsCtx, .level = 0u, .list = list, .own = NULL,
                    .rows = EMBED_CALL(commands_list_rows, CommandsCtx, .list = list));
     }
-    g_cli_menus_open.levels = 1u;
+    s_menus_open.levels = 1u;
     // the titles are fewer than an int counts
-    g_cli_menus_open.open = (int)args->at;
-    g_cli_menus_open.level[0].pointed =
+    s_menus_open.open = (int)args->at;
+    s_menus_open.level[0].pointed =
         args->marked ? EMBED_CALL(commands_row_step, CommandsCtx, .level = 0u, .from = -1, .by = 1) : -1;
 }
 
-void cli_menus_row_open(const CliMenusCfg *args)
+// One cli_menus_title_open as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusTitleOpenJob;
+
+static void cli_menus_title_open_job(void *context)
+{
+    CliMenusTitleOpenJob *const job = context;
+    cli_menus_title_open_run(job->args);
+}
+
+void cli_menus_title_open(const CliMenusCfg *args)
+{
+    CliMenusTitleOpenJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_title_open_job, &job);
+}
+
+static void cli_menus_row_open_run(const CliMenusCfg *args)
 {
     CliItem item;
     if (!cli_menus_row(&(CliMenusCfg){.level = args->level, .at = args->at, .item = &item}) || (item.list == 0u) ||
@@ -1034,31 +1711,67 @@ void cli_menus_row_open(const CliMenusCfg *args)
     // A list with a `fill` row gets the window's rows for its name after its own rows. A point menu of the part's own
     // rows closes the menus first. The filled rows and a point menu then never share the rows' cell
     const char *const fill = EMBED_CALL(commands_list_fill, CommandsCtx, .list = item.list);
-    if ((fill[0] != '\0') && (g_cli_menus_open.fill != NULL))
+    if ((fill[0] != '\0') && (s_menus_open.fill != NULL))
     {
         cli_menus_own_begin();
-        g_cli_menus_open.fill(fill);
-        CliMenuOpen *const opened = &g_cli_menus_open.level[args->level + 1u];
+        s_menus_open.fill(fill);
+        CliMenuOpen *const opened = &s_menus_open.level[args->level + 1u];
         opened->filled = cli_menus_own_count();
         opened->rows += opened->filled;
     }
-    g_cli_menus_open.levels = args->level + 2u;
+    s_menus_open.levels = args->level + 2u;
     // the row is among the rows, which an int counts
-    g_cli_menus_open.level[args->level].opened = (int)args->at;
-    g_cli_menus_open.level[args->level + 1u].pointed =
+    s_menus_open.level[args->level].opened = (int)args->at;
+    s_menus_open.level[args->level + 1u].pointed =
         args->marked ? EMBED_CALL(commands_row_step, CommandsCtx, .level = args->level + 1u, .from = -1, .by = 1) : -1;
+}
+
+// One cli_menus_row_open as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusRowOpenJob;
+
+static void cli_menus_row_open_job(void *context)
+{
+    CliMenusRowOpenJob *const job = context;
+    cli_menus_row_open_run(job->args);
+}
+
+void cli_menus_row_open(const CliMenusCfg *args)
+{
+    CliMenusRowOpenJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_row_open_job, &job);
+}
+
+static void cli_menus_own_open_run(const CliMenusCfg *args)
+{
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    EMBED_CALL(commands_level_open, CommandsCtx, .level = 0u, .list = 0u, .own = args->rows, .rows = args->count);
+    s_menus_open.level[0].own_rows = args->rows == NULL;
+    s_menus_open.levels = 1u;
+    s_menus_open.place = args->place;
+    s_menus_open.x = args->x;
+    s_menus_open.y = args->y;
+    s_menus_open.level[0].pointed = EMBED_CALL(commands_row_step, CommandsCtx, .level = 0u, .from = -1, .by = 1);
+}
+
+// One cli_menus_own_open as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusOwnOpenJob;
+
+static void cli_menus_own_open_job(void *context)
+{
+    CliMenusOwnOpenJob *const job = context;
+    cli_menus_own_open_run(job->args);
 }
 
 void cli_menus_own_open(const CliMenusCfg *args)
 {
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
-    EMBED_CALL(commands_level_open, CommandsCtx, .level = 0u, .list = 0u, .own = args->rows, .rows = args->count);
-    g_cli_menus_open.level[0].own_rows = args->rows == NULL;
-    g_cli_menus_open.levels = 1u;
-    g_cli_menus_open.place = args->place;
-    g_cli_menus_open.x = args->x;
-    g_cli_menus_open.y = args->y;
-    g_cli_menus_open.level[0].pointed = EMBED_CALL(commands_row_step, CommandsCtx, .level = 0u, .from = -1, .by = 1);
+    CliMenusOwnOpenJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_open_job, &job);
 }
 
 // A row of a part's own, as built: the item, and where its label and its args stand in the own rows' text. The code
@@ -1091,14 +1804,26 @@ static unsigned long long commands_own_text(const CommandsCtx *args)
                : CLI_TEXT_NONE;
 }
 
-void cli_menus_own_begin(void)
+static void cli_menus_own_begin_run(void)
 {
     s_own.count = 0u;
     s_own.row.used = 0ULL;
     s_own.text.used = 0ULL;
 }
 
-void cli_menus_own_row(const CliMenusCfg *args)
+// cli_menus_own_begin as a job, with no context
+static void cli_menus_own_begin_job(void *context)
+{
+    (void)context;
+    cli_menus_own_begin_run();
+}
+
+void cli_menus_own_begin(void)
+{
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_begin_job, NULL);
+}
+
+static void cli_menus_own_row_run(const CliMenusCfg *args)
 {
     const unsigned long long at =
         EMBED_CALL(commands_cell_claim, CommandsCtx, .held = &s_own.row, .bytes = sizeof(CommandsOwnRow));
@@ -1114,13 +1839,43 @@ void cli_menus_own_row(const CliMenusCfg *args)
     s_own.count += 1u;
 }
 
-void cli_menus_own_line(void)
+// One cli_menus_own_row as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusOwnRowJob;
+
+static void cli_menus_own_row_job(void *context)
+{
+    CliMenusOwnRowJob *const job = context;
+    cli_menus_own_row_run(job->args);
+}
+
+void cli_menus_own_row(const CliMenusCfg *args)
+{
+    CliMenusOwnRowJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_row_job, &job);
+}
+
+static void cli_menus_own_line_run(void)
 {
     cli_menus_own_row(&(CliMenusCfg){
         .item = &(CliItem){.label = "", .command = "", .keys = "", .args = "", .needs = "", .checks = "", .line = 1}});
 }
 
-int cli_menus_own_named(const CliMenusCfg *args)
+// cli_menus_own_line as a job, with no context
+static void cli_menus_own_line_job(void *context)
+{
+    (void)context;
+    cli_menus_own_line_run();
+}
+
+void cli_menus_own_line(void)
+{
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_line_job, NULL);
+}
+
+static int cli_menus_own_named_run(const CliMenusCfg *args)
 {
     CliItem item;
     if (!cli_menus_named(&(CliMenusCfg){.name = args->command, .item = &item}))
@@ -1132,7 +1887,27 @@ int cli_menus_own_named(const CliMenusCfg *args)
     return 1;
 }
 
-int cli_menus_popup(const CliMenusCfg *args)
+// One cli_menus_own_named as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusOwnNamedJob;
+
+static void cli_menus_own_named_job(void *context)
+{
+    CliMenusOwnNamedJob *const job = context;
+    job->out = cli_menus_own_named_run(job->args);
+}
+
+int cli_menus_own_named(const CliMenusCfg *args)
+{
+    CliMenusOwnNamedJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_named_job, &job);
+    return job.out;
+}
+
+static int cli_menus_popup_run(const CliMenusCfg *args)
 {
     for (unsigned int menu = 0u; menu < s_menus; menu += 1u)
     {
@@ -1158,7 +1933,27 @@ int cli_menus_popup(const CliMenusCfg *args)
     return 0;
 }
 
-void cli_menus_own_relabel(const CliMenusCfg *args)
+// One cli_menus_popup as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusPopupJob;
+
+static void cli_menus_popup_job(void *context)
+{
+    CliMenusPopupJob *const job = context;
+    job->out = cli_menus_popup_run(job->args);
+}
+
+int cli_menus_popup(const CliMenusCfg *args)
+{
+    CliMenusPopupJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_popup_job, &job);
+    return job.out;
+}
+
+static void cli_menus_own_relabel_run(const CliMenusCfg *args)
 {
     if (args->at >= s_own.count)
     {
@@ -1173,12 +1968,49 @@ void cli_menus_own_relabel(const CliMenusCfg *args)
         .cell = s_own.row.cell, .offset = (embed_word)args->at * sizeof(row), .src = &row, .bytes = sizeof(row)});
 }
 
-unsigned int cli_menus_own_count(void)
+// One cli_menus_own_relabel as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusOwnRelabelJob;
+
+static void cli_menus_own_relabel_job(void *context)
+{
+    CliMenusOwnRelabelJob *const job = context;
+    cli_menus_own_relabel_run(job->args);
+}
+
+void cli_menus_own_relabel(const CliMenusCfg *args)
+{
+    CliMenusOwnRelabelJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_relabel_job, &job);
+}
+
+static unsigned int cli_menus_own_count_run(void)
 {
     return s_own.count;
 }
 
-int cli_menus_own_read(const CliMenusCfg *args)
+// One cli_menus_own_count as a job: what the job gives back
+typedef struct
+{
+    unsigned int out;
+} CliMenusOwnCountJob;
+
+static void cli_menus_own_count_job(void *context)
+{
+    CliMenusOwnCountJob *const job = context;
+    job->out = cli_menus_own_count_run();
+}
+
+unsigned int cli_menus_own_count(void)
+{
+    CliMenusOwnCountJob job = {0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_count_job, &job);
+    return job.out;
+}
+
+static int cli_menus_own_read_run(const CliMenusCfg *args)
 {
     if (args->at >= s_own.count)
     {
@@ -1222,7 +2054,27 @@ int cli_menus_own_read(const CliMenusCfg *args)
     return 1;
 }
 
-const char *cli_menus_own_word(const CliMenusCfg *args)
+// One cli_menus_own_read as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusOwnReadJob;
+
+static void cli_menus_own_read_job(void *context)
+{
+    CliMenusOwnReadJob *const job = context;
+    job->out = cli_menus_own_read_run(job->args);
+}
+
+int cli_menus_own_read(const CliMenusCfg *args)
+{
+    CliMenusOwnReadJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_read_job, &job);
+    return job.out;
+}
+
+static const char *cli_menus_own_word_run(const CliMenusCfg *args)
 {
     // the catalog's items carry the pattern of their args->item_args in the catalog's strings. A part's row carries the
     // word that it runs with, which stands in the part's own texts
@@ -1232,10 +2084,30 @@ const char *cli_menus_own_word(const CliMenusCfg *args)
     return ((args->item_args == NULL) || (args->item_args[0] == '\0') || catalog) ? NULL : args->item_args;
 }
 
-void cli_menus_title_press(const CliMenusCfg *args)
+// One cli_menus_own_word as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    const char *out;
+} CliMenusOwnWordJob;
+
+static void cli_menus_own_word_job(void *context)
+{
+    CliMenusOwnWordJob *const job = context;
+    job->out = cli_menus_own_word_run(job->args);
+}
+
+const char *cli_menus_own_word(const CliMenusCfg *args)
+{
+    CliMenusOwnWordJob job = {args, NULL};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_own_word_job, &job);
+    return job.out;
+}
+
+static void cli_menus_title_press_run(const CliMenusCfg *args)
 {
     // a title's place on the bar is far inside what an int represents
-    if (g_cli_menus_open.open == (int)args->at)
+    if (s_menus_open.open == (int)args->at)
     {
         cli_menus_close(&(CliMenusCfg){.level = 0u});
     }
@@ -1243,6 +2115,24 @@ void cli_menus_title_press(const CliMenusCfg *args)
     {
         cli_menus_title_open(&(CliMenusCfg){.at = args->at, .marked = 1});
     }
+}
+
+// One cli_menus_title_press as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusTitlePressJob;
+
+static void cli_menus_title_press_job(void *context)
+{
+    CliMenusTitlePressJob *const job = context;
+    cli_menus_title_press_run(job->args);
+}
+
+void cli_menus_title_press(const CliMenusCfg *args)
+{
+    CliMenusTitlePressJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_title_press_job, &job);
 }
 
 // the row `at` of the menu at `level` chosen into `chosen`, every menu closed: 1 where it has a command
@@ -1253,7 +2143,7 @@ static int commands_choose(const CommandsCtx *args)
     return read && (args->chosen->command[0] != '\0');
 }
 
-int cli_menus_row_press(const CliMenusCfg *args)
+static int cli_menus_row_press_run(const CliMenusCfg *args)
 {
     CliItem item;
     if (!cli_menus_selectable(&(CliMenusCfg){.level = args->level, .at = args->at}) ||
@@ -1264,32 +2154,70 @@ int cli_menus_row_press(const CliMenusCfg *args)
     if (item.list != 0u)
     {
         // a row's place is far inside what an int represents
-        g_cli_menus_open.level[args->level].pointed = (int)args->at;
+        s_menus_open.level[args->level].pointed = (int)args->at;
         cli_menus_row_open(&(CliMenusCfg){.level = args->level, .at = args->at, .marked = 1});
         return 0;
     }
     return EMBED_CALL(commands_choose, CommandsCtx, .level = args->level, .at = args->at, .chosen = args->chosen);
 }
 
-void cli_menus_title_move(const CliMenusCfg *args)
+// One cli_menus_row_press as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusRowPressJob;
+
+static void cli_menus_row_press_job(void *context)
+{
+    CliMenusRowPressJob *const job = context;
+    job->out = cli_menus_row_press_run(job->args);
+}
+
+int cli_menus_row_press(const CliMenusCfg *args)
+{
+    CliMenusRowPressJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_row_press_job, &job);
+    return job.out;
+}
+
+static void cli_menus_title_move_run(const CliMenusCfg *args)
 {
     // a title's place on the bar is far inside what an int represents
-    if ((g_cli_menus_open.open >= 0) && ((int)args->at != g_cli_menus_open.open))
+    if ((s_menus_open.open >= 0) && ((int)args->at != s_menus_open.open))
     {
         cli_menus_title_open(&(CliMenusCfg){.at = args->at, .marked = 0});
     }
 }
 
-void cli_menus_row_move(const CliMenusCfg *args)
+// One cli_menus_title_move as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusTitleMoveJob;
+
+static void cli_menus_title_move_job(void *context)
+{
+    CliMenusTitleMoveJob *const job = context;
+    cli_menus_title_move_run(job->args);
+}
+
+void cli_menus_title_move(const CliMenusCfg *args)
+{
+    CliMenusTitleMoveJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_title_move_job, &job);
+}
+
+static void cli_menus_row_move_run(const CliMenusCfg *args)
 {
     CliItem item;
-    if ((args->level >= g_cli_menus_open.levels) ||
+    if ((args->level >= s_menus_open.levels) ||
         !cli_menus_selectable(&(CliMenusCfg){.level = args->level, .at = args->at}) ||
         !cli_menus_row(&(CliMenusCfg){.level = args->level, .at = args->at, .item = &item}))
     {
         return;
     }
-    CliMenuOpen *const menu = &g_cli_menus_open.level[args->level];
+    CliMenuOpen *const menu = &s_menus_open.level[args->level];
     // a row's place is far inside what an int represents
     const int index = (int)args->at;
     if (menu->pointed == index)
@@ -1301,30 +2229,67 @@ void cli_menus_row_move(const CliMenusCfg *args)
     // close once the pointer rests on a row with none. The code lets go a rest begun before
     const int more = item.list != 0u;
     const int opens = more && (menu->opened != index);
-    const int closes = !more && (g_cli_menus_open.levels > (args->level + 1u));
-    g_cli_menus_open.rest_level = args->level;
-    g_cli_menus_open.rest_index = opens ? index : -1;
-    g_cli_menus_open.rest_due_ms = (opens || closes) ? (cli_clock_milliseconds() + CLI_MENU_REST_MS) : 0ULL;
+    const int closes = !more && (s_menus_open.levels > (args->level + 1u));
+    s_menus_open.rest_level = args->level;
+    s_menus_open.rest_index = opens ? index : -1;
+    s_menus_open.rest_due_ms = (opens || closes) ? (cli_clock_milliseconds() + CLI_MENU_REST_MS) : 0ULL;
+}
+
+// One cli_menus_row_move as a job: what the caller asks
+typedef struct
+{
+    const CliMenusCfg *args;
+} CliMenusRowMoveJob;
+
+static void cli_menus_row_move_job(void *context)
+{
+    CliMenusRowMoveJob *const job = context;
+    cli_menus_row_move_run(job->args);
+}
+
+void cli_menus_row_move(const CliMenusCfg *args)
+{
+    CliMenusRowMoveJob job = {args};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_row_move_job, &job);
+}
+
+static int cli_menus_rest_run(void)
+{
+    if ((s_menus_open.rest_due_ms == 0ULL) || (cli_clock_milliseconds() < s_menus_open.rest_due_ms))
+    {
+        return 0;
+    }
+    s_menus_open.rest_due_ms = 0ULL;
+    if (s_menus_open.rest_index >= 0)
+    {
+        // the index saved is a row's
+        cli_menus_row_open(
+            &(CliMenusCfg){.level = s_menus_open.rest_level, .at = (unsigned int)s_menus_open.rest_index, .marked = 0});
+    }
+    else
+    {
+        cli_menus_close(&(CliMenusCfg){.level = s_menus_open.rest_level + 1u});
+    }
+    return 1;
+}
+
+// One cli_menus_rest as a job: what the job gives back
+typedef struct
+{
+    int out;
+} CliMenusRestJob;
+
+static void cli_menus_rest_job(void *context)
+{
+    CliMenusRestJob *const job = context;
+    job->out = cli_menus_rest_run();
 }
 
 int cli_menus_rest(void)
 {
-    if ((g_cli_menus_open.rest_due_ms == 0ULL) || (cli_clock_milliseconds() < g_cli_menus_open.rest_due_ms))
-    {
-        return 0;
-    }
-    g_cli_menus_open.rest_due_ms = 0ULL;
-    if (g_cli_menus_open.rest_index >= 0)
-    {
-        // the index saved is a row's
-        cli_menus_row_open(&(CliMenusCfg){
-            .level = g_cli_menus_open.rest_level, .at = (unsigned int)g_cli_menus_open.rest_index, .marked = 0});
-    }
-    else
-    {
-        cli_menus_close(&(CliMenusCfg){.level = g_cli_menus_open.rest_level + 1u});
-    }
-    return 1;
+    CliMenusRestJob job = {0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_rest_job, &job);
+    return job.out;
 }
 
 // a character in lower case
@@ -1353,7 +2318,7 @@ static int commands_title_character(const CommandsCtx *args)
     const char required = EMBED_CALL(commands_lower, CommandsCtx, .character = args->name[0]);
     int taken[26] = {0};
     const unsigned int titles = cli_menu_titles();
-    for (unsigned int at = 0u; (at < titles) && (at < g_cli_menus_open.displayed); at += 1u)
+    for (unsigned int at = 0u; (at < titles) && (at < s_menus_open.displayed); at += 1u)
     {
         const char *const text =
             cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})});
@@ -1417,8 +2382,8 @@ static const char *commands_key_read(const CommandsCtx *args)
 // items under a row. Enter and Space choose or open, and a character marks the next row that it begins
 static int commands_level_key(const CommandsCtx *args)
 {
-    CliMenuOpen *const menu = &g_cli_menus_open.level[args->level];
-    const unsigned int slots = g_cli_menus_open.displayed + (g_cli_menus_open.folded ? 1u : 0u);
+    CliMenuOpen *const menu = &s_menus_open.level[args->level];
+    const unsigned int slots = s_menus_open.displayed + (s_menus_open.folded ? 1u : 0u);
     CliItem row;
     const int pointed =
         (menu->pointed >= 0) &&
@@ -1429,10 +2394,10 @@ static int commands_level_key(const CommandsCtx *args)
         {
             cli_menus_row_open(&(CliMenusCfg){.level = args->level, .at = (unsigned int)menu->pointed, .marked = 1});
         }
-        else if ((args->level == 0u) && (slots != 0u) && (g_cli_menus_open.open >= 0))
+        else if ((args->level == 0u) && (slots != 0u) && (s_menus_open.open >= 0))
         {
             // the title open is among the titles
-            cli_menus_title_open(&(CliMenusCfg){.at = ((unsigned int)g_cli_menus_open.open + 1u) % slots, .marked = 1});
+            cli_menus_title_open(&(CliMenusCfg){.at = ((unsigned int)s_menus_open.open + 1u) % slots, .marked = 1});
         }
         return 1;
     }
@@ -1442,11 +2407,11 @@ static int commands_level_key(const CommandsCtx *args)
         {
             cli_menus_close(&(CliMenusCfg){.level = args->level});
         }
-        else if ((slots != 0u) && (g_cli_menus_open.open >= 0))
+        else if ((slots != 0u) && (s_menus_open.open >= 0))
         {
             // the title open is among the titles
             cli_menus_title_open(
-                &(CliMenusCfg){.at = ((unsigned int)g_cli_menus_open.open + slots - 1u) % slots, .marked = 1});
+                &(CliMenusCfg){.at = ((unsigned int)s_menus_open.open + slots - 1u) % slots, .marked = 1});
         }
         return 1;
     }
@@ -1487,7 +2452,7 @@ static int commands_level_key(const CommandsCtx *args)
     return 1;
 }
 
-int cli_menus_key(const CliMenusCfg *args)
+static int cli_menus_key_run(const CliMenusCfg *args)
 {
     *args->chose = 0;
     int alt = 0;
@@ -1505,12 +2470,12 @@ int cli_menus_key(const CliMenusCfg *args)
         }
         return 0;
     }
-    if ((g_cli_menus_open.levels == 0u) || alt || modded)
+    if ((s_menus_open.levels == 0u) || alt || modded)
     {
         return 0;
     }
-    const unsigned int level = g_cli_menus_open.levels - 1u;
-    CliMenuOpen *const menu = &g_cli_menus_open.level[level];
+    const unsigned int level = s_menus_open.levels - 1u;
+    CliMenuOpen *const menu = &s_menus_open.level[level];
     if (EMBED_CALL(commands_is, CommandsCtx, .name = key, .required = "Escape") ||
         EMBED_CALL(commands_is, CommandsCtx, .name = key, .required = "Tab"))
     {
@@ -1538,6 +2503,26 @@ int cli_menus_key(const CliMenusCfg *args)
     }
     return EMBED_CALL(commands_level_key, CommandsCtx, .name = key, .level = level, .chosen = args->chosen,
                       .chose = args->chose);
+}
+
+// One cli_menus_key as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusKeyJob;
+
+static void cli_menus_key_job(void *context)
+{
+    CliMenusKeyJob *const job = context;
+    job->out = cli_menus_key_run(job->args);
+}
+
+int cli_menus_key(const CliMenusCfg *args)
+{
+    CliMenusKeyJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_key_job, &job);
+    return job.out;
 }
 
 // the modifiers of a key's name read off its front, into `mods`, with Ctrl and Mod the same bit. Also the key's own
@@ -1572,7 +2557,7 @@ static const char *commands_mods_read(const CommandsCtx *args)
     return name;
 }
 
-int cli_menus_keys_name(const CliMenusCfg *args)
+static int cli_menus_keys_name_run(const CliMenusCfg *args)
 {
     unsigned int keys_mods = 0u;
     unsigned long long keys_rest = 0ULL;
@@ -1587,6 +2572,26 @@ int cli_menus_keys_name(const CliMenusCfg *args)
                                        .mods = &mods, .rest = &rest);
     return (keys_rest != 0ULL) && (keys_rest == rest) && (keys_mods == mods) &&
            (memor.cmp(&(MemoriaCfg){.src = keys_key, .other = key, .bytes = rest}) == 0);
+}
+
+// One cli_menus_keys_name as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusKeysNameJob;
+
+static void cli_menus_keys_name_job(void *context)
+{
+    CliMenusKeysNameJob *const job = context;
+    job->out = cli_menus_keys_name_run(job->args);
+}
+
+int cli_menus_keys_name(const CliMenusCfg *args)
+{
+    CliMenusKeysNameJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_keys_name_job, &job);
+    return job.out;
 }
 
 // the item among the entries of the array at token `list`, those of its groups among them, read into `item`. That item
@@ -1609,7 +2614,7 @@ static int commands_flat_keyed(const CommandsCtx *args)
                         ? cellul.eq(&(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = 64ULL})
                         : ((args->item->keys[0] != '\0') &&
                            cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->keys, .name = args->name}) &&
-                           ((g_cli_menus_open.disabled == NULL) || !g_cli_menus_open.disabled(args->item)));
+                           ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item)));
                 if (matched)
                 {
                     return 1;
@@ -1627,7 +2632,7 @@ static int commands_flat_keyed(const CommandsCtx *args)
     return 0;
 }
 
-int cli_menus_keyed(const CliMenusCfg *args)
+static int cli_menus_keyed_run(const CliMenusCfg *args)
 {
     for (unsigned int menu = 0u; menu < s_menus; menu += 1u)
     {
@@ -1641,7 +2646,27 @@ int cli_menus_keyed(const CliMenusCfg *args)
     return 0;
 }
 
-int cli_menus_named(const CliMenusCfg *args)
+// One cli_menus_keyed as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusKeyedJob;
+
+static void cli_menus_keyed_job(void *context)
+{
+    CliMenusKeyedJob *const job = context;
+    job->out = cli_menus_keyed_run(job->args);
+}
+
+int cli_menus_keyed(const CliMenusCfg *args)
+{
+    CliMenusKeyedJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_keyed_job, &job);
+    return job.out;
+}
+
+static int cli_menus_named_run(const CliMenusCfg *args)
 {
     for (unsigned int menu = 0u; menu < s_menus; menu += 1u)
     {
@@ -1653,4 +2678,24 @@ int cli_menus_named(const CliMenusCfg *args)
         }
     }
     return 0;
+}
+
+// One cli_menus_named as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliMenusCfg *args;
+    int out;
+} CliMenusNamedJob;
+
+static void cli_menus_named_job(void *context)
+{
+    CliMenusNamedJob *const job = context;
+    job->out = cli_menus_named_run(job->args);
+}
+
+int cli_menus_named(const CliMenusCfg *args)
+{
+    CliMenusNamedJob job = {args, 0};
+    cli_job_ring_run(&s_menus_jobs, cli_menus_named_job, &job);
+    return job.out;
 }

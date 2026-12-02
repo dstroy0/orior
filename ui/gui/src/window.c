@@ -1413,11 +1413,19 @@ EMBED_INLINE void window_sides_positioned(const GuiWindowCtx *args)
     EMBED_CALL(window_side, GuiWindowCtx, .window = args->window);
 }
 
+// the menus open, copied out of the jobs of the menus at this read
+static CliMenusOpen window_menus_open(void)
+{
+    CliMenusOpen open_menus;
+    cli_menus_open_copy(&(CliMenusOpenCfg){.open_out = &open_menus});
+    return open_menus;
+}
+
 // The open menus closed, as menu.js closes them on a press or the wheel away from them. They also close as the window
 // resizes or its keys go to another window
 EMBED_INLINE void window_menus_close(const GuiWindowCtx *args)
 {
-    if (g_cli_menus_open.levels != 0u)
+    if (window_menus_open().levels != 0u)
     {
         cli_menus_close(&(CliMenusCfg){.level = 0u});
         args->window->pending = 1;
@@ -1608,7 +1616,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     EMBED_CALL(window_rights_answered, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_rights_ask, GuiWindowCtx, .window = args->window);
     (void)EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &args->window->claim,
-                     .menu_open = g_cli_menus_open.levels > 0u, .time_ms = cli_clock_milliseconds());
+                     .menu_open = window_menus_open().levels > 0u, .time_ms = cli_clock_milliseconds());
     const int moving =
         EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &args->window->claim, .time_ms = now_ms) ||
         (EMBED_CALL(gui_sides.slide_end_ms, GuiSidesCfg, .sides_read = &args->window->sides, .time_ms = now_ms) !=
@@ -1630,7 +1638,8 @@ static void window_tick_called(const GuiWindowCfg *args)
     args->window->autohide_moving = moving;
     // the side pane's waits reached: the pane collapsed or displayed again, or a tool's pane displayed as a preview
     if (EMBED_CALL(gui_sides.tick, GuiSidesCfg, .sides = &args->window->sides, .side_menu = &args->window->side_menu,
-                   .still = args->window->motion_still, .menu_open = g_cli_menus_open.levels > 0u, .time_ms = now_ms))
+                   .still = args->window->motion_still, .menu_open = window_menus_open().levels > 0u,
+                   .time_ms = now_ms))
     {
         EMBED_CALL(window_sides_positioned, GuiWindowCtx, .window = args->window);
     }
@@ -1733,7 +1742,7 @@ EMBED_INLINE int window_caret_cover(const GuiWindowCtx *args)
     {
         return 1;
     }
-    const unsigned int levels = g_cli_menus_open.levels;
+    const unsigned int levels = window_menus_open().levels;
     for (unsigned int level = 0u; (level < levels) && (level < GUI_MENU_LEVELS); level += 1u)
     {
         if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
@@ -1859,7 +1868,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         cli_servers_panels_due_ms(),
         cli_terminal_tabs_next_ms(),
         cli_notices_due_ms(),
-        g_cli_menus_open.rest_due_ms,
+        window_menus_open().rest_due_ms,
         EMBED_CALL(cli_runs_pane.deadline_ms, CliRunsPaneCfg, .root = cli_command_line_root(),
                    .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                            .table_read = &gui_runs_table)),
@@ -8035,7 +8044,7 @@ static void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
-    const int menu_key = (g_cli_menus_open.levels == 0u) && !args->on &&
+    const int menu_key = (window_menus_open().levels == 0u) && !args->on &&
                          (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "ContextMenu") ||
                           EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "Shift+F10"));
     if (menu_key && cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = "terminal-keys"}))
@@ -8061,7 +8070,7 @@ static void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
-    if ((g_cli_menus_open.levels == 0u) && !args->on && cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name}))
+    if ((window_menus_open().levels == 0u) && !args->on && cli_terminal_tabs_key(&(CliTerminalTabsCfg){.name = name}))
     {
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
         return;
@@ -8215,9 +8224,8 @@ static void window_start_called(const GuiWindowCfg *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg);
-    g_cli_menus_open.disabled = window_item_disabled;
-    g_cli_menus_open.checked = window_item_checked;
-    g_cli_menus_open.fill = window_menus_fill;
+    cli_menus_answers(&(CliMenusOpenCfg){
+        .disabled = window_item_disabled, .checked = window_item_checked, .fill = window_menus_fill});
     cli_servers_problems_begin(args->woken);
     cli_servers_panels_begin(&(CliServersPanelsCfg){.root = root});
     char folder[CLI_PATH_MAX_LEN];
@@ -9085,7 +9093,7 @@ static void window_hits_called(const GuiWindowHitsCfg *args)
         hits->client[clients] = window->menubar.title[at].rect;
         clients += 1u;
     }
-    const unsigned int levels = g_cli_menus_open.levels;
+    const unsigned int levels = window_menus_open().levels;
     for (unsigned int level = 0u; (level < levels) && (level < GUI_MENU_LEVELS); level += 1u)
     {
         hits->client[clients] = window->menubar.menu_rect[level];
@@ -9502,13 +9510,13 @@ EMBED_INLINE int window_shift(const GuiWindowCtx *args)
 // on any press or wheel outside them. On a menu, or on the bar's titles while the bar's menu is open, it does nothing
 EMBED_INLINE void window_menus_away(const GuiWindowCtx *args)
 {
-    if (g_cli_menus_open.levels == 0u)
+    if (window_menus_open().levels == 0u)
     {
         return;
     }
     GuiWindowHit pressed = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = args->window, .x = args->x, .y = args->y, .hit = &pressed);
-    if ((pressed.hit != CLI_HIT_MENU_ROW) && ((pressed.hit != CLI_HIT_MENU_TITLE) || (g_cli_menus_open.open < 0)))
+    if ((pressed.hit != CLI_HIT_MENU_ROW) && ((pressed.hit != CLI_HIT_MENU_TITLE) || (window_menus_open().open < 0)))
     {
         EMBED_CALL(window_menus_close, GuiWindowCtx, .window = args->window);
     }
@@ -9608,7 +9616,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     if (hit->hit == CLI_HIT_MENU_ROW)
     {
         CliItem chosen;
-        const int chose = (hit->level < g_cli_menus_open.levels) &&
+        const int chose = (hit->level < window_menus_open().levels) &&
                           cli_menus_row_press(&(CliMenusCfg){.level = hit->level, .at = hit->index, .chosen = &chosen});
         EMBED_CALL(window_menu_chosen, GuiWindowCtx, .window = window, .on = chose, .item = &chosen);
         return;
@@ -10576,7 +10584,7 @@ static void window_move(const GuiInputHandlerCfg *args)
                                       .work_top = frame->inside.y),
                    .over_parts = EMBED_CALL(window_over_parts, GuiWindowCtx, .window_read = window, .x = args->input->x,
                                             .y = args->input->y),
-                   .menu_open = g_cli_menus_open.levels > 0u, .now_ms = cli_clock_milliseconds());
+                   .menu_open = window_menus_open().levels > 0u, .now_ms = cli_clock_milliseconds());
         if (EMBED_CALL(gui_autohide.moving, GuiAutohideCfg, .autohide_read = &window->claim, .time_ms = now_ms))
         {
             window->autohide_moving = 1;

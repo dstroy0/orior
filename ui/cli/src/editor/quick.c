@@ -562,7 +562,7 @@ static void quick_commands_scored(const CliEachRowsCountCfg *each)
                                                                      .dst = &command,
                                                                      .bytes = sizeof(command)});
         const CliItem *const item = &command.item;
-        if ((g_cli_menus_open.disabled != NULL) && g_cli_menus_open.disabled(item))
+        if (cli_menus_disabled(&(CliMenusCfg){.rows = item}))
         {
             continue;
         }

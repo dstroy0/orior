@@ -40,6 +40,8 @@ static int own_row(unsigned int at, CliItem *item, char *text)
 #define MENUBAR_TEST_ROWS 60u
 
 static CliItem s_rows[MENUBAR_TEST_ROWS];
+// rows that the reader cannot choose, so that a menu of them opens with no row marked
+static CliItem s_lines[MENUBAR_TEST_ROWS];
 
 // the row of the open menu the pixel at x, y is on, the rows' count where it is on none
 static unsigned int row_at(const GuiMenubar *menubar, int x, int y)
@@ -87,6 +89,7 @@ int program_main(int word_count, char **words)
     for (unsigned int at = 0u; at < MENUBAR_TEST_ROWS; at += 1u)
     {
         s_rows[at] = (CliItem){"Row", "row", "", "", "", "", 0, 0, 0, 0, 0u};
+        s_lines[at] = (CliItem){"Row", "", "", "", "", "", 0, 0, 0, 0, 0u};
     }
     cli_menus_own_open(
         &(CliMenusCfg){.rows = s_rows, .count = MENUBAR_TEST_ROWS, .place = CLI_MENU_PLACE_POINT, .x = 300, .y = 100});
@@ -114,7 +117,7 @@ int program_main(int word_count, char **words)
     cli_check(row_at(&menubar, 310, last_y) == (MENUBAR_TEST_ROWS - 1u),
               "scrolled to its end, its last row is at its foot and no further");
 
-    g_cli_menus_open.level[0].pointed = 2;
+    cli_menus_row_move(&(CliMenusCfg){.level = 0u, .at = 2u});
     EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
     cli_check(row_at(&menubar, 310, menu.y + 1 + (GUI_ITEM_HEIGHT / 2)) == 2u,
               "a row marked anew above the rows displayed is scrolled to the top");
@@ -138,7 +141,9 @@ int program_main(int word_count, char **words)
               "a raster to draw the menu on");
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
                .color = own.colors.deep);
-    g_cli_menus_open.level[0].pointed = -1;
+    cli_menus_own_open(
+        &(CliMenusCfg){.rows = s_lines, .count = MENUBAR_TEST_ROWS, .place = CLI_MENU_PLACE_POINT, .x = 300, .y = 100});
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &menubar,
                .raster = &raster, .glyphs = &glyphs, .palette = &own.colors, .frame = &frame);
     const GuiRect drawn = menubar.menu_rect[0];
