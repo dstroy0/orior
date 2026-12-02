@@ -29,7 +29,7 @@ toolchain_where cuda > /dev/null || exit 1
 WORK="$ROOT/build/gpu_arch"
 mkdir -p "$WORK"
 
-MSVC_BIN="$(ls -d "/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC"/*/bin/Hostx64/x64 2>/dev/null | tail -1)"
+MSVC_BIN="$(toolchain_folder msvc cl)"
 if [ -z "$MSVC_BIN" ]; then
     echo "  no MSVC host compiler found. nvcc cannot build on Windows without one."
     exit 1

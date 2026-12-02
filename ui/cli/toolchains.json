@@ -89,6 +89,16 @@
       "install": {"windows": "https://visualstudio.microsoft.com/visual-cpp-build-tools/"}
     },
     {
+      "id": "winsdk",
+      "name": "Windows SDK",
+      "group": "C, C++ and CUDA",
+      "for": "rc, the resource compiler that a CUDA configure on Windows links with",
+      "programs": ["rc"],
+      "version": [],
+      "only": "windows",
+      "install": {"windows": "https://developer.microsoft.com/windows/downloads/windows-sdk/"}
+    },
+    {
       "id": "gcc",
       "name": "GCC",
       "group": "C, C++ and CUDA",

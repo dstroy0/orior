@@ -44,6 +44,19 @@ toolchain_where()
     fi
 }
 
+# `toolchain_folder <tool> [program]` prints the folder of that program, in the form of this shell's paths. On Windows
+# imp answers with a path of Windows, which the shell of Git takes as /c/... where cygpath writes it so
+toolchain_folder()
+{
+    local found
+    found="$(toolchain_where "$@")" || return 1
+    case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*) found="$(cygpath -u "$found")" ;;
+        *) ;;
+    esac
+    dirname "$found"
+}
+
 # Each program of the CUDA toolkit that imp finds, as a function of its own name that runs it. A script can run nvcc,
 # check it with command -v, or put it first in a list of words. It then reaches the toolkit off the PATH too. The
 # functions go to each script that this one starts. A program that imp does not find gets no function, and a script's

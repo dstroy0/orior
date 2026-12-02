@@ -29,7 +29,8 @@ CUB="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
 INT="$TOP/src/cu/transpiler/lstar/interface"
 KRS="$TOP/includes/parsers"
 OUT="$TOP/build/fields"
-CUDA="/c/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3"
+# the CUDA toolkit's disassembler, as this tree's imp finds it
+NVDISASM="$(toolchain_where cuda nvdisasm)" || exit 1
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) PYTHON=python ;;
     *) PYTHON=python3 ;;
@@ -91,7 +92,7 @@ while IFS= read -r line; do
     [ -f "$OUT/list.txt" ] || continue
     rm -f "$ANSWERS"
     # the airlock: the vendor reads this form's cubins before any reaches the part, the runner passed the verdict always
-    "$PYTHON" "$HERE/interface_sass_withheld.py" "$(cygpath -m "$OUT")/list.txt" "$CUDA/bin/nvdisasm" SM86 \
+    "$PYTHON" "$HERE/interface_sass_withheld.py" "$(cygpath -m "$OUT")/list.txt" "$NVDISASM" SM86 \
         "$(cygpath -m "$OUT")/cross" "$(cygpath -m "$OUT")/gated.txt"
     [ "$?" = 2 ] && { echo "  cross: the vendor's reader was not reached; this form is passed over"; continue; }
     first=0

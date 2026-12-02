@@ -302,8 +302,7 @@ exact_types_device_program()
     MINGW* | MSYS* | CYGWIN*)
         if [ -z "${HOST_FLAGS[*]+set}" ] || [ -z "${HOST_FLAGS[*]}" ]; then
             local msvc
-            msvc="$(ls -d "/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC"/*/bin/Hostx64/x64 2> /dev/null | tail -1)"
-            [ -n "$msvc" ] || msvc="$(ls -d "/c/Program Files/Microsoft Visual Studio"/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64 2> /dev/null | tail -1)"
+            msvc="$(toolchain_folder msvc cl)"
             [ -n "$msvc" ] || { echo "  no host compiler nvcc accepts on this platform was found."; return 1; }
             HOST_FLAGS=(-ccbin "$msvc" -Xcompiler /Zc:preprocessor)
         fi

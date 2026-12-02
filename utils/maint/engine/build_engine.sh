@@ -123,13 +123,13 @@ fi
 
 # A CUDA configure on Windows links with MSVC's linker and resource compiler, and CMake finds neither by name here:
 # link.exe on PATH is the shell's coreutils link, and the first windres on PATH is another toolchain's. Both are named:
-# the linker beside cl.exe, and rc.exe on PATH or the newest Windows SDK's
+# the linker beside cl.exe, and the rc.exe of the Windows SDK as this tree's imp finds it
 msvc_tools=()
 if [ "$want_cuda" -eq 1 ]; then
     case "$(uname -s 2>/dev/null)" in
         MINGW*|MSYS*|CYGWIN*)
-            linker="$(dirname "$(command -v cl.exe)")/link.exe"
-            resources="$(command -v rc.exe 2>/dev/null || ls -d "/c/Program Files (x86)/Windows Kits/10/bin"/*/x64/rc.exe 2>/dev/null | tail -1)"
+            linker="$(toolchain_folder msvc cl)/link.exe"
+            resources="$(toolchain_where winsdk rc)"
             if [ ! -f "$linker" ] || [ -z "$resources" ]; then
                 echo "No MSVC linker beside cl.exe, or no rc.exe, for the device arm." >&2
                 exit 1

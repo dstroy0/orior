@@ -55,10 +55,7 @@ fi
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
         if [ -z "${CYCLE_HOST_CCBIN:-}" ]; then
-            CYCLE_HOST_CCBIN="$(ls -d "/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC"/*/bin/Hostx64/x64 2> /dev/null | tail -1)"
-            if [ -z "$CYCLE_HOST_CCBIN" ]; then
-                CYCLE_HOST_CCBIN="$(ls -d "/c/Program Files/Microsoft Visual Studio"/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64 2> /dev/null | tail -1)"
-            fi
+            CYCLE_HOST_CCBIN="$(toolchain_folder msvc cl)"
             if [ -n "$CYCLE_HOST_CCBIN" ]; then
                 CYCLE_HOST_CCBIN="$(cygpath -w "$CYCLE_HOST_CCBIN")"
             fi

@@ -35,7 +35,8 @@ BOOT="$TOP/src/cu/transpiler/lstar/protocol"
 SIFT="$TOP/src/cu/engine/nbody/orior"
 EXACT="$TOP/includes/exact_types/integers"
 OUT="$TOP/build/writings"
-CUDA="/c/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3"
+# the CUDA toolkit's disassembler, as this tree's imp finds it
+NVDISASM="$(toolchain_where cuda nvdisasm)" || exit 1
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) PYTHON=python ;;
     *) PYTHON=python3 ;;
@@ -81,7 +82,7 @@ run_list() {
     local held="${answers%.txt}.gated.txt" first=0 guard=0 status last hung crossed
     # The airlock: the vendor reads every cubin of the list before any reaches the part. The runner always gets that
     # verdict. Without it, the runner holds every cubin off the part
-    "$PYTHON" "$HERE/interface_sass_withheld.py" "$list" "$CUDA/bin/nvdisasm" SM86 "$WIN_OUT/cross" "$held"
+    "$PYTHON" "$HERE/interface_sass_withheld.py" "$list" "$NVDISASM" SM86 "$WIN_OUT/cross" "$held"
     crossed=$?
     [ "$crossed" = 2 ] && { echo "  cross: the vendor's reader was not reached; nothing goes to the part"; return 1; }
     while :; do

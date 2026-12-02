@@ -58,12 +58,8 @@ done
 "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -o "$BINARY" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: the test did not link"; exit 1; }
 
-# The work folder holds a folder for each job, made new for each run. Where WSL mounts the ext4 filesystem of the
-# tests, the work folder is on it. A drive that WSL shares with Windows (/mnt) takes GHDL's small writes slowly
+# The work folder holds a folder for each job, made new for each run, in the build folder of the test
 WORK="$OUT/record_vhdl_work"
-if [ -d /mnt/orior_test ] && [ -w /mnt/orior_test ]; then
-    WORK="/mnt/orior_test/record_vhdl_work"
-fi
 rm -rf "$WORK"
 mkdir -p "$WORK"
 # where Yosys is on the path too, the test synthesizes each lane as well

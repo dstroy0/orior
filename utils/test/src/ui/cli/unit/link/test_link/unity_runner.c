@@ -111,8 +111,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_written_address_parses_back_to_itself, "test_a_written_address_parses_back_to_itself", 47);
   run_test(test_a_docker_address, "test_a_docker_address", 62);
   run_test(test_a_wsl_address, "test_a_wsl_address", 71);
-  run_test(test_a_local_address_is_this_machine_and_writes_back_as_itself,
-           "test_a_local_address_is_this_machine_and_writes_back_as_itself", 79);
+  run_test(test_a_local_address_is_this_machine_and_writes_back_as_itself, "test_a_local_address_is_this_machine_and_writes_back_as_itself", 79);
   run_test(test_an_address_with_no_folder_is_refused, "test_an_address_with_no_folder_is_refused", 96);
   run_test(test_a_quote_in_a_word_is_escaped, "test_a_quote_in_a_word_is_escaped", 104);
 

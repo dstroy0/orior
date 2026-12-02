@@ -140,8 +140,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_property_completes_after_its_dot, "test_a_property_completes_after_its_dot", 161);
   run_test(test_a_scope_completes, "test_a_scope_completes", 168);
   run_test(test_a_compiler_property_completes_inside_the_properties, "test_a_compiler_property_completes_inside_the_properties", 173);
-  run_test(test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are,
-           "test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are", 192);
+  run_test(test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are, "test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are", 192);
   run_test(test_every_xml_files_memory_is_released, "test_every_xml_files_memory_is_released", 228);
   run_test(test_every_models_memory_is_released, "test_every_models_memory_is_released", 235);
 

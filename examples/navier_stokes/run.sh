@@ -32,10 +32,7 @@ OBSIGNATIO_CU="$SRC/cu/engine/runtime/obsignatio"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
         BINARY="$OUT/$PROGRAM.exe"
-        MSVC_BIN="$(ls -d "/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC"/*/bin/Hostx64/x64 2>/dev/null | tail -1)"
-        if [ -z "$MSVC_BIN" ]; then
-            MSVC_BIN="$(ls -d "/c/Program Files/Microsoft Visual Studio"/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64 2>/dev/null | tail -1)"
-        fi
+        MSVC_BIN="$(toolchain_folder msvc cl)"
         if [ -z "$MSVC_BIN" ]; then
             echo "  no host compiler nvcc accepts on this platform was found."
             exit 1
