@@ -2614,23 +2614,13 @@ static void quick_fix_checked(void)
     int opened = 0;
     while (!opened && (cli_clock_milliseconds() < fixes_until))
     {
-        opened = asked("quick-fix", NULL) && (g_cli_menus_open.levels != 0u) && (cli_menus_own_count() != 0u);
+        opened = asked("quick-fix", NULL) && (cli_menus_levels() != 0u) && (cli_menus_own_count() != 0u);
         if (!opened)
         {
             stepped_for(500ULL);
         }
     }
     cli_check(opened, "Quick Fix at the error opens a menu of its fixes");
-    if (!opened)
-    {
-        // the notice says why the window refused the quick fixes
-        EngineNote engine_note;
-        engine_note_begun(&engine_note);
-        mmgr_line_put(&engine_note.line, "  quick-fix: ");
-        mmgr_line_put(&engine_note.line, (cli_notice_displayed() != NULL) ? cli_notice_displayed() : "no notice");
-        mmgr_line_ch(&engine_note.line, '\n');
-        engine_note_written(&engine_note);
-    }
     // the first row's title runs the fix
     CliItem first;
     char title[CLI_LABEL_MAX_LEN] = "";
