@@ -8,8 +8,7 @@
       "for": "the gutter's changes, the Timeline and Revert, and on Windows the bash every job runs in",
       "programs": ["git"],
       "version": ["--version"],
-      "install": {"windows": "https://git-scm.com/downloads/win", "macos": "https://git-scm.com/downloads/mac", "linux": "https://git-scm.com/downloads/linux"},
-      "places": {"windows": ["%ProgramFiles%\\Git\\cmd", "%LOCALAPPDATA%\\Programs\\Git\\cmd"], "macos": ["/opt/homebrew/bin", "/usr/local/bin"]}
+      "install": {"windows": "https://git-scm.com/downloads/win", "macos": "https://git-scm.com/downloads/mac", "linux": "https://git-scm.com/downloads/linux"}
     },
     {
       "id": "bash",
@@ -22,8 +21,7 @@
       "version": ["--version"],
       "env": "ORIOR_BASH",
       "notIn": ["System32", "WindowsApps"],
-      "install": {"windows": "https://git-scm.com/downloads/win", "any": "https://www.gnu.org/software/bash/"},
-      "places": {"windows": ["%ProgramFiles%\\Git\\bin", "%LOCALAPPDATA%\\Programs\\Git\\bin"], "macos": ["/opt/homebrew/bin", "/bin"], "linux": ["/bin", "/usr/bin"]}
+      "install": {"windows": "https://git-scm.com/downloads/win", "any": "https://www.gnu.org/software/bash/"}
     },
     {
       "id": "python",
@@ -37,8 +35,7 @@
       "version": ["--version"],
       "env": "ORIOR_PYTHON",
       "notIn": ["WindowsApps"],
-      "install": {"any": "https://www.python.org/downloads/"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*", "%ProgramFiles%\\Python3*"], "macos": ["/Library/Frameworks/Python.framework/Versions/Current/bin", "/opt/homebrew/bin"]}
+      "install": {"any": "https://www.python.org/downloads/"}
     },
     {
       "id": "pwsh",
@@ -49,8 +46,7 @@
       "programs": ["pwsh"],
       "runs": {"powershell": "{program} -NoProfile -File {file}"},
       "version": ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"],
-      "install": {"any": "https://learn.microsoft.com/powershell/scripting/install/installing-powershell"},
-      "places": {"windows": ["%ProgramFiles%\\PowerShell\\7"], "macos": ["/usr/local/microsoft/powershell/7", "/opt/homebrew/bin"], "linux": ["/opt/microsoft/powershell/7"]}
+      "install": {"any": "https://learn.microsoft.com/powershell/scripting/install/installing-powershell"}
     },
     {
       "id": "gh",
@@ -59,8 +55,7 @@
       "for": "filing error reports and bug reports as issues",
       "programs": ["gh"],
       "version": ["--version"],
-      "install": {"any": "https://cli.github.com/"},
-      "places": {"windows": ["%ProgramFiles%\\GitHub CLI"], "macos": ["/opt/homebrew/bin", "/usr/local/bin"]}
+      "install": {"any": "https://cli.github.com/"}
     },
     {
       "id": "ssh",
@@ -69,8 +64,7 @@
       "for": "trees on other machines, the tunnels to databases, profiling elsewhere and deployments, each with the reader's own keys and agent",
       "programs": ["ssh"],
       "version": ["-V"],
-      "install": {"windows": "https://learn.microsoft.com/windows-server/administration/openssh/openssh_install_firstuse", "any": "https://www.openssh.com/"},
-      "places": {"windows": ["%SystemRoot%\\System32\\OpenSSH", "%ProgramFiles%\\Git\\usr\\bin"], "any": ["/usr/bin"]}
+      "install": {"windows": "https://learn.microsoft.com/windows-server/administration/openssh/openssh_install_firstuse", "any": "https://www.openssh.com/"}
     },
     {
       "id": "cuda",
@@ -81,8 +75,7 @@
       "programs": ["nvcc"],
       "runs": {"c.cu": "{nvcc} {file} -o {out} && {out}"},
       "version": ["--version"],
-      "install": {"windows": "https://developer.nvidia.com/cuda-downloads", "linux": "https://developer.nvidia.com/cuda-downloads"},
-      "places": {"windows": ["%ProgramFiles%\\NVIDIA GPU Computing Toolkit\\CUDA\\v*\\bin"], "linux": ["/usr/local/cuda/bin"]}
+      "install": {"windows": "https://developer.nvidia.com/cuda-downloads", "linux": "https://developer.nvidia.com/cuda-downloads"}
     },
     {
       "id": "msvc",
@@ -93,8 +86,7 @@
       "programs": ["cl"],
       "version": [],
       "only": "windows",
-      "install": {"windows": "https://visualstudio.microsoft.com/visual-cpp-build-tools/"},
-      "places": {"windows": ["%ProgramFiles(x86)%\\Microsoft Visual Studio\\*\\*\\VC\\Tools\\MSVC\\*\\bin\\Hostx64\\x64", "%ProgramFiles%\\Microsoft Visual Studio\\*\\*\\VC\\Tools\\MSVC\\*\\bin\\Hostx64\\x64"]}
+      "install": {"windows": "https://visualstudio.microsoft.com/visual-cpp-build-tools/"}
     },
     {
       "id": "gcc",
@@ -107,8 +99,7 @@
       "builds": {"c.c": ["{gcc}", "-g", "-O0", "{path}", "-o", "{out}"], "c.cpp": ["{g++}", "-g", "-O0", "{path}", "-o", "{out}"], "c.cc": ["{g++}", "-g", "-O0", "{path}", "-o", "{out}"]},
       "debugger": {"program": "gdb", "args": ["--interpreter=dap"], "languages": ["c"], "systems": ["linux", "macos"], "launch": {"program": "{program}", "cwd": "{root}", "args": []}},
       "version": ["--version"],
-      "install": {"windows": "https://www.msys2.org/", "macos": "https://formulae.brew.sh/formula/gcc", "linux": "https://gcc.gnu.org/install/binaries.html"},
-      "places": {"windows": ["C:\\msys64\\ucrt64\\bin", "C:\\msys64\\mingw64\\bin", "C:\\Strawberry\\c\\bin"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin"]}
+      "install": {"windows": "https://www.msys2.org/", "macos": "https://formulae.brew.sh/formula/gcc", "linux": "https://gcc.gnu.org/install/binaries.html"}
     },
     {
       "id": "llvm",
@@ -122,8 +113,7 @@
       "debugger": {"program": "lldb-dap", "args": [], "languages": ["c", "rust"], "launch": {"program": "{program}", "cwd": "{root}", "args": [], "stopOnEntry": false}, "path": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python311", "%ProgramFiles%\\Python311"]}},
       "server": {"program": "clangd", "args": ["--header-insertion=never", "--log=error"], "languages": ["c"], "ids": {"c": "c", "h": "cpp", "cpp": "cpp", "hpp": "cpp", "cc": "cpp", "cu": "cuda-cpp", "cuh": "cuda-cpp"}, "slices": true},
       "version": ["--version"],
-      "install": {"any": "https://github.com/llvm/llvm-project/releases"},
-      "places": {"windows": ["%ProgramFiles%\\LLVM\\bin"], "macos": ["/opt/homebrew/opt/llvm/bin", "/usr/local/opt/llvm/bin"], "linux": ["/usr/bin", "/usr/lib/llvm-*/bin"]}
+      "install": {"any": "https://github.com/llvm/llvm-project/releases"}
     },
     {
       "id": "cmake",
@@ -133,8 +123,7 @@
       "uses": ["CMakeLists.txt", "*.cmake"],
       "programs": ["cmake"],
       "version": ["--version"],
-      "install": {"any": "https://cmake.org/download/"},
-      "places": {"windows": ["%ProgramFiles%\\CMake\\bin"], "macos": ["/Applications/CMake.app/Contents/bin", "/opt/homebrew/bin"], "linux": ["/usr/bin"]}
+      "install": {"any": "https://cmake.org/download/"}
     },
     {
       "id": "ninja",
@@ -144,8 +133,7 @@
       "uses": ["CMakeLists.txt", "meson.build", "build.ninja"],
       "programs": ["ninja"],
       "version": ["--version"],
-      "install": {"any": "https://github.com/ninja-build/ninja/releases"},
-      "places": {"windows": ["%ProgramFiles%\\CMake\\bin", "%ProgramFiles%\\Microsoft Visual Studio\\*\\*\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja", "%ProgramFiles(x86)%\\Microsoft Visual Studio\\*\\*\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin"]}
+      "install": {"any": "https://github.com/ninja-build/ninja/releases"}
     },
     {
       "id": "make",
@@ -155,8 +143,7 @@
       "uses": ["Makefile", "makefile", "GNUmakefile", "*.mk"],
       "programs": ["make"],
       "version": ["--version"],
-      "install": {"windows": "https://www.msys2.org/", "any": "https://www.gnu.org/software/make/"},
-      "places": {"windows": ["C:\\msys64\\usr\\bin"], "macos": ["/usr/bin"], "linux": ["/usr/bin"]}
+      "install": {"windows": "https://www.msys2.org/", "any": "https://www.gnu.org/software/make/"}
     },
     {
       "id": "rust",
@@ -171,8 +158,7 @@
       "version": ["--version"],
       "formats": ["rust"],
       "format": {"program": "rustfmt", "args": ["--edition", "{edition}"]},
-      "install": {"any": "https://rustup.rs/"},
-      "places": {"windows": ["%USERPROFILE%\\.cargo\\bin"], "any": ["~/.cargo/bin"]}
+      "install": {"any": "https://rustup.rs/"}
     },
     {
       "id": "pyright",
@@ -182,12 +168,7 @@
       "uses": ["*.py", "*.pyi"],
       "programs": ["pyright-langserver"],
       "server": {"program": "pyright-langserver", "args": ["--stdio"], "languages": ["python"]},
-      "install": {"any": "https://microsoft.github.io/pyright/#/installation"},
-      "places": {
-        "windows": ["%APPDATA%\\npm", "%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"],
-        "macos": ["/opt/homebrew/bin", "/usr/local/bin"],
-        "any": ["~/.local/bin"]
-      }
+      "install": {"any": "https://microsoft.github.io/pyright/#/installation"}
     },
     {
       "id": "node",
@@ -198,8 +179,7 @@
       "programs": ["node", "npm", "npx"],
       "runs": {"javascript": "{node} {file}"},
       "version": ["--version"],
-      "install": {"any": "https://nodejs.org/en/download"},
-      "places": {"windows": ["%ProgramFiles%\\nodejs"], "macos": ["/opt/homebrew/bin", "/usr/local/bin"], "linux": ["/usr/bin", "/usr/local/bin"]}
+      "install": {"any": "https://nodejs.org/en/download"}
     },
     {
       "id": "ruby",
@@ -210,8 +190,7 @@
       "programs": ["ruby", "gem"],
       "runs": {"ruby": "{ruby} {file}"},
       "version": ["--version"],
-      "install": {"windows": "https://rubyinstaller.org/downloads/", "any": "https://www.ruby-lang.org/en/documentation/installation/"},
-      "places": {"windows": ["C:\\Ruby3*\\bin", "C:\\tools\\ruby3*\\bin"], "macos": ["/opt/homebrew/opt/ruby/bin", "/usr/local/opt/ruby/bin"], "linux": ["/usr/bin"]}
+      "install": {"windows": "https://rubyinstaller.org/downloads/", "any": "https://www.ruby-lang.org/en/documentation/installation/"}
     },
     {
       "id": "r",
@@ -222,8 +201,7 @@
       "programs": ["Rscript", "R"],
       "runs": {"r": "{Rscript} {file}"},
       "version": ["--version"],
-      "install": {"any": "https://cran.r-project.org/"},
-      "places": {"windows": ["%ProgramFiles%\\R\\R-*\\bin"], "macos": ["/Library/Frameworks/R.framework/Resources/bin", "/opt/homebrew/bin"], "linux": ["/usr/bin"]}
+      "install": {"any": "https://cran.r-project.org/"}
     },
     {
       "id": "matlab",
@@ -233,8 +211,7 @@
       "uses": ["*.m", "*.mlx"],
       "programs": ["matlab"],
       "runs": {"matlab": "{program} -batch \"run('{path}')\""},
-      "install": {"any": "https://www.mathworks.com/downloads/"},
-      "places": {"windows": ["%ProgramFiles%\\MATLAB\\R20*\\bin"], "macos": ["/Applications/MATLAB_R20*.app/bin"], "linux": ["/usr/local/MATLAB/R20*/bin"]}
+      "install": {"any": "https://www.mathworks.com/downloads/"}
     },
     {
       "id": "octave",
@@ -245,8 +222,7 @@
       "programs": ["octave-cli", "octave"],
       "runs": {"octave": "{program} {file}", "matlab": "{program} {file}"},
       "version": ["--version"],
-      "install": {"any": "https://octave.org/download"},
-      "places": {"windows": ["%ProgramFiles%\\GNU Octave\\Octave-*\\mingw64\\bin", "%LOCALAPPDATA%\\Programs\\GNU Octave\\Octave-*\\mingw64\\bin"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin"]}
+      "install": {"any": "https://octave.org/download"}
     },
     {
       "id": "sonarqube-ide",
@@ -255,8 +231,7 @@
       "for": "SonarQube's analysis of the tree's code through the language server and analyzers SonarQube for IDE installs, and the Java it carries",
       "programs": ["java"],
       "contains": "../../../server",
-      "install": {"any": "https://marketplace.visualstudio.com/items?itemName=SonarSource.sonarlint-vscode"},
-      "places": {"windows": ["%USERPROFILE%\\.vscode\\extensions\\sonarsource.sonarlint-vscode-*\\jre\\*\\bin"], "any": ["~/.vscode/extensions/sonarsource.sonarlint-vscode-*/jre/*/bin"]}
+      "install": {"any": "https://marketplace.visualstudio.com/items?itemName=SonarSource.sonarlint-vscode"}
     },
     {
       "id": "ghidra",
@@ -266,8 +241,7 @@
       "uses": [],
       "programs": ["analyzeHeadless"],
       "version": ["-version"],
-      "install": {"any": "https://ghidra-sre.org/"},
-      "places": {"linux": ["/mnt/orior_test/tools/ghidra/*/support", "~/ghidra/*/support", "/opt/ghidra*/support", "/snap/ghidra/current/support"], "macos": ["~/ghidra/*/support", "/opt/ghidra*/support"], "windows": ["%USERPROFILE%\\ghidra\\*\\support", "%ProgramFiles%\\ghidra*\\support"]}
+      "install": {"any": "https://ghidra-sre.org/"}
     },
     {
       "id": "lean",
@@ -282,8 +256,7 @@
       "setup": {
         "windows": "d=\"$(mktemp -d)\" && curl -sSfL -o \"$d/elan.zip\" https://github.com/leanprover/elan/releases/latest/download/elan-x86_64-pc-windows-msvc.zip && unzip -q -o \"$d/elan.zip\" -d \"$d\" && \"$d/elan-init.exe\" -y --default-toolchain stable && ~/.elan/bin/lean --version; rm -rf \"$d\"",
         "any": "curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain stable && ~/.elan/bin/lean --version"
-      },
-      "places": {"windows": ["%USERPROFILE%\\.elan\\bin"], "linux": ["/mnt/orior_test/tools/elan/bin"], "any": ["~/.elan/bin"]}
+      }
     },
     {
       "id": "zig",
@@ -293,8 +266,7 @@
       "uses": ["*.zig", "*.zon"],
       "programs": ["zig"],
       "version": ["version"],
-      "install": {"any": "https://ziglang.org/download/"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Microsoft\\WinGet\\Links", "%USERPROFILE%\\scoop\\shims", "%LOCALAPPDATA%\\Programs\\zig-*"], "any": ["/opt/homebrew/bin", "/usr/local/bin", "~/.local/bin"]}
+      "install": {"any": "https://ziglang.org/download/"}
     },
     {
       "id": "zls",
@@ -304,8 +276,7 @@
       "uses": ["*.zig", "*.zon"],
       "programs": ["zls"],
       "server": {"program": "zls", "args": [], "languages": ["zig"]},
-      "install": {"any": "https://github.com/zigtools/zls/releases"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Microsoft\\WinGet\\Links", "%USERPROFILE%\\scoop\\shims"], "any": ["/opt/homebrew/bin", "/usr/local/bin", "~/.local/bin"]}
+      "install": {"any": "https://github.com/zigtools/zls/releases"}
     },
     {
       "id": "mojo",
@@ -315,8 +286,7 @@
       "uses": ["*.mojo"],
       "programs": ["mojo", "mojo-lsp-server"],
       "server": {"program": "mojo-lsp-server", "args": [], "languages": ["mojo"]},
-      "install": {"any": "https://docs.modular.com/mojo/manual/get-started"},
-      "places": {"any": ["~/.modular/bin", "~/.pixi/bin", "~/.local/bin"]}
+      "install": {"any": "https://docs.modular.com/mojo/manual/get-started"}
     },
     {
       "id": "quarto",
@@ -326,8 +296,7 @@
       "uses": ["*.qmd", "_quarto.yml"],
       "programs": ["quarto"],
       "version": ["--version"],
-      "install": {"any": "https://quarto.org/docs/get-started/"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Quarto\\bin", "%ProgramFiles%\\Quarto\\bin"], "any": ["/usr/local/bin", "/opt/quarto/bin"]}
+      "install": {"any": "https://quarto.org/docs/get-started/"}
     },
     {
       "id": "ansible-language-server",
@@ -337,8 +306,7 @@
       "uses": ["ansible.cfg"],
       "programs": ["ansible-language-server"],
       "server": {"program": "ansible-language-server", "args": ["--stdio"], "languages": ["ansible"]},
-      "install": {"any": "https://github.com/ansible/vscode-ansible"},
-      "places": {"windows": ["%APPDATA%\\npm"], "any": ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"]}
+      "install": {"any": "https://github.com/ansible/vscode-ansible"}
     },
     {
       "id": "tex",
@@ -349,8 +317,7 @@
       "programs": ["latexmk", "lualatex", "pdflatex"],
       "runs": {"tex": "{latexmk} -pdf -interaction=nonstopmode -cd {file}"},
       "version": ["-v"],
-      "install": {"windows": "https://miktex.org/download", "any": "https://tug.org/texlive/"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\MiKTeX\\miktex\\bin\\x64", "%ProgramFiles%\\MiKTeX\\miktex\\bin\\x64", "C:\\texlive\\20*\\bin\\windows", "C:\\texlive\\20*\\bin\\win64"], "macos": ["/Library/TeX/texbin"], "linux": ["/usr/local/texlive/20*/bin/x86_64-linux", "/usr/bin"]}
+      "install": {"windows": "https://miktex.org/download", "any": "https://tug.org/texlive/"}
     },
     {
       "id": "poppler",
@@ -360,8 +327,7 @@
       "uses": ["*.tex"],
       "programs": ["pdftocairo"],
       "version": ["-v"],
-      "install": {"windows": "https://miktex.org/download", "macos": "https://formulae.brew.sh/formula/poppler", "linux": "https://poppler.freedesktop.org/"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\MiKTeX\\miktex\\bin\\x64", "%ProgramFiles%\\MiKTeX\\miktex\\bin\\x64"], "macos": ["/opt/homebrew/bin", "/usr/local/bin"], "linux": ["/usr/bin"]}
+      "install": {"windows": "https://miktex.org/download", "macos": "https://formulae.brew.sh/formula/poppler", "linux": "https://poppler.freedesktop.org/"}
     },
     {
       "id": "ngspice",
@@ -371,8 +337,7 @@
       "uses": ["*.cir", "*.sp", "*.spice"],
       "programs": ["ngspice_con", "ngspice"],
       "runs": {"ngspice": "{program} -b {file}"},
-      "install": {"any": "https://ngspice.sourceforge.io/download.html"},
-      "places": {"windows": ["%ProgramFiles%\\Spice64\\bin", "C:\\Spice64\\bin"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin"]}
+      "install": {"any": "https://ngspice.sourceforge.io/download.html"}
     },
     {
       "id": "ltspice",
@@ -382,8 +347,7 @@
       "uses": ["*.asc"],
       "programs": ["LTspice", "XVIIx64"],
       "runs": {"ltspice.asc": "{program} -b {file}", "ltspice.net": "{program} -b {file}"},
-      "install": {"windows": "https://www.analog.com/en/resources/design-tools-and-calculators/ltspice-simulator.html", "macos": "https://www.analog.com/en/resources/design-tools-and-calculators/ltspice-simulator.html"},
-      "places": {"windows": ["%ProgramFiles%\\ADI\\LTspice", "%LOCALAPPDATA%\\Programs\\ADI\\LTspice", "%ProgramFiles%\\LTC\\LTspiceXVII"], "macos": ["/Applications/LTspice.app/Contents/MacOS"]}
+      "install": {"windows": "https://www.analog.com/en/resources/design-tools-and-calculators/ltspice-simulator.html", "macos": "https://www.analog.com/en/resources/design-tools-and-calculators/ltspice-simulator.html"}
     },
     {
       "id": "ghdl",
@@ -394,8 +358,7 @@
       "programs": ["ghdl"],
       "runs": {"vhdl": "{ghdl} -c --std=08 {file} -r {stem}"},
       "version": ["--version"],
-      "install": {"any": "https://github.com/ghdl/ghdl/releases"},
-      "places": {"windows": ["C:\\msys64\\ucrt64\\bin", "C:\\msys64\\mingw64\\bin"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin", "/usr/local/bin"]}
+      "install": {"any": "https://github.com/ghdl/ghdl/releases"}
     },
     {
       "id": "cces",
@@ -405,8 +368,7 @@
       "uses": ["*.dxe", "*.ldf"],
       "programs": ["cc21k", "easm21k"],
       "only": "windows",
-      "install": {"windows": "https://www.analog.com/en/resources/evaluation-hardware-and-software/software/adswt-cces.html"},
-      "places": {"windows": ["%ProgramFiles%\\Analog Devices\\CrossCore Embedded Studio *", "%ProgramFiles(x86)%\\Analog Devices\\CrossCore Embedded Studio *"]}
+      "install": {"windows": "https://www.analog.com/en/resources/evaluation-hardware-and-software/software/adswt-cces.html"}
     },
     {
       "id": "black",
@@ -418,8 +380,7 @@
       "version": ["--version"],
       "formats": ["python"],
       "format": {"program": "black", "args": ["-q", "--stdin-filename", "{file}", "-"]},
-      "install": {"any": "https://black.readthedocs.io/en/stable/getting_started.html"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"], "any": ["~/.local/bin", "/opt/homebrew/bin"]}
+      "install": {"any": "https://black.readthedocs.io/en/stable/getting_started.html"}
     },
     {
       "id": "clang-format",
@@ -431,8 +392,7 @@
       "version": ["--version"],
       "formats": ["c"],
       "format": {"program": "clang-format", "args": ["--assume-filename={file}"]},
-      "install": {"any": "https://github.com/llvm/llvm-project/releases"},
-      "places": {"windows": ["%ProgramFiles%\\LLVM\\bin", "%ProgramFiles%\\Microsoft Visual Studio\\*\\*\\VC\\Tools\\Llvm\\x64\\bin", "%ProgramFiles(x86)%\\Microsoft Visual Studio\\*\\*\\VC\\Tools\\Llvm\\x64\\bin"], "macos": ["/opt/homebrew/opt/llvm/bin", "/opt/homebrew/bin"], "linux": ["/usr/bin"]}
+      "install": {"any": "https://github.com/llvm/llvm-project/releases"}
     },
     {
       "id": "prettier",
@@ -444,8 +404,7 @@
       "version": ["--version"],
       "formats": ["javascript", "css", "html", "json", "markdown", "yaml"],
       "format": {"program": "prettier", "args": ["--stdin-filepath", "{file}"]},
-      "install": {"any": "https://prettier.io/docs/install"},
-      "places": {"windows": ["%APPDATA%\\npm"], "macos": ["/opt/homebrew/bin", "/usr/local/bin"], "linux": ["/usr/local/bin", "/usr/bin"]}
+      "install": {"any": "https://prettier.io/docs/install"}
     },
     {
       "id": "ruff",
@@ -456,8 +415,7 @@
       "programs": ["ruff"],
       "version": ["--version"],
       "checker": {"program": "ruff", "languages": ["python"], "args": ["check", "--output-format", "json", "--exit-zero", "--stdin-filename", "{file}", "-"], "stdin": true, "tree": ["check", "--output-format", "json", "--exit-zero", "."], "reads": "ruff"},
-      "install": {"any": "https://docs.astral.sh/ruff/installation/"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"], "any": ["~/.local/bin", "/opt/homebrew/bin"]}
+      "install": {"any": "https://docs.astral.sh/ruff/installation/"}
     },
     {
       "id": "flake8",
@@ -468,8 +426,7 @@
       "programs": ["flake8"],
       "version": ["--version"],
       "checker": {"program": "flake8", "languages": ["python"], "args": ["--format", "%(path)s:%(row)d:%(col)d: %(code)s %(text)s", "--stdin-display-name", "{file}", "-"], "stdin": true, "tree": ["--format", "%(path)s:%(row)d:%(col)d: %(code)s %(text)s", "."], "reads": "lines"},
-      "install": {"any": "https://flake8.pycqa.org/en/latest/"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"], "any": ["~/.local/bin"]}
+      "install": {"any": "https://flake8.pycqa.org/en/latest/"}
     },
     {
       "id": "mypy",
@@ -480,8 +437,7 @@
       "programs": ["mypy"],
       "version": ["--version"],
       "checker": {"program": "mypy", "languages": ["python"], "args": ["--show-column-numbers", "--no-error-summary", "--no-color-output", "{file}"], "tree": ["--show-column-numbers", "--no-error-summary", "--no-color-output", "."], "reads": "lines"},
-      "install": {"any": "https://mypy.readthedocs.io/en/stable/getting_started.html"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"], "any": ["~/.local/bin"]}
+      "install": {"any": "https://mypy.readthedocs.io/en/stable/getting_started.html"}
     },
     {
       "id": "pylint",
@@ -492,8 +448,7 @@
       "programs": ["pylint"],
       "version": ["--version"],
       "checker": {"program": "pylint", "languages": ["python"], "args": ["--output-format", "parseable", "--score", "n", "{file}"], "reads": "lines"},
-      "install": {"any": "https://pylint.readthedocs.io/en/stable/user_guide/installation/index.html"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"], "any": ["~/.local/bin"]}
+      "install": {"any": "https://pylint.readthedocs.io/en/stable/user_guide/installation/index.html"}
     },
     {
       "id": "eslint",
@@ -504,8 +459,7 @@
       "programs": ["eslint"],
       "version": ["--version"],
       "checker": {"program": "eslint", "languages": ["javascript"], "args": ["--format", "json", "--stdin", "--stdin-filename", "{file}"], "stdin": true, "tree": ["--format", "json", "."], "reads": "eslint"},
-      "install": {"any": "https://eslint.org/docs/latest/use/getting-started"},
-      "places": {"windows": ["%APPDATA%\\npm"], "any": ["/opt/homebrew/bin", "/usr/local/bin"]}
+      "install": {"any": "https://eslint.org/docs/latest/use/getting-started"}
     },
     {
       "id": "shellcheck",
@@ -516,8 +470,7 @@
       "programs": ["shellcheck"],
       "version": ["--version"],
       "checker": {"program": "shellcheck", "languages": ["shell"], "args": ["--format", "json1", "-"], "stdin": true, "reads": "shellcheck"},
-      "install": {"any": "https://github.com/koalaman/shellcheck#installing"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Microsoft\\WinGet\\Links"], "any": ["/opt/homebrew/bin", "/usr/bin"]}
+      "install": {"any": "https://github.com/koalaman/shellcheck#installing"}
     },
     {
       "id": "pipenv",
@@ -527,8 +480,7 @@
       "uses": ["Pipfile"],
       "programs": ["pipenv"],
       "version": ["--version"],
-      "install": {"any": "https://pipenv.pypa.io/en/latest/installation.html"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"], "any": ["~/.local/bin", "/opt/homebrew/bin"]}
+      "install": {"any": "https://pipenv.pypa.io/en/latest/installation.html"}
     },
     {
       "id": "nix",
@@ -538,8 +490,7 @@
       "uses": ["*.nix"],
       "programs": ["nix"],
       "version": ["--version"],
-      "install": {"any": "https://nixos.org/download/"},
-      "places": {"any": ["/nix/var/nix/profiles/default/bin", "~/.nix-profile/bin"]}
+      "install": {"any": "https://nixos.org/download/"}
     },
     {
       "id": "jdk",
@@ -549,8 +500,7 @@
       "uses": ["*.java", "*.kt", "pom.xml", "build.gradle", "build.gradle.kts"],
       "programs": ["javac", "java"],
       "version": ["-version"],
-      "install": {"any": "https://adoptium.net/temurin/releases/"},
-      "places": {"windows": ["%ProgramFiles%\\Eclipse Adoptium\\jdk-*\\bin", "%ProgramFiles%\\Java\\jdk-*\\bin", "%ProgramFiles%\\Microsoft\\jdk-*\\bin"], "macos": ["/Library/Java/JavaVirtualMachines/*/Contents/Home/bin", "/opt/homebrew/opt/openjdk/bin"], "linux": ["/usr/lib/jvm/*/bin", "/usr/bin"]}
+      "install": {"any": "https://adoptium.net/temurin/releases/"}
     },
     {
       "id": "maven",
@@ -560,8 +510,7 @@
       "uses": ["pom.xml"],
       "programs": ["mvn"],
       "version": ["--version"],
-      "install": {"any": "https://maven.apache.org/download.cgi"},
-      "places": {"windows": ["%ProgramFiles%\\Apache\\maven*\\bin", "%USERPROFILE%\\scoop\\shims"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin", "/opt/maven/bin"]}
+      "install": {"any": "https://maven.apache.org/download.cgi"}
     },
     {
       "id": "gradle",
@@ -571,8 +520,7 @@
       "uses": ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"],
       "programs": ["gradle"],
       "version": ["--version"],
-      "install": {"any": "https://gradle.org/install/"},
-      "places": {"windows": ["C:\\Gradle\\gradle-*\\bin", "%USERPROFILE%\\scoop\\shims"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin", "/opt/gradle/gradle-*/bin"]}
+      "install": {"any": "https://gradle.org/install/"}
     },
     {
       "id": "scons",
@@ -582,8 +530,7 @@
       "uses": ["SConstruct", "SConscript"],
       "programs": ["scons"],
       "version": ["--version"],
-      "install": {"any": "https://scons.org/pages/download.html"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"], "any": ["~/.local/bin", "/opt/homebrew/bin", "/usr/bin"]}
+      "install": {"any": "https://scons.org/pages/download.html"}
     },
     {
       "id": "meson",
@@ -593,8 +540,7 @@
       "uses": ["meson.build"],
       "programs": ["meson"],
       "version": ["--version"],
-      "install": {"any": "https://mesonbuild.com/Getting-meson.html"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts", "%ProgramFiles%\\Meson"], "any": ["~/.local/bin", "/opt/homebrew/bin", "/usr/bin"]}
+      "install": {"any": "https://mesonbuild.com/Getting-meson.html"}
     },
     {
       "id": "go",
@@ -604,8 +550,7 @@
       "uses": ["*.go", "go.mod"],
       "programs": ["go"],
       "version": ["version"],
-      "install": {"any": "https://go.dev/dl/"},
-      "places": {"windows": ["%ProgramFiles%\\Go\\bin", "%USERPROFILE%\\go\\bin"], "macos": ["/usr/local/go/bin", "/opt/homebrew/bin"], "linux": ["/usr/local/go/bin", "/usr/bin"]}
+      "install": {"any": "https://go.dev/dl/"}
     },
     {
       "id": "dotnet",
@@ -616,8 +561,7 @@
       "programs": ["dotnet"],
       "version": ["--version"],
       "contains": "sdk",
-      "install": {"any": "https://dotnet.microsoft.com/download"},
-      "places": {"windows": ["%ProgramFiles%\\dotnet", "%LOCALAPPDATA%\\Microsoft\\dotnet"], "macos": ["/usr/local/share/dotnet", "~/.dotnet"], "linux": ["/usr/share/dotnet", "/usr/lib/dotnet", "~/.dotnet"]}
+      "install": {"any": "https://dotnet.microsoft.com/download"}
     },
     {
       "id": "pyinstaller",
@@ -627,8 +571,7 @@
       "uses": ["*.spec"],
       "programs": ["pyinstaller"],
       "version": ["--version"],
-      "install": {"any": "https://pyinstaller.org/en/stable/installation.html"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python3*\\Scripts", "%APPDATA%\\Python\\Python3*\\Scripts"], "any": ["~/.local/bin", "/opt/homebrew/bin", "/usr/bin"]}
+      "install": {"any": "https://pyinstaller.org/en/stable/installation.html"}
     },
     {
       "id": "signtool",
@@ -636,8 +579,7 @@
       "group": "Languages",
       "for": "signs the programs a build makes with the certificate settings.json names under signing.windows",
       "programs": ["signtool"],
-      "install": {"windows": "https://developer.microsoft.com/windows/downloads/windows-sdk/"},
-      "places": {"windows": ["%ProgramFiles(x86)%\\Windows Kits\\10\\bin\\10.*\\x64", "%ProgramFiles(x86)%\\Windows Kits\\10\\App Certification Kit"]}
+      "install": {"windows": "https://developer.microsoft.com/windows/downloads/windows-sdk/"}
     },
     {
       "id": "bun",
@@ -647,8 +589,7 @@
       "uses": ["bun.lock", "bun.lockb", "bunfig.toml"],
       "programs": ["bun"],
       "version": ["--version"],
-      "install": {"any": "https://bun.sh/docs/installation"},
-      "places": {"windows": ["%USERPROFILE%\\.bun\\bin"], "any": ["~/.bun/bin"]}
+      "install": {"any": "https://bun.sh/docs/installation"}
     },
     {
       "id": "deno",
@@ -658,8 +599,7 @@
       "uses": ["deno.json", "deno.jsonc", "deno.lock"],
       "programs": ["deno"],
       "version": ["--version"],
-      "install": {"any": "https://docs.deno.com/runtime/getting_started/installation/"},
-      "places": {"windows": ["%USERPROFILE%\\.deno\\bin"], "any": ["~/.deno/bin"]}
+      "install": {"any": "https://docs.deno.com/runtime/getting_started/installation/"}
     },
     {
       "id": "postgresql",
@@ -669,8 +609,7 @@
       "uses": ["*.sql", "databases.json"],
       "programs": ["psql", "pg_ctl", "postgres"],
       "version": ["--version"],
-      "install": {"windows": "https://www.enterprisedb.com/download-postgresql-binaries", "macos": "https://postgresapp.com/", "linux": "https://www.postgresql.org/download/linux/"},
-      "places": {"windows": ["%ProgramFiles%\\PostgreSQL\\*\\bin", "D:\\PostgreSQL\\*\\pgsql\\bin", "C:\\PostgreSQL\\*\\pgsql\\bin"], "macos": ["/Applications/Postgres.app/Contents/Versions/latest/bin", "/opt/homebrew/bin"], "linux": ["/usr/lib/postgresql/*/bin", "/usr/bin"]}
+      "install": {"windows": "https://www.enterprisedb.com/download-postgresql-binaries", "macos": "https://postgresapp.com/", "linux": "https://www.postgresql.org/download/linux/"}
     },
     {
       "id": "mysql",
@@ -680,8 +619,7 @@
       "uses": ["*.sql", "databases.json"],
       "programs": ["mysql", "mysqld"],
       "version": ["--version"],
-      "install": {"any": "https://dev.mysql.com/downloads/mysql/"},
-      "places": {"windows": ["%ProgramFiles%\\MySQL\\MySQL Server *\\bin", "D:\\MySQL\\*\\mysql-*-winx64\\bin", "C:\\MySQL\\*\\mysql-*-winx64\\bin"], "macos": ["/usr/local/mysql/bin", "/opt/homebrew/bin"], "linux": ["/usr/sbin", "/usr/bin"]}
+      "install": {"any": "https://dev.mysql.com/downloads/mysql/"}
     },
     {
       "id": "docker",
@@ -692,8 +630,7 @@
       "programs": ["docker"],
       "version": ["--version"],
       "install": {"windows": "https://docs.docker.com/desktop/setup/install/windows-install/", "macos": "https://docs.docker.com/desktop/setup/install/mac-install/", "linux": "https://docs.docker.com/engine/install/"},
-      "setup": {"windows": "winget install -e --id Docker.DockerDesktop", "macos": "brew install --cask docker", "linux": "curl -fsSL https://get.docker.com | sh"},
-      "places": {"windows": ["%ProgramFiles%\\Docker\\Docker\\resources\\bin"], "macos": ["/Applications/Docker.app/Contents/Resources/bin", "/usr/local/bin", "/opt/homebrew/bin"], "linux": ["/usr/bin", "/usr/local/bin"]}
+      "setup": {"windows": "winget install -e --id Docker.DockerDesktop", "macos": "brew install --cask docker", "linux": "curl -fsSL https://get.docker.com | sh"}
     },
     {
       "id": "kubectl",
@@ -704,8 +641,7 @@
       "programs": ["kubectl"],
       "version": ["version", "--client"],
       "install": {"any": "https://kubernetes.io/docs/tasks/tools/"},
-      "setup": {"windows": "winget install -e --id Kubernetes.kubectl", "macos": "brew install kubectl"},
-      "places": {"windows": ["%ProgramFiles%\\Docker\\Docker\\resources\\bin", "%USERPROFILE%\\.kube\\bin"], "macos": ["/usr/local/bin", "/opt/homebrew/bin"], "linux": ["/usr/local/bin", "/usr/bin"]}
+      "setup": {"windows": "winget install -e --id Kubernetes.kubectl", "macos": "brew install kubectl"}
     },
     {
       "id": "binutils",
