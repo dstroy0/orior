@@ -27,6 +27,7 @@ typedef struct CliVersionCatalogFieldOutCtx CliVersionCatalogFieldOutCtx;
 typedef struct CliVersionCatalogFirstCtx CliVersionCatalogFirstCtx;
 typedef struct CliVersionCatalogNameCtx CliVersionCatalogNameCtx;
 typedef struct CliVersionCatalogCtx CliVersionCatalogCtx;
+typedef struct CliVersionsRead CliVersionsRead;
 
 // what a value is: a string, a table of fields, a list of strings, or a bare word
 #define CLI_VERSIONS_TEXT 1u
@@ -118,10 +119,6 @@ typedef struct
     unsigned long long longest;
 } CliVersionsParsed;
 
-// the catalog read (version_catalog_read.c), and the cells that the catalogs' reader, check and aliases occupy
-// (version_catalog_cells.c)
-extern CliVersionsParsed g_cli_versions;
-
 // the `size` bytes of a catalog's text counted. The code takes each part of the catalog read as a cell of as many as
 // the text can make, up to its max. The call gives 1, or 0 where the cellblock could not meet one and the code took
 // none (version_catalog_cells.c)
@@ -133,7 +130,7 @@ void cli_versions_release(void);
 // the code read nothing (version_catalog_read.c)
 int cli_versions_parse(const CliVersionCatalogTextCtx *args);
 // the parse's cells, the known names and the libraries' names given back, each table left empty
-void cli_versions_free(void);
+void cli_versions_free(CliVersionsRead *versions);
 // a text of the catalog's pool (version_catalog_aliases.c)
 const char *cli_versions_text(const CliVersionCatalogCtx *args);
 // the field keyed `key` among the fields from `first`, linked by their next: its place, CLI_VERSIONS_NONE where none is
@@ -214,9 +211,14 @@ typedef struct
     unsigned long long capacity;
 } CliVersionsCheck;
 
-// the accessors of the catalog's versions and libraries (version_catalog_check.c)
-extern CliVersionsNames g_cli_versions_known;
-extern CliVersionsNames g_cli_versions_libraries;
+// One call's catalog: the catalog read, and the accessors of its versions and of its libraries. Each entry
+// of the module takes it as a cell of the call and gives it back
+struct CliVersionsRead
+{
+    CliVersionsParsed parsed;
+    CliVersionsNames known;
+    CliVersionsNames libraries;
+};
 
 // the accessors of the entries of the section `name` into `names`: 1, or 0 where the cellblock could not meet them
 // (version_catalog_check.c)
@@ -258,6 +260,7 @@ struct CliVersionCatalogSizeCtx
     unsigned int count;
     const char *open;
     const char *close;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogTextCtx
@@ -268,6 +271,7 @@ struct CliVersionCatalogTextCtx
     CliBuildFindings *found;
     const char *root;
     const char *path;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogLinesCtx
@@ -278,6 +282,7 @@ struct CliVersionCatalogLinesCtx
     const char *displayed;
     const CliVersionsAliases *aliases_read;
     const struct CliGradleScript *script;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogCheckCtx
@@ -287,6 +292,7 @@ struct CliVersionCatalogCheckCtx
     unsigned int count;
     const CliVersionsField *table;
     const char *of;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogTextSizeCtx
@@ -296,6 +302,7 @@ struct CliVersionCatalogTextSizeCtx
     CliVersionsCheck *check;
     unsigned long long from;
     unsigned long long to;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogTextSizeAtCtx
@@ -304,6 +311,7 @@ struct CliVersionCatalogTextSizeAtCtx
     unsigned long long size;
     unsigned long long at_u64;
     CliCompletions *items;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogSizeOutCtx
@@ -312,6 +320,7 @@ struct CliVersionCatalogSizeOutCtx
     VerbaLinea *out;
     const char *name;
     const CliVersionsNames *names;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogFieldCtx
@@ -320,6 +329,7 @@ struct CliVersionCatalogFieldCtx
     CliVersionsCheck *check;
     const char *code;
     const char *rest;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogCheckTableCtx
@@ -328,6 +338,7 @@ struct CliVersionCatalogCheckTableCtx
     const CliVersionsField *table;
     const char *coordinates;
     unsigned long long coordinates_size;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogSizeOutAliasCtx
@@ -335,6 +346,7 @@ struct CliVersionCatalogSizeOutAliasCtx
     unsigned long long size;
     VerbaLinea *out;
     const char *alias;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogTextSizeAliasesCtx
@@ -342,35 +354,41 @@ struct CliVersionCatalogTextSizeAliasesCtx
     const char *text;
     unsigned long long size;
     CliVersionsAliases *aliases;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogCheckEntryCtx
 {
     CliVersionsCheck *check;
     const CliVersionsField *entry;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogFieldOutCtx
 {
     const CliVersionsField *field;
     VerbaLinea *out;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogFirstCtx
 {
     unsigned int first;
     const char *key;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogNameCtx
 {
     const char *name;
     CliVersionsNames *names_out;
+    CliVersionsRead *versions;
 };
 
 struct CliVersionCatalogCtx
 {
     unsigned int at;
+    CliVersionsRead *versions;
 };
 
 typedef struct

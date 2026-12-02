@@ -15,6 +15,7 @@ typedef struct
     unsigned long long count;
     unsigned long long max;
     CliVersionsNames *names;
+    CliVersionsRead *versions;
 } VersionCatalogCellsCtx;
 
 // `count` up to `max`
@@ -25,7 +26,7 @@ EMBED_INLINE unsigned long long cells_max(const VersionCatalogCellsCtx *args)
 
 int cli_versions_alloc(const CliVersionCatalogTextCtx *args)
 {
-    CliVersionsParsed *const parsed = &g_cli_versions;
+    CliVersionsParsed *const parsed = &args->versions->parsed;
     unsigned long long opens = 0ULL;
     unsigned long long equals = 0ULL;
     unsigned long long quotes = 0ULL;
@@ -51,19 +52,19 @@ int cli_versions_alloc(const CliVersionCatalogTextCtx *args)
     }
     parsed->longest = (args->size - line_from > parsed->longest) ? args->size - line_from : parsed->longest;
     // each capacity is under its max, so it fits an unsigned int
-    parsed->sections_capacity =
-        (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .count = opens, .max = CLI_VERSIONS_SECTIONS);
-    parsed->fields_capacity =
-        (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .count = equals, .max = CLI_VERSIONS_FIELDS);
-    parsed->items_capacity =
-        (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .count = quotes / 2u, .max = CLI_VERSIONS_ITEMS);
+    parsed->sections_capacity = (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .versions = args->versions,
+                                                         .count = opens, .max = CLI_VERSIONS_SECTIONS);
+    parsed->fields_capacity = (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .versions = args->versions,
+                                                       .count = equals, .max = CLI_VERSIONS_FIELDS);
+    parsed->items_capacity = (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .versions = args->versions,
+                                                      .count = quotes / 2u, .max = CLI_VERSIONS_ITEMS);
     parsed->errors_capacity =
-        (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .count = (4ULL * lines) + braces + commas + 1ULL,
-                                 .max = CLI_VERSIONS_ERRORS);
+        (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .versions = args->versions,
+                                 .count = (4ULL * lines) + braces + commas + 1ULL, .max = CLI_VERSIONS_ERRORS);
     const unsigned long long capacities_total =
         parsed->sections_capacity + (2ULL * parsed->fields_capacity) + parsed->items_capacity + parsed->errors_capacity;
     parsed->pool_capacity =
-        (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx,
+        (unsigned int)EMBED_CALL(cells_max, VersionCatalogCellsCtx, .versions = args->versions,
                                  .count = args->size + capacities_total +
                                           ((unsigned long long)parsed->errors_capacity * CLI_VERSIONS_MSG_MAX_LEN),
                                  .max = CLI_VERSIONS_POOL);
@@ -83,7 +84,7 @@ int cli_versions_alloc(const CliVersionCatalogTextCtx *args)
     if ((parsed->section == NULL) || (parsed->field == NULL) || (parsed->item == NULL) || (parsed->error == NULL) ||
         (parsed->pool == NULL) || (parsed->line == NULL))
     {
-        cli_versions_free();
+        cli_versions_free(args->versions);
         return 0;
     }
     return 1;

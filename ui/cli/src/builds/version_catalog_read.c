@@ -16,7 +16,6 @@ typedef struct
     unsigned long long size;
     unsigned long long at;
 } CliVersionsReader;
-CliVersionsParsed g_cli_versions;
 
 // no character, past the text's end
 #define CLI_VERSIONS_END 0xffffffffu
@@ -42,6 +41,7 @@ typedef struct
     unsigned int *count;
     unsigned int field_u32;
     CliVersionsField *field;
+    CliVersionsRead *versions;
 } VersionCatalogReadCtx;
 // the character the reader is at and the bytes it takes, CLI_VERSIONS_END past the text's end
 EMBED_INLINE unsigned int read_peek(const VersionCatalogReadCtx *args)
@@ -60,7 +60,7 @@ EMBED_INLINE unsigned int read_peek(const VersionCatalogReadCtx *args)
 EMBED_INLINE unsigned int read_text_store(const VersionCatalogReadCtx *args)
 {
     const char *bytes = args->bytes;
-    CliVersionsParsed *const parsed = &g_cli_versions;
+    CliVersionsParsed *const parsed = &args->versions->parsed;
     if (args->size + 1u > parsed->pool_capacity - parsed->used)
     {
         parsed->full = 1;
@@ -76,7 +76,7 @@ EMBED_INLINE unsigned int read_text_store(const VersionCatalogReadCtx *args)
 // what prevented the catalog from reading put with its span
 EMBED_INLINE void read_error(const VersionCatalogReadCtx *args)
 {
-    CliVersionsParsed *const parsed = &g_cli_versions;
+    CliVersionsParsed *const parsed = &args->versions->parsed;
     const unsigned int at = read_text_store(args);
     if ((parsed->errors == parsed->errors_capacity) || (at == CLI_VERSIONS_POOL))
     {
@@ -90,7 +90,8 @@ EMBED_INLINE void read_error(const VersionCatalogReadCtx *args)
 // what prevented the catalog from reading, a text, put with its span
 EMBED_INLINE void read_error_text(const VersionCatalogReadCtx *args)
 {
-    EMBED_CALL(read_error, VersionCatalogReadCtx, .from = args->from, .to = args->to, .bytes = args->message,
+    EMBED_CALL(read_error, VersionCatalogReadCtx, .versions = args->versions, .from = args->from, .to = args->to,
+               .bytes = args->message,
                .size = cellul.len(&(CatenaFinitaCfg){.src = args->message, .cap = CLI_POOL_BYTES}));
 }
 
@@ -114,12 +115,12 @@ EMBED_INLINE void read_blank(const VersionCatalogReadCtx *args)
     for (;;)
     {
         unsigned long long length = 0ULL;
-        const unsigned int character =
-            EMBED_CALL(read_peek, VersionCatalogReadCtx, .read_read = args->read, .length = &length);
+        const unsigned int character = EMBED_CALL(read_peek, VersionCatalogReadCtx, .versions = args->versions,
+                                                  .read_read = args->read, .length = &length);
         if (character == '#')
         {
-            const unsigned long long end =
-                EMBED_CALL(read_find, VersionCatalogReadCtx, .read_read = args->read, .stops = "\n");
+            const unsigned long long end = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
+                                                      .read_read = args->read, .stops = "\n");
             args->read->at = (end < args->read->size) ? end + 1u : end;
         }
         else if ((character != CLI_VERSIONS_END) &&
@@ -144,7 +145,8 @@ EMBED_INLINE void read_spaces(const VersionCatalogReadCtx *args)
 // the rest of the line passed
 EMBED_INLINE void read_skip_line(const VersionCatalogReadCtx *args)
 {
-    const unsigned long long end = EMBED_CALL(read_find, VersionCatalogReadCtx, .read_read = args->read, .stops = "\n");
+    const unsigned long long end = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
+                                              .read_read = args->read, .stops = "\n");
     args->read->at = (end < args->read->size) ? end + 1u : end;
 }
 
@@ -157,8 +159,9 @@ EMBED_INLINE void read_remainder_of_line(const VersionCatalogReadCtx *args)
         const char here = args->read->text[args->read->at];
         if ((here != '\n') && (here != '\r') && (here != '#'))
         {
-            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .from = args->read->at,
-                       .to = EMBED_CALL(read_find, VersionCatalogReadCtx, .read_read = args->read, .stops = "\n"),
+            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions, .from = args->read->at,
+                       .to = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
+                                        .read_read = args->read, .stops = "\n"),
                        .message = "A line has one entry");
         }
     }
@@ -177,8 +180,8 @@ EMBED_INLINE int read_string(const VersionCatalogReadCtx *args)
     for (;;)
     {
         unsigned long long length = 0ULL;
-        const unsigned int character =
-            EMBED_CALL(read_peek, VersionCatalogReadCtx, .read_read = args->read, .length = &length);
+        const unsigned int character = EMBED_CALL(read_peek, VersionCatalogReadCtx, .versions = args->versions,
+                                                  .read_read = args->read, .length = &length);
         if ((character == CLI_VERSIONS_END) || (character == '\n'))
         {
             break;
@@ -192,8 +195,8 @@ EMBED_INLINE int read_string(const VersionCatalogReadCtx *args)
         if ((character == '\\') && (args->quote == '"'))
         {
             args->read->at += 1u;
-            if (EMBED_CALL(read_peek, VersionCatalogReadCtx, .read_read = args->read, .length = &length) !=
-                CLI_VERSIONS_END)
+            if (EMBED_CALL(read_peek, VersionCatalogReadCtx, .versions = args->versions, .read_read = args->read,
+                           .length = &length) != CLI_VERSIONS_END)
             {
                 mmgr_line_put_n(args->out, args->read->text + args->read->at, length);
                 args->read->at += length;
@@ -203,7 +206,7 @@ EMBED_INLINE int read_string(const VersionCatalogReadCtx *args)
         mmgr_line_put_n(args->out, args->read->text + args->read->at, length);
         args->read->at += length;
     }
-    EMBED_CALL(read_error_text, VersionCatalogReadCtx, .from = start, .to = args->read->at,
+    EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions, .from = start, .to = args->read->at,
                .message = "A string is closed on its line");
     return 0;
 }
@@ -223,24 +226,25 @@ EMBED_INLINE int read_key(const VersionCatalogReadCtx *args)
     for (;;)
     {
         unsigned long long length = 0ULL;
-        const unsigned int character =
-            EMBED_CALL(read_peek, VersionCatalogReadCtx, .read_read = args->read, .length = &length);
+        const unsigned int character = EMBED_CALL(read_peek, VersionCatalogReadCtx, .versions = args->versions,
+                                                  .read_read = args->read, .length = &length);
         if ((character == '"') || (character == '\''))
         {
             unsigned long long from = 0ULL;
             unsigned long long to = 0ULL;
-            if (!EMBED_CALL(read_string, VersionCatalogReadCtx, .read = args->read, .quote = (char)character,
-                            .out = args->out, .from_pointer = &from, .to_pointer = &to))
+            if (!EMBED_CALL(read_string, VersionCatalogReadCtx, .versions = args->versions, .read = args->read,
+                            .quote = (char)character, .out = args->out, .from_pointer = &from, .to_pointer = &to))
             {
                 return 0;
             }
         }
-        else if (EMBED_CALL(read_bare_character, VersionCatalogReadCtx, .character = character))
+        else if (EMBED_CALL(read_bare_character, VersionCatalogReadCtx, .versions = args->versions,
+                            .character = character))
         {
             const unsigned long long start = args->read->at;
-            while (EMBED_CALL(
-                read_bare_character, VersionCatalogReadCtx,
-                .character = EMBED_CALL(read_peek, VersionCatalogReadCtx, .read_read = args->read, .length = &length)))
+            while (EMBED_CALL(read_bare_character, VersionCatalogReadCtx, .versions = args->versions,
+                              .character = EMBED_CALL(read_peek, VersionCatalogReadCtx, .versions = args->versions,
+                                                      .read_read = args->read, .length = &length)))
             {
                 args->read->at += length;
             }
@@ -248,10 +252,10 @@ EMBED_INLINE int read_key(const VersionCatalogReadCtx *args)
         }
         else
         {
-            const unsigned long long line_end =
-                EMBED_CALL(read_find, VersionCatalogReadCtx, .read_read = args->read, .stops = "\n");
+            const unsigned long long line_end = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
+                                                           .read_read = args->read, .stops = "\n");
             const unsigned long long end = (line_end > args->read->at + 1u) ? line_end : args->read->at + 1u;
-            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .from = args->read->at,
+            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions, .from = args->read->at,
                        .to = (end < args->read->size) ? end : args->read->size,
                        .message = "An entry starts with its name");
             return 0;
@@ -281,7 +285,7 @@ EMBED_INLINE void read_link(const VersionCatalogReadCtx *args)
     }
     else
     {
-        g_cli_versions.field[*last].next = args->field_u32;
+        args->versions->parsed.field[*last].next = args->field_u32;
     }
     *last = args->field_u32;
     *count += 1u;
@@ -309,8 +313,9 @@ static int read_table(const VersionCatalogReadCtx *args)
         }
         if (here == '\n')
         {
-            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .from = (args->read->at > 0u) ? args->read->at - 1u : 0u,
-                       .to = args->read->at, .message = "A table is closed with `}` on its line");
+            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions,
+                       .from = (args->read->at > 0u) ? args->read->at - 1u : 0u, .to = args->read->at,
+                       .message = "A table is closed with `}` on its line");
             return 1;
         }
         const unsigned int child = read_field(args);
@@ -318,15 +323,15 @@ static int read_table(const VersionCatalogReadCtx *args)
         {
             return 0;
         }
-        EMBED_CALL(read_link, VersionCatalogReadCtx, .first = &args->field->first, .last = &last,
-                   .count = &args->field->count, .field_u32 = child);
+        EMBED_CALL(read_link, VersionCatalogReadCtx, .versions = args->versions, .first = &args->field->first,
+                   .last = &last, .count = &args->field->count, .field_u32 = child);
     }
 }
 
 // a list of strings read into the field at `field`. 1, or 0 where a string of it does not close
 EMBED_INLINE int read_list(const VersionCatalogReadCtx *args)
 {
-    CliVersionsParsed *const parsed = &g_cli_versions;
+    CliVersionsParsed *const parsed = &args->versions->parsed;
     const unsigned long long start = args->read->at;
     args->read->at += 1u;
     args->field->shape = CLI_VERSIONS_LIST;
@@ -336,8 +341,8 @@ EMBED_INLINE int read_list(const VersionCatalogReadCtx *args)
         read_blank(args);
         if (args->read->at >= args->read->size)
         {
-            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .from = start, .to = start + 1u,
-                       .message = "A list is closed with `]`");
+            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions, .from = start,
+                       .to = start + 1u, .message = "A list is closed with `]`");
             return 1;
         }
         const char here = args->read->text[args->read->at];
@@ -356,13 +361,13 @@ EMBED_INLINE int read_list(const VersionCatalogReadCtx *args)
             VerbaLinea text = {parsed->line, parsed->longest + 1u, 0ULL};
             unsigned long long from = 0ULL;
             unsigned long long to = 0ULL;
-            if (!EMBED_CALL(read_string, VersionCatalogReadCtx, .read = args->read, .quote = here, .out = &text,
-                            .from_pointer = &from, .to_pointer = &to))
+            if (!EMBED_CALL(read_string, VersionCatalogReadCtx, .versions = args->versions, .read = args->read,
+                            .quote = here, .out = &text, .from_pointer = &from, .to_pointer = &to))
             {
                 return 0;
             }
-            const unsigned int at =
-                EMBED_CALL(read_text_store, VersionCatalogReadCtx, .bytes = parsed->line, .size = text.at);
+            const unsigned int at = EMBED_CALL(read_text_store, VersionCatalogReadCtx, .versions = args->versions,
+                                               .bytes = parsed->line, .size = text.at);
             if ((parsed->items < parsed->items_capacity) && (at != CLI_VERSIONS_POOL) &&
                 (parsed->items == args->field->first + args->field->count))
             {
@@ -372,10 +377,10 @@ EMBED_INLINE int read_list(const VersionCatalogReadCtx *args)
             }
             continue;
         }
-        const unsigned long long end =
-            EMBED_CALL(read_find, VersionCatalogReadCtx, .read_read = args->read, .stops = ",]\n");
-        EMBED_CALL(read_error_text, VersionCatalogReadCtx, .from = args->read->at, .to = end,
-                   .message = "A bundle lists its libraries' aliases as strings");
+        const unsigned long long end = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
+                                                  .read_read = args->read, .stops = ",]\n");
+        EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions, .from = args->read->at,
+                   .to = end, .message = "A bundle lists its libraries' aliases as strings");
         args->read->at = end;
     }
 }
@@ -390,15 +395,16 @@ static int read_value(const VersionCatalogReadCtx *args)
     const char here = args->read->text[args->read->at];
     if ((here == '"') || (here == '\''))
     {
-        VerbaLinea text = {g_cli_versions.line, g_cli_versions.longest + 1u, 0ULL};
-        if (!EMBED_CALL(read_string, VersionCatalogReadCtx, .read = args->read, .quote = here, .out = &text,
-                        .from_pointer = &args->field->value_from, .to_pointer = &args->field->value_to))
+        VerbaLinea text = {args->versions->parsed.line, args->versions->parsed.longest + 1u, 0ULL};
+        if (!EMBED_CALL(read_string, VersionCatalogReadCtx, .versions = args->versions, .read = args->read,
+                        .quote = here, .out = &text, .from_pointer = &args->field->value_from,
+                        .to_pointer = &args->field->value_to))
         {
             return 0;
         }
         args->field->shape = CLI_VERSIONS_TEXT;
-        args->field->text_at =
-            EMBED_CALL(read_text_store, VersionCatalogReadCtx, .bytes = g_cli_versions.line, .size = text.at);
+        args->field->text_at = EMBED_CALL(read_text_store, VersionCatalogReadCtx, .versions = args->versions,
+                                          .bytes = args->versions->parsed.line, .size = text.at);
         args->field->text_size = (unsigned int)text.at;
         return 1;
     }
@@ -411,16 +417,16 @@ static int read_value(const VersionCatalogReadCtx *args)
         return read_list(args);
     }
     const unsigned long long start = args->read->at;
-    const unsigned long long end =
-        EMBED_CALL(read_find, VersionCatalogReadCtx, .read_read = args->read, .stops = ",}]\n#");
+    const unsigned long long end = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
+                                              .read_read = args->read, .stops = ",}]\n#");
     args->read->at = end;
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
     EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = args->read->text + start,
                .size = end - start, .from_u64s = &from, .to_u64s = &to);
     args->field->shape = CLI_VERSIONS_BARE;
-    args->field->text_at =
-        EMBED_CALL(read_text_store, VersionCatalogReadCtx, .bytes = args->read->text + start + from, .size = to - from);
+    args->field->text_at = EMBED_CALL(read_text_store, VersionCatalogReadCtx, .versions = args->versions,
+                                      .bytes = args->read->text + start + from, .size = to - from);
     args->field->text_size = (unsigned int)(to - from);
     return 1;
 }
@@ -428,11 +434,11 @@ static int read_value(const VersionCatalogReadCtx *args)
 // a key, `=`, and a value: the field's place, CLI_VERSIONS_NONE where the call could not read it
 static unsigned int read_field(const VersionCatalogReadCtx *args)
 {
-    CliVersionsParsed *const parsed = &g_cli_versions;
+    CliVersionsParsed *const parsed = &args->versions->parsed;
     const unsigned long long from = args->read->at;
     // the key in the line's cell, and a message naming it after
     VerbaLinea key = {parsed->line, parsed->longest + 1u, 0ULL};
-    if (!EMBED_CALL(read_key, VersionCatalogReadCtx, .read = args->read, .out = &key))
+    if (!EMBED_CALL(read_key, VersionCatalogReadCtx, .versions = args->versions, .read = args->read, .out = &key))
     {
         return CLI_VERSIONS_NONE;
     }
@@ -440,14 +446,14 @@ static unsigned int read_field(const VersionCatalogReadCtx *args)
     read_spaces(args);
     if ((args->read->at >= args->read->size) || (args->read->text[args->read->at] != '='))
     {
-        const unsigned long long end =
-            EMBED_CALL(read_find, VersionCatalogReadCtx, .read_read = args->read, .stops = "\n");
+        const unsigned long long end = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
+                                                  .read_read = args->read, .stops = "\n");
         VerbaLinea msg = {parsed->line + parsed->longest + 1u, parsed->longest + CLI_VERSIONS_MSG_MAX_LEN, 0ULL};
         mmgr_line_ch(&msg, '`');
         mmgr_line_put_n(&msg, parsed->line, key.at);
         mmgr_line_put(&msg, "` is given its value with `=`");
-        EMBED_CALL(read_error, VersionCatalogReadCtx, .from = from, .to = (end > to) ? end : to, .bytes = msg.out,
-                   .size = msg.at);
+        EMBED_CALL(read_error, VersionCatalogReadCtx, .versions = args->versions, .from = from,
+                   .to = (end > to) ? end : to, .bytes = msg.out, .size = msg.at);
         return CLI_VERSIONS_NONE;
     }
     args->read->at += 1u;
@@ -461,22 +467,25 @@ static unsigned int read_field(const VersionCatalogReadCtx *args)
     parsed->fields += 1u;
     CliVersionsField *const field = &parsed->field[at];
     memor.set(&(MemoriaCfg){.dst = field, .val = 0, .bytes = sizeof(*field)});
-    field->key_at = EMBED_CALL(read_text_store, VersionCatalogReadCtx, .bytes = parsed->line, .size = key.at);
+    field->key_at = EMBED_CALL(read_text_store, VersionCatalogReadCtx, .versions = args->versions,
+                               .bytes = parsed->line, .size = key.at);
     field->key_size = (unsigned int)key.at;
     field->from = from;
     field->to = to;
     field->first = CLI_VERSIONS_NONE;
     field->next = CLI_VERSIONS_NONE;
-    return EMBED_CALL(read_value, VersionCatalogReadCtx, .read = args->read, .field = field) ? at : CLI_VERSIONS_NONE;
+    return EMBED_CALL(read_value, VersionCatalogReadCtx, .versions = args->versions, .read = args->read, .field = field)
+               ? at
+               : CLI_VERSIONS_NONE;
 }
 
 // a section's name read from `[`
 EMBED_INLINE void read_section(const VersionCatalogReadCtx *args)
 {
-    CliVersionsParsed *const parsed = &g_cli_versions;
+    CliVersionsParsed *const parsed = &args->versions->parsed;
     const unsigned long long from = args->read->at + 1u;
-    const unsigned long long end =
-        EMBED_CALL(read_find, VersionCatalogReadCtx, .read_read = args->read, .stops = "\n]");
+    const unsigned long long end = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
+                                              .read_read = args->read, .stops = "\n]");
     if ((end < args->read->size) && (args->read->text[end] == ']'))
     {
         unsigned long long name_from = 0ULL;
@@ -486,8 +495,8 @@ EMBED_INLINE void read_section(const VersionCatalogReadCtx *args)
         if (parsed->sections < parsed->sections_capacity)
         {
             const unsigned int name =
-                EMBED_CALL(read_text_store, VersionCatalogReadCtx, .bytes = args->read->text + from + name_from,
-                           .size = name_to - name_from);
+                EMBED_CALL(read_text_store, VersionCatalogReadCtx, .versions = args->versions,
+                           .bytes = args->read->text + from + name_from, .size = name_to - name_from);
             parsed->section[parsed->sections] = (CliVersionsSection){
                 name, (unsigned int)(name_to - name_from), from, end, CLI_VERSIONS_NONE, CLI_VERSIONS_NONE, 0u};
             parsed->sections += 1u;
@@ -499,32 +508,32 @@ EMBED_INLINE void read_section(const VersionCatalogReadCtx *args)
         args->read->at = end + 1u;
         return;
     }
-    EMBED_CALL(read_error_text, VersionCatalogReadCtx, .from = args->read->at, .to = end,
+    EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions, .from = args->read->at, .to = end,
                .message = "A section's name is closed with `]`");
     args->read->at = end;
 }
 
-void cli_versions_free(void)
+void cli_versions_free(CliVersionsRead *versions)
 {
-    g_platform_guard->persistent_buf_release(g_cli_versions_libraries.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(g_cli_versions_libraries.at, g_cli_versions_owner);
-    g_cli_versions_libraries.at = NULL;
-    g_cli_versions_libraries.size = NULL;
-    g_cli_versions_libraries.text = NULL;
-    g_cli_versions_libraries.count = 0u;
-    g_cli_versions_libraries.max = 0u;
-    g_cli_versions_libraries.used = 0u;
-    g_cli_versions_libraries.capacity = 0u;
-    g_platform_guard->persistent_buf_release(g_cli_versions_known.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(g_cli_versions_known.at, g_cli_versions_owner);
-    g_cli_versions_known.at = NULL;
-    g_cli_versions_known.size = NULL;
-    g_cli_versions_known.text = NULL;
-    g_cli_versions_known.count = 0u;
-    g_cli_versions_known.max = 0u;
-    g_cli_versions_known.used = 0u;
-    g_cli_versions_known.capacity = 0u;
-    CliVersionsParsed *const parsed = &g_cli_versions;
+    g_platform_guard->persistent_buf_release(versions->libraries.text, g_cli_versions_owner);
+    g_platform_guard->persistent_buf_release(versions->libraries.at, g_cli_versions_owner);
+    versions->libraries.at = NULL;
+    versions->libraries.size = NULL;
+    versions->libraries.text = NULL;
+    versions->libraries.count = 0u;
+    versions->libraries.max = 0u;
+    versions->libraries.used = 0u;
+    versions->libraries.capacity = 0u;
+    g_platform_guard->persistent_buf_release(versions->known.text, g_cli_versions_owner);
+    g_platform_guard->persistent_buf_release(versions->known.at, g_cli_versions_owner);
+    versions->known.at = NULL;
+    versions->known.size = NULL;
+    versions->known.text = NULL;
+    versions->known.count = 0u;
+    versions->known.max = 0u;
+    versions->known.used = 0u;
+    versions->known.capacity = 0u;
+    CliVersionsParsed *const parsed = &versions->parsed;
     g_platform_guard->persistent_buf_release(parsed->line, g_cli_versions_owner);
     g_platform_guard->persistent_buf_release(parsed->pool, g_cli_versions_owner);
     g_platform_guard->persistent_buf_release(parsed->error, g_cli_versions_owner);
@@ -552,7 +561,7 @@ void cli_versions_free(void)
 
 int cli_versions_parse(const CliVersionCatalogTextCtx *args)
 {
-    CliVersionsParsed *const parsed = &g_cli_versions;
+    CliVersionsParsed *const parsed = &args->versions->parsed;
     parsed->sections = 0u;
     parsed->fields = 0u;
     parsed->items = 0u;
@@ -567,36 +576,37 @@ int cli_versions_parse(const CliVersionCatalogTextCtx *args)
     CliVersionsReader read = {args->text, args->size, 0ULL};
     for (;;)
     {
-        EMBED_CALL(read_blank, VersionCatalogReadCtx, .read = &read);
+        EMBED_CALL(read_blank, VersionCatalogReadCtx, .versions = args->versions, .read = &read);
         if (read.at >= args->size)
         {
             return 1;
         }
         if (args->text[read.at] == '[')
         {
-            EMBED_CALL(read_section, VersionCatalogReadCtx, .read = &read);
-            EMBED_CALL(read_remainder_of_line, VersionCatalogReadCtx, .read = &read);
+            EMBED_CALL(read_section, VersionCatalogReadCtx, .versions = args->versions, .read = &read);
+            EMBED_CALL(read_remainder_of_line, VersionCatalogReadCtx, .versions = args->versions, .read = &read);
             continue;
         }
         const unsigned long long start = read.at;
-        const unsigned int field = EMBED_CALL(read_field, VersionCatalogReadCtx, .read = &read);
+        const unsigned int field =
+            EMBED_CALL(read_field, VersionCatalogReadCtx, .versions = args->versions, .read = &read);
         if (field == CLI_VERSIONS_NONE)
         {
-            EMBED_CALL(read_skip_line, VersionCatalogReadCtx, .read = &read);
+            EMBED_CALL(read_skip_line, VersionCatalogReadCtx, .versions = args->versions, .read = &read);
             continue;
         }
         if (parsed->sections == 0u)
         {
-            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .from = start, .to = read.at,
+            EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions, .from = start, .to = read.at,
                        .message =
                            "An entry is under a section: `[versions]`, `[libraries]`, `[bundles]` or `[plugins]`");
         }
         else
         {
             CliVersionsSection *const section = &parsed->section[parsed->sections - 1u];
-            EMBED_CALL(read_link, VersionCatalogReadCtx, .first = &section->first, .last = &section->last,
-                       .count = &section->count, .field_u32 = field);
+            EMBED_CALL(read_link, VersionCatalogReadCtx, .versions = args->versions, .first = &section->first,
+                       .last = &section->last, .count = &section->count, .field_u32 = field);
         }
-        EMBED_CALL(read_remainder_of_line, VersionCatalogReadCtx, .read = &read);
+        EMBED_CALL(read_remainder_of_line, VersionCatalogReadCtx, .versions = args->versions, .read = &read);
     }
 }

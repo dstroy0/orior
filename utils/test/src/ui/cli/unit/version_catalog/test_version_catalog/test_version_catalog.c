@@ -61,59 +61,20 @@ void tearDown(void)
 void test_a_catalog_reads_its_sections_in_order_with_no_error(void)
 {
     static const char *const s_names[5] = {"versions", "libraries", "bundles", "plugins", "librarys"};
+    CliVersionsRead versions;
+    memor.set(&(MemoriaCfg){.dst = &versions, .val = 0, .bytes = sizeof(versions)});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_version_catalog_text_internal.versions_parse, CliVersionCatalogTextCtx,
-                                .text = s_catalog, .size = sizeof(s_catalog) - 1u));
-    const unsigned int errors = g_cli_versions.errors;
-    const unsigned int sections = g_cli_versions.sections;
+                                .text = s_catalog, .size = sizeof(s_catalog) - 1u, .versions = &versions));
+    const unsigned int errors = versions.parsed.errors;
+    const unsigned int sections = versions.parsed.sections;
     int named = 1;
     for (unsigned int at = 0u; named && (at < 5u) && (at < sections); at += 1u)
     {
-        named = (g_cli_versions.section[at].name_size == CLI_UNITY_LENGTH(s_names[at])) &&
-                (memor.cmp(&(MemoriaCfg){.src = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx, .at = g_cli_versions.section[at].name_at), .other = s_names[at], .bytes = g_cli_versions.section[at].name_size}) == 0);
+        named = (versions.parsed.section[at].name_size == CLI_UNITY_LENGTH(s_names[at])) &&
+                (memor.cmp(&(MemoriaCfg){.src = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx, .at = versions.parsed.section[at].name_at, .versions = &versions), .other = s_names[at], .bytes = versions.parsed.section[at].name_size}) == 0);
     }
-    g_platform_guard->persistent_buf_release(g_cli_versions_libraries.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(g_cli_versions_libraries.at, g_cli_versions_owner);
-    g_cli_versions_libraries.at = NULL;
-    g_cli_versions_libraries.size = NULL;
-    g_cli_versions_libraries.text = NULL;
-    g_cli_versions_libraries.count = 0u;
-    g_cli_versions_libraries.max = 0u;
-    g_cli_versions_libraries.used = 0u;
-    g_cli_versions_libraries.capacity = 0u;
-    g_platform_guard->persistent_buf_release(g_cli_versions_known.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(g_cli_versions_known.at, g_cli_versions_owner);
-    g_cli_versions_known.at = NULL;
-    g_cli_versions_known.size = NULL;
-    g_cli_versions_known.text = NULL;
-    g_cli_versions_known.count = 0u;
-    g_cli_versions_known.max = 0u;
-    g_cli_versions_known.used = 0u;
-    g_cli_versions_known.capacity = 0u;
-    CliVersionsParsed *const parsed = &g_cli_versions;
-    g_platform_guard->persistent_buf_release(parsed->line, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->pool, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->error, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->item, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->field, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->section, g_cli_versions_owner);
-    parsed->line = NULL;
-    parsed->pool = NULL;
-    parsed->error = NULL;
-    parsed->item = NULL;
-    parsed->field = NULL;
-    parsed->section = NULL;
-    parsed->sections = 0u;
-    parsed->sections_capacity = 0u;
-    parsed->fields = 0u;
-    parsed->fields_capacity = 0u;
-    parsed->items = 0u;
-    parsed->items_capacity = 0u;
-    parsed->errors = 0u;
-    parsed->errors_capacity = 0u;
-    parsed->used = 0u;
-    parsed->pool_capacity = 0u;
-    parsed->longest = 0ULL;
-    TEST_ASSERT_TRUE(parsed);
+    cli_versions_free(&versions);
+    TEST_ASSERT_NULL(versions.parsed.section);
     TEST_ASSERT_EQUAL_UINT(0u, errors);
     TEST_ASSERT_EQUAL_UINT(5u, sections);
     TEST_ASSERT_TRUE(named);
