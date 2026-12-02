@@ -20,15 +20,15 @@ case "$(uname -s)" in
         MSVC_BIN="$(toolchain_folder msvc cl)"
         [ -n "$MSVC_BIN" ] || { echo "  no host compiler nvcc accepts on this platform was found."; exit 1; }
         HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
-        C_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_TYPES_FLAGS[@]}")
+        C_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_TYPES_FLAGS[@]}")
         ;;
     *)
         BINARY="$OUT/$NAME"
         HOST_FLAGS=(-Xcompiler -fPIC)
-        C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -fPIC "${EXACT_TYPES_FLAGS[@]}")
+        C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -fPIC "${EXACT_TYPES_FLAGS[@]}")
         ;;
 esac
-CU_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" -std=c++20 -O3 -rdc=true "${EXACT_TYPES_FLAGS[@]}")
+CU_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O3 -rdc=true "${EXACT_TYPES_FLAGS[@]}")
 exact_types_device_line || exit 1
 OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 # the math of the host comes from arith
@@ -38,6 +38,6 @@ exact_types_split_built CU_WORDS "$HERE/$NAME.cu" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=()
-exact_types_split_link "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]}"
+exact_types_split_link "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $NAME"; exit 1; }
 echo "$BINARY"

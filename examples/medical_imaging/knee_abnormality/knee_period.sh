@@ -109,12 +109,12 @@ PORTABLE_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM
     "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        PORTABLE_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-        EXACT_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_FLAGS[@]}")
+        PORTABLE_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
+        EXACT_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_FLAGS[@]}")
         ;;
     *)
-        PORTABLE_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -fPIC "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-        EXACT_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -fPIC "${EXACT_FLAGS[@]}")
+        PORTABLE_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -fPIC "${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
+        EXACT_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -fPIC "${EXACT_FLAGS[@]}")
         ;;
 esac
 # Each source compiles one time for its words (shared_objects.sh). The line of MMgr, the cellblock and the device hooks
@@ -130,7 +130,7 @@ tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-exact_types_split_link "$BINARY" -fmad=false "${LINK_FLAGS[@]}" "${SOURCES[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]}"
+exact_types_split_link "$BINARY" -fmad=false "${LINK_FLAGS[@]}" "${SOURCES[@]}" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build knee_period"; exit 1; }
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) cygpath -m "$BINARY" ;;

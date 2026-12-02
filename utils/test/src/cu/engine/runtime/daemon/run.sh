@@ -30,7 +30,7 @@ case "$(uname -s)" in
         OBJECT=obj
         build_host()
         {
-            nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /W4" "${INCLUDES[@]}" "$@"
+            nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" -ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /W4" "${INCLUDES[@]}" "$@"
         }
         build_device()
         {
@@ -48,7 +48,7 @@ case "$(uname -s)" in
         OBJECT=o
         build_host()
         {
-            cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -Wall -Wextra "${INCLUDES[@]}" "$@"
+            cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${INCLUDES[@]}" "$@"
         }
         if command -v nvcc > /dev/null 2>&1; then
             build_device()
@@ -65,11 +65,11 @@ case "$(uname -s)" in
             # the daemon and tessera_run, and leaves out the two tests that take device memory
             build_device()
             {
-                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" "$@" "${SYSTEM_LIBRARIES[@]}"
+                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" "$@" "${SYSTEM_LIBRARIES[@]}"
             }
             build_seal()
             {
-                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -c -x c++ "$@"
+                "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -c -x c++ "$@"
             }
             DEVICE_TOOLCHAIN=0
         fi
@@ -108,13 +108,13 @@ daemon_split_linked()
         fi
     done
     EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-    exact_types_split_link "$program" "${items[@]}" "${PLATFORM_LINUX_LINK[@]}"
+    exact_types_split_link "$program" "${items[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 }
 
 # The seal: the source $1 compiled in both passes. SEAL_OBJECT names its host object, which carries its cubins
 daemon_split_sealed()
 {
-    local words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${INCLUDES[@]}")
+    local words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${INCLUDES[@]}")
     exact_types_split_built words "$1" || return 1
     SEAL_OBJECT="${SHARED_OBJECTS[0]}"
 }

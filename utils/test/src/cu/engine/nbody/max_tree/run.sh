@@ -46,9 +46,9 @@ rm -f "$BINARY"
 # each source compiled one time for its words (shared_objects.sh)
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        C_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}") ;;
+        C_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}") ;;
     *)
-        C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 "${INCLUDES[@]}") ;;
+        C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 "${INCLUDES[@]}") ;;
 esac
 shared_objects_built C_WORDS "$MODULE"/max_tree_{build,nodes,pairs}.c \
     "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" "${FILE_DEFS_LINEA[@]}" \
@@ -59,7 +59,7 @@ case "$(uname -s)" in
         EXACT_TYPES_PROGRAM_FLAGS=()
         exact_types_split_link "$BINARY" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" ;;
     *)
-        cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -o "$BINARY" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" ;;
+        cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$BINARY" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" ;;
 esac
 [ -f "$BINARY" ] || { echo "  build failed: the test did not link"; exit 1; }
 

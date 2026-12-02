@@ -37,7 +37,7 @@ case "$(uname -s)" in
 esac
 
 # NVIDIA's compiler builds the monolith once. Its cubin is the answer key that the part reads back
-nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" -cubin -arch="$ARCH" -O3 -o "$OUT/monolith.cubin" \
+nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -cubin -arch="$ARCH" -O3 -o "$OUT/monolith.cubin" \
     "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/monolith.cu" || { echo "  the monolith did not build"; exit 1; }
 
 # the runner is host code that loads the cubin and takes its entries from the platform. It is a program of the

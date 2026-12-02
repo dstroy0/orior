@@ -35,7 +35,7 @@ qry_writer_built() {
     done
     if [ "$stale" -eq 1 ]; then
         mkdir -p "$1"
-        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -Wall -Wextra -o "$QRY_WRITER" "${sources[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
+        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$QRY_WRITER" "${sources[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
             { echo "  build failed: orior_qry_writer did not compile"; exit 1; }
     fi
 }

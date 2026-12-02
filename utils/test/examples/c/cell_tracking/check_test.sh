@@ -41,7 +41,7 @@ for source in "$TEST/check_test.c" "$CHECK/points_check.c" "$CHECK/output_check.
             EXACT_TYPES_PROGRAM_FLAGS=(-Xcompiler "/std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS" "${FILE_DEFS_MMGR_FLAGS[@]}")
             exact_types_split_link "$binary" "$source" "${PLATFORM_LINK[@]}" ;;
         *)
-            cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c11 -O2 -Wall -Wextra "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$binary" "$source" "${PLATFORM_LINK[@]}" ;;
+            cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$binary" "$source" "${PLATFORM_LINK[@]}" ;;
     esac
     [ -f "$binary" ] || { echo "  build failed: $(basename "$source") did not build"; exit 1; }
 done

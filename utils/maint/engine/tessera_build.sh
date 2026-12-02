@@ -28,7 +28,7 @@ tessera_words()
     local -n tessera_words_set="$1"
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
-            tessera_words_set=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}"
+            tessera_words_set=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}"
                                "${TESSERA_INCLUDES[@]}") ;;
         *)
             tessera_words_set=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${INCLUDES[@]}" "${TESSERA_INCLUDES[@]}") ;;
@@ -70,7 +70,7 @@ tessera_build()
     # the client starts the system's daemon through the programs of the platform, which it links
     shared_objects_built words "${PLATFORM_PROGRAMS[@]}" || return 1
     TESSERA_OBJECTS+=("${SHARED_OBJECTS[@]}")
-    local seal_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${includes[@]}")
+    local seal_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${includes[@]}")
     exact_types_split_built seal_words "$ENGINE/../../cu/engine/runtime/obsignatio"/obsignatio_{hash,seal}.cu || return 1
     TESSERA_SEAL=("${SHARED_OBJECTS[@]}")
     # the caller's objects stay as the caller compiled them
