@@ -12,6 +12,7 @@
 // A notice's text and the types put away are movable cells, each read by a copy into a temporary cell. The two rings
 // are MMgr's, each in one fixed cell.
 #include "command_line.h"
+#include "job_ring.h"
 
 #include "../machine/state.h"
 #include "../text/text.h"
@@ -61,6 +62,9 @@ typedef struct
 } CliNotices;
 
 static CliNotices s_notices;
+
+// The jobs of the notices, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_notices_jobs = CLI_JOB_RING_INIT(s_notices_jobs);
 
 typedef struct
 {
@@ -349,7 +353,7 @@ EMBED_INLINE void notices_break(const CliNoticesCtx *args)
     EMBED_CALL(notices_displayed, CliNoticesCtx, .notice_read = &last);
 }
 
-void cli_notice_post(const CliNoticesCfg *args)
+static void cli_notice_post_run(const CliNoticesCfg *args)
 {
     CliNotice notice;
     if (!EMBED_CALL(notices_built, CliNoticesCtx, .text = args->text, .failed = args->failed, .notice = &notice))
@@ -390,19 +394,61 @@ void cli_notice_post(const CliNoticesCfg *args)
     }
 }
 
-void cli_notices_input(void)
+// One cli_notice_post as a job: what the caller asks
+typedef struct
+{
+    const CliNoticesCfg *args;
+} CliNoticePostJob;
+
+static void cli_notice_post_job(void *context)
+{
+    CliNoticePostJob *const job = context;
+    cli_notice_post_run(job->args);
+}
+
+void cli_notice_post(const CliNoticesCfg *args)
+{
+    CliNoticePostJob job = {args};
+    cli_job_ring_run(&s_notices_jobs, cli_notice_post_job, &job);
+}
+
+static void cli_notices_input_run(void)
 {
     s_notices.input_ms = cli_clock_milliseconds();
 }
 
-void cli_notices_pointer(void)
+// cli_notices_input as a job, with no context
+static void cli_notices_input_job(void *context)
+{
+    (void)context;
+    cli_notices_input_run();
+}
+
+void cli_notices_input(void)
+{
+    cli_job_ring_run(&s_notices_jobs, cli_notices_input_job, NULL);
+}
+
+static void cli_notices_pointer_run(void)
 {
     const unsigned long long now = cli_clock_milliseconds();
     s_notices.input_ms = now;
     s_notices.commanded_ms = now;
 }
 
-void cli_notices_key(const CliNoticesCfg *args)
+// cli_notices_pointer as a job, with no context
+static void cli_notices_pointer_job(void *context)
+{
+    (void)context;
+    cli_notices_pointer_run();
+}
+
+void cli_notices_pointer(void)
+{
+    cli_job_ring_run(&s_notices_jobs, cli_notices_pointer_job, NULL);
+}
+
+static void cli_notices_key_run(const CliNoticesCfg *args)
 {
     const unsigned long long now = cli_clock_milliseconds();
     s_notices.input_ms = now;
@@ -422,12 +468,42 @@ void cli_notices_key(const CliNoticesCfg *args)
     }
 }
 
-void cli_notices_break(void)
+// One cli_notices_key as a job: what the caller asks
+typedef struct
+{
+    const CliNoticesCfg *args;
+} CliNoticesKeyJob;
+
+static void cli_notices_key_job(void *context)
+{
+    CliNoticesKeyJob *const job = context;
+    cli_notices_key_run(job->args);
+}
+
+void cli_notices_key(const CliNoticesCfg *args)
+{
+    CliNoticesKeyJob job = {args};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_key_job, &job);
+}
+
+static void cli_notices_break_run(void)
 {
     EMBED_CALL(notices_break, CliNoticesCtx, .seen = 0);
 }
 
-void cli_notices_press(const CliNoticesCfg *args)
+// cli_notices_break as a job, with no context
+static void cli_notices_break_job(void *context)
+{
+    (void)context;
+    cli_notices_break_run();
+}
+
+void cli_notices_break(void)
+{
+    cli_job_ring_run(&s_notices_jobs, cli_notices_break_job, NULL);
+}
+
+static void cli_notices_press_run(const CliNoticesCfg *args)
 {
     if (args->part == CLI_NOTICES_PRESS_FOCUS)
     {
@@ -461,7 +537,25 @@ void cli_notices_press(const CliNoticesCfg *args)
     }
 }
 
-void cli_notices_focus(const CliNoticesCfg *args)
+// One cli_notices_press as a job: what the caller asks
+typedef struct
+{
+    const CliNoticesCfg *args;
+} CliNoticesPressJob;
+
+static void cli_notices_press_job(void *context)
+{
+    CliNoticesPressJob *const job = context;
+    cli_notices_press_run(job->args);
+}
+
+void cli_notices_press(const CliNoticesCfg *args)
+{
+    CliNoticesPressJob job = {args};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_press_job, &job);
+}
+
+static void cli_notices_focus_run(const CliNoticesCfg *args)
 {
     s_notices.focus = args->on;
     s_notices.focus_waiting = args->on ? EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.waiting) : 0u;
@@ -471,9 +565,46 @@ void cli_notices_focus(const CliNoticesCfg *args)
     }
 }
 
-char *cli_notices_away_alloc(void)
+// One cli_notices_focus as a job: what the caller asks
+typedef struct
+{
+    const CliNoticesCfg *args;
+} CliNoticesFocusJob;
+
+static void cli_notices_focus_job(void *context)
+{
+    CliNoticesFocusJob *const job = context;
+    cli_notices_focus_run(job->args);
+}
+
+void cli_notices_focus(const CliNoticesCfg *args)
+{
+    CliNoticesFocusJob job = {args};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_focus_job, &job);
+}
+
+static char *cli_notices_away_alloc_run(void)
 {
     return EMBED_CALL(notices_away_copy, CliNoticesCtx, .seen = 0);
+}
+
+// One cli_notices_away_alloc as a job: what the job gives back
+typedef struct
+{
+    char *out;
+} CliNoticesAwayAllocJob;
+
+static void cli_notices_away_alloc_job(void *context)
+{
+    CliNoticesAwayAllocJob *const job = context;
+    job->out = cli_notices_away_alloc_run();
+}
+
+char *cli_notices_away_alloc(void)
+{
+    CliNoticesAwayAllocJob job = {NULL};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_away_alloc_job, &job);
+    return job.out;
 }
 
 void cli_notices_away_end(const CliNoticesCfg *args)
@@ -481,7 +612,7 @@ void cli_notices_away_end(const CliNoticesCfg *args)
     g_platform_guard->persistent_buf_release(args->away, g_cli_command_line_owner);
 }
 
-void cli_notices_show_again(const CliNoticesCfg *args)
+static void cli_notices_show_again_run(const CliNoticesCfg *args)
 {
     char *const away = EMBED_CALL(notices_away_copy, CliNoticesCtx, .seen = 0);
     if ((away == NULL) || !EMBED_CALL(notices_away, CliNoticesCtx, .type = args->type))
@@ -517,7 +648,25 @@ void cli_notices_show_again(const CliNoticesCfg *args)
     g_platform_guard->persistent_buf_release(away, g_cli_command_line_owner);
 }
 
-int cli_notices_step(void)
+// One cli_notices_show_again as a job: what the caller asks
+typedef struct
+{
+    const CliNoticesCfg *args;
+} CliNoticesShowAgainJob;
+
+static void cli_notices_show_again_job(void *context)
+{
+    CliNoticesShowAgainJob *const job = context;
+    cli_notices_show_again_run(job->args);
+}
+
+void cli_notices_show_again(const CliNoticesCfg *args)
+{
+    CliNoticesShowAgainJob job = {args};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_show_again_job, &job);
+}
+
+static int cli_notices_step_run(void)
 {
     const unsigned long long now = cli_clock_milliseconds();
     int did = 0;
@@ -535,7 +684,26 @@ int cli_notices_step(void)
     return did;
 }
 
-unsigned long long cli_notices_due_ms(void)
+// One cli_notices_step as a job: what the job gives back
+typedef struct
+{
+    int out;
+} CliNoticesStepJob;
+
+static void cli_notices_step_job(void *context)
+{
+    CliNoticesStepJob *const job = context;
+    job->out = cli_notices_step_run();
+}
+
+int cli_notices_step(void)
+{
+    CliNoticesStepJob job = {0};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_step_job, &job);
+    return job.out;
+}
+
+static unsigned long long cli_notices_due_ms_run(void)
 {
     const unsigned long long displayed = (s_notices.displayed != NULL) ? s_notices.displayed_until_ms : 0ULL;
     const unsigned long long rest =
@@ -549,7 +717,26 @@ unsigned long long cli_notices_due_ms(void)
     return displayed;
 }
 
-void cli_notices_restore(const CliNoticesCfg *args)
+// One cli_notices_due_ms as a job: what the job gives back
+typedef struct
+{
+    unsigned long long out;
+} CliNoticesDueMsJob;
+
+static void cli_notices_due_ms_job(void *context)
+{
+    CliNoticesDueMsJob *const job = context;
+    job->out = cli_notices_due_ms_run();
+}
+
+unsigned long long cli_notices_due_ms(void)
+{
+    CliNoticesDueMsJob job = {0};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_due_ms_job, &job);
+    return job.out;
+}
+
+static void cli_notices_restore_run(const CliNoticesCfg *args)
 {
     // the types put away read out of the args->entries' cell into a cell of this call, then into a cell of the notices'
     // own
@@ -586,7 +773,25 @@ void cli_notices_restore(const CliNoticesCfg *args)
     s_notices.away_owned = 1;
 }
 
-void cli_notices_end(void)
+// One cli_notices_restore as a job: what the caller asks
+typedef struct
+{
+    const CliNoticesCfg *args;
+} CliNoticesRestoreJob;
+
+static void cli_notices_restore_job(void *context)
+{
+    CliNoticesRestoreJob *const job = context;
+    cli_notices_restore_run(job->args);
+}
+
+void cli_notices_restore(const CliNoticesCfg *args)
+{
+    CliNoticesRestoreJob job = {args};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_restore_job, &job);
+}
+
+static void cli_notices_end_run(void)
 {
     CliNoticesRing *const rings[2] = {s_notices.list, s_notices.waiting};
     for (unsigned int ring = 0u; ring < 2u; ring += 1u)
@@ -605,22 +810,115 @@ void cli_notices_end(void)
     s_notices = (CliNotices){0};
 }
 
-const char *cli_notice_displayed(void)
+// cli_notices_end as a job, with no context
+static void cli_notices_end_job(void *context)
 {
-    return (s_notices.displayed != NULL) ? s_notices.displayed_text : NULL;
+    (void)context;
+    cli_notices_end_run();
 }
 
-int cli_notice_failed(void)
+void cli_notices_end(void)
+{
+    cli_job_ring_run(&s_notices_jobs, cli_notices_end_job, NULL);
+}
+
+static int cli_notice_displayed_run(const CliNoticesCfg *args)
+{
+    if ((s_notices.displayed != NULL) && (args->text_out != NULL))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = s_notices.displayed_text, .bytes = CLI_PATH_MAX_LEN});
+    }
+    return s_notices.displayed != NULL;
+}
+
+// One cli_notice_displayed as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliNoticesCfg *args;
+    int out;
+} CliNoticeDisplayedJob;
+
+static void cli_notice_displayed_job(void *context)
+{
+    CliNoticeDisplayedJob *const job = context;
+    job->out = cli_notice_displayed_run(job->args);
+}
+
+int cli_notice_displayed(const CliNoticesCfg *args)
+{
+    CliNoticeDisplayedJob job = {args, 0};
+    cli_job_ring_run(&s_notices_jobs, cli_notice_displayed_job, &job);
+    return job.out;
+}
+
+static int cli_notice_failed_run(void)
 {
     return s_notices.displayed_failed;
 }
 
-int cli_notices_focused(void)
+// One cli_notice_failed as a job: what the job gives back
+typedef struct
+{
+    int out;
+} CliNoticeFailedJob;
+
+static void cli_notice_failed_job(void *context)
+{
+    CliNoticeFailedJob *const job = context;
+    job->out = cli_notice_failed_run();
+}
+
+int cli_notice_failed(void)
+{
+    CliNoticeFailedJob job = {0};
+    cli_job_ring_run(&s_notices_jobs, cli_notice_failed_job, &job);
+    return job.out;
+}
+
+static int cli_notices_focused_run(void)
 {
     return s_notices.focus;
 }
 
-unsigned int cli_notices_waiting(void)
+// One cli_notices_focused as a job: what the job gives back
+typedef struct
+{
+    int out;
+} CliNoticesFocusedJob;
+
+static void cli_notices_focused_job(void *context)
+{
+    CliNoticesFocusedJob *const job = context;
+    job->out = cli_notices_focused_run();
+}
+
+int cli_notices_focused(void)
+{
+    CliNoticesFocusedJob job = {0};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_focused_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_notices_waiting_run(void)
 {
     return s_notices.focus_waiting;
+}
+
+// One cli_notices_waiting as a job: what the job gives back
+typedef struct
+{
+    unsigned int out;
+} CliNoticesWaitingJob;
+
+static void cli_notices_waiting_job(void *context)
+{
+    CliNoticesWaitingJob *const job = context;
+    job->out = cli_notices_waiting_run();
+}
+
+unsigned int cli_notices_waiting(void)
+{
+    CliNoticesWaitingJob job = {0};
+    cli_job_ring_run(&s_notices_jobs, cli_notices_waiting_job, &job);
+    return job.out;
 }

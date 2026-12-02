@@ -219,7 +219,8 @@ static int tab_opened_by(const char *command, const char *name)
     if (!is)
     {
         // The window's notice says why it refused a file.
-        const char *const notice = cli_notice_displayed();
+        char notice_text[CLI_PATH_MAX_LEN] = "";
+        const char *const notice = cli_notice_displayed(&(CliNoticesCfg){.text_out = notice_text}) ? notice_text : NULL;
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -391,10 +392,11 @@ static void failed_save_checked(void)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
     key_pressed("Mod+S");
     cli_check(changed(0u), "a save that cannot write leaves the tab changed");
-    cli_check((cli_notice_displayed() != NULL) && cli_notice_failed(), "and its failure is displayed");
-    cli_check((cli_notice_displayed() != NULL) &&
-                  cellul.has(&(CatenaFinitaCfg){
-                      .src = cli_notice_displayed(), .cap = CLI_POOL_BYTES, .other = "saved.txt", .other_cap = 10u}),
+    char notice[CLI_PATH_MAX_LEN] = "";
+    const int noticed = cli_notice_displayed(&(CliNoticesCfg){.text_out = notice});
+    cli_check(noticed && cli_notice_failed(), "and its failure is displayed");
+    cli_check(noticed && cellul.has(&(CatenaFinitaCfg){
+                             .src = notice, .cap = CLI_POOL_BYTES, .other = "saved.txt", .other_cap = 10u}),
               "naming the file");
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
 }
@@ -2583,7 +2585,8 @@ static void commands_run_checked(void)
     while (started && !said && (cli_clock_milliseconds() < until))
     {
         stepped_for(20ULL);
-        const char *const notice = cli_notice_displayed();
+        char notice_text[CLI_PATH_MAX_LEN] = "";
+        const char *const notice = cli_notice_displayed(&(CliNoticesCfg){.text_out = notice_text}) ? notice_text : NULL;
         said = (notice != NULL) && cli_notice_failed() &&
                cellul.has(
                    &(CatenaFinitaCfg){.src = notice, .cap = CLI_POOL_BYTES, .other = "cannot clone", .other_cap = 12u});
@@ -2787,10 +2790,11 @@ static void file_checked(void)
                                         : ", editor keys");
         mmgr_line_put(&edited_line, s_window.editing ? ", editing" : ", not editing");
         mmgr_line_put(&edited_line, s_window.wordmark.exists ? ", name's pane up" : ", name's pane down");
-        if (cli_notice_displayed() != NULL)
+        char notice[CLI_PATH_MAX_LEN] = "";
+        if (cli_notice_displayed(&(CliNoticesCfg){.text_out = notice}))
         {
             mmgr_line_put(&edited_line, ", notice ");
-            mmgr_line_put(&edited_line, cli_notice_displayed());
+            mmgr_line_put(&edited_line, notice);
         }
     }
     (void)mmgr_line_finish(&edited_line);
@@ -2805,10 +2809,11 @@ static void file_checked(void)
     char saved_why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea saved_line = {saved_why, sizeof(saved_why), 0ULL};
     mmgr_line_put(&saved_line, "the rest past, auto save clears the changed mark");
-    if (changed(0u) && (cli_notice_displayed() != NULL))
+    char notice[CLI_PATH_MAX_LEN] = "";
+    if (changed(0u) && cli_notice_displayed(&(CliNoticesCfg){.text_out = notice}))
     {
         mmgr_line_put(&saved_line, ": ");
-        mmgr_line_put(&saved_line, cli_notice_displayed());
+        mmgr_line_put(&saved_line, notice);
     }
     (void)mmgr_line_finish(&saved_line);
     cli_check(!changed(0u), saved_why);
@@ -3134,7 +3139,8 @@ static void symbols_checked(void)
     if (!renamed)
     {
         // Write the rename's notice, which says why the window refused it, beside the check.
-        const char *const notice = cli_notice_displayed();
+        char notice_text[CLI_PATH_MAX_LEN] = "";
+        const char *const notice = cli_notice_displayed(&(CliNoticesCfg){.text_out = notice_text}) ? notice_text : NULL;
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);

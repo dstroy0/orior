@@ -101,7 +101,8 @@ const CliOutcome *cli_command_line_launched(void);
 #define CLI_NOTICES_FAILED_MS 15000ULL
 // the notices' arguments: `text` posted, with `failed` where it tells of a failure. Also the key `name` pressed, with
 // `editing` where the editor has the keys. Also the part `part` pressed, the focus `on`, and the notices of `type`
-// shown again. Also the notices restored from `entries`, and the away notices ended with `away`
+// shown again. Also the notices restored from `entries`, and the away notices ended with `away`. Last, the text of the
+// notice on show goes into `text_out`, sized for CLI_PATH_MAX_LEN, where it is not NULL
 typedef struct
 {
     const char *text;
@@ -113,6 +114,7 @@ typedef struct
     const char *type;
     const CliStateEntries *entries;
     char *away;
+    char *text_out;
 } CliNoticesCfg;
 // the notice `text` posted, a failure's where `failed` is 1 (notices.c)
 void cli_notice_post(const CliNoticesCfg *args);
@@ -139,8 +141,8 @@ unsigned long long cli_notices_due_ms(void);
 void cli_notices_restore(const CliNoticesCfg *args);
 // every notice let go as the window ends, before its entries go (notices.c)
 void cli_notices_end(void);
-// the notice that the status bar shows, its first line, NULL for none
-const char *cli_notice_displayed(void);
+// 1 where the status bar shows a notice, with its first line in `text_out`, and 0 for none (notices.c)
+int cli_notice_displayed(const CliNoticesCfg *args);
 // whether the notice that the status bar shows is a failure's
 int cli_notice_failed(void);
 // whether Focus is on

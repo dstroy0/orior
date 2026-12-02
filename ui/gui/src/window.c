@@ -9398,7 +9398,9 @@ EMBED_INLINE GuiStatus window_status_read(const GuiWindowCtx *args)
     const int named = (at >= 0) &&
                       cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)at, .path_out = s_status_path}) &&
                       cli_view_key(&(CliViewAtCfg){.at = (unsigned int)at, .key_out = key});
-    const char *const notice = cli_notice_displayed();
+    // the notice on show: its first line copied into the window thread's own buffer, which the status reads
+    static char s_status_notice[CLI_PATH_MAX_LEN];
+    const int noticed = cli_notice_displayed(&(CliNoticesCfg){.text_out = s_status_notice});
     const CliPosition none = {0ULL, 0ULL};
     const CliPosition cursor = (displayed != NULL) ? displayed->cursor : none;
     const CliPosition anchor = (displayed != NULL) ? displayed->anchor : none;
@@ -9412,7 +9414,7 @@ EMBED_INLINE GuiStatus window_status_read(const GuiWindowCtx *args)
                        (displayed != NULL) ? displayed->indent_tabs : -1,
                        (displayed != NULL) ? displayed->indent_size : 4u,
                        args->window_read->memory_bytes,
-                       (notice != NULL) ? notice : "",
+                       noticed ? s_status_notice : "",
                        cli_notice_failed(),
                        cli_notices_focused(),
                        cli_notices_waiting()};
@@ -9734,7 +9736,7 @@ static void window_draw_called(const GuiWindowCfg *args)
                .title = (args->window->title != NULL) ? args->window->title : "",
                .buttons = &args->window->top_menu_buttons, .time_ms = cli_clock_milliseconds(),
                .pointed = args->window->top_menu_tool_pointed,
-               .unread = (cli_notices_waiting() != 0u) || (cli_notice_displayed() != NULL));
+               .unread = (cli_notices_waiting() != 0u) || cli_notice_displayed(&(CliNoticesCfg){.text_out = NULL}));
     EMBED_CALL(gui_controls_raster.draw, GuiControlsRasterCfg, .raster = raster, .palette = palette, .frame = frame,
                .buttons = &args->window->controls_buttons, .time_ms = cli_clock_milliseconds());
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
