@@ -337,10 +337,10 @@ int program_main(int count, char **word)
         }
         forms_text("form ");
         forms_text(each->name);
-        for (unsigned int place = 0u; place < parameters; place += 1u)
+        for (unsigned int parameter_at = 0u; parameter_at < parameters; parameter_at += 1u)
         {
             forms_text(" ");
-            forms_text(parameter[place]);
+            forms_text(parameter[parameter_at]);
         }
         forms_text(" = ");
         forms_text(text);

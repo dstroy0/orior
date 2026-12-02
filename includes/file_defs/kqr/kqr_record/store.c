@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // store.c: the record stored: tabled and written by a who, freed, a query found and stored, a sample stored, a mark
 // made, an query, a sample and a path read, the paths cleared and added, and the text form rendered and sliced
-#include "../../../platform/platform.h"
 #include "../../../parsers/who.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "kqr_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -271,9 +271,9 @@ size_t kqr_text_sliced(const KqrRecord *record, char *out, size_t cap, size_t at
     }
     const unsigned int past =
         ((count == 0u) || (count > (record->file.records - from))) ? record->file.records : (from + count);
-    for (unsigned int at = from; at < past; at += 1u)
+    for (unsigned int record_at = from; record_at < past; record_at += 1u)
     {
-        const KrepRecord *const entry = &record->file.record[at];
+        const KrepRecord *const entry = &record->file.record[record_at];
         unsigned long long length = 0ULL;
         const char *words = NULL;
         switch (entry->code)

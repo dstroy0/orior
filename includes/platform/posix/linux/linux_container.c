@@ -103,10 +103,10 @@ unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
     unsigned long long used = 0ULL;
     while ((file >= 0) && (used + 1ULL < sizeof(s_text)))
     {
-        const unsigned long long capacity = sizeof(s_text) - 1u - used;
-        const kernel_ssize count = kernel_read(file, s_text + used, (embed_word)capacity);
+        const unsigned long long room = sizeof(s_text) - 1u - used;
+        const kernel_ssize count = kernel_read(file, s_text + used, (embed_word)room);
         // a count that is positive fits an unsigned long long
-        if ((count <= 0) || ((unsigned long long)count > capacity))
+        if ((count <= 0) || ((unsigned long long)count > room))
         {
             break;
         }

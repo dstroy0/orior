@@ -103,14 +103,14 @@ int dicom_zip_has_member(const EngineIngestTools *tools, const char *path, const
         {
             continue;
         }
-        unsigned char *const member =
+        unsigned char *const member_bytes =
             (unsigned char *)platform_cell_taken((size_t)entry.uncompressed + 1u, platform_place_g_program_owner, 0);
-        const int read = (member != NULL) && (zip_member_read(tools, path, archive, &entry, member, entry.uncompressed,
-                                                              &probe) != ZIP_ERROR);
-        const int preamble_valid =
-            read && (entry.uncompressed >= (DICOM_PREAMBLE + 4ULL)) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = member + DICOM_PREAMBLE, .other = "DICM", .bytes = 4u) == 0);
-        platform_cell_released(member, platform_place_g_program_owner);
+        const int read = (member_bytes != NULL) && (zip_member_read(tools, path, archive, &entry, member_bytes,
+                                                                    entry.uncompressed, &probe) != ZIP_ERROR);
+        const int preamble_valid = read && (entry.uncompressed >= (DICOM_PREAMBLE + 4ULL)) &&
+                                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = member_bytes + DICOM_PREAMBLE,
+                                               .other = "DICM", .bytes = 4u) == 0);
+        platform_cell_released(member_bytes, platform_place_g_program_owner);
         return preamble_valid ? 1 : 0;
     }
     return 0;

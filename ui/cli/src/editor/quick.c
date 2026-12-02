@@ -418,8 +418,7 @@ static void quick_files_ranked(const CliEachRowsCountCfg *each)
     (void)mmgr_line_finish(&typed);
     (void)EMBED_CALL(cli_files_root_rows.ranked_find, CliFilesRootRowsCfg, .root = s_quick.root, .query = query,
                      .recent = recent, .recents = recents, .max = args->max, .fuzzy = !s_quick.in_a_row,
-                     .each = quick_ranked_rows,
-                     .context = each->context);
+                     .each = quick_ranked_rows, .context = each->context);
 }
 
 // the files' rows for `length` bytes of `text`, a path and a place after it, at max `max`
@@ -568,10 +567,11 @@ static void quick_commands_scored(const CliEachRowsCountCfg *each)
             continue;
         }
         unsigned int ran = CLI_RECENT_MAX;
-        for (unsigned int each = 0u; (ran == CLI_RECENT_MAX) && (each < recents); each += 1u)
+        for (unsigned int recent_at = 0u; (ran == CLI_RECENT_MAX) && (recent_at < recents); recent_at += 1u)
         {
-            ran = cellul.eq(&(CatenaFinitaCfg){.src = recent[each], .other = item->command, .cap = CLI_LABEL_MAX_LEN})
-                      ? each
+            ran = cellul.eq(
+                      &(CatenaFinitaCfg){.src = recent[recent_at], .other = item->command, .cap = CLI_LABEL_MAX_LEN})
+                      ? recent_at
                       : CLI_RECENT_MAX;
         }
         double score = (ran < CLI_RECENT_MAX) ? (QUICK_RECENT_SCORE - (double)ran) : 0.0;

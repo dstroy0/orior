@@ -1,14 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // busy.c: the busy circle. Its pictures are made in integers from the turn's table as it comes, a whole swirl in one
-// cell, and nothing is worked out for a frame: a stage is read by the clock's bits and positioned by the raster's one blend,
-// over the pixels saved from under the circle
+// cell, and nothing is worked out for a frame: a stage is read by the clock's bits and positioned by the raster's one
+// blend, over the pixels saved from under the circle
 #include "busy.h"
 
 #include "memoria_operor/memoria_operor.h"
 
 #include "block.h"
-
 
 // What a pixel of a picture gathered: its channels by what they have of it, and what of 255 it leaves the ground
 typedef struct
@@ -18,10 +17,10 @@ typedef struct
     unsigned int blue;
     unsigned int rest;
 } BusyPixel;
-// the stages of the turn that the trail reaches back round the ring. Then how many pulses a swirl holds and how far they
-// fall, with the level of the burn from its least to all of 255.
-// Then the shares of the ash and of the hottest part of the trail. The least of the trail is under the whole share of
-// the burn, so that only the burn shows the own color of the fuse
+// the stages of the turn that the trail reaches back round the ring. Then how many pulses a swirl holds and how far
+// they fall, with the level of the burn from its least to all of 255. Then the shares of the ash and of the hottest
+// part of the trail. The least of the trail is under the whole share of the burn, so that only the burn shows the own
+// color of the fuse
 #define BUSY_TRAIL 48u
 #define BUSY_PULSES 4u
 #define BUSY_LEVEL_MIN 96u
@@ -286,10 +285,10 @@ EMBED_INLINE void busy_trail_layout(const BusyCtx *args)
     }
 }
 
-// the burn, positioned on `pixel`, `across` pixels from the left of the picture and `down` from its top. Its middle cell
-// is at `head_x` and `head_y`, and each cell is `cell` pixels wide.
-// It is the cell at its middle and one to each side of it, two lines of three that cross. The `level` against the
-// ordered threshold lights the pixel or leaves it dim
+// the burn, positioned on `pixel`, `across` pixels from the left of the picture and `down` from its top. Its middle
+// cell is at `head_x` and `head_y`, and each cell is `cell` pixels wide. It is the cell at its middle and one to each
+// side of it, two lines of three that cross. The `level` against the ordered threshold lights the pixel or leaves it
+// dim
 EMBED_INLINE void busy_burn_layout(const BusyCtx *args)
 {
     // a cell's place and a pixel's inside a picture are far inside what an int represents
@@ -422,7 +421,7 @@ EMBED_INLINE int busy_pictures_init(const BusyCtx *args)
     {
         for (unsigned int column = 0u; column < side; column += 1u)
         {
-            const unsigned int at = (row * side) + column;
+            const unsigned int place = (row * side) + column;
             const unsigned int across = (column >= half) ? column - half : half - 1u - column;
             const unsigned int down = (row >= half) ? row - half : half - 1u - row;
             const unsigned int on_ring = EMBED_CALL(busy_between_arcs, BusyCtx, .outer = reach + burn_cell,
@@ -430,8 +429,8 @@ EMBED_INLINE int busy_pictures_init(const BusyCtx *args)
             const unsigned int about = EMBED_CALL(busy_between_arcs, BusyCtx, .outer = reach + (2u * burn_cell),
                                                   .inner = reach - (2u * burn_cell), .across = across, .down = down);
             // shares of 255 are bytes
-            ring[at] = (unsigned char)on_ring;
-            glow[at] = (unsigned char)((about > on_ring) ? about - on_ring : 0u);
+            ring[place] = (unsigned char)on_ring;
+            glow[place] = (unsigned char)((about > on_ring) ? about - on_ring : 0u);
             // the stage of the turn of the pixel: the stage whose way round from the top it lies along most. Twice its
             // place from the center keeps the middle of a pixel whole. A place inside a picture is far inside what an
             // int holds
@@ -449,7 +448,7 @@ EMBED_INLINE int busy_pictures_init(const BusyCtx *args)
                 best_stage = further ? turn : best_stage;
             }
             // a stage of the turn is a byte
-            sector[at] = (unsigned char)best_stage;
+            sector[place] = (unsigned char)best_stage;
         }
     }
     for (unsigned int stage = 0u; stage < stages; stage += 1u)
@@ -470,8 +469,8 @@ EMBED_INLINE void busy_stage_layout(const BusyCtx *args)
     busy->stage_drawn = stage;
     EMBED_CALL(gui_raster_width_x.lanes_layout, GuiRasterWidthXCfg, .raster = raster,
                .red_blue = busy->red_blue + (stage * pixels), .green = busy->green + (stage * pixels),
-               .rest = busy->rest + (stage * pixels), .width = busy->side, .height = busy->side, .x = busy->positioned_rect.x,
-               .y = busy->positioned_rect.y, .clip = busy->under_rect);
+               .rest = busy->rest + (stage * pixels), .width = busy->side, .height = busy->side,
+               .x = busy->positioned_rect.x, .y = busy->positioned_rect.y, .clip = busy->under_rect);
 }
 
 void gui_busy_draw(const GuiBusyFrameCfg *args)
