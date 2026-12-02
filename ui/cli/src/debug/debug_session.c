@@ -17,8 +17,41 @@ void cli_debug_run(void (*run)(void *context), void *context)
     cli_job_ring_run(&s_debug_jobs, run, context);
 }
 
+// The requests in their places, whether the code took each place, and the wake that each give of a place moves. Only a
+// job of the places' ring reads and writes the marks
 static CliDebugAnswer s_answers[CLI_DEBUG_ANSWERS];
+static unsigned char s_answers_taken[CLI_DEBUG_ANSWERS];
 static CliWake s_answers_wake = CLI_WAKE_INIT;
+
+// the jobs of the places of the requests, on a claim and job ring of their own
+static CliJobRing s_answer_jobs = CLI_JOB_RING_INIT(s_answer_jobs);
+
+// One take or one give of a place as a job: the place, CLI_DEBUG_ANSWERS where the take finds none free
+typedef struct
+{
+    unsigned int at;
+} DebugAnswerPlaceJob;
+
+// the first free place marked as taken, and its index put in the job
+static void debug_answer_place_taken_job(void *context)
+{
+    DebugAnswerPlaceJob *const job = context;
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_answers_taken, .val = 0, .bytes = sizeof(s_answers_taken)});
+    // the free mark lies in the table of the marks, at or past its start
+    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_answers_taken) : CLI_DEBUG_ANSWERS;
+    if (job->at < CLI_DEBUG_ANSWERS)
+    {
+        s_answers_taken[job->at] = 1u;
+    }
+}
+
+// the place of the job marked as free
+static void debug_answer_place_given_job(void *context)
+{
+    const DebugAnswerPlaceJob *const job = context;
+    s_answers_taken[job->at] = 0u;
+}
 
 typedef struct
 {
@@ -224,14 +257,9 @@ CliDebugAnswer *cli_debug_answer_alloc(void)
     while (answer == NULL)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_answers_wake);
-        unsigned int at = 0u;
-        // a free place taken with one compare-and-swap from 0
-        while ((at < CLI_DEBUG_ANSWERS) && (answer == NULL))
-        {
-            embed_u32 free_place = 0u;
-            answer = EMBED_ATOMIC_CAS_32(&s_answers[at].reserved, &free_place, 1u) ? &s_answers[at] : NULL;
-            at += 1u;
-        }
+        DebugAnswerPlaceJob place = {CLI_DEBUG_ANSWERS};
+        cli_job_ring_run(&s_answer_jobs, debug_answer_place_taken_job, &place);
+        answer = (place.at < CLI_DEBUG_ANSWERS) ? &s_answers[place.at] : NULL;
         if (answer == NULL)
         {
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_answers_wake, .seen = wake_seen);
@@ -251,7 +279,9 @@ void cli_debug_answer_free(const CliDebugSessionCommandCtx *args)
                                              mmgr_owner_of_buf(platform_pool_series(), args->answer->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    EMBED_ATOMIC_STORE(&args->answer->reserved, 0u);
+    // the request lies in the table of the places, at or past its start
+    DebugAnswerPlaceJob place = {(unsigned int)(args->answer - s_answers)};
+    cli_job_ring_run(&s_answer_jobs, debug_answer_place_given_job, &place);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_answers_wake);
 }
 

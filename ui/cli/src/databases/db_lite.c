@@ -11,7 +11,41 @@
 #include "../text/text.h"
 #include "db_internal.h"
 
-static CliDbLite *s_lites[CLI_DB_LITES];
+// The records of the databases, one for each database open at once, and whether a database holds each place. A record
+// holds its child process. Thus the records stay fixed outside the pool, where they punch no hole in the persistent
+// tier. Only a job of the places' ring reads and writes the marks
+static CliDbLite s_places[CLI_DB_LITES];
+static unsigned char s_taken[CLI_DB_LITES];
+
+// the jobs of the places, on a claim and job ring of their own
+static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
+
+// One take or one give of a place as a job: the place, CLI_DB_LITES where the take finds none free
+typedef struct
+{
+    unsigned int at;
+} DbLitePlaceJob;
+
+// the first free place marked as taken, and its index put in the job
+static void db_lite_place_taken_job(void *context)
+{
+    DbLitePlaceJob *const job = context;
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
+    // the free mark lies in the table of the marks, at or past its start
+    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_DB_LITES;
+    if (job->at < CLI_DB_LITES)
+    {
+        s_taken[job->at] = 1u;
+    }
+}
+
+// the place of the job marked as free
+static void db_lite_place_given_job(void *context)
+{
+    const DbLitePlaceJob *const job = context;
+    s_taken[job->at] = 0u;
+}
 
 typedef struct
 {
@@ -229,25 +263,17 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
         return NULL;
     }
     CliDbLite *lite = NULL;
-    unsigned int entry_at = 0u;
-    while ((entry_at < CLI_DB_LITES) && (s_lites[entry_at] != NULL))
+    DbLitePlaceJob place = {CLI_DB_LITES};
+    cli_job_ring_run(&s_place_jobs, db_lite_place_taken_job, &place);
+    if (place.at < CLI_DB_LITES)
     {
-        entry_at += 1u;
-    }
-    // a database's record holds its child process. Thus the records stay fixed outside the pool, one for each database
-    // open at once. There they punch no hole in the persistent tier
-    static CliDbLite s_places[CLI_DB_LITES];
-    if (entry_at < CLI_DB_LITES)
-    {
-        lite = &s_places[entry_at];
+        lite = &s_places[place.at];
         memor.set(&(MemoriaCfg){.dst = lite, .val = 0, .bytes = sizeof(*lite)});
-        s_lites[entry_at] = lite;
     }
     if (lite == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = (entry_at < CLI_DB_LITES) ? "no capacity is left to open a SQLite database in"
-                                                        : "impero has as many SQLite databases open as it can");
+                   .message = "impero has as many SQLite databases open as it can");
         return NULL;
     }
     lite->start = 0ULL;
@@ -270,7 +296,7 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
         mmgr_line_put_n(&line, err_msg.out, err_msg.at);
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure, .message = message);
-        s_lites[entry_at] = NULL;
+        cli_job_ring_run(&s_place_jobs, db_lite_place_given_job, &place);
         return NULL;
     }
     char request[CLI_PATH_MAX_LEN * 2u];
@@ -303,10 +329,9 @@ void cli_db_lite_close(const CliDbErrMsgCtx *args)
     EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &args->lite->child);
     (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &args->lite->child);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &args->lite->child);
-    for (unsigned int entry_at = 0u; entry_at < CLI_DB_LITES; entry_at += 1u)
-    {
-        s_lites[entry_at] = (s_lites[entry_at] == args->lite) ? NULL : s_lites[entry_at];
-    }
+    // the record lies in the table of the places, at or past its start
+    DbLitePlaceJob place = {(unsigned int)(args->lite - s_places)};
+    cli_job_ring_run(&s_place_jobs, db_lite_place_given_job, &place);
 }
 
 int cli_db_lite_interrupt(const CliDbErrMsgCtx *args)

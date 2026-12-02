@@ -146,11 +146,10 @@ extern CliDebugWorkState g_cli_debug;
 // ends. A job that runs a job of the sessions runs it at once (debug_session.c)
 void cli_debug_run(void (*run)(void *context), void *context);
 
-// A request sent to an adapter: whether the code took it, and the line that its arguments go on, grown to them. Also
-// the answer's body read as a tree taken to its size, and its root
+// A request sent to an adapter: the line that its arguments go on, grown to them. Also the answer's body read as a tree
+// taken to its size, and its root
 typedef struct
 {
-    embed_atomic_u32 reserved;
     PlatformText args;
     CliJson json;
     unsigned int root;

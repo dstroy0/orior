@@ -3,6 +3,7 @@
 // pg.c: a PostgreSQL connection's messages, read off the socket through a capacity of their own, and sent whole. Also a
 // statement started by the simple query protocol, with its rows read a page at a time. Last, a running statement
 // stopped by a cancel request
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../machine/net.h"
 #include "../text/json_tree.h"
@@ -10,7 +11,41 @@
 #include "embed_types.h"
 #include "pg_internal.h"
 
-static CliPg *s_links[CLI_PG_LINKS];
+// The records of the links, one for each link open at once, and whether a link holds each place. A record holds its
+// socket and its password. Thus the records stay fixed outside the pool, where they punch no hole in the persistent
+// tier. Only a job of the places' ring reads and writes the marks
+static CliPg s_places[CLI_PG_LINKS];
+static unsigned char s_taken[CLI_PG_LINKS];
+
+// the jobs of the places, on a claim and job ring of their own
+static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
+
+// One take or one give of a place as a job: the place, CLI_PG_LINKS where the take finds none free
+typedef struct
+{
+    unsigned int at;
+} PgPlaceJob;
+
+// the first free place marked as taken, and its index put in the job
+static void pg_place_taken_job(void *context)
+{
+    PgPlaceJob *const job = context;
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
+    // the free mark lies in the table of the marks, at or past its start
+    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_PG_LINKS;
+    if (job->at < CLI_PG_LINKS)
+    {
+        s_taken[job->at] = 1u;
+    }
+}
+
+// the place of the job marked as free
+static void pg_place_given_job(void *context)
+{
+    const PgPlaceJob *const job = context;
+    s_taken[job->at] = 0u;
+}
 
 typedef struct
 {
@@ -248,20 +283,13 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
         return NULL;
     }
     CliPg *pg = NULL;
-    unsigned int at = 0u;
-    while ((at < CLI_PG_LINKS) && (s_links[at] != NULL))
-    {
-        at += 1u;
-    }
-    // a link's record holds its socket. Thus the records stay outside the pool, one for each link open at once, where
-    // they punch no hole in the persistent tier
-    static CliPg s_places[CLI_PG_LINKS];
-    pg = (at < CLI_PG_LINKS) ? &s_places[at] : NULL;
+    PgPlaceJob place = {CLI_PG_LINKS};
+    cli_job_ring_run(&s_place_jobs, pg_place_taken_job, &place);
+    pg = (place.at < CLI_PG_LINKS) ? &s_places[place.at] : NULL;
     if (pg != NULL)
     {
         memor.set(&(MemoriaCfg){.dst = pg, .val = 0, .bytes = sizeof(*pg)});
-        pg->place = at;
-        s_links[at] = pg;
+        pg->place = place.at;
     }
     if (pg == NULL)
     {
@@ -284,8 +312,9 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     {
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
-        s_links[pg->place] = NULL;
+        // the password lies in the link's record, zeroed as it closes. Then its place goes free
         mmgr_zero_buf(pg, sizeof(*pg));
+        cli_job_ring_run(&s_place_jobs, pg_place_given_job, &place);
         return NULL;
     }
     EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &pg->socket, .milliseconds = within);
@@ -294,8 +323,9 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
                     .failure = failure))
     {
         EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &pg->socket);
-        s_links[pg->place] = NULL;
+        // the password lies in the link's record, zeroed as it closes. Then its place goes free
         mmgr_zero_buf(pg, sizeof(*pg));
+        cli_job_ring_run(&s_place_jobs, pg_place_given_job, &place);
         return NULL;
     }
     EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &pg->socket, .milliseconds = 0u);
@@ -308,6 +338,8 @@ void cli_pg_close(const CliPgFailureSqlCfg *args)
     (void)EMBED_CALL(cli_pg_failure_type_internal.send, CliPgFailureTypeCtx, .pg = args->pg, .type_value = 'X',
                      .parts = NULL, .sizes = NULL, .count = 0u, .failure = &failure);
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &args->pg->socket);
-    s_links[args->pg->place] = NULL;
+    // the password lies in the link's record, zeroed as it closes. Then its place goes free
+    PgPlaceJob place = {args->pg->place};
     mmgr_zero_buf(args->pg, sizeof(*args->pg));
+    cli_job_ring_run(&s_place_jobs, pg_place_given_job, &place);
 }

@@ -5,6 +5,7 @@
 // the program's end
 #include "profile.h"
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../servers/lsp.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -12,12 +13,10 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 
-// A profile: 1 in `reserved` while its place is in use, where it reports, its process, and whether a wait on it is
-// still due. Also the count of its readers that still read, which each reader lowers once, and the code that the shim
-// reported the program ended with
+// A profile: where it reports, its process, and whether a wait on it is still due. Also the count of its readers that
+// still read, which each reader lowers once, and the code that the shim reported the program ended with
 typedef struct
 {
-    embed_atomic_u32 reserved;
     CliJsonSink sink;
     PlatformProgram spawned;
     int running;
@@ -42,9 +41,50 @@ typedef struct
 // The start of the lines the shim writes its counts on
 #define CLI_PROFILE_MARK "\x1eorior-profile "
 
+// The profiles in their places, and whether a profile holds each place. Only a job of the places' ring reads and
+// writes the marks
 static CliProfile s_profiles[CLI_PROFILES];
+static unsigned char s_taken[CLI_PROFILES];
 static CliProfile *s_running;
 static CliWake s_wake = CLI_WAKE_INIT;
+
+// the jobs of the places, on a claim and job ring of their own
+static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
+
+// One take or one give of a place as a job: the place, CLI_PROFILES where the take finds none free
+typedef struct
+{
+    unsigned int at;
+} ProfilePlaceJob;
+
+// the first free place marked as taken, and its index put in the job
+static void profile_place_taken_job(void *context)
+{
+    ProfilePlaceJob *const job = context;
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
+    // the free mark lies in the table of the marks, at or past its start
+    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_PROFILES;
+    if (job->at < CLI_PROFILES)
+    {
+        s_taken[job->at] = 1u;
+    }
+}
+
+// the place of the job marked as free
+static void profile_place_given_job(void *context)
+{
+    const ProfilePlaceJob *const job = context;
+    s_taken[job->at] = 0u;
+}
+
+// the place of the profile `profile` given back
+static void profile_place_given(CliProfile *profile)
+{
+    // the profile lies in the table of the places, at or past its start
+    ProfilePlaceJob place = {(unsigned int)(profile - s_profiles)};
+    cli_job_ring_run(&s_place_jobs, profile_place_given_job, &place);
+}
 
 typedef struct
 {
@@ -244,7 +284,7 @@ EMBED_INLINE void profile_reader_end(const ProfileCtx *args)
                    .value = 1u) == 1u)
     {
         EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &args->profile->spawned);
-        EMBED_ATOMIC_STORE(&args->profile->reserved, 0u);
+        profile_place_given(args->profile);
     }
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
@@ -334,14 +374,9 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
     while (profile == NULL)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-        // one compare-and-swap claims a free place, and so no two starts take the same one
-        unsigned int at = 0u;
-        while ((at < CLI_PROFILES) && (profile == NULL))
-        {
-            embed_u32 free_place = 0u;
-            profile = EMBED_ATOMIC_CAS_32(&s_profiles[at].reserved, &free_place, 1u) ? &s_profiles[at] : NULL;
-            at += 1u;
-        }
+        ProfilePlaceJob place = {CLI_PROFILES};
+        cli_job_ring_run(&s_place_jobs, profile_place_taken_job, &place);
+        profile = (place.at < CLI_PROFILES) ? &s_profiles[place.at] : NULL;
         if (profile == NULL)
         {
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
@@ -359,7 +394,7 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
 // a profile's place given back where its process did not start
 EMBED_INLINE void profile_let_go(const ProfileCtx *args)
 {
-    EMBED_ATOMIC_STORE(&args->profile->reserved, 0u);
+    profile_place_given(args->profile);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 

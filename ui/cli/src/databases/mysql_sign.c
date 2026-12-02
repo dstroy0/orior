@@ -3,12 +3,47 @@
 // mysql_sign.c: a MySQL connection made and let go. The call reads the server's handshake, and sends the answer to its
 // scramble as the account's plugin requires. It follows a switch to another plugin. Where caching_sha2_password
 // requires the whole password over a connection with no encryption, the call seals it by the server's RSA key
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../machine/net.h"
 #include "../text/json_tree.h"
 #include "mysql_internal.h"
 
-static CliMysql *s_links[CLI_MYSQL_LINKS];
+// The records of the links, one for each link open at once, and whether a link holds each place. A record holds its
+// socket and its password. Thus the records stay fixed outside the pool, where they punch no hole in the persistent
+// tier. Only a job of the places' ring reads and writes the marks
+static CliMysql s_places[CLI_MYSQL_LINKS];
+static unsigned char s_taken[CLI_MYSQL_LINKS];
+
+// the jobs of the places, on a claim and job ring of their own
+static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
+
+// One take or one give of a place as a job: the place, CLI_MYSQL_LINKS where the take finds none free
+typedef struct
+{
+    unsigned int at;
+} MysqlPlaceJob;
+
+// the first free place marked as taken, and its index put in the job
+static void mysql_place_taken_job(void *context)
+{
+    MysqlPlaceJob *const job = context;
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
+    // the free mark lies in the table of the marks, at or past its start
+    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_MYSQL_LINKS;
+    if (job->at < CLI_MYSQL_LINKS)
+    {
+        s_taken[job->at] = 1u;
+    }
+}
+
+// the place of the job marked as free
+static void mysql_place_given_job(void *context)
+{
+    const MysqlPlaceJob *const job = context;
+    s_taken[job->at] = 0u;
+}
 
 typedef struct
 {
@@ -370,20 +405,13 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
         return NULL;
     }
     CliMysql *mysql = NULL;
-    unsigned int at = 0u;
-    while ((at < CLI_MYSQL_LINKS) && (s_links[at] != NULL))
-    {
-        at += 1u;
-    }
-    // a link's record holds its socket. Thus the records stay fixed outside the pool, one for each link open at once.
-    // There they punch no hole in the persistent tier
-    static CliMysql s_places[CLI_MYSQL_LINKS];
-    mysql = (at < CLI_MYSQL_LINKS) ? &s_places[at] : NULL;
+    MysqlPlaceJob place = {CLI_MYSQL_LINKS};
+    cli_job_ring_run(&s_place_jobs, mysql_place_taken_job, &place);
+    mysql = (place.at < CLI_MYSQL_LINKS) ? &s_places[place.at] : NULL;
     if (mysql != NULL)
     {
         memor.set(&(MemoriaCfg){.dst = mysql, .val = 0, .bytes = sizeof(*mysql)});
-        mysql->place = at;
-        s_links[at] = mysql;
+        mysql->place = place.at;
     }
     if (mysql == NULL)
     {
@@ -438,9 +466,9 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     }
     if (!connected)
     {
-        s_links[mysql->place] = NULL;
-        // the password lies in the link's record, zeroed as it closes
+        // the password lies in the link's record, zeroed as it closes. Then its place goes free
         mmgr_zero_buf(mysql, sizeof(*mysql));
+        cli_job_ring_run(&s_place_jobs, mysql_place_given_job, &place);
         return NULL;
     }
     return mysql;
@@ -454,7 +482,8 @@ void cli_mysql_close(const CliMysqlFailureSqlCfg *args)
     (void)EMBED_CALL(cli_mysql_failure_internal.send, CliMysqlFailureCtx, .mysql = args->mysql_out, .payload = quit,
                      .size = sizeof(quit), .failure = &failure);
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &args->mysql_out->socket);
-    s_links[args->mysql_out->place] = NULL;
-    // the password lies in the link's record, zeroed as it closes
+    // the password lies in the link's record, zeroed as it closes. Then its place goes free
+    MysqlPlaceJob place = {args->mysql_out->place};
     mmgr_zero_buf(args->mysql_out, sizeof(*args->mysql_out));
+    cli_job_ring_run(&s_place_jobs, mysql_place_given_job, &place);
 }

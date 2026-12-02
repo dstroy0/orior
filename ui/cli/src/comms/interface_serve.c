@@ -5,12 +5,46 @@
 // queue between them. A body past the capacity of a queued message goes in a region of the transfer layer
 #include "interface_serve.h"
 #include "../command_line/callback_cfg.h"
+#include "../command_line/job_ring.h"
 #include "../command_line/rings.h"
 #include "comms_internal.h"
 
 #include "container.h"
 
 CliIpcServed g_cli_ipc_served = {0};
+
+// whether a joined process holds each place. Only a job of the places' ring reads and writes the marks
+static unsigned char s_taken[CLI_IPC_JOINED];
+
+// the jobs of the places, on a claim and job ring of their own
+static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
+
+// One take or one give of a place as a job: the place, CLI_IPC_JOINED where the take finds none free
+typedef struct
+{
+    unsigned int at;
+} ServePlaceJob;
+
+// the first free place marked as taken, and its index put in the job
+static void serve_place_taken_job(void *context)
+{
+    ServePlaceJob *const job = context;
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
+    // the free mark lies in the table of the marks, at or past its start
+    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_IPC_JOINED;
+    if (job->at < CLI_IPC_JOINED)
+    {
+        s_taken[job->at] = 1u;
+    }
+}
+
+// the place of the job marked as free
+static void serve_place_given_job(void *context)
+{
+    const ServePlaceJob *const job = context;
+    s_taken[job->at] = 0u;
+}
 
 // the listener that the interface joins through
 static CliIpcListener s_listener;
@@ -181,8 +215,8 @@ EMBED_INLINE void serve_thread_end(const InterfaceServeCtx *args)
         return;
     }
     EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &args->joined->end);
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg,
-               .word = &g_cli_ipc_served.joined[args->joined->place], .value = 0u);
+    ServePlaceJob place = {args->joined->place};
+    cli_job_ring_run(&s_place_jobs, serve_place_given_job, &place);
 }
 
 // the process's end, which takes no more: the code lets its reader go, and writes nothing more
@@ -376,21 +410,13 @@ static void serve_accept(void *context)
         }
         // a joined process's record, frame, queued bodies and answer are the buffers of its two threads. Thus they
         // stand fixed outside the pool, one set for each place, where they punch no hole in the persistent tier. The
-        // claim word of a place guards its set
+        // mark of a place guards its set
         static CliIpcJoined s_places[CLI_IPC_JOINED];
         static char s_bytes[CLI_IPC_JOINED]
                            [CLI_IPC_FRAME + (CLI_IPC_ENTRIES * CLI_IPC_ENTRY_BODY) + CLI_IPC_SERVE_ANSWER];
-        unsigned int place = CLI_IPC_JOINED;
-        for (unsigned int at = 0u; (at < CLI_IPC_JOINED) && (place == CLI_IPC_JOINED); at += 1u)
-        {
-            embed_atomic_word_value free_claim = 0u;
-            // the claim word holds the integer of the record's address
-            place = EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg,
-                               .word = &g_cli_ipc_served.joined[at], .expected = &free_claim,
-                               .value = (embed_atomic_word_value)(embed_word)&s_places[at])
-                        ? at
-                        : place;
-        }
+        ServePlaceJob taken = {CLI_IPC_JOINED};
+        cli_job_ring_run(&s_place_jobs, serve_place_taken_job, &taken);
+        const unsigned int place = taken.at;
         CliIpcJoined *const joined = (place < CLI_IPC_JOINED) ? &s_places[place] : NULL;
         if (joined != NULL)
         {

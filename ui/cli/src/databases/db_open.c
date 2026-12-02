@@ -5,16 +5,47 @@
 // and makes it again, tunnel and all, where its connection broke. Also the session's zone, and the statement that each
 // link runs, stopped from another thread.
 //
-// Each connection is a record of its place, which one compare-and-swap takes as it opens, and a store gives back as
-// it closes. A stop goes inside a pass of the connection's turnstiles. A link's stop goes to 0 and the passes drain
-// before the link closes. Thus no stop reaches a closed link
+// Each connection is a record of its place. A job of the places' ring takes the place as the connection opens, and
+// another gives it back as it closes. A stop goes inside a pass of the connection's turnstiles. A link's stop goes to 0
+// and the passes drain before the link closes. Thus no stop reaches a closed link
+#include "../command_line/job_ring.h"
 #include "db_internal.h"
 
-// the records of the connections, one for each connection open at once, and whether a connection holds each place. A record
-// holds its link and its password. Thus the records stay fixed outside the pool, where they punch no hole in the
-// persistent tier
+// The records of the connections, one for each connection open at once, and whether a connection holds each place. A
+// record holds its link and its password. Thus the records stay fixed outside the pool, where they punch no hole in the
+// persistent tier. Only a job of the places' ring reads and writes the marks
 static CliDbOpen s_places[CLI_DB_OPENS];
-static embed_atomic_u32 s_taken[CLI_DB_OPENS];
+static unsigned char s_taken[CLI_DB_OPENS];
+
+// the jobs of the places, on a claim and job ring of their own
+static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
+
+// One take or one give of a place as a job: the place, CLI_DB_OPENS where the take finds none free
+typedef struct
+{
+    unsigned int at;
+} DbOpenPlaceJob;
+
+// the first free place marked as taken, and its index put in the job
+static void db_open_place_taken_job(void *context)
+{
+    DbOpenPlaceJob *const job = context;
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
+    // the free mark lies in the table of the marks, at or past its start
+    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_DB_OPENS;
+    if (job->at < CLI_DB_OPENS)
+    {
+        s_taken[job->at] = 1u;
+    }
+}
+
+// the place of the job marked as free
+static void db_open_place_given_job(void *context)
+{
+    const DbOpenPlaceJob *const job = context;
+    s_taken[job->at] = 0u;
+}
 
 typedef struct
 {
@@ -103,26 +134,17 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
 {
     const CliDbConnection *config = args->config;
     CliDbOpen *open = NULL;
-    // the first free place taken with one compare-and-swap from 0
-    unsigned int entry_at = 0u;
-    for (; entry_at < CLI_DB_OPENS; entry_at += 1u)
+    DbOpenPlaceJob place = {CLI_DB_OPENS};
+    cli_job_ring_run(&s_place_jobs, db_open_place_taken_job, &place);
+    if (place.at < CLI_DB_OPENS)
     {
-        embed_u32 free_place = 0u;
-        if (EMBED_ATOMIC_CAS_32(&s_taken[entry_at], &free_place, 1u))
-        {
-            break;
-        }
-    }
-    if (entry_at < CLI_DB_OPENS)
-    {
-        open = &s_places[entry_at];
+        open = &s_places[place.at];
         memor.set(&(MemoriaCfg){.dst = open, .val = 0, .bytes = sizeof(*open)});
     }
     if (open == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = (entry_at < CLI_DB_OPENS) ? "no capacity is left to open a database connection in"
-                                                        : "impero has as many database connections open as it can");
+                   .message = "impero has as many database connections open as it can");
         return NULL;
     }
     open->config = *config;
@@ -200,10 +222,11 @@ void cli_db_close(const CliDbErrMsgCfg *args)
     {
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = args->open->results.path);
     }
+    // the record lies in the table of the places, at or past its start
+    DbOpenPlaceJob place = {(unsigned int)(args->open - s_places)};
     // the connection's password lies in its record, zeroed as it closes. Then its place goes free
     mmgr_zero_buf(args->open, sizeof(*args->open));
-    // the record lies in the table of the places, at or past its start
-    EMBED_ATOMIC_STORE(&s_taken[(unsigned int)(args->open - s_places)], 0u);
+    cli_job_ring_run(&s_place_jobs, db_open_place_given_job, &place);
 }
 
 // a link taken and passed to `work`, made first where it is none, and let go where its connection broke. The next

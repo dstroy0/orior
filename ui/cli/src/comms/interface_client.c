@@ -3,6 +3,7 @@
 // interface_client.c: a process's end of the interface, joined by its key. A thread reads what comes, and queues each
 // message on a channel that it listens on. It stores each answer for the thread that waits on it. The end writes what
 // it requests a frame at a time, and passes the region of a long body over with its frame
+#include "../command_line/job_ring.h"
 #include "../command_line/rings.h"
 #include "../text/text.h"
 #include "interface_internal.h"
@@ -10,13 +11,10 @@
 // the bytes of an answer stored
 #define CLI_IPC_ANSWER (1u << 16u)
 // An end of the interface. The messages that come go on a ticket ring. The reader's thread takes a ticket and pushes
-// the entry of its slot. The thread that asks for the next pops them in the order of their tickets.
-//
-// The claim word is 0 for a free end, and 1 for an end that a thread holds. One compare-and-swap from 0 takes it, and a
-// store of 0 gives it back. The thread that holds the end alone writes the rest of it
+// the entry of its slot. The thread that asks for the next pops them in the order of their tickets. The thread that
+// holds the end alone writes the rest of it
 struct CliIpcClient
 {
-    embed_atomic_word reserved;
     CliIpcEnd end;
     char name[CLI_NAME_MAX_LEN];
     CliWake wake;
@@ -33,6 +31,39 @@ struct CliIpcClient
     CliThread reader;
 };
 static CliIpcClient s_clients[CLI_IPC_CLIENTS];
+
+// whether a thread holds each end. Only a job of the ends' ring reads and writes the marks
+static unsigned char s_taken[CLI_IPC_CLIENTS];
+
+// the jobs of the ends, on a claim and job ring of their own
+static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
+
+// One take or one give of an end as a job: the end's place, CLI_IPC_CLIENTS where the take finds none free
+typedef struct
+{
+    unsigned int at;
+} ClientPlaceJob;
+
+// the first free end marked as taken, and its index put in the job
+static void client_place_taken_job(void *context)
+{
+    ClientPlaceJob *const job = context;
+    const unsigned char *const free_place =
+        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
+    // the free mark lies in the table of the marks, at or past its start
+    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_IPC_CLIENTS;
+    if (job->at < CLI_IPC_CLIENTS)
+    {
+        s_taken[job->at] = 1u;
+    }
+}
+
+// the end of the job marked as free
+static void client_place_given_job(void *context)
+{
+    const ClientPlaceJob *const job = context;
+    s_taken[job->at] = 0u;
+}
 
 typedef struct
 {
@@ -235,15 +266,9 @@ static int client_request(const InterfaceClientCtx *args)
 
 CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
 {
-    CliIpcClient *client = NULL;
-    for (unsigned int at = 0u; (at < CLI_IPC_CLIENTS) && (client == NULL); at += 1u)
-    {
-        embed_atomic_word_value free_claim = 0u;
-        client = EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_clients[at].reserved,
-                            .expected = &free_claim, .value = 1u)
-                     ? &s_clients[at]
-                     : NULL;
-    }
+    ClientPlaceJob place = {CLI_IPC_CLIENTS};
+    cli_job_ring_run(&s_place_jobs, client_place_taken_job, &place);
+    CliIpcClient *const client = (place.at < CLI_IPC_CLIENTS) ? &s_clients[place.at] : NULL;
     if (client == NULL)
     {
         mmgr_line_put(args->err_msg, "this process has the maximum number of interface ends");
@@ -300,7 +325,7 @@ CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
     {
         EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &client->end);
         client->answer = NULL;
-        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &client->reserved, .value = 0u);
+        cli_job_ring_run(&s_place_jobs, client_place_given_job, &place);
         return NULL;
     }
     return client;
@@ -332,7 +357,9 @@ void cli_ipc_leave(const CliIpcClientCfg *args)
     }
     EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &args->client->end);
     args->client->answer = NULL;
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &args->client->reserved, .value = 0u);
+    // the end lies in the table of the ends, at or past its start
+    ClientPlaceJob place = {(unsigned int)(args->client - s_clients)};
+    cli_job_ring_run(&s_place_jobs, client_place_given_job, &place);
 }
 
 int cli_ipc_listen(const CliIpcErrMsgCfg *args)
