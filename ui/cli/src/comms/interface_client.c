@@ -10,10 +10,13 @@
 // the bytes of an answer stored
 #define CLI_IPC_ANSWER (1u << 16u)
 // An end of the interface. The messages that come go on a ticket ring. The reader's thread takes a ticket and pushes
-// the entry of its slot. The thread that asks for the next pops them in the order of their tickets
+// the entry of its slot. The thread that asks for the next pops them in the order of their tickets.
+//
+// The claim word is 0 for a free end, and 1 for an end that a thread holds. One compare-and-swap from 0 takes it, and a
+// store of 0 gives it back. The thread that holds the end alone writes the rest of it
 struct CliIpcClient
 {
-    int reserved;
+    embed_atomic_word reserved;
     CliIpcEnd end;
     char name[CLI_NAME_MAX_LEN];
     CliWake wake;
@@ -233,17 +236,13 @@ static int client_request(const InterfaceClientCtx *args)
 CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
 {
     CliIpcClient *client = NULL;
+    for (unsigned int at = 0u; (at < CLI_IPC_CLIENTS) && (client == NULL); at += 1u)
     {
-        unsigned int at = 0u;
-        while ((at < CLI_IPC_CLIENTS) && (client == NULL))
-        {
-            client = s_clients[at].reserved ? NULL : &s_clients[at];
-            at += 1u;
-        }
-    }
-    if (client != NULL)
-    {
-        client->reserved = 1;
+        embed_atomic_word_value free_claim = 0u;
+        client = EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_clients[at].reserved,
+                            .expected = &free_claim, .value = 1u)
+                     ? &s_clients[at]
+                     : NULL;
     }
     if (client == NULL)
     {
@@ -301,7 +300,7 @@ CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
     {
         EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &client->end);
         client->answer = NULL;
-        client->reserved = 0;
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &client->reserved, .value = 0u);
         return NULL;
     }
     return client;
@@ -333,7 +332,7 @@ void cli_ipc_leave(const CliIpcClientCfg *args)
     }
     EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &args->client->end);
     args->client->answer = NULL;
-    args->client->reserved = 0;
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &args->client->reserved, .value = 0u);
 }
 
 int cli_ipc_listen(const CliIpcErrMsgCfg *args)
