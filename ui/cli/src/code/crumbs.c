@@ -6,6 +6,7 @@
 // The lines that the crumbs answer for are beside the cell, and a read inside them on the same file reads nothing. A
 // menu's texts are in a cell of their own, with their size
 #include "crumbs.h"
+#include "../command_line/job_ring.h"
 #include "embed_types.h"
 
 #include "../command_line/commands.h"
@@ -44,6 +45,9 @@ typedef struct
 } Crumbs;
 
 static Crumbs s_crumbs = {NULL, 0ULL, 0u, {0}, 0ULL, 0ULL, 1};
+
+// The jobs of the crumbs, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_crumbs_jobs = CLI_JOB_RING_INIT(s_crumbs_jobs);
 
 typedef struct
 {
@@ -127,7 +131,7 @@ EMBED_INLINE void crumbs_chain_read(const CrumbsCtx *args)
     }
 }
 
-void cli_crumbs_begin(const CliCrumbsCfg *args)
+static void cli_crumbs_begin_run(const CliCrumbsCfg *args)
 {
     char saved_text[16];
     const char *const saved = cli_state_entry_value(&(CliStateEntryCfg){
@@ -135,7 +139,25 @@ void cli_crumbs_begin(const CliCrumbsCfg *args)
     s_crumbs.displayed = (saved == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = saved, .other = "false", .cap = 8ULL});
 }
 
-void cli_crumbs_read(const CliCrumbsCfg *args)
+// One cli_crumbs_begin as a job: what the caller asks
+typedef struct
+{
+    const CliCrumbsCfg *args;
+} CliCrumbsBeginJob;
+
+static void cli_crumbs_begin_job(void *context)
+{
+    CliCrumbsBeginJob *const job = context;
+    cli_crumbs_begin_run(job->args);
+}
+
+void cli_crumbs_begin(const CliCrumbsCfg *args)
+{
+    CliCrumbsBeginJob job = {args};
+    cli_job_ring_run(&s_crumbs_jobs, cli_crumbs_begin_job, &job);
+}
+
+static void cli_crumbs_read_run(const CliCrumbsCfg *args)
 {
     if (!s_crumbs.displayed || (args->path == NULL) || (args->path[0] == '\0'))
     {
@@ -234,13 +256,51 @@ void cli_crumbs_read(const CliCrumbsCfg *args)
     g_platform_guard->persistent_buf_release(cell, g_cli_widgets_owner);
 }
 
-unsigned int cli_crumbs_rows(const CliCrumbsCfg *args)
+// One cli_crumbs_read as a job: what the caller asks
+typedef struct
+{
+    const CliCrumbsCfg *args;
+} CliCrumbsReadJob;
+
+static void cli_crumbs_read_job(void *context)
+{
+    CliCrumbsReadJob *const job = context;
+    cli_crumbs_read_run(job->args);
+}
+
+void cli_crumbs_read(const CliCrumbsCfg *args)
+{
+    CliCrumbsReadJob job = {args};
+    cli_job_ring_run(&s_crumbs_jobs, cli_crumbs_read_job, &job);
+}
+
+static unsigned int cli_crumbs_rows_run(const CliCrumbsCfg *args)
 {
     (void)args;
     return s_crumbs.displayed ? s_crumbs.count : 0u;
 }
 
-int cli_crumbs_row(const CliCrumbsCfg *args)
+// One cli_crumbs_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCrumbsCfg *args;
+    unsigned int out;
+} CliCrumbsRowsJob;
+
+static void cli_crumbs_rows_job(void *context)
+{
+    CliCrumbsRowsJob *const job = context;
+    job->out = cli_crumbs_rows_run(job->args);
+}
+
+unsigned int cli_crumbs_rows(const CliCrumbsCfg *args)
+{
+    CliCrumbsRowsJob job = {args, 0};
+    cli_job_ring_run(&s_crumbs_jobs, cli_crumbs_rows_job, &job);
+    return job.out;
+}
+
+static int cli_crumbs_row_run(const CliCrumbsCfg *args)
 {
     if (!s_crumbs.displayed || (args->at >= s_crumbs.count))
     {
@@ -266,6 +326,26 @@ int cli_crumbs_row(const CliCrumbsCfg *args)
         args->row->text[text_length] = '\0';
     }
     return 1;
+}
+
+// One cli_crumbs_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCrumbsCfg *args;
+    int out;
+} CliCrumbsRowJob;
+
+static void cli_crumbs_row_job(void *context)
+{
+    CliCrumbsRowJob *const job = context;
+    job->out = cli_crumbs_row_run(job->args);
+}
+
+int cli_crumbs_row(const CliCrumbsCfg *args)
+{
+    CliCrumbsRowJob job = {args, 0};
+    cli_job_ring_run(&s_crumbs_jobs, cli_crumbs_row_job, &job);
+    return job.out;
 }
 
 // A menu row as the crumbs position it: its label and its word, each `length` bytes
@@ -399,7 +479,7 @@ EMBED_INLINE int crumbs_symbol_menu(const CrumbsCtx *args)
     return EMBED_CALL(crumbs_menu_built, CrumbsMenuCtx, .rows = menu, .count = count, .command = "symbol-go");
 }
 
-int cli_crumbs_menu(const CliCrumbsCfg *args)
+static int cli_crumbs_menu_run(const CliCrumbsCfg *args)
 {
     if (!s_crumbs.displayed || (args->at >= s_crumbs.count))
     {
@@ -419,6 +499,26 @@ int cli_crumbs_menu(const CliCrumbsCfg *args)
     const unsigned int end =
         (stored.type == CLI_CRUMB_FOLDER) ? stored.text + stored.length : ((stored.text > 0u) ? stored.text - 1u : 0u);
     return EMBED_CALL(crumbs_folder_menu, CrumbsCtx, .root = args->root, .at = end);
+}
+
+// One cli_crumbs_menu as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCrumbsCfg *args;
+    int out;
+} CliCrumbsMenuJob;
+
+static void cli_crumbs_menu_job(void *context)
+{
+    CliCrumbsMenuJob *const job = context;
+    job->out = cli_crumbs_menu_run(job->args);
+}
+
+int cli_crumbs_menu(const CliCrumbsCfg *args)
+{
+    CliCrumbsMenuJob job = {args, 0};
+    cli_job_ring_run(&s_crumbs_jobs, cli_crumbs_menu_job, &job);
+    return job.out;
 }
 
 int cli_crumbs_go(const CliCrumbsCfg *args)
@@ -443,13 +543,33 @@ int cli_crumbs_go(const CliCrumbsCfg *args)
     return 1;
 }
 
-int cli_crumbs_displayed(const CliCrumbsCfg *args)
+static int cli_crumbs_displayed_run(const CliCrumbsCfg *args)
 {
     (void)args;
     return s_crumbs.displayed;
 }
 
-void cli_crumbs_displayed_set(const CliCrumbsCfg *args)
+// One cli_crumbs_displayed as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliCrumbsCfg *args;
+    int out;
+} CliCrumbsDisplayedJob;
+
+static void cli_crumbs_displayed_job(void *context)
+{
+    CliCrumbsDisplayedJob *const job = context;
+    job->out = cli_crumbs_displayed_run(job->args);
+}
+
+int cli_crumbs_displayed(const CliCrumbsCfg *args)
+{
+    CliCrumbsDisplayedJob job = {args, 0};
+    cli_job_ring_run(&s_crumbs_jobs, cli_crumbs_displayed_job, &job);
+    return job.out;
+}
+
+static void cli_crumbs_displayed_set_run(const CliCrumbsCfg *args)
 {
     s_crumbs.displayed = args->on;
     if (!args->on)
@@ -470,4 +590,22 @@ void cli_crumbs_displayed_set(const CliCrumbsCfg *args)
             .folder = folder, .key = CLI_CRUMBS_KEY, .value = args->on ? "true" : "false", .err_msg = &err_msg});
     }
     g_platform_guard->persistent_buf_release(folder, g_cli_widgets_owner);
+}
+
+// One cli_crumbs_displayed_set as a job: what the caller asks
+typedef struct
+{
+    const CliCrumbsCfg *args;
+} CliCrumbsDisplayedSetJob;
+
+static void cli_crumbs_displayed_set_job(void *context)
+{
+    CliCrumbsDisplayedSetJob *const job = context;
+    cli_crumbs_displayed_set_run(job->args);
+}
+
+void cli_crumbs_displayed_set(const CliCrumbsCfg *args)
+{
+    CliCrumbsDisplayedSetJob job = {args};
+    cli_job_ring_run(&s_crumbs_jobs, cli_crumbs_displayed_set_job, &job);
 }
