@@ -10,6 +10,7 @@
 // aside where the option is on. It lays the changes that the diff passes into a cell of the read alone. It lays the
 // rows from them into a cell of the read alone, with the changes' first rows after them. Then it writes the lines and
 // the rows each once into a movable cell of the view
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../editor/document.h"
 #include "../editor/files.h"
@@ -35,6 +36,14 @@
 #define DIFF_VIEW_NO_FILE "Open a file to compare."
 
 CliDiffView g_cli_diff_view;
+
+// The jobs of the view, on a claim and job ring of their own. Only a job reads and writes the view
+static CliJobRing s_diff_view_jobs = CLI_JOB_RING_INIT(s_diff_view_jobs);
+
+void cli_diff_view_jobs_run(void (*run)(void *context), void *context)
+{
+    cli_job_ring_run(&s_diff_view_jobs, run, context);
+}
 
 // A side as the code reads it: the key that its text is under, else `size` bytes of `text`, none where `absent`. Also
 // whether the key is the view's own, let go once the code lays the side out. Also the cell of the read alone that its
@@ -833,7 +842,7 @@ EMBED_INLINE int compared(const DiffViewCtx *args)
     return positioned;
 }
 
-int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args)
+static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
 {
     // the file: the one asked for, else the displayed view's
     const int displayed = cli_view_displayed();
@@ -902,8 +911,46 @@ int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args)
     return 1;
 }
 
-void cli_diff_view_close(const CliDiffViewSourceErrMsgCfg *args)
+// One cli_diff_view_open as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDiffViewSourceErrMsgCfg *args;
+    int out;
+} CliDiffViewOpenJob;
+
+static void cli_diff_view_open_job(void *context)
+{
+    CliDiffViewOpenJob *const job = context;
+    job->out = cli_diff_view_open_run(job->args);
+}
+
+int cli_diff_view_open(const CliDiffViewSourceErrMsgCfg *args)
+{
+    CliDiffViewOpenJob job = {args, 0};
+    cli_diff_view_jobs_run(cli_diff_view_open_job, &job);
+    return job.out;
+}
+
+static void cli_diff_view_close_run(const CliDiffViewSourceErrMsgCfg *args)
 {
     (void)args;
     EMBED_CALL(view_released, DiffViewCtx, .on = 0);
+}
+
+// One cli_diff_view_close as a job: what the caller asks
+typedef struct
+{
+    const CliDiffViewSourceErrMsgCfg *args;
+} CliDiffViewCloseJob;
+
+static void cli_diff_view_close_job(void *context)
+{
+    CliDiffViewCloseJob *const job = context;
+    cli_diff_view_close_run(job->args);
+}
+
+void cli_diff_view_close(const CliDiffViewSourceErrMsgCfg *args)
+{
+    CliDiffViewCloseJob job = {args};
+    cli_diff_view_jobs_run(cli_diff_view_close_job, &job);
 }

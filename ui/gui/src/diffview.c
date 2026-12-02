@@ -51,7 +51,9 @@ EMBED_INLINE GuiRect diffview_summary(const DiffviewCtx *args)
 {
     const GuiRect bar = EMBED_CALL(diffview_bar, DiffviewCtx, .work = args->work);
     unsigned long long length = 0ULL;
-    (void)EMBED_CALL(cli_diff_view_at_row_length.summary, CliDiffViewAtRowLengthCfg, .length_out = &length);
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
+    (void)EMBED_CALL(cli_diff_view_at_row_length.summary, CliDiffViewAtRowLengthCfg, .length_out = &length,
+                     .text_out = copied);
     return (GuiRect){bar.x, bar.y + bar.height, bar.width,
                      (length != 0ULL)
                          ? EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_SUMMARY)
@@ -166,8 +168,9 @@ EMBED_INLINE void diffview_box_draw(const DiffviewCtx *args)
                .rect = (GuiRect){box.x + one, box.y + one, box.width - (2 * one), box.height - (2 * one)},
                .color = args->on ? palette->signal : palette->editor_background);
     unsigned long long length = 0ULL;
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
     const char *const words = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg,
-                                         .part = args->which, .length_out = &length);
+                                         .part = args->which, .length_out = &length, .text_out = copied);
     (void)EMBED_CALL(
         diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
         .x_f32 = (float)(box.x + side +
@@ -187,17 +190,19 @@ EMBED_INLINE void diffview_bar_draw(const DiffviewCtx *args)
     const GuiRect space = EMBED_CALL(diffview_control, DiffviewCtx, .work = work, .which = GUI_DIFFVIEW_SPACE);
     const GuiRect words = {bar.x, bar.y, space.x - pad - bar.x, bar.height};
     unsigned long long length = 0ULL;
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
     const char *text = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg,
-                                  .part = CLI_DIFF_VIEW_BAR_LABEL, .length_out = &length);
+                                  .part = CLI_DIFF_VIEW_BAR_LABEL, .length_out = &length, .text_out = copied);
     float x = EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD_BOLD,
                          .size = GUI_DIFFVIEW_BAR_SIZE, .x_f32 = (float)(bar.x + pad), .text = text, .length = length,
                          .color = palette->text, .rect = bar, .clip = words);
     text = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = CLI_DIFF_VIEW_BAR_SIDES,
-                      .length_out = &length);
+                      .length_out = &length, .text_out = copied);
     x = EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
                    .x_f32 = x + (float)pad, .text = text, .length = length, .color = palette->text_2, .rect = bar,
                    .clip = words);
-    text = EMBED_CALL(cli_diff_view_at_row_length.where, CliDiffViewAtRowLengthCfg, .length_out = &length);
+    text = EMBED_CALL(cli_diff_view_at_row_length.where, CliDiffViewAtRowLengthCfg, .length_out = &length,
+                      .text_out = copied);
     (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
                      .x_f32 = x + (float)pad, .text = text, .length = length, .color = palette->text_3, .rect = bar,
                      .clip = words);
@@ -219,7 +224,8 @@ EMBED_INLINE void diffview_bar_draw(const DiffviewCtx *args)
     const GuiRect summary = EMBED_CALL(diffview_summary, DiffviewCtx, .work = work);
     if (summary.height > 0)
     {
-        text = EMBED_CALL(cli_diff_view_at_row_length.summary, CliDiffViewAtRowLengthCfg, .length_out = &length);
+        text = EMBED_CALL(cli_diff_view_at_row_length.summary, CliDiffViewAtRowLengthCfg, .length_out = &length,
+                          .text_out = copied);
         (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD,
                          .size = GUI_DIFFVIEW_SUMMARY_SIZE, .x_f32 = (float)(summary.x + pad), .text = text,
                          .length = length, .color = palette->text_2, .rect = summary, .clip = summary);
@@ -288,8 +294,9 @@ EMBED_INLINE void diffview_body_draw(const DiffviewCtx *args)
     const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_PAD);
     const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_ROW);
     unsigned long long length = 0ULL;
-    const char *const empty =
-        EMBED_CALL(cli_diff_view_at_row_length.empty, CliDiffViewAtRowLengthCfg, .length_out = &length);
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
+    const char *const empty = EMBED_CALL(cli_diff_view_at_row_length.empty, CliDiffViewAtRowLengthCfg,
+                                         .length_out = &length, .text_out = copied);
     if (length != 0ULL)
     {
         const GuiRect band = {body.x, body.y + pad, body.width, height};

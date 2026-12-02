@@ -43,6 +43,9 @@ typedef struct CliDiffViewAtRowLengthCfg CliDiffViewAtRowLengthCfg;
 #define CLI_DIFF_VIEW_FILES 5u
 #define CLI_DIFF_VIEW_SNAPSHOT 6u
 
+// the bytes of a sentence of the view that a caller copies out, its zero among them: the longest, the sides' sentence
+#define CLI_DIFF_VIEW_TEXT_MAX ((2u * CLI_PATH_MAX_LEN) + (2u * CLI_NAME_MAX_LEN) + 64u)
+
 // the two options: white space set aside, and the comparison by structure
 #define CLI_DIFF_VIEW_SPACE 0u
 #define CLI_DIFF_VIEW_STRUCTURE 1u
@@ -163,7 +166,8 @@ unsigned int cli_diff_view_marks(const CliDiffViewAtRowLengthCfg *args);
 // is the change that the row `at` is in or after, by a binary search over the changes' first rows. The call returns the
 // change's first row, and the where sentence follows
 unsigned int cli_diff_view_step(const CliDiffViewAtRowLengthCfg *args);
-// the sentences, each with its bytes into `length_out`.
+// the sentences, each copied into `text_out` with its zero, and its bytes into `length_out`. Each call returns
+// `text_out`, which holds CLI_DIFF_VIEW_TEXT_MAX bytes.
 //
 // where the view is among the changes, `change N of M`, empty while none differ
 const char *cli_diff_view_where(const CliDiffViewAtRowLengthCfg *args);
@@ -182,6 +186,7 @@ struct CliDiffViewAtRowLengthCfg
     CliDiffViewMark *mark;
     unsigned int marks_max;
     unsigned long long *length_out;
+    char *text_out;
 };
 
 typedef struct

@@ -106,8 +106,9 @@ static void row_is(unsigned int at, unsigned int type, const char *left, const c
 static void bar_is(unsigned int part, const char *text)
 {
     unsigned long long length = 0ULL;
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
     const char *const read =
-        EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = part, .length_out = &length);
+        EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = part, .length_out = &length, .text_out = copied);
     CLI_TEST_ASSERT_TEXT(text, read, length);
 }
 
@@ -115,8 +116,9 @@ static void bar_is(unsigned int part, const char *text)
 static void where_is(const char *text)
 {
     unsigned long long length = 0ULL;
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
     const char *const read =
-        EMBED_CALL(cli_diff_view_at_row_length.where, CliDiffViewAtRowLengthCfg, .length_out = &length);
+        EMBED_CALL(cli_diff_view_at_row_length.where, CliDiffViewAtRowLengthCfg, .length_out = &length, .text_out = copied);
     CLI_TEST_ASSERT_TEXT(text, read, length);
 }
 
@@ -124,8 +126,9 @@ static void where_is(const char *text)
 static void empty_is(const char *text)
 {
     unsigned long long length = 0ULL;
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
     const char *const read =
-        EMBED_CALL(cli_diff_view_at_row_length.empty, CliDiffViewAtRowLengthCfg, .length_out = &length);
+        EMBED_CALL(cli_diff_view_at_row_length.empty, CliDiffViewAtRowLengthCfg, .length_out = &length, .text_out = copied);
     CLI_TEST_ASSERT_TEXT(text, read, length);
 }
 
@@ -179,7 +182,9 @@ void test_the_file_against_the_last_commit_positions_a_row_each_line(void)
     where_is("change 1 of 2");
     empty_is("");
     unsigned long long length = 9ULL;
-    (void)EMBED_CALL(cli_diff_view_at_row_length.summary, CliDiffViewAtRowLengthCfg, .length_out = &length);
+    char copied[CLI_DIFF_VIEW_TEXT_MAX];
+    (void)EMBED_CALL(cli_diff_view_at_row_length.summary, CliDiffViewAtRowLengthCfg, .length_out = &length,
+                     .text_out = copied);
     TEST_ASSERT_EQUAL_UINT64(0ULL, length);
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_diff_view_at_row_length.marks, CliDiffViewAtRowLengthCfg, .at = 1u));
 }

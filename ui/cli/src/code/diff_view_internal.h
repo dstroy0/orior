@@ -87,6 +87,10 @@ typedef struct
 
 extern CliDiffView g_cli_diff_view;
 
+// `run` with `context` run as one job of the view, after the jobs pushed before it, and returned from as it ends. Only
+// a job reads and writes the view (diff_view_open.c)
+void cli_diff_view_jobs_run(void (*run)(void *context), void *context);
+
 // the where sentence written for the change the view is at, empty while none differ (diff_view.c)
 void cli_diff_view_where_written(const CliDiffViewAtRowLengthCfg *args);
 

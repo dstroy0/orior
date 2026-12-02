@@ -80,7 +80,7 @@ void cli_diff_view_where_written(const CliDiffViewAtRowLengthCfg *args)
     view->where_length = mmgr_line_finish(&where);
 }
 
-void cli_diff_view_option_begin(const CliDiffViewOptionOnCfg *args)
+static void cli_diff_view_option_begin_run(const CliDiffViewOptionOnCfg *args)
 {
     g_cli_diff_view.space = EMBED_CALL(setting_is, DiffViewOptionCtx, .entries = args->entries,
                                        .key = DIFF_VIEW_SPACE_KEY, .value = DIFF_VIEW_SPACE_ON);
@@ -88,7 +88,25 @@ void cli_diff_view_option_begin(const CliDiffViewOptionOnCfg *args)
                                            .key = DIFF_VIEW_STRUCTURE_KEY, .value = DIFF_VIEW_STRUCTURE_ON);
 }
 
-void cli_diff_view_option_get(const CliDiffViewOptionOnCfg *args)
+// One cli_diff_view_option_begin as a job: what the caller asks
+typedef struct
+{
+    const CliDiffViewOptionOnCfg *args;
+} CliDiffViewOptionBeginJob;
+
+static void cli_diff_view_option_begin_job(void *context)
+{
+    CliDiffViewOptionBeginJob *const job = context;
+    cli_diff_view_option_begin_run(job->args);
+}
+
+void cli_diff_view_option_begin(const CliDiffViewOptionOnCfg *args)
+{
+    CliDiffViewOptionBeginJob job = {args};
+    cli_diff_view_jobs_run(cli_diff_view_option_begin_job, &job);
+}
+
+static void cli_diff_view_option_get_run(const CliDiffViewOptionOnCfg *args)
 {
     const CliDiffView *const view = &g_cli_diff_view;
     const int space = args->option == CLI_DIFF_VIEW_SPACE;
@@ -96,7 +114,25 @@ void cli_diff_view_option_get(const CliDiffViewOptionOnCfg *args)
     *args->enabled_out = space && !view->structure;
 }
 
-unsigned int cli_diff_view_option_toggle(const CliDiffViewOptionOnCfg *args)
+// One cli_diff_view_option_get as a job: what the caller asks
+typedef struct
+{
+    const CliDiffViewOptionOnCfg *args;
+} CliDiffViewOptionGetJob;
+
+static void cli_diff_view_option_get_job(void *context)
+{
+    CliDiffViewOptionGetJob *const job = context;
+    cli_diff_view_option_get_run(job->args);
+}
+
+void cli_diff_view_option_get(const CliDiffViewOptionOnCfg *args)
+{
+    CliDiffViewOptionGetJob job = {args};
+    cli_diff_view_jobs_run(cli_diff_view_option_get_job, &job);
+}
+
+static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg *args)
 {
     CliDiffView *const view = &g_cli_diff_view;
     if ((args->option != CLI_DIFF_VIEW_SPACE) || view->structure)
@@ -169,13 +205,53 @@ unsigned int cli_diff_view_option_toggle(const CliDiffViewOptionOnCfg *args)
     return EMBED_CALL(row_at_right, DiffViewOptionCtx, .at = right_at);
 }
 
-unsigned int cli_diff_view_rows(const CliDiffViewAtRowLengthCfg *args)
+// One cli_diff_view_option_toggle as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDiffViewOptionOnCfg *args;
+    unsigned int out;
+} CliDiffViewOptionToggleJob;
+
+static void cli_diff_view_option_toggle_job(void *context)
+{
+    CliDiffViewOptionToggleJob *const job = context;
+    job->out = cli_diff_view_option_toggle_run(job->args);
+}
+
+unsigned int cli_diff_view_option_toggle(const CliDiffViewOptionOnCfg *args)
+{
+    CliDiffViewOptionToggleJob job = {args, 0};
+    cli_diff_view_jobs_run(cli_diff_view_option_toggle_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_diff_view_rows_run(const CliDiffViewAtRowLengthCfg *args)
 {
     (void)args;
     return g_cli_diff_view.rows;
 }
 
-int cli_diff_view_row(const CliDiffViewAtRowLengthCfg *args)
+// One cli_diff_view_rows as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDiffViewAtRowLengthCfg *args;
+    unsigned int out;
+} CliDiffViewRowsJob;
+
+static void cli_diff_view_rows_job(void *context)
+{
+    CliDiffViewRowsJob *const job = context;
+    job->out = cli_diff_view_rows_run(job->args);
+}
+
+unsigned int cli_diff_view_rows(const CliDiffViewAtRowLengthCfg *args)
+{
+    CliDiffViewRowsJob job = {args, 0};
+    cli_diff_view_jobs_run(cli_diff_view_rows_job, &job);
+    return job.out;
+}
+
+static int cli_diff_view_row_run(const CliDiffViewAtRowLengthCfg *args)
 {
     const CliDiffView *const view = &g_cli_diff_view;
     if (args->at >= view->rows)
@@ -249,13 +325,33 @@ int cli_diff_view_row(const CliDiffViewAtRowLengthCfg *args)
     return 1;
 }
 
+// One cli_diff_view_row as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDiffViewAtRowLengthCfg *args;
+    int out;
+} CliDiffViewRowJob;
+
+static void cli_diff_view_row_job(void *context)
+{
+    CliDiffViewRowJob *const job = context;
+    job->out = cli_diff_view_row_run(job->args);
+}
+
+int cli_diff_view_row(const CliDiffViewAtRowLengthCfg *args)
+{
+    CliDiffViewRowJob job = {args, 0};
+    cli_diff_view_jobs_run(cli_diff_view_row_job, &job);
+    return job.out;
+}
+
 unsigned int cli_diff_view_marks(const CliDiffViewAtRowLengthCfg *args)
 {
     (void)args;
     return 0u;
 }
 
-unsigned int cli_diff_view_step(const CliDiffViewAtRowLengthCfg *args)
+static unsigned int cli_diff_view_step_run(const CliDiffViewAtRowLengthCfg *args)
 {
     CliDiffView *const view = &g_cli_diff_view;
     if (view->changes == 0u)
@@ -305,51 +401,138 @@ unsigned int cli_diff_view_step(const CliDiffViewAtRowLengthCfg *args)
     return change_row;
 }
 
-const char *cli_diff_view_where(const CliDiffViewAtRowLengthCfg *args)
+// One cli_diff_view_step as a job: what the caller asks, and what the job gives back
+typedef struct
 {
-    *args->length_out = g_cli_diff_view.where_length;
-    return g_cli_diff_view.where;
+    const CliDiffViewAtRowLengthCfg *args;
+    unsigned int out;
+} CliDiffViewStepJob;
+
+static void cli_diff_view_step_job(void *context)
+{
+    CliDiffViewStepJob *const job = context;
+    job->out = cli_diff_view_step_run(job->args);
 }
 
-const char *cli_diff_view_bar(const CliDiffViewAtRowLengthCfg *args)
+unsigned int cli_diff_view_step(const CliDiffViewAtRowLengthCfg *args)
+{
+    CliDiffViewStepJob job = {args, 0};
+    cli_diff_view_jobs_run(cli_diff_view_step_job, &job);
+    return job.out;
+}
+
+_Static_assert(CLI_DIFF_VIEW_TEXT_MAX >= CLI_DIFF_VIEW_SIDES_MAX, "the sides' sentence fits a caller's text");
+_Static_assert(CLI_DIFF_VIEW_TEXT_MAX >= CLI_DIFF_VIEW_LABEL_MAX, "the label fits a caller's text");
+_Static_assert(CLI_DIFF_VIEW_TEXT_MAX >= CLI_DIFF_VIEW_SAME_MAX, "the same sentence fits a caller's text");
+_Static_assert(CLI_DIFF_VIEW_TEXT_MAX >= CLI_DIFF_VIEW_WHERE_MAX, "the where sentence fits a caller's text");
+
+// the `length` bytes of `text` copied into the caller's `text_out` with a zero after them, and the length into
+// `length_out`. Returns `text_out`
+EMBED_INLINE const char *diff_view_text_copied(const CliDiffViewAtRowLengthCfg *args, const char *text,
+                                               unsigned long long length)
+{
+    memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = text, .bytes = (embed_word)length});
+    args->text_out[length] = '\0';
+    *args->length_out = length;
+    return args->text_out;
+}
+
+static const char *cli_diff_view_where_run(const CliDiffViewAtRowLengthCfg *args)
+{
+    return diff_view_text_copied(args, g_cli_diff_view.where, g_cli_diff_view.where_length);
+}
+
+// One cli_diff_view_where as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDiffViewAtRowLengthCfg *args;
+    const char *out;
+} CliDiffViewWhereJob;
+
+static void cli_diff_view_where_job(void *context)
+{
+    CliDiffViewWhereJob *const job = context;
+    job->out = cli_diff_view_where_run(job->args);
+}
+
+const char *cli_diff_view_where(const CliDiffViewAtRowLengthCfg *args)
+{
+    CliDiffViewWhereJob job = {args, NULL};
+    cli_diff_view_jobs_run(cli_diff_view_where_job, &job);
+    return job.out;
+}
+
+static const char *cli_diff_view_bar_run(const CliDiffViewAtRowLengthCfg *args)
 {
     const CliDiffView *const view = &g_cli_diff_view;
     switch (args->part)
     {
     case CLI_DIFF_VIEW_BAR_LABEL:
-        *args->length_out = view->open ? view->label_length : 0ULL;
-        return view->open ? view->label : "";
+        return diff_view_text_copied(args, view->label, view->open ? view->label_length : 0ULL);
     case CLI_DIFF_VIEW_BAR_SIDES:
-        *args->length_out = view->open ? view->sides_length : 0ULL;
-        return view->open ? view->sides : "";
+        return diff_view_text_copied(args, view->sides, view->open ? view->sides_length : 0ULL);
     case CLI_DIFF_VIEW_BAR_SPACE:
-        *args->length_out = sizeof(DIFF_VIEW_SPACE_WORDS) - 1ULL;
-        return DIFF_VIEW_SPACE_WORDS;
+        return diff_view_text_copied(args, DIFF_VIEW_SPACE_WORDS, sizeof(DIFF_VIEW_SPACE_WORDS) - 1ULL);
     default:
-        *args->length_out = sizeof(DIFF_VIEW_STRUCTURE_WORDS) - 1ULL;
-        return DIFF_VIEW_STRUCTURE_WORDS;
+        return diff_view_text_copied(args, DIFF_VIEW_STRUCTURE_WORDS, sizeof(DIFF_VIEW_STRUCTURE_WORDS) - 1ULL);
     }
+}
+
+// One cli_diff_view_bar as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDiffViewAtRowLengthCfg *args;
+    const char *out;
+} CliDiffViewBarJob;
+
+static void cli_diff_view_bar_job(void *context)
+{
+    CliDiffViewBarJob *const job = context;
+    job->out = cli_diff_view_bar_run(job->args);
+}
+
+const char *cli_diff_view_bar(const CliDiffViewAtRowLengthCfg *args)
+{
+    CliDiffViewBarJob job = {args, NULL};
+    cli_diff_view_jobs_run(cli_diff_view_bar_job, &job);
+    return job.out;
 }
 
 const char *cli_diff_view_summary(const CliDiffViewAtRowLengthCfg *args)
 {
-    *args->length_out = 0ULL;
-    return "";
+    return diff_view_text_copied(args, "", 0ULL);
 }
 
-const char *cli_diff_view_empty(const CliDiffViewAtRowLengthCfg *args)
+static const char *cli_diff_view_empty_run(const CliDiffViewAtRowLengthCfg *args)
 {
     const CliDiffView *const view = &g_cli_diff_view;
     if (view->open && view->refused)
     {
-        *args->length_out = sizeof(DIFF_VIEW_FAR) - 1ULL;
-        return DIFF_VIEW_FAR;
+        return diff_view_text_copied(args, DIFF_VIEW_FAR, sizeof(DIFF_VIEW_FAR) - 1ULL);
     }
     if (view->open && (view->changes == 0u))
     {
-        *args->length_out = view->same_length;
-        return view->same;
+        return diff_view_text_copied(args, view->same, view->same_length);
     }
-    *args->length_out = 0ULL;
-    return "";
+    return diff_view_text_copied(args, "", 0ULL);
+}
+
+// One cli_diff_view_empty as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliDiffViewAtRowLengthCfg *args;
+    const char *out;
+} CliDiffViewEmptyJob;
+
+static void cli_diff_view_empty_job(void *context)
+{
+    CliDiffViewEmptyJob *const job = context;
+    job->out = cli_diff_view_empty_run(job->args);
+}
+
+const char *cli_diff_view_empty(const CliDiffViewAtRowLengthCfg *args)
+{
+    CliDiffViewEmptyJob job = {args, NULL};
+    cli_diff_view_jobs_run(cli_diff_view_empty_job, &job);
+    return job.out;
 }
