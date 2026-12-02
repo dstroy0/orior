@@ -51,7 +51,7 @@ static int measure_test_child_ends(unsigned long long *failed)
     CloseHandle(child.hProcess);
 #else
     int ready[2];
-    if (pipe(ready) != 0)
+    if (kernel_pipe2(ready, 0) != 0)
     {
         *failed += 1ULL;
         return 1;

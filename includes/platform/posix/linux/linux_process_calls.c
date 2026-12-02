@@ -191,9 +191,12 @@ KernelHandler kernel_signal(int number, KernelHandler handler)
 // wakes its number as it ends
 #define LINUX_CLONE_THREAD_FLAGS 0x003D0F00L
 
-// the futex of a word that the clone of a thread clears as it ends: the wait while it holds its value, and the wake
+// The futex of a word of this process alone: the wait while it holds its value, and the wake
 #define LINUX_FUTEX_WAIT_PRIVATE 128L
 #define LINUX_FUTEX_WAKE_PRIVATE 129L
+// The wait on the number of a thread, which the kernel clears as the thread ends. The kernel's wake of it is a shared
+// futex wake, and a private wait on the same word is another futex that it never wakes
+#define LINUX_FUTEX_WAIT_SHARED 0L
 
 struct KernelThread
 {
@@ -349,7 +352,7 @@ void kernel_thread_joined(KernelThread *thread)
         {
             break;
         }
-        (void)linux_call4(LINUX_CALL_FUTEX, (long)&thread->number, LINUX_FUTEX_WAIT_PRIVATE, (long)number, 0L);
+        (void)linux_call4(LINUX_CALL_FUTEX, (long)&thread->number, LINUX_FUTEX_WAIT_SHARED, (long)number, 0L);
     }
     linux_thread_pages_released(thread);
 }
