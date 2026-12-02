@@ -20,11 +20,6 @@
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
-#if !defined(_WIN32)
-#include "../../../../../includes/platform/posix/posix_kernel.h"
-extern char **environ;
-#endif
-
 // The host's reading of the CUDA names that a C lane and its resident use. Each host thread is a thread block of one
 // thread, whose shared memory is its own (thread_local). The grid is the host threads that the run starts
 // (cycle_host_grid). The resident's atomics are the host's own, sequentially consistent, and its fence a full one.
@@ -213,66 +208,25 @@ static int cycle_host_compiler_run(const char *source, const char *library, cons
     arguments[count + 2u] = library;
     count += 3u;
     arguments[count] = NULL;
-#if defined(_WIN32)
-    PlatformText command;
-    platform_text_begun(&command, PLATFORM_ENVIRONMENT_PATH_BYTES, platform_place_g_program_owner, 1);
-    for (unsigned int at = 0u; at < count; at += 1u)
+    // The platform starts the compiler as it starts every program: its output and its errors both to the log, and the
+    // compiler found along PATH. The call then waits for its end
+    char why[PLATFORM_ENVIRONMENT_BYTES];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    const PlatformStart start = {.words = arguments,
+                                 .output = PLATFORM_OUTPUT_FILE,
+                                 .output_path = log,
+                                 .found_on_path = 1,
+                                 .fault_silent = 1,
+                                 .err_msg = &err_msg};
+    PlatformProgram program;
+    if (!platform_program_started(&start, &program))
     {
-        mmgr_line_put(&command.line, (at == 0u) ? "\"" : " \"");
-        mmgr_line_put(&command.line, arguments[at]);
-        mmgr_line_ch(&command.line, '"');
-    }
-    // CreateProcessA can write into its line, and the text's own cell holds the line
-    char *const line = (char *)platform_text_bytes(&command);
-    SECURITY_ATTRIBUTES inherited;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &inherited, .bytes = sizeof(inherited), .val = 0);
-    inherited.nLength = sizeof(inherited);
-    inherited.bInheritHandle = TRUE;
-    const HANDLE output =
-        CreateFileA(log, GENERIC_WRITE, FILE_SHARE_READ, &inherited, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if ((output == INVALID_HANDLE_VALUE) || (mmgr_line_ok(&command.line) == 0))
-    {
-        if (output != INVALID_HANDLE_VALUE)
-        {
-            CloseHandle(output);
-        }
-        platform_text_ended(&command);
         return 0;
     }
-    STARTUPINFOA startup;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &startup, .bytes = sizeof(startup), .val = 0);
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    startup.hStdOutput = output;
-    startup.hStdError = output;
-    PROCESS_INFORMATION process;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &process, .bytes = sizeof(process), .val = 0);
-    DWORD status = 1u;
-    const BOOL started = CreateProcessA(NULL, line, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &startup, &process);
-    if (started)
-    {
-        WaitForSingleObject(process.hProcess, INFINITE);
-        GetExitCodeProcess(process.hProcess, &status);
-        CloseHandle(process.hThread);
-        CloseHandle(process.hProcess);
-    }
-    CloseHandle(output);
-    platform_text_ended(&command);
-    return started && (status == 0u);
-#else
-    posix_spawn_file_actions_t actions;
-    posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_addopen(&actions, 1, log, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC, 0644);
-    posix_spawn_file_actions_adddup2(&actions, 1, 2);
-    kernel_pid child = 0;
-    // posix_spawnp reads its words and never writes them, and takes them as the system's own pointers
-    const int started = posix_spawnp(&child, arguments[0], &actions, NULL, (char *const *)arguments, environ) == 0;
-    posix_spawn_file_actions_destroy(&actions);
-    int status = 1;
-    const int waited = started && (kernel_waitpid(child, &status, 0) == child);
-    return waited && KERNEL_WIFEXITED(status) && (KERNEL_WEXITSTATUS(status) == 0);
-#endif
+    (void)platform_program_ended_within(&program, PLATFORM_WAIT_FOREVER);
+    PlatformEnding ending = {0, 0ULL};
+    const int waited = platform_program_ending(&program, &ending);
+    return waited && (ending.signaled == 0) && (ending.code == 0ULL);
 }
 
 static void *cycle_host_library_open(const char *path)
