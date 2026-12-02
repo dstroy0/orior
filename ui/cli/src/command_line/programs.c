@@ -3,7 +3,9 @@
 // programs.c: the processes that a run starts, through the platform's programs. Each call here gives its arguments to
 // one platform call (platform.h), and so no call of this file holds a system's code. The folders of the PATH split
 // and join at the system's list separator
+#include "../comms/container.h"
 #include "cli_internal.h"
+#include "job_ring.h"
 
 // the start that the arguments of a call ask for, with its input piped where `input_piped`, at `priority`
 static PlatformStart cli_start_of(const CliWordsErrMsgCtx *args, unsigned int priority, int input_piped)
@@ -232,6 +234,21 @@ void cli_spawn_group_kill(const CliColsCtx *args)
 static unsigned int s_outside[CLI_OUTSIDE_MAX];
 static unsigned int s_outsides;
 
+// The jobs of the processes started outside the container, on a claim and job ring of their own. Only a job reads and
+// writes them
+static CliJobRing s_outside_jobs = CLI_JOB_RING_INIT(s_outside_jobs);
+
+// the process `id` put last among those started outside, where the list has room
+static void programs_outside_put_job(void *context)
+{
+    const unsigned int *const id = context;
+    if (s_outsides < CLI_OUTSIDE_MAX)
+    {
+        s_outside[s_outsides] = *id;
+        s_outsides += 1u;
+    }
+}
+
 int cli_started_outside(const CliWordsIdCtx *args)
 {
     // None of the starter's standard handles goes to the process, and so no reader of the starter's output waits on a
@@ -247,19 +264,40 @@ int cli_started_outside(const CliWordsIdCtx *args)
     }
     // a process id that the system gives fits the 32 bits of an unsigned int
     *args->id = (unsigned int)started.id;
-    if (s_outsides < CLI_OUTSIDE_MAX)
-    {
-        s_outside[s_outsides] = *args->id;
-        s_outsides += 1u;
-    }
+    cli_job_ring_run(&s_outside_jobs, programs_outside_put_job, args->id);
     platform_program_closed(&started);
     return 1;
 }
 
-unsigned int cli_started_outside_listed(const unsigned int **ids)
+static int cli_started_outside_under_run(const CliContainerRootIdCfg *args)
 {
-    *ids = s_outside;
-    return s_outsides;
+    int outside = 0;
+    for (unsigned int each = 0u; !outside && (each < s_outsides); each += 1u)
+    {
+        outside = EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = s_outside[each],
+                             .id = args->id, .parents = args->parents, .count = args->count);
+    }
+    return outside;
+}
+
+// One cli_started_outside_under as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliContainerRootIdCfg *args;
+    int out;
+} CliStartedOutsideUnderJob;
+
+static void cli_started_outside_under_job(void *context)
+{
+    CliStartedOutsideUnderJob *const job = context;
+    job->out = cli_started_outside_under_run(job->args);
+}
+
+int cli_started_outside_under(const CliContainerRootIdCfg *args)
+{
+    CliStartedOutsideUnderJob job = {args, 0};
+    cli_job_ring_run(&s_outside_jobs, cli_started_outside_under_job, &job);
+    return job.out;
 }
 
 unsigned int cli_path_folders(const CliCapacityFoldersCtx *args)

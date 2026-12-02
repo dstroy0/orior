@@ -125,9 +125,6 @@ typedef struct
 int cli_container_init(void);
 // a process started outside the container, with its id
 int cli_started_outside(const CliWordsIdCtx *args);
-// the ids of the processes started outside the container, which the container leaves out with every process under
-// them. The return is their count, with the ids in `ids` (programs.c)
-unsigned int cli_started_outside_listed(const unsigned int **ids);
 // every process in the container but this one, by id
 unsigned int cli_container_members(const CliIdsCtx *args);
 // every process that the system lists, with its parent

@@ -29,20 +29,12 @@ unsigned int cli_container_members(const CliIdsCtx *args)
     const unsigned int found =
         EMBED_CALL(cli_container_root.descendants, CliContainerRootCfg, .root = cli_process_own(), .parents = s_all,
                    .count = all, .found = s_found, .capacity = CLI_PROCESSES_MAX);
-    const unsigned int *outsides = NULL;
-    const unsigned int outside_count = cli_started_outside_listed(&outsides);
     unsigned int count = 0u;
     unsigned int at = 0u;
     while ((at < found) && (count < capacity))
     {
-        int outside = 0;
-        unsigned int each = 0u;
-        while (!outside && (each < outside_count))
-        {
-            outside = EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = outsides[each],
-                                 .id = s_found[at], .parents = s_all, .count = all);
-            each += 1u;
-        }
+        const int outside =
+            cli_started_outside_under(&(CliContainerRootIdCfg){.id = s_found[at], .parents = s_all, .count = all});
         if (!outside)
         {
             args->ids[count] = s_found[at];

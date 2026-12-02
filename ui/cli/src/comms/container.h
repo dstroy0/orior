@@ -35,6 +35,9 @@ typedef struct
 CliProcess *cli_processes_alloc(const CliContainerCfg *args);
 // 1 where the process `id` is `root` or is under it in the tree `parents` gives, `count` of them
 int cli_under(const CliContainerRootIdCfg *args);
+// 1 where the process `id` is a process started outside the container, or is under one, in the tree `parents` gives,
+// `count` of them. The call does not read `root`. The container leaves each such process out (programs.c)
+int cli_started_outside_under(const CliContainerRootIdCfg *args);
 // the processes under `root` in the tree `parents` gives, by child and parent, each once, children after their
 // parents, into `found`: their count
 unsigned int cli_descendants(const CliContainerRootCfg *args);
