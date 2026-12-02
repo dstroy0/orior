@@ -3,6 +3,7 @@
 // compile_db_look.c: a look for the tree's compilation database, and the files that it reads. The call caches the look
 // for two seconds, and while the files that it read stay as they were. Also the words that clangd starts with for the
 // database found
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../text/text.h"
 #include "compile_db_internal.h"
@@ -168,6 +169,16 @@ typedef struct
 
 static CliLookCache s_cache;
 
+// The jobs of the last look, on a claim and job ring of their own. Only a job reads and writes the last look
+static CliJobRing s_look_jobs = CLI_JOB_RING_INIT(s_look_jobs);
+
+// One refresh as a job: what the caller asks, and whether the builds changed, which the job gives back
+typedef struct
+{
+    const CliCompileDbRootDatabaseCfg *request;
+    int same;
+} CliLookRefresh;
+
 // the files that a look read, saved for the next look in a movable cell of their count. Also the ones saved before, and
 // the reading, given back
 EMBED_INLINE void cli_inputs_save(const CompileDbLookCtx *args)
@@ -214,7 +225,9 @@ EMBED_INLINE int cli_same_inputs(const CompileDbLookCtx *args)
     return 1;
 }
 
-int cli_compile_db_refresh(const CliCompileDbRootDatabaseCfg *args)
+// the database of the tree at the request's root, from the last look where it is new or its builds did not change.
+// Also 1 where the builds changed since the last look at this tree. The call runs as a job of the last look
+static int cli_compile_db_refresh_run(const CliCompileDbRootDatabaseCfg *args)
 {
     CliDatabase *database = args->database;
     const int same = s_cache.is_cached &&
@@ -247,6 +260,19 @@ int cli_compile_db_refresh(const CliCompileDbRootDatabaseCfg *args)
     EMBED_CALL(cli_inputs_save, CompileDbLookCtx, .read_state = &read_state);
     *database = s_cache.database;
     return same;
+}
+
+static void cli_compile_db_refresh_job(void *context)
+{
+    CliLookRefresh *const refresh = context;
+    refresh->same = cli_compile_db_refresh_run(refresh->request);
+}
+
+int cli_compile_db_refresh(const CliCompileDbRootDatabaseCfg *args)
+{
+    CliLookRefresh refresh = {args, 0};
+    cli_job_ring_run(&s_look_jobs, cli_compile_db_refresh_job, &refresh);
+    return refresh.same;
 }
 
 int cli_compile_db_is_cl(const CliCompileDbCfg *args)
