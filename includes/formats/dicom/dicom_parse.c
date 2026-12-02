@@ -366,14 +366,14 @@ int dicom_gather(const EngineIngestTools *tools, const char *path, const ZipArch
     ZipSpan span;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &span, .bytes = sizeof(span), .val = 0);
     ok = ok && zip_span_read(tools, path, archive, entries, resident->count, &span, error);
-    const DicomGatherWork work = {tools, &span, entries, resident->slices, errors};
+    DicomGatherWork work = {tools, &span, entries, resident->slices, errors};
     if (ok && (tools->each != NULL))
     {
-        ok = tools->each(resident->count, dicom_gather_slice, (void *)&work);
+        ok = tools->each(resident->count, dicom_gather_slice, &work);
     }
     for (unsigned long long item = 0ULL; ok && (tools->each == NULL) && (item < resident->count); item += 1ULL)
     {
-        ok = dicom_gather_slice((void *)&work, item);
+        ok = dicom_gather_slice(&work, item);
     }
     for (unsigned long long item = 0ULL; (item < resident->count) && (error->type == ENGINE_ERROR_NONE); item += 1ULL)
     {

@@ -682,7 +682,12 @@ static void krs_lines_made(const unsigned char *bytes, unsigned long long size, 
 static const void *krs_kept(const void *built, unsigned long long count, unsigned long long size)
 {
     const unsigned long long bytes = ((count != 0ULL) ? count : 1ULL) * size;
-    const void *const cell = forms_allocated((void *)platform_movable_taken(bytes, platform_place_g_program_owner));
+    // a movable cell is a handle that the pool reads, and the call refuses its absence as forms_allocated does
+    const void *const cell = platform_movable_taken(bytes, platform_place_g_program_owner);
+    if (cell == NULL)
+    {
+        forms_refused("the pool gave no cell", "", 0u);
+    }
     (void)platform_movable_written(cell, 0ULL, built, bytes);
     return cell;
 }
