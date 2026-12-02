@@ -15,6 +15,9 @@
 // The driver is a software driver, bound to no device. It maps a fixed physical range, and does not attach to the PCI
 // stack. It does not contend with the own driver of the vendor for the part. The system loads it on demand and
 // unloads it when its service stops, and the aperture unmaps with it.
+//
+// It is a driver of Windows alone, and it compiles to nothing on another system.
+#if defined(_WIN32)
 #include <ntddk.h>
 
 #include "mmio.h"
@@ -39,8 +42,7 @@ static NTSTATUS bar0_param(HANDLE key, PCWSTR name, ULONG64 *out)
     RtlInitUnicodeString(&value_name, name);
     UCHAR buffer[sizeof(KEY_VALUE_PARTIAL_INFORMATION) + sizeof(ULONG64)];
     ULONG got = 0UL;
-    const NTSTATUS status =
-        ZwQueryValueKey(key, &value_name, KeyValuePartialInformation, buffer, sizeof(buffer), &got);
+    const NTSTATUS status = ZwQueryValueKey(key, &value_name, KeyValuePartialInformation, buffer, sizeof(buffer), &got);
     if (!NT_SUCCESS(status))
     {
         return status;
@@ -254,3 +256,5 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT driver, PUNICODE_STRING registry_path)
     s_device->Flags &= ~DO_DEVICE_INITIALIZING;
     return STATUS_SUCCESS;
 }
+
+#endif

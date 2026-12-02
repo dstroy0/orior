@@ -10,6 +10,9 @@
 // With no argument, it reads PMC_BOOT_0 alone. With an offset in hex and a count of 32-bit words, it reads that many
 // registers from that offset, and prints each. Exit 0 where the read looks live, 1 where it does not, and 2 where the
 // program did not reach the driver.
+//
+// The driver and its reader are of Windows alone, and the file compiles to nothing on another system.
+#if defined(_WIN32)
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -139,3 +142,5 @@ int program_main(int count, char **words)
     mmio_close(device);
     return live ? 0 : 1;
 }
+
+#endif

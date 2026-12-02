@@ -6,6 +6,9 @@
 // through the graphics device or blitted into the client as a top-down 32-bit bitmap; the thread woken by a message
 // posted to the window, inside the system's own drag loop too; the scale and the refresh rate read from the window's
 // monitor. The records of the three windows that are at once are this file's own
+//
+// As every file of the platform, it compiles to nothing on a system that is not its own
+#if defined(_WIN32)
 #define _WIN32_WINNT 0x0A00
 #define UNICODE
 #define _UNICODE
@@ -1658,3 +1661,5 @@ void gui_system_pointer_close(const GuiSystemPointerCfg *args)
         system_pointer_release(&s_pointers[at]);
     }
 }
+
+#endif
