@@ -381,7 +381,8 @@ static int construction_measure(const Ruleset *rules, const char *package, const
             continue;
         }
         platform_text_reset(&script);
-        const int scripted = yosys_script().synthesis("alone.v", "form_alone", "", &script);
+        YosysScript *const writer = yosys_script();
+        const int scripted = (writer != NULL) && writer->synthesis("alone.v", "form_alone", "", &script);
         // GHDL writes the Verilog of the form to alone.v and its errors to synth.log, and then Yosys reads alone.ys
         const char *const synthesis[] = {"ghdl",      "--synth", "--std=08",   "--out=verilog",
                                          "alone.vhd", "-e",      "form_alone", NULL};
@@ -500,7 +501,8 @@ int program_main(int argc, char **argv)
         return 2;
     }
     const char *const work = argv[1];
-    const Ruleset *const rules = vhdl_target().ruleset(1);
+    VhdlTarget *const generator = vhdl_target();
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
     PlatformArray forms;
     construction_forms(argv[2], &forms);
     if (rules == NULL)

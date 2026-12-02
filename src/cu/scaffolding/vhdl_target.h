@@ -15,12 +15,11 @@
 class VhdlTarget : public CodeGenerator
 {
   public:
+    // a lane of VHDL always splits into states, by the clocked model with no bound
     VhdlTarget(void);
-
-    const ScheduleModel *program_schedule_model(void) const override;
 };
 
 // the VHDL code generator a process retains, its ruleset read at its first call to ruleset()
-VhdlTarget &vhdl_target(void);
+VhdlTarget *vhdl_target(void);
 
 #endif

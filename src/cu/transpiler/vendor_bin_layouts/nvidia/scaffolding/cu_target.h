@@ -10,13 +10,8 @@
 
 #include "../../../../engine/rmc/code_generator.h"
 
-class CuTarget : public CodeGenerator
-{
-  public:
-    CuTarget(void);
-};
-
-// the CUDA source's code generator a process retains, its ruleset read at its first call to ruleset()
-CuTarget &cu_target(void);
+// the CUDA source's code generator a process retains, the one code_generator() keeps for cu.krs, its ruleset read
+// at its first call to ruleset(). NULL where the pool holds no cell
+CodeGenerator *cu_target(void);
 
 #endif

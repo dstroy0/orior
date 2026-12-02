@@ -65,22 +65,14 @@ class CodeGenerator : public Target
     // the code generator of the ruleset `file`, read at its first call to ruleset()
     explicit CodeGenerator(const char *file);
 
-    ~CodeGenerator() override;
+    ~CodeGenerator();
 
-    // a code generator that code_generator() makes lives in a cell of the pool, which `cell` is
-    static void *operator new(size_t bytes, void *cell);
-
-    // a code generator lives only in a cell of the pool, and so has no new of its own storage
-    static void *operator new(size_t bytes) = delete;
-
-    // the cell given back where the construction in it failed
-    static void operator delete(void *cell, void *place);
-
-    // the cell of a code generator given back
-    static void operator delete(void *cell);
-
+    // The lane of a program in the language under `header`, onto `text`, which the caller began. Also the places that a
+    // thread uses in shared memory, and the max words that it uses live at once. Those are 0 where the language does
+    // not count them. The return is 1 where it wrote the lane. It is 0, with `text` empty, where the read of the
+    // ruleset failed, or the language does not support the program
     int program(const EngineRecordLayout *layout, const TargetInfo *target, const char *header, PlatformText *text,
-                unsigned int *places, unsigned int *live) override;
+                unsigned int *places, unsigned int *live);
 
     // the lane split into states by `model`, as program() writes it in other cases. `report` gets how the call split it
     int scheduled(const EngineRecordLayout *layout, const TargetInfo *target, const char *header, PlatformText *text,
@@ -103,19 +95,19 @@ class CodeGenerator : public Target
 
     // the schedule model that program() splits the lane by, where the language always splits it into states (a clocked
     // one). NULL where program() writes the lane whole
-    virtual const ScheduleModel *program_schedule_model(void) const;
+    const ScheduleModel *program_schedule_model(void) const;
 
     // how many registers the one register file of the language holds for the lane. There, every bank is in that file,
     // and the banks go end to end from the counts that the lane declares. They do not each have numbers from 0. A
     // language whose registers are virtual gives each bank a namespace of its own, and answers 0. Nothing writes a lane
     // whose banks run past what the file holds. The call program() refuses it, and does not write a register that the
     // language pinned to a different thing
-    virtual unsigned int register_file_size(void) const;
+    unsigned int register_file_size(void) const;
 
     // Whether the language writes the program resident itself. Most do: the resident is a form of the ruleset as any
     // other is, and program() puts it after the lane. A language whose resident reaches it already built answers 0.
     // Then program() leaves the form out, and does not query the ruleset for it
-    virtual int program_unit_written(void) const;
+    int program_unit_written(void) const;
 
     // 1 where program() splits the lane, `costs` then its model as the core splits by it, for the device to split the
     // same
@@ -125,6 +117,13 @@ class CodeGenerator : public Target
     // and what holds it. That is its bank, the name of its fixed register, or the form whose scratch it is. Then come
     // the items that claim and release it, by their place in the lane from 1 and their form (codegen_claims)
     const char *register_claims(void);
+
+  protected:
+    // The facts of the language that the three calls above give. The base has no clocked model and no limit to its
+    // registers, and writes its own resident. A language with other facts sets them in its constructor
+    const ScheduleModel *clocked_model;
+    unsigned int register_file;
+    int unit_written;
 
   private:
     int decide(const EngineRecordLayout *layout, const ScheduleModel *model, ScheduleReport *report,
@@ -139,7 +138,8 @@ class CodeGenerator : public Target
 // the code generator that a process keeps for the ruleset `file`, with its ruleset read at its first call to
 // ruleset(). A ruleset that gives shared 1 arranges the file and its signs in shared memory, as the record machine
 // sizes them. The places of a thread go one word each across the threads of the thread block, and the signs one byte
-// each after them. The lane then uses the places of the file there, and opens with a search for its signs
-CodeGenerator &code_generator(const char *file);
+// each after them. The lane then uses the places of the file there, and opens with a search for its signs. NULL where
+// the pool holds no cell for a code generator
+CodeGenerator *code_generator(const char *file);
 
 #endif

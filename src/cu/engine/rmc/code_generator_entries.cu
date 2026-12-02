@@ -13,18 +13,17 @@ int CodeGenerator::program(const EngineRecordLayout *layout, const TargetInfo *t
 
 const ScheduleModel *CodeGenerator::program_schedule_model(void) const
 {
-    return NULL;
+    return clocked_model;
 }
 
 unsigned int CodeGenerator::register_file_size(void) const
 {
-    return 0u;
+    return register_file;
 }
 
-// a language writes its own resident unless it specifies otherwise
 int CodeGenerator::program_unit_written(void) const
 {
-    return 1;
+    return unit_written;
 }
 
 int CodeGenerator::program_schedule_costs(ScheduleCosts *costs) const

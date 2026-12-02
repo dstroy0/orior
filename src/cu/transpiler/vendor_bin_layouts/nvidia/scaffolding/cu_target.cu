@@ -3,12 +3,7 @@
 #include "cu_target.h"
 
 // the lane as CUDA C++: cu.krs, which nvcc compiles under the prelude, its file and signs in shared memory
-CuTarget::CuTarget(void) : CodeGenerator("cu.krs")
+CodeGenerator *cu_target(void)
 {
-}
-
-CuTarget &cu_target(void)
-{
-    static CuTarget generator;
-    return generator;
+    return code_generator("cu.krs");
 }

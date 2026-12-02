@@ -3,12 +3,7 @@
 #include "c_target.h"
 
 // the lane as C source: c.krs, which NVRTC compiles under the prelude, its file and signs in shared memory
-CTarget::CTarget(void) : CodeGenerator("c.krs")
+CodeGenerator *c_target(void)
 {
-}
-
-CTarget &c_target(void)
-{
-    static CTarget generator;
-    return generator;
+    return code_generator("c.krs");
 }

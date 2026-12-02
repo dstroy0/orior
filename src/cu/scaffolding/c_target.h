@@ -9,13 +9,8 @@
 
 #include "../engine/rmc/code_generator.h"
 
-class CTarget : public CodeGenerator
-{
-  public:
-    CTarget(void);
-};
-
-// the C source's code generator a process retains, its ruleset read at its first call to ruleset()
-CTarget &c_target(void);
+// the C source's code generator a process retains, the one code_generator() keeps for c.krs, its ruleset read at its
+// first call to ruleset(). NULL where the pool holds no cell
+CodeGenerator *c_target(void);
 
 #endif

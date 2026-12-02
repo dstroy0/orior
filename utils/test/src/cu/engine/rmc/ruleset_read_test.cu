@@ -178,11 +178,17 @@ static int relations_check(const char *label, const char (*paths)[PLATFORM_PATH_
 
 // a language's ruleset read against its schema, then the files it is read from checked against each other and the
 // schema, into `set`. 1 where the files were read
-static int target_check(Target &target, LanguageSet *set)
+static int target_check(Target *target, LanguageSet *set)
 {
-    const RulesetSchema *const schema = target.schema();
+    if (target == NULL)
+    {
+        s_checks += 1u;
+        s_failed += 1u;
+        return 0;
+    }
+    const RulesetSchema *const schema = target->schema();
     s_checks += 1u;
-    const Ruleset *const rules = target.ruleset(1);
+    const Ruleset *const rules = target->ruleset(1);
     s_failed += (rules == NULL) ? 1u : 0u;
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -225,10 +231,10 @@ static int open_scratch(void *context, const char *bank, VerbaLinea *name)
 // a form the part's ruleset does not give is open (P10): the ruleset reads, a lane that decides the open form is
 // refused, one that decides a given form is written, and one that decides the lane's structure, given nop, is
 // written without it
-static void open_check(Target &target)
+static void open_check(Target *target)
 {
     s_checks += 1u;
-    const Ruleset *const rules = target.ruleset(1);
+    const Ruleset *const rules = (target != NULL) ? target->ruleset(1) : NULL;
     const RulesetNamedScratch scratch = {open_scratch, NULL};
     PlatformText text;
     platform_text_begun(&text, RULESET_FILE_MAX, platform_place_g_program_owner, 0);

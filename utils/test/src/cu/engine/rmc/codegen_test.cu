@@ -384,6 +384,11 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
     mmgr_line_put(&lane_line, " in ");
     mmgr_line_put(&lane_line, language);
     (void)mmgr_line_finish(&lane_line);
+    if (generator == NULL)
+    {
+        device_named_check(results, 0, lane_name, ": the pool held a code generator");
+        return;
+    }
     const Ruleset *const rules = generator->ruleset(1);
     if (rules == NULL)
     {
@@ -507,8 +512,8 @@ static void device_run(void *context, const HostProgram *program, int reuse, uns
     {
         key_schedule_record_release(&device_layout);
     }
-    CodeGenerator *const generators[DEVICE_TEST_LANGUAGES] = {&code_generator("ptx.krs"), &code_generator("c.krs"),
-                                                              &code_generator("vhdl.krs")};
+    CodeGenerator *const generators[DEVICE_TEST_LANGUAGES] = {code_generator("ptx.krs"), code_generator("c.krs"),
+                                                              code_generator("vhdl.krs")};
     const char *const languages[DEVICE_TEST_LANGUAGES] = {"PTX", "C", "VHDL"};
     for (unsigned int language = 0u; language < DEVICE_TEST_LANGUAGES; language += 1u)
     {
@@ -527,6 +532,11 @@ static void device_bootstrap(DeviceResults *results, CodeGenerator *generator, c
     mmgr_line_put(&lane_line, "the assembly printer's own lane in ");
     mmgr_line_put(&lane_line, language);
     (void)mmgr_line_finish(&lane_line);
+    if (generator == NULL)
+    {
+        device_named_check(results, 0, lane_name, ": the pool held a code generator");
+        return;
+    }
     const Ruleset *const rules = generator->ruleset(1);
     const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     AsmPrinterRuleset text_rules;
@@ -606,9 +616,9 @@ int program_main(int count, char **arguments)
     if (admitted != 0)
     {
         record_image_programs(&results, device_run);
-        device_bootstrap(&results, &code_generator("ptx.krs"), "PTX");
-        device_bootstrap(&results, &code_generator("c.krs"), "C");
-        device_bootstrap(&results, &code_generator("vhdl.krs"), "VHDL");
+        device_bootstrap(&results, code_generator("ptx.krs"), "PTX");
+        device_bootstrap(&results, code_generator("c.krs"), "C");
+        device_bootstrap(&results, code_generator("vhdl.krs"), "VHDL");
     }
     sim_job_release(&job);
     sim_flush(&job);

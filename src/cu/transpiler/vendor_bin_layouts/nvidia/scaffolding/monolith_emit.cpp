@@ -1764,7 +1764,8 @@ int program_main(int count, char **arguments)
         emit_noted("the machine file ", path, " did not read");
         return 1;
     }
-    const Ruleset *const rules = sass_target().ruleset(1);
+    SassTarget *const generator = sass_target();
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
     if (rules == nullptr)
     {
         return 1;

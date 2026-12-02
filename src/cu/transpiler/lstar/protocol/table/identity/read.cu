@@ -152,7 +152,12 @@ int forms_read(int count, char **files, IdentityForms *forms)
     {
         LanguageSet set;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &set, .bytes = sizeof(set), .val = 0);
-        const RulesetSchema *const schema = code_generator(files[given]).schema();
+        CodeGenerator *const generator = code_generator(files[given]);
+        if (generator == NULL)
+        {
+            return 0;
+        }
+        const RulesetSchema *const schema = generator->schema();
         char folder[PLATFORM_PATH_BYTES];
         if (ruleset_folder(folder, sizeof(folder)) == 0)
         {

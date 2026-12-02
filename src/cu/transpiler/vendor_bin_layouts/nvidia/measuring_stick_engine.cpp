@@ -5979,8 +5979,10 @@ int program_main(int argc, char **argv)
                     " names no .qry a writer has open");
         return 2;
     }
-    const Ruleset *const cu = cu_target().ruleset(1);
-    const Ruleset *const sass = sass_target().ruleset(1);
+    CodeGenerator *const cu_generator = cu_target();
+    SassTarget *const sass_generator = sass_target();
+    const Ruleset *const cu = (cu_generator != NULL) ? cu_generator->ruleset(1) : NULL;
+    const Ruleset *const sass = (sass_generator != NULL) ? sass_generator->ruleset(1) : NULL;
     if ((cu == NULL) || (sass == NULL))
     {
         return 1;
@@ -6017,7 +6019,7 @@ int program_main(int argc, char **argv)
         const unsigned int before = s_found.count;
         stick_round(cu, sass, &s_machine, (round == 0u) ? 0 : 1);
         stick_folds_write(sass);
-        sass_target().folds_read();
+        sass_generator->folds_read();
         if ((round != 0u) && (s_found.count == before))
         {
             break;

@@ -538,7 +538,8 @@ static inline const Ruleset *identity_ruleset(void)
     // a path below IDENTITY_PATH_MAX_LEN bytes, which a size_t counts
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_path, .src = named, .bytes = (size_t)size);
     s_path[size] = '\0';
-    return code_generator(s_path).ruleset(1);
+    CodeGenerator *const generator = code_generator(s_path);
+    return (generator != NULL) ? generator->ruleset(1) : NULL;
 }
 
 // the seed that the order of a magnitude's links comes from: the latest IDENTITY_SEED of the run, and 1 where it

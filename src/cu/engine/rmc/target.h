@@ -11,6 +11,7 @@
 
 #include "../../../../includes/platform/platform.h"
 #include "../../engine/engine_config.h"
+#include "embed_atomic.h"
 
 // the scratch of the division operations for each lane, in limbs:
 //
@@ -83,7 +84,15 @@ class Target
   public:
     Target(const Target &) = delete;
     Target &operator=(const Target &) = delete;
-    virtual ~Target();
+    ~Target();
+
+    // a language lives in a cell of the pool, which `cell` is, and has no new of its own storage
+    static void *operator new(size_t bytes, void *cell);
+    static void *operator new(size_t bytes) = delete;
+
+    // the cell that goes back to the pool where the construction in it failed, or where the language goes back
+    static void operator delete(void *cell, void *place);
+    static void operator delete(void *cell);
 
     // the language's ruleset, read once a process; NULL where it errors, `report` reporting which on stderr
     const Ruleset *ruleset(int report);
@@ -94,13 +103,6 @@ class Target
     // the folds of the classification beside the ruleset read again, for a pass that has just written it
     void folds_read(void);
 
-    // The lane of a program in the language under `header`, onto `text`, which the caller began. Also the places that a
-    // thread uses in shared memory, and the max words that it uses live at once. Those are 0 where the language does
-    // not count them. The return is 1 where it wrote the lane. It is 0, with `text` empty, where the read of the
-    // ruleset failed, or the language does not support the program
-    virtual int program(const EngineRecordLayout *layout, const TargetInfo *target, const char *header,
-                        PlatformText *text, unsigned int *places, unsigned int *live) = 0;
-
   protected:
     explicit Target(const RulesetSchema *schema);
 
@@ -110,6 +112,12 @@ class Target
   private:
     Ruleset *rules;
 };
+
+// The language that `word` holds, for a language that a process keeps one of. At the first call `made_in` makes it
+// in a cell of the pool of `bytes`. Two first calls each make one: the first to publish its language in the word wins,
+// and the other gives its own back through `given`. NULL where the pool holds no cell
+void *target_kept(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
+                  void (*given)(void *made));
 
 // A ruleset read from outside the code generator, by the names that its .krs file gives. It is for a probe that
 // queries the target how it answers each form (the membership queries of the cell, engine_table.md item 11(f) 4). The

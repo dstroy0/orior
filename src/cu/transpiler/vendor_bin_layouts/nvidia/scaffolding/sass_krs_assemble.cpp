@@ -368,7 +368,8 @@ int program_main(int count, char **arguments)
         }
         return 1;
     }
-    const Ruleset *const rules = sass_target().ruleset(1);
+    SassTarget *const generator = sass_target();
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
     if (rules == NULL)
     {
         return 1;

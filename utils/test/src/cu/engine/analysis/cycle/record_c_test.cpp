@@ -371,13 +371,13 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     {
         inputs ^= host_digest(atoms[member], bodies[member] * layout->in_limbs[member]);
     }
-    CodeGenerator &generator = code_generator("c.krs");
+    CodeGenerator *const generator = code_generator("c.krs");
     const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     unsigned int live = 0u;
     PlatformText lane;
     platform_text_begun(&lane, RECORD_C_PROGRAM_BYTES, platform_place_g_program_owner, 0);
-    const int wrote =
-        (generator.ruleset(1) != NULL) && generator.program(layout, &target, s_c_shim, &lane, &program.places, &live);
+    const int wrote = (generator != NULL) && (generator->ruleset(1) != NULL) &&
+                      generator->program(layout, &target, s_c_shim, &lane, &program.places, &live);
     if (!wrote)
     {
         {
@@ -400,7 +400,7 @@ static void c_run(void *context, const HostProgram *host_program, int reuse, uns
     }
     if (platform_text_size(&lane) <= RECORD_C_TEXT_BYTES_MAX)
     {
-        c_lane_from_items(results, &program, generator, &target, &lane);
+        c_lane_from_items(results, &program, *generator, &target, &lane);
     }
     RecordImage image;
     unsigned int error = 0u;

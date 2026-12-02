@@ -3,12 +3,7 @@
 #include "ptx_target.h"
 
 // the lane as PTX: ptx.krs, which nvJitLink assembles, its header queried from NVRTC
-PtxTarget::PtxTarget(void) : CodeGenerator("ptx.krs")
+CodeGenerator *ptx_target(void)
 {
-}
-
-PtxTarget &ptx_target(void)
-{
-    static PtxTarget generator;
-    return generator;
+    return code_generator("ptx.krs");
 }

@@ -128,7 +128,8 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     PlatformArray items;
     platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned int places = 0u;
-    if (sass_target().decided(&loaded.layout, &places, &items) == 0)
+    SassTarget *const generator = sass_target();
+    if ((generator == NULL) || (generator->decided(&loaded.layout, &places, &items) == 0))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -162,7 +163,7 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     unsigned int live = 0u;
     PlatformText text;
     platform_text_begun(&text, LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    const int wrote = sass_target().program(&loaded.layout, &target, "", &text, &lane_places, &live);
+    const int wrote = generator->program(&loaded.layout, &target, "", &text, &lane_places, &live);
     const unsigned long long length = (wrote != 0) ? platform_text_size(&text) : 0ULL;
     const char *const lane = (length != 0ULL) ? platform_text_bytes(&text) : NULL;
     unsigned int lines = 0u;
@@ -210,7 +211,8 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    const Ruleset *const rules = sass_target().ruleset(1);
+    SassTarget *const generator = sass_target();
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
     if (rules == NULL)
     {
         return 1;
@@ -270,7 +272,7 @@ int program_main(int argc, char **argv)
     // SASS answers 0 to program_unit_written. Its resident reaches it already built, in the cubin of the own compiler
     // of the part, and the program writes the lane into that. A count of such a form as a blocker reads the item list
     // of the lane. The question is what program() puts to the ruleset
-    const int writes_unit = sass_target().program_unit_written();
+    const int writes_unit = (generator != NULL) && generator->program_unit_written();
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line,

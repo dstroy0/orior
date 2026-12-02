@@ -27,18 +27,6 @@ YosysScript::YosysScript(void) : Target(&s_yosys_schema)
 {
 }
 
-int YosysScript::program(const EngineRecordLayout *layout, const TargetInfo *target, const char *header,
-                         PlatformText *text, unsigned int *places, unsigned int *live)
-{
-    (void)layout;
-    (void)target;
-    (void)header;
-    platform_text_reset(text);
-    *places = 0u;
-    *live = 0u;
-    return 0;
-}
-
 int YosysScript::synthesis(const char *source, const char *top, const char *memories, PlatformText *script)
 {
     const Ruleset *const rules = ruleset(1);
@@ -61,8 +49,24 @@ int YosysScript::synthesis(const char *source, const char *top, const char *memo
     return ((broken == 0) && (mmgr_line_ok(&script->line) != 0)) ? 1 : 0;
 }
 
-YosysScript &yosys_script(void)
+// the Yosys script that the process keeps, which its maker publishes here
+static embed_atomic_word s_yosys_script;
+
+static void *yosys_script_made(void *cell)
 {
-    static YosysScript script;
-    return script;
+    return new (cell) YosysScript();
+}
+
+static void yosys_script_given(void *made)
+{
+    // Explicit cast reads the cell as the Yosys script that it holds
+    YosysScript *const script = (YosysScript *)made;
+    script->~YosysScript();
+    platform_cell_released(made, platform_place_g_program_owner);
+}
+
+YosysScript *yosys_script(void)
+{
+    // Explicit cast reads the kept cell as the Yosys script
+    return (YosysScript *)target_kept(&s_yosys_script, sizeof(YosysScript), yosys_script_made, yosys_script_given);
 }

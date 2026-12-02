@@ -540,13 +540,14 @@ static void vhdl_run(void *context, const HostProgram *host_program, int reuse, 
     {
         program->inputs ^= host_digest(atoms[member], bodies[member] * layout->in_limbs[member]);
     }
-    VhdlTarget &generator = vhdl_target();
+    VhdlTarget *const generator = vhdl_target();
     const TargetInfo target = {0ULL, 0, 0, 0, 0, ""};
     unsigned int places = 0u;
     unsigned int live = 0u;
     PlatformText text;
     platform_text_begun(&text, VHDL_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    const int wrote = (generator.ruleset(1) != NULL) && generator.program(layout, &target, "", &text, &places, &live);
+    const int wrote = (generator != NULL) && (generator->ruleset(1) != NULL) &&
+                      generator->program(layout, &target, "", &text, &places, &live);
     RecordImage image;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &image, .bytes = sizeof(image), .val = 0);
     const int imaged = (wrote != 0) && record_image(layout, atoms, bodies, index, VHDL_TEST_LANES, &image);
@@ -577,11 +578,11 @@ static void vhdl_run(void *context, const HostProgram *host_program, int reuse, 
         // the call reads program()'s lane once, before the schedules' texts come
         const unsigned long long program_length = platform_text_size(&text);
         const char *const program_text = platform_text_bytes(&text);
-        vhdl_ends_written(place, program_index, program, layout, generator, &target, program_text, program_length,
+        vhdl_ends_written(place, program_index, program, layout, *generator, &target, program_text, program_length,
                           &image);
         if (place->constructed != 0)
         {
-            vhdl_rounds_written(place, program_index, program, layout, generator, &target, &image);
+            vhdl_rounds_written(place, program_index, program, layout, *generator, &target, &image);
         }
         program->jobs = table->jobs - program->first_job;
         table->programs += 1u;
@@ -976,7 +977,8 @@ int program_main(int argc, char **argv)
     platform_text_begun(&script, VHDL_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (place.synthesis != 0)
     {
-        place.synthesis = yosys_script().synthesis("synth.v", "cycle_program_unit", "memories.log", &script);
+        YosysScript *const yosys = yosys_script();
+        place.synthesis = (yosys != NULL) && yosys->synthesis("synth.v", "cycle_program_unit", "memories.log", &script);
         place.script = platform_text_bytes(&script);
         place.script_length = platform_text_size(&script);
     }

@@ -8,13 +8,8 @@
 
 #include "../../../../engine/rmc/code_generator.h"
 
-class PtxTarget : public CodeGenerator
-{
-  public:
-    PtxTarget(void);
-};
-
-// the PTX code generator a process owns, its ruleset read at its first call to ruleset()
-PtxTarget &ptx_target(void);
+// the PTX code generator a process owns, the one code_generator() keeps for ptx.krs, its ruleset read at its first
+// call to ruleset(). NULL where the pool holds no cell
+CodeGenerator *ptx_target(void);
 
 #endif

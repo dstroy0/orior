@@ -16,17 +16,13 @@
 class SassTarget : public CodeGenerator
 {
   public:
+    // The part has one register file, and the banks go into it end to end. They are R0 through R235, the registers
+    // that sm_86.kdm does not pin. R236 is sign_base, R237 the scratch, and R238 and R239 the launch. R240 through
+    // R252 are the fixed words and wides of the lane, and RZ is R255. The resident reaches SASS already built
     SassTarget(void);
-
-    // the part has one register file, and the banks go into it end to end. They are R0 through R235, the registers that
-    // sm_86.kdm does not pin. R236 is sign_base, R237 the scratch, and R238 and R239 the launch. R240 through R252 are
-    // the fixed words and wides of the lane, and RZ is R255
-    unsigned int register_file_size(void) const override;
-
-    int program_unit_written(void) const override;
 };
 
 // the SASS code generator a process owns, its ruleset read at its first call to ruleset()
-SassTarget &sass_target(void);
+SassTarget *sass_target(void);
 
 #endif

@@ -272,8 +272,8 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
     void *const ptx = record->kernel;
     const unsigned int ptx_places = record->places;
     const size_t ptx_frame = attributes.local_bytes;
-    CodeGenerator &generator = code_generator("c.krs");
-    const Ruleset *const rules = generator.ruleset(report);
+    CodeGenerator *const generator = code_generator("c.krs");
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(report) : NULL;
     const unsigned long long began = platform_clock_ns();
     const TargetInfo target = cycle_target_info(lane_target);
     unsigned int source_places = 0u;
@@ -281,7 +281,7 @@ static void cycle_record_route(const EngineRecordLayout *layout, CycleRecord *re
     PlatformText source;
     platform_text_begun(&source, CYCLE_LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     const int wrote =
-        (rules != NULL) && generator.program(layout, &target, target.prelude, &source, &source_places, &source_live);
+        (rules != NULL) && generator->program(layout, &target, target.prelude, &source, &source_places, &source_live);
     // the monotonic clock never runs back
     const unsigned long long written = platform_clock_ns() - began;
     const int built = wrote && cycle_program_load(layout, record, lane_target, platform_text_bytes(&source),
@@ -646,8 +646,8 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
     const int host = cycle_environment_set("CYCLE_RECORD_HOST_C");
     if ((lto == 0) && (host == 0) && (cycle_environment_set("CYCLE_RECORD_NVRTC") == 0))
     {
-        CodeGenerator &generator = code_generator("ptx.krs");
-        const Ruleset *const rules = generator.ruleset(report);
+        CodeGenerator *const generator = code_generator("ptx.krs");
+        const Ruleset *const rules = (generator != NULL) ? generator->ruleset(report) : NULL;
         const char *const header = cycle_ptx_header(major, minor, report);
         unsigned int places = 0u;
         unsigned int live = 0u;
@@ -655,11 +655,11 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
         PlatformText ptx;
         platform_text_begun(&ptx, CYCLE_LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
         const int wrote =
-            (rules != NULL) && (header[0] != '\0') && generator.program(layout, &target, header, &ptx, &places, &live);
+            (rules != NULL) && (header[0] != '\0') && generator->program(layout, &target, header, &ptx, &places, &live);
         // the monotonic clock never runs back
         const unsigned long long written = platform_clock_ns() - began;
         if (wrote &&
-            !CYCLE_CHECK(cycle_codegen_on_device(generator, rules, &target, header, layout, places, report, &ptx),
+            !CYCLE_CHECK(cycle_codegen_on_device(*generator, rules, &target, header, layout, places, report, &ptx),
                          layout, error, ENGINE_ERROR_LOGIC))
         {
             platform_text_ended(&ptx);
@@ -706,18 +706,18 @@ int cycle_record_compile(const EngineRecordLayout *layout, CycleRecord *record, 
             engine_note_written(&engine_note);
         }
     }
-    CodeGenerator &source_generator = code_generator("c.krs");
-    const Ruleset *const source_rules = source_generator.ruleset(report);
+    CodeGenerator *const source_generator = code_generator("c.krs");
+    const Ruleset *const source_rules = (source_generator != NULL) ? source_generator->ruleset(report) : NULL;
     const unsigned long long began = platform_clock_ns();
     unsigned int source_places = 0u;
     unsigned int source_live = 0u;
     PlatformText source;
     platform_text_begun(&source, CYCLE_LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     const int wrote = (source_rules != NULL) &&
-                      source_generator.program(layout, &target, target.prelude, &source, &source_places, &source_live);
+                      source_generator->program(layout, &target, target.prelude, &source, &source_places, &source_live);
     // the monotonic clock never runs back
     const unsigned long long written = platform_clock_ns() - began;
-    if (wrote && !CYCLE_CHECK(cycle_codegen_on_device(source_generator, source_rules, &target, target.prelude, layout,
+    if (wrote && !CYCLE_CHECK(cycle_codegen_on_device(*source_generator, source_rules, &target, target.prelude, layout,
                                                       source_places, report, &source),
                               layout, error, ENGINE_ERROR_LOGIC))
     {

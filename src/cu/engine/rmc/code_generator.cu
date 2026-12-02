@@ -431,7 +431,8 @@ static const RulesetSchema *code_generator_schema(const char *file)
 // the bytes that the register claims of one lane hold at max
 #define CODE_GENERATOR_CLAIM_BYTES (1ULL << 30u)
 
-CodeGenerator::CodeGenerator(const char *file) : Target(code_generator_schema(file))
+CodeGenerator::CodeGenerator(const char *file)
+    : Target(code_generator_schema(file)), clocked_model(NULL), register_file(0u), unit_written(1)
 {
     platform_text_begun(&claim_lines, CODE_GENERATOR_CLAIM_BYTES, platform_place_g_program_owner,
                         PLATFORM_TIER_MOVABLE);
@@ -440,23 +441,6 @@ CodeGenerator::CodeGenerator(const char *file) : Target(code_generator_schema(fi
 CodeGenerator::~CodeGenerator()
 {
     platform_text_ended(&claim_lines);
-}
-
-void *CodeGenerator::operator new(size_t bytes, void *cell)
-{
-    (void)bytes;
-    return cell;
-}
-
-void CodeGenerator::operator delete(void *cell, void *place)
-{
-    (void)place;
-    platform_cell_released(cell, platform_place_g_program_owner);
-}
-
-void CodeGenerator::operator delete(void *cell)
-{
-    platform_cell_released(cell, platform_place_g_program_owner);
 }
 
 // the most code generators a process retains, one a ruleset file
@@ -486,7 +470,7 @@ static void code_generator_given(CodeGenerator *generator)
     platform_cell_released(generator, platform_place_g_program_owner);
 }
 
-CodeGenerator &code_generator(const char *file)
+CodeGenerator *code_generator(const char *file)
 {
     CodeGenerator *made = NULL;
     unsigned int at = 0u;
@@ -499,7 +483,7 @@ CodeGenerator &code_generator(const char *file)
             {
                 code_generator_given(made);
             }
-            return *found;
+            return found;
         }
         embed_atomic_word_value empty = 0u;
         if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_code_generators[at]) != empty)
@@ -520,18 +504,16 @@ CodeGenerator &code_generator(const char *file)
         if (EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_code_generators[at],
                        .expected = &empty, .value = (embed_atomic_word_value)(uintptr_t)made))
         {
-            return *made;
+            return made;
         }
         // another maker filled the place first, and the loop reads it again
     }
     if (made != NULL)
     {
         // every place holds a generator of another file: this one serves its caller and stays out of the table
-        return *made;
+        return made;
     }
-    // a code generator of no ruleset reads none and writes no lane, where the pool cannot meet a code generator
-    static CodeGenerator s_refused("");
-    return s_refused;
+    return NULL;
 }
 
 // the memory writes that the text of the ruleset makes in one state, its line write_ports. SCHEDULE_UNBOUNDED stands

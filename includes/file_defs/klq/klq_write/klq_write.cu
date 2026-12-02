@@ -453,7 +453,12 @@ int program_main(int argc, char **argv)
     unsigned long long form_total = 0ULL;
     for (unsigned int language = 0u; language < languages; language += 1u)
     {
-        s_schemas[language] = code_generator(argv[2u + language]).schema();
+        CodeGenerator *const generator = code_generator(argv[2u + language]);
+        if (generator == NULL)
+        {
+            return 1;
+        }
+        s_schemas[language] = generator->schema();
         form_total += s_schemas[language]->form_count;
     }
     const char **const keys = (const char **)platform_cell_cleared(

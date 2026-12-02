@@ -14,9 +14,6 @@ class YosysScript : public Target
   public:
     YosysScript(void);
 
-    int program(const EngineRecordLayout *layout, const TargetInfo *target, const char *header, PlatformText *text,
-                unsigned int *places, unsigned int *live) override;
-
     // The script that reads `source`, synthesizes it from the module `top` and measures it, onto `script`. Where
     // `memories` is not empty, the script writes the statistics of the coarse netlist to the log `memories` before the
     // fine stage. The return is 1 where it wrote the script, and 0 where the read of the ruleset failed or the ruleset
@@ -25,6 +22,6 @@ class YosysScript : public Target
 };
 
 // the Yosys script a process retains, its ruleset read at its first call to ruleset()
-YosysScript &yosys_script(void);
+YosysScript *yosys_script(void);
 
 #endif

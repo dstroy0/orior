@@ -4,10 +4,6 @@
 
 // the lane as SASS: sass.krs, how to write SASS, then sm_86.krs and sm_86.kdm, the operations of the part and its
 // registers. A cubin writer assembles them, and the header is the own opening of the listing
-SassTarget::SassTarget(void) : CodeGenerator("sass.krs")
-{
-}
-
 // R0 through R235. The code of a kernel names R0 through R252 (sm_86.ksc, the answer of the part). The file sm_86.kdm
 // pins the top of those for the own use of the lane:
 //
@@ -19,10 +15,7 @@ SassTarget::SassTarget(void) : CodeGenerator("sass.krs")
 // The program refuses a lane whose banks reach R236, and does not write over what those hold. This is the count of
 // the file, and not what a lane can take and stay fast. An SM has 65536 registers and runs 1536 threads. 42 for each
 // thread is full occupancy, and every one past that costs residency
-unsigned int SassTarget::register_file_size(void) const
-{
-    return 236u;
-}
+//
 
 // The resident reaches SASS already built. The file ptx.krs stores it as PTX that runs, and the own compiler of the
 // part turns that into SASS that runs. The program builds a program with a write of the lane into the cycle_lane of
@@ -30,13 +23,30 @@ unsigned int SassTarget::register_file_size(void) const
 // the resident comes through, except the own instructions of the empty lane.
 //
 // For that reason, sass.krs gives program_unit as an error. This file leaves the form out, and does not call for it
-int SassTarget::program_unit_written(void) const
+SassTarget::SassTarget(void) : CodeGenerator("sass.krs")
 {
-    return 0;
+    register_file = 236u;
+    unit_written = 0;
 }
 
-SassTarget &sass_target(void)
+// the SASS code generator that the process keeps, which its maker publishes here
+static embed_atomic_word s_sass_target;
+
+static void *sass_target_made(void *cell)
 {
-    static SassTarget generator;
-    return generator;
+    return new (cell) SassTarget();
+}
+
+static void sass_target_given(void *made)
+{
+    // Explicit cast reads the cell as the SASS code generator that it holds
+    SassTarget *const generator = (SassTarget *)made;
+    generator->~SassTarget();
+    platform_cell_released(made, platform_place_g_program_owner);
+}
+
+SassTarget *sass_target(void)
+{
+    // Explicit cast reads the kept cell as the SASS code generator
+    return (SassTarget *)target_kept(&s_sass_target, sizeof(SassTarget), sass_target_made, sass_target_given);
 }

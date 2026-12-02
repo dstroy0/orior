@@ -348,6 +348,52 @@ Target::Target(const RulesetSchema *schema)
 
 // The ruleset given back where the pool is there. A target that is a static ends after main returns. The pool gave
 // its pages back by then, with every cell on them, and the target then reads none
+void *Target::operator new(size_t bytes, void *cell)
+{
+    (void)bytes;
+    return cell;
+}
+
+void Target::operator delete(void *cell, void *place)
+{
+    (void)place;
+    platform_cell_released(cell, platform_place_g_program_owner);
+}
+
+void Target::operator delete(void *cell)
+{
+    platform_cell_released(cell, platform_place_g_program_owner);
+}
+
+void *target_kept(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
+                  void (*given)(void *made))
+{
+    // Explicit cast reads the word as the address of the language that it holds
+    void *const kept =
+        (void *)(uintptr_t)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = word);
+    if (kept != NULL)
+    {
+        return kept;
+    }
+    void *const cell = platform_cell_cleared(1ULL, bytes, platform_place_g_program_owner, 0);
+    void *const made = (cell != NULL) ? made_in(cell) : NULL;
+    if (made == NULL)
+    {
+        return NULL;
+    }
+    embed_atomic_word_value found = 0u;
+    // Explicit cast carries the address of the language as the word
+    if (EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = word, .expected = &found,
+                   .value = (embed_atomic_word_value)(uintptr_t)made))
+    {
+        return made;
+    }
+    // another caller published its language first: that one serves, and this one goes back to the pool
+    given(made);
+    // Explicit cast reads the word that the swap found as the address of that language
+    return (void *)(uintptr_t)found;
+}
+
 Target::~Target()
 {
     if ((rules != NULL) && platform_pool_placed())
