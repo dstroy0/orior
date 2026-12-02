@@ -16,9 +16,13 @@
 #define CLI_TOOLS_NODES_MORE 64u
 #define CLI_TOOLS_TEXT_MORE 1024ULL
 
-// the tree that a command's words make, in a cell of its size. The call gives the cell back after the read
-static CliJson s_json;
-static char s_line[1u << 16u];
+// What one call works in, a cell of the temporary tier that each entry takes and gives back. That is the tree that a
+// command's words make, whose nodes the call gives back after the read, and the line written
+typedef struct
+{
+    CliJson json;
+    char line[1u << 16u];
+} CliToolsScratch;
 
 // A plugin's row: its id, where it comes from, its name and the extensions it opens
 typedef struct
@@ -29,10 +33,14 @@ typedef struct
     char opens[1024];
 } CliPluginRow;
 
-// the rows listed, in a cell of `s_row_capacity`
-static CliPluginRow *s_rows;
-static unsigned int s_row_count;
-static unsigned int s_row_capacity;
+// What one listing of the plugins works in, a cell of the temporary tier that the call takes and gives back. That
+// is the rows listed and their count, and the line written
+typedef struct
+{
+    CliPluginRow row[CLI_PLUGINS_LISTING];
+    unsigned int count;
+    char line[1u << 16u];
+} CliPluginsListing;
 
 typedef struct
 {
@@ -50,6 +58,7 @@ typedef struct
     const char *other;
     VerbaLinea *err_msg;
     unsigned int at;
+    CliToolsScratch *scratch;
 } CommandLineToolsCtx;
 
 // a flag of new-plugin that the call refuses, because its closing word is absent
@@ -65,12 +74,13 @@ EMBED_INLINE void tools_copy(const CommandLineToolsCtx *args)
 // a plugin's row made from its plugin.json
 static void tools_plugin_row(const CliEachPluginCfg *args)
 {
-    if (s_row_count >= s_row_capacity)
+    CliPluginsListing *const listing = args->context;
+    if (listing->count >= CLI_PLUGINS_LISTING)
     {
         return;
     }
-    CliPluginRow *const row = &s_rows[s_row_count];
-    s_row_count += 1u;
+    CliPluginRow *const row = &listing->row[listing->count];
+    listing->count += 1u;
     EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->id, .capacity = sizeof(row->id), .text = args->plugin->id,
                .size = cellul.len(&(CatenaFinitaCfg){.src = args->plugin->id, .cap = CLI_POOL_BYTES}));
     EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->source, .capacity = sizeof(row->source),
@@ -147,15 +157,20 @@ EMBED_INLINE void tools_pad(const CommandLineToolsCtx *args)
 
 int cli_plugins_list(void)
 {
-    s_rows = g_platform_guard->temporary_buf_alloc((unsigned long long)CLI_PLUGINS_LISTING * sizeof(*s_rows),
-                                                   g_cli_command_line_owner);
-    s_row_capacity = (s_rows != NULL) ? CLI_PLUGINS_LISTING : 0u;
-    s_row_count = 0u;
-    EMBED_CALL(cli_plugins_each_table.each, CliPluginsEachCfg, .each = tools_plugin_row, .context = NULL);
-    unsigned long long pixel_width[3] = {0ULL, 0ULL, 0ULL};
-    for (unsigned int at = 0u; at < s_row_count; at += 1u)
+    CliPluginsListing *const listing =
+        g_platform_guard->temporary_buf_alloc(sizeof(*listing), g_cli_command_line_owner);
+    // where the cells cannot meet the listing, it ends as a step that could not start
+    if (listing == NULL)
     {
-        const char *const columns[3] = {s_rows[at].id, s_rows[at].source, s_rows[at].name};
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "not enough memory to list the plugins");
+        return CLI_NO_CODE;
+    }
+    listing->count = 0u;
+    EMBED_CALL(cli_plugins_each_table.each, CliPluginsEachCfg, .each = tools_plugin_row, .context = listing);
+    unsigned long long pixel_width[3] = {0ULL, 0ULL, 0ULL};
+    for (unsigned int at = 0u; at < listing->count; at += 1u)
+    {
+        const char *const columns[3] = {listing->row[at].id, listing->row[at].source, listing->row[at].name};
         for (unsigned int column = 0u; column < 3u; column += 1u)
         {
             const unsigned long long size =
@@ -163,43 +178,42 @@ int cli_plugins_list(void)
             pixel_width[column] = (size > pixel_width[column]) ? size : pixel_width[column];
         }
     }
-    for (unsigned int at = 0u; at < s_row_count; at += 1u)
+    for (unsigned int at = 0u; at < listing->count; at += 1u)
     {
         int replaced = 0;
         for (unsigned int user = 0u;
-             (user < s_row_count) &&
-             (cellul.eq(&(CatenaFinitaCfg){.src = s_rows[at].source, .other = "bundled", .cap = CLI_POOL_BYTES}));
+             (user < listing->count) &&
+             (cellul.eq(&(CatenaFinitaCfg){.src = listing->row[at].source, .other = "bundled", .cap = CLI_POOL_BYTES}));
              user += 1u)
         {
-            replaced |=
-                (cellul.eq(&(CatenaFinitaCfg){.src = s_rows[user].source, .other = "user", .cap = CLI_POOL_BYTES})) &&
-                (cellul.eq(&(CatenaFinitaCfg){.src = s_rows[user].id, .other = s_rows[at].id, .cap = CLI_POOL_BYTES}));
+            replaced |= (cellul.eq(&(CatenaFinitaCfg){
+                            .src = listing->row[user].source, .other = "user", .cap = CLI_POOL_BYTES})) &&
+                        (cellul.eq(&(CatenaFinitaCfg){
+                            .src = listing->row[user].id, .other = listing->row[at].id, .cap = CLI_POOL_BYTES}));
         }
-        VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
-        EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = s_rows[at].id, .width = pixel_width[0]);
+        VerbaLinea line = {listing->line, sizeof(listing->line), 0ULL};
+        EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = listing->row[at].id, .width = pixel_width[0]);
         mmgr_line_put(&line, "  ");
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line,
-                   .text = replaced ? "bundled, replaced" : s_rows[at].source, .width = pixel_width[1]);
+                   .text = replaced ? "bundled, replaced" : listing->row[at].source, .width = pixel_width[1]);
         mmgr_line_put(&line, "  ");
-        EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = s_rows[at].name, .width = pixel_width[2]);
+        EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = listing->row[at].name,
+                   .width = pixel_width[2]);
         mmgr_line_put(&line, "  ");
-        mmgr_line_put(&line, s_rows[at].opens);
-        EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = s_line,
+        mmgr_line_put(&line, listing->row[at].opens);
+        EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = listing->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
     char folder[CLI_PATH_MAX_LEN];
     if (EMBED_CALL(cli_folder_internal.home_plugins, CliFolderCtx, .folder_out = folder))
     {
-        VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+        VerbaLinea line = {listing->line, sizeof(listing->line), 0ULL};
         mmgr_line_put(&line, "\nthe reader's plugins: ");
         mmgr_line_put(&line, folder);
-        EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = s_line,
+        EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = listing->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
-    g_platform_guard->persistent_buf_release(s_rows, g_cli_command_line_owner);
-    s_rows = NULL;
-    s_row_count = 0u;
-    s_row_capacity = 0u;
+    g_platform_guard->persistent_buf_release(listing, g_cli_command_line_owner);
     return 0;
 }
 
@@ -212,10 +226,11 @@ EMBED_INLINE int tools_tree_reserve(const CommandLineToolsCtx *args)
     {
         bytes += cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_POOL_BYTES}) + 1ULL;
     }
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    g_platform_guard->persistent_buf_release(args->scratch->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), args->scratch->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &s_json,
+    return EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &args->scratch->json,
                       .nodes_max = (unsigned int)bytes + (4u * args->count) + CLI_TOOLS_NODES_MORE,
                       .text_max = (2ULL * bytes) + CLI_TOOLS_TEXT_MORE, .what = "a tree made of a command's words",
                       .owner = g_cli_command_line_owner);
@@ -225,8 +240,8 @@ EMBED_INLINE int tools_tree_reserve(const CommandLineToolsCtx *args)
 EMBED_INLINE unsigned int tools_list(const CommandLineToolsCtx *args)
 {
     const char *text = args->text;
-    const unsigned int list =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &s_json, .type = CFG_JSON_ARRAY);
+    const unsigned int list = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &args->scratch->json,
+                                         .type = CFG_JSON_ARRAY);
     const char *part = text;
     for (;;)
     {
@@ -240,10 +255,10 @@ EMBED_INLINE unsigned int tools_list(const CommandLineToolsCtx *args)
                    .from_u64s = &from, .to_u64s = &to);
         if (to > from)
         {
-            EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = &s_json, .array = list,
-                       .value =
-                           EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
-                                      .json = &s_json, .text = part + from, .length = to - from));
+            EMBED_CALL(
+                cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = &args->scratch->json, .array = list,
+                .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+                                    .json = &args->scratch->json, .text = part + from, .length = to - from));
         }
         if (comma == NULL)
         {
@@ -259,20 +274,20 @@ EMBED_INLINE void tools_set_text(const CommandLineToolsCtx *args)
     unsigned int object = args->object;
     const char *name = args->name;
     const char *text = args->text;
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &s_json, .object = object,
-               .name = name,
+    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &args->scratch->json,
+               .object = object, .name = name,
                .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
-                                   .json = &s_json, .text = text,
+                                   .json = &args->scratch->json, .text = text,
                                    .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})));
 }
 
 // a line of the errors made of two texts
 EMBED_INLINE void tools_err_two(const CommandLineToolsCtx *args)
 {
-    VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+    VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
     mmgr_line_put(&line, args->one);
     mmgr_line_put(&line, args->other);
-    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_line,
+    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
@@ -287,18 +302,18 @@ EMBED_INLINE unsigned int tools_block_comment(const CommandLineToolsCtx *args)
                    .text = "--block-comment needs two words: the start and the end of a comment");
         return CLI_TOOLS_REFUSED;
     }
-    const unsigned int block =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &s_json, .type = CFG_JSON_ARRAY);
+    const unsigned int block = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg,
+                                          .json = &args->scratch->json, .type = CFG_JSON_ARRAY);
     for (unsigned int part = 1u; part <= 2u; part += 1u)
     {
         const char *const text = args->words[args->at + part];
-        EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = &s_json, .array = block,
+        EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = &args->scratch->json, .array = block,
                    .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
-                                       .json = &s_json, .text = text,
+                                       .json = &args->scratch->json, .text = text,
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})));
     }
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &s_json, .object = args->object,
-               .name = "blockComment", .value = block);
+    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &args->scratch->json,
+               .object = args->object, .name = "blockComment", .value = block);
     return 2u;
 }
 
@@ -319,9 +334,9 @@ EMBED_INLINE unsigned int tools_valued_flag(const CommandLineToolsCtx *args)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = s_lists[list][0], .cap = CLI_POOL_BYTES}))
         {
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &s_json,
+            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &args->scratch->json,
                        .object = args->object, .name = s_lists[list][1],
-                       .value = EMBED_CALL(tools_list, CommandLineToolsCtx, .text = value));
+                       .value = EMBED_CALL(tools_list, CommandLineToolsCtx, .scratch = args->scratch, .text = value));
             return 1u;
         }
     }
@@ -329,15 +344,15 @@ EMBED_INLINE unsigned int tools_valued_flag(const CommandLineToolsCtx *args)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = s_texts[text][0], .cap = CLI_POOL_BYTES}))
         {
-            EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = args->object, .name = s_texts[text][1],
-                       .text = value);
+            EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = args->object,
+                       .name = s_texts[text][1], .text = value);
             return 1u;
         }
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "--block-comment", .cap = CLI_POOL_BYTES}))
     {
-        return EMBED_CALL(tools_block_comment, CommandLineToolsCtx, .words = args->words, .count = args->count,
-                          .at = args->at, .object = args->object);
+        return EMBED_CALL(tools_block_comment, CommandLineToolsCtx, .scratch = args->scratch, .words = args->words,
+                          .count = args->count, .at = args->at, .object = args->object);
     }
     return 0u;
 }
@@ -348,22 +363,23 @@ EMBED_INLINE void tools_flag_refused(const CommandLineToolsCtx *args)
 {
     if (args->text == NULL)
     {
-        EMBED_CALL(tools_err_two, CommandLineToolsCtx, .one = args->name, .other = " needs a value");
+        EMBED_CALL(tools_err_two, CommandLineToolsCtx, .scratch = args->scratch, .one = args->name,
+                   .other = " needs a value");
         return;
     }
-    VerbaLinea line = {s_line, sizeof(s_line), 0ULL};
+    VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
     mmgr_line_put(&line, "new-plugin takes no ");
     mmgr_line_put(&line, args->name);
     mmgr_line_put(&line, ": imp help names what it takes");
-    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = s_line,
+    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
 // the language plugin `new-plugin` describes written, the tree allocated for its words: 0, or CLI_WRONG with why given
 EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
 {
-    const unsigned int spec =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &s_json, .type = CFG_JSON_OBJECT);
+    const unsigned int spec = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &args->scratch->json,
+                                         .type = CFG_JSON_OBJECT);
     char name_text[1u << 12u];
     VerbaLinea name = {name_text, sizeof(name_text), 0ULL};
     int replace = 0;
@@ -375,10 +391,11 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
         const int replacing =
             cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "--replace", .cap = CLI_POOL_BYTES});
         replace = replace || replacing;
-        const unsigned int reserved = (!replacing && (value != NULL))
-                                          ? EMBED_CALL(tools_valued_flag, CommandLineToolsCtx, .words = args->words,
-                                                       .count = args->count, .at = at, .object = spec)
-                                          : 0u;
+        const unsigned int reserved =
+            (!replacing && (value != NULL))
+                ? EMBED_CALL(tools_valued_flag, CommandLineToolsCtx, .scratch = args->scratch, .words = args->words,
+                             .count = args->count, .at = at, .object = spec)
+                : 0u;
         if (reserved == CLI_TOOLS_REFUSED)
         {
             return CLI_WRONG;
@@ -386,7 +403,8 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
         const int known = replacing || (reserved != 0u);
         if (!known && (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "--", .cap = CLI_POOL_BYTES})))
         {
-            EMBED_CALL(tools_flag_refused, CommandLineToolsCtx, .name = word_text, .text = value);
+            EMBED_CALL(tools_flag_refused, CommandLineToolsCtx, .scratch = args->scratch, .name = word_text,
+                       .text = value);
             return CLI_WRONG;
         }
         if (!known)
@@ -397,12 +415,13 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
         at += 1u + reserved;
     }
     (void)mmgr_line_finish(&name);
-    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = spec, .name = "name", .text = name_text);
+    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = spec, .name = "name",
+               .text = name_text);
     char folder[CLI_PATH_MAX_LEN];
     char why[4096];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_plugins_err_msg.create, CliPluginsErrMsgCfg, .json = &s_json, .spec = spec, .replace = replace,
-                    .folder = folder, .err_msg = &err_msg))
+    if (!EMBED_CALL(cli_plugins_err_msg.create, CliPluginsErrMsgCfg, .json = &args->scratch->json, .spec = spec,
+                    .replace = replace, .folder = folder, .err_msg = &err_msg))
     {
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = why,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
@@ -412,19 +431,37 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
     return 0;
 }
 
-int cli_new_plugin(const CliCommandLineWordsCountCtx *args)
+// cli_new_plugin, with its scratch texts in the cell `scratch`
+static int cli_new_plugin_with(const CliCommandLineWordsCountCtx *args, CliToolsScratch *scratch)
 {
-    if (!EMBED_CALL(tools_tree_reserve, CommandLineToolsCtx, .words = args->words, .count = args->count))
+    if (!EMBED_CALL(tools_tree_reserve, CommandLineToolsCtx, .scratch = scratch, .words = args->words,
+                    .count = args->count))
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
                    .text = "not enough memory for the words of the plugin");
         return CLI_WRONG;
     }
-    const int written = EMBED_CALL(tools_new_plugin, CommandLineToolsCtx, .words = args->words, .count = args->count);
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    const int written = EMBED_CALL(tools_new_plugin, CommandLineToolsCtx, .scratch = scratch, .words = args->words,
+                                   .count = args->count);
+    g_platform_guard->persistent_buf_release(scratch->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return written;
+}
+
+int cli_new_plugin(const CliCommandLineWordsCountCtx *args)
+{
+    CliToolsScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
+    if (scratch == NULL)
+    {
+        return CLI_NO_CODE;
+    }
+    // the cell starts zero, as the statics did
+    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
+    const int done = cli_new_plugin_with(args, scratch);
+    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    return done;
 }
 
 // The toolchain `add` describes: its name, then each flag and its value, made in the tree: its node, or CLI_JSON_NONE
@@ -442,16 +479,19 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
         mmgr_line_put(args->err_msg, "not enough memory for the words of the toolchain");
         return CLI_JSON_NONE;
     }
-    const unsigned int tool =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &s_json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = tool, .name = "id", .text = "");
-    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = tool, .name = "name", .text = args->words[0]);
-    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = tool, .name = "group", .text = "");
-    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = tool, .name = "for", .text = "");
-    EMBED_CALL(
-        cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &s_json, .object = tool,
-        .name = "programs",
-        .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &s_json, .type = CFG_JSON_ARRAY));
+    const unsigned int tool = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &args->scratch->json,
+                                         .type = CFG_JSON_OBJECT);
+    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = tool, .name = "id", .text = "");
+    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = tool, .name = "name",
+               .text = args->words[0]);
+    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = tool, .name = "group",
+               .text = "");
+    EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = tool, .name = "for",
+               .text = "");
+    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &args->scratch->json,
+               .object = tool, .name = "programs",
+               .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &args->scratch->json,
+                                   .type = CFG_JSON_ARRAY));
     for (unsigned int at = 1u; at < args->count; at += 2u)
     {
         if (at + 1u >= args->count)
@@ -466,30 +506,34 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
             (cellul.eq(&(CatenaFinitaCfg){.src = flag, .other = "--for", .cap = CLI_POOL_BYTES})) ||
             (cellul.eq(&(CatenaFinitaCfg){.src = flag, .other = "--id", .cap = CLI_POOL_BYTES})))
         {
-            EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = tool, .name = flag + 2, .text = value);
+            EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = tool, .name = flag + 2,
+                       .text = value);
         }
         else if (cellul.eq(&(CatenaFinitaCfg){.src = flag, .other = "--program", .cap = CLI_POOL_BYTES}))
         {
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &s_json, .object = tool,
-                       .name = "programs", .value = EMBED_CALL(tools_list, CommandLineToolsCtx, .text = value));
+            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &args->scratch->json,
+                       .object = tool, .name = "programs",
+                       .value = EMBED_CALL(tools_list, CommandLineToolsCtx, .scratch = args->scratch, .text = value));
         }
         else if (cellul.eq(&(CatenaFinitaCfg){.src = flag, .other = "--version", .cap = CLI_POOL_BYTES}))
         {
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &s_json, .object = tool,
-                       .name = "version", .value = EMBED_CALL(tools_list, CommandLineToolsCtx, .text = value));
+            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &args->scratch->json,
+                       .object = tool, .name = "version",
+                       .value = EMBED_CALL(tools_list, CommandLineToolsCtx, .scratch = args->scratch, .text = value));
         }
         else if (cellul.eq(&(CatenaFinitaCfg){.src = flag, .other = "--install", .cap = CLI_POOL_BYTES}))
         {
             unsigned int install = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                              .json_read = &s_json, .object = tool, .name = "install");
+                                              .json_read = &args->scratch->json, .object = tool, .name = "install");
             if (install == CLI_JSON_NONE)
             {
-                install = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &s_json,
+                install = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &args->scratch->json,
                                      .type = CFG_JSON_OBJECT);
-                EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &s_json,
+                EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = &args->scratch->json,
                            .object = tool, .name = "install", .value = install);
             }
-            EMBED_CALL(tools_set_text, CommandLineToolsCtx, .object = install, .name = "any", .text = value);
+            EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = install, .name = "any",
+                       .text = value);
         }
         else
         {
@@ -502,17 +546,19 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
 }
 
 // the toolchain that `add` describes, added. 1 with a report of the addition into `out`, or 0 with why given
-int cli_toolchain_add(const CliCommandLineOutErrMsgCtx *args)
+// cli_toolchain_add, with its scratch texts in the cell `scratch`
+static int cli_toolchain_add_with(const CliCommandLineOutErrMsgCtx *args, CliToolsScratch *scratch)
 {
     VerbaLinea *err_msg = args->err_msg;
-    const unsigned int tool =
-        EMBED_CALL(tools_describe, CommandLineToolsCtx, .words = args->words, .count = args->count, .err_msg = err_msg);
+    const unsigned int tool = EMBED_CALL(tools_describe, CommandLineToolsCtx, .scratch = scratch, .words = args->words,
+                                         .count = args->count, .err_msg = err_msg);
     char id[CLI_NAME_MAX_LEN];
-    const int added =
-        (tool != CLI_JSON_NONE) && EMBED_CALL(cli_toolchains_err_msg.add, CliToolchainsErrMsgCfg, .supplied = &s_json,
-                                              .tool = tool, .id_out = id, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    const int added = (tool != CLI_JSON_NONE) &&
+                      EMBED_CALL(cli_toolchains_err_msg.add, CliToolchainsErrMsgCfg, .supplied = &scratch->json,
+                                 .tool = tool, .id_out = id, .err_msg = err_msg);
+    g_platform_guard->persistent_buf_release(scratch->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!added)
     {
@@ -522,4 +568,19 @@ int cli_toolchain_add(const CliCommandLineOutErrMsgCtx *args)
     mmgr_line_put(args->out, id);
     mmgr_line_put(args->out, ": imp file toolchains lists it");
     return 1;
+}
+
+int cli_toolchain_add(const CliCommandLineOutErrMsgCtx *args)
+{
+    CliToolsScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
+    if (scratch == NULL)
+    {
+        mmgr_line_put(args->err_msg, "the cells cannot meet the addition of a toolchain");
+        return 0;
+    }
+    // the cell starts zero, as the statics did
+    memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
+    const int done = cli_toolchain_add_with(args, scratch);
+    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    return done;
 }
