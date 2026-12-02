@@ -15,7 +15,9 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../../.." && pwd)"
-CUDA="/c/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3"
+# the CUDA toolkit as this tree's imp finds it, which says how to give its folder where it finds none
+source "$TOP/ui/cli/toolchain_where.sh"
+toolchain_where cuda > /dev/null || exit 1
 OUT="$TOP/build/monolith/run"
 mkdir -p "$OUT"
 
@@ -36,7 +38,7 @@ case "$(uname -s)" in
 esac
 
 # NVIDIA's compiler builds the monolith once. Its cubin is the answer key that the part reads back
-"$CUDA/bin/nvcc" "${HOST_FLAGS[@]}" -cubin -arch="$ARCH" -O3 -o "$OUT/monolith.cubin" \
+nvcc "${HOST_FLAGS[@]}" -cubin -arch="$ARCH" -O3 -o "$OUT/monolith.cubin" \
     "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/monolith.cu" || { echo "  the monolith did not build"; exit 1; }
 
 # the runner is host code that loads the cubin and takes its entries from the platform. It is a program of the

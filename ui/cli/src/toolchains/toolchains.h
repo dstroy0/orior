@@ -48,6 +48,7 @@ typedef struct CliToolchainsErrMsgFolderCfg CliToolchainsErrMsgFolderCfg;
 typedef struct CliToolchainsJsonNodesMoreCfg CliToolchainsJsonNodesMoreCfg;
 typedef struct CliToolchainsNamesCfg CliToolchainsNamesCfg;
 typedef struct CliToolchainsIdErrMsgCfg CliToolchainsIdErrMsgCfg;
+typedef struct CliToolchainsIdProgramCfg CliToolchainsIdProgramCfg;
 typedef struct CliToolchainsErrMsgFolderOnPathCfg CliToolchainsErrMsgFolderOnPathCfg;
 typedef struct CliToolchainsErrMsgNameCfg CliToolchainsErrMsgNameCfg;
 typedef struct CliToolchainsIdFolderCfg CliToolchainsIdFolderCfg;
@@ -251,6 +252,11 @@ int cli_toolchains_setup_line(const CliToolchainsIdErrMsgCfg *args);
 // the install page of tool `id` for this system, opened in the browser, with its address into `out`. 1, or 0 with why
 // given (toolchains_find.c)
 int cli_toolchains_open_install(const CliToolchainsIdErrMsgCfg *args);
+// The path of a program of tool `id` into `out`. The search finds the tool as the listing finds it. It reads the
+// tool's setting, the folder the reader chose, the PATH, then the folders that toolchains.json names. `program` names
+// a program beside the one found, as nvdisasm is beside nvcc, and NULL takes the one found. 1, or 0 with why given and
+// how to give the folder (toolchains_find.c)
+int cli_toolchains_where(const CliToolchainsIdProgramCfg *args);
 
 struct CliToolchainsJsonCfg
 {
@@ -367,6 +373,14 @@ struct CliToolchainsIdErrMsgCfg
     const char *id;
     VerbaLinea *err_msg;
     VerbaLinea *out;
+};
+
+struct CliToolchainsIdProgramCfg
+{
+    const char *id;
+    const char *program;
+    VerbaLinea *out;
+    VerbaLinea *err_msg;
 };
 
 struct CliToolchainsErrMsgFolderOnPathCfg
@@ -546,6 +560,15 @@ EMBED_TABLE_STORAGE CliToolchainsIdErrMsgNs cli_toolchains_id_err_msg EMBED_UNUS
     .version = cli_toolchains_version,
     .setup_line = cli_toolchains_setup_line,
     .open_install = cli_toolchains_open_install,
+};
+
+typedef struct
+{
+    int (*where)(const CliToolchainsIdProgramCfg *args);
+} CliToolchainsIdProgramNs;
+EMBED_TABLE_LAYOUT(CliToolchainsIdProgramNs, where);
+EMBED_TABLE_STORAGE CliToolchainsIdProgramNs cli_toolchains_id_program EMBED_UNUSED = {
+    .where = cli_toolchains_where,
 };
 
 typedef struct

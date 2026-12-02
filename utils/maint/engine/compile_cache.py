@@ -40,6 +40,10 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+
+from utils.tools import toolchain_where  # noqa: E402
+
 SOURCES = (".cu", ".c", ".cpp")
 HEADERS = (".h", ".cuh", ".hpp")
 VALUED = {"-o", "-I", "-L", "-l", "-D", "-U", "-gencode", "-Xcompiler", "-Xlinker", "-Xptxas", "-Xnvlink", "-ccbin",
@@ -77,7 +81,7 @@ def key(roots):
     shared = sorted(path for paths in headers.values() if len(paths) > 1 for path in paths)
     for path in shared:
         digest.update(b"shared\0" + path.encode() + b"\0")
-    real = shutil.which("nvcc")
+    real = toolchain_where.where("cuda", quiet=True)
     if real:
         digest.update(subprocess.run([real, "--version"], capture_output=True).stdout)
     answer = digest.hexdigest()

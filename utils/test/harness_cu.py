@@ -14,13 +14,13 @@ program's main. No two sources share a header's name, as utils/maint/engine/clan
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from utils.tools import findroot  # noqa: E402
+from utils.tools import toolchain_where  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness_unity  # noqa: E402
@@ -123,7 +123,9 @@ def msvc_env(compiler):
 def built(targets):
     """The CMake project configured and `targets` built, every target where none are named: the exit code. Ninja's -k 0 goes on past a
     target that does not compile, which lists every one that does not in one build."""
-    cmake = shutil.which("cmake") or os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "CMake", "bin", "cmake.exe")
+    cmake = toolchain_where.where("cmake")
+    if cmake is None:
+        return 1
     configure = [cmake, "-S", WRAPPERS, "-B", BUILD, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
     env = None
     if sys.platform == "win32":

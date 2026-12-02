@@ -22,6 +22,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from utils.tools import findroot  # noqa: E402
+from utils.tools import toolchain_where  # noqa: E402
 
 RUN = findroot.at("build", "cli_unit")
 IGNORED = re.compile(r"^(?P<file>[^:]+):(?P<line>\d+):(?P<test>[^:]+):IGNORE: ?(?P<why>.*)$")
@@ -53,8 +54,8 @@ FIXES = (
     ("no Python", "install Python 3, and put it on the PATH as python3 (python on Windows)"),
     ("no keychain", "on Linux, install secret-tool (package libsecret-tools) and run a Secret Service, such as "
                     "GNOME Keyring, in the session; on macOS and Windows the system's keychain serves"),
-    ("no C compiler", "install clang, and put it on the PATH"),
-    ("no nvcc is found", "install the CUDA toolkit, and put its bin folder on the PATH"),
+    ("no C compiler", "install clang, or give its folder: imp file toolchains use llvm <folder>"),
+    ("no nvcc is found", "install the CUDA toolkit, or give its bin folder: imp file toolchains use cuda <folder>"),
     ("the machine has no bash", "install bash, and put it on the PATH"),
     ("the job shows no line, the machine having no bash", "install bash, and put it on the PATH"),
     ("no bash on this machine", "install bash, and put it on the PATH"),
@@ -97,10 +98,10 @@ def machine_read():
     import harness_services  # pylint: disable=import-outside-toplevel
 
     print("this machine")
-    docker = found("docker")
+    docker = harness_services.docker_program()
     answered = None
     if docker is not None:
-        answered = subprocess.run(["docker", "info", "--format", "{{.OSType}}"], stdin=subprocess.DEVNULL,
+        answered = subprocess.run([docker, "info", "--format", "{{.OSType}}"], stdin=subprocess.DEVNULL,
                                   capture_output=True, text=True, check=False)
     if docker is None:
         line(0, "docker", "not installed: install Docker Engine (Linux) or Docker Desktop, for harness.py services")
@@ -124,13 +125,32 @@ def machine_read():
             there = imports(python, module)
             line(there, module, "in that Python" if there else
                  "not in that Python, for %s: %s -m pip install %s" % (use, python, module))
-    for program, use in (("clang", "the C compiler of the suites' builds"), ("bash", "the jobs' shell"),
-                         ("git", "the suites' fixtures"), ("ssh", "the tunnels"), ("secret-tool", "the keychain")):
+    # the toolchains as this tree's imp finds them, then the programs that are no toolchain, on the PATH
+    for tool, program, use in (("llvm", "clang", "the C compiler of the suites' builds"),
+                               ("bash", "bash", "the jobs' shell"), ("git", "git", "the suites' fixtures")):
+        where = toolchain_where.where(tool, program, quiet=True)
+        line(where is not None, program, where if where else
+             "not found, for %s: imp file toolchains use %s <folder>" % (use, tool))
+    for program, use in (("ssh", "the tunnels"), ("secret-tool", "the keychain")):
         if program == "secret-tool" and not sys.platform.startswith("linux"):
             continue
         where = found(program)
         line(where is not None, program, where if where else "not on the PATH, for %s" % use)
     return python
+
+
+def toolchains_read():
+    """Every toolchain of ui/cli/toolchains.json as this tree's imp finds it, and how to give the folder of one."""
+    imp = toolchain_where.imp()
+    print("\nthe toolchains")
+    if not os.path.isfile(imp):
+        print("  this tree has no imp built, which finds them: harness.py build cli")
+        return
+    listed = subprocess.run([imp, "file", "toolchains", "check"], stdin=subprocess.DEVNULL, capture_output=True,
+                            text=True, errors="replace", check=False)
+    print(listed.stdout.rstrip())
+    print("\n  a toolchain that is not found: install it, or give its folder with imp file toolchains use <tool> "
+          "<folder>")
 
 
 def skips_read():
@@ -189,6 +209,7 @@ def skips_said(skips, newest, python):
 def cmd_doctor(a):
     del a
     python = machine_read()
+    toolchains_read()
     skips, newest = skips_read()
     skips_said(skips, newest, python)
     return 0

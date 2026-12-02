@@ -20,13 +20,15 @@ import json
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
     ROOT = os.path.dirname(ROOT)
+sys.path.insert(0, ROOT)
+
+from utils.tools import toolchain_where  # noqa: E402
 TREES = ("src", "includes", os.path.join("utils", "test"), os.path.join("utils", "bench"), "examples", "ui", "evidence")
 SKIPPED = {"python", "build", "node_modules", ".git"}
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.MULTILINE)
@@ -143,7 +145,7 @@ def version_key(path):
 def toolchain():
     cuda = os.environ.get("CUDA_PATH", "")
     if not cuda:
-        nvcc = shutil.which("nvcc")
+        nvcc = toolchain_where.where("cuda", quiet=True)
         # the code follows a link to nvcc, such as /usr/local/bin/nvcc, to the toolkit's own bin folder
         cuda = os.path.dirname(os.path.dirname(os.path.realpath(nvcc))) if nvcc else ""
     capability = ""

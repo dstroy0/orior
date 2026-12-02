@@ -7,6 +7,8 @@
 #
 #     source includes/platform/platform.sh
 PLATFORM_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The toolchains that a build runs, as this tree's imp finds them: the CUDA toolkit's programs, off the PATH too
+source "$PLATFORM_TOP/../../ui/cli/toolchain_where.sh"
 
 # the calls of the platform into the system, which every program links, and the calls built on them that are the same
 # on every system. They take no cell of the pool

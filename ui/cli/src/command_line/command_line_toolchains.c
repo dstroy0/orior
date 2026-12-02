@@ -5,8 +5,9 @@
 //
 // The word `install` opens a tool's install page, or runs in this terminal the line that its makers give to install it.
 // The word `add-path` puts on the reader's PATH the folder that has its program, or orior's own. The word `use` has imp
-// run a tool from a folder, and `forget` drops that folder. The words `add` and `add-group` add a toolchain or a group
-// of the reader's, and `remove` and `remove-group` take one out again
+// run a tool from a folder, and `forget` drops that folder. The word `where` prints the path of a tool's program alone,
+// for a script to run it. The words `add` and `add-group` add a toolchain or a group of the reader's, and `remove` and
+// `remove-group` take one out again
 #include "../runs/runner.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -351,6 +352,16 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx, .done = chosen, .out = &out,
                           .err_msg = &err_msg);
     }
+    if (((args->count == 2u) || (args->count == 3u)) &&
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "where", .cap = CLI_POOL_BYTES})))
+    {
+        // the path alone on its line, for a script to read
+        return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
+                          .done = EMBED_CALL(cli_toolchains_id_program.where, CliToolchainsIdProgramCfg, .id = second,
+                                             .program = (args->count == 3u) ? args->words[2] : NULL, .out = &out,
+                                             .err_msg = &err_msg),
+                          .out = &out, .err_msg = &err_msg);
+    }
     if ((args->count == 2u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "forget", .cap = CLI_POOL_BYTES})))
     {
         mmgr_line_put(&out, "impero looks for ");
@@ -364,7 +375,8 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
     EMBED_CALL(
         cli_command_line_internal.err, CliCommandLineCtx,
         .text =
-            "toolchains takes check, install <tool>, add-path <tool|orior>, use <tool> <folder>, forget <tool>, add "
+            "toolchains takes check, install <tool>, add-path <tool|orior>, use <tool> <folder>, where <tool> "
+            "[program], forget <tool>, add "
             "<name> --group <group> --program <name,...>, add-group <group>, remove <tool> or remove-group <group>");
     return CLI_WRONG;
 }

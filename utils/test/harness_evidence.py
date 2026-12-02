@@ -12,18 +12,18 @@ The writers and the scripts, in the order run:
     examples/language/4_measure/language_constant.py build/language_constant.csv hypotheses/language_variance.R
 
 The byte corpora are every .sym under build/corpora, and the language texts every lang_*.txt there. Rscript is
-the program the PATH names, or the newest under R's install folder on Windows. A writer or a script that fails, or
+the one this tree's imp finds for R (utils/tools/toolchain_where.py). A writer or a script that fails, or
 a corpus folder with none of the files a writer reads, fails the command."""
 
 import glob
 import os
-import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from utils.tools import findroot  # noqa: E402
+from utils.tools import toolchain_where  # noqa: E402
 
 ROOT = findroot.root()
 CORPORA = os.path.join(ROOT, "build", "corpora")
@@ -37,17 +37,8 @@ R_STEPS = (
 
 
 def rscript():
-    """The Rscript to run: the PATH's, or the newest of R's install folders on Windows, or None."""
-    found = shutil.which("Rscript")
-    if found:
-        return found
-    for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramW6432", "")):
-        if not base:
-            continue
-        installed = sorted(glob.glob(os.path.join(base, "R", "R-*", "bin", "Rscript.exe")))
-        if installed:
-            return installed[-1]
-    return None
+    """The Rscript to run, as this tree's imp finds R, or None."""
+    return toolchain_where.where("r", "Rscript")
 
 
 def cmd_r(a):
