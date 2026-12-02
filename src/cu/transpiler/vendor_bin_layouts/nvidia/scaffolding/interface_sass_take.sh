@@ -24,7 +24,8 @@ source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
 # the program is a program of the platform: it links the process stage, the pool, the system calls and the carcer
 source "$TOP/includes/exact_types/exact_types.sh"
 qry_writer_built "$OUT"
-type -P nvdisasm > /dev/null || { echo "  no nvdisasm on the PATH: the CUDA toolkit's disassembler names the fields"; exit 1; }
+# the CUDA toolkit's disassembler names the fields, as this tree's imp finds it
+toolchain_where cuda nvdisasm > /dev/null || exit 1
 
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$INTERFACE" -I "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
           -I "$TOP/includes/parsers" -I "$TEST" "${FILE_DEFS_MMGR_FLAGS[@]}")
@@ -35,10 +36,10 @@ for source in "$INTERFACE/interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interf
               "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_take.c"; do
     object="$OUT/$(printf '%s' "${source#"$TOP"/}" | tr '/' '_')"
     object="${object%.c}.o"
-    cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -w "${INCLUDES[@]}" -c "$source" -o "$object" || exit 1
+    cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -w "${INCLUDES[@]}" -c "$source" -o "$object" || exit 1
     OBJECTS+=("$object")
 done
-cc "${FILE_DEFS_LTO_CC[@]}" -o "$OUT/interface_sass_probe_take" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
+cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -o "$OUT/interface_sass_probe_take" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
 run_started "$OUT/qry"
 if [ "$LISTING" = "--fields" ]; then
     "$OUT/interface_sass_probe_take" --fields "$MACHINE" "$ARCH" "$OUT/decode"

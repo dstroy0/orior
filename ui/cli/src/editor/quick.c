@@ -50,13 +50,14 @@
 #define QUICK_LISTS 256u
 #define QUICK_RECENT_SCORE 1000.0
 
-// the commands that open the quick open, what each puts first in the typed text, and the one that opens Search
-// Everywhere
-#define QUICK_OPENERS 6u
-static const char *const s_openers[QUICK_OPENERS] = {"file",   "palette",     "line",
-                                                     "symbol", "symbol-tree", "search-everywhere"};
-static const char *const s_prefixes[QUICK_OPENERS] = {"", ">", ":", "@", "#", ""};
+// The commands that open the quick open, and what each puts first in the typed text. Then the one that opens Search
+// Everywhere, and Recent Files, which reads files as Go to File does. With no text it lists the files opened last first
+#define QUICK_OPENERS 7u
+static const char *const s_openers[QUICK_OPENERS] = {"file",        "palette",           "line",        "symbol",
+                                                     "symbol-tree", "search-everywhere", "recent-files"};
+static const char *const s_prefixes[QUICK_OPENERS] = {"", ">", ":", "@", "#", "", ""};
 #define QUICK_OPENER_EVERYWHERE 5u
+#define QUICK_OPENER_RECENT 6u
 
 // the keys that edit the typed text: Backspace, Delete, Left, Right, Home, End and the paste
 #define QUICK_KEYS 7u
@@ -1193,7 +1194,7 @@ int cli_quick_open(const CliQuickCfg *args)
     {
         EMBED_CALL(quick_text_put, QuickCtx, .text = args->text, .length = args->length);
     }
-    if ((args->root != NULL) && ((opener == 0u) || s_quick.everywhere))
+    if ((args->root != NULL) && ((opener == 0u) || (opener == QUICK_OPENER_RECENT) || s_quick.everywhere))
     {
         EMBED_CALL(cli_files_root_paths.read_behind, CliFilesRootPathsCfg, .root = args->root);
     }

@@ -421,6 +421,67 @@ int gui_menubar_holds(const GuiMenubarXCfg *args)
                       .x = args->x, .y = args->y, .level = &level, .index = &index) != CLI_HIT_NONE;
 }
 
+// Whether the list `list`, or a list of its rows, holds an item that runs the command `command`. The rows of each list
+// go in a cell of the read's own, given back before the call returns. The search goes CLI_MENU_LEVELS lists deep
+static int menubar_list_holds(unsigned int list, const char *command, unsigned int depth)
+{
+    const unsigned int count = cli_rows_count(&(CliMenusCfg){.list = list});
+    CliItem *const rows =
+        ((depth < CLI_MENU_LEVELS) && (count != 0u)) ? cli_items_alloc(&(CliMenusCfg){.count = count}) : NULL;
+    const unsigned int read =
+        (rows != NULL) ? cli_menu_rows(&(CliMenusCfg){.list = list, .items = rows, .capacity = count}) : 0u;
+    int holds = 0;
+    for (unsigned int at = 0u; !holds && (at < read); at += 1u)
+    {
+        holds = ((rows[at].command != NULL) &&
+                 cellul.eq(&(CatenaFinitaCfg){.src = rows[at].command, .other = command, .cap = CLI_LABEL_MAX_LEN})) ||
+                ((rows[at].list != 0u) && menubar_list_holds(rows[at].list, command, depth + 1u));
+    }
+    if (rows != NULL)
+    {
+        cli_items_release(&(CliMenusCfg){.items = rows});
+    }
+    return holds;
+}
+
+int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
+{
+    // the item's own row where an open menu shows it, else the row of a list on the way to it, the deepest menu first
+    for (unsigned int pass = 0u; pass < 2u; pass += 1u)
+    {
+        for (unsigned int level = g_cli_menus_open.levels; level > 0u; level -= 1u)
+        {
+            for (unsigned int at = 0u; at < g_cli_menus_open.level[level - 1u].rows; at += 1u)
+            {
+                const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = level - 1u, .index = at);
+                const int found = (pass == 0u)
+                                      ? (!row.line && (row.command != NULL) &&
+                                         cellul.eq(&(CatenaFinitaCfg){
+                                             .src = row.command, .other = args->command, .cap = CLI_LABEL_MAX_LEN}))
+                                      : ((row.list != 0u) && (row.command == NULL || row.command[0] == '\0') &&
+                                         menubar_list_holds(row.list, args->command, 0u));
+                if (found)
+                {
+                    *args->rect_out = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = args->menubar_read,
+                                                 .level = level - 1u, .index = at, .scale = args->scale);
+                    return 1;
+                }
+            }
+        }
+    }
+    // where no menu is open, the title of the menu that holds it on the bar
+    for (unsigned int at = 0u; (g_cli_menus_open.levels == 0u) && (at < args->menubar_read->titles); at += 1u)
+    {
+        const unsigned int menu = cli_menu_title_menu(&(CliMenusCfg){.at = args->menubar_read->title[at].menu});
+        if (menubar_list_holds(cli_menu_list(&(CliMenusCfg){.menu = menu}), args->command, 0u))
+        {
+            *args->rect_out = args->menubar_read->title[at].rect;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 unsigned int gui_menubar_hit(const GuiMenubarXCfg *args)
 {
     // the menus open, copied out of the jobs of the menus

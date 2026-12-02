@@ -76,6 +76,23 @@ void test_a_wsl_address(void)
     TEST_ASSERT_EQUAL_STRING("Ubuntu", address.name);
 }
 
+void test_a_local_address_is_this_machine_and_writes_back_as_itself(void)
+{
+    CliLinkAddress address;
+    CliLinkAddress again;
+    TEST_ASSERT_TRUE(parsed("local:D:/work/tree", &address));
+    TEST_ASSERT_EQUAL_INT(CLI_LINK_LOCAL, address.way);
+    TEST_ASSERT_EQUAL_STRING("local", address.name);
+    TEST_ASSERT_EQUAL_STRING("D:/work/tree", address.folder);
+    char text[CLI_PATH_MAX_LEN * 2u];
+    VerbaLinea written = {text, sizeof(text), 0ULL};
+    EMBED_CALL(cli_link_out.address_text, CliLinkOutCfg, .address = &address, .out = &written);
+    (void)mmgr_line_finish(&written);
+    TEST_ASSERT_EQUAL_STRING("local:D:/work/tree", text);
+    TEST_ASSERT_TRUE(parsed(text, &again));
+    TEST_ASSERT_EQUAL_INT(CLI_LINK_LOCAL, again.way);
+}
+
 void test_an_address_with_no_folder_is_refused(void)
 {
     CliLinkAddress address;

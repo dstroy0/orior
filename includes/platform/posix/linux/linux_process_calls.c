@@ -258,17 +258,20 @@ static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer
     long answer;
     register long word_child __asm__("r10") = (long)&thread->number;
     register long word_storage __asm__("r8") = (long)pointer;
+    // The first call goes through a register the clone leaves alone, which the child inherits. An operand, and not
+    // the function's name in the text, is a reference the compiler sees, and so link-time optimization keeps it
+    register void (*word_began)(KernelThread *) __asm__("r9") = linux_thread_began;
     __asm__ volatile("syscall\n"
                      "testq %%rax, %%rax\n"
                      "jnz 1f\n"
                      "xorl %%ebp, %%ebp\n"
                      "popq %%rdi\n"
                      "andq $-16, %%rsp\n"
-                     "call linux_thread_began\n"
+                     "call *%%r9\n"
                      "1:\n"
                      : "=a"(answer)
                      : "a"((long)LINUX_CALL_CLONE), "D"(LINUX_CLONE_THREAD_FLAGS), "S"(stack),
-                       "d"((long)&thread->number), "r"(word_child), "r"(word_storage)
+                       "d"((long)&thread->number), "r"(word_child), "r"(word_storage), "r"(word_began)
                      : "rcx", "r11", "memory");
     return answer;
 }
@@ -281,14 +284,18 @@ static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer
     register long word_storage __asm__("x3") = (long)pointer;
     register long word_child __asm__("x4") = (long)&thread->number;
     register long word_number __asm__("x8") = (long)LINUX_CALL_CLONE;
+    // The first call goes through a register the clone leaves alone, which the child inherits. An operand, and not
+    // the function's name in the text, is a reference the compiler sees, and so link-time optimization keeps it
+    register void (*word_began)(KernelThread *) __asm__("x5") = linux_thread_began;
     __asm__ volatile("svc 0\n"
                      "cbnz x0, 1f\n"
                      "mov x29, #0\n"
                      "ldr x0, [sp]\n"
-                     "bl linux_thread_began\n"
+                     "blr x5\n"
                      "1:\n"
                      : "+r"(word_flags)
-                     : "r"(word_stack), "r"(word_parent), "r"(word_storage), "r"(word_child), "r"(word_number)
+                     : "r"(word_stack), "r"(word_parent), "r"(word_storage), "r"(word_child), "r"(word_number),
+                       "r"(word_began)
                      : "memory");
     return word_flags;
 }

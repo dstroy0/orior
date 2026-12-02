@@ -443,6 +443,45 @@ int cli_toolchains_version(const CliToolchainsIdErrMsgCfg *args)
     return done;
 }
 
+int cli_toolchains_where(const CliToolchainsIdProgramCfg *args)
+{
+    CliJson json;
+    const unsigned int tool =
+        EMBED_CALL(cli_toolchains_json_manifest.tool, CliToolchainsJsonManifestCfg, .json_out = &json,
+                   .manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
+                                          .json_out = &json, .nodes_more = 0u, .text_more = 0ULL),
+                   .id = args->id, .err_msg = args->err_msg);
+    int done = 0;
+    if (tool != CLI_JSON_NONE)
+    {
+        CliFound found;
+        const unsigned int count = cli_toolchains_find_path();
+        EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &json, .tool = tool,
+                   .path_callback = (const char (*)[CLI_PATH_MAX_LEN])g_cli_toolchains_path, .count = count,
+                   .found = &found);
+        // a program beside the one found is in the same folder, as a toolkit puts its programs together
+        char beside[CLI_PATH_MAX_LEN];
+        const char *const program = (args->program == NULL) ? found.program : beside;
+        done = found.has_program && ((args->program == NULL) ||
+                                     EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = found.folder,
+                                                .names = &args->program, .count = 1u, .path = beside));
+        if (done)
+        {
+            mmgr_line_put(args->out, program);
+        }
+        else
+        {
+            mmgr_line_put(args->err_msg, "no ");
+            mmgr_line_put(args->err_msg, (args->program != NULL) ? args->program : args->id);
+            mmgr_line_put(args->err_msg, " is found: give its folder with imp file toolchains use ");
+            mmgr_line_put(args->err_msg, args->id);
+            mmgr_line_put(args->err_msg, " <folder>");
+        }
+    }
+    EMBED_CALL(cli_toolchains_json_internal.find_release, CliToolchainsJsonCtx, .json = &json);
+    return done;
+}
+
 // a member of a tool written: its text, or its list of texts, or null
 EMBED_INLINE void cli_member_write(const ToolchainsFindCtx *args)
 {

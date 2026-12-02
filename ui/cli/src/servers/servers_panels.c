@@ -799,28 +799,18 @@ int cli_references_definition(const CliReferencesPlaceCfg *args)
     return 1;
 }
 
-// The hover asked for at the pointer's cell. A pointer at rest on the word displayed does not ask again. A place with
-// no word lets the hover displayed go, unless the pointer is on it. The tree's read of the word goes to a worker, and
-// the view thread goes on.
-EMBED_INLINE void panels_hover_ask(const PanelsCtx *args)
+// The hover asked for at the column `from` of the line `line` of the view under `key`. A place with no word lets the
+// hover displayed go. The tree's read of the word goes to a worker, and the view thread goes on
+EMBED_INLINE void panels_hover_ask_at(const PanelsCtx *args)
 {
-    (void)args;
-    const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    if ((key == NULL) || (s_panels.root == NULL) || EMBED_CALL(panels_pointer_on_word, PanelsCtx, .at = 0u))
-    {
-        return;
-    }
-    unsigned long long line = 0ULL;
-    unsigned long long col = 0ULL;
+    const char *const key = args->key;
+    const unsigned long long line = args->line;
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
     char word_text[CLI_PANELS_WORD];
-    const int positioned = EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = key, .row = s_panels.pointer_row,
-                                      .column = s_panels.pointer_column, .line = &line, .col = &col);
-    const int worded = positioned && EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = key, .line_value = line,
-                                                .col_value = col, .from = &from, .to = &to, .word_text = word_text,
-                                                .capacity = sizeof(word_text));
-    if (!worded)
+    if ((s_panels.root == NULL) ||
+        !EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = key, .line_value = line, .col_value = args->from,
+                    .from = &from, .to = &to, .word_text = word_text, .capacity = sizeof(word_text)))
     {
         EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
         return;
@@ -844,6 +834,37 @@ EMBED_INLINE void panels_hover_ask(const PanelsCtx *args)
     {
         s_panels.hover_asked_ms = now_ms;
         s_panels.hover_take_ms = now_ms + CLI_PANELS_HOVER_TAKE_MS;
+    }
+}
+
+// The hover asked for at the pointer's cell. A pointer at rest on the word displayed does not ask again. A place with
+// no word lets the hover displayed go, unless the pointer is on it
+EMBED_INLINE void panels_hover_ask(const PanelsCtx *args)
+{
+    (void)args;
+    const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
+    if ((key == NULL) || (s_panels.root == NULL) || EMBED_CALL(panels_pointer_on_word, PanelsCtx, .at = 0u))
+    {
+        return;
+    }
+    unsigned long long line = 0ULL;
+    unsigned long long col = 0ULL;
+    if (!EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = key, .row = s_panels.pointer_row,
+                    .column = s_panels.pointer_column, .line = &line, .col = &col))
+    {
+        EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
+        return;
+    }
+    EMBED_CALL(panels_hover_ask_at, PanelsCtx, .key = key, .line = line, .from = col);
+}
+
+void cli_servers_panels_caret_hover(void)
+{
+    const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
+    CliPosition cursor;
+    if ((key != NULL) && EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor))
+    {
+        EMBED_CALL(panels_hover_ask_at, PanelsCtx, .key = key, .line = cursor.line, .from = cursor.col);
     }
 }
 
@@ -1927,6 +1948,11 @@ EMBED_INLINE void panels_signature_ask(const PanelsCtx *args)
     s_panels.signature_asking = 1;
     panels_signature_tree_run(&ask);
     panels_signature_tree_done(&ask);
+}
+
+void cli_servers_panels_signature_show(void)
+{
+    EMBED_CALL(panels_signature_ask, PanelsCtx, .at = 0u);
 }
 
 // the text's lines from CLI_PANELS_SIGNATURE_LINES above the cursor's to the cursor's. For a paged text, the lines the

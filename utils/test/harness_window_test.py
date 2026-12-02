@@ -3,8 +3,9 @@
 """harness.py window test: the window driven as the command line drives it. ui/test/cli_sweep.py starts the released
 window on a tree and a home of its own on the display --monitor numbers, DISPLAY1 where none is, and sends it every
 command and option of impero, each command that acts in the window given its settle and pictured; --only retains the
-forms holding its text. The run fails where the window ends under a form, a form crashes, or one does not end in its
-time.
+forms holding its text. The window writes where each command got to into its telemetry. The run fails where the
+window ends under a form, a form crashes, or one does not end in its time. It also fails where a command got to no
+part of the window, which has no handler for it.
 
     harness.py window test [--only TEXT]... [--monitor N] [--monitors]
 
@@ -91,7 +92,7 @@ def cli_driven(options):
     """The window in C driven as the command line drives it: the released window built, then ui/test/cli_sweep.py run on
     a window of its own on the display --monitor numbers, every command and option of the command line sent to it and
     each that acts in the window pictured. Fails where the window ends under a form, a form crashes, or one does not end
-    in its time."""
+    in its time. Fails also where the window's telemetry says a command got to no part of it."""
     import json
 
     import harness_window
@@ -110,10 +111,13 @@ def cli_driven(options):
         print("the sweep did not end with its report (exit %d)" % code)
         return 1
     with open(retained, encoding="utf-8") as handle:
-        records = json.load(handle)
+        report = json.load(handle)
+    records = report["forms"]
     broken = [one for one in records if "window_ended" in one or one.get("late") or (isinstance(one.get("code"), int) and (one["code"] < 0 or one["code"] >= 0xC0000000))]
-    print("window test: %d forms, %d where the window ended, crashed or did not end; %s" % (len(records), len(broken), os.path.join(latest, "cli_sweep.md")))
-    return 1 if broken else 0
+    # a command that the window's telemetry says got to no part of it is a command with no handler
+    nowhere = sorted({chain for chain, _, outcome in report["landed"] if outcome == "none"})
+    print("window test: %d forms, %d where the window ended, crashed or did not end, %d commands that got nowhere; %s" % (len(records), len(broken), len(nowhere), os.path.join(latest, "cli_sweep.md")))
+    return 1 if (broken or nowhere) else 0
 
 
 def cmd_window_test(a):

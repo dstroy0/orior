@@ -29,8 +29,12 @@ build_path()
 
 # The compile cache (utils/maint/engine/compile_cache.py). The nvcc below compiles each source into COMPILE_CACHE_DIR
 # once for its flags. A later build links that object until the source or a file that its compile read is newer. The
-# key names the roots of this project and of the engine, and this file takes it once. COMPILE_CACHE=0 turns it off
-COMPILE_CACHE_NVCC="$(type -P nvcc 2> /dev/null)"
+# key names the roots of this project and of the engine, and this file takes it once. COMPILE_CACHE=0 turns it off.
+#
+# This tree's imp finds the nvcc (ui/cli/toolchain_where.sh), and a CUDA toolchain off the PATH builds. Where imp
+# finds none, no function of that name exists, and a build's own check of nvcc finds none
+source "$ENGINE/../../../ui/cli/toolchain_where.sh"
+COMPILE_CACHE_NVCC="${TOOLCHAIN_NVCC:-}"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) COMPILE_CACHE_PYTHON="$(type -P python 2> /dev/null)" ;;
     *) COMPILE_CACHE_PYTHON="$(type -P python3 2> /dev/null)" ;;

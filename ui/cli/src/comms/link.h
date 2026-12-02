@@ -3,7 +3,8 @@
 // link.h: a machine a deployment reaches.
 //
 // An address names the machine and a folder on it: `user@host:folder` over ssh, `docker:container:folder` in a running
-// container over docker exec, and `wsl:distribution:folder` in a WSL distribution.
+// container over docker exec, and `wsl:distribution:folder` in a WSL distribution. `local:folder` is this machine,
+// where a program runs with no link program before it.
 //
 // ssh runs with BatchMode, its keys and agent its only way in: a password has no terminal to type it at. ORIOR_SSH
 // names another ssh, with words of its own before ssh's (link_address.c)
@@ -23,6 +24,7 @@ typedef struct CliLinkOutCfg CliLinkOutCfg;
 #define CLI_LINK_SSH 0u
 #define CLI_LINK_DOCKER 1u
 #define CLI_LINK_WSL 2u
+#define CLI_LINK_LOCAL 3u
 
 // A machine: how the call reaches it, and its name for that way, `user@host`, the container or the distribution. Also
 // the folder there
@@ -40,7 +42,8 @@ int cli_link_address_parse(const CliLinkTextCfg *args);
 void cli_link_address_text(const CliLinkOutCfg *args);
 void cli_link_machine(const CliLinkOutCfg *args);
 // the program and its words that run the shell line `line` on the machine, into `words`. That is with a terminal where
-// `terminal` is 1, and over its input and output where it is 0
+// `terminal` is 1, and over its input and output where it is 0. On this machine it is sh with the line, and nothing
+// before it
 void cli_link_runs(const CliLinkAddressCfg *args);
 // `line` run on the machine, with `size` bytes of `input` written to it where `input` is not NULL. What it wrote goes
 // into `out`, with invalid UTF-8 replaced. 1, or 0 with what it reported where it failed (link_address.c)

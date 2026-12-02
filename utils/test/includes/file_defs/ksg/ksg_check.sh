@@ -17,7 +17,7 @@ source "$TOP/includes/exact_types/exact_types.sh"
 # the script would otherwise run a program that an earlier build made under the other name, with or without .exe
 rm -f "$OUT/ksg_check" "$OUT/ksg_check.exe" "$OUT/ksg" "$OUT/ksg.exe"
 
-"${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O2 -Wall -Wextra -o "$OUT/ksg_check" "$HERE/ksg_check.c" \
+"${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c11 -O2 -Wall -Wextra -o "$OUT/ksg_check" "$HERE/ksg_check.c" \
     "$TOP/includes/file_defs/ksg/ksg_seal.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 "$OUT/ksg_check" || exit 1
 
@@ -27,7 +27,7 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) RANDOMNESS=(-lbcrypt) ;;
     *) RANDOMNESS=() ;;
 esac
-"${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O2 -Wall -o "$OUT/ksg" "$TOP/includes/file_defs/ksg/ksg.c" \
+"${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c11 -O2 -Wall -o "$OUT/ksg" "$TOP/includes/file_defs/ksg/ksg.c" \
     "$TOP/includes/file_defs/ksg/ksg_approvals.c" "$TOP/includes/file_defs/ksg/ksa.c" \
     "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/codecs/ed25519/ed25519.c" \
     "$TOP/includes/codecs/sha512/sha512.c" "${PLATFORM_QRY_RUN[@]}" \

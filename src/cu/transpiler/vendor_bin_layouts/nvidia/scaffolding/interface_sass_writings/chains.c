@@ -289,21 +289,27 @@ int writings_chains_write(const char *pattern, const char *kernel_text, const ch
                 (void)mmgr_line_finish(&buffer_line);
             }
             char put[256];
-            VerbaLinea formed_line_9;
             fits = (writing < s_form_count) &&
                    writings_put(s_forms[writing], (node + 1u == count) ? WRITINGS_RESULT : to, nodes[node].operand[0],
-                                nodes[node].operand[1], put, sizeof(put)) &&
-                   ((at += (size_t)(formed_line_9 = mmgr_line_over(&lines[at], sizeof(lines) - at),
-                                    mmgr_line_put(&formed_line_9, (node == 0u) ? "" : "\n"),
-                                    mmgr_line_put(&formed_line_9, put), (void)mmgr_line_finish(&formed_line_9),
-                                    (int)formed_line_9.at)) < sizeof(lines));
+                                nodes[node].operand[1], put, sizeof(put));
+            if (fits)
+            {
+                VerbaLinea formed_line_9 = mmgr_line_over(&lines[at], sizeof(lines) - at);
+                mmgr_line_put(&formed_line_9, (node == 0u) ? "" : "\n");
+                mmgr_line_put(&formed_line_9, put);
+                (void)mmgr_line_finish(&formed_line_9);
+                at += formed_line_9.at;
+                fits = (at < sizeof(lines));
+            }
         }
-        VerbaLinea formed_line_tail;
-        fits = fits &&
-               ((formed_line_tail = mmgr_line_over(&lines[at], sizeof(lines) - at),
-                 mmgr_line_put(&formed_line_tail, WRITINGS_TAIL), (void)mmgr_line_finish(&formed_line_tail),
-                 (int)formed_line_tail.at) < (int)(sizeof(lines) - at)) &&
-               writings_splice(s_kernel_text, lines, s_query_text, sizeof(s_query_text));
+        if (fits)
+        {
+            VerbaLinea formed_line_tail = mmgr_line_over(&lines[at], sizeof(lines) - at);
+            mmgr_line_put(&formed_line_tail, WRITINGS_TAIL);
+            (void)mmgr_line_finish(&formed_line_tail);
+            fits = (formed_line_tail.at < (sizeof(lines) - at)) &&
+                   writings_splice(s_kernel_text, lines, s_query_text, sizeof(s_query_text));
+        }
         const unsigned int instructions =
             fits ? sass_assemble_lines(&s_machine, s_query_text, SASS_CONTROL_SAFE, s_code, sizeof(s_code)) : 0u;
         char cubin[1024];

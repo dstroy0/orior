@@ -27,9 +27,12 @@ import concurrent.futures
 import hashlib
 import os
 import re
-import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from utils.tools import toolchain_where  # noqa: E402
 
 ROOT = None
 UNITY_REPOSITORY = "https://github.com/ThrowTheSwitch/Unity.git"
@@ -74,9 +77,9 @@ def generate_runner(root, suite_dir, unity, extension=".c"):
     holding = [name for name in sources if runner_cases(os.path.join(suite_dir, name))[0]]
     if len(holding) != 1:
         raise SystemExit("unit: %s has test cases in %d sources, and a runner registers exactly one: %s" % (suite_dir, len(holding), ", ".join(holding)))
-    ruby = shutil.which("ruby")
+    ruby = toolchain_where.where("ruby")
     if ruby is None:
-        raise SystemExit("unit: ruby is not on PATH, and Unity's generator needs it")
+        raise SystemExit("unit: no ruby is found, and Unity's generator needs it")
     # The generator writes the source's path into the runner as it gets it. The path from the top of the tree with forward
     # slashes, read from the top of the tree, is the same on every machine.
     source = os.path.relpath(os.path.join(suite_dir, holding[0]), root).replace("\\", "/")
@@ -116,8 +119,9 @@ def link_words(root):
         return words + ["-fuse-ld=lld", "-Wl,/lldltocache:" + cache, "-Wl,/lldltocachepolicy:cache_size_bytes=8g"]
     if sys.platform == "darwin":
         return words + ["-Wl,-cache_path_lto," + cache]
+    # the linker of LLVM, beside its clang, under the name a system gives it with its version or without
     for name in ("ld.lld", "ld.lld-21", "ld.lld-20", "ld.lld-19", "ld.lld-18", "ld.lld-17"):
-        found = shutil.which(name)
+        found = toolchain_where.where("llvm", name, quiet=True)
         if found:
             return words + ["-fuse-ld=" + found, "-Wl,--thinlto-cache-dir=" + cache, "-Wl,--thinlto-cache-policy=cache_size_bytes=8g"]
     return words

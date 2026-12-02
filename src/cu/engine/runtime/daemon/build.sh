@@ -54,7 +54,7 @@ else
     compiled()
     {
         local object="$OUT/$(basename "$1" .c).o"
-        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 "${INCLUDES[@]}" -c "$1" -o "$object" || return 1
+        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 "${INCLUDES[@]}" -c "$1" -o "$object" || return 1
         echo "$object"
     }
     SHARED=()
@@ -72,14 +72,14 @@ else
     done
     SEAL=()
     for name in obsignatio_hash obsignatio_seal; do
-        "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -std=c++20 -O2 "${INCLUDES[@]}" -c -x c++ "$SEAL_DIRECTORY/$name.cu" \
+        "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 "${INCLUDES[@]}" -c -x c++ "$SEAL_DIRECTORY/$name.cu" \
             -o "$OUT/$name.o" || exit 1
         SEAL+=("$OUT/$name.o")
     done
     rm -f "$OUT/tessera_daemon" "$OUT/tessera_run"
-    "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -o "$OUT/tessera_daemon" "${SHARED[@]}" "${DAEMON_OBJECTS[@]}" "${SEAL[@]}" \
+    "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -o "$OUT/tessera_daemon" "${SHARED[@]}" "${DAEMON_OBJECTS[@]}" "${SEAL[@]}" \
         "${LINK[@]}" -ldl -lpthread || exit 1
-    "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -o "$OUT/tessera_run" "${SHARED[@]}" "${RUN_OBJECTS[@]}" "${SEAL[@]}" \
+    "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -o "$OUT/tessera_run" "${SHARED[@]}" "${RUN_OBJECTS[@]}" "${SEAL[@]}" \
         "${LINK[@]}" -ldl -lpthread || exit 1
 fi
 

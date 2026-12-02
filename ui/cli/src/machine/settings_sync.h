@@ -24,6 +24,10 @@ typedef struct CliSettingsSyncHomeOutCfg CliSettingsSyncHomeOutCfg;
 typedef struct CliSettingsSyncCfg CliSettingsSyncCfg;
 typedef struct CliSettingsSyncFromCfg CliSettingsSyncFromCfg;
 
+// the key in orior's own folder of this machine's place for the sync, a file or a folder. An export or an import with
+// no file or folder takes it
+#define CLI_SYNC_PLACE_KEY "sync.place"
+
 // the max files synced, and the max bytes of one's text
 #define CLI_TRANSFERRED_MAX 4096u
 #define CLI_TRANSFERRED_TEXT (1u << 25u)

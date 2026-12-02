@@ -14,14 +14,9 @@ LOW="$1"
 HIGH="$2"
 ARCH="${3:-SM86}"
 
-if ! command -v nvdisasm >/dev/null 2>&1; then
-    TOOLKIT="$(ls -d "/c/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v"*/bin 2>/dev/null | tail -1)"
-    [ -n "$TOOLKIT" ] || {
-        echo "nvdisasm is not on PATH and no toolkit was found."
-        exit 1
-    }
-    PATH="$TOOLKIT:$PATH"
-fi
+# the CUDA toolkit's disassembler as this tree's imp finds it, which says how to give its folder where it finds none
+source "$TOP/ui/cli/toolchain_where.sh"
+toolchain_where cuda nvdisasm > /dev/null || exit 1
 
 OUT="$TOP/build/sass_widen_ask"
 mkdir -p "$OUT"

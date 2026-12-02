@@ -4,6 +4,7 @@
 // reader's plugins under `plugins/`, and the stylesheet `user.css` that the window puts over its own. Also
 // `menus.json`, the reader's menus and toolbar. It is `orior` in the system's folder for settings, %APPDATA% on Windows
 // and $XDG_CONFIG_HOME or ~/.config elsewhere, or the folder ORIOR_HOME names
+#include "../builds/maven_internal.h"
 #include "../command_line/cli_internal.h"
 #include "../text/text.h"
 
@@ -143,6 +144,26 @@ int cli_home_ensure_menus(const CliPathErrMsgTypeCtx *args)
 int cli_settings_ensure(const CliPathErrMsgTypeCtx *args)
 {
     return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = "{\n}\n",
+                      .err_msg = args->err_msg);
+}
+
+// Maven's empty settings document, as Maven's schema of settings 1.2.0 heads one
+#define HOME_MAVEN_SETTINGS                                                                                            \
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"                                                                     \
+    "<settings xmlns=\"http://maven.apache.org/SETTINGS/1.2.0\"\n"                                                     \
+    "          xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n"                                              \
+    "          xsi:schemaLocation=\"http://maven.apache.org/SETTINGS/1.2.0 "                                           \
+    "https://maven.apache.org/xsd/settings-1.2.0.xsd\">\n"                                                             \
+    "</settings>\n"
+
+int cli_maven_settings_ensure(const CliPathErrMsgTypeCtx *args)
+{
+    if (!EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = args->path_out))
+    {
+        mmgr_line_put(args->err_msg, "impero cannot find the home folder that Maven's settings are in");
+        return 0;
+    }
+    return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = HOME_MAVEN_SETTINGS,
                       .err_msg = args->err_msg);
 }
 

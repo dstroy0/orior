@@ -23,6 +23,9 @@
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+# the CUDA toolkit as this tree's imp finds it, which says how to give its folder where it finds none
+source "$ROOT/ui/cli/toolchain_where.sh"
+toolchain_where cuda > /dev/null || exit 1
 WORK="$ROOT/build/gpu_arch"
 mkdir -p "$WORK"
 

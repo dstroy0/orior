@@ -150,11 +150,14 @@ int writings_kernel(const char *kernel_text, char *kernel, size_t room)
     }
     const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = kernel_text + 6,
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ":\r\n");
-    VerbaLinea formed_line_17;
-    return (kernel_text[6u + length] == ':') &&
-           ((formed_line_17 = mmgr_line_over(kernel, room),
-             mmgr_line_put_max(&formed_line_17, kernel_text + 6, (size_t)((int)length)),
-             (void)mmgr_line_finish(&formed_line_17), (int)formed_line_17.at) < (int)room);
+    if (kernel_text[6u + length] != ':')
+    {
+        return 0;
+    }
+    VerbaLinea formed_line_17 = mmgr_line_over(kernel, room);
+    mmgr_line_put_max(&formed_line_17, kernel_text + 6, (size_t)((int)length));
+    (void)mmgr_line_finish(&formed_line_17);
+    return (int)formed_line_17.at < (int)room;
 }
 
 // the kernel with its line that begins `IADD3 ` replaced by `lines`, into `text`: 1, or 0 where the kernel contains no

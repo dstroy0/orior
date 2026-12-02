@@ -262,6 +262,7 @@ orior file toolchains                   each toolchain, where it was found and i
 orior file toolchains install <tool>    run its installer where orior has one, else open its install page
 orior file toolchains add-path <tool>   put its folder on your PATH; add-path orior adds orior
 orior file toolchains use <tool> <dir>  run a toolchain from a folder; forget <tool> drops it
+orior file toolchains where <tool> [p]  the path of its program, or of program p beside it, for a script
 orior <file>[:line[:column]]            open a file of the tree in the window
 orior --completions <shell>             completions for bash, zsh, fish or powershell
 ```

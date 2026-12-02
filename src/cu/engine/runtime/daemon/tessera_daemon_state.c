@@ -224,12 +224,17 @@ static int daemon_ticket_seal_write(const char *path, const char *text, unsigned
     {
         return 0;
     }
-    unsigned long long formed_mark_1;
-    const int printed =
-        (platform_file_write_items(text, 1u, (size_t)length, file) == (size_t)length) &&
-        ((formed_mark_1 = platform_file_mark(file), mmgr_line_put(platform_file_line(file), s_daemon_seal),
-          mmgr_line_put(platform_file_line(file), line), mmgr_line_put(platform_file_line(file), "\n"),
-          platform_file_written_since(file, formed_mark_1)) > 0);
+    int printed = (platform_file_write_items(text, 1u, (size_t)length, file) == (size_t)length);
+    // the seal follows the text only where the text went whole
+    if (printed)
+    {
+        const unsigned long long seal_mark = platform_file_mark(file);
+        VerbaLinea *const seal = platform_file_line(file);
+        mmgr_line_put(seal, s_daemon_seal);
+        mmgr_line_put(seal, line);
+        mmgr_line_put(seal, "\n");
+        printed = (platform_file_written_since(file, seal_mark) > 0);
+    }
     return (platform_file_close(file) == 0) && printed;
 }
 

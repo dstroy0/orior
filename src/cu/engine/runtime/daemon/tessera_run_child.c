@@ -29,24 +29,23 @@ static void run_record_write(RunChannel *channel)
         return;
     }
     char line[RUN_RECORD_CAPACITY];
-    VerbaLinea formed_line_12;
-    VerbaLinea formed_line_13;
-    const int length =
-        channel->bound
-            ? (formed_line_12 = mmgr_line_over(line, sizeof(line)), mmgr_line_put(&formed_line_12, "launched "),
-               mmgr_line_decimal(&formed_line_12, channel->launched, 1u), mmgr_line_put(&formed_line_12, " child "),
-               mmgr_line_decimal(&formed_line_12, channel->child, 1u), mmgr_line_put(&formed_line_12, " keepalive "),
-               mmgr_line_decimal(&formed_line_12, channel->keepalive, 1u), mmgr_line_put(&formed_line_12, "\n"),
-               (void)mmgr_line_finish(&formed_line_12), (int)formed_line_12.at)
-            : (formed_line_13 = mmgr_line_over(line, sizeof(line)), mmgr_line_put(&formed_line_13, "launching "),
-               mmgr_line_decimal(&formed_line_13, channel->launched, 1u), mmgr_line_put(&formed_line_13, " keepalive "),
-               mmgr_line_decimal(&formed_line_13, channel->keepalive, 1u), mmgr_line_put(&formed_line_13, "\n"),
-               (void)mmgr_line_finish(&formed_line_13), (int)formed_line_13.at);
-    // a record's length is positive and compared whole against its capacity
-    if ((length > 0) && ((size_t)length < sizeof(line)))
+    VerbaLinea record = mmgr_line_over(line, sizeof(line));
+    // a bound channel names its child, and a channel before its bind has no child to name
+    mmgr_line_put(&record, channel->bound ? "launched " : "launching ");
+    mmgr_line_decimal(&record, channel->launched, 1u);
+    if (channel->bound)
     {
-        // a record's length is positive. It converts exactly
-        run_record_put(channel, line, (size_t)length);
+        mmgr_line_put(&record, " child ");
+        mmgr_line_decimal(&record, channel->child, 1u);
+    }
+    mmgr_line_put(&record, " keepalive ");
+    mmgr_line_decimal(&record, channel->keepalive, 1u);
+    mmgr_line_put(&record, "\n");
+    (void)mmgr_line_finish(&record);
+    // the record goes out whole or not at all
+    if ((record.at > 0ULL) && (record.at < sizeof(line)))
+    {
+        run_record_put(channel, line, (size_t)record.at);
     }
     channel->keepalive += 1ULL;
 }
@@ -304,7 +303,8 @@ void run_channel_close(RunChannel *channel)
 // reports the command's processors each sweep until it ends. The last reading counts only when it spans half a sweep,
 // since a shorter one is mostly the clock's own step. Across the VM this job adds the child's last rate to its own. A
 // child not yet greeted gets a read, and stays alive, every RUN_GREETING_MICROSECONDS
-void run_wait(PlatformProgram *child, RunChannel *channel, TesseraClient *client, TesseraTicket *ticket, EngineError *error)
+void run_wait(PlatformProgram *child, RunChannel *channel, TesseraClient *client, TesseraTicket *ticket,
+              EngineError *error)
 {
     const int across = channel->open && channel->across;
     unsigned long long cpu_before = 0ULL;

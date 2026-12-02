@@ -988,7 +988,7 @@ utils/maint/data/salishan/paper_supervisor.py	29
 utils/maint/data/salishan/pdf2png.py	8
 utils/maint/data/salishan/word_web/word_web.py	50
 utils/maint/engine/build_engine.ps1	20
-utils/maint/engine/build_engine.sh	39
+utils/maint/engine/build_engine.sh	37
 utils/maint/engine/build_gpu_raster.ps1	12
 utils/maint/engine/chain_check.sh	1
 utils/maint/engine/check_arm_families.py	9
@@ -1128,7 +1128,7 @@ utils/test/harness_container.py	16
 utils/test/harness_cu.py	11
 utils/test/harness_evidence.py	2
 utils/test/harness_package.py	6
-utils/test/harness_record.py	29
+utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
 utils/test/harness_win32.py	37
 utils/test/harness_window_host.py	10

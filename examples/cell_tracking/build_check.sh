@@ -45,7 +45,7 @@ for tool in "${TOOLS[@]}"; do
             EXACT_TYPES_PROGRAM_FLAGS=(-Xcompiler "/std:c11 /O2 /W4 /D_CRT_SECURE_NO_WARNINGS" "${FILE_DEFS_MMGR_FLAGS[@]}")
             exact_types_split_link "$BINARY" "$CHECK/$tool.c" "${PLATFORM_LINK[@]}" ;;
         *)
-            cc "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O2 -Wall -Wextra "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$BINARY" \
+            cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c11 -O2 -Wall -Wextra "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$BINARY" \
                 "$CHECK/$tool.c" "${PLATFORM_LINK[@]}" ;;
     esac
     STATUS=$?

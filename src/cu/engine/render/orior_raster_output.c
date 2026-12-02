@@ -18,11 +18,15 @@ int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, size_t widt
         return 0;
     }
 
-    unsigned long long formed_mark_1;
-    if ((formed_mark_1 = platform_file_mark(handle), mmgr_line_put(platform_file_line(handle), "P5\n"),
-         mmgr_line_decimal(platform_file_line(handle), width, 1u), mmgr_line_put(platform_file_line(handle), " "),
-         mmgr_line_decimal(platform_file_line(handle), height, 1u),
-         mmgr_line_put(platform_file_line(handle), "\n255\n"), platform_file_written_since(handle, formed_mark_1)) < 0)
+    // the PGM header: the magic, the width and height, and the largest gray value
+    const unsigned long long header_mark = platform_file_mark(handle);
+    VerbaLinea *const header = platform_file_line(handle);
+    mmgr_line_put(header, "P5\n");
+    mmgr_line_decimal(header, width, 1u);
+    mmgr_line_put(header, " ");
+    mmgr_line_decimal(header, height, 1u);
+    mmgr_line_put(header, "\n255\n");
+    if (platform_file_written_since(handle, header_mark) < 0)
     {
         platform_file_close(handle);
         return 0;

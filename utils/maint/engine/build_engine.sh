@@ -34,17 +34,14 @@ fi
 # integration, which a normal toolkit install often skips, and CMake then stops with "No CUDA toolset
 # found". Ninja needs no integration. It is used wherever it is available.
 #
-# And nvcc is frequently not on PATH even where the toolkit is installed. The standard locations
-# are searched and the newest is put on PATH for the configure. Without this the device arm is
+# And nvcc is frequently not on PATH even where the toolkit is installed. This tree's imp finds it as
+# ui/cli/toolchains.json names its folders, and that folder goes on PATH for the configure. Without this the device arm is
 # silently left out and the renderer falls back to the host on a machine that has a card.
-if [ -z "${CUDA_PATH:-}" ] && ! command -v nvcc >/dev/null 2>&1; then
-    for candidate in "/c/Program Files/NVIDIA GPU Computing Toolkit/CUDA"/v*/bin \
-                     /usr/local/cuda*/bin; do
-        if [ -x "$candidate/nvcc" ] || [ -x "$candidate/nvcc.exe" ]; then
-            PATH="$candidate:$PATH"
-            export PATH
-        fi
-    done
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/ui/cli/toolchain_where.sh"
+if [ -z "${CUDA_PATH:-}" ] && [ -n "${TOOLCHAIN_NVCC:-}" ]; then
+    # CMake finds the compiler on the PATH, and the folder of the one that this tree's imp finds goes first there
+    PATH="$(dirname "$TOOLCHAIN_NVCC"):$PATH"
+    export PATH
 fi
 
 generator=""

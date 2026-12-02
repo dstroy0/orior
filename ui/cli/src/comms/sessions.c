@@ -3,6 +3,7 @@
 // sessions.c: the sessions that one window holds, each a far end started over a link. Also the far end itself, which
 // sends what it reads to the window on its host
 #include "sessions.h"
+#include "../machine/install.h"
 #include "../machine/overseer.h"
 #include "../machine/reach.h"
 #include "link.h"
@@ -327,8 +328,52 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
         mmgr_line_put(args->err_msg, "the address does not fit the relay's line");
         return 0;
     }
-    EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = &address, .line = line, .terminal = 0,
-               .words = &cell->words, .forward = forward_read);
+    if (address.way == CLI_LINK_LOCAL)
+    {
+        // On this machine the far end is impero beside this program, run with its words and no shell line. They are
+        // the words of `sessions relay`, its folder, and the served tree's address
+        char program[CLI_PATH_MAX_LEN];
+        const unsigned long long length = EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx,
+                                                     .path_out = program, .capacity_bytes = sizeof(program))
+                                              ? cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)})
+                                              : 0ULL;
+        VerbaLinea imp = {program, sizeof(program),
+                          length -
+                              cellul.span_not_last(&(CatenaFinitaCfg){.src = program, .cap = length, .other = "/\\"})};
+        mmgr_line_put(&imp, g_cli_install_names[0]);
+        mmgr_line_put(&imp, g_cli_system_facts.program_end);
+        if ((length == 0ULL) || (mmgr_line_finish(&imp) == 0ULL))
+        {
+            mmgr_line_put(args->err_msg, "impero is not in the folder of this program");
+            return 0;
+        }
+        memor.set(&(MemoriaCfg){.dst = &cell->words, .val = 0, .bytes = sizeof(cell->words)});
+        const char *const relay_words[3] = {program, "sessions", "relay"};
+        for (unsigned int at = 0u; at < 3u; at += 1u)
+        {
+            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+                       .word_text = relay_words[at]);
+        }
+        if (address.folder[0] != '\0')
+        {
+            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+                       .word_text = address.folder);
+        }
+        if (git)
+        {
+            const char *const served =
+                cellul.find(&(CatenaFinitaCfg){.src = line, .cap = sizeof(line), .other = " --git ", .other_cap = 7u});
+            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+                       .word_text = "--git");
+            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+                       .word_text = (served != NULL) ? served + 7 : "");
+        }
+    }
+    else
+    {
+        EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = &address, .line = line, .terminal = 0,
+                   .words = &cell->words, .forward = forward_read);
+    }
     if (cell->words.full)
     {
         mmgr_line_put(args->err_msg, "the link's words do not fit");

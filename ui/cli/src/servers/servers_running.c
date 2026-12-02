@@ -147,6 +147,49 @@ void cli_servers_stop_all(void)
     }
 }
 
+// The servers that no file of a list has open, as the call takes them out of their places. It holds the files and
+// their count. Then it holds the servers that the call took and their count
+typedef struct
+{
+    const char *const *paths;
+    unsigned int paths_count;
+    CliServersTaken servers;
+} CliServersIdle;
+
+// each running server that has none of the files open, taken out of its place, as a job of the servers' table
+static void running_idle_job(void *context)
+{
+    // Explicit cast reads the context as the servers to take
+    CliServersIdle *const idle = (CliServersIdle *)context;
+    for (unsigned int at = 0u; at < CLI_SERVERS_MAX; at += 1u)
+    {
+        CliServerRunning *const one = &g_cli_servers.running[at];
+        int needed = !one->used || one->starting;
+        for (unsigned int file = 0u; !needed && (file < idle->paths_count); file += 1u)
+        {
+            needed = EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = one->lsp, .path = idle->paths[file]);
+        }
+        if (!needed)
+        {
+            one->used = 0;
+            idle->servers.taken[idle->servers.count] = one->lsp;
+            idle->servers.count += 1u;
+        }
+    }
+}
+
+unsigned int cli_servers_stop_idle(const CliServersPathsCfg *args)
+{
+    // the servers taken out in a job, and each stopped on a thread of the servers' after it
+    CliServersIdle idle = {args->paths, args->count, {{NULL}, 0u}};
+    cli_servers_table_run(running_idle_job, &idle);
+    for (unsigned int at = 0u; at < idle.servers.count; at += 1u)
+    {
+        EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = idle.servers.taken[at]);
+    }
+    return idle.servers.count;
+}
+
 void cli_servers_let_go(void)
 {
     cli_servers_check_let_go();

@@ -29,6 +29,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from utils.tools import findroot  # noqa: E402
+from utils.tools import toolchain_where  # noqa: E402
 
 SERVICES_BUILD = findroot.at("build", "services")
 STATE = os.path.join(SERVICES_BUILD, "state.json")
@@ -47,13 +48,24 @@ SERVICES = {
 PG_HBA = "local all all trust\nhost all orior_md5 all md5\nhost all orior_plain all password\nhost all all all scram-sha-256\n"
 
 
+# Docker as this tree's imp finds it, looked up once for the run: a list of the one answer, None where it finds none
+DOCKER = []
+
+
+def docker_program(quiet=True):
+    """The path of Docker, as this tree's imp finds it, else None. Without `quiet`, a miss says how to give its folder."""
+    if not DOCKER or (DOCKER[0] is None and not quiet):
+        DOCKER[:] = [toolchain_where.where("docker", quiet=quiet)]
+    return DOCKER[0]
+
+
 def docker(words, **kw):
-    return subprocess.run(["docker", *words], stdin=subprocess.DEVNULL, **kw)
+    return subprocess.run([docker_program() or "docker", *words], stdin=subprocess.DEVNULL, **kw)
 
 
 def docker_answers():
     """1 where the machine's Docker answers, else the reason it does not printed and 0."""
-    if shutil.which("docker") is None:
+    if docker_program(quiet=False) is None:
         print("services: no docker on this machine. Install Docker Engine (Linux) or Docker Desktop, then run this again.")
         return 0
     ran = docker(["info", "--format", "{{.OSType}}"], capture_output=True, text=True, errors="replace")
@@ -217,7 +229,7 @@ def cmd_services_down(a):
 def settings():
     """The ORIOR_* settings that name each service that runs, for a suite's environment: none where no service runs or
     where this machine has no Docker. The suites ignore the cases of a service that has none."""
-    if not os.path.isfile(STATE) or shutil.which("docker") is None:
+    if not os.path.isfile(STATE) or docker_program() is None:
         return {}
     with open(STATE, encoding="utf-8") as kept:
         state = json.load(kept)

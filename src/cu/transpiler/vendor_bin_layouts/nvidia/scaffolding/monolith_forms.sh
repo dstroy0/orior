@@ -84,7 +84,7 @@ OBJECTS=()
 for source in "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}"; do
     object="$OBJECT_OUT/$(basename "$source" .c).o"
     if stale "$source" "$object"; then
-        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -w "${INCLUDES[@]}" -MMD -MF "${object%.o}.d" -c "$source" -o "$object" || exit 1
+        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -w "${INCLUDES[@]}" -MMD -MF "${object%.o}.d" -c "$source" -o "$object" || exit 1
     fi
     OBJECTS+=("$object")
 done
@@ -95,7 +95,7 @@ for source in "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "$CODE
     esac
     object="$OBJECT_OUT/$(basename "$source").o"
     if stale "$source" "$object"; then
-        "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -std=c++20 -O2 -w "${INCLUDES[@]}" -MMD -MF "${object%.o}.d" -x c++ -c "$source" -o "$object" ||
+        "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -w "${INCLUDES[@]}" -MMD -MF "${object%.o}.d" -x c++ -c "$source" -o "$object" ||
             exit 1
     fi
     OBJECTS+=("$object")
@@ -106,14 +106,14 @@ for source in "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.
     "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_class.c"; do
     object="$OBJECT_OUT/$(printf '%s' "${source#"$TOP"/}" | tr '/' '_').o"
     if stale "$source" "$object"; then
-        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -w -I "$TOP/src/cu/engine" -I "$TOP/includes/parsers" \
+        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -O2 -w -I "$TOP/src/cu/engine" -I "$TOP/includes/parsers" \
             -I "$TOP/src/cu/transpiler/lstar/interface" "${FILE_DEFS_MMGR_FLAGS[@]}" -MMD -MF "${object%.o}.d" \
             -c "$source" -o "$object" || exit 1
     fi
     OBJECTS+=("$object")
 done
-"$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -std=c++20 -O2 -Wall "${INCLUDES[@]}" -c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_forms.cpp" -o "$OUT/monolith_forms.o" || exit 1
-"$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" -o "$OUT/monolith_forms" "$OUT/monolith_forms.o" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
+"$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -std=c++20 -O2 -Wall "${INCLUDES[@]}" -c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_forms.cpp" -o "$OUT/monolith_forms.o" || exit 1
+"$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]}" -o "$OUT/monolith_forms" "$OUT/monolith_forms.o" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
 
 # the paths of the rulesets start at the top of the tree, which is where the generator reads them from
 cd "$TOP" || exit 1

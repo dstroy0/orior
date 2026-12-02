@@ -336,11 +336,16 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
             const size_t size = 12u + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = footer->leaf[leaf].path,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR);
             listed[at] = (char *)platform_cell_taken(size, platform_place_g_program_owner, 0);
-            VerbaLinea formed_line_1;
-            ok = (listed[at] != NULL) &&
-                 ((formed_line_1 = mmgr_line_over(listed[at], size), mmgr_line_decimal(&formed_line_1, group, 1u),
-                   mmgr_line_put(&formed_line_1, "/"), mmgr_line_put(&formed_line_1, footer->leaf[leaf].path),
-                   (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at) > 0);
+            ok = (listed[at] != NULL);
+            if (ok)
+            {
+                VerbaLinea formed_line_1 = mmgr_line_over(listed[at], size);
+                mmgr_line_decimal(&formed_line_1, group, 1u);
+                mmgr_line_put(&formed_line_1, "/");
+                mmgr_line_put(&formed_line_1, footer->leaf[leaf].path);
+                (void)mmgr_line_finish(&formed_line_1);
+                ok = (formed_line_1.at > 0ULL);
+            }
             at += 1u;
         }
     }

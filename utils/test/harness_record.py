@@ -31,7 +31,10 @@ import sys
 import threading
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from utils.tools import toolchain_where  # noqa: E402
 
 RECORDINGS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "build", "harness", "recordings")
 SLIDE = os.path.join(os.path.dirname(RECORDINGS), "slide")
@@ -47,13 +50,8 @@ STRIP_WIDTH = 360
 
 
 def ffmpeg():
-    """The ffmpeg program: the PATH's, else the newest winget installed for the user, else None."""
-    found = shutil.which("ffmpeg")
-    if found:
-        return found
-    packages = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Packages")
-    installed = sorted(glob.glob(os.path.join(packages, "Gyan.FFmpeg*", "*", "bin", "ffmpeg.exe")), reverse=True)
-    return installed[0] if installed else None
+    """The ffmpeg program, as this tree's imp finds it, else None."""
+    return toolchain_where.where("ffmpeg")
 
 
 def dxgi_outputs():

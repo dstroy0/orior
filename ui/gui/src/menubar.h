@@ -21,6 +21,7 @@ typedef struct GuiMenubarGlyphsFrameCfg GuiMenubarGlyphsFrameCfg;
 typedef struct GuiMenubarFrameCfg GuiMenubarFrameCfg;
 typedef struct GuiMenubarXCfg GuiMenubarXCfg;
 typedef struct GuiMenubarCfg GuiMenubarCfg;
+typedef struct GuiMenubarItemCfg GuiMenubarItemCfg;
 
 // the titles that the bar holds at max, and the menus open at once at max, one under another. Then the sizes in
 // unscaled pixels:
@@ -106,6 +107,10 @@ int gui_menubar_holds(const GuiMenubarXCfg *args);
 // what the pixel at x, y is on: a title's place into `index`, or a menu's level into `level` and its row into `index`.
 // The rows' count where it is on none of them. CLI_HIT_NONE, CLI_HIT_MENU_TITLE or CLI_HIT_MENU_ROW
 unsigned int gui_menubar_hit(const GuiMenubarXCfg *args);
+// The next control on the way to the item that runs the command `command`, its rectangle at the scale into `rect_out`.
+// That is the item's row where an open menu shows it, the deepest menu first. Else it is the row whose items hold it,
+// or where no menu is open, the title of the menu that holds it. 1, or 0 where nothing on the bar leads to it
+int gui_menubar_item_rect(const GuiMenubarItemCfg *args);
 // the pointer moved to x, y, with the title that it is on marked. 1 where that changed
 int gui_menubar_move(const GuiMenubarGlyphsFrameXCfg *args);
 // the wheel turned `rows` rows at x, y, down where positive. The open menu there scrolls, no further than its ends. 1
@@ -164,6 +169,14 @@ struct GuiMenubarXCfg
 struct GuiMenubarCfg
 {
     GuiMenubar *menubar;
+};
+
+struct GuiMenubarItemCfg
+{
+    const GuiMenubar *menubar_read;
+    int scale;
+    const char *command;
+    GuiRect *rect_out;
 };
 
 typedef struct
@@ -226,6 +239,15 @@ EMBED_TABLE_LAYOUT(GuiMenubarGlyphsFrameNs, titles_draw, menus_draw);
 EMBED_TABLE_STORAGE GuiMenubarGlyphsFrameNs gui_menubar_glyphs_frame EMBED_UNUSED = {
     .titles_draw = gui_menubar_titles_draw,
     .menus_draw = gui_menubar_menus_draw,
+};
+
+typedef struct
+{
+    int (*item_rect)(const GuiMenubarItemCfg *args);
+} GuiMenubarItemNs;
+EMBED_TABLE_LAYOUT(GuiMenubarItemNs, item_rect);
+EMBED_TABLE_STORAGE GuiMenubarItemNs gui_menubar_item EMBED_UNUSED = {
+    .item_rect = gui_menubar_item_rect,
 };
 
 #endif
