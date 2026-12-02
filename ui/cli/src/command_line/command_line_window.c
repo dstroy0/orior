@@ -14,28 +14,31 @@
 #include "../code/git.h"
 #include "../code/symbols.h"
 #include "../comms/link.h"
-#include "../remote/remote_mode.h"
 #include "../debug/debug.h"
 #include "../editor/files.h"
 #include "../editor/watch.h"
 #include "../machine/host.h"
 #include "../machine/reach.h"
 #include "../plugins/plugins.h"
+#include "../remote/remote_mode.h"
 #include "../runs/qry.h"
 #include "../scripts/scripts.h"
 #include "../servers/servers.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
+#include "embed_atomic.h"
 #include "pool.h"
 
 // The window's command line: what the words came to, whether a tree is open, and its path. Then whether the tree is a
-// far host's, in the remote mode
+// far host's, in the remote mode. The window's thread writes the outcome before it starts another thread. It writes
+// the root only while `rooted` is 0, and it stores `rooted` after the root. A reader loads `rooted` before it reads the
+// root. The end clears the root after it stops each thread that reads it
 typedef struct
 {
     CliOutcome outcome;
-    int rooted;
+    embed_atomic_u32 rooted;
     char root[CLI_PATH_MAX_LEN];
-    int remote;
+    embed_atomic_u32 remote;
 } CliCommandLineWindow;
 
 static CliCommandLineWindow s_window;
@@ -91,7 +94,7 @@ static int window_path_order(const void *one, const void *other)
 // check
 static void window_watch_take(const CliWatchBatchCfg *args)
 {
-    const char *const root = s_window.root;
+    const char *const root = cli_command_line_root();
     if (args->lost)
     {
         EMBED_CALL(cli_qry_out_root.runs_lose, CliQryOutRootCfg, .root = root);
@@ -178,7 +181,8 @@ static int window_remote_begun(VerbaLinea *err_msg)
     {
         return 0;
     }
-    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = sizeof(address.name), .byte = '@'});
+    const char *const at =
+        cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = sizeof(address.name), .byte = '@'});
     if ((address.way != CLI_LINK_SSH) || (at == NULL))
     {
         mmgr_line_put(err_msg, "type the remote folder as user@host:folder");
@@ -215,14 +219,14 @@ static int window_remote_begun(VerbaLinea *err_msg)
     }
     // The window starts no program on this machine in the remote mode, and each start refuses at once with why
     platform_programs_closed();
-    s_window.rooted = 1;
-    s_window.remote = 1;
+    EMBED_ATOMIC_STORE(&s_window.rooted, 1u);
+    EMBED_ATOMIC_STORE(&s_window.remote, 1u);
     return 1;
 }
 
 int cli_command_line_remote(void)
 {
-    return s_window.remote;
+    return EMBED_ATOMIC_LOAD(&s_window.remote) != 0u;
 }
 
 void cli_command_line_tree_begin(void (*woken)(void))
@@ -264,10 +268,11 @@ void cli_command_line_tree_begin(void (*woken)(void))
     }
     const unsigned long long size =
         (root != NULL) ? (cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_PATH_MAX_LEN}) + 1ULL) : 0ULL;
-    s_window.rooted = (root != NULL) && (size <= sizeof(s_window.root));
-    if (s_window.rooted)
+    const int rooted = (root != NULL) && (size <= sizeof(s_window.root));
+    if (rooted)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_window.root, .src = root, .bytes = size});
+        EMBED_ATOMIC_STORE(&s_window.rooted, 1u);
         EMBED_CALL(cli_toolchains_root.set_tree, CliToolchainsRootCfg, .root = s_window.root);
         EMBED_CALL(cli_plugins_root.set_tree, CliPluginsRootCfg, .root = s_window.root);
         EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = s_window.root);
@@ -277,7 +282,7 @@ void cli_command_line_tree_begin(void (*woken)(void))
     {
         EMBED_CALL(window_err, CliCommandLineWindowCtx, .err_msg = &err_msg);
     }
-    if (s_window.rooted)
+    if (rooted)
     {
         EMBED_CALL(cli_watch.start, CliWatchCfg, .root = s_window.root, .take = window_watch_take, .context = NULL);
     }
@@ -285,10 +290,10 @@ void cli_command_line_tree_begin(void (*woken)(void))
 
 void cli_command_line_tree_end(void)
 {
-    if (s_window.remote)
+    if (EMBED_ATOMIC_LOAD(&s_window.remote) != 0u)
     {
         cli_remote_mode_ended();
-        s_window.remote = 0;
+        EMBED_ATOMIC_STORE(&s_window.remote, 0u);
     }
     cli_watch_stop();
     // a language server impero started ends with it: on Windows a child outlives its parent
@@ -297,19 +302,19 @@ void cli_command_line_tree_end(void)
     cli_debug_stop_all();
     cli_container_members_end();
     cli_reach_close();
-    s_window.rooted = 0;
+    EMBED_ATOMIC_STORE(&s_window.rooted, 0u);
     EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = NULL);
     s_window.root[0] = '\0';
 }
 
 const char *cli_command_line_root(void)
 {
-    return s_window.rooted ? s_window.root : NULL;
+    return (EMBED_ATOMIC_LOAD(&s_window.rooted) != 0u) ? s_window.root : NULL;
 }
 
 const char *cli_command_line_tree_name(void)
 {
-    if (!s_window.rooted)
+    if (EMBED_ATOMIC_LOAD(&s_window.rooted) == 0u)
     {
         return "";
     }
