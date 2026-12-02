@@ -235,15 +235,17 @@ int program_main(int argc, char **argv)
         {
             if (admitted[field[at]])
             {
-                unsigned long long formed_mark_1;
-                (void)(formed_mark_1 = platform_file_mark(out), mmgr_line_decimal(platform_file_line(out), zs[at], 1u),
-                       mmgr_line_put(platform_file_line(out), " "),
-                       mmgr_line_decimal(platform_file_line(out), ys[at], 1u),
-                       mmgr_line_put(platform_file_line(out), " "),
-                       mmgr_line_decimal(platform_file_line(out), xs[at], 1u),
-                       mmgr_line_put(platform_file_line(out), " "),
-                       mmgr_line_decimal(platform_file_line(out), levels[at], 1u),
-                       mmgr_line_put(platform_file_line(out), "\n"), platform_file_written_since(out, formed_mark_1));
+                const unsigned long long row_mark = platform_file_mark(out);
+                VerbaLinea *const row = platform_file_line(out);
+                mmgr_line_decimal(row, zs[at], 1u);
+                mmgr_line_put(row, " ");
+                mmgr_line_decimal(row, ys[at], 1u);
+                mmgr_line_put(row, " ");
+                mmgr_line_decimal(row, xs[at], 1u);
+                mmgr_line_put(row, " ");
+                mmgr_line_decimal(row, levels[at], 1u);
+                mmgr_line_put(row, "\n");
+                (void)platform_file_written_since(out, row_mark);
             }
         }
         platform_file_close(out);

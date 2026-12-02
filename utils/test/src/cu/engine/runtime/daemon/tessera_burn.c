@@ -66,7 +66,9 @@ int program_main(int count, char **arguments)
     mask = (unsigned long long)process_mask;
     below_normal = GetPriorityClass(GetCurrentProcess()) == BELOW_NORMAL_PRIORITY_CLASS;
 #else
-    (void)kernel_affinity_read(&mask);
+    embed_u64 kernel_mask = 0u;
+    (void)kernel_affinity_read(&kernel_mask);
+    mask = kernel_mask;
     below_normal = kernel_getpriority(KERNEL_PRIO_PROCESS, 0) > 0;
 #endif
     {

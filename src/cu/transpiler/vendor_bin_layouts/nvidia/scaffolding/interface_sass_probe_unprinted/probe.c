@@ -136,11 +136,14 @@ int unprinted_kernel(const char *kernel_text, char *kernel, size_t room)
     }
     const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = kernel_text + 6,
                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ":\r\n");
-    VerbaLinea formed_line_7;
-    return (kernel_text[6u + length] == ':') &&
-           ((formed_line_7 = mmgr_line_over(kernel, room),
-             mmgr_line_put_max(&formed_line_7, kernel_text + 6, (size_t)((int)length)),
-             (void)mmgr_line_finish(&formed_line_7), (int)formed_line_7.at) < (int)room);
+    if (kernel_text[6u + length] != ':')
+    {
+        return 0;
+    }
+    VerbaLinea formed_line_7 = mmgr_line_over(kernel, room);
+    mmgr_line_put_max(&formed_line_7, kernel_text + 6, (size_t)((int)length));
+    (void)mmgr_line_finish(&formed_line_7);
+    return (int)formed_line_7.at < (int)room;
 }
 
 // every instruction of `code`, `count` of them, whose operation bits are `low` and `high`'s, their numbers in order

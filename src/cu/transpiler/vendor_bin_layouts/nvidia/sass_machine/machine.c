@@ -266,30 +266,36 @@ int sass_text_placed(const SassForm *form, char *written, size_t room)
         // A placed constant keeps its bank and its base and places its immediate, `c[0x0][0x160+{<place>}]`. The
         // operand then reads as a constant after the place takes its value.
         const size_t head = (parts.type[operand] == SASS_OPERAND_CONSTANT) ? sass_constant_head(text) : 0u;
-        VerbaLinea formed_line_24;
-        VerbaLinea formed_line_25;
-        VerbaLinea formed_line_26;
-        VerbaLinea formed_line_27;
-        printed =
-            (place == SASS_RUN_NO_PLACE)
-                ? (formed_line_24 = mmgr_line_over(written + at, room - at), mmgr_line_put(&formed_line_24, between),
-                   mmgr_line_put(&formed_line_24, mark), mmgr_line_put(&formed_line_24, text),
-                   (void)mmgr_line_finish(&formed_line_24), (int)formed_line_24.at)
-            : address ? (formed_line_25 = mmgr_line_over(written + at, room - at),
-                         mmgr_line_put(&formed_line_25, between), mmgr_line_put(&formed_line_25, mark),
-                         mmgr_line_put(&formed_line_25, "[{"), mmgr_line_decimal(&formed_line_25, place, 1u),
-                         mmgr_line_put(&formed_line_25, "}"), mmgr_line_put(&formed_line_25, text + inner),
-                         (void)mmgr_line_finish(&formed_line_25), (int)formed_line_25.at)
-            : head != 0u
-                ? (formed_line_26 = mmgr_line_over(written + at, room - at), mmgr_line_put(&formed_line_26, between),
-                   mmgr_line_put(&formed_line_26, mark), mmgr_line_put_max(&formed_line_26, text, (size_t)((int)head)),
-                   mmgr_line_put(&formed_line_26, "{"), mmgr_line_decimal(&formed_line_26, place, 1u),
-                   mmgr_line_put(&formed_line_26, "}]"), (void)mmgr_line_finish(&formed_line_26),
-                   (int)formed_line_26.at)
-                : (formed_line_27 = mmgr_line_over(written + at, room - at), mmgr_line_put(&formed_line_27, between),
-                   mmgr_line_put(&formed_line_27, mark), mmgr_line_put(&formed_line_27, "{"),
-                   mmgr_line_decimal(&formed_line_27, place, 1u), mmgr_line_put(&formed_line_27, "}"),
-                   (void)mmgr_line_finish(&formed_line_27), (int)formed_line_27.at);
+        VerbaLinea operand_line = mmgr_line_over(written + at, room - at);
+        mmgr_line_put(&operand_line, between);
+        mmgr_line_put(&operand_line, mark);
+        if (place == SASS_RUN_NO_PLACE)
+        {
+            mmgr_line_put(&operand_line, text);
+        }
+        else if (address)
+        {
+            mmgr_line_put(&operand_line, "[{");
+            mmgr_line_decimal(&operand_line, place, 1u);
+            mmgr_line_put(&operand_line, "}");
+            mmgr_line_put(&operand_line, text + inner);
+        }
+        else if (head != 0u)
+        {
+            mmgr_line_put_max(&operand_line, text, head);
+            mmgr_line_put(&operand_line, "{");
+            mmgr_line_decimal(&operand_line, place, 1u);
+            mmgr_line_put(&operand_line, "}]");
+        }
+        else
+        {
+            mmgr_line_put(&operand_line, "{");
+            mmgr_line_decimal(&operand_line, place, 1u);
+            mmgr_line_put(&operand_line, "}");
+        }
+        (void)mmgr_line_finish(&operand_line);
+        // an operand is far shorter than an int holds
+        printed = (int)operand_line.at;
         at += (printed > 0) ? (size_t)printed : room;
     }
     return (at < room) ? 1 : 0;
@@ -423,8 +429,7 @@ int sass_machine_write(const SassMachine *machine, const char *path)
                   "# line holds an operation, and the type and mark of each printed operand. Then it holds the "
                   "encoding" SASS_LINE_END
                   "# that the probe first saw the form with, and the instruction that it saw it as. The format is "
-                  "the" SASS_LINE_END
-                  "# comment at the head of sass_machine.h." SASS_LINE_END);
+                  "the" SASS_LINE_END "# comment at the head of sass_machine.h." SASS_LINE_END);
     mmgr_line_put(&file, "part ");
     mmgr_line_put(&file, machine->part);
     mmgr_line_put(&file, SASS_LINE_END);

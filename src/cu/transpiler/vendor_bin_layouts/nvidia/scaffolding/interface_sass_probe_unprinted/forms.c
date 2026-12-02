@@ -245,21 +245,30 @@ static int unprinted_operand(const char *base, unsigned int type, unsigned int m
         return (int)formed_line_44.at < (int)room;
     }
     case SASS_OPERAND_IMMEDIATE: {
-        VerbaLinea formed_line_63;
-        return (place != 0u) && ((formed_line_63 = mmgr_line_over(operand, room),
-                                  mmgr_line_put(&formed_line_63, displayed), mmgr_line_put(&formed_line_63, base),
-                                  (void)mmgr_line_finish(&formed_line_63), (int)formed_line_63.at) < (int)room);
+        if (place == 0u)
+        {
+            return 0;
+        }
+        VerbaLinea formed_line_63 = mmgr_line_over(operand, room);
+        mmgr_line_put(&formed_line_63, displayed);
+        mmgr_line_put(&formed_line_63, base);
+        (void)mmgr_line_finish(&formed_line_63);
+        return (int)formed_line_63.at < (int)room;
     }
     case SASS_OPERAND_CONSTANT: {
-        VerbaLinea formed_line_64;
-        return (place != 0u) &&
-               ((formed_line_64 = mmgr_line_over(operand, room), mmgr_line_put(&formed_line_64, displayed),
-                 mmgr_line_put(&formed_line_64,
-                               (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = base,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "c[0x0]", .ci = EMBED_FALSE))
-                                   ? "c[0x0][0x0]"
-                                   : base),
-                 (void)mmgr_line_finish(&formed_line_64), (int)formed_line_64.at) < (int)room);
+        if (place == 0u)
+        {
+            return 0;
+        }
+        VerbaLinea formed_line_64 = mmgr_line_over(operand, room);
+        mmgr_line_put(&formed_line_64, displayed);
+        mmgr_line_put(&formed_line_64,
+                      (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = base, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = "c[0x0]", .ci = EMBED_FALSE))
+                          ? "c[0x0][0x0]"
+                          : base);
+        (void)mmgr_line_finish(&formed_line_64);
+        return (int)formed_line_64.at < (int)room;
     }
     default:
         return 0;
