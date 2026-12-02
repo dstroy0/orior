@@ -248,7 +248,7 @@ int sass_questions_compile(SassProbe *probe)
         mmgr_line_put(&buffer_line, "/cubins.out");
         (void)mmgr_line_finish(&buffer_line);
     }
-    char *const command[] = {(char *)probe->prober, "cubins", (char *)probe->folder, NULL};
+    const char *const command[] = {probe->prober, "cubins", probe->folder, NULL};
     const int status = sass_run(command, output);
     sass_compiles_count(sass_output());
     if ((status != 0) || !sass_questions_read(probe, sass_output()))

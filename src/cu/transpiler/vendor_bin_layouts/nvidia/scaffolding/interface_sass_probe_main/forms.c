@@ -53,7 +53,7 @@ int sass_list(SassProbe *probe, const char *name, SassListing *listing)
         mmgr_line_put(&buffer_line, ".sass");
         (void)mmgr_line_finish(&buffer_line);
     }
-    char *const command[] = {"nvdisasm", "-c", "-hex", cubin, NULL};
+    const char *const command[] = {"nvdisasm", "-c", "-hex", cubin, NULL};
     const int status = sass_run(command, output);
     if (status != 0)
     {
@@ -92,7 +92,7 @@ int sass_list(SassProbe *probe, const char *name, SassListing *listing)
         mmgr_line_put(&buffer_line, ".elf");
         (void)mmgr_line_finish(&buffer_line);
     }
-    char *const elf[] = {"cuobjdump", "-elf", cubin, NULL};
+    const char *const elf[] = {"cuobjdump", "-elf", cubin, NULL};
     const int elf_status = sass_run(elf, output);
     if (elf_status != 0)
     {

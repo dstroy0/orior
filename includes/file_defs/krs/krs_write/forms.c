@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // forms.c: the forms: the vendor's run, the forms, costs and givens read, a form's cost and given, and the forms of a
 // word ranked
-#include "../../../platform/platform.h"
 #include "../../../parsers/line_read.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "krs_write_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -60,7 +60,7 @@ static unsigned int s_givens;
 int krs_vendor_run(char *const *word)
 {
     // the interface's command is a list of words it does not write to; the casts only meet its declared type
-    char *const command[] = {word[6], word[2], word[3], word[4], word[5], (char *)FORMS_BLOB_NAME, (char *)"krs", NULL};
+    const char *const command[] = {word[6], word[2], word[3], word[4], word[5], FORMS_BLOB_NAME, "krs", NULL};
     return vendor_writer_run(command, KRS_MACHINE_NAME, "orior_krs_write", NULL);
 }
 

@@ -65,8 +65,7 @@ int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigne
 // Its output goes to the run as KHW_MACHINE_NAME. The result is 1 where it ended clean
 int khw_vendor_run(const char *mode, const char *answers)
 {
-    char *const command[] = {(char *)s_machine_writer, (char *)s_part,  (char *)s_path, (char *)s_layout,
-                             (char *)s_mnemonics,      (char *)answers, (char *)mode,   NULL};
+    const char *const command[] = {s_machine_writer, s_part, s_path, s_layout, s_mnemonics, answers, mode, NULL};
     return vendor_writer_run(command, KHW_MACHINE_NAME, "khw_write", mode);
 }
 

@@ -86,7 +86,7 @@ int run_channel_carried(RunQuestion *question)
         return 0;
     }
     // the interface's command is a list of words it does not write to; the cast only meets its declared type
-    char *command[RUN_CARRIER_WORDS + 8u];
+    const char *command[RUN_CARRIER_WORDS + 8u];
     unsigned int words = 0u;
     for (; words < s_channel.words; words += 1u)
     {
@@ -283,13 +283,13 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
             return answered;
         }
         // the interface's command is a list of words it does not write to; the cast only meets its declared type
-        char *command[RUN_CARRIER_WORDS + 4u];
+        const char *command[RUN_CARRIER_WORDS + 4u];
         unsigned int words = 0u;
         for (; words < s_channel.words; words += 1u)
         {
             command[words] = s_channel.word[words];
         }
-        command[words] = (char *)"--list";
+        command[words] = "--list";
         command[words + 1u] = list_name;
         command[words + 2u] = NULL;
         // the call gives the process the limit of each question for every question that it carries, and its output

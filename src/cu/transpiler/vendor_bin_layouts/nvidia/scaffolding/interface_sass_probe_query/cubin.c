@@ -70,9 +70,8 @@ static int sass_cubin_run(SassProbe *probe, const char *path, unsigned int first
     }
     // one case of eight words, none of the other seven zero, so that the call never queries a question that divides for
     // a zero divisor
-    char *const command[] = {(char *)probe->prober, (char *)"run",      (char *)path,       first_word,
-                             (char *)"00000007",    (char *)"00000003", (char *)"00000005", (char *)"00000002",
-                             (char *)"00000009",    (char *)"00000001", (char *)"00000004", NULL};
+    const char *const command[] = {probe->prober, "run",      path,       first_word, "00000007", "00000003",
+                                   "00000005",    "00000002", "00000009", "00000001", "00000004", NULL};
     const int status = sass_run(command, output);
     const char *const line = (status == 0) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sass_output(),
                                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "answered ",

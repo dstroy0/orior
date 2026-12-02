@@ -53,7 +53,7 @@ static int interface_ptx_probe(InterfacePtxTest *test, const char *question, Int
         mmgr_line_put(&buffer_line, ".out");
         (void)mmgr_line_finish(&buffer_line);
     }
-    char *const command[] = {(char *)test->probe, (char *)question, NULL};
+    const char *const command[] = {test->probe, question, NULL};
     const InterfaceProbe probe = {command, path, INTERFACE_PTX_LIMIT};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .bytes = sizeof(*answer), .val = 0);
     answer->output = s_interface_ptx_output;

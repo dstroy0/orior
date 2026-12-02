@@ -8,8 +8,7 @@
 #include "../../src/cu/transpiler/lstar/interface/interface.h"
 #include "qry/writer/qry_member.h"
 
-
-int vendor_writer_run(char *const *command, const char *machine_name, const char *program, const char *mode)
+int vendor_writer_run(const char *const *command, const char *machine_name, const char *program, const char *mode)
 {
     static char s_output[65536];
     const InterfaceProbe probe = {command, NULL, 0ULL};

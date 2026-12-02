@@ -14,7 +14,7 @@ extern "C"
     // word is the path of the writer. Its output comes back over the pipe of the interface. The call prints it and
     // passes it to the run as the blob `machine_name`. The return is 1 where the writer ended clean. Else the call
     // prints a line that names `program`, and the mode of the writer where `mode` is not NULL, and returns 0
-    int vendor_writer_run(char *const *command, const char *machine_name, const char *program, const char *mode);
+    int vendor_writer_run(const char *const *command, const char *machine_name, const char *program, const char *mode);
 
 #ifdef __cplusplus
 }

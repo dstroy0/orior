@@ -84,7 +84,7 @@ int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
         return -1;
     }
     // the interface's command is a list of words it does not write to; the casts only meet its declared type
-    char *const command[] = {(char *)s_nvdisasm, (char *)"--binary", (char *)s_architecture, stream_path, NULL};
+    const char *const command[] = {s_nvdisasm, "--binary", s_architecture, stream_path, NULL};
     InterfaceAnswer answer;
     const unsigned long long vendor_began = msq_now();
     // the call reads again where the output ran past the room that it got, with the room grown to hold it

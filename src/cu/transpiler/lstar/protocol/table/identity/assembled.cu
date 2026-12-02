@@ -63,14 +63,14 @@ static void vendor_assembled_on(const char *machine, const char *const *texts, u
         return;
     }
     // the writer's words: its program and part, the machine file, the layout and mnemonics, the blob and the mode
-    char *command[] = {s_writer.program,
-                       s_writer.part,
-                       const_cast<char *>(machine),
-                       s_writer.layout,
-                       s_writer.mnemonics,
-                       const_cast<char *>(ASSEMBLE_TEXTS),
-                       const_cast<char *>("assemble"),
-                       NULL};
+    const char *command[] = {s_writer.program,
+                             s_writer.part,
+                             const_cast<char *>(machine),
+                             s_writer.layout,
+                             s_writer.mnemonics,
+                             const_cast<char *>(ASSEMBLE_TEXTS),
+                             const_cast<char *>("assemble"),
+                             NULL};
     const InterfaceProbe probe = {command, NULL, 0ULL};
     InterfaceAnswer answer = {};
     answer.output = s_writer_output;

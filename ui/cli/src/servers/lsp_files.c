@@ -477,8 +477,8 @@ int cli_lsp_close(const CliLspErrMsgTextCfg *args)
     char uri[CLI_LSP_URI];
     EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
-    const LspFilesRead closed = {args->lsp, uri, CLI_LSP_FILES, 0, NULL, 0ULL};
-    files_run(files_closed_job, (void *)&closed);
+    LspFilesRead closed = {args->lsp, uri, CLI_LSP_FILES, 0, NULL, 0ULL};
+    files_run(files_closed_job, &closed);
     const CliLspPart message[3] = {
         CLI_LSP_RAW(
             "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{\"textDocument\":{\"uri\":\""),

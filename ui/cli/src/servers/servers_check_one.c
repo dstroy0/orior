@@ -611,8 +611,8 @@ EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
     {
         return 0;
     }
-    const ReceivedWait waited = {args->checker, key, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
-    received_run(received_waited_job, (void *)&waited);
+    ReceivedWait waited = {args->checker, key, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_waited_job, &waited);
     EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 1);
     char quiet[1024];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
@@ -624,8 +624,8 @@ EMBED_INLINE int check_one_free(const ServersCheckOneCtx *args)
     if (!sent)
     {
         EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 0);
-        const ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
-        received_run(received_ended_job, (void *)&ended);
+        ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+        received_run(received_ended_job, &ended);
     }
     return sent;
 }
@@ -765,8 +765,8 @@ static int check_one_window(const CliServersWindowCfg *args)
         sliced->stopped = 1;
         return 0;
     }
-    const ReceivedWait waited = {checker, sliced->key, 1, {NULL, 0u, 0u}, NULL, 0ULL, 0};
-    received_run(received_waited_job, (void *)&waited);
+    ReceivedWait waited = {checker, sliced->key, 1, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_waited_job, &waited);
     EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = sliced->uri, .open = 1);
     char quiet[1024];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
@@ -813,10 +813,10 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     CliServersCheckSliced sliced = {args->checker, path, uri, key, args->one, sink, 0, 0, {NULL}, 0};
     char *const gathered_cell =
         g_platform_guard->temporary_buf_alloc(CLI_SERVERS_GATHERED_CAPACITY, g_cli_servers_owner);
-    const ReceivedWait lined = {args->checker, NULL, 0, mmgr_line_over(gathered_cell, CLI_SERVERS_GATHERED_CAPACITY),
-                                NULL,          0ULL, 0};
-    received_run(received_ungathered_job, (void *)&lined);
-    received_run(received_line_job, (void *)&lined);
+    ReceivedWait lined = {args->checker, NULL, 0, mmgr_line_over(gathered_cell, CLI_SERVERS_GATHERED_CAPACITY),
+                          NULL,          0ULL, 0};
+    received_run(received_ungathered_job, &lined);
+    received_run(received_line_job, &lined);
     char quiet[1024];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
     platform_text_begun(&sliced.all, CLI_SERVERS_GATHERED_CAPACITY, platform_place_g_cli_servers_owner,
@@ -835,8 +835,8 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     const int editors =
         !ours && EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = args->one->server, .path = path);
     EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 0);
-    const ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
-    received_run(received_ended_job, (void *)&ended);
+    ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_ended_job, &ended);
     if (ours)
     {
         EMBED_CALL(cli_servers_key_checker_internal.let_go_get, CliServersKeyCheckerCtx, .key = key);
@@ -847,8 +847,8 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
                          .err_msg = &err_msg);
         EMBED_CALL(cli_servers_path_lsp_internal.slice_close, CliServersPathLspCtx, .path = path);
     }
-    const ReceivedWait ungathered = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
-    received_run(received_ungathered_job, (void *)&ungathered);
+    ReceivedWait ungathered = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_ungathered_job, &ungathered);
     EMBED_CALL(cli_servers_internal.request_end, CliServersCtx, .server_read = args->one->server);
     mmgr_line_ch(&sliced.all.line, ']');
     if (cut && !sliced.stopped && !editors && mmgr_line_ok(&sliced.all.line))
@@ -860,8 +860,8 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     }
     platform_text_ended(&sliced.all);
     // the wait's line set to none in a job before its cell goes back, so that no reader writes into the cell after
-    const ReceivedWait unlined = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
-    received_run(received_line_job, (void *)&unlined);
+    ReceivedWait unlined = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_line_job, &unlined);
     g_platform_guard->persistent_buf_release(gathered_cell, g_cli_servers_owner);
 }
 
@@ -905,8 +905,8 @@ EMBED_INLINE void check_one_run(const ServersCheckOneCtx *args)
                .one = args->one, .sink = args->sink);
     const int ours = EMBED_CALL(cli_servers_uri_internal.check_open, CliServersUriCtx, .uri = uri);
     EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 0);
-    const ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
-    received_run(received_ended_job, (void *)&ended);
+    ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_ended_job, &ended);
     if (ours)
     {
         EMBED_CALL(cli_servers_key_checker_internal.let_go_get, CliServersKeyCheckerCtx, .key = key);

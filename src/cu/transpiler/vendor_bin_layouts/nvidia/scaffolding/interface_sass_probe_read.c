@@ -13,7 +13,7 @@
 
 static char s_sass_output[SASS_OUTPUT_CAPACITY];
 
-int sass_run(char *const *command, const char *output_path)
+int sass_run(const char *const *command, const char *output_path)
 {
     const InterfaceProbe probe = {command, output_path, SASS_LIMIT};
     InterfaceAnswer answer;
@@ -365,7 +365,7 @@ static int sass_decode_pass(const char *architecture, const char *path, const un
         }
         return -1;
     }
-    char *const command[] = {"nvdisasm", "--binary", (char *)architecture, binary, NULL};
+    const char *const command[] = {"nvdisasm", "--binary", architecture, binary, NULL};
     const int status = sass_run(command, output);
     if (status != 0)
     {

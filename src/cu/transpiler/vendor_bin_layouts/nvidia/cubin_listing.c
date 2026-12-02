@@ -54,8 +54,8 @@ static unsigned int s_starts = 0u;
 static int listing_read(const char *nvdisasm, const char *architecture, char *path)
 {
     char binary[] = "--binary";
-    char *const raw[] = {(char *)nvdisasm, binary, (char *)architecture, path, NULL};
-    char *const whole[] = {(char *)nvdisasm, path, NULL};
+    const char *const raw[] = {nvdisasm, binary, architecture, path, NULL};
+    const char *const whole[] = {nvdisasm, path, NULL};
     for (unsigned int tried = 0u; tried < 2u; tried += 1u)
     {
         InterfaceAnswer answer;

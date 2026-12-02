@@ -63,7 +63,9 @@ static void stores_removed_job(void *context)
 
 void cli_servers_store_removed(const CliKeyedKeyAdjacentCfg *args)
 {
-    cli_servers_stores_run(stores_removed_job, (void *)args);
+    // the job reads a copy of the call's own, which outlives it: the run returns as the job ends
+    CliKeyedKeyAdjacentCfg removed = *args;
+    cli_servers_stores_run(stores_removed_job, &removed);
 }
 
 // the clear made, as a job of the stores ring
@@ -75,7 +77,9 @@ static void stores_cleared_job(void *context)
 
 void cli_servers_store_cleared(const CliKeyedNameCfg *args)
 {
-    cli_servers_stores_run(stores_cleared_job, (void *)args);
+    // the job reads a copy of the call's own, which outlives it: the run returns as the job ends
+    CliKeyedNameCfg cleared = *args;
+    cli_servers_stores_run(stores_cleared_job, &cleared);
 }
 
 // the stores that the code reads a file's report from, in the order of its diagnostics: its server's and its checkers'

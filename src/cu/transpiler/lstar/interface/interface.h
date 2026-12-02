@@ -65,7 +65,7 @@ extern "C"
     // Its input is empty
     typedef struct
     {
-        char *const *command;
+        const char *const *command;
         const char *output_path;
         unsigned long long limit_microseconds;
     } InterfaceProbe;

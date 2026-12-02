@@ -9,11 +9,11 @@
 
 // The words `command`, ended by NULL, run as a process with `limit_microseconds`. What it printed goes back as the
 // returned blob. The return is the code that it exited with, or -1 where it did not start or did not exit by itself
-static long long run_channel_airlock_ran(char *const *command, unsigned long long limit_microseconds,
+static long long run_channel_airlock_ran(const char *const *command, unsigned long long limit_microseconds,
                                          const char *member)
 {
     // the interface's command is a list of words it does not write to; the cast only meets its declared type
-    const InterfaceProbe probe = {(char **)command, NULL, limit_microseconds};
+    const InterfaceProbe probe = {command, NULL, limit_microseconds};
     InterfaceAnswer answer = {0};
     answer.output = s_airlock_output;
     answer.output_capacity = sizeof(s_airlock_output);
@@ -91,7 +91,7 @@ static int run_channel_airlock_passed(unsigned int questions)
     const unsigned long long limit = s_channel.limit_microseconds * ((questions != 0u) ? questions : 1u);
     char list_option[] = "--list";
     char list_name[] = RUN_AIRLOCK_LIST;
-    char *command[RUN_CARRIER_WORDS + 4u];
+    const char *command[RUN_CARRIER_WORDS + 4u];
     unsigned int words = 0u;
     for (; words < s_channel.pop_words; words += 1u)
     {

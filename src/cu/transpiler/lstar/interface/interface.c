@@ -3,8 +3,8 @@
 // interface.c: a probe run through the interface. The probe starts through the platform's programs, and its output
 // comes back through a pipe or a file. It runs to its end or its limit. The rule of its end is the system's
 // (platform/windows/windows_probe.c, platform/posix/posix_probe.c).
-#include "memoria_operor/memoria_operor.h"
 #include "interface_internal.h"
+#include "memoria_operor/memoria_operor.h"
 
 // `read` bytes of the probe's output at `piece` stored in the answer, as many as its capacity holds past the `*total`
 // before them, and counted whole
@@ -63,7 +63,7 @@ static long interface_probe_start(const InterfaceProbe *probe, InterfaceAnswer *
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     PlatformRefusal refusal = {0u, 0ULL};
     // the probe's command is the words of a program that it runs and writes to none of
-    const PlatformStart start = {.words = (const char *const *)probe->command,
+    const PlatformStart start = {.words = probe->command,
                                  .output = (probe->output_path != NULL) ? PLATFORM_OUTPUT_FILE : PLATFORM_OUTPUT_JOINED,
                                  .output_path = probe->output_path,
                                  .detached = 1,

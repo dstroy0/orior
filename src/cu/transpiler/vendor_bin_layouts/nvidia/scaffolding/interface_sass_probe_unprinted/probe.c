@@ -236,10 +236,8 @@ int unprinted_run(const unsigned char *code, unsigned long long code_size, unsig
         (void)mmgr_line_finish(&buffer_line);
     }
     // one case of eight words, none of the other seven zero, the case that every question of the probe tests over
-    char *const command[] = {(char *)s_runner,   (char *)"run",      cubin,
-                             (char *)"0000000b", (char *)"00000007", (char *)"00000003",
-                             (char *)"00000005", (char *)"00000002", (char *)"00000009",
-                             (char *)"00000001", (char *)"00000004", NULL};
+    const char *const command[] = {s_runner,   "run",      cubin,      "0000000b", "00000007", "00000003",
+                                   "00000005", "00000002", "00000009", "00000001", "00000004", NULL};
     const InterfaceProbe probe = {command, output, UNPRINTED_LIMIT};
     InterfaceAnswer answer;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = sizeof(answer), .val = 0);

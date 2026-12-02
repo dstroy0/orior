@@ -69,8 +69,8 @@ int query_interface_run(const QueryWalk *walk, const QueryInterfaceDriver *drive
         query_interface_hex(turns, walk->turns);
         query_interface_hex(word, walk->word);
         // the interface's command is a list of words it does not write to; the cast only meets its declared type
-        char *const qualified[] = {(char *)walk->program, qualifier, from, count, stride, turns, word, NULL};
-        char *const spanned[] = {(char *)walk->program, from, count, stride, NULL};
+        const char *const qualified[] = {walk->program, qualifier, from, count, stride, turns, word, NULL};
+        const char *const spanned[] = {walk->program, from, count, stride, NULL};
         const InterfaceProbe probe = {(driver->takes_qualifier != 0) ? qualified : spanned, NULL,
                                       walk->limit_microseconds};
         InterfaceAnswer answer = {0};

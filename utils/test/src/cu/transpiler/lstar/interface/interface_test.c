@@ -74,8 +74,9 @@ static void interface_test_check(InterfaceTest *test, int passed, const char *wh
 }
 
 // one probe run to its end, its answer printed whole; 0 where the interface itself failed
-static int interface_test_probe(InterfaceTest *test, const char *name, char *const *command, unsigned long long limit,
-                                InterfaceAnswer *answer, char *output, unsigned long long capacity)
+static int interface_test_probe(InterfaceTest *test, const char *name, const char *const *command,
+                                unsigned long long limit, InterfaceAnswer *answer, char *output,
+                                unsigned long long capacity)
 {
     char path[1024];
     {
@@ -139,7 +140,7 @@ static int interface_test_probe(InterfaceTest *test, const char *name, char *con
 static void interface_test_fault(InterfaceTest *test, const char *question, unsigned long long windows_code,
                                  int posix_signal, InterfaceFault fault)
 {
-    char *const command[] = {(char *)test->probe, (char *)question, NULL};
+    const char *const command[] = {test->probe, question, NULL};
     InterfaceAnswer answer;
     char output[INTERFACE_TEST_CAPACITY];
     char what[256];
@@ -182,7 +183,7 @@ static void interface_test_fault(InterfaceTest *test, const char *question, unsi
 // a question the part answers where another faults: the probe exits 0, having printed exactly `printed`
 static void interface_test_answered(InterfaceTest *test, const char *question, const char *printed)
 {
-    char *const command[] = {(char *)test->probe, (char *)question, NULL};
+    const char *const command[] = {test->probe, question, NULL};
     InterfaceAnswer answer;
     char output[INTERFACE_TEST_CAPACITY];
     char what[256];
@@ -208,7 +209,7 @@ static void interface_test_answered(InterfaceTest *test, const char *question, c
 // the interface retries from a fresh process, and the answer is the plain exit
 static void interface_test_fresh(InterfaceTest *test, const char *after)
 {
-    char *const command[] = {(char *)test->probe, "exit", "0", NULL};
+    const char *const command[] = {test->probe, "exit", "0", NULL};
     InterfaceAnswer answer;
     char what[256];
     const int result = interface_test_probe(test, "fresh", command, INTERFACE_TEST_LIMIT, &answer, NULL, 0ULL);
@@ -239,7 +240,7 @@ int program_main(int count, char **arguments)
     InterfaceAnswer answer;
     char output[INTERFACE_TEST_CAPACITY];
 
-    char *const exit_zero[] = {(char *)test.probe, "exit", "0", NULL};
+    const char *const exit_zero[] = {test.probe, "exit", "0", NULL};
     int result =
         interface_test_probe(&test, "exit_0", exit_zero, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
     interface_test_check(&test,
@@ -247,13 +248,13 @@ int program_main(int count, char **arguments)
                              (answer.fault == INTERFACE_FAULT_NONE) && (answer.output_bytes == 0ULL),
                          "exit 0 exits 0 with no output");
 
-    char *const exit_three[] = {(char *)test.probe, "exit", "3", NULL};
+    const char *const exit_three[] = {test.probe, "exit", "3", NULL};
     result = interface_test_probe(&test, "exit_3", exit_three, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
     interface_test_check(&test, result && (answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 3ULL),
                          "exit 3 exits 3");
 
     // the output and the errors land in one file, in the order written
-    char *const write_words[] = {(char *)test.probe, "write", "a word with spaces", NULL};
+    const char *const write_words[] = {test.probe, "write", "a word with spaces", NULL};
     const char written[] = "out: a word with spaces\nerr: a word with spaces\n";
     result = interface_test_probe(&test, "write", write_words, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
     const size_t written_length =
@@ -308,7 +309,7 @@ int program_main(int count, char **arguments)
                          INTERFACE_FAULT_ABORT);
     interface_test_fresh(&test, "an abort");
 
-    char *const hang[] = {(char *)test.probe, "hang", NULL};
+    const char *const hang[] = {test.probe, "hang", NULL};
     result = interface_test_probe(&test, "hang", hang, INTERFACE_TEST_HANG_LIMIT, &answer, output, sizeof(output));
     interface_test_check(&test,
                          result && (answer.ending == INTERFACE_ENDING_OUT_OF_TIME) &&
@@ -317,7 +318,7 @@ int program_main(int count, char **arguments)
                          "a probe that hangs is ended once its 0.5 s limit runs out, and reaped within 5 s of it");
     interface_test_fresh(&test, "a probe ended for its time");
 
-    char *const absent[] = {"interface_probe_no_such_program", NULL};
+    const char *const absent[] = {"interface_probe_no_such_program", NULL};
     result = interface_test_probe(&test, "absent", absent, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
     interface_test_check(&test, result && (answer.ending == INTERFACE_ENDING_NOT_STARTED),
                          "a program that is not there is not started");
@@ -356,7 +357,7 @@ int program_main(int count, char **arguments)
         mmgr_line_decimal(&buffer_line, INTERFACE_TEST_FLOOD, 1u);
         (void)mmgr_line_finish(&buffer_line);
     }
-    char *const flood[] = {(char *)test.probe, "flood", flood_bytes, NULL};
+    const char *const flood[] = {test.probe, "flood", flood_bytes, NULL};
     result = interface_test_probe(&test, "flood_piped", flood, INTERFACE_TEST_LIMIT, &answer, output, sizeof(output));
     interface_test_check(
         &test,
