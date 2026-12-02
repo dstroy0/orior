@@ -8,6 +8,7 @@
 // Its rows are types, a number a row, laid out as the ask opens. An answer passes the field's text to the continuation,
 // with the ask already cleared. Thus the continuation can open another
 #include "prompt.h"
+#include "job_ring.h"
 
 // the bytes the sentence, the statement and the labels take at max, each with its end
 #define PROMPT_TEXTS                                                                                                   \
@@ -40,6 +41,9 @@ typedef struct
 
 static Prompt s_prompt;
 
+// The jobs of the ask, on a claim and job ring of their own. Only a job reads and writes them
+static CliJobRing s_prompt_jobs = CLI_JOB_RING_INIT(s_prompt_jobs);
+
 typedef struct
 {
     const char *text;
@@ -59,11 +63,29 @@ EMBED_INLINE unsigned long long characters_counted(const PromptCtx *args)
     return characters;
 }
 
-void cli_prompt_close(const CliPromptCfg *args)
+static void cli_prompt_close_run(const CliPromptCfg *args)
 {
     (void)args;
     EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &s_prompt.field, .owner = g_cli_command_line_owner);
     memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = sizeof(s_prompt)});
+}
+
+// One cli_prompt_close as a job: what the caller asks
+typedef struct
+{
+    const CliPromptCfg *args;
+} CliPromptCloseJob;
+
+static void cli_prompt_close_job(void *context)
+{
+    CliPromptCloseJob *const job = context;
+    cli_prompt_close_run(job->args);
+}
+
+void cli_prompt_close(const CliPromptCfg *args)
+{
+    CliPromptCloseJob job = {args};
+    cli_job_ring_run(&s_prompt_jobs, cli_prompt_close_job, &job);
 }
 
 // the field's text copied out of the typed text's cell into the prompt's own buffer, which the rows read, and its
@@ -76,7 +98,7 @@ EMBED_INLINE void field_refreshed(const PromptCtx *args)
     s_prompt.characters = EMBED_CALL(characters_counted, PromptCtx, .text = s_prompt.text, .size = length);
 }
 
-int cli_prompt_open(const CliPromptCfg *args)
+static int cli_prompt_open_run(const CliPromptCfg *args)
 {
     EMBED_CALL(cli_prompt.close, CliPromptCfg, .at = 0u);
     const unsigned int count = (args->count < CLI_PROMPT_CHOICES) ? args->count : CLI_PROMPT_CHOICES;
@@ -155,57 +177,154 @@ int cli_prompt_open(const CliPromptCfg *args)
     return 1;
 }
 
-// What one call of cli_prompt_answer works in, a cell of the temporary tier that the call takes and gives back
+// One cli_prompt_open as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    Prompt answered;
-} CliPromptAnswerCell;
+    const CliPromptCfg *args;
+    int out;
+} CliPromptOpenJob;
 
-// cli_prompt_answer, working in `cell`
-static int cli_prompt_answer_with(const CliPromptCfg *args, CliPromptAnswerCell *cell)
+static void cli_prompt_open_job(void *context)
 {
-    if (!s_prompt.asked || ((args->at >= s_prompt.choices) && (args->at != CLI_PROMPT_NONE)))
+    CliPromptOpenJob *const job = context;
+    job->out = cli_prompt_open_run(job->args);
+}
+
+int cli_prompt_open(const CliPromptCfg *args)
+{
+    CliPromptOpenJob job = {args, 0};
+    cli_job_ring_run(&s_prompt_jobs, cli_prompt_open_job, &job);
+    return job.out;
+}
+
+// The ask that an answer took out of the store: the button `at`, the field and its text, and the continuation with
+// its context. It is a cell of the temporary tier that the answer takes and gives back
+typedef struct
+{
+    unsigned int at;
+    CliTyped field;
+    char text[CLI_PROMPT_FIELD_MAX];
+    void (*then)(const CliPromptCfg *args);
+    void *context;
+} CliPromptAnswered;
+
+// One take of the ask as a job: the button `at`, or the first button where `enter` is 1 and none where it has none.
+// Then the cell that the ask goes into, and whether the job took it
+typedef struct
+{
+    unsigned int at;
+    int enter;
+    CliPromptAnswered *answered;
+    int out;
+} PromptTakeJob;
+
+// The ask taken out of the store into the job's cell, and the store cleared. The field's cell goes with it, and the
+// caller releases it. Thus the continuation can open the next ask
+static void prompt_take_job(void *context)
+{
+    PromptTakeJob *const job = context;
+    const unsigned int at = job->enter ? ((s_prompt.choices != 0u) ? 0u : CLI_PROMPT_NONE) : job->at;
+    if (!s_prompt.asked || ((at >= s_prompt.choices) && (at != CLI_PROMPT_NONE)))
+    {
+        return;
+    }
+    job->answered->at = at;
+    job->answered->field = s_prompt.field;
+    memor.cpy(&(MemoriaCfg){.dst = job->answered->text, .src = s_prompt.text, .bytes = sizeof(s_prompt.text)});
+    job->answered->then = s_prompt.then;
+    job->answered->context = s_prompt.context;
+    memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = sizeof(s_prompt)});
+    job->out = 1;
+}
+
+typedef struct
+{
+    unsigned int at;
+    int enter;
+} PromptAnswerCtx;
+
+// The ask answered with the button `at`, or with Enter's button where `enter` is 1. Its continuation runs outside the
+// jobs of the ask, and its field's cell goes back after it. 1, or 0 where no ask took the answer
+static int prompt_answered(const PromptAnswerCtx *args)
+{
+    CliPromptAnswered *const answered =
+        g_platform_guard->temporary_buf_alloc(sizeof(*answered), g_cli_command_line_owner);
+    if (answered == NULL)
     {
         return 0;
     }
-    // the ask cleared before its continuation runs, which may open the next; its cells released after
-    cell->answered = s_prompt;
-    memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = sizeof(s_prompt)});
-    if (cell->answered.then != NULL)
+    PromptTakeJob job = {args->at, args->enter, answered, 0};
+    cli_job_ring_run(&s_prompt_jobs, prompt_take_job, &job);
+    if (job.out && (answered->then != NULL))
     {
-        EMBED_CALL(cell->answered.then, CliPromptCfg, .at = args->at, .text = cell->answered.text,
-                   .size = cell->answered.field.length, .context = cell->answered.context);
+        EMBED_CALL(answered->then, CliPromptCfg, .at = answered->at, .text = answered->text,
+                   .size = answered->field.length, .context = answered->context);
     }
-    EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &cell->answered.field, .owner = g_cli_command_line_owner);
-    return 1;
+    if (job.out)
+    {
+        EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &answered->field, .owner = g_cli_command_line_owner);
+    }
+    g_platform_guard->persistent_buf_release(answered, g_cli_command_line_owner);
+    return job.out;
 }
 
 int cli_prompt_answer(const CliPromptCfg *args)
 {
-    CliPromptAnswerCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_command_line_owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
-    const int done = cli_prompt_answer_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
-    return done;
+    return EMBED_CALL(prompt_answered, PromptAnswerCtx, .at = args->at, .enter = 0);
 }
 
-int cli_prompt_asked(const CliPromptCfg *args)
+static int cli_prompt_asked_run(const CliPromptCfg *args)
 {
     return s_prompt.asked && ((args->context == NULL) || (args->context == s_prompt.context));
 }
 
-unsigned int cli_prompt_row_count(const CliPromptRowsCfg *args)
+// One cli_prompt_asked as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliPromptCfg *args;
+    int out;
+} CliPromptAskedJob;
+
+static void cli_prompt_asked_job(void *context)
+{
+    CliPromptAskedJob *const job = context;
+    job->out = cli_prompt_asked_run(job->args);
+}
+
+int cli_prompt_asked(const CliPromptCfg *args)
+{
+    CliPromptAskedJob job = {args, 0};
+    cli_job_ring_run(&s_prompt_jobs, cli_prompt_asked_job, &job);
+    return job.out;
+}
+
+static unsigned int cli_prompt_row_count_run(const CliPromptRowsCfg *args)
 {
     (void)args;
     return s_prompt.rows;
 }
 
-int cli_prompt_row_read(const CliPromptRowsCfg *args)
+// One cli_prompt_row_count as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliPromptRowsCfg *args;
+    unsigned int out;
+} CliPromptRowCountJob;
+
+static void cli_prompt_row_count_job(void *context)
+{
+    CliPromptRowCountJob *const job = context;
+    job->out = cli_prompt_row_count_run(job->args);
+}
+
+unsigned int cli_prompt_row_count(const CliPromptRowsCfg *args)
+{
+    CliPromptRowCountJob job = {args, 0};
+    cli_job_ring_run(&s_prompt_jobs, cli_prompt_row_count_job, &job);
+    return job.out;
+}
+
+static int cli_prompt_row_read_run(const CliPromptRowsCfg *args)
 {
     if (args->at >= s_prompt.rows)
     {
@@ -241,7 +360,27 @@ int cli_prompt_row_read(const CliPromptRowsCfg *args)
     }
 }
 
-void cli_prompt_type(const CliPromptInputCfg *args)
+// One cli_prompt_row_read as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliPromptRowsCfg *args;
+    int out;
+} CliPromptRowReadJob;
+
+static void cli_prompt_row_read_job(void *context)
+{
+    CliPromptRowReadJob *const job = context;
+    job->out = cli_prompt_row_read_run(job->args);
+}
+
+int cli_prompt_row_read(const CliPromptRowsCfg *args)
+{
+    CliPromptRowReadJob job = {args, 0};
+    cli_job_ring_run(&s_prompt_jobs, cli_prompt_row_read_job, &job);
+    return job.out;
+}
+
+static void cli_prompt_type_run(const CliPromptInputCfg *args)
 {
     if (!s_prompt.asked || (s_prompt.mode == CLI_PROMPT_CONFIRM))
     {
@@ -252,21 +391,49 @@ void cli_prompt_type(const CliPromptInputCfg *args)
     EMBED_CALL(field_refreshed, PromptCtx, .size = 0ULL);
 }
 
+// One cli_prompt_type as a job: what the caller asks
+typedef struct
+{
+    const CliPromptInputCfg *args;
+} CliPromptTypeJob;
+
+static void cli_prompt_type_job(void *context)
+{
+    CliPromptTypeJob *const job = context;
+    cli_prompt_type_run(job->args);
+}
+
+void cli_prompt_type(const CliPromptInputCfg *args)
+{
+    CliPromptTypeJob job = {args};
+    cli_job_ring_run(&s_prompt_jobs, cli_prompt_type_job, &job);
+}
+
+// the last character of the ask's field erased, where an ask is open, as a job
+static void prompt_erase_job(void *context)
+{
+    (void)context;
+    if (s_prompt.asked)
+    {
+        EMBED_CALL(cli_typed.erase, CliTypedCfg, .typed = &s_prompt.field, .owner = g_cli_command_line_owner);
+        EMBED_CALL(field_refreshed, PromptCtx, .size = 0ULL);
+    }
+}
+
 int cli_prompt_key(const CliPromptInputCfg *args)
 {
-    if (!s_prompt.asked)
+    if (!EMBED_CALL(cli_prompt.asked, CliPromptCfg, .context = NULL))
     {
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
     {
-        EMBED_CALL(cli_typed.erase, CliTypedCfg, .typed = &s_prompt.field, .owner = g_cli_command_line_owner);
-        EMBED_CALL(field_refreshed, PromptCtx, .size = 0ULL);
+        cli_job_ring_run(&s_prompt_jobs, prompt_erase_job, NULL);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Enter", .cap = 16ULL}))
     {
-        (void)EMBED_CALL(cli_prompt.answer, CliPromptCfg, .at = (s_prompt.choices != 0u) ? 0u : CLI_PROMPT_NONE);
+        (void)EMBED_CALL(prompt_answered, PromptAnswerCtx, .at = 0u, .enter = 1);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
