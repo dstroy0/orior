@@ -2359,8 +2359,7 @@ struct StickKernel
     }
 
     // what the listing of nvcc must show of `form`, of `type`, kept for the round
-    void asked_kept(StickAskedType type, unsigned int form, unsigned int parameter, unsigned int number,
-                    const char *word)
+    void asked_kept(StickAskedType type, unsigned int form, unsigned int place, unsigned int number, const char *word)
     {
         if (asked_count >= written_room)
         {
@@ -2370,7 +2369,7 @@ struct StickKernel
         StickAsked *const kept = &asked[asked_count];
         asked_count += 1u;
         kept->form = form;
-        kept->parameter = parameter;
+        kept->parameter = place;
         kept->number = number;
         STICK_SET(kept->word, word);
         // the type sits in the parameter's high bits, and a parameter's place is far below 2^24
@@ -2428,10 +2427,10 @@ struct StickKernel
     StickExpr number_text(unsigned int number) const
     {
         const InstrTemplate &bank = cu->banks[REGCLASS_IMMEDIATE];
-        StickExpr text = stick_bare(bank.pieces[0]);
-        STICK_ADD_DECIMAL(text, number);
-        STICK_ADD(text, stick_bare(bank.pieces[bank.placeholder_count]).text);
-        return text;
+        StickExpr named = stick_bare(bank.pieces[0]);
+        STICK_ADD_DECIMAL(named, number);
+        STICK_ADD(named, stick_bare(bank.pieces[bank.placeholder_count]).text);
+        return named;
     }
 
     // 1 where `bare` is a number as cu.krs's bank of immediates writes one, its value in `number`
@@ -2463,13 +2462,12 @@ struct StickKernel
     }
 
     // 1 where this kernel folds and sass.ksc contains a fold of `type` put for form `form`'s parameter `parameter`
-    int folded(unsigned int form, const char *type, unsigned int parameter) const
+    int folded(unsigned int form, const char *type, unsigned int place) const
     {
         for (unsigned long long at = 0ULL; at < sass->folds.count; at += 1ULL)
         {
             const RulesetFold *const fold = (const RulesetFold *)platform_array_at(&sass->folds, at);
-            if ((folding != 0) && (fold->form == form) && stick_same(fold->type, type) &&
-                (fold->parameter == parameter))
+            if ((folding != 0) && (fold->form == form) && stick_same(fold->type, type) && (fold->parameter == place))
             {
                 return 1;
             }
@@ -2913,15 +2911,15 @@ struct StickKernel
             StickTyped before;
             return stepped(name.text.text, name.operation, stick_same(token.text, "++") ? "+" : "-", &before);
         }
-        StickWord next;
-        STICK_SET(next, token_operation(token_at + 1u));
-        if ((token.text[0] == '\0') && (stick_same(next.text, "++") || stick_same(next.text, "--")))
+        StickWord following;
+        STICK_SET(following, token_operation(token_at + 1u));
+        if ((token.text[0] == '\0') && (stick_same(following.text, "++") || stick_same(following.text, "--")))
         {
             const StickToken name = s_tokens.token[token_at];
             token_at += 2u;
             StickTyped before;
             const StickTyped after =
-                stepped(name.text.text, name.operation, stick_same(next.text, "++") ? "+" : "-", &before);
+                stepped(name.text.text, name.operation, stick_same(following.text, "++") ? "+" : "-", &before);
             return (after.type < 0) ? after : before;
         }
         if (stick_same(token.text, "-") || stick_same(token.text, "~") || stick_same(token.text, "+") ||
@@ -3854,18 +3852,18 @@ struct StickKernel
         }
         // A wide made of a word whose move the system folds is the pair that the word begins. The code stores a word
         // moved into another, for assign() to read how often the code uses the moved word (assign())
-        const int copies = (count == 1u) && copied(reading.form) && stick_begins(operands[0].text, "%r");
-        if (copies && (reading.bits == 64u))
+        const int copying = (count == 1u) && copied(reading.form) && stick_begins(operands[0].text, "%r");
+        if (copying && (reading.bits == 64u))
         {
             asked_kept(STICK_COPIED, reading.form, 0u, 0u, "");
         }
         const StickValue value = fresh(reading.bits);
         int tied = 0;
-        for (unsigned int at = 0u; copies && (at < tie_count); at += 1u)
+        for (unsigned int at = 0u; copying && (at < tie_count); at += 1u)
         {
             tied |= stick_same(ties[at].word.text, operands[0].text) ? 1 : 0;
         }
-        if (copies && (reading.bits == 64u) && folded(reading.form, "register", 1u) && !tied)
+        if (copying && (reading.bits == 64u) && folded(reading.form, "register", 1u) && !tied)
         {
             if (tie_count < written_room)
             {
@@ -3878,7 +3876,7 @@ struct StickKernel
                 s_stick_room = 1;
             }
         }
-        if (copies && (reading.bits == 32u))
+        if (copying && (reading.bits == 32u))
         {
             if (copy_count < written_room)
             {

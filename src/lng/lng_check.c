@@ -7,8 +7,8 @@
 //
 // The check prints each defect, and the run exits 1 where it finds one. A finding does not fail the run. The run exits
 // 2 where it cannot read a table, the schema or gnascor
-#include "../cu/engine/engine_note.h"
 #include "../../includes/platform/platform.h"
+#include "../cu/engine/engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "lng.h"
 #include "memoria_operor/memoria_operor.h"
@@ -212,11 +212,11 @@ int program_main(int argc, char **argv)
             {
                 continue;
             }
-            int found = 0;
-            for (unsigned int row = 0u; (row < table.rows) && !found; row += 1u)
+            int answered = 0;
+            for (unsigned int row = 0u; (row < table.rows) && !answered; row += 1u)
             {
                 // gnascor lists the transpiler's words, and no target's row answers for one
-                found =
+                answered =
                     (lng_cell(&table, row, "target")[0] == '\0') &&
                     (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell(&table, row, "word"),
                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = listed_words.text[at],
@@ -224,7 +224,7 @@ int program_main(int argc, char **argv)
                     (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell(&table, row, "type"),
                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_listed_type[type], .ci = EMBED_FALSE));
             }
-            if (!found)
+            if (!answered)
             {
                 LngNote lng_note;
                 lng_note_begun(&lng_note, &defects);

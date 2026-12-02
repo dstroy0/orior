@@ -263,9 +263,9 @@ int program_main(int count, char **words)
         // the host reads the cubin before the driver sees it. The program answers a cubin that does not read, or
         // that breaks a rule of cubin_safe, without the device
         const size_t size = sass_run_image(path);
-        unsigned long long at = 0ULL;
+        unsigned long long refused_at = 0ULL;
         const unsigned int verdict =
-            (size == 0u) ? CUBIN_SAFE_SIZE : cubin_safe_image(&s_machine, s_image, size, 0u, &at);
+            (size == 0u) ? CUBIN_SAFE_SIZE : cubin_safe_image(&s_machine, s_image, size, 0u, &refused_at);
         if (verdict != CUBIN_SAFE)
         {
             {
@@ -281,7 +281,7 @@ int program_main(int count, char **words)
                 mmgr_line_put(output_line, " blocked from the part: ");
                 mmgr_line_put(output_line, cubin_safe_name(verdict));
                 mmgr_line_put(output_line, " at byte ");
-                mmgr_line_decimal(output_line, at, 1u);
+                mmgr_line_decimal(output_line, refused_at, 1u);
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }

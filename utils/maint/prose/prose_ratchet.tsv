@@ -626,7 +626,7 @@ src/cu/scaffolding/vhdl_construction_set.sh	2
 src/cu/scaffolding/yosys_script.h	1
 src/cu/transpiler/lstar/protocol/kdecode/kdecode.sh	1
 src/cu/transpiler/lstar/protocol/khw_learn/costs.c	1
-src/cu/transpiler/lstar/protocol/khw_learn/discover.c	2
+src/cu/transpiler/lstar/protocol/khw_learn/discover.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/khw_learn.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/standing.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/turning.c	1
@@ -655,7 +655,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler/sched
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_krs_check.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_widen_all.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_widen_ask.sh	1
-src/lng/lng_check.c	1
 src/lng/lng_check.sh	2
 src/sims/cu/engine/analysis/noise_root/noise_root.cu	1
 src/sims/cu/sim_camera_scene.h	1

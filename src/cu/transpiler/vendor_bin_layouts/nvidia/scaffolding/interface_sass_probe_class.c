@@ -382,11 +382,11 @@ int sass_class_read(const char *machines, const char *part)
             }
             if ((channel < SASS_CHANNEL_COUNT) && (answered < SASS_CLASS_COUNT) && (s_classed_count < SASS_CLASSED))
             {
-                SassClassed *const one = &s_classed[s_classed_count];
-                one->channel = (unsigned char)channel;
-                one->answered = (unsigned char)answered;
-                one->word = word;
-                sass_text_copy(one->question, question);
+                SassClassed *const classed = &s_classed[s_classed_count];
+                classed->channel = (unsigned char)channel;
+                classed->answered = (unsigned char)answered;
+                classed->word = word;
+                sass_text_copy(classed->question, question);
                 s_classed_count += 1u;
             }
         }

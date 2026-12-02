@@ -95,9 +95,9 @@ unsigned int khw_costs_queried(const char *path)
     const size_t named = (machine_name != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_name,
                                                              .cap = PLATFORM_TEXT_TO_TERMINATOR)
                                                 : 0u;
-    unsigned long long at = 0ULL;
+    unsigned long long read_at = 0ULL;
     const QryRecord *record = NULL;
-    while ((named != 0u) && (machine == NULL) && qry_member_read(&at, &record))
+    while ((named != 0u) && (machine == NULL) && qry_member_read(&read_at, &record))
     {
         if ((record->name_length == named) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record),
                                                           .other = machine_name, .bytes = named) == 0))

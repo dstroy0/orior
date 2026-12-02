@@ -196,16 +196,16 @@ static int sass_questions_read(SassProbe *probe, const char *output)
         (void)mmgr_line_finish(&buffer_line);
     }
     probe->questions = 0u;
-    for (const char *line =
+    for (const char *entry =
              EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
-         line != NULL;
-         line = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                           .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
+         entry != NULL;
+         entry = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = entry + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                            .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
     {
         const char *after = NULL;
         const unsigned long number =
-            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = line + 7, .end = &after, .base = 10);
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = entry + 7, .end = &after, .base = 10);
         if ((number != (unsigned long)probe->questions) || (probe->questions == SASS_QUESTIONS) || (*after != ' '))
         {
             return 0;

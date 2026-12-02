@@ -159,9 +159,9 @@ static unsigned int run_channel_admitted(RunQuestion *const *questions, unsigned
             VerbaLinea text_line = {text, sizeof(text), 0ULL};
             mmgr_line_put_max(&text_line, line + stem_length + 1u, length - stem_length - 1u);
             mmgr_line_finish(&text_line);
-            const char *at = text;
-            if (!line_word(&at, operation, sizeof(operation)) || !line_number(&at, 1, &low) ||
-                !line_number(&at, 1, &high))
+            const char *cursor = text;
+            if (!line_word(&cursor, operation, sizeof(operation)) || !line_number(&cursor, 1, &low) ||
+                !line_number(&cursor, 1, &high))
             {
                 continue;
             }

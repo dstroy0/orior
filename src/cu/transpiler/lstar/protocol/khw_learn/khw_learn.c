@@ -397,14 +397,15 @@ int program_main(int count, char **word)
             // after. A discover set its relation and the order in which it reads its words. The turns need these, and
             // read them back from the working set
             static KhwAnswered *s_forms[KHW_FORMS];
-            const unsigned int count = khw_comparisons_void(s_forms, khw_forms_in_phase(KHW_PHASE_DISCOVERED, s_forms));
+            const unsigned int voided =
+                khw_comparisons_void(s_forms, khw_forms_in_phase(KHW_PHASE_DISCOVERED, s_forms));
             unsigned long long stages = 0ULL;
-            for (unsigned int at = 0u; at < count; at += 1u)
+            for (unsigned int at = 0u; at < voided; at += 1u)
             {
                 stages += (unsigned long long)khw_turning_cases(s_forms[at]);
             }
             khw_plan_passed("turns", stages * ((unsigned long long)KHW_TURNS + 1ULL));
-            const unsigned int fields_turned = khw_fields_turns(s_forms, count);
+            const unsigned int fields_turned = khw_fields_turns(s_forms, voided);
             run_channel_close();
             if (!khw_forms_work_written())
             {
@@ -471,23 +472,23 @@ int program_main(int count, char **word)
         const unsigned int turned = khw_forms_in_phase(KHW_PHASE_TURNED, s_forms);
         // the program queries again a classified form with two runs that carry one place, over a turn case that reads
         // apart
-        const unsigned int count = khw_forms_placed_twice(s_forms, turned);
-        if (count != turned)
+        const unsigned int placed = khw_forms_placed_twice(s_forms, turned);
+        if (placed != turned)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  registers: ");
-            mmgr_line_decimal(output_line, count - turned, 1u);
+            mmgr_line_decimal(output_line, placed - turned, 1u);
             mmgr_line_put(output_line, " classified form(s) with a place present twice queried again");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
         unsigned long long settings = 0ULL;
-        for (unsigned int at = 0u; at < count; at += 1u)
+        for (unsigned int at = 0u; at < placed; at += 1u)
         {
             settings += (unsigned long long)s_forms[at]->runs * KHW_SETTINGS * KHW_STAGES;
         }
         khw_plan_passed("registers", settings);
-        const unsigned int fields_turned = khw_fields_registers(s_forms, count);
+        const unsigned int fields_turned = khw_fields_registers(s_forms, placed);
         run_channel_close();
         if (!khw_forms_work_written() || !khw_answers_written() || !khw_vendor_run("final", KHW_FORMS_NAME))
         {

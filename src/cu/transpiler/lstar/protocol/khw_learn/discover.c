@@ -286,9 +286,9 @@ unsigned int khw_seeds_queried(const char *name)
     // the part answers, the code can name. That is the answer of the walk in the .ksc (`register last`). Where the part
     // did not answer it, there are none, and the call uses the operand runs of the kernel. The turns found those runs
     // over two registers, and they reach only the bits that told the two apart
-    static ContainerLayout s_layout;
+    static ContainerLayout s_container;
     const unsigned int register_bits = khw_register_bits(s_ksc_path);
-    const int fields_read = (register_bits != 0u) && container_layout_read(&s_layout, s_fields);
+    const int fields_read = (register_bits != 0u) && container_layout_read(&s_container, s_fields);
     const unsigned int zero = khw_fixed_register("zero");
     const KhwAnswered *kernel = NULL;
     for (unsigned int at = 0u; at < s_names; at += 1u)
@@ -331,17 +331,17 @@ unsigned int khw_seeds_queried(const char *name)
     {
         unsigned long long low = 0ULL;
         unsigned long long high = 0ULL;
-        const char *at = line;
-        if (!line_number(&at, 1, &low) || !line_number(&at, 1, &high))
+        const char *cursor = line;
+        if (!line_number(&cursor, 1, &low) || !line_number(&cursor, 1, &high))
         {
             continue;
         }
         unsigned int open_first[KHW_RUNS];
         unsigned int open_last[KHW_RUNS];
         unsigned int opens = 0u;
-        for (unsigned int at = 0u; fields_read && (at < s_layout.rows); at += 1u)
+        for (unsigned int at = 0u; fields_read && (at < s_container.rows); at += 1u)
         {
-            const LayoutRow *const row = &s_layout.row[at];
+            const LayoutRow *const row = &s_container.row[at];
             if ((row->type != (unsigned int)LAYOUT_FIELD) || (row->width != register_bits))
             {
                 continue;

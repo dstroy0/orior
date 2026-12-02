@@ -468,20 +468,20 @@ static void sass_operand_read(const SassForm *form, const SassInstructionParts *
         (void)mmgr_line_finish(&named_line);
         // a memory operand that reads a descriptor names its uniform register, desc[] where bit 101 shows it and term[]
         // where it does not
-        char operand_value[24] = "";
+        char descriptor_text[24] = "";
         if (place->has_descriptor != 0)
         {
             const unsigned long long descriptor =
                 sass_bits_read(low, high, place->descriptor.first, place->descriptor.bits);
             const int displayed = (int)sass_bits_read(low, high, SASS_DESCRIPTOR_DISPLAYED, 1u);
-            VerbaLinea descriptor_line = mmgr_line_over(operand_value, sizeof(operand_value));
+            VerbaLinea descriptor_line = mmgr_line_over(descriptor_text, sizeof(descriptor_text));
             mmgr_line_put(&descriptor_line, displayed ? "desc[" : "term[");
             sass_register_put(&descriptor_line, "UR", "URZ", SASS_DESCRIPTOR_ZERO, descriptor);
             mmgr_line_put(&descriptor_line, "]");
             (void)mmgr_line_finish(&descriptor_line);
         }
         VerbaLinea line = mmgr_line_over(operand, room);
-        mmgr_line_put(&line, operand_value);
+        mmgr_line_put(&line, descriptor_text);
         mmgr_line_put(&line, "[");
         mmgr_line_put(&line, named);
         if (offset != 0ULL)
