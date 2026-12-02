@@ -114,8 +114,8 @@ def cli_driven(options):
         report = json.load(handle)
     records = report["forms"]
     broken = [one for one in records if "window_ended" in one or one.get("late") or (isinstance(one.get("code"), int) and (one["code"] < 0 or one["code"] >= 0xC0000000))]
-    # a command that the window's telemetry says got to no part of it is a command with no handler
-    nowhere = sorted({chain for _, chain, _, outcome in report["landed"] if outcome == "none"})
+    # a command that the window's or the console's telemetry says got to no part of it is a command with no handler
+    nowhere = sorted({chain for _, chain, _, outcome in report["landed"] if outcome == "none"} | {chain for chain, outcome in report.get("console", []) if outcome == "none"})
     print("window test: %d forms, %d where the window ended, crashed or did not end, %d commands that got nowhere; %s" % (len(records), len(broken), len(nowhere), os.path.join(latest, "cli_sweep.md")))
     return 1 if (broken or nowhere) else 0
 

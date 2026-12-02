@@ -15,6 +15,8 @@
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
 #include "../../../../../ui/cli/src/comms/sessions.h"
+#include "../../../../../ui/cli/src/databases/db.h"
+#include "../../../../../ui/cli/src/databases/db_pane.h"
 #include "../../../../../ui/cli/src/editor/document.h"
 #include "../../../../../ui/cli/src/editor/quick.h"
 #include "../../../../../ui/cli/src/editor/view.h"
@@ -688,6 +690,7 @@ static unsigned int row_runs_waited(unsigned int row, unsigned long long millise
 }
 
 static void cursor_put(unsigned long long line, unsigned long long col);
+static int state_saved(const char *key, const char *required);
 static void stepped_for(unsigned long long milliseconds);
 
 // A C file opens and takes typed text. The walk colors the typed line again after each edit, and its runs come back
@@ -2543,6 +2546,191 @@ static void side_bar_checked(void)
     cli_check((once != before) && (twice == before), "Ctrl+B hides the side pane and shows it again");
 }
 
+// Quick Fix at clangd's error on a line with no semicolon opens a menu of its fixes, and the fix applies. The window
+// passes a C file to clangd as its language server
+static void quick_fix_checked(void)
+{
+    // another C file open first, which clangd also gets as a slice
+    file_written("other.c", "int other(void)\n{\n    return 0\n}\n");
+    (void)tab_opened("other.c");
+    const unsigned long long other_until = cli_clock_milliseconds() + 30000ULL;
+    int other_reported = 0;
+    while (!other_reported && (cli_clock_milliseconds() < other_until))
+    {
+        stepped_for(100ULL);
+        CliProblemRow other_row;
+        for (unsigned int at = 0u;
+             !other_reported && cli_servers_problems_row(&(CliServersProblemsCfg){.at = at, .row = &other_row});
+             at += 1u)
+        {
+            other_reported = other_row.is_file &&
+                             cellul.has(&(CatenaFinitaCfg){
+                                 .src = other_row.path, .cap = CLI_PATH_MAX_LEN, .other = "other.c", .other_cap = 7u});
+        }
+    }
+    cli_check(other_reported, "clangd gives the error of another C file opened first");
+    file_written("fixed.c", "int main(void)\n{\n    int x = 1\n    return x;\n}\n");
+    if (!tab_opened("fixed.c"))
+    {
+        cli_check(0, "fixed.c opens for the quick fix");
+        return;
+    }
+    // clangd's diagnostics of the file come as its reading of the file ends. Other files can have problems of their own
+    const unsigned long long until = cli_clock_milliseconds() + 30000ULL;
+    int reported = 0;
+    while (!reported && (cli_clock_milliseconds() < until))
+    {
+        stepped_for(100ULL);
+        CliProblemRow row;
+        for (unsigned int at = 0u;
+             !reported && cli_servers_problems_row(&(CliServersProblemsCfg){.at = at, .row = &row}); at += 1u)
+        {
+            reported =
+                row.is_file && cellul.has(&(CatenaFinitaCfg){
+                                   .src = row.path, .cap = CLI_PATH_MAX_LEN, .other = "fixed.c", .other_cap = 7u});
+        }
+    }
+    cli_check(reported, "clangd gives the error of the line with no semicolon");
+    // the servers that no tab needs stopped with the file's tab closed, and the file opened again starts its server
+    (void)asked("close-editor", NULL);
+    cli_check(asked("servers-stop-idle", NULL) && tab_opened("fixed.c"),
+              "fixed.c opens again after its language server stopped with no tab that needed it");
+    // the view opens in its server once it rests
+    const unsigned long long served_until = cli_clock_milliseconds() + 10000ULL;
+    char served[CLI_PATH_MAX_LEN];
+    int serving = 0;
+    while (!serving && (cli_clock_milliseconds() < served_until))
+    {
+        stepped_for(100ULL);
+        char key[CLI_NAME_MAX_LEN];
+        const int displayed = cli_view_displayed();
+        serving = (displayed >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = key}) &&
+                  EMBED_CALL(cli_view_full_type.serve, CliViewFullTypeCfg, .key = key, .full_out = served);
+    }
+    cli_check(serving, "the file opened again goes to its language server again");
+    // the server that starts again gives its fixes once its reading of the file ends
+    cursor_put(2ULL, 13ULL);
+    const unsigned long long fixes_until = cli_clock_milliseconds() + 20000ULL;
+    int opened = 0;
+    while (!opened && (cli_clock_milliseconds() < fixes_until))
+    {
+        opened = asked("quick-fix", NULL) && (g_cli_menus_open.levels != 0u) && (cli_menus_own_count() != 0u);
+        if (!opened)
+        {
+            stepped_for(500ULL);
+        }
+    }
+    cli_check(opened, "Quick Fix at the error opens a menu of its fixes");
+    if (!opened)
+    {
+        // the notice says why the window refused the quick fixes
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  quick-fix: ");
+        mmgr_line_put(&engine_note.line, (cli_notice_displayed() != NULL) ? cli_notice_displayed() : "no notice");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
+    // the first row's title runs the fix
+    CliItem first;
+    char title[CLI_LABEL_MAX_LEN] = "";
+    if (opened && cli_menus_own_read(&(CliMenusCfg){.at = 0u, .item = &first}))
+    {
+        VerbaLinea line = {title, sizeof(title), 0ULL};
+        mmgr_line_put(&line, first.label);
+        (void)mmgr_line_finish(&line);
+    }
+    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    cli_check(asked("quick-fix-apply", title) && asked("save", NULL) &&
+                  file_reads("fixed.c", "int main(void)\n{\n    int x = 1;\n    return x;\n}\n"),
+              "quick-fix-apply with the fix's title writes the semicolon in");
+    (void)asked("close-editor", NULL);
+}
+
+// whether the view displayed is the tree's file `name`
+static int displayed_is(const char *name)
+{
+    char shown[CLI_PATH_MAX_LEN];
+    const int displayed = cli_view_displayed();
+    return (displayed >= 0) && cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = shown}) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = shown, .other = name, .cap = CLI_PATH_MAX_LEN});
+}
+
+// Back and Forward go between the places that opens jumped between
+static void places_checked(void)
+{
+    file_written("place_one.txt", "one\n");
+    file_written("place_two.txt", "two\n");
+    (void)tab_opened("place_one.txt");
+    (void)tab_opened("place_two.txt");
+    key_pressed("Alt+Left");
+    cli_check(displayed_is("place_one.txt"), "Alt+Left goes back to the file opened before");
+    key_pressed("Alt+Right");
+    cli_check(displayed_is("place_two.txt"), "Alt+Right goes forward to the file it came back from");
+    (void)asked("close-editor", NULL);
+    (void)tab_opened("place_one.txt");
+    (void)asked("close-editor", NULL);
+}
+
+// The status bar's items hidden, moved and set back, each change saved as the settings that keep the layout
+static void status_checked(void)
+{
+    const char *const hide[2] = {"memory", "off"};
+    cli_check(asked_words("status-show", hide, 2u) && state_saved("status.hidden", "memory"),
+              "status-show memory off hides the memory reading and saves it");
+    const char *const lock_left[2] = {"lock", "left"};
+    cli_check(asked_words("status-move", lock_left, 2u) &&
+                  state_saved("status.order", "indentation lock encoding line-ends selection cursor focus memory"),
+              "status-move lock left moves the lock a place from the right end and saves the order");
+    cli_check(!asked("status-show", "nothing-here") && cli_notice_failed(), "an item that is none is refused");
+    cli_check(asked("status-reset", NULL) && !state_saved("status.order", "") && !state_saved("status.hidden", ""),
+              "status-reset sets the bar back as it starts, with no layout saved");
+}
+
+// whether the Database pane's run ends within ten seconds
+static int sql_run_ended(void)
+{
+    const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
+    while (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u) && (cli_clock_milliseconds() < until))
+    {
+        stepped_for(50ULL);
+    }
+    return !EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u);
+}
+
+// Run SQL File runs the whole SQL file on the chosen SQLite connection, and Run Statement the statement at the cursor.
+// With no connection chosen, the window refuses each with a notice
+static void sql_run_checked(void)
+{
+    file_written("query.sql", "CREATE TABLE IF NOT EXISTS kept (a INTEGER);\nSELECT 1 AS one;\n");
+    cli_check(tab_opened("query.sql") && !asked("run-sql-file", NULL),
+              "Run SQL File with no connection chosen is refused");
+    char file[CLI_PATH_MAX_LEN];
+    tree_path("kept.db", file);
+    CliDbConnection connection;
+    memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = sizeof(connection)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.name, .src = "lite", .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.type, .src = "sqlite", .cap = 16ULL});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.file, .src = file, .cap = CLI_PATH_MAX_LEN});
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)EMBED_CALL(cli_db_connection.save, CliDbConnectionCfg, .root = s_root, .connection = &connection, .was = NULL,
+                     .err_msg = &err_msg);
+    EMBED_CALL(cli_db_pane.read, CliDbPaneCfg, .root = s_root);
+    cli_check(asked("db-choose", "lite"), "the SQLite connection is chosen");
+    cursor_put(0ULL, 3ULL);
+    cli_check(asked("run-statement", NULL) && sql_run_ended() &&
+                  EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = file),
+              "Run Statement runs the statement at the cursor, which makes the table's file");
+    // the result's grid over the editor takes the keys until Escape closes it
+    stepped_for(100ULL);
+    key_pressed("Escape");
+    cli_check(asked("run-sql-file", NULL) && sql_run_ended(), "Run SQL File runs the whole file");
+    stepped_for(100ULL);
+    key_pressed("Escape");
+    (void)asked("close-editor", NULL);
+}
+
 // the zoom moved by its keys and its commands, and set back
 static void zoom_checked(void)
 {
@@ -2565,6 +2753,10 @@ static void commands_run_checked(void)
     problems_go_checked();
     side_bar_checked();
     create_file_checked();
+    quick_fix_checked();
+    sql_run_checked();
+    status_checked();
+    places_checked();
     key_pressed("Ctrl+E");
     CliQuickView quick;
     cli_quick_view(&(CliQuickCfg){.view_out = &quick});

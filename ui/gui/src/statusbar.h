@@ -4,9 +4,10 @@
 // folders then the file. After them goes the shown notice, its first line cut short with an ellipsis past half the
 // window's width, a failure's in the fail color. Silence goes beside it, quieter.
 //
-// At its right goes what orior holds in RAM, and Focus while it holds the notices, with how many wait. Then the
-// editor's line while a file shows: the cursor as line and column, and the selection. Last, the line ends, the
-// encoding, the indentation and the lock (statusbar.c)
+// At its right go its items in the order of its layout, each shown or hidden. As it starts, they are what orior holds
+// in RAM, and Focus while it holds the notices, with how many wait. Then the editor's line while a file shows: the
+// cursor as line and column, and the selection. Last, the line ends, the encoding, the indentation and the lock
+// (statusbar.c)
 #ifndef GUI_WINDOW_STATUSBAR_H
 #define GUI_WINDOW_STATUSBAR_H
 #include "../../../includes/window/frame.h"
@@ -36,11 +37,26 @@ typedef struct GuiStatusbarXCfg GuiStatusbarXCfg;
 #define GUI_STATUS_NOTICE_SHARE 50
 #define GUI_STATUS_TEXT 64u
 
+// The items at the bar's right, each by its number. They are the lock, the indentation, the encoding and the line ends.
+// Then the selection, the cursor, Focus and the memory reading. Their names, as status-show and status-move name them
+#define GUI_STATUS_ITEMS 8u
+extern const char *const g_gui_status_items[GUI_STATUS_ITEMS];
+
+// Where the items go: each place from the right holds an item's number, and a bit by the item's number hides it. The
+// bar as it starts has them in the order of their numbers, none hidden
+typedef struct
+{
+    unsigned char order[GUI_STATUS_ITEMS];
+    unsigned int hidden;
+} GuiStatusLayout;
+
 // What the bar shows: the shown file's path from the tree's top, empty for none. Also whether the editor has a cursor,
 // its line and column from 0, and the anchor that the selection runs from. Then whether the file's lines end in a
 // carriage return and a newline, and the indentation and its step. The indentation is tabs 1, spaces 0, or -1 where
-// nothing set it. Then the bytes that orior holds in RAM, 0 where no reading came. Last, the notice's first line, empty
-// for none, whether it is a failure's, and whether Focus holds the notices and how many wait on it
+// nothing set it. Then the bytes that orior holds in RAM, 0 where no reading came.
+//
+// Then the notice's first line, empty for none, whether it is a failure's, and whether Focus holds the notices and how
+// many wait on it. Last, where the items go, NULL for the bar as it starts
 typedef struct
 {
     const char *path;
@@ -57,6 +73,7 @@ typedef struct
     int notice_failed;
     int focus;
     unsigned int focus_waiting;
+    const GuiStatusLayout *layout;
 } GuiStatus;
 
 // Where the bar's pressable items are: the notice, its Silence and Focus, each an empty rectangle where it shows not

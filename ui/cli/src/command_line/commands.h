@@ -60,9 +60,11 @@ typedef struct
     int fill;
     unsigned int list;
     // The label of the words that the command asks for, and an example of them. Each is empty where it asks for none,
-    // and NULL in a row that a part builds
+    // and NULL in a row that a part builds. Then the kind of code action that the command asks the language server
+    // for, as the protocol names it, empty where it asks for none
     const char *input;
     const char *hint;
+    const char *action;
 } CliItem;
 
 // the menus open at once at max, and a pointer's rest on a row before its items open or a sibling's close. Also the

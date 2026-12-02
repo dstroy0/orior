@@ -545,6 +545,10 @@ int cli_servers_slice_ranged_in(const CliServersPathJsonCtx *args);
 // The return is their JSON in a cell counted to `owner` that the caller gives back, with its size into `mapped_size`.
 // It is NULL where they are of a version before the stored slice, or the cells cannot meet them
 char *cli_servers_slice_diagnostics(const CliServersPathSizeCtx *args);
+// the diagnostics that the server of the file at `path` last published. The call copies out the JSON array as the
+// store keeps it, as a job of the stores. The return is a cell counted to `owner` that the caller gives back, with its size into
+// `mapped_size`. It is NULL where the server published none (servers_emit.c)
+char *cli_servers_published_alloc(const CliServersPathSizeCtx *args);
 // The slice of a window of a file that the check gives its server in slices (servers_slice.c)
 typedef struct CliServersCut CliServersCut;
 // what the call passes each window with: its slice, and its first and last lines
@@ -1478,10 +1482,12 @@ EMBED_TABLE_STORAGE CliServersPathJsonNs cli_servers_path_json_internal EMBED_UN
 typedef struct
 {
     char *(*slice_diagnostics)(const CliServersPathSizeCtx *args);
+    char *(*published_alloc)(const CliServersPathSizeCtx *args);
 } CliServersPathSizeNsTable;
-EMBED_TABLE_LAYOUT(CliServersPathSizeNsTable, slice_diagnostics);
+EMBED_TABLE_LAYOUT(CliServersPathSizeNsTable, slice_diagnostics, published_alloc);
 EMBED_TABLE_STORAGE CliServersPathSizeNsTable cli_servers_path_size_internal EMBED_UNUSED = {
     .slice_diagnostics = cli_servers_slice_diagnostics,
+    .published_alloc = cli_servers_published_alloc,
 };
 
 typedef struct

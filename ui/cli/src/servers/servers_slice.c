@@ -25,9 +25,13 @@
 
 // A sliced file's head as the store keeps it. It holds its view's first and last lines, how many lines open regions,
 // and how many lines its slice has. It also holds the bytes of the tree's root and of the paths after it, and the
-// number of the cut it is. A cut whose text is the same as the last keeps the last's number. Last, it holds its text's
-// hash, and the version of the file that its server got it as. The openers, the lines, the root and the paths follow it
-// in that order, with the file's own path in the tree first, at place 0
+// number of the cut it is. A cut whose text is the same as the last keeps the last's number. Then it holds its text's
+// hash, and the version of the file that its server got it as.
+//
+// Last, it holds the versions that its server got last, each at its version modulo CLI_SERVERS_SLICE_SENT, and the
+// hash of the text of each. The openers, the lines, the root and the paths follow it in that order, with the file's own
+// path in the tree first, at place 0
+#define CLI_SERVERS_SLICE_SENT 8u
 typedef struct
 {
     unsigned int first;
@@ -39,6 +43,8 @@ typedef struct
     unsigned long long cut;
     unsigned long long hash;
     unsigned long long version;
+    unsigned long long sent_version[CLI_SERVERS_SLICE_SENT];
+    unsigned long long sent_hash[CLI_SERVERS_SLICE_SENT];
 } CliServersSliceHead;
 // A slice in its cut: its text, its lines' map and the paths they came from, each a line. Also the path that the walk
 // gave the last line as, and its place among the paths. Last, how many lines the cut wrote
@@ -205,10 +211,19 @@ static int slice_save_run(const ServersSliceCtx *args)
         EMBED_CALL(cli_servers_read_state_internal.hash_get, CliServersReadStateCtx,
                    .text = args->slicing_read->text.cell, .size = platform_text_size(&args->slicing_read->text));
     *fresh = args->always || (args->head->cut == 0ULL) || (args->head->hash != hash);
-    // a file that its server opens afresh has no diagnostics published of it yet
+    // a file that its server opens afresh has no diagnostics published of it yet, and no versions sent before
     if (*fresh && (version == 1ULL))
     {
         EMBED_CALL(cli_keyed_key_adjacent.remove, CliKeyedKeyAdjacentCfg, .keyed_out = &s_published, .key = key);
+        memor.set(&(MemoriaCfg){.dst = args->head->sent_version, .val = 0, .bytes = sizeof(args->head->sent_version)});
+        memor.set(&(MemoriaCfg){.dst = args->head->sent_hash, .val = 0, .bytes = sizeof(args->head->sent_hash)});
+    }
+    if (*fresh)
+    {
+        // the place is less than CLI_SERVERS_SLICE_SENT. Thus it fits an unsigned int
+        const unsigned int sent_at = (unsigned int)(version % CLI_SERVERS_SLICE_SENT);
+        args->head->sent_version[sent_at] = version;
+        args->head->sent_hash[sent_at] = hash;
     }
     s_cuts += *fresh ? 1ULL : 0ULL;
     args->head->cut = *fresh ? s_cuts : args->head->cut;
@@ -977,11 +992,13 @@ static int cli_servers_view_run(const CliServersPathOutErrMsgCfg *args)
     int cut = 0;
     if (known && !same)
     {
-        head = (CliServersSliceHead){args->first, (args->last >= args->first) ? args->last : args->first,
-                                     named,       0u,
-                                     0ULL,        0ULL,
-                                     head.cut,    head.hash,
-                                     head.version};
+        // the view's lines are new. The cut, the hash, the version and the versions sent stay as the store has them
+        head.first = args->first;
+        head.last = (args->last >= args->first) ? args->last : args->first;
+        head.openers = named;
+        head.lines = 0u;
+        head.root_size = 0ULL;
+        head.paths_size = 0ULL;
         // the viewer's lines go to the server first, as they are. The gather for what they need goes into the queue
         // after them
         unsigned long long slice_size = 0ULL;
@@ -1272,7 +1289,9 @@ static char *cli_servers_slice_diagnostics_run(const CliServersPathSizeCtx *args
     unsigned long long size = args->size;
     unsigned long long *mapped_size = args->mapped_size;
     // diagnostics of a version older than the slice in the store are of a slice that the map no longer gives. A later
-    // version with no slice in the store for it is the same text given again
+    // version with no slice in the store for it is the same text given again. An older version with the same text as
+    // the stored slice is also the stored slice. Its server does not publish the same text again. Thus its diagnostics
+    // stand for the stored version
     unsigned long long version_at = 0ULL;
     unsigned long long version_length = 0ULL;
     const int versioned =
@@ -1286,11 +1305,16 @@ static char *cli_servers_slice_diagnostics_run(const CliServersPathSizeCtx *args
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
     CliServersSliceHead head = {0u};
     const CliKeyedEntry found = EMBED_CALL(slice_store, ServersSliceCtx, .key = key, .head = &head);
-    const int stored = found.used && (!versioned || (version >= head.version));
+    // the place is less than CLI_SERVERS_SLICE_SENT. Thus it fits an unsigned int
+    const unsigned int sent_at = (unsigned int)(version % CLI_SERVERS_SLICE_SENT);
+    const int same_text = found.used && versioned && (version < head.version) &&
+                          (head.sent_version[sent_at] == version) && (head.sent_hash[sent_at] == head.hash);
+    const int stored = found.used && (!versioned || (version >= head.version) || same_text);
+    const unsigned long long published = same_text ? head.version : version;
     if (stored && versioned)
     {
         (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_published, .key = key,
-                         .adjacent_value = "", .text = (const char *)&version, .size_value = sizeof(version));
+                         .adjacent_value = "", .text = (const char *)&published, .size_value = sizeof(published));
     }
     CliJson json;
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,

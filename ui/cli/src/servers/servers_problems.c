@@ -271,6 +271,14 @@ static void problems_woken(void)
     }
 }
 
+// From the thread that read it: an event that a server sent with no request. The edits that it asks the window to
+// write wait for the window's thread, and the window wakes to take them
+static void problems_emitted(const CliEachEventJsonSizeCfg *args)
+{
+    cli_servers_edits_wait(args);
+    problems_woken();
+}
+
 // From any thread: a file's report taken, and its head built where it has diagnostics. The report goes on the ring
 // under a ticket of its own, and this thread sleeps while every entry is in flight. A report that comes after the
 // problems close goes back
@@ -346,6 +354,7 @@ CliServersSink cli_servers_problems_sink(const CliServersProblemsCfg *args)
     memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = sizeof(sink)});
     sink.diagnostics = problems_reported;
     sink.check_moved = problems_check_moved;
+    sink.emit = problems_emitted;
     VerbaLinea tree = {sink.tree, sizeof(sink.tree), 0ULL};
     mmgr_line_put(&tree, (args->root != NULL) ? args->root : "");
     (void)mmgr_line_finish(&tree);

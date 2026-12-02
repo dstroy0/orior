@@ -255,7 +255,8 @@ EMBED_INLINE int at_terminal_files_run(const AtTerminalCtx *args)
     return good;
 }
 
-int cli_at_terminal_run(const CliAtTerminalCommandCfg *args)
+// cli_at_terminal_run, with `*none` set to 1 where no part of the command line runs the command
+static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
 {
     const char *root = args->root;
     unsigned int count = args->count;
@@ -418,6 +419,29 @@ int cli_at_terminal_run(const CliAtTerminalCommandCfg *args)
                           .err_msg = err_msg);
     }
     mmgr_line_put(err_msg, args->command);
-    mmgr_line_put(err_msg, " runs in a window");
+    mmgr_line_put(err_msg, " has no part in imp");
+    *none = 1;
     return 0;
+}
+
+int cli_at_terminal_run(const CliAtTerminalCommandCfg *args)
+{
+    int none = 0;
+    const int ran = at_terminal_run_with(args, &none);
+    // The command's telemetry line to the error stream where ORIOR_TELEMETRY names a value, as the window writes its
+    // own: `command <chain> terminal <outcome>`. The outcome is ran, refused where it failed, or none
+    char telemetry[8];
+    if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TELEMETRY",
+                   .value_out = telemetry, .capacity = sizeof(telemetry)) &&
+        (telemetry[0] != '\0'))
+    {
+        char text[CLI_NAME_MAX_LEN * 2u];
+        VerbaLinea line = {text, sizeof(text), 0ULL};
+        mmgr_line_put(&line, "command ");
+        mmgr_line_put(&line, args->command);
+        mmgr_line_put(&line, none ? " terminal none\n" : (ran ? " terminal ran\n" : " terminal refused\n"));
+        EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = text,
+                   .length = mmgr_line_finish(&line));
+    }
+    return ran;
 }

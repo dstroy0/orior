@@ -53,8 +53,6 @@ HERE = Path(__file__).resolve().parent
 TOP = HERE.parents[1]
 CLI = TOP / "build" / "cli" / harness_window.host_target() / ("imp.exe" if os.name == "nt" else "imp")
 
-# The forms after which the sweep puts the window back on its tree, as they open another
-OPENERS = ("open-folder", "open-repository", "open-workspace", "create-repository", "add-folder", "environment")
 
 # The value that each word to fill gets, by its name. A word not named here gets VALUE
 FILLED = {
@@ -98,6 +96,9 @@ BLOCKED = {
     "open-folder-window": "it opens another window",
     "tab-new-window": "it opens another window",
     "file-open-window": "it opens another window",
+    "open-folder": "it opens another window",
+    "open-workspace": "it opens another window",
+    "telemetry": "it turns off the telemetry that the sweep reads",
     "exit": "it closes the sweep's window",
 }
 
@@ -221,6 +222,8 @@ class CliSweeper:
         self.shots = self.out / "shots"
         self.shots.mkdir()
         self.window = isolated.Window(self.out, options.display)
+        # each impero that the sweep runs writes where its console command got to after what it says
+        self.window.env["ORIOR_TELEMETRY"] = "1"
         self.telemetry_on()
         self.records = []
         # each way's span of window.log after the command line's: the way, and the bytes it began and ended at
@@ -253,6 +256,17 @@ class CliSweeper:
                 way = next((one for one, begun, ended in self.spans if begun <= at < ended), "command line")
                 landed.append((way, parts[1], parts[2], parts[3]))
             at += len(line) + 1
+        return landed
+
+    def console_landed(self):
+        """Each `command <chain> console <outcome>` or `command <chain> terminal <outcome>` line that a form's impero
+        wrote to its error stream, as (chain, outcome), in the forms' order."""
+        landed = []
+        for record in self.records:
+            for line in (record.get("err") or "").splitlines():
+                parts = line.split()
+                if len(parts) == 4 and parts[0] == "command" and parts[2] in ("console", "terminal"):
+                    landed.append((parts[1], parts[3]))
         return landed
 
     def imp(self, *words):
@@ -354,16 +368,6 @@ class CliSweeper:
                 seen.append(pair)
         return seen
 
-    def tree_retained(self, words):
-        """The window put back on the sweep's tree after a form that opens another. The forms after it reach the window
-        by its tree. Returns the form's opener, or None where it opened none."""
-        opener = next((word for word in OPENERS if word in words), None)
-        if opener is None or not self.window.alive():
-            return None
-        subprocess.run([str(CLI), "file", "open-folder", str(self.window.tree)], cwd=self.window.tree, env=self.window.env, capture_output=True, timeout=self.options.wait, stdin=subprocess.DEVNULL)
-        time.sleep(self.options.settle)
-        return opener
-
     def pictured(self, index, record):
         """A form that acts in the window, given its settle, with the frame pictured and what it left open closed."""
         time.sleep(self.options.settle)
@@ -406,7 +410,6 @@ class CliSweeper:
                 record = self.ran(words)
                 if acts and not record.get("blocked"):
                     self.pictured(index, record)
-                record["tree"] = self.tree_retained(words)
                 if not self.window.alive():
                     # the window ended under the form: recorded as its crash, and started again for the forms after it
                     record["window_ended"] = self.window.restarted()
@@ -453,6 +456,9 @@ class CliSweeper:
         landed = self.commands_landed()
         nowhere = sorted({(way, chain) for way, chain, _, outcome in landed if outcome == "none"})
         lines += ["## Got nowhere in the window", ""] + [f"- `{chain}` by the {way}" for way, chain in nowhere] + [""]
+        # the console's own lines, each at the end of what its form wrote to the error stream
+        console = self.console_landed()
+        lines += ["## Got nowhere in the command line", ""] + [f"- `{chain}`" for chain in sorted({chain for chain, outcome in console if outcome == "none"})] + [""]
         commands = [command for _, command in self.commands]
         for way in ("mouse", "comms"):
             brought = {chain for one, chain, _, _ in landed if one == way}
@@ -462,7 +468,7 @@ class CliSweeper:
         for way, chain, part, _ in landed:
             parts.setdefault((way, part), set()).add(chain)
         lines += ["## Where the commands got to", ""] + [f"- by the {way}, {part}: {len(chains)}" for (way, part), chains in sorted(parts.items())] + [""]
-        (self.out / "cli_sweep.json").write_text(json.dumps({"forms": self.records, "landed": landed}, indent=1), encoding="utf-8")
+        (self.out / "cli_sweep.json").write_text(json.dumps({"forms": self.records, "landed": landed, "console": console}, indent=1), encoding="utf-8")
         (self.out / "cli_sweep.md").write_text("\n".join(lines), encoding="utf-8")
         print(f"the report is {self.out / 'cli_sweep.md'}")
 

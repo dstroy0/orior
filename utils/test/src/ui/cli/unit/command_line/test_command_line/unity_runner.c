@@ -33,7 +33,7 @@ extern void test_a_key_the_job_does_not_accept_is_refused(void);
 extern void test_a_word_that_is_no_key_and_value_is_refused(void);
 extern void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted(void);
 extern void test_the_catalogs_cell_is_taken_once_and_the_catalog_reads_into_it(void);
-
+extern void test_a_console_command_that_no_part_runs_is_refused(void);
 
 /*=======Mock Management=====*/
 static void CMock_Init(void)
@@ -140,6 +140,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_catalogs_cell_is_taken_once_and_the_catalog_reads_into_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_console_command_that_no_part_runs_is_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -165,6 +167,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_word_that_is_no_key_and_value_is_refused, "test_a_word_that_is_no_key_and_value_is_refused", 322);
   run_test(test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted, "test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted", 329);
   run_test(test_the_catalogs_cell_is_taken_once_and_the_catalog_reads_into_it, "test_the_catalogs_cell_is_taken_once_and_the_catalog_reads_into_it", 358);
+  run_test(test_a_console_command_that_no_part_runs_is_refused, "test_a_console_command_that_no_part_runs_is_refused",
+           372);
 
   return UNITY_END();
 }

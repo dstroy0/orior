@@ -567,6 +567,56 @@ typedef struct
     unsigned long long bytes;
 } EmitStored;
 
+// One copy of a file's published diagnostics. It holds the file's key and the hash that finds it. It also holds the
+// owner of the copy, and the copy with its size
+typedef struct
+{
+    const char *key;
+    unsigned int hash;
+    const CellOwner *owner;
+    char *copy;
+    unsigned long long size;
+} EmitPublished;
+
+// the file's published diagnostics copied out, as a job of the stores ring
+static void emit_published_job(void *context)
+{
+    // Explicit cast reads the context as the copy
+    EmitPublished *const published = (EmitPublished *)context;
+    const unsigned int place = EMBED_CALL(cli_keyed_key.find_hash, CliKeyedKeyCfg, .keyed = &g_cli_servers_published,
+                                          .key = published->key, .hash = published->hash);
+    CliKeyedEntry one = {0};
+    if (place != CLI_KEYED_NONE)
+    {
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = g_cli_servers_published.page[place / CLI_KEYED_PAGE],
+                                .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
+                                .dst = &one,
+                                .bytes = sizeof(one)});
+    }
+    published->size = one.used ? one.text_size : 0ULL;
+    published->copy =
+        (published->size > 0ULL) ? g_platform_guard->temporary_buf_alloc(published->size, published->owner) : NULL;
+    if (published->copy != NULL)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one.cell,
+                                                                     .offset = (embed_word)one.text_at,
+                                                                     .dst = published->copy,
+                                                                     .bytes = (embed_word)published->size});
+    }
+}
+
+char *cli_servers_published_alloc(const CliServersPathSizeCtx *args)
+{
+    char key[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
+    EmitPublished published = {key, EMBED_CALL(cli_keyed_key_adjacent.hash, CliKeyedKeyAdjacentCfg, .key = key),
+                               args->owner, NULL, 0ULL};
+    cli_servers_stores_run(emit_published_job, &published);
+    *args->mapped_size = (published.copy != NULL) ? published.size : 0ULL;
+    return published.copy;
+}
+
 // the file's text of each store copied out, as a job of the stores ring
 static void emit_stored_job(void *context)
 {

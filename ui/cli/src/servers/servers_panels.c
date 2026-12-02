@@ -2086,9 +2086,20 @@ static void panels_open_send(const PanelsCtx *args)
     }
 }
 
-// the view under `key`, about to close, lets go of its server. The server closes where its file has no view it serves
+// The view under `key`, about to close, lets go of its server. The server closes where its file has no view it serves.
+// A view opened again under the same key opens in its server again
 static void panels_closing(const char *key)
 {
+    if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_panels.open_key, .cap = CLI_NAME_MAX_LEN}))
+    {
+        s_panels.open_key[0] = '\0';
+    }
+    // the view sent is this one no more. The panels send a view opened again under its key anew
+    if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_panels.sent_key, .cap = sizeof(s_panels.sent_key)}))
+    {
+        s_panels.sent_key[0] = '\0';
+        s_panels.view_sent = 0;
+    }
     char full[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_view_full_type.serve, CliViewFullTypeCfg, .key = key, .full_out = full))
     {

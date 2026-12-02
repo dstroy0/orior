@@ -367,3 +367,11 @@ void test_the_catalogs_cell_is_taken_once_and_the_catalog_reads_into_it(void)
     cli_command_line_catalog_alloc();
     TEST_ASSERT_EQUAL_PTR(job, EMBED_CALL(cli_command_line_word_internal.catalog, CliCommandLineWordCtx, .root = root)->job);
 }
+
+// the console refuses a console command that no part of it runs, in place of a run of a job
+void test_a_console_command_that_no_part_runs_is_refused(void)
+{
+    TEST_ASSERT_EQUAL_INT(CLI_WRONG,
+                          EMBED_CALL(cli_command_line_words_count_internal.console, CliCommandLineWordsCountCtx,
+                                     .command = "no-such-part", .named = NULL, .words = NULL, .count = 0u));
+}

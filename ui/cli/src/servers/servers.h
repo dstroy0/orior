@@ -216,6 +216,47 @@ void cli_servers_panels_wheel(const CliServersPanelsCfg *args);
 int cli_servers_panels_step(void);
 unsigned long long cli_servers_panels_due_ms(void);
 int cli_servers_panels_hover(const CliServersPanelsCfg *args);
+// The quick fixes and refactorings of the file at `path` over the span `from` to `to` (servers_actions.c). The call
+// asks the file's server, with the diagnostics that it last published as their context. `only` narrows them to one
+// kind, as refactor.extract.function does, NULL for every kind. The title of each action that can run goes on `out`,
+// a line each, and the call keeps the answer. The count of titles, or -1 with why given.
+//
+// Then the action titled `title` of the last ask carried out. Its edits go on `out` as cli_servers_edits_write takes
+// them, the paths from the tree `root`. An action that runs a command runs it on its server, and the server asks for
+// its edits on its own. 1, or 0 with why given
+typedef struct
+{
+    const char *path;
+    CliTextPosition from;
+    CliTextPosition to;
+    const char *only;
+    const char *title;
+    const char *root;
+    VerbaLinea *out;
+    VerbaLinea *err_msg;
+} CliServersActionsCfg;
+int cli_servers_actions(const CliServersActionsCfg *args);
+int cli_servers_act(const CliServersActionsCfg *args);
+// The edits of a workspace edit, `size` bytes of `text` as cli_servers_workspace_edit_get writes them, written into the
+// views of the tree `root` (servers_act.c). A file that no view holds opens as one at `rows` and `columns`. It takes
+// its edits, and then saves and closes. Each file's edits go in as one step that one undo takes back. The count of
+// files goes into `files_out` where it is not NULL. The edits written, or -1 with why given
+typedef struct
+{
+    const char *root;
+    const char *text;
+    unsigned long long size;
+    unsigned int rows;
+    unsigned int columns;
+    unsigned int *files_out;
+    VerbaLinea *err_msg;
+} CliServersEditsCfg;
+int cli_servers_edits_write(const CliServersEditsCfg *args);
+// The edits that a server asks the window to write, as the event `lsp-edits` brings them on the thread that read them.
+// They wait, each after those before, until the window's thread takes them (servers_act.c). Then the edits that wait
+// taken and written as cli_servers_edits_write writes them: the edits written, 0 where none wait, or -1 with why given
+void cli_servers_edits_wait(const CliEachEventJsonSizeCfg *args);
+int cli_servers_edits_take(const CliServersEditsCfg *args);
 // the hover asked for at the cursor of the view displayed, as the pointer asks for it at its cell. Then the signature
 // of the call that the cursor is in, asked for and shown
 void cli_servers_panels_caret_hover(void);

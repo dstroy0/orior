@@ -24,12 +24,14 @@
 #include "command_line_internal.h"
 #include "embed_types.h"
 
-// What one call works in: its scratch texts, a cell of the temporary tier that each entry takes and gives back
+// What one call works in: its scratch texts, a cell of the temporary tier that each entry takes and gives back. Also
+// whether the command got to no part of the console
 typedef struct
 {
     char line[1u << 16u];
     char err_buf[1u << 14u];
     char root[CLI_PATH_MAX_LEN];
+    int none;
 } CliConsoleScratch;
 
 typedef struct
@@ -730,6 +732,18 @@ static int cli_console_with(const CliCommandLineWordsCountCtx *args, CliConsoleS
                               .command = args->command, .words = args->words, .count = args->count);
         }
     }
+    // a job is Start's to run and Show's to show. Any other command that comes this far has no part in the console
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "start", .cap = CLI_POOL_BYTES}) &&
+        !cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "show", .cap = CLI_POOL_BYTES}))
+    {
+        VerbaLinea line = {scratch->line, sizeof(scratch->line), 0ULL};
+        mmgr_line_put(&line, args->command);
+        mmgr_line_put(&line, " has no part in imp");
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->line,
+                   .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+        scratch->none = 1;
+        return CLI_WRONG;
+    }
     if (first == NULL)
     {
         VerbaLinea line = {scratch->line, sizeof(scratch->line), 0ULL};
@@ -771,6 +785,20 @@ int cli_console(const CliCommandLineWordsCountCtx *args)
     // the cell starts zero, as the statics did
     memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
     const int done = cli_console_with(args, scratch);
+    // The command's telemetry line to the error stream where ORIOR_TELEMETRY names a value, as the window writes its
+    // own: `command <chain> console <outcome>`. The outcome is ran, refused where it ended with an error, or none
+    char telemetry[8];
+    if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TELEMETRY",
+                   .value_out = telemetry, .capacity = sizeof(telemetry)) &&
+        (telemetry[0] != '\0'))
+    {
+        VerbaLinea line = {scratch->line, sizeof(scratch->line), 0ULL};
+        mmgr_line_put(&line, "command ");
+        mmgr_line_put(&line, args->command);
+        mmgr_line_put(&line, scratch->none ? " console none" : ((done == 0) ? " console ran" : " console refused"));
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->line,
+                   .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+    }
     g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
     return done;
 }

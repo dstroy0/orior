@@ -2514,6 +2514,227 @@ EMBED_INLINE void window_preference_zoom_set(const GuiWindowCtx *args)
 EMBED_INLINE int window_displayed_place(const GuiWindowCtx *args);
 EMBED_INLINE void window_file_open(const GuiWindowCtx *args);
 
+EMBED_INLINE void window_failed_notice(const GuiWindowCtx *args);
+EMBED_INLINE void window_joined_notice(const GuiWindowCtx *args);
+EMBED_INLINE void window_displayed(const GuiWindowCtx *args);
+EMBED_INLINE void window_menus_positioned(const GuiWindowCtx *args);
+
+// One run of SQL from the editor. It holds the place of the cursor and the anchor, and whether the whole text runs.
+// Last, it holds whether the Database pane took the run
+typedef struct
+{
+    CliPosition cursor;
+    CliPosition anchor;
+    int whole;
+    int started;
+} WindowSqlRun;
+
+// A place in a text read whole: the text, `length` bytes, and the place
+typedef struct
+{
+    const char *text;
+    unsigned long long length;
+    CliPosition place;
+} WindowSqlByte;
+
+// the byte of `text` where the place `place` falls: its line's start, and the column's byte on it
+EMBED_INLINE unsigned long long window_sql_byte(const WindowSqlByte *args)
+{
+    const char *const text = args->text;
+    const unsigned long long length = args->length;
+    const CliPosition place = args->place;
+    unsigned long long at = 0ULL;
+    for (unsigned long long line = 0ULL; (line < place.line) && (at < length); line += 1ULL)
+    {
+        const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .byte = '\n'});
+        at = (end != NULL) ? (unsigned long long)(end - text) + 1ULL : length;
+    }
+    const char *const line_end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .byte = '\n'});
+    const unsigned long long size = (line_end != NULL) ? (unsigned long long)(line_end - text) - at : length - at;
+    // a column is far inside what an unsigned int counts
+    return at + EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = text + at, .size = size,
+                           .col = (unsigned int)place.col);
+}
+
+// The view's text read whole, and the SQL that the run takes sent to the Database pane's chosen connection. This SQL
+// is the whole text, or the choice where the view has one. Else it is the statement around the cursor, from the `;` before
+// it to the `;` after it
+static void window_sql_text(const CliEachTextLengthCfg *args)
+{
+    WindowSqlRun *const run = args->context;
+    unsigned long long from = 0ULL;
+    unsigned long long to = args->length;
+    if (!run->whole)
+    {
+        const unsigned long long cursor = EMBED_CALL(window_sql_byte, WindowSqlByte, .text = args->text,
+                                                     .length = args->length, .place = run->cursor);
+        const unsigned long long anchor = EMBED_CALL(window_sql_byte, WindowSqlByte, .text = args->text,
+                                                     .length = args->length, .place = run->anchor);
+        from = (anchor < cursor) ? anchor : cursor;
+        to = (anchor < cursor) ? cursor : anchor;
+        if (from == to)
+        {
+            const char *const before = cellul.chr_last(&(CatenaFinitaCfg){.src = args->text, .cap = from, .byte = ';'});
+            const char *const after =
+                cellul.chr(&(CatenaFinitaCfg){.src = args->text + from, .cap = args->length - from, .byte = ';'});
+            from = (before != NULL) ? (unsigned long long)(before - args->text) + 1ULL : 0ULL;
+            to = (after != NULL) ? (unsigned long long)(after - args->text) : args->length;
+        }
+    }
+    // the blanks at either end left out
+    from += cellul.span(&(CatenaFinitaCfg){.src = args->text + from, .cap = to - from, .other = CLI_TEXT_WHITE});
+    to -=
+        (to > from)
+            ? cellul.span_last(&(CatenaFinitaCfg){.src = args->text + from, .cap = to - from, .other = CLI_TEXT_WHITE})
+            : 0ULL;
+    run->started = (to > from) && EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .statement = args->text + from,
+                                             .size = to - from, .answered = 0, .root = cli_command_line_root());
+}
+
+// The SQL of the view displayed run on the Database pane's chosen connection. It is the whole file where `on` is 1.
+// Else it is the statement at the cursor or the choice. 1, or 0 with a notice
+EMBED_INLINE int window_sql_run(const GuiWindowCtx *args)
+{
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    WindowSqlRun run;
+    memor.set(&(MemoriaCfg){.dst = &run, .val = 0, .bytes = sizeof(run)});
+    run.whole = args->on;
+    if ((key == NULL) ||
+        !cli_view_cursor(&(CliViewCursorCfg){.key = key, .cursor = &run.cursor, .anchor = &run.anchor}))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "No SQL file is open in the editor.", .failed = 1});
+        return 0;
+    }
+    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = window_sql_text,
+                     .context = &run);
+    if (!run.started)
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = "The Database pane runs no SQL now: choose a connection, or wait for the run before.",
+            .failed = 1});
+    }
+    return run.started;
+}
+
+// The max bytes of the titles of a code action ask, a line each, and of the edits of one action
+#define GUI_WINDOW_ACTIONS_BYTES 8192u
+#define GUI_WINDOW_ACT_BYTES (1u << 20u)
+
+// The action titled `name` of the last ask carried out. Its edits go into the views of the tree, and a command's edits
+// come later from its server. A notice tells what changed or why it failed. 1, or 0 with a notice
+EMBED_INLINE int window_act(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    PlatformText edits;
+    platform_text_begun(&edits, GUI_WINDOW_ACT_BYTES, platform_place_g_cli_view_owner, PLATFORM_TIER_TEMPORARY);
+    int done = cli_servers_act(&(CliServersActionsCfg){
+        .title = args->name, .root = cli_command_line_root(), .out = &edits.line, .err_msg = &err_msg});
+    unsigned int files = 0u;
+    if (done && (platform_text_size(&edits) > 0ULL))
+    {
+        done = cli_servers_edits_write(&(CliServersEditsCfg){.root = cli_command_line_root(),
+                                                             .text = edits.cell,
+                                                             .size = platform_text_size(&edits),
+                                                             .rows = window->rows,
+                                                             .columns = window->columns,
+                                                             .files_out = &files,
+                                                             .err_msg = &err_msg}) >= 0;
+    }
+    platform_text_ended(&edits);
+    if (!done)
+    {
+        why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
+        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The quick fix did not apply: ", .name = why);
+        return 0;
+    }
+    EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "Applied: ", .name = args->name, .on = 0);
+    EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+    return 1;
+}
+
+// The kind of code action that the command `name` asks for, as its catalog item's `action` names it: NULL where it
+// asks for none
+EMBED_INLINE const char *window_refactor_kind(const GuiWindowCtx *args)
+{
+    CliItem item;
+    return (cli_menus_named(&(CliMenusCfg){.name = args->name, .item = &item}) && (item.action != NULL) &&
+            (item.action[0] != '\0'))
+               ? item.action
+               : NULL;
+}
+
+// The code actions at the cursor of the view displayed, over its choice where it has one. `value` narrows them to a
+// kind, NULL for every kind. A lone action of a kind runs at once. More open a menu at the caret, a row for each, which
+// runs quick-fix-apply with its title. 1, or 0 with a notice where there is none
+EMBED_INLINE int window_actions_open(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    char path[CLI_PATH_MAX_LEN];
+    CliPosition cursor;
+    CliPosition anchor;
+    // the language servers know a file by the whole path that its view serves
+    if ((key == NULL) || !EMBED_CALL(cli_view_full_type.serve, CliViewFullTypeCfg, .key = key, .full_out = path) ||
+        !cli_view_cursor(&(CliViewCursorCfg){.key = key, .cursor = &cursor, .anchor = &anchor}))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "No file is open in the editor.", .failed = 1});
+        return 0;
+    }
+    const int before = (anchor.line < cursor.line) || ((anchor.line == cursor.line) && (anchor.col < cursor.col));
+    const CliPosition from = before ? anchor : cursor;
+    const CliPosition to = before ? cursor : anchor;
+    char titles[GUI_WINDOW_ACTIONS_BYTES];
+    VerbaLinea out = {titles, sizeof(titles), 0ULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    // a place in a file is far inside what an unsigned int counts
+    const int count =
+        cli_servers_actions(&(CliServersActionsCfg){.path = path,
+                                                    .from = {(unsigned int)from.line, (unsigned int)from.col},
+                                                    .to = {(unsigned int)to.line, (unsigned int)to.col},
+                                                    .only = args->value,
+                                                    .out = &out,
+                                                    .err_msg = &err_msg});
+    if ((count <= 0) || (mmgr_line_finish(&out) == 0ULL))
+    {
+        why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
+        cli_notice_post(
+            &(CliNoticesCfg){.text = (count < 0) ? why : "No quick fix or refactoring is here.", .failed = 1});
+        return 0;
+    }
+    // each title ended in place at its line end, a row of the menu
+    char *line = titles;
+    cli_menus_own_begin();
+    for (int at = 0; at < count; at += 1)
+    {
+        char *const end = (char *)cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = sizeof(titles), .byte = '\n'});
+        if (end == NULL)
+        {
+            break;
+        }
+        *end = '\0';
+        cli_menus_own_row(
+            &(CliMenusCfg){.item = &(CliItem){line, "quick-fix-apply", "", line, "", "", 0, 0, 0, 0, 0u}});
+        line = end + 1;
+    }
+    if ((count == 1) && (args->value != NULL))
+    {
+        return EMBED_CALL(window_act, GuiWindowCtx, .window = window, .name = titles);
+    }
+    const GuiRect caret =
+        EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &window->editor,
+                   .glyphs = &window->glyphs, .place = window->frame.editor, .scale = window->frame.scale);
+    cli_menus_own_open(&(CliMenusCfg){.rows = NULL,
+                                      .count = cli_menus_own_count(),
+                                      .place = CLI_MENU_PLACE_POINT,
+                                      .x = caret.x,
+                                      .y = caret.y + caret.height});
+    EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
+    return 1;
+}
+
 // A diagnostic's place among the problems: the number of its file among the file rows from 1, its line and its column,
 // and its row. `found` is 0 where no diagnostic took the place yet
 typedef struct
@@ -4871,6 +5092,144 @@ EMBED_INLINE void window_macro_bindings_read(const GuiWindowCtx *args)
     }
 }
 
+// The status bar's items: their order from the right as names with a space between, and the names of those it hides
+#define GUI_WINDOW_STATUS_ORDER_KEY "status.order"
+#define GUI_WINDOW_STATUS_HIDDEN_KEY "status.hidden"
+
+// where the status bar's items go, as the reader sets them and the settings keep them
+static GuiStatusLayout s_status_layout = {{0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u}, 0u};
+
+// the status bar's item named `name`: its number, or GUI_STATUS_ITEMS where it is none of them
+EMBED_INLINE unsigned int window_status_item(const GuiWindowCtx *args)
+{
+    unsigned int item = 0u;
+    while ((item < GUI_STATUS_ITEMS) &&
+           !EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = g_gui_status_items[item]))
+    {
+        item += 1u;
+    }
+    return item;
+}
+
+// the status bar's layout saved as its two settings, each taken out where it is as the bar starts
+EMBED_INLINE void window_status_saved(void)
+{
+    char order[GUI_STATUS_ITEMS * 16u];
+    char hidden[GUI_STATUS_ITEMS * 16u];
+    VerbaLinea order_line = {order, sizeof(order), 0ULL};
+    VerbaLinea hidden_line = {hidden, sizeof(hidden), 0ULL};
+    int first = 1;
+    for (unsigned int at = 0u; at < GUI_STATUS_ITEMS; at += 1u)
+    {
+        mmgr_line_put(&order_line, (at != 0u) ? " " : "");
+        mmgr_line_put(&order_line, g_gui_status_items[s_status_layout.order[at]]);
+        first = first && (s_status_layout.order[at] == at);
+        if ((s_status_layout.hidden & (1u << at)) != 0u)
+        {
+            mmgr_line_put(&hidden_line, (hidden_line.at != 0ULL) ? " " : "");
+            mmgr_line_put(&hidden_line, g_gui_status_items[at]);
+        }
+    }
+    (void)mmgr_line_finish(&order_line);
+    (void)mmgr_line_finish(&hidden_line);
+    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STATUS_ORDER_KEY, .value = first ? NULL : order);
+    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STATUS_HIDDEN_KEY,
+               .value = (hidden[0] != '\0') ? hidden : NULL);
+}
+
+// The status bar's layout read back from `entries`. An order that names every item once takes the place of the order
+// as the bar starts. Each item that the hidden list names hides
+EMBED_INLINE void window_status_layout_read(const GuiWindowCtx *args)
+{
+    char text[GUI_STATUS_ITEMS * 16u];
+    char copied[GUI_STATUS_ITEMS * 16u];
+    const char *words[GUI_WINDOW_WORDS];
+    const char *const order = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = args->entries, .key = GUI_WINDOW_STATUS_ORDER_KEY, .out = text, .capacity = sizeof(text)});
+    const unsigned int count = (order != NULL) ? EMBED_CALL(window_words_split, GuiWindowCtx, .name = order,
+                                                            .value_out = copied, .words_out = words, .byte = ' ')
+                                               : 0u;
+    GuiStatusLayout read = {{0u}, 0u};
+    unsigned int seen = 0u;
+    for (unsigned int at = 0u; (count == GUI_STATUS_ITEMS) && (at < count); at += 1u)
+    {
+        const unsigned int item = EMBED_CALL(window_status_item, GuiWindowCtx, .name = words[at]);
+        // an item's number is below GUI_STATUS_ITEMS, which an unsigned char holds
+        read.order[at] = (unsigned char)item;
+        seen |= (item < GUI_STATUS_ITEMS) ? (1u << item) : 0u;
+    }
+    if (seen == ((1u << GUI_STATUS_ITEMS) - 1u))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = s_status_layout.order, .src = read.order, .bytes = sizeof(read.order)});
+    }
+    const char *const hidden = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = args->entries, .key = GUI_WINDOW_STATUS_HIDDEN_KEY, .out = text, .capacity = sizeof(text)});
+    const unsigned int hides = (hidden != NULL) ? EMBED_CALL(window_words_split, GuiWindowCtx, .name = hidden,
+                                                             .value_out = copied, .words_out = words, .byte = ' ')
+                                                : 0u;
+    s_status_layout.hidden = 0u;
+    for (unsigned int at = 0u; at < hides; at += 1u)
+    {
+        const unsigned int item = EMBED_CALL(window_status_item, GuiWindowCtx, .name = words[at]);
+        s_status_layout.hidden |= (item < GUI_STATUS_ITEMS) ? (1u << item) : 0u;
+    }
+}
+
+// Status bar's commands. One shows or hides an item, by its word or the other of what it is. One moves an item a place
+// to the left or the right. One sets the bar back as it starts. Each saves the layout. 1, or 0 with a notice where the words
+// name no item or no way
+EMBED_INLINE int window_status_run(const GuiWindowCtx *args)
+{
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "status-reset"))
+    {
+        const GuiStatusLayout first = {{0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u}, 0u};
+        s_status_layout = first;
+        window_status_saved();
+        return 1;
+    }
+    const unsigned int item =
+        (args->count != 0u) ? EMBED_CALL(window_status_item, GuiWindowCtx, .name = args->words[0]) : GUI_STATUS_ITEMS;
+    if (item == GUI_STATUS_ITEMS)
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = "Name an item: lock, indentation, encoding, line-ends, selection, cursor, focus or memory.",
+            .failed = 1});
+        return 0;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "status-show"))
+    {
+        const int shown = (s_status_layout.hidden & (1u << item)) == 0u;
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words + 1, .count = args->count - 1u,
+                                  .on = shown);
+        s_status_layout.hidden =
+            on ? (s_status_layout.hidden & ~(1u << item)) : (s_status_layout.hidden | (1u << item));
+        window_status_saved();
+        return 1;
+    }
+    // a move to the left is a place further from the right end
+    const int left = (args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "left");
+    const int right = (args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "right");
+    unsigned int at = 0u;
+    while ((at < GUI_STATUS_ITEMS) && (s_status_layout.order[at] != item))
+    {
+        at += 1u;
+    }
+    const unsigned int to = left ? at + 1u : ((right && (at > 0u)) ? at - 1u : at);
+    if (!left && !right)
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Move the item to the left or the right.", .failed = 1});
+        return 0;
+    }
+    if ((to < GUI_STATUS_ITEMS) && (to != at))
+    {
+        const unsigned char moved = s_status_layout.order[to];
+        s_status_layout.order[to] = s_status_layout.order[at];
+        s_status_layout.order[at] = moved;
+        window_status_saved();
+    }
+    return 1;
+}
+
 // the retained macro whose keys are the key `name`, NULL for none
 EMBED_INLINE const char *window_macro_keyed(const GuiWindowCtx *args)
 {
@@ -6498,11 +6857,104 @@ static void window_file_reread(void *context, const char *path)
     }
 }
 
+// the places that Back and Forward go to, at most, the oldest let go past them
+#define GUI_WINDOW_PLACES 32u
+
+// One place that Back and Forward go to: a file of the tree and the cursor's place in it
+typedef struct
+{
+    char path[CLI_PATH_MAX_LEN];
+    CliPosition place;
+} WindowPlace;
+
+// The places in a ring: the place in the ring of the oldest, how many there are, and the place that the window is at.
+// Back and Forward open their place with `going` set, and an open with it set records nothing
+static WindowPlace s_places[GUI_WINDOW_PLACES];
+static unsigned int s_places_first;
+static unsigned int s_places_count;
+static unsigned int s_places_at;
+static int s_places_going;
+
+// the place `at` among the places, as its record in the ring
+EMBED_INLINE WindowPlace *window_place_slot(const GuiWindowCtx *args)
+{
+    return &s_places[(s_places_first + args->at) % GUI_WINDOW_PLACES];
+}
+
+// the view displayed's file and cursor written into the place `at` among the places, where the window shows a file
+EMBED_INLINE void window_place_kept(const GuiWindowCtx *args)
+{
+    WindowPlace *const slot = EMBED_CALL(window_place_slot, GuiWindowCtx, .at = args->at);
+    unsigned long long line = 0ULL;
+    if (EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window_read, .value_out = slot->path,
+                   .row_out = &line))
+    {
+        slot->place = (CliPosition){line, args->window_read->editor.frame->cursor.col};
+    }
+}
+
+// A jump from the place the window was at to the place it now is. The call records it after the place before. The
+// places after it go, as a browser's history lets them go, and the oldest goes where the ring is full
+EMBED_INLINE void window_place_jumped(const GuiWindowCtx *args)
+{
+    if (s_places_count == 0u)
+    {
+        s_places_count = 1u;
+        s_places_at = 0u;
+    }
+    s_places_count = s_places_at + 1u;
+    if (s_places_count == GUI_WINDOW_PLACES)
+    {
+        s_places_first = (s_places_first + 1u) % GUI_WINDOW_PLACES;
+        s_places_count -= 1u;
+    }
+    s_places_at = s_places_count;
+    s_places_count += 1u;
+    EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = args->window_read, .at = s_places_at);
+}
+
+// The window gone to the place before the one it is at, or where `on` is 1 the one after. The place it leaves keeps
+// its cursor as it is now. 1, or 0 where there is none that way
+EMBED_INLINE int window_place_go(const GuiWindowCtx *args)
+{
+    if (s_places_count == 0u)
+    {
+        return 0;
+    }
+    const unsigned int to = args->on ? (s_places_at + 1u) : ((s_places_at > 0u) ? (s_places_at - 1u) : s_places_count);
+    // a place where the window showed no file is none to go to
+    const WindowPlace *const slot =
+        (to < s_places_count) ? EMBED_CALL(window_place_slot, GuiWindowCtx, .at = to) : NULL;
+    if ((slot == NULL) || (slot->path[0] == '\0'))
+    {
+        return 0;
+    }
+    EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = args->window, .at = s_places_at);
+    s_places_at = to;
+    const CliPosition place = slot->place;
+    s_places_going = 1;
+    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = slot->path, .place = &place);
+    s_places_going = 0;
+    return 1;
+}
+
 // The file at `name` opened as a view and on display, its cursor at `place` where it is not NULL. Else the cursor goes
-// where the path's line and column put it. A file refused goes out as a failure's notice
+// where the path's line and column put it. A file refused goes out as a failure's notice. The open records the place
+// it left and the place it came to, for Back and Forward, but where they open it
 EMBED_INLINE void window_file_open(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
+    if (!s_places_going)
+    {
+        // the place the window leaves, kept where the window is at among the places
+        if (s_places_count == 0u)
+        {
+            s_places_count = 1u;
+            s_places_at = 0u;
+            s_places[s_places_first].path[0] = '\0';
+        }
+        EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = window, .at = s_places_at);
+    }
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int opened =
@@ -6521,6 +6973,10 @@ EMBED_INLINE void window_file_open(const GuiWindowCtx *args)
         return;
     }
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+    if (!s_places_going)
+    {
+        EMBED_CALL(window_place_jumped, GuiWindowCtx, .window_read = window);
+    }
 }
 
 // A settings file opened, each made an empty object where it is not there yet. Where `on` is 1, it is the tree's
@@ -7516,6 +7972,39 @@ static int window_command_run(const GuiWindowCtx *args)
                 .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open Maven's settings.",
                 .failed = 1});
         }
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "back") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "forward"))
+    {
+        ran = EMBED_CALL(window_place_go, GuiWindowCtx, .window = window,
+                         .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "forward"));
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "status-show") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "status-move") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "status-reset"))
+    {
+        ran = EMBED_CALL(window_status_run, GuiWindowCtx, .name = name, .words = args->words, .count = args->count);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-sql-file") ||
+             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-statement"))
+    {
+        ran = EMBED_CALL(window_sql_run, GuiWindowCtx, .window = window,
+                         .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-sql-file"));
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "quick-fix"))
+    {
+        ran = EMBED_CALL(window_actions_open, GuiWindowCtx, .window = window, .value = NULL);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "quick-fix-apply"))
+    {
+        ran = (args->count != 0u) ? EMBED_CALL(window_act, GuiWindowCtx, .window = window, .name = args->words[0])
+                                  : EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+    }
+    else if (EMBED_CALL(window_refactor_kind, GuiWindowCtx, .name = name) != NULL)
+    {
+        // a refactor of its own kind at the cursor or over the choice
+        ran = EMBED_CALL(window_actions_open, GuiWindowCtx, .window = window,
+                         .value = EMBED_CALL(window_refactor_kind, GuiWindowCtx, .name = name));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "quick-doc"))
     {
@@ -8996,6 +9485,7 @@ static void window_start_called(const GuiWindowCfg *args)
     }
     const CliStateEntries *const entries = &entries_read;
     EMBED_CALL(window_macro_bindings_read, GuiWindowCtx, .entries = entries);
+    EMBED_CALL(window_status_layout_read, GuiWindowCtx, .entries = entries);
     window_workspace_mounted();
     EMBED_CALL(cli_tests_pane.begin, CliTestsPaneCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_runs_pane.begin, CliRunsPaneCfg, .woken = args->woken);
@@ -9207,6 +9697,23 @@ static void window_step_called(const GuiWindowCfg *args)
                                                   .table_read = &gui_changes_table)) ||
                       window->pending;
     window_clone_step();
+    // the edits that a server asked the window to write, taken and written into the tree's views
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const int written = cli_servers_edits_take(&(CliServersEditsCfg){
+            .root = cli_command_line_root(), .rows = window->rows, .columns = window->columns, .err_msg = &err_msg});
+        if (written < 0)
+        {
+            why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
+            EMBED_CALL(window_failed_notice, GuiWindowCtx,
+                       .key = "The language server's edits did not apply: ", .name = why);
+        }
+        else if (written > 0)
+        {
+            EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+        }
+    }
     // what the jobs' runs reported on their threads, taken into the Run pane's rows, and the pane in the foot goes with
     // its last row
     if (EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL))
@@ -9417,7 +9924,8 @@ EMBED_INLINE GuiStatus window_status_read(const GuiWindowCtx *args)
                        noticed ? s_status_notice : "",
                        cli_notice_failed(),
                        cli_notices_focused(),
-                       cli_notices_waiting()};
+                       cli_notices_waiting(),
+                       &s_status_layout};
 }
 
 // The view drawn: the tabs row, the editor with the map beside it, and the side where one is on display. Each goes on
