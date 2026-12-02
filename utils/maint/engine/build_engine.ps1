@@ -38,8 +38,9 @@ if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-$vcvars = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-if (Test-Path $vcvars) {
+. (Join-Path $PSScriptRoot "..\..\..\ui\cli\toolchain_where.ps1")
+$vcvars = Get-ToolchainVcvars
+if ($vcvars) {
     Write-Host "[*] importing MSVC environment"
     $envDump = cmd /c "`"$vcvars`" >nul 2>&1 && set"
     foreach ($line in $envDump) {
@@ -52,26 +53,18 @@ else {
     Write-Host "[!] vcvars64.bat not found. Without it nvcc has no host compiler and CUDA is skipped."
 }
 
-if (-not (Get-Command nvcc -ErrorAction SilentlyContinue)) {
-    $toolkits = Get-ChildItem "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v*\bin\nvcc.exe" -ErrorAction SilentlyContinue |
-    Sort-Object FullName -Descending
-    if ($toolkits) {
-        $env:PATH = (Split-Path $toolkits[0].FullName) + ";" + $env:PATH
-        Write-Host "[*] nvcc found off PATH at $($toolkits[0].FullName)"
-    }
+# CMake finds nvcc and ninja on the PATH, and the folder of each that this tree's imp finds goes first there
+$nvcc = Get-ToolchainPath cuda
+if ($nvcc) {
+    $env:PATH = (Split-Path $nvcc) + ";" + $env:PATH
+    Write-Host "[*] nvcc at $nvcc"
 }
 
 $generator = @()
-if (Get-Command ninja -ErrorAction SilentlyContinue) {
+$ninja = Get-ToolchainPath ninja
+if ($ninja) {
+    $env:PATH = (Split-Path $ninja) + ";" + $env:PATH
     $generator = @("-G", "Ninja")
-}
-else {
-    $bundled = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja"
-    if (Test-Path (Join-Path $bundled "ninja.exe")) {
-        $env:PATH = $bundled + ";" + $env:PATH
-        $generator = @("-G", "Ninja")
-        Write-Host "[*] using the ninja bundled with the build tools"
-    }
 }
 
 $haveCuda = [bool](Get-Command nvcc -ErrorAction SilentlyContinue) -and

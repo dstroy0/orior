@@ -50,8 +50,9 @@ if ($Arch -eq "")
 }
 Write-Host "[*] architecture $Arch"
 
-$vcvars = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-if (-not (Test-Path $vcvars))
+. (Join-Path $PSScriptRoot "..\..\..\ui\cli\toolchain_where.ps1")
+$vcvars = Get-ToolchainVcvars
+if (-not $vcvars)
 {
     Write-Error "vcvars64.bat not found. nvcc needs an MSVC host compiler on Windows."
     exit 1

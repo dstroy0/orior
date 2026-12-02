@@ -2,7 +2,8 @@ param([int]$Minutes = 2, [int]$Step = 5, [int]$Spike = 150, [string]$Log = "buil
 # Watch the window's processor time. Each step writes the time the window used and its busiest threads to the log.
 # On a step past the spike, the script also writes a stack of the busiest thread, and the thread runs on. The window
 # is the process named, or the first tab process if none is named.
-$cdb = "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe"
+. (Join-Path $PSScriptRoot "..\..\ui\cli\toolchain_where.ps1")
+$cdb = Get-ToolchainPath cdb
 if ($ProcessId -ne 0) { $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue }
 else { $p = Get-Process tab -ErrorAction SilentlyContinue | Select-Object -First 1 }
 if ($p -eq $null) { "no window running" | Set-Content $Log; "no window running"; exit 1 }
@@ -31,7 +32,7 @@ while ((Get-Date) -lt $until)
     foreach ($h in $hot | Select-Object -First 4) { $line += ("t{0}={1}ms " -f $h.id, $h.ms) }
     $line | Add-Content $Log
     $line
-    if ($used -ge $Spike -and $hot.Count -gt 0 -and (Test-Path $cdb))
+    if ($used -ge $Spike -and $hot.Count -gt 0 -and $cdb)
     {
         $tid = "0x{0:x}" -f $hot[0].id
         # cdb suspends every thread of the window until its q resumes them. A pipeline that stops early ends cdb before

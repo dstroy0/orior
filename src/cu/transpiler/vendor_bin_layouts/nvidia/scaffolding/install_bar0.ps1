@@ -95,14 +95,14 @@ if ($Sign) {
             Remove-Item $tmp -Force
         }
     }
-    $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' -ErrorAction SilentlyContinue |
-        Sort-Object FullName | Select-Object -Last 1
+    # the SDK's signtool, beside its rc, as this tree's imp finds it
+    . (Join-Path $PSScriptRoot '..\..\..\..\..\..\ui\cli\toolchain_where.ps1')
+    $signtool = Get-ToolchainPath winsdk signtool
     if (-not $signtool) {
-        Write-Output "signtool not found; install the Windows SDK/WDK"
         exit 1
     }
     # /sm reads the machine store, where the certificate above lives
-    & $signtool.FullName sign /v /sm /fd sha256 /s My /n 'Bar0TestCert' $Sys
+    & $signtool sign /v /sm /fd sha256 /s My /n 'Bar0TestCert' $Sys
     if ($LASTEXITCODE -ne 0) {
         Write-Output "signing failed"
         exit $LASTEXITCODE

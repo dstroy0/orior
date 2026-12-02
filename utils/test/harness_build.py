@@ -41,6 +41,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from utils.tools import findroot  # noqa: E402
+from utils.tools import toolchain_where  # noqa: E402
 
 import harness_move  # noqa: E402
 import harness_rename  # noqa: E402
@@ -52,7 +53,6 @@ MMGR = os.path.join(ROOT, "includes", "mmgr")
 EMBEDDED_TYPES = os.path.join(ROOT, "includes", "embedded_types")
 MMGR_FLAGS = ["-I", os.path.join(MMGR, "include"), "-I", os.path.join(MMGR, "src"), "-I", os.path.join(EMBEDDED_TYPES, "include"), "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_CARCER_OWNERS=1024u",
               "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u"]
-RUBY = r"C:\tools\ruby34\bin"
 FRAME_LARGEST = 65536
 FRAME_JOBS = 16
 MIB = 1048576.0
@@ -139,8 +139,12 @@ def cmd_build_tessera(a):
 
 def cmd_build_mmgr(a):
     tree = os.path.join(BUILD, "mmgr_tests" + a.suffix)
+    # Unity's generator runs on the Ruby that this tree's imp finds, first on the PATH of the build
+    ruby = toolchain_where.where("ruby")
+    if ruby is None:
+        return 1
     env = dict(os.environ)
-    env["PATH"] = RUBY + os.pathsep + env.get("PATH", "")
+    env["PATH"] = os.path.dirname(ruby) + os.pathsep + env.get("PATH", "")
     configure_log = tree + "_configure.log"
     build_log = tree + "_build.log"
     with open(configure_log, "wb") as out:
@@ -787,7 +791,9 @@ def cmd_source_byte_loops(a):
         for folder, folders, names in os.walk(full):
             folders[:] = [name for name in folders if os.path.join(folder, name) not in [os.path.join(ROOT, *skip.split("/")) for skip in a.skip]]
             sources.extend(os.path.join(folder, name) for name in names if name.endswith(".c"))
-    query = os.path.join(os.environ.get("LLVM_BIN", r"C:\Program Files\LLVM\bin"), "clang-query")
+    query = toolchain_where.where("llvm", "clang-query")
+    if query is None:
+        return 1
     words = [word for matcher in BYTE_LOOP_MATCHERS for word in ("-c", matcher)]
 
     def loops_of(source):

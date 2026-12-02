@@ -16,11 +16,9 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_CANDIDATES = [
-    r"C:\Windows\Fonts\consola.ttf",
-    r"C:\Windows\Fonts\cour.ttf",
-    r"C:\Windows\Fonts\lucon.ttf",
-]
+# the font folder of Windows, as the system names it
+FONTS_FOLDER = os.path.join(os.environ.get("WINDIR", ""), "Fonts")
+FONT_CANDIDATES = [os.path.join(FONTS_FOLDER, name) for name in ("consola.ttf", "cour.ttf", "lucon.ttf")]
 
 WALK_EXTS = (".txt", ".py", ".c", ".h", ".cpp")
 

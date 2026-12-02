@@ -130,8 +130,8 @@ def built_control(type, length=2_000_000, period=8):
 
 
 def main():
-    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
-        "C:/Users/Douglas/Desktop/git_project/orior/build/corpora")
+    # the corpora of this tree's build, three folders above this file, where the call names no folder
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[3] / "build" / "corpora"
 
     print("=" * 96)
     print("  Which linear language has grip on natural data")

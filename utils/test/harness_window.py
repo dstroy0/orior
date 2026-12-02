@@ -50,11 +50,11 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from utils.tools import findroot  # noqa: E402
+from utils.tools import toolchain_where  # noqa: E402
 
 ROOT = findroot.root()
 HARNESS_BUILD = os.path.join(ROOT, "build", "harness")
 PID_FILE = os.path.join(HARNESS_BUILD, "window.pid")
-CDB = r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe"
 DISPLAY = r"\\.\DISPLAY1"
 PLACE_TRIES = 100
 PLACE_POLL_S = 0.1
@@ -936,9 +936,12 @@ def cmd_dump(a):
     if not path:
         print("no dump under %s: turn on Windows Error Reporting's LocalDumps for %s.exe into it" % (folder, gui_name()))
         return 1
+    debugger = toolchain_where.where("cdb")
+    if debugger is None:
+        return 1
     log = os.path.join(HARNESS_BUILD, "window_dump.txt")
     with open(log, "wb") as out:
-        subprocess.run([CDB, "-z", path, "-y", os.path.dirname(program()), "-c", ".lines; .ecxr; kc 40; ~*kc 12; q"], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        subprocess.run([debugger, "-z", path, "-y", os.path.dirname(program()), "-c", ".lines; .ecxr; kc 40; ~*kc 12; q"], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
     with open(log, "r", encoding="utf-8", errors="replace") as read:
         text = read.read()
     print("%s read under cdb: %s" % (path, log))
@@ -949,11 +952,14 @@ def cmd_dump(a):
 def cmd_debug(a):
     if not windows_only():
         return 1
+    debugger = toolchain_where.where("cdb")
+    if debugger is None:
+        return 1
     log = os.path.join(HARNESS_BUILD, "window_debug.txt")
     release = os.path.dirname(program())
     windows_ended()
     with open(log, "wb") as out:
-        process = subprocess.Popen([CDB, "-y", release, "-g", "-G", "-c", "g; .lines; kc 25; q", program()], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        process = subprocess.Popen([debugger, "-y", release, "-g", "-G", "-c", "g; .lines; kc 25; q", program()], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
         try:
             process.wait(a.seconds)
         except subprocess.TimeoutExpired:
@@ -1004,7 +1010,10 @@ REGION_WORD = re.compile(r"-DMMGR_CARCER_(REGIONS|REGION_BYTES|LARGE_REGION_BYTE
 def pool_record(process_id):
     """(base, size) of the window's cellblock, read off its record through the debugger while the process runs on.
     Returns None where the debugger cannot read the record."""
-    words = [CDB, "-pv", "-p", str(process_id), "-y", os.path.dirname(program()), "-c",
+    debugger = toolchain_where.where("cdb")
+    if debugger is None:
+        return None
+    words = [debugger, "-pv", "-p", str(process_id), "-y", os.path.dirname(program()), "-c",
              ".reload /f %s; dq %s!cli_pool_site_cli_pool_ctx L2; q" % (gui_name() + ".exe", gui_name())]
     answered = subprocess.run(words, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     found = POOL_RECORD.search(answered.stdout)

@@ -100,15 +100,8 @@ def cmd_cu_wrappers(a):
 
 
 def msvc_compiler():
-    """The newest MSVC cl.exe, nvcc's host compiler on Windows, or None."""
-    found = []
-    for base in (os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), os.environ.get("ProgramFiles", r"C:\Program Files")):
-        studio = os.path.join(base, "Microsoft Visual Studio")
-        for top, directories, files in os.walk(studio):
-            if "cl.exe" in files and top.lower().endswith(os.path.join("hostx64", "x64")):
-                found.append(os.path.join(top, "cl.exe"))
-                directories[:] = []
-    return sorted(found)[-1] if found else None
+    """MSVC's cl.exe, nvcc's host compiler on Windows, as this tree's imp finds it, or None."""
+    return toolchain_where.where("msvc", "cl")
 
 
 def msvc_env(compiler):
@@ -126,7 +119,11 @@ def built(targets):
     cmake = toolchain_where.where("cmake")
     if cmake is None:
         return 1
-    configure = [cmake, "-S", WRAPPERS, "-B", BUILD, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
+    nvcc = toolchain_where.where("cuda")
+    if nvcc is None:
+        return 1
+    configure = [cmake, "-S", WRAPPERS, "-B", BUILD, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+                 "-DCMAKE_CUDA_COMPILER=" + nvcc.replace("\\", "/")]
     env = None
     if sys.platform == "win32":
         compiler = msvc_compiler()

@@ -99,6 +99,16 @@
       "install": {"windows": "https://developer.microsoft.com/windows/downloads/windows-sdk/"}
     },
     {
+      "id": "cdb",
+      "name": "Debugging Tools for Windows",
+      "group": "C, C++ and CUDA",
+      "for": "cdb, which writes the stack of the window's busiest thread for the harness's watch of its processor time",
+      "programs": ["cdb"],
+      "version": [],
+      "only": "windows",
+      "install": {"windows": "https://learn.microsoft.com/windows-hardware/drivers/debugger/"}
+    },
+    {
       "id": "gcc",
       "name": "GCC",
       "group": "C, C++ and CUDA",

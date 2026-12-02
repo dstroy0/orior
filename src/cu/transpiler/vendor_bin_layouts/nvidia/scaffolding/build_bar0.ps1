@@ -11,30 +11,26 @@ $out = Join-Path $repo 'build\harness\mmio\bin'
 $obj = Join-Path $repo 'build\harness\mmio\obj'
 New-Item -ItemType Directory -Force -Path $out, $obj | Out-Null
 
-# the MSVC host-x64 compiler and linker, the newest found under a Visual Studio or Build Tools install
-$cl = $null
-foreach ($root in 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC',
-                  'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC',
-                  'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC',
-                  'C:\Program Files (x86)\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC') {
-    if (Test-Path $root) {
-        foreach ($v in (Get-ChildItem $root -Directory | Sort-Object Name -Descending)) {
-            $candidate = Join-Path $v.FullName 'bin\Hostx64\x64\cl.exe'
-            if (Test-Path $candidate) { $cl = $candidate; break }
-        }
-    }
-    if ($cl) { break }
-}
+# the MSVC host-x64 compiler and linker, as this tree's imp finds them
+. (Join-Path $repo 'ui\cli\toolchain_where.ps1')
+$cl = Get-ToolchainPath msvc cl
 if (-not $cl) {
-    Write-Output "MSVC (cl.exe, Hostx64/x64) not found; install Visual Studio 2022 or the Build Tools with C++"
     exit 1
 }
 $clbin = Split-Path $cl
 $link = Join-Path $clbin 'link.exe'
 $msvcInc = Join-Path (Split-Path (Split-Path (Split-Path $clbin))) 'include'
 
-# the newest WDK kit that holds the kernel libraries
-$kits = 'C:\Program Files (x86)\Windows Kits\10'
+# The newest WDK kit that holds the kernel libraries, in the Windows Kits of the SDK whose rc imp finds. The rc of the
+# SDK is Windows Kits\10\bin\<version>\x64\rc.exe, four folders under the Kits
+$rc = Get-ToolchainPath winsdk rc
+if (-not $rc) {
+    exit 1
+}
+$kits = $rc
+foreach ($step in 1..4) {
+    $kits = Split-Path -Parent $kits
+}
 $ver = Get-ChildItem (Join-Path $kits 'Lib') -Directory -ErrorAction SilentlyContinue |
     Where-Object { Test-Path (Join-Path $_.FullName 'km\x64\ntoskrnl.lib') } |
     Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty Name

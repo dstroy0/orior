@@ -39,11 +39,9 @@ foreach ($name in $wanted) {
     }
 }
 
-$vcvars = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-if (-not (Test-Path $vcvars)) {
-    $vcvars = "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-}
-if (-not (Test-Path $vcvars)) {
+. (Join-Path $PSScriptRoot "..\..\ui\cli\toolchain_where.ps1")
+$vcvars = Get-ToolchainVcvars
+if (-not $vcvars) {
     Write-Error "vcvars64.bat not found. Install the VC++ build tools workload."
     exit 1
 }

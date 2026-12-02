@@ -182,17 +182,7 @@ if(NOT ORIOR_SKIP_CUDA)
     check_language(CUDA)
 endif()
 
-if(NOT CMAKE_CUDA_COMPILER AND NOT ORIOR_SKIP_CUDA)
-    file(GLOB ORIOR_CUDA_CANDIDATES
-        "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v*/bin/nvcc.exe"
-        "/usr/local/cuda*/bin/nvcc")
-    if(ORIOR_CUDA_CANDIDATES)
-        list(SORT ORIOR_CUDA_CANDIDATES)
-        list(REVERSE ORIOR_CUDA_CANDIDATES)
-        list(GET ORIOR_CUDA_CANDIDATES 0 CMAKE_CUDA_COMPILER)
-        message(STATUS "orior_raster: nvcc found off PATH at ${CMAKE_CUDA_COMPILER}")
-    endif()
-endif()
+# check_language reads nvcc off the PATH, where the build scripts put the folder of the one this tree's imp finds
 
 set(ORIOR_RASTER_SOURCES engine/render/orior_raster.c engine/render/orior_raster_output.c)
 set(ORIOR_RASTER_DEFINES "")

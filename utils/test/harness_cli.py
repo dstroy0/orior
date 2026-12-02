@@ -11,13 +11,13 @@ A child's output streams through the harness's own; the invocation's log under b
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from utils.tools import findroot  # noqa: E402
+from utils.tools import toolchain_where  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness_unity  # noqa: E402
@@ -44,15 +44,11 @@ def bash():
     """The bash the scripts run under: on Windows, Git's, not the System32 one that opens WSL."""
     if os.name != "nt":
         return "bash"
-    git = shutil.which("git")
-    homes = [os.path.dirname(os.path.dirname(git))] if git else []
-    homes += [os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Git")]
-    for home in homes:
-        for inside in (("bin", "bash.exe"), ("usr", "bin", "bash.exe")):
-            path = os.path.join(home, *inside)
-            if os.path.isfile(path):
-                return path
-    raise SystemExit("Git's bash was not found")
+    # the bash of toolchains.json passes over System32 and WindowsApps, where the bash that opens WSL is
+    found = toolchain_where.where("bash")
+    if found is None:
+        raise SystemExit("Git's bash was not found")
+    return found
 
 
 def processor_seconds(process, job=None):

@@ -24,7 +24,8 @@ from PIL import Image, ImageChops, ImageDraw
 
 sys.stdout.reconfigure(encoding="utf-8")
 from workdir import CORPUS  # noqa: E402
-FONTS = "C:/Windows/Fonts"
+# the font folder of Windows, as the system names it
+FONTS = os.path.join(os.environ.get("WINDIR", ""), "Fonts")
 REFERENCE = {"TimesNewRomanPSMT": "times.ttf", "TimesNewRomanPS-BoldMT": "timesbd.ttf",
              "TimesNewRomanPS-ItalicMT": "timesi.ttf", "TimesNewRomanPS-BoldItalicMT": "timesbi.ttf",
              "Arial": "arial.ttf", "DejaVuSerif": "DejaVuSerif.ttf", "DejaVuSerif-Bold": "DejaVuSerif-Bold.ttf",

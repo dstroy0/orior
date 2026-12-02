@@ -15,7 +15,6 @@
 # embedded_types, because each one has its own repository and scan. The workflow also gives --merge with the database
 # of the build wrapper, and --out with the file that the scanner reads.
 import argparse
-import glob
 import json
 import os
 import re
@@ -136,18 +135,13 @@ def c_headers(files, by_name):
     return reached
 
 
-def version_key(path):
-    return [int(part) if part.isdigit() else part for part in re.split(r"[.]", os.path.basename(path))]
 
-
-# CUDA from CUDA_PATH or the nvcc on the path, the GPU's architecture as run.sh reads it, and on Windows the MSVC
-# toolset and Windows SDK clang's CUDA headers need, each the newest installed
+# CUDA, and the GPU's architecture as run.sh reads it. On Windows, also the MSVC toolset and the Windows SDK that
+# clang's CUDA headers need. This tree's imp finds each
 def toolchain():
-    cuda = os.environ.get("CUDA_PATH", "")
-    if not cuda:
-        nvcc = toolchain_where.where("cuda", quiet=True)
-        # the code follows a link to nvcc, such as /usr/local/bin/nvcc, to the toolkit's own bin folder
-        cuda = os.path.dirname(os.path.dirname(os.path.realpath(nvcc))) if nvcc else ""
+    nvcc = toolchain_where.where("cuda", quiet=True)
+    # the code follows a link to nvcc, such as /usr/local/bin/nvcc, to the toolkit's own bin folder
+    cuda = os.path.dirname(os.path.dirname(os.path.realpath(nvcc))) if nvcc else ""
     capability = ""
     try:
         answer = subprocess.run(["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],
@@ -158,15 +152,20 @@ def toolchain():
         capability = ""
     host = []
     if sys.platform == "win32":
-        toolsets = sorted(glob.glob("C:/Program Files (x86)/Microsoft Visual Studio/*/*/VC/Tools/MSVC/*")
-                          + glob.glob("C:/Program Files/Microsoft Visual Studio/*/*/VC/Tools/MSVC/*"), key=version_key)
-        kits = "C:/Program Files (x86)/Windows Kits/10"
-        versions = sorted(glob.glob(kits + "/Include/10.*"), key=version_key)
-        if toolsets:
-            host += ["-Xmicrosoft-visualc-tools-root", toolsets[-1].replace("\\", "/")]
-        if versions:
-            host += ["-Xmicrosoft-windows-sdk-root", kits, "-Xmicrosoft-windows-sdk-version",
-                     os.path.basename(versions[-1])]
+        # The MSVC and the SDK that this tree's imp finds. A toolset's cl is <toolset>\bin\Hostx64\x64\cl.exe.
+        # The SDK's rc is Windows Kits\10\bin\<version>\x64\rc.exe
+        cl = toolchain_where.where("msvc", "cl", quiet=True)
+        rc = toolchain_where.where("winsdk", "rc", quiet=True)
+        if cl:
+            toolset = cl
+            for _ in range(4):
+                toolset = os.path.dirname(toolset)
+            host += ["-Xmicrosoft-visualc-tools-root", toolset.replace("\\", "/")]
+        if rc:
+            version = os.path.dirname(os.path.dirname(rc))
+            kits = os.path.dirname(os.path.dirname(version))
+            host += ["-Xmicrosoft-windows-sdk-root", kits.replace("\\", "/"), "-Xmicrosoft-windows-sdk-version",
+                     os.path.basename(version)]
     return cuda.replace("\\", "/"), "sm_" + (capability or "86"), host
 
 

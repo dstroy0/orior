@@ -994,7 +994,7 @@ utils/maint/engine/chain_check.sh	1
 utils/maint/engine/check_arm_families.py	9
 utils/maint/engine/check_exact_limbs.py	47
 utils/maint/engine/check_exact_widths.sh	4
-utils/maint/engine/clangd_database.py	8
+utils/maint/engine/clangd_database.py	7
 utils/maint/engine/digest_exact_emit.py	12
 utils/maint/engine/emission_headers/sys/auxv.h	8
 utils/maint/engine/emit_crc_key.py	1

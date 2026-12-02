@@ -32,7 +32,8 @@ from workdir import PRIVATE  # noqa: E402
 from marks import ACUTE, COMMA_ABOVE, DOT_BELOW  # noqa: E402
 import tables  # noqa: E402
 # The faces a font named but not embedded draws from, Times New Roman in Nater's 2019 paper.
-WINDOWS_FONTS = "C:/Windows/Fonts"
+# The font folder of Windows, as the system names it.
+WINDOWS_FONTS = os.path.join(os.environ.get("WINDIR", ""), "Fonts")
 SYSTEM_FONTS = {"Times New Roman": "times.ttf", "Times New Roman,Italic": "timesi.ttf",
                 "Times New Roman,Bold": "timesbd.ttf", "Times New Roman,BoldItalic": "timesbi.ttf"}
 # System faces that hold the substitution and size tables that a subset drops, with the index of the
@@ -223,7 +224,7 @@ def system_face(face):
     """The system face OUTLINE_FACES names: a file, or a font of a collection by its index after a #,
     cambria.ttc#1 for Cambria Math."""
     path, _, number = face.partition("#")
-    return TTFont(os.path.join("C:/Windows/Fonts", path), fontNumber=int(number) if number else -1)
+    return TTFont(os.path.join(WINDOWS_FONTS, path), fontNumber=int(number) if number else -1)
 
 
 def in_cp1252(point):
