@@ -206,30 +206,7 @@ void cli_toolchains_find(const CliToolchainsJsonCfg *args)
             }
         }
     }
-    // the folders the tool's places name, in a cell of this call
-    CliToolchainsPaths positions = {NULL, 0u, 0u};
-    (void)EMBED_CALL(cli_toolchains_json_count.folders_for, CliToolchainsJsonCountCfg, .json = json,
-                     .by_system = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                                             .object = tool, .name = "places"),
-                     .paths = &positions);
-    int placed = 0;
-    for (unsigned int at = 0u; !placed && (at < positions.count); at += 1u)
-    {
-        char dir[CLI_PATH_MAX_LEN];
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = positions.cell,
-                                                                     .offset = (embed_word)at * CLI_PATH_MAX_LEN,
-                                                                     .dst = dir,
-                                                                     .bytes = CLI_PATH_MAX_LEN});
-        placed = !EMBED_CALL(cli_passed_over, ToolchainsFindCtx, .json = json, .tool = tool, .dir = dir) &&
-                 EMBED_CALL(cli_dir_has_tool, ToolchainsFindCtx, .json = json, .tool = tool, .dir = dir) &&
-                 EMBED_CALL(cli_toolchains_json_dir.tool_program_in, CliToolchainsJsonDirCfg, .json = json,
-                            .tool = tool, .dir = dir, .path = program);
-    }
-    cli_toolchains_paths_release(&(CliToolchainsPathsCfg){.paths = &positions});
-    if (placed)
-    {
-        EMBED_CALL(cli_set, ToolchainsFindCtx, .found = found, .state = "found", .program = program);
-    }
+    // a tool off the PATH is where the reader chose for it, and nowhere that the code guesses
     EMBED_CALL(cli_toolchains_id_path_internal.found_append, CliToolchainsIdPathCtx, .id = id, .path_callback = path,
                .count = count, .found_read = found);
 }
@@ -438,6 +415,37 @@ int cli_toolchains_version(const CliToolchainsIdErrMsgCfg *args)
                    .found = &found);
         done = EMBED_CALL(cli_version_get, ToolchainsFindCtx, .json = &json, .tool = tool, .found_read = &found,
                           .out = args->out, .err_msg = args->err_msg);
+    }
+    EMBED_CALL(cli_toolchains_json_internal.find_release, CliToolchainsJsonCtx, .json = &json);
+    return done;
+}
+
+int cli_toolchains_found_folder(const CliToolchainsIdFolderCfg *args)
+{
+    char why_text[CLI_PATH_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    CliJson json;
+    const unsigned int tool =
+        EMBED_CALL(cli_toolchains_json_manifest.tool, CliToolchainsJsonManifestCfg, .json_out = &json,
+                   .manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
+                                          .json_out = &json, .nodes_more = 0u, .text_more = 0ULL),
+                   .id = args->id, .err_msg = &why);
+    int done = 0;
+    if (tool != CLI_JSON_NONE)
+    {
+        CliFound found;
+        const unsigned int count = cli_toolchains_find_path();
+        EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &json, .tool = tool,
+                   .path_callback = (const char (*)[CLI_PATH_MAX_LEN])g_cli_toolchains_path, .count = count,
+                   .found = &found);
+        done = found.has_program;
+        if (done)
+        {
+            memor.cpy(&(MemoriaCfg){
+                .dst = args->folder,
+                .src = found.folder,
+                .bytes = cellul.len(&(CatenaFinitaCfg){.src = found.folder, .cap = CLI_PATH_MAX_LEN}) + 1u});
+        }
     }
     EMBED_CALL(cli_toolchains_json_internal.find_release, CliToolchainsJsonCtx, .json = &json);
     return done;

@@ -130,7 +130,7 @@
       "programs": ["clang", "clang++", "clangd"],
       "runs": {"c.c": "{clang} {file} -o {out} && {out}", "c.cpp": "{clang++} {file} -o {out} && {out}", "c.cc": "{clang++} {file} -o {out} && {out}"},
       "builds": {"c.c": ["{clang}", "-g", "-O0", "{path}", "-o", "{out}"], "c.cpp": ["{clang++}", "-g", "-O0", "{path}", "-o", "{out}"], "c.cc": ["{clang++}", "-g", "-O0", "{path}", "-o", "{out}"]},
-      "debugger": {"program": "lldb-dap", "args": [], "languages": ["c", "rust"], "launch": {"program": "{program}", "cwd": "{root}", "args": [], "stopOnEntry": false}, "path": {"windows": ["%LOCALAPPDATA%\\Programs\\Python\\Python311", "%ProgramFiles%\\Python311"]}},
+      "debugger": {"program": "lldb-dap", "args": [], "languages": ["c", "rust"], "launch": {"program": "{program}", "cwd": "{root}", "args": [], "stopOnEntry": false}, "pathTools": ["python"]},
       "server": {"program": "clangd", "args": ["--header-insertion=never", "--log=error"], "languages": ["c"], "ids": {"c": "c", "h": "cpp", "cpp": "cpp", "hpp": "cpp", "cc": "cpp", "cu": "cuda-cpp", "cuh": "cuda-cpp"}, "slices": true},
       "version": ["--version"],
       "install": {"any": "https://github.com/llvm/llvm-project/releases"}

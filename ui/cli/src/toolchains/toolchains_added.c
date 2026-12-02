@@ -321,9 +321,9 @@ EMBED_INLINE void cli_id_get(const ToolchainsAddedCtx *args)
 
 // The keys of a tool in the order that its struct writes them. The call writes each where the tool gives it and it is
 // not empty
-static const char *const s_tool_keys[21] = {
-    "id",       "name",   "group",  "for",     "programs", "version", "env",   "notIn",  "formats",  "runs",  "server",
-    "debugger", "builds", "format", "checker", "only",     "install", "setup", "places", "contains", "needed"};
+static const char *const s_tool_keys[20] = {"id",      "name",    "group",   "for",    "programs", "version", "env",
+                                            "notIn",   "formats", "runs",    "server", "debugger", "builds",  "format",
+                                            "checker", "only",    "install", "setup",  "contains", "needed"};
 
 // whether the call writes a member's value: one that is no empty list, empty object, null or false
 EMBED_INLINE int cli_write(const ToolchainsAddedCtx *args)
@@ -426,7 +426,8 @@ EMBED_INLINE unsigned int cli_tool_value(const ToolchainsAddedCtx *args)
 // one. The first five go as an empty text where they have none
 EMBED_INLINE void cli_tool_written(const ToolchainsAddedCtx *args)
 {
-    for (unsigned int key = 0u; key < 21u; key += 1u)
+    // Explicit cast narrows the count of the keys, which is 20
+    for (unsigned int key = 0u; key < (unsigned int)(sizeof(s_tool_keys) / sizeof(s_tool_keys[0])); key += 1u)
     {
         const unsigned int value =
             EMBED_CALL(cli_tool_value, ToolchainsAddedCtx, .key = s_tool_keys[key], .json = args->json, .id = args->id,

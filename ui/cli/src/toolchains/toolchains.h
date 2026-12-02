@@ -166,6 +166,9 @@ int cli_toolchains_forget(const CliToolchainsIdErrMsgCfg *args);
 void cli_toolchains_chosen_each(const CliToolchainsContextCfg *args);
 // whether the reader added the tool `id`
 int cli_toolchains_on_add(const CliToolchainsIdFolderCfg *args);
+// the folder of the program that imp finds for tool `id`, found as cli_toolchains_where finds it, into `folder`, sized
+// for CLI_PATH_MAX_LEN. 1, or 0 where it finds none (toolchains_find.c)
+int cli_toolchains_found_folder(const CliToolchainsIdFolderCfg *args);
 // the program impero runs for tool `id` where the reader gave a folder for it, into `path`: 1, or 0 where none
 int cli_toolchains_chosen_program(const CliToolchainsIdPathCfg *args);
 
@@ -575,11 +578,13 @@ typedef struct
 {
     int (*choose)(const CliToolchainsIdFolderCfg *args);
     int (*add)(const CliToolchainsIdFolderCfg *args);
+    int (*found)(const CliToolchainsIdFolderCfg *args);
 } CliToolchainsIdFolderNs;
-EMBED_TABLE_LAYOUT(CliToolchainsIdFolderNs, choose, add);
+EMBED_TABLE_LAYOUT(CliToolchainsIdFolderNs, choose, add, found);
 EMBED_TABLE_STORAGE CliToolchainsIdFolderNs cli_toolchains_id_folder EMBED_UNUSED = {
     .choose = cli_toolchains_on_choose,
     .add = cli_toolchains_on_add,
+    .found = cli_toolchains_found_folder,
 };
 
 typedef struct

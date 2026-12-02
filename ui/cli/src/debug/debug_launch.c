@@ -51,29 +51,39 @@ EMBED_INLINE CliDap *launch_adapter_from(const DebugLaunchCtx *args)
     }
     static char s_path[CLI_DEBUG_SESSIONS][CLI_PATH_TEXT];
     const unsigned int session_at = (unsigned int)(args->place - g_cli_debug.sessions);
-    // the folders the adapter's spec puts on its PATH, in a cell of this call
-    CliToolchainsPaths folders = {NULL, 0u, 0u};
-    (void)EMBED_CALL(cli_toolchains_json_count.folders_for, CliToolchainsJsonCountCfg, .json = json,
-                     .by_system = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                                             .object = args->plan->spec, .name = "path"),
-                     .paths = &folders);
-    // the folders copied out for the PATH's writer, in a cell of this call given back after it
-    char (*const ahead)[CLI_PATH_MAX_LEN] =
-        (folders.count != 0u) ? g_platform_guard->temporary_buf_alloc(
-                                    (unsigned long long)folders.count * CLI_PATH_MAX_LEN, g_cli_debug_owner)
-                              : NULL;
-    for (unsigned int at = 0u; (ahead != NULL) && (at < folders.count); at += 1u)
+    // The tools whose folders the adapter's spec puts first on its PATH, as lldb-dap loads the library of a Python.
+    // Each folder is where imp finds the tool, and a tool that imp does not find puts none there
+    const unsigned int tools = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                          .object = args->plan->spec, .name = "pathTools");
+    const unsigned int first = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+                                          .node = tools, .type = CFG_JSON_ARRAY)
+                                   ? json->node[tools].first
+                                   : CLI_JSON_NONE;
+    unsigned int named = 0u;
+    for (unsigned int item = first; item != CLI_JSON_NONE; item = json->node[item].next)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
-                                                                     .offset = (embed_word)at * CLI_PATH_MAX_LEN,
-                                                                     .dst = ahead[at],
-                                                                     .bytes = CLI_PATH_MAX_LEN});
+        named += 1u;
+    }
+    // the folders for the PATH's writer, in a cell of this call given back after it
+    char (*const ahead)[CLI_PATH_MAX_LEN] =
+        (named != 0u)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)named * CLI_PATH_MAX_LEN, g_cli_debug_owner)
+            : NULL;
+    unsigned int found = 0u;
+    for (unsigned int item = first; (ahead != NULL) && (item != CLI_JSON_NONE); item = json->node[item].next)
+    {
+        const char *const id = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+                                          .json_read = json, .node = item, .length_pointer = NULL);
+        if ((id != NULL) &&
+            EMBED_CALL(cli_toolchains_id_folder.found, CliToolchainsIdFolderCfg, .id = id, .folder = ahead[found]))
+        {
+            found += 1u;
+        }
     }
     EMBED_CALL(cli_toolchains_count_path.run_path_with, CliToolchainsCountPathCfg,
-               .ahead = (const char (*)[CLI_PATH_MAX_LEN])ahead, .count = (ahead != NULL) ? folders.count : 0u,
-               .path = s_path[session_at], .size = sizeof(s_path[session_at]));
+               .ahead = (const char (*)[CLI_PATH_MAX_LEN])ahead, .count = found, .path = s_path[session_at],
+               .size = sizeof(s_path[session_at]));
     g_platform_guard->persistent_buf_release(ahead, g_cli_debug_owner);
-    cli_toolchains_paths_release(&(CliToolchainsPathsCfg){.paths = &folders});
     const char *words[CLI_DEBUG_ADAPTER_WORDS];
     unsigned int count = 0u;
     const unsigned int arguments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
