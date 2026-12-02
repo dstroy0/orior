@@ -714,8 +714,7 @@
       "for": "the archiver and the object copier that a build of the command line runs",
       "programs": ["objcopy", "ar", "strip"],
       "version": ["--version"],
-      "install": {"any": "https://www.gnu.org/software/binutils/"},
-      "places": {"windows": ["C:\\msys64\\ucrt64\\bin", "C:\\msys64\\mingw64\\bin"], "macos": ["/opt/homebrew/opt/binutils/bin"], "linux": ["/usr/bin", "/usr/local/bin"]}
+      "install": {"any": "https://www.gnu.org/software/binutils/"}
     },
     {
       "id": "doxygen",
@@ -725,8 +724,7 @@
       "uses": ["Doxyfile"],
       "programs": ["doxygen"],
       "version": ["--version"],
-      "install": {"any": "https://www.doxygen.nl/download.html"},
-      "places": {"windows": ["%ProgramFiles%\\doxygen\\bin"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin", "/usr/local/bin"]}
+      "install": {"any": "https://www.doxygen.nl/download.html"}
     },
     {
       "id": "yosys",
@@ -736,8 +734,7 @@
       "uses": ["*.ys"],
       "programs": ["yosys"],
       "version": ["-V"],
-      "install": {"any": "https://github.com/YosysHQ/yosys"},
-      "places": {"windows": ["C:\\msys64\\ucrt64\\bin", "C:\\msys64\\mingw64\\bin"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin", "/usr/local/bin"]}
+      "install": {"any": "https://github.com/YosysHQ/yosys"}
     },
     {
       "id": "cbmc",
@@ -746,8 +743,7 @@
       "for": "the bounded model checks that the proofs of embedded_types and MMgr state on their C functions",
       "programs": ["cbmc"],
       "version": ["--version"],
-      "install": {"any": "https://github.com/diffblue/cbmc/releases"},
-      "places": {"macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin", "/usr/local/bin"]}
+      "install": {"any": "https://github.com/diffblue/cbmc/releases"}
     },
     {
       "id": "genmc",
@@ -756,8 +752,7 @@
       "for": "the thread clients of the turnstile and the ticket ring, run under each memory model",
       "programs": ["genmc"],
       "version": ["--version"],
-      "install": {"any": "https://github.com/MPI-SWS/genmc"},
-      "places": {"linux": ["/usr/local/bin", "/usr/bin"]}
+      "install": {"any": "https://github.com/MPI-SWS/genmc"}
     },
     {
       "id": "ffmpeg",
@@ -766,8 +761,7 @@
       "for": "the video that harness.py record makes of the window",
       "programs": ["ffmpeg"],
       "version": ["-version"],
-      "install": {"any": "https://ffmpeg.org/download.html"},
-      "places": {"windows": ["%LOCALAPPDATA%\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg*\\*\\bin", "%ProgramFiles%\\ffmpeg\\bin"], "macos": ["/opt/homebrew/bin"], "linux": ["/usr/bin", "/usr/local/bin"]}
+      "install": {"any": "https://ffmpeg.org/download.html"}
     }
   ]
 }
