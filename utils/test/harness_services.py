@@ -158,7 +158,10 @@ def started(name, state):
             docker(["rm", "-f", container], capture_output=True)
         made = docker(run_words(name, state), capture_output=True, text=True, errors="replace")
         if made.returncode != 0:
-            print("  %s: did not start: %s" % (name, (made.stderr.strip().splitlines() or ["no reason given"])[-1]))
+            # each line of docker's answer: its last line is often its own hint to read --help, and the reason is above
+            print("  %s: did not start:" % name)
+            for line in made.stderr.strip().splitlines() or ["no reason given"]:
+                print("    " + line)
             return 0
     until = time.monotonic() + READY_SECONDS
     while time.monotonic() < until:
