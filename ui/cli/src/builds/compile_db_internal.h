@@ -120,8 +120,6 @@ typedef struct
     unsigned int flags;
 } CliGathering;
 
-extern CliGathering g_cli_gather;
-
 // the entries of the CMake build whose file API reply `index` is, made in the gathered tree, and the project's source
 // folder into `source`: the entries, or CLI_JSON_NONE where the reply does not read (compile_db_cmake.c)
 unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args);
@@ -171,6 +169,7 @@ struct CliCompileDbIndexCtx
 {
     const char *index_read;
     char *source;
+    CliGathering *gather;
 };
 
 struct CliCompileDbInputsCtx
