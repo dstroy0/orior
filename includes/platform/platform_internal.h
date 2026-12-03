@@ -29,6 +29,10 @@ void *platform_pages_reserved(unsigned long long bytes);
 // the `bytes` of reserved pages at `at` made readable and writable, each byte 0: 1, or 0 where the system refuses
 int platform_pages_committed(void *at, unsigned long long bytes);
 
+// The `bytes` of committed pages at `at` given back to the system, with their addresses kept reserved. No byte of them
+// is readable or writable until a commit
+void platform_pages_decommitted(void *at, unsigned long long bytes);
+
 // The bytes of the `bytes` pages at `at` given up, while the pages stay mapped. The system takes them back at once or
 // as it needs memory, and a later read finds 0 or the old bytes
 void platform_pages_discarded(void *at, unsigned long long bytes);

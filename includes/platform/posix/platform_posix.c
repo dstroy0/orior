@@ -51,6 +51,13 @@ int platform_pages_committed(void *at, unsigned long long bytes)
     return kernel_mprotect(at, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE) == 0;
 }
 
+void platform_pages_decommitted(void *at, unsigned long long bytes)
+{
+    // a new map with no access over the span drops its pages, and the span stays reserved as the reserve left it
+    (void)kernel_mmap(at, (size_t)bytes, KERNEL_PROT_NONE, KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS | KERNEL_MAP_FIXED,
+                      -1, 0);
+}
+
 // the threads that platform_thread_started keeps the records of. The mover is the single thread that the platform
 // starts
 #define PLATFORM_THREADS_MAX 4u

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lattice.c: the lattice's computing for the window: each lattice's points arranged in a slot of its own, seeded and
-// the same every time; the loop of order the lattice moves through and its stage at a moment; each point moved by the
-// disorder where it is, then shaded by it as a dot drawn where it is; whether the loop moved enough between two
-// moments to be seen, and the soonest moment it next will. Its arithmetic is the C library's and its memory the
-// cellblock's
+// lattice.c: the lattice's computing for the window. It arranges the points of each lattice in an instance of its own,
+// from a seed, the same every time. It gives the loop of order that the lattice moves through, and its stage at a
+// moment. It moves each point by the disorder where it is, and gives the point a shade as a dot there. It also tells
+// whether the loop moved enough between two moments to show, and the soonest moment that it next does. Its arithmetic
+// is the C library's, and its memory is the block's
 #include "lattice.h"
 
 #include "block.h"
@@ -96,6 +96,8 @@ void lattice_given(embed_u32 slot)
     }
     LatticeSlot *const lattice = &s_lattice_slots[slot];
     *lattice = (LatticeSlot){0};
+    // the place of `slot` among the LATTICE_SLOTS lattices is its segment, and its next position commits it again
+    EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_LATTICE, .segment = slot);
 }
 
 // the seeded draw of the lattice, one step of it from `state`

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// block.h: the window's block: one span of the system's pages, reserved once as the window starts at the size the
-// largest monitor takes and given back whole as it ends. Every ring of pixels the window draws is a part of it: a ring
-// of MMgr's whose record the linker settles, positioned over its span of the block on a GUI_BLOCK_POSITION boundary, where
-// the system's graphics device can place a buffer, its pages committed as far as the part is first drawn. Nothing of
-// the window's pixels comes from the shared cells (block.c)
+// block.h: the window's block, one span of the system's pages. The window reserves it once as it starts, at the size of
+// the largest monitor, and gives it back whole as it ends. Every ring of pixels that the window draws is a part of it.
+// A part is a ring of MMgr's whose record the linker settles. It lies over its span of the block on a
+// GUI_BLOCK_POSITION boundary, where the system's graphics device can place a buffer. The block commits its pages as
+// far as the part's draws reach, and the shared cells give none of the window's pixels (block.c)
 #ifndef GUI_BLOCK_H
 #define GUI_BLOCK_H
 #include "../frame_buffer/framebuffer.h"
@@ -95,6 +95,10 @@ unsigned char *gui_block_take(const GuiBlockPartCfg *args);
 // a raster of `width` by `height`, made clear over segment `segment` of part `part`, with its pixels committed. The
 // result is 1, or 0 where the block has no pages or the raster passes the segment
 int gui_block_raster_init(const GuiBlockRasterCfg *args);
+// The committed pages of segment `segment` of part `part` given back to the system. A window that shows only at times
+// gives the pages of its parts back as it closes. The next span, take or raster of the segment commits them again,
+// each byte 0. A pointer into the segment is not valid after the call
+void gui_block_part_given(const GuiBlockPartCfg *args);
 // the framebuffers, positioned over the frames and background parts for a window `width` by `height`. The capacity of a
 // segment is one raster of the largest monitor. The result is 1, or 0 where the block has no pages or the window
 // passes the capacity.
@@ -106,11 +110,13 @@ int gui_block_framebuffer_fit(const GuiBlockFramebufferCfg *args);
 // The pages of the system that the block sits in, as the system of the caller gives them:
 //   - `bytes` of pages reserved, NULL where the system gives none.
 //   - `bytes` of pages at `at` committed, 1 or 0.
-//   - `bytes` of pages at `at` given back.
+//   - `bytes` of committed pages at `at` given back, their addresses still reserved.
+//   - the reserve at `at` given back whole, `bytes` of it.
 typedef struct
 {
     void *(*reserve)(unsigned long long bytes);
     int (*commit)(void *at, unsigned long long bytes);
+    void (*decommit)(void *at, unsigned long long bytes);
     void (*free)(void *at, unsigned long long bytes);
 } GuiBlockPages;
 
@@ -164,13 +170,15 @@ typedef struct
     mmgr_ring *(*ring_read)(const GuiBlockPartCfg *args);
     unsigned char *(*span)(const GuiBlockPartCfg *args);
     unsigned char *(*take)(const GuiBlockPartCfg *args);
+    void (*given)(const GuiBlockPartCfg *args);
 } GuiBlockPartNs;
-EMBED_TABLE_LAYOUT(GuiBlockPartNs, ring, ring_read, span, take);
+EMBED_TABLE_LAYOUT(GuiBlockPartNs, ring, ring_read, span, take, given);
 EMBED_TABLE_STORAGE GuiBlockPartNs gui_block_part EMBED_UNUSED = {
     .ring = gui_block_ring,
     .ring_read = gui_block_ring_read,
     .span = gui_block_span,
     .take = gui_block_take,
+    .given = gui_block_part_given,
 };
 
 typedef struct

@@ -80,6 +80,14 @@ void gui_background_free(const GuiBackgroundCfg *args)
     args->background_fill->positioned = 0;
 }
 
+void gui_background_given(const GuiBackgroundCfg *args)
+{
+    memor.set(
+        &(MemoriaCfg){.dst = &args->background_fill->raster, .val = 0, .bytes = sizeof(args->background_fill->raster)});
+    lattice_given(args->background_fill->lattice_index);
+    args->background_fill->positioned = 0;
+}
+
 void gui_background_pause(const GuiBackgroundCfg *args)
 {
     const unsigned long long now_ms = args->now_ms;
@@ -136,7 +144,7 @@ void gui_background_draw(const GuiBackgroundRasterCfg *args)
                            .now_ms = args->now_ms) /
         (1000.0 * GUI_LATTICE_SLOWING);
     // A deep color with some transparency blends over what the raster holds, and a raster reused across sizes holds an
-    // old drawing. An opaque deep color writes every pixel, so the clear before it has no effect and does not occur
+    // old drawing. An opaque deep color writes every pixel. The clear before it then has no effect and does not occur
     if (GUI_ALPHA_OF(args->palette->deep) < 255u)
     {
         memor.set(&(MemoriaCfg){.dst = raster->pixels,

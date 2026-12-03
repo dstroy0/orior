@@ -231,7 +231,6 @@ typedef struct GuiWindow
     GuiPreferences preferences;
     GuiPreferenceValues preference_values;
     GuiRaster preferences_raster;
-    unsigned long long preferences_capacity;
     GuiBackground preferences_ground;
     GuiRaster preferences_ground_raster;
     unsigned int display_width;
@@ -454,6 +453,9 @@ void gui_window_preferences_draw(const GuiWindowCfg *args);
 // the system asks to close
 void gui_window_start(const GuiWindowCfg *args);
 void gui_window_preferences_close(const GuiWindowCfg *args);
+// The pages of Preferences' rasters and of its lattice given back, once the system closed its window and reads them no
+// more. The next size of the window takes them again
+void gui_window_preferences_given(const GuiWindowCfg *args);
 // The frame drawn into the raster not on display, and the frame owed no more. Then the two flip once that frame goes
 // up: the raster drawn goes on display, and the next draw goes into the other
 void gui_window_draw(const GuiWindowCfg *args);
@@ -593,13 +595,14 @@ typedef struct
     GuiRect (*busy_draw)(const GuiWindowCfg *args);
     GuiRect (*damage_draw)(const GuiWindowCfg *args);
     void (*preferences_close)(const GuiWindowCfg *args);
+    void (*preferences_given)(const GuiWindowCfg *args);
     void (*step)(const GuiWindowCfg *args);
     void (*tick)(const GuiWindowCfg *args);
     void (*hits)(const GuiWindowHitsCfg *args);
     void (*preferences_hits)(const GuiWindowHitsCfg *args);
 } GuiWindowNs;
 EMBED_TABLE_LAYOUT(GuiWindowNs, end, preferences_draw, start, draw, flip, caret_draw, busy_draw, damage_draw,
-                   preferences_close, step, tick, hits, preferences_hits);
+                   preferences_close, preferences_given, step, tick, hits, preferences_hits);
 EMBED_TABLE_STORAGE GuiWindowNs gui_window_table EMBED_UNUSED = {
     .end = gui_window_end,
     .preferences_draw = gui_window_preferences_draw,
@@ -610,6 +613,7 @@ EMBED_TABLE_STORAGE GuiWindowNs gui_window_table EMBED_UNUSED = {
     .busy_draw = gui_window_busy_draw,
     .damage_draw = gui_window_damage_draw,
     .preferences_close = gui_window_preferences_close,
+    .preferences_given = gui_window_preferences_given,
     .step = gui_window_step,
     .tick = gui_window_tick,
     .hits = gui_window_hits,

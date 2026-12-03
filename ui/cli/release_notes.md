@@ -7,6 +7,7 @@
 - The programs use no C library on Windows or Linux. The platform layer supplies the entry and the system calls.
 - The programs use no lock. Threads share data through rings and passes of the memory pool.
 - The window uses no timer while it is idle. It uses no processor time until an input or a job arrives.
+- Preferences takes memory for its window's size only, and gives it back to the system when it closes.
 
 ## Editor
 

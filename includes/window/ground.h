@@ -42,6 +42,8 @@ typedef struct
 int gui_background_init(const GuiBackgroundCfg *args);
 // Lets go of the raster, which the caller owns, and of the lattice instance.
 void gui_background_free(const GuiBackgroundCfg *args);
+// Lets go of the pages of the lattice instance, and keeps the instance. The next layout takes the pages again.
+void gui_background_given(const GuiBackgroundCfg *args);
 // Stops the clock when `paused` is 1, and restarts it where it stopped when 0.
 void gui_background_pause(const GuiBackgroundCfg *args);
 // Lays the lattice over a `width` by `height` window at `scale` and draws into `raster`, which the caller owns. Returns
@@ -84,12 +86,14 @@ typedef struct
     int (*init)(const GuiBackgroundCfg *args);
     void (*free)(const GuiBackgroundCfg *args);
     void (*pause)(const GuiBackgroundCfg *args);
+    void (*given)(const GuiBackgroundCfg *args);
 } GuiBackgroundNs;
-EMBED_TABLE_LAYOUT(GuiBackgroundNs, init, free, pause);
+EMBED_TABLE_LAYOUT(GuiBackgroundNs, init, free, pause, given);
 EMBED_TABLE_STORAGE GuiBackgroundNs gui_background EMBED_UNUSED = {
     .init = gui_background_init,
     .free = gui_background_free,
     .pause = gui_background_pause,
+    .given = gui_background_given,
 };
 
 typedef struct

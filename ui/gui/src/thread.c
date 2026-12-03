@@ -20,10 +20,10 @@ EMBED_STATIC_ASSERT(sizeof(CliViewOrder) <= CLI_VIEW_ORDER_SEGMENT,
                     "a CliViewOrder fits one segment of the order ring");
 
 // A surface's maps on their way over. The view's thread pushes a map on the ticket ring each frame, and the system's
-// thread pops them off in order. Its slots are a run of the view's part of the rings block. Then the stamp of the
+// thread pops them off in order. Its entries are a run of the view's part of the rings block. Then the stamp of the
 // granted map that the view did not push yet. Also the next ticket that the view's thread takes, and the next that the
-// system's thread pops. Last, the buffers that a ticket's map goes in, one a slot, and the map that the system's thread
-// keeps, the last it popped
+// system's thread pops. Last, the buffers that a ticket's map goes in, one an entry, and the map that the system's
+// thread keeps, the last it popped
 typedef struct
 {
     EmbedTicketRing ring;
@@ -307,7 +307,7 @@ unsigned int cli_view_hit_of(const CliViewThreadCfg *args)
 }
 
 // On the system's thread: every pushed map popped in the order of its ticket. The call copies each whole into the kept
-// map, with its rectangles after it, before its slot goes back to the view's thread. Then it reads the point against
+// map, with its rectangles after it, before its entry goes back to the view's thread. Then it reads the point against
 // the kept map
 unsigned int cli_view_hit(const CliViewThreadCfg *args)
 {
@@ -336,8 +336,8 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
     return cli_view_hit_of(&(CliViewThreadCfg){.hits = transfer->retained, .x = args->x, .y = args->y});
 }
 
-// On the view's thread: the buffer of the next map of `surface`, with its ticket's slot granted. NULL where every slot
-// is in flight, and the frame goes with no new map
+// On the view's thread: the buffer of the next map of `surface`, with its ticket's entry granted. NULL where every
+// entry is in flight, and the frame goes with no new map
 static CliViewHits *view_hits_next(const ViewThreadCtx *args)
 {
     CliViewHitsTransfer *const transfer = &s_view.hits[args->surface];
@@ -494,7 +494,7 @@ static void view_input(const ViewThreadCtx *args)
     }
 }
 
-// a raster's show came back: the framebuffer that held a whole frame showed, and the two flip
+// a raster's show came back: the framebuffer with a whole frame showed, and the two flip
 static void view_presented(const ViewThreadCtx *args)
 {
     if (args->surface == CLI_VIEW_PREFERENCES)
@@ -615,6 +615,14 @@ static void view_event(const ViewThreadCtx *args)
         }
         window->preferences.displayed = 0;
         s_view.preferences_opened = 0;
+        break;
+    case CLI_VIEW_EVENT_CLOSED:
+        // A window that opened again before this event keeps its pages. Its next close gives them back. Else the
+        // orders run in their sequence. No present of the closed window waits, and no draw reads its rasters
+        if (!s_view.preferences_opened)
+        {
+            EMBED_CALL(gui_window_table.preferences_given, GuiWindowCfg, .window = window);
+        }
         break;
     case CLI_VIEW_EVENT_POINTER_TAKEN:
         if (args->event->pointer == 0u)
@@ -1182,7 +1190,7 @@ static int view_cell_init(void)
     const embed_word event_bytes = (embed_word)CLI_VIEW_EVENTS * CLI_VIEW_EVENT_SEGMENT;
     const embed_word order_bytes = (embed_word)CLI_VIEW_ORDERS * CLI_VIEW_ORDER_SEGMENT;
     const embed_word map_bytes = sizeof(CliViewHits) + (GUI_WINDOW_HIT_CLIENTS * sizeof(GuiRect));
-    // a surface's maps: one a slot of its ring, and the one the system's thread retains
+    // a surface's maps: one an entry of its ring, and the one the system's thread retains
     const embed_word maps_each = (embed_word)CLI_VIEW_HITS_SLOTS + 1u;
     const embed_word maps_bytes = (embed_word)CLI_VIEW_SURFACES * maps_each * map_bytes;
     // the rings and the maps are the view's part of the rings block
@@ -1203,7 +1211,7 @@ static int view_cell_init(void)
     // the maps lie on a boundary of the rings' segments and their rectangles after them
     CliViewHits *const headers = (CliViewHits *)(void *)map;
     GuiRect *const rects = (GuiRect *)(void *)(headers + ((embed_word)CLI_VIEW_SURFACES * maps_each));
-    // the map rings' slots after the rectangles, each surface's run of them zeros as the view begins
+    // the map rings' entries after the rectangles, each surface's run of them zeros as the view begins
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)(rects + ((embed_word)CLI_VIEW_SURFACES * maps_each * GUI_WINDOW_HIT_CLIENTS));
     memor.set(&(MemoriaCfg){.dst = slots,

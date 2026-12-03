@@ -1223,31 +1223,21 @@ static void window_preferences_resize_called(const GuiWindowWidthCfg *args)
     EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &args->window->preferences,
                .glyphs = &args->window->glyphs, .width = width, .height = height, .scale = scale);
     args->window->preferences_pending = 1;
-    // The raster's pixels last as long as the view, as the system shows them again on each ask to paint. They come
-    // once, with capacity for the largest monitor, and a size past that keeps the size it has
-    if (args->window->preferences_raster.pixels == NULL)
-    {
-        const unsigned int max_width = (width > args->window->display_width) ? width : args->window->display_width;
-        const unsigned int max_height = (height > args->window->display_height) ? height : args->window->display_height;
-        // the raster Preferences draws into, and the one its lattice draws into, both at the same capacity
-        if (!EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &args->window->preferences_raster,
-                        .width = max_width, .height = max_height, .part = GUI_BLOCK_PREFERENCES) ||
-            !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &args->window->preferences_ground_raster,
-                        .width = max_width, .height = max_height, .part = GUI_BLOCK_PREFERENCES_GROUND))
-        {
-            return;
-        }
-        args->window->preferences_capacity = (unsigned long long)max_width * max_height;
-    }
-    if (((unsigned long long)width * height) > args->window->preferences_capacity)
+    // The raster Preferences draws into, and the one its lattice draws into, each at the window's size. The block
+    // commits their pages as far as that size reaches. A size past a segment of the block keeps the rasters as they
+    // are. The pages go back as the window closes
+    GuiRaster drawn = args->window->preferences_raster;
+    GuiRaster ground = args->window->preferences_ground_raster;
+    if (!EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &drawn, .width = width, .height = height,
+                    .part = GUI_BLOCK_PREFERENCES) ||
+        !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &ground, .width = width, .height = height,
+                    .part = GUI_BLOCK_PREFERENCES_GROUND))
     {
         return;
     }
-    args->window->preferences_raster.width = width;
-    args->window->preferences_raster.height = height;
+    args->window->preferences_raster = drawn;
     // Preferences' own lattice positioned over its window at its scale, as the main window's is over the main window
-    args->window->preferences_ground_raster.width = width;
-    args->window->preferences_ground_raster.height = height;
+    args->window->preferences_ground_raster = ground;
     (void)EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
                      .background_fill = &args->window->preferences_ground,
                      .raster = &args->window->preferences_ground_raster, .width = width, .height = height,
@@ -1450,5 +1440,25 @@ void gui_window_preferences_close(const GuiWindowCfg *args)
 {
     window_frames_taken();
     window_preferences_close_called(args);
+    window_frames_given();
+}
+
+// The rasters point at nothing, and no draw reads them. The pages of their parts go back. The lattice keeps its
+// instance and gives back its pages. A draw then waits for the next size of the window
+static void window_preferences_given_called(const GuiWindowCfg *args)
+{
+    GuiWindow *const window = args->window;
+    window->preferences_raster = (GuiRaster){0};
+    window->preferences_ground_raster = (GuiRaster){0};
+    EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES, .segment = 0u);
+    EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES_GROUND, .segment = 0u);
+    EMBED_CALL(gui_background.given, GuiBackgroundCfg, .background_fill = &window->preferences_ground,
+               .now_ms = cli_clock_milliseconds());
+}
+
+void gui_window_preferences_given(const GuiWindowCfg *args)
+{
+    window_frames_taken();
+    window_preferences_given_called(args);
     window_frames_given();
 }

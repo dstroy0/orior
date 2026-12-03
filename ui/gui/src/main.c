@@ -288,9 +288,12 @@ static void main_woken(void *context)
         case CLI_VIEW_ORDER_PREFERENCES_OPEN:
             EMBED_CALL(main_preferences_open, MainCtx, .order = &order);
             break;
-        case CLI_VIEW_ORDER_PREFERENCES_CLOSE:
+        case CLI_VIEW_ORDER_PREFERENCES_CLOSE: {
             main_preferences_close();
+            const CliViewEvent closed = {.type = CLI_VIEW_EVENT_CLOSED, .surface = CLI_VIEW_PREFERENCES};
+            cli_view_event(&(CliViewThreadCfg){.event = &closed});
             break;
+        }
         case CLI_VIEW_ORDER_DIALOG_OPEN:
             EMBED_CALL(main_dialog_open, MainCtx, .order = &order);
             break;

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lattice.h: the lattice's computing for the window: its numbers, the stage of its loop, each slot's lattice, the pens
-// its dots are shaded from and the dots themselves. The lattice (lattice.c) arranges, moves, shades and judges the
-// points; the window draws the dots into its ground (ground.c)
+// lattice.h: the lattice's computing for the window. It holds the numbers, the stage of the loop, the lattice of each
+// instance, the pens that give the dots their shades, and the dots. The lattice (lattice.c) arranges, moves, shades and
+// judges the points. The window draws the dots into its ground (ground.c)
 #ifndef LATTICE_H
 #define LATTICE_H
 
@@ -132,7 +132,7 @@ embed_u32 lattice_shows(double then, double now);
 // that drew the loop at `then` next draws it. Where none shows, the result is `from` and a loop past it
 double lattice_displayed_after(double then, double from);
 
-// the cells of `slot` given back, its lattice arranged over nothing
+// the cells of `slot` given back, with the pages of its segment of the block, its lattice arranged over nothing
 void lattice_given(embed_u32 slot);
 
 #endif

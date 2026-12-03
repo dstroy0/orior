@@ -138,6 +138,7 @@ typedef struct
 // - a raster that the view ordered shown.
 // - a refusal by the system of Preferences' window.
 // - a pointer's picture that the view ordered, copied.
+// - Preferences' window closed as the view ordered. The system reads its raster no more.
 #define CLI_VIEW_EVENT_SIZED 0u
 #define CLI_VIEW_EVENT_INPUT 1u
 #define CLI_VIEW_EVENT_CLOSING 2u
@@ -146,6 +147,7 @@ typedef struct
 #define CLI_VIEW_EVENT_PRESENTED 5u
 #define CLI_VIEW_EVENT_REFUSED 6u
 #define CLI_VIEW_EVENT_POINTER_TAKEN 7u
+#define CLI_VIEW_EVENT_CLOSED 8u
 
 typedef struct
 {
@@ -230,8 +232,8 @@ typedef struct
 #define CLI_VIEW_HITS_SHIFT 2u
 #define CLI_VIEW_HITS_SLOTS (1u << CLI_VIEW_HITS_SHIFT)
 // the bytes that the view's rings and maps take with `clients` rectangles a map. They are the events ring, the event
-// bytes ring and the orders ring. Also each surface's maps: one for each slot of its ring, and one that the system's
-// thread keeps. Last, each surface's map ring's slots. This is the view's part of the rings block
+// bytes ring and the orders ring. Also each surface's maps: one for each entry of its ring, and one that the system's
+// thread keeps. Last, each surface's map ring's entries. This is the view's part of the rings block
 #define CLI_VIEW_RING_BYTES(clients_)                                                                                  \
     (((unsigned long long)CLI_VIEW_EVENTS * CLI_VIEW_EVENT_SEGMENT) + CLI_VIEW_EVENT_BYTES +                           \
      ((unsigned long long)CLI_VIEW_ORDERS * CLI_VIEW_ORDER_SEGMENT) +                                                  \

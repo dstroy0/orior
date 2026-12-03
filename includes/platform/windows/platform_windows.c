@@ -63,6 +63,11 @@ int platform_pages_committed(void *at, unsigned long long bytes)
     return VirtualAlloc(at, (SIZE_T)bytes, MEM_COMMIT, PAGE_READWRITE) != NULL;
 }
 
+void platform_pages_decommitted(void *at, unsigned long long bytes)
+{
+    (void)VirtualFree(at, (SIZE_T)bytes, MEM_DECOMMIT);
+}
+
 typedef DWORD(WINAPI *PlatformPagesDiscard)(PVOID at, SIZE_T bytes);
 
 void platform_pages_discarded(void *at, unsigned long long bytes)

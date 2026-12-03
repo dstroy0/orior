@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lattice_test.c: the lattice's check: a lattice arranged over a box has as many points as are inside it, each
-// point's offsets seeded and the same every time and wherever the box ends; the loop's stage at each moment; the
-// shades blended from the pens; a point on the ordered side located at its origin and one on the disordered side
-// moved by its offset's share of the reach; the loop showing no change through the rest and a change through the
-// spread, and the soonest moment it shows one; and the window's ground: arranged at a scale, drawn with a dot at a
-// point's origin, due at the moment the loop next shows, drawn again on a tick past it and lattice still off the screen
+// lattice_test.c: the lattice's check. A lattice over a box has as many points as the box holds. The offsets of each
+// point come from a seed, the same every time and wherever the box ends. The checks then read the stage of the loop at
+// each moment, and the shades that the pens blend. A point on the ordered side lies at its origin. A point on the
+// disordered side moves by the share of the reach that its offset gives.
+//
+// The loop shows no change through the rest and a change through the spread, and the check finds the soonest change. A
+// segment of the block that goes back commits again with each byte 0. A lattice that goes back arranges again with the
+// same offsets. The window's ground lies at a scale, with a dot at the origin of a point. It is due when the loop next
+// shows, and draws again on a tick past that. It stays still while it is off the screen
 #include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/ground.h"
@@ -13,7 +16,7 @@
 #include "embed_types.h"
 #include "test_clock.h"
 
-// the `entry` of the lattice the computing is checked in, past those the grounds take
+// the `entry` of the lattice that the checks use, past those that the grounds take
 #define CHECK_ENTRY 7u
 
 static int adjacent(double value, double required, double within)
@@ -49,6 +52,27 @@ int program_main(int word_count, char **words)
               "a point's offsets stay its own wherever the box ends");
     cli_check(lattice_position(LATTICE_SLOTS, 100.0, 50.0) == 0u, "a slot past the last positions nothing");
     cli_check(lattice_position(CHECK_ENTRY, 1.0, 1.0) == 1u, "a box smaller than a step holds one point");
+
+    // given back: a segment's pages go back, and the next span commits them again with each byte 0
+    unsigned char *const span =
+        EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES, .segment = 0u, .bytes = 4096u);
+    cli_check(span != NULL, "a segment of the preferences part commits");
+    if (span != NULL)
+    {
+        span[0] = 0x5au;
+        span[4095] = 0xa5u;
+        EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES, .segment = 0u);
+        unsigned char *const again = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES,
+                                                .segment = 0u, .bytes = 4096u);
+        cli_check((again == span) && (again[0] == 0u) && (again[4095] == 0u),
+                  "a segment given back commits again at the same place, each byte 0");
+    }
+    lattice_given(CHECK_ENTRY);
+    cli_check((lattice->count == 0u) && (lattice->capacity == 0u) && (lattice->offsets == 0),
+              "a lattice given back holds no points and no cells");
+    cli_check((lattice_position(CHECK_ENTRY, 100.0, 50.0) == 242u) && (lattice->offsets[0] == first_across) &&
+                  (lattice->offsets[1] == first_down),
+              "a lattice given back arranges again with the same seeded offsets");
 
     // the loop's stages
     const LatticeStageAt *at = lattice_stage(0.0);

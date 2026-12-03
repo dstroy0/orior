@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// block.c: the window's block: the system's pages reserved once at the largest monitor's size, each part of them a
-// ring of MMgr's positioned over its span, and a part's pages committed as far as a raster first drawn in it reaches
+// block.c: the window's block. It reserves the system's pages once at the size of the largest monitor. Each part of
+// them is a ring of MMgr's over its span. The block commits the pages of a part as far as a raster in it reaches. It
+// gives back the pages of a segment that a closed window no longer reads
 #include "block.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -193,6 +194,21 @@ int gui_block_raster_init(const GuiBlockRasterCfg *args)
         EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = args->part, .segment = args->segment, .bytes = bytes);
     return EMBED_CALL(gui_raster_width_x.init, GuiRasterWidthXCfg, .raster = args->raster, .width = args->width,
                       .height = args->height, .pixels = (GuiColor *)(void *)span);
+}
+
+void gui_block_part_given(const GuiBlockPartCfg *args)
+{
+    if ((s_block.pages == NULL) || (args->part >= GUI_BLOCK_COUNT) || (args->segment >= s_segments[args->part]))
+    {
+        return;
+    }
+    unsigned long long *const committed = &s_block.committed[args->part][args->segment];
+    if (*committed != 0ULL)
+    {
+        s_block.system->decommit(
+            s_block.pages + s_block.at[args->part] + ((unsigned long long)args->segment * s_block.segment), *committed);
+        *committed = 0ULL;
+    }
 }
 
 // the three segments of the framebuffers, committed as far as a window `width` by `height` draws. The result is 1, or
