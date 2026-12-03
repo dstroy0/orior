@@ -20,9 +20,9 @@
 #define CLI_BINARY_LOOK 8192ULL
 
 // One search: the files searched, picked off the tree for the search's length, or kept after it with the lines. Also
-// the max bytes of one read, the text sought, and its characters in lower case. Also the next file to read and the
-// workers that search, both atomic since every worker moves them. Also the lines that each worker found, how many
-// stores are in use, and each worker's thread.
+// the max bytes of one read, the text sought, and its characters in lower case. Also the next file to read, atomic
+// since every worker moves it. Also the lines that each worker found, how many stores are in use, and each worker's
+// record of the jobs' ring.
 //
 // Then whether the lines stay after the search, for the window's rows to read. Also those lines in the order of the
 // files, in one movable cell. The lines' records come first, the files' first lines after them, and the texts last.
@@ -35,8 +35,6 @@ typedef struct
     CliNeedle needle;
     unsigned int lower[CLI_FUZZY_CHARACTERS];
     embed_atomic_u32 next;
-    embed_atomic_u32 workers;
-    CliWake wake;
     CliSearchHits hits[CLI_WORKERS_MAX];
     unsigned int stores;
     CliThread worker_thread[CLI_WORKERS_MAX];
@@ -53,7 +51,7 @@ typedef struct
 // the place of the located line `at_`'s record in the located cell
 #define SEARCH_STANDING_LINE_AT(at_) ((unsigned long long)(at_) * sizeof(CliStandingLine))
 
-static CliSearch s_search = {.wake = CLI_WAKE_INIT};
+static CliSearch s_search;
 
 // A file's hits as a worker finds them: the file and the worker's store
 typedef struct
@@ -171,8 +169,6 @@ static void cli_worker(void *context)
             }
         }
     }
-    (void)EMBED_ATOMIC_ADD_32(&s_search.workers, (embed_u32)-1);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_search.wake);
 }
 
 // The patterns that the code picks a search's files against: the search's own, and the set that the search got
@@ -214,34 +210,21 @@ EMBED_INLINE void cli_search_run(const FilesSearchCtx *args)
     unsigned int workers = (budget < 1u) ? 1u : budget;
     workers = (workers > files) ? files : workers;
     workers = (workers > CLI_WORKERS_MAX) ? CLI_WORKERS_MAX : workers;
-    unsigned int started = 0u;
+    // Each worker is a job of the jobs' ring of threads.c. A worker that no thread takes runs here, and finds the files
+    // that the others left. The search waits on each job's ticket
     for (unsigned int at = 0u; at < workers; at += 1u)
     {
-        (void)EMBED_ATOMIC_ADD_32(&s_search.workers, 1u);
-        s_search.worker_thread[started] = (CliThread){cli_worker, &s_search.hits[started], PLATFORM_PRIORITY_WORK};
-        if (EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_search.worker_thread[started]))
+        s_search.worker_thread[at] = (CliThread){cli_worker, &s_search.hits[at], PLATFORM_PRIORITY_WORK, {0}, 0u};
+        if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &s_search.worker_thread[at]))
         {
-            started += 1u;
-        }
-        else
-        {
-            (void)EMBED_ATOMIC_ADD_32(&s_search.workers, (embed_u32)-1);
+            cli_worker(&s_search.hits[at]);
         }
     }
-    if (started == 0u)
+    for (unsigned int at = 0u; at < workers; at += 1u)
     {
-        // with no worker started, the code reads and searches the files here, one at a time
-        (void)EMBED_ATOMIC_ADD_32(&s_search.workers, 1u);
-        cli_worker(&s_search.hits[0]);
-        started = 1u;
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_search.worker_thread[at]);
     }
-    s_search.stores = started;
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_search.wake);
-    while (EMBED_ATOMIC_LOAD(&s_search.workers) > 0u)
-    {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_search.wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_search.wake);
-    }
+    s_search.stores = workers;
     EMBED_CALL(cli_search_ordered, FilesSearchCtx, .out = out);
 }
 
@@ -530,7 +513,6 @@ static int cli_files_search_with(const CliFilesRootOutErrMsgCfg *args, CliFilesS
                     ascii,       s_search.lower,
                     characters,  args->how};
     EMBED_ATOMIC_STORE(&s_search.next, 0u);
-    EMBED_ATOMIC_STORE(&s_search.workers, 0u);
     EMBED_CALL(cli_search_run, FilesSearchCtx, .out = args->out);
     if (!s_search.located)
     {

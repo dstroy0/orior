@@ -41,7 +41,7 @@ typedef struct
 // the table.
 //
 // Also the file that runs, the status line, whether it reports a failure, and whether a profile runs. Then the last
-// line that the program wrote to its errors. Last, the run that reports, where the wake goes, and whether reports wait
+// line that the program wrote to its errors. Last, the run that reports, and where the wake goes
 typedef struct
 {
     const CarcerMovableEntry *counts;
@@ -63,7 +63,6 @@ typedef struct
     char error_line[CLI_ERR_MSG_MAX_LEN];
     embed_atomic_u32 run;
     void (*woken)(void);
-    embed_atomic_u32 waiting;
 } ProfilePaneState;
 
 static ProfilePaneState s_pane;
@@ -667,7 +666,6 @@ static void profile_emitted(const CliEachJsonSizeCfg *args)
                      stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_event_turnstiles, address, &s_events,
                      stamp, (void *)(embed_word)cell, &found);
-    EMBED_ATOMIC_STORE(&s_pane.waiting, 1u);
     if (s_pane.woken != NULL)
     {
         s_pane.woken();
@@ -719,7 +717,6 @@ void cli_profile_pane_begin(const CliProfilePaneCfg *args)
     s_pane.error_line[0] = '\0';
     s_pane.running = 0;
     s_pane.woken = args->woken;
-    EMBED_ATOMIC_STORE(&s_pane.waiting, 0u);
     EMBED_CALL(profile_status_set, ProfilePaneCtx, .text = PROFILE_PANE_OPENING,
                .length = sizeof(PROFILE_PANE_OPENING) - 1ULL, .failed = 0);
 }
@@ -734,12 +731,6 @@ CliJsonSink cli_profile_pane_sink(const CliProfilePaneCfg *args)
 int cli_profile_pane_step(const CliProfilePaneCfg *args)
 {
     (void)args;
-    if (EMBED_ATOMIC_LOAD(&s_pane.waiting) == 0u)
-    {
-        return 0;
-    }
-    // a push after this store sets the mark again, and the next step reads its report
-    EMBED_ATOMIC_STORE(&s_pane.waiting, 0u);
     int changed = 0;
     for (const CarcerMovableEntry *cell = profile_event_taken(); cell != NULL; cell = profile_event_taken())
     {
@@ -765,7 +756,9 @@ int cli_profile_pane_step(const CliProfilePaneCfg *args)
 
 unsigned long long cli_profile_pane_deadline_ms(const CliProfilePaneCfg *args)
 {
-    return (EMBED_ATOMIC_LOAD(&s_pane.waiting) != 0u) ? args->now_ms : 0ULL;
+    // a report that waits at the next ticket that the step pops
+    embed_word stamp = 0u;
+    return cli_ticket_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
 }
 
 unsigned int cli_profile_pane_rows(const CliProfilePaneCfg *args)

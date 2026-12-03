@@ -195,10 +195,12 @@ typedef struct GuiWindow
     // window waits on to open it, empty for none
     GuiRename remote;
     char remote_opening[CLI_PATH_MAX_LEN];
-    // the box that asks for the words of a command chosen without the words it needs, and that command's name and keys
+    // The box that asks for the words of a command chosen without the words it needs, and that command's name and keys.
+    // Then the words that the command had, which go before the words typed, empty for none
     GuiRename words;
     char words_command[CLI_LABEL_MAX_LEN];
     char words_keys[CLI_LABEL_MAX_LEN];
+    char words_given[CLI_NAME_MAX_LEN];
     // 1 while a menu's or the quick open's choice runs, which a person made. Only such a run opens the box
     int words_asking;
     GuiTip tip;

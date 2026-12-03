@@ -277,11 +277,12 @@ static void test_placed_free_job(void *context)
 static void test_end(void *context)
 {
     CliTestRun *const run = (CliTestRun *)context;
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->wake);
-    while (EMBED_ATOMIC_LOAD(&run->going) > 0u)
+    // each process's reader and the reader of its errors are jobs of the jobs' ring of threads.c, waited on their
+    // tickets
+    for (unsigned int at = 0u; at < run->worker_count; at += 1u)
     {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &run->wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &run->wake);
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &run->workers[at].thread);
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &run->workers[at].error_thread);
     }
     // No caller waits for the terminator, and its report works in cells, and so the report takes a pass of the pool.
     // Where the pool closed, the process ends, and the run reports nothing
@@ -405,8 +406,6 @@ static CliTestRun *test_run_alloc(void)
     run->place = at;
     tests_run(test_going_job, run);
     EMBED_ATOMIC_STORE(&g_cli_test_stopped, 0u);
-    run->wake = (CliWake)CLI_WAKE_INIT;
-    EMBED_ATOMIC_STORE(&run->going, 0u);
     run->passed = 0ULL;
     run->failed = 0ULL;
     run->skipped = 0ULL;

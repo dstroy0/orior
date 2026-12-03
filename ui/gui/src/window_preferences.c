@@ -62,6 +62,7 @@ int window_words_ask(const GuiWindowCtx *args)
     VerbaLinea command = {window->words_command, sizeof(window->words_command), 0ULL};
     mmgr_line_put(&command, args->name);
     (void)mmgr_line_finish(&command);
+    window->words_given[0] = '\0';
     VerbaLinea keys = {window->words_keys, sizeof(window->words_keys), 0ULL};
     mmgr_line_put(&keys, named ? item.keys : "");
     (void)mmgr_line_finish(&keys);

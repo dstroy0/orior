@@ -310,7 +310,11 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     g_platform_guard->persistent_buf_release(params_text, g_cli_servers_owner);
     if (!initialized)
     {
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 200u);
+        // the server gets 200 ms to write why it failed, and the system's wait ends at its end
+        if (!lsp->ended && (lsp->spawned.process != 0ULL))
+        {
+            (void)platform_program_ended_within(&lsp->spawned, 200000ULL);
+        }
         char complaint[CLI_LSP_COMPLAINT];
         VerbaLinea complaint_line = {complaint, sizeof(complaint), 0ULL};
         EMBED_CALL(cli_lsp_path_out.complaint, CliLspPathOutCfg, .lsp = lsp, .out = &complaint_line);

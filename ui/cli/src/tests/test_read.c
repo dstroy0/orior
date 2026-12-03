@@ -137,15 +137,10 @@ static void read_errors(void *context)
                          .size = 0ULL, .fresh = 1);
     }
     platform_pool_pass_left(&pass);
-    CliTestRun *const run = worker->run;
-    (void)EMBED_ATOMIC_ADD_32(&run->going, 0xffffffffu);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &run->wake);
 }
 
 void cli_test_errors_start(const CliTestRunsWorkerLineCtx *args)
 {
-    CliTestRun *const run = args->worker->run;
-    (void)EMBED_ATOMIC_ADD_32(&run->going, 1u);
     args->worker->error_thread = (CliThread){read_errors, args->worker};
     if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &args->worker->error_thread))
     {

@@ -49,18 +49,11 @@ static void tree_ready(void)
     }
 }
 
-// the step taken until the run on its thread ends: 1 where it ended within ten seconds
+// the run that is out waited for on its ticket, and the step taken: 1 where the step adopted it
 static int run_ended(void)
 {
-    for (unsigned int tries = 0u; tries < 1000u; tries += 1u)
-    {
-        if (EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .root = s_root, .now_ms = cli_clock_milliseconds()))
-        {
-            return 1;
-        }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 10u);
-    }
-    return 0;
+    EMBED_CALL(cli_db_pane.waited, CliDbPaneCfg, .root = s_root);
+    return EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .root = s_root, .now_ms = cli_clock_milliseconds());
 }
 
 // `statement` run on the chosen connection and its run waited for

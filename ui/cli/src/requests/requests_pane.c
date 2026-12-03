@@ -106,8 +106,9 @@ typedef struct
 
 static RequestsPane s_requests = {.open = {0u, 0u, 1u}};
 
-// A send: its thread, the tree, the file, the key its text is open under, and the request's line. It also holds what
-// it read: the answers' JSON with its bytes, or why it failed. The worker reads the text through the document
+// A send, a job of the jobs' ring of threads.c: its record of the ring, the tree, and the file. Also the key its text
+// is open under, and the request's line. It also holds what it read: the answers' JSON with its bytes, or why it
+// failed. The job reads the text through the document
 typedef struct
 {
     CliThread thread;
@@ -121,10 +122,74 @@ typedef struct
     unsigned long long why_length;
 } RequestsSend;
 
+// The send, whether it is out until the step takes it, and what wakes the view's thread. The view's thread alone reads
+// and writes `s_out`
 static RequestsSend s_send;
-static embed_atomic_u32 s_running;
-static embed_atomic_u32 s_arrived;
+static int s_out;
 static void (*s_woken)(void);
+
+// the places of the ring of the ended sends as a shift
+#define REQUESTS_ENDS_SHIFT 2u
+
+// The ended sends: a ticket ring of embedded_types over its places, behind its turnstiles. A send pushes its record
+// under the next ticket as its last act, and the step pops them in order. The wake moves at each pop. The step alone
+// reads and writes the next ticket that it pops
+static EmbedTicketRingSlot s_end_slots[1u << REQUESTS_ENDS_SHIFT];
+static EmbedTicketRing s_ends = {.mask = (1u << REQUESTS_ENDS_SHIFT) - 1u, .slots = s_end_slots};
+static EmbedTurnstiles s_end_turnstiles;
+static embed_atomic_u32 s_end_ticket;
+static embed_u32 s_end_taken;
+static CliWake s_end_wake = CLI_WAKE_INIT;
+
+// The send `send` pushed on the ring of the ended sends under the next ticket. The send waits while the place of the
+// ticket holds the ticket of one lap before. Then the view's thread wakes
+static void requests_end_pushed(RequestsSend *send)
+{
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_end_ticket, 1u);
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
+        if (cli_ticket_room(&s_ends, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, .seen = seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    // Explicit cast carries the address of the send as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)send;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_end_turnstiles, address, &s_ends,
+                     stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_end_turnstiles, address, &s_ends,
+                     stamp, send, &found);
+    if (s_woken != NULL)
+    {
+        s_woken();
+    }
+}
+
+// The next ended send on the ring, which the step pops, and its place released. 1, or 0 where no send ended
+static int requests_end_taken(void)
+{
+    embed_word stamp = 0u;
+    if (!cli_ticket_pushed(&s_ends, s_end_taken, &stamp))
+    {
+        return 0;
+    }
+    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+    void *popped = NULL;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_end_turnstiles, address, &s_ends, stamp,
+                     &popped, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_end_turnstiles, &s_ends, stamp,
+                     &found);
+    s_end_taken += 1u;
+    // the send that waits for the room of its place
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_end_wake);
+    return 1;
+}
 
 typedef struct
 {
@@ -1014,29 +1079,30 @@ static void requests_send_text(const CliEachTextLengthCfg *args)
     send->why_length = (send->answer == NULL) ? why.at : 0ULL;
 }
 
-// A send's worker reads the text through the document and stores the answers. It passes them to the view's thread
-// through the arrived word and wakes the view's thread. No caller waits for the worker, and the send works in cells
-// of the pool. Thus it holds a pass of the pool, and a close of the pool waits for the send. The limits of
-// requests_http.c bound that wait. Where the pool closed before the send began, the process ends, and it sends nothing
+// A send's job reads the text through the document and stores the answers. It pushes itself on the ring of the ended
+// sends as its last act, and the step takes the answers. The send works in cells of the pool, thus it holds a pass of
+// the pool. A close of the pool waits for the send, and the limits of requests_http.c bound that wait. Where the pool
+// refuses the pass, the send sends nothing and gives why
 static void requests_send_run(void *context)
 {
     RequestsSend *const send = context;
-    PlatformPoolPass pass;
-    if (!platform_pool_pass_entered(&pass))
-    {
-        return;
-    }
     send->answer = NULL;
     send->answer_length = 0ULL;
     send->why_length = 0ULL;
-    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = send->key, .each = requests_send_text,
-                     .context = send);
-    EMBED_ATOMIC_STORE(&s_arrived, 1u);
-    if (s_woken != NULL)
+    PlatformPoolPass pass;
+    if (platform_pool_pass_entered(&pass))
     {
-        s_woken();
+        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = send->key, .each = requests_send_text,
+                         .context = send);
+        platform_pool_pass_left(&pass);
     }
-    platform_pool_pass_left(&pass);
+    else
+    {
+        VerbaLinea why = {send->why, sizeof(send->why), 0ULL};
+        mmgr_line_put(&why, "the pool refused the send a pass");
+        send->why_length = mmgr_line_finish(&why);
+    }
+    requests_end_pushed(send);
 }
 
 // where `asked` names no view, the call puts in it the displayed view's key, its path and its cursor's line. It also
@@ -1077,7 +1143,7 @@ int cli_requests_pane_send(const CliRequestsPaneCfg *args)
     CliRequestsPaneCfg asked = *args;
     EMBED_CALL(requests_view_taken, RequestsPaneCtx, .asked = &asked);
     args = &asked;
-    if ((args->root == NULL) || (args->path == NULL) || (EMBED_ATOMIC_LOAD(&s_running) != 0u))
+    if ((args->root == NULL) || (args->path == NULL) || s_out)
     {
         return 0;
     }
@@ -1101,13 +1167,12 @@ int cli_requests_pane_send(const CliRequestsPaneCfg *args)
     s_send.answer = NULL;
     s_send.answer_length = 0ULL;
     s_send.why_length = 0ULL;
-    s_send.thread = (CliThread){requests_send_run, &s_send, 0u};
-    EMBED_ATOMIC_STORE(&s_arrived, 0u);
-    EMBED_ATOMIC_STORE(&s_running, 1u);
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_send.thread))
+    s_send.thread = (CliThread){requests_send_run, &s_send, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_out = 1;
+    // Where the ring of jobs takes no ticket, the send runs here, and the step takes it as it takes a job's
+    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &s_send.thread))
     {
-        EMBED_ATOMIC_STORE(&s_running, 0u);
-        return 0;
+        requests_send_run(&s_send);
     }
     EMBED_CALL(requests_rows_positioned, RequestsPaneCtx, .at = 0u);
     return 1;
@@ -1116,15 +1181,26 @@ int cli_requests_pane_send(const CliRequestsPaneCfg *args)
 int cli_requests_pane_sending(const CliRequestsPaneCfg *args)
 {
     (void)args;
-    return EMBED_ATOMIC_LOAD(&s_running) != 0u;
+    return s_out;
+}
+
+void cli_requests_pane_waited(const CliRequestsPaneCfg *args)
+{
+    (void)args;
+    if (s_out)
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_send.thread);
+    }
 }
 
 int cli_requests_pane_step(const CliRequestsPaneCfg *args)
 {
     int changed = 0;
-    if (EMBED_ATOMIC_EXCHANGE_32(&s_arrived, 0u) != 0u)
+    if (requests_end_taken())
     {
-        // the worker let go of the send: its answers and its refusal are the view's now
+        // the send pushed itself as its last act, and its ticket ends at once after. Its answers and its refusal
+        // are the view's now
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_send.thread);
         s_requests.refusal[0] = '\0';
         s_requests.refusal_length = 0ULL;
         if ((s_send.answer == NULL) && (s_send.why_length != 0ULL))
@@ -1148,7 +1224,7 @@ int cli_requests_pane_step(const CliRequestsPaneCfg *args)
             (void)g_platform_guard->movable_buf_release(s_send.answer, g_cli_requests_owner);
         }
         s_send.answer = NULL;
-        EMBED_ATOMIC_STORE(&s_running, 0u);
+        s_out = 0;
         EMBED_CALL(requests_rows_positioned, RequestsPaneCtx, .at = 0u);
         changed = 1;
     }
@@ -1747,7 +1823,7 @@ int cli_requests_pane_choice(const CliRequestsPaneCfg *args)
     }
     CliRequestsRow *const row = args->row;
     *row = (CliRequestsRow){0};
-    const int sending = EMBED_ATOMIC_LOAD(&s_running) != 0u;
+    const int sending = s_out;
     static const char s_send_text[] = "Send";
     static const char s_sending_text[] = "Sending";
     static const char s_curl_text[] = "Copy as curl";

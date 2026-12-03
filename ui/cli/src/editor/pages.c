@@ -821,6 +821,50 @@ int cli_pages_count(const CliPagesCfg *args)
     return call.result;
 }
 
+// One look of cli_pages_whole as a job of the pages: the key, and the lines read so far. Then whether the text is
+// there, and whether its index ended. An index ends whole, or ends where the close of the pool refused its read a pass
+typedef struct
+{
+    const char *key;
+    unsigned long long *lines;
+    int found;
+    int ended;
+} CliPagesJobPagesWhole;
+
+// the job of one look of cli_pages_whole, run by the thread that holds the claim of the pages
+static void cli_pages_whole_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job runs
+    CliPagesJobPagesWhole *const look = (CliPagesJobPagesWhole *)context;
+    char why[CLI_NAME_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    CliPaged *const one =
+        EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = look->key, .err_msg = &err_msg);
+    look->found = (one != NULL);
+    if (one != NULL)
+    {
+        int done = 0;
+        *look->lines = EMBED_CALL(pages_total, PagesCtx, .one = one, .done = &done);
+        look->ended = done || (EMBED_ATOMIC_LOAD(&one->index.read_state) == 0u);
+    }
+}
+
+int cli_pages_whole(const CliPagesCfg *args)
+{
+    // the call reads the wake before the look. Thus an index that ends between the two ends the wait at once
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &g_cli_index_wake);
+        CliPagesJobPagesWhole look = {args->key, args->lines, 0, 0};
+        cli_pages_run(cli_pages_whole_job, &look);
+        if (!look.found || look.ended)
+        {
+            return look.found;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &g_cli_index_wake, .seen = seen);
+    }
+}
+
 static char *cli_pages_lines_alloc_run(const CliPagesFromCfg *args)
 {
     unsigned long long *count = args->count;

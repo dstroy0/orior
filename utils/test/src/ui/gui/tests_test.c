@@ -32,11 +32,12 @@ static void file_written(const char *root, const char *relative, const char *tex
               relative);
 }
 
-// a run's report `json` passed to the pane as the run's thread passes it
+// a run's report `json` passed to the pane as the run's thread passes it, then taken as the window's step takes it
 static void reported(const char *json)
 {
     cli_tests_pane_event(&(CliEachJsonSizeCfg){
         .context = NULL, .json = json, .size = cellul.len(&(CatenaFinitaCfg){.src = json, .cap = CLI_POOL_BYTES})});
+    cli_check(EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u), "the window takes the report");
 }
 
 // the row `at`, into `row`: whether it is of `type` with the name `name`
@@ -107,9 +108,7 @@ int program_main(int word_count, char **words)
 
     reported("{\"type\":\"result\",\"run\":1,\"outcome\":{\"id\":\"tests/test_a.py::test_a\",\"outcome\":\"failed\","
              "\"message\":\"assert 1 == 2\\nmore\",\"file\":\"tests/test_a.py\",\"line\":1,\"seconds\":0.4123}}");
-    cli_check(EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u) &&
-                  !EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u),
-              "a report marks a change once");
+    cli_check(!EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u), "the window takes a report once");
     cli_check(EMBED_CALL(cli_tests_pane.rows, CliTestsPaneCfg, .at = 0u) == 6u, "a failure's message takes a row");
     cli_check(row_is(3u, CLI_TESTS_ROW_TEST, "test_a", &row) && (row.outcome == CLI_TESTS_FAILED) &&
                   (row.milliseconds == 412u) && (row.line == 1ULL),

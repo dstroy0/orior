@@ -366,22 +366,18 @@ static int cli_version_get(const ToolchainsFindCtx *args)
     {
         return 0;
     }
-    // the output read first, then the errors, each until it ends or the patience runs out
-    const unsigned long long began = cli_clock_milliseconds();
-    long long code = 0LL;
-    while (!EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &spawned, .code = &code))
+    // The system's wait on the program ends at its end or as the patience runs out. Then the call reads the output
+    // first, then the errors, each until it ends
+    if (!platform_program_ended_within(&spawned, (unsigned long long)CLI_PATIENCE * 1000ULL))
     {
-        if ((cli_clock_milliseconds() - began) >= CLI_PATIENCE)
-        {
-            EMBED_CALL(cli_id_internal.spawn_tree_end, CliIdCtx, .id_u64 = spawned.id);
-            EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
-            EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
-            mmgr_line_put(err_msg, name);
-            mmgr_line_put(err_msg, " did not report its version in 6 s");
-            return 0;
-        }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 40u);
+        EMBED_CALL(cli_id_internal.spawn_tree_end, CliIdCtx, .id_u64 = spawned.id);
+        EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
+        EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
+        mmgr_line_put(err_msg, name);
+        mmgr_line_put(err_msg, " did not report its version in 6 s");
+        return 0;
     }
+    (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
     const char *const output = EMBED_CALL(cli_version_output_read, ToolchainsFindCtx, .spawned_read = &spawned);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
     unsigned long long length = 0ULL;

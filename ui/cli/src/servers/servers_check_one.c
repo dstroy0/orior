@@ -528,19 +528,20 @@ EMBED_INLINE int check_one_woken_within(const ServersCheckOneCtx *args)
     unsigned long long milliseconds = args->milliseconds;
     const unsigned long long until = cli_clock_milliseconds() + milliseconds;
     ReceivedWait look = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
-    received_run(received_woken_job, &look);
-    while (!look.woken)
+    // the call reads the wake before each look. Thus a wake that comes between the two ends the wait at once
+    for (;;)
     {
-        const unsigned long long now = cli_clock_milliseconds();
-        if (now >= until)
-        {
-            return 0;
-        }
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wait[args->checker].wake,
-                         .milliseconds_u64 = until - now);
+        const unsigned int seen =
+            EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wait[args->checker].wake);
         received_run(received_woken_job, &look);
+        const unsigned long long now = cli_clock_milliseconds();
+        if (look.woken || (now >= until))
+        {
+            return look.woken;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_wait[args->checker].wake,
+                         .seen = seen, .milliseconds_u64 = until - now);
     }
-    return 1;
 }
 
 // the checker waited on its server to give a file's diagnostics, and for any it gives after them

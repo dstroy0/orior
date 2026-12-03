@@ -136,6 +136,23 @@ int cli_watch_stopping(void)
     return (int)EMBED_ATOMIC_LOAD(&s_watching.stop);
 }
 
+int cli_watch_rested(unsigned long long milliseconds)
+{
+    // the stop moves the wake of the watch, which ends the rest at once
+    const unsigned long long until = cli_clock_milliseconds() + milliseconds;
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watching.wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if (cli_watch_stopping() || (now >= until))
+        {
+            return cli_watch_stopping();
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_watching.wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
+    }
+}
+
 // the change `context` put in the queue where the watch does not stop, as a job of the watch
 static void watch_change_job(void *context)
 {
@@ -408,10 +425,17 @@ static void cli_batch(void *context)
             const unsigned long long left = CLI_WATCH_BATCH_MAX - spent;
             const unsigned long long quiet = (left < CLI_WATCH_QUIET) ? left : CLI_WATCH_QUIET;
             const unsigned long long until = cli_clock_milliseconds() + quiet;
-            while (!watch_queued() && !EMBED_ATOMIC_LOAD(&s_watching.stop) && (cli_clock_milliseconds() < until))
+            // the call reads the wake before the test. Thus a change that comes between the two ends the wait at once
+            for (;;)
             {
-                EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_watching.wake,
-                           .milliseconds_u64 = until - cli_clock_milliseconds());
+                const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watching.wake);
+                const unsigned long long now = cli_clock_milliseconds();
+                if (watch_queued() || EMBED_ATOMIC_LOAD(&s_watching.stop) || (now >= until))
+                {
+                    break;
+                }
+                (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_watching.wake,
+                                 .seen = seen, .milliseconds_u64 = until - now);
             }
             if (!watch_queued())
             {

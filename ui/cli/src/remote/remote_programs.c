@@ -68,14 +68,15 @@ typedef struct
 } RemoteNearProgram;
 
 // The near end: its link, as the integer of its address, the next key, and its programs. Then the turnstiles that
-// every find and use of a record passes through
+// every find and use of a record passes through. Last, the wake that moves as a program finishes or its record goes
 static struct
 {
     embed_atomic_word link;
     embed_atomic_u32 next_key;
     RemoteNearProgram programs[CLI_REMOTE_PROGRAMS_MAX];
     EmbedTurnstiles turnstiles;
-} s_near;
+    CliWake finished;
+} s_near = {.finished = CLI_WAKE_INIT};
 
 // the pass of this thread through the turnstiles of the records begun, at the address of a local of its caller
 static unsigned int near_entered(const void *address)
@@ -293,6 +294,7 @@ static void near_freed(RemoteNearProgram *program)
                             .val = 0,
                             .bytes = sizeof(*program) - offsetof(RemoteNearProgram, key)});
     near_state_set(program, NEAR_FREE);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_near.finished);
 }
 
 // the record `program` freed where the caller's move from closing takes it. Thus one thread alone frees it
@@ -453,6 +455,7 @@ static void near_writes_closed(RemoteNearProgram *program)
     }
     program->writes_closed = 1;
     EMBED_ATOMIC_STORE(&program->finished, 1u);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_near.finished);
 }
 
 // The kept output of `stream` given to its pipe, as far as the pipe takes it now. A pipe whose reader closed it takes
@@ -657,12 +660,16 @@ int cli_remote_program_polled(const CliRemoteProgramsCfg *args)
 long long cli_remote_program_waited(const CliRemoteProgramsCfg *args)
 {
     long long code = 0LL;
-    while (
-        !EMBED_CALL(cli_remote_program_polled, CliRemoteProgramsCfg, .program_read = args->program_read, .code = &code))
+    for (;;)
     {
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 2u);
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_near.finished);
+        if (EMBED_CALL(cli_remote_program_polled, CliRemoteProgramsCfg, .program_read = args->program_read,
+                       .code = &code))
+        {
+            return code;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_near.finished, .seen = seen);
     }
-    return code;
 }
 
 void cli_remote_program_signalled(const CliRemoteProgramsCfg *args)
@@ -724,6 +731,10 @@ void cli_remote_program_closed(const CliRemoteProgramsCfg *args)
     const int closing = (program != NULL) && near_state_moved(program, NEAR_RUNNING, NEAR_CLOSING);
     const unsigned int key = closing ? EMBED_ATOMIC_LOAD(&program->key) : 0u;
     near_left(place);
+    if (closing)
+    {
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_near.finished);
+    }
     if (closing && !message_given(PROGRAMS_CLOSE, key, NULL, 0ULL))
     {
         near_close_freed(program);

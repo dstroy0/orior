@@ -20,7 +20,8 @@ extern void test_a_quote_left_open_does_not_split(void);
 extern void test_a_command_is_begun_with_its_program_and_takes_words_settings_and_a_folder(void);
 extern void test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared(void);
 extern void test_a_variables_program_and_words_are_read_as_a_shell_splits_them(void);
-
+extern void test_a_run_past_its_limit_is_ended_and_marked_stopped(void);
+extern void test_a_run_that_ends_inside_its_limit_returns_at_its_end(void);
 
 /*=======Mock Management=====*/
 static void CMock_Init(void)
@@ -113,6 +114,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_variables_program_and_words_are_read_as_a_shell_splits_them");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_past_its_limit_is_ended_and_marked_stopped");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_that_ends_inside_its_limit_returns_at_its_end");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -131,6 +136,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_command_is_begun_with_its_program_and_takes_words_settings_and_a_folder, "test_a_command_is_begun_with_its_program_and_takes_words_settings_and_a_folder", 199);
   run_test(test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared, "test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared", 219);
   run_test(test_a_variables_program_and_words_are_read_as_a_shell_splits_them, "test_a_variables_program_and_words_are_read_as_a_shell_splits_them", 238);
+  run_test(test_a_run_past_its_limit_is_ended_and_marked_stopped,
+           "test_a_run_past_its_limit_is_ended_and_marked_stopped", 264);
+  run_test(test_a_run_that_ends_inside_its_limit_returns_at_its_end,
+           "test_a_run_that_ends_inside_its_limit_returns_at_its_end", 280);
 
   return UNITY_END();
 }

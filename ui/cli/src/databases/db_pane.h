@@ -99,10 +99,12 @@ int cli_db_pane_row(const CliDbPaneCfg *args);
 // the step at `now_ms`: 1 where anything changed. The code adopts a run that its thread ended into the grid, reads its
 // transaction's state, and opens its ask where it confirms first
 int cli_db_pane_step(const CliDbPaneCfg *args);
-// a statement of `size` bytes of `statement` run on the chosen connection, on a thread of its own: 1 where it started.
+// a statement of `size` bytes of `statement` run on the chosen connection, a job of the jobs' ring: 1 where it started.
 // The code connects first where the connection is not open, with `answered` where its ask already has an answer. The
 // call gives 0 where no connection is open or a run is
 int cli_db_pane_run(const CliDbPaneCfg *args);
+// the run that is out waited for, at once where none is out. The step then adopts it
+void cli_db_pane_waited(const CliDbPaneCfg *args);
 // whether a run is on
 int cli_db_pane_running(const CliDbPaneCfg *args);
 struct CliDbPaneCfg
@@ -128,8 +130,9 @@ typedef struct
     int (*step)(const CliDbPaneCfg *args);
     int (*run)(const CliDbPaneCfg *args);
     int (*running)(const CliDbPaneCfg *args);
+    void (*waited)(const CliDbPaneCfg *args);
 } CliDbPaneNs;
-EMBED_TABLE_LAYOUT(CliDbPaneNs, begin, read, title, rows, row, step, run, running);
+EMBED_TABLE_LAYOUT(CliDbPaneNs, begin, read, title, rows, row, step, run, running, waited);
 EMBED_TABLE_STORAGE CliDbPaneNs cli_db_pane EMBED_UNUSED = {
     .begin = cli_db_pane_begin,
     .read = cli_db_pane_read,
@@ -139,6 +142,7 @@ EMBED_TABLE_STORAGE CliDbPaneNs cli_db_pane EMBED_UNUSED = {
     .step = cli_db_pane_step,
     .run = cli_db_pane_run,
     .running = cli_db_pane_running,
+    .waited = cli_db_pane_waited,
 };
 
 // how many rows the head has

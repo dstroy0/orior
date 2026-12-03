@@ -975,7 +975,8 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
                            .bytes_read = (const unsigned char *)errors, .size = got);
                 return 0;
             }
-            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
+            // the pause is the system's wait on the git daemon, and its end ends the pause at once
+            (void)platform_program_ended_within(&s_sessions.server, 50000ULL);
         }
         s_sessions.port = port;
         VerbaLinea served = {s_sessions.served, sizeof(s_sessions.served), 0ULL};

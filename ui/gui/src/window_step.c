@@ -45,10 +45,18 @@ void window_key_take(const GuiWindowCtx *args)
         const unsigned int answer = EMBED_CALL(gui_rename.key, GuiRenameCfg, .rename = &window->words, .name = name);
         if ((answer == GUI_RENAME_ACCEPTS) || (answer == GUI_RENAME_CLOSES))
         {
-            char typed[CLI_NAME_MAX_LEN];
+            // the words that the command had, then the words typed after a space
+            char typed[2u * CLI_NAME_MAX_LEN];
             char command[CLI_LABEL_MAX_LEN];
             char keys[CLI_LABEL_MAX_LEN];
-            memor.cpy(&(MemoriaCfg){.dst = typed, .src = window->words.text, .bytes = sizeof(typed)});
+            VerbaLinea typed_line = {typed, sizeof(typed), 0ULL};
+            if (window->words_given[0] != '\0')
+            {
+                mmgr_line_put(&typed_line, window->words_given);
+                mmgr_line_ch(&typed_line, ' ');
+            }
+            mmgr_line_put(&typed_line, window->words.text);
+            (void)mmgr_line_finish(&typed_line);
             memor.cpy(&(MemoriaCfg){.dst = command, .src = window->words_command, .bytes = sizeof(command)});
             memor.cpy(&(MemoriaCfg){.dst = keys, .src = window->words_keys, .bytes = sizeof(keys)});
             // the pattern the box opened with, still whole, is no words the reader typed
@@ -511,8 +519,7 @@ static void window_step_called(const GuiWindowCfg *args)
                                  .on = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                                   .table_read = &gui_changes_table)) ||
                       window->pending;
-    window_clone_step();
-    EMBED_CALL(window_pick_step, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_runs_ended_step, GuiWindowCtx, .window = window);
     // the edits that a server asked the window to write, taken and written into the tree's views
     {
         char why[CLI_ERR_MSG_MAX_LEN];

@@ -83,6 +83,8 @@ int cli_tree_walk_progress(const CliSymbolsDoneCfg *args);
 void cli_tree_walk_stop(void);
 // whether the first read of the tree's files still runs
 int cli_tree_unwalked(void);
+// whether the first read of the tree's files still runs after a wait of no more than `milliseconds` for its end
+int cli_tree_unwalked_within(unsigned long long milliseconds);
 // One declaration a query finds, passed to a caller with its `context`. It gives its name, `name_length` bytes, and
 // what it is. It gives its file's tree path and its own line of text, `text_length` bytes. A zero ends each text, and
 // the line counts from 0. The texts are the search's own for the one call

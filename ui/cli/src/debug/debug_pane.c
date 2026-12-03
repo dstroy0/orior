@@ -575,7 +575,6 @@ static void pane_emitted(const CliDebugEventCfg *args)
                      &s_events, stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_event_turnstiles, address, &s_events,
                      stamp, (void *)(embed_word)cell, &found);
-    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 1u);
     if (g_cli_debug_pane.woken != NULL)
     {
         g_cli_debug_pane.woken();
@@ -637,7 +636,6 @@ void cli_debug_pane_begin(const CliDebugPaneViewCfg *args)
     g_cli_debug_pane.frame_at = 0u;
     g_cli_debug_pane.woken = args->woken;
     g_cli_debug_pane.requests = (args->requests != NULL) ? args->requests : &cli_debug_pane_requests;
-    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 0u);
     EMBED_CALL(cli_debug_pane_internal.status_set, CliDebugPaneCtx, .text = PANE_OPENING,
                .length = sizeof(PANE_OPENING) - 1ULL);
     EMBED_CALL(cli_debug_pane_internal.variables_read, CliDebugPaneCtx, .root = args->root);
@@ -652,12 +650,6 @@ CliDebugSink cli_debug_pane_sink(const CliDebugPaneViewCfg *args)
 
 int cli_debug_pane_step(const CliDebugPaneViewCfg *args)
 {
-    if (EMBED_ATOMIC_LOAD(&g_cli_debug_pane.waiting) == 0u)
-    {
-        return 0;
-    }
-    // a push after this store sets the mark again, and the next step reads its event
-    EMBED_ATOMIC_STORE(&g_cli_debug_pane.waiting, 0u);
     int changed = 0;
     for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
     {
@@ -684,7 +676,9 @@ int cli_debug_pane_step(const CliDebugPaneViewCfg *args)
 
 unsigned long long cli_debug_pane_deadline_ms(const CliDebugPaneViewCfg *args)
 {
-    return (EMBED_ATOMIC_LOAD(&g_cli_debug_pane.waiting) != 0u) ? args->now_ms : 0ULL;
+    // an event that waits at the next ticket that the step pops
+    embed_word stamp = 0u;
+    return cli_ticket_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
 }
 
 unsigned int cli_debug_pane_displayed(const CliDebugPaneViewCfg *args)

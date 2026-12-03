@@ -250,3 +250,46 @@ void test_a_variables_program_and_words_are_read_as_a_shell_splits_them(void)
     s_words.used = 0u;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_runner_variable.program_words, CliRunnerVariableCfg, .variable = "ORIOR_RUNNER_WORDS", .words = &s_words));
 }
+
+// the Python of ORIOR_TEST_PYTHON into `python`, the test ignored where it names none
+static void test_python_read(char *python, unsigned long long capacity)
+{
+    if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TEST_PYTHON",
+                    .value_out = python, .capacity = capacity))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_TEST_PYTHON names no Python");
+    }
+}
+
+void test_a_run_past_its_limit_is_ended_and_marked_stopped(void)
+{
+    char python[CLI_PATH_MAX_LEN];
+    test_python_read(python, sizeof(python));
+    const char *const words[5] = {python, "-I", "-c", "import time; time.sleep(30)", NULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    CliRunResult *const run_result = cli_run_result_alloc();
+    const unsigned long long began = cli_clock_milliseconds();
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_words_internal.run_result_within, CliWordsCtx, .words = words,
+                                .milliseconds_u64 = 500ULL, .run_result = run_result, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(run_result->stopped);
+    TEST_ASSERT_LESS_THAN_UINT64(10000ULL, cli_clock_milliseconds() - began);
+    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+}
+
+void test_a_run_that_ends_inside_its_limit_returns_at_its_end(void)
+{
+    char python[CLI_PATH_MAX_LEN];
+    test_python_read(python, sizeof(python));
+    const char *const words[5] = {python, "-I", "-c", "print(7)", NULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    CliRunResult *const run_result = cli_run_result_alloc();
+    const unsigned long long began = cli_clock_milliseconds();
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_words_internal.run_result_within, CliWordsCtx, .words = words,
+                                .milliseconds_u64 = 60000ULL, .run_result = run_result, .err_msg = &err_msg));
+    TEST_ASSERT_FALSE(run_result->stopped);
+    TEST_ASSERT_EQUAL_INT64(0LL, run_result->code);
+    TEST_ASSERT_LESS_THAN_UINT64(30000ULL, cli_clock_milliseconds() - began);
+    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+}

@@ -31,9 +31,10 @@ int cli_remote_symbols_names(const CliSymbolsPathEachCfg *args);
 // writes it. 1 where it found one, else 0
 int cli_remote_symbols_signature(const CliSymbolsPathTextSizeOutCfg *args);
 // A body of the channel that came to the near end, on the mode's thread under its gate. Then the near end's answers
-// let go, as the mode ends
+// let go, as the mode ends. Last, each ask that waits woken to read the state of the link again, as the state moves
 void cli_remote_symbols_taken(const unsigned char *bytes, unsigned long long size);
 void cli_remote_symbols_ended(void);
+void cli_remote_symbols_woken(void);
 // The far end's ask of `size` bytes at `bytes` on `link` lined up for a thread of its servers
 void cli_remote_symbols_far_taken(CliRemoteLink *link, const unsigned char *bytes, unsigned long long size);
 

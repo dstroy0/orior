@@ -15,7 +15,7 @@ static const char s_xml[] = "<testsuites><testsuite><testcase classname=\"tests.
                             "time=\"0\"><skipped type=\"pytest.skip\" message=\"not here\">skip</skipped></testcase></testsuite>"
                             "</testsuites>";
 
-static CliTestRun s_run = { .wake = CLI_WAKE_INIT};
+static CliTestRun s_run;
 static CliWake s_wake = CLI_WAKE_INIT;
 static char s_events[1u << 20u];
 static unsigned long long s_events_at;

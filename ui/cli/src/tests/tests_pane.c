@@ -3,10 +3,9 @@
 // tests_pane.c: the tests pane's rows. The window's thread reads the files, tests, covered files and their texts. They
 // are in one movable cell, taken as the first read comes, and read and written a record or a text at a time.
 //
-// A run's reports come on the run's thread and write each test's record. Then they write its outcome through an atomic
-// word in a fixed cell, after the message's text and the file's message count. Thus the window reads a whole result or
-// none. The coverage goes out through its count the same way. The call refuses a read while a run goes on. Thus the
-// run's thread never meets rows in a rebuild.
+// A run's reports come on the run's threads. Each report goes into a movable cell of its own, and the thread pushes the
+// cell on a ticket ring. The window's thread pops the reports in order and writes each test's record. The call refuses
+// a read while a run goes on.
 #include "embed_types.h"
 #include "testing.h"
 
@@ -76,18 +75,18 @@ typedef struct
 #define TESTS_MESSAGE_AT(at_) (TESTS_TEXT_AT(TESTS_TEXT) + (unsigned long long)(at_))
 #define TESTS_CELL_BYTES TESTS_MESSAGE_AT(TESTS_MESSAGES)
 
-// The pane's data: the movable cell that holds the records and texts. Also the fixed cell of the words that the run's
-// thread publishes through. They are each test's outcome, and each file's count of tests failed with a message. Then
+// The pane's data: the movable cell that holds the records and texts. Also the fixed cell of the words: each test's
+// outcome, and each file's count of tests failed with a message. Then
 // the files and tests and how many, and the covered files and how many. Also how much of the text and of the messages
 // is in use. Last, the current run's runner and its processes, and the last run's end: its counts, its seconds in
 // tenths and its message
 typedef struct
 {
     const CarcerMovableEntry *cell;
-    embed_atomic_u32 *words;
+    unsigned int *words;
     unsigned int files;
     unsigned int tests;
-    embed_atomic_u32 covers;
+    unsigned int covers;
     unsigned int used;
     unsigned int messages_used;
     char runner[TESTS_RUNNER];
@@ -102,13 +101,26 @@ typedef struct
 // the words: a test's outcome at its place, then a file's message count at its place
 #define TESTS_OUTCOME(at_) (&s_tests.words[(at_)])
 #define TESTS_FILE_MESSAGES(file_) (&s_tests.words[TESTS_TESTS + (file_)])
-#define TESTS_WORDS ((unsigned long long)(TESTS_TESTS + TESTS_FILES) * sizeof(embed_atomic_u32))
+#define TESTS_WORDS ((unsigned long long)(TESTS_TESTS + TESTS_FILES) * sizeof(unsigned int))
 
 static Tests s_tests;
-static embed_atomic_u32 s_running;
-static embed_atomic_u32 s_ended;
-static embed_atomic_u32 s_changed;
+// whether a run goes on, and whether one ended. The window's thread alone reads and writes them
+static int s_running;
+static int s_ended;
 static void (*s_woken)(void);
+
+// the places of the ring of the reports as a shift
+#define TESTS_REPORTS_SHIFT 8u
+
+// The reports of the runs: a ticket ring of embedded_types over its places, behind its turnstiles. A run's thread
+// pushes each report's cell under the next ticket, and the window's thread pops them in order. The wake moves at each
+// pop. The window's thread alone reads and writes the next ticket that it pops
+static EmbedTicketRingSlot s_report_slots[1u << TESTS_REPORTS_SHIFT];
+static EmbedTicketRing s_reports = {.mask = (1u << TESTS_REPORTS_SHIFT) - 1u, .slots = s_report_slots};
+static EmbedTurnstiles s_report_turnstiles;
+static embed_atomic_u32 s_report_ticket;
+static embed_u32 s_report_taken;
+static CliWake s_report_wake = CLI_WAKE_INIT;
 static int s_loaded;
 static int s_parallel = 1;
 static const char *s_supplied[TESTS_SUPPLIED];
@@ -180,7 +192,7 @@ static void tests_found(const CliTestEachCfg *args)
         last = (TestsFile){path, cut, s_tests.tests, 0u, 0};
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = s_tests.cell, .offset = TESTS_FILE_AT(s_tests.files), .src = &last, .bytes = sizeof(last)});
-        EMBED_ATOMIC_STORE(TESTS_FILE_MESSAGES(s_tests.files), 0u);
+        *TESTS_FILE_MESSAGES(s_tests.files) = 0u;
         s_tests.files += 1u;
     }
     if (s_tests.tests >= TESTS_TESTS)
@@ -211,7 +223,7 @@ static void tests_found(const CliTestEachCfg *args)
     const TestsTest found = {id, label_at, line.at, test->line, 0, 0u, 0u, 0ULL, 0ULL, 0};
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = s_tests.cell, .offset = TESTS_TEST_AT(s_tests.tests), .src = &found, .bytes = sizeof(found)});
-    EMBED_ATOMIC_STORE(TESTS_OUTCOME(s_tests.tests), CLI_TESTS_NONE);
+    *TESTS_OUTCOME(s_tests.tests) = CLI_TESTS_NONE;
     s_tests.tests += 1u;
     last.count += 1u;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -232,15 +244,15 @@ void cli_tests_pane_begin(const CliTestsPaneCfg *args)
 
 void cli_tests_pane_read(const CliTestsPaneCfg *args)
 {
-    if (EMBED_ATOMIC_LOAD(&s_running) != 0u)
+    if (s_running)
     {
         return;
     }
     if (s_tests.cell == NULL)
     {
-        // the runs' threads read and write the outcome and message words as atomics. Thus they stay fixed outside the
-        // pool, where they punch no hole in the persistent tier
-        static embed_atomic_u32 s_words[TESTS_TESTS + TESTS_FILES];
+        // the outcome and message words have a fixed count. Thus they stay fixed outside the pool, where they punch no
+        // hole in the persistent tier
+        static unsigned int s_words[TESTS_TESTS + TESTS_FILES];
         s_tests.cell = g_platform_guard->movable_buf_alloc(TESTS_CELL_BYTES, g_cli_tests_pane_owner);
         if (s_tests.cell == NULL)
         {
@@ -273,7 +285,7 @@ EMBED_INLINE unsigned int tests_file_rows(const TestsPaneCtx *args)
     TestsFile file;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = s_tests.cell, .offset = TESTS_FILE_AT(args->file), .dst = &file, .bytes = sizeof(file)});
-    return 1u + (file.closed ? 0u : file.count + EMBED_ATOMIC_LOAD(TESTS_FILE_MESSAGES(args->file)));
+    return 1u + (file.closed ? 0u : file.count + *TESTS_FILE_MESSAGES(args->file));
 }
 
 unsigned int cli_tests_pane_rows(const CliTestsPaneCfg *args)
@@ -288,7 +300,7 @@ unsigned int cli_tests_pane_rows(const CliTestsPaneCfg *args)
     {
         count += EMBED_CALL(tests_file_rows, TestsPaneCtx, .file = file);
     }
-    const unsigned int covers = EMBED_ATOMIC_LOAD(&s_tests.covers);
+    const unsigned int covers = s_tests.covers;
     return count + ((covers != 0u) ? 1u + covers : 0u);
 }
 
@@ -302,7 +314,7 @@ EMBED_INLINE void tests_file_row(const TestsPaneCtx *args)
     unsigned int worst = CLI_TESTS_SKIPPED + 1u;
     for (unsigned int at = file.first; at < file.first + file.count; at += 1u)
     {
-        const unsigned int outcome = EMBED_ATOMIC_LOAD(TESTS_OUTCOME(at));
+        const unsigned int outcome = *TESTS_OUTCOME(at);
         row->passed += (outcome == CLI_TESTS_PASSED) ? 1u : 0u;
         row->failed += (outcome == CLI_TESTS_FAILED) ? 1u : 0u;
         row->skipped += (outcome == CLI_TESTS_SKIPPED) ? 1u : 0u;
@@ -379,7 +391,7 @@ int cli_tests_pane_row(const CliTestsPaneCfg *args)
             TestsTest test;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
-            const unsigned int outcome = EMBED_ATOMIC_LOAD(TESTS_OUTCOME(at));
+            const unsigned int outcome = *TESTS_OUTCOME(at);
             if (under == 0u)
             {
                 row->type = CLI_TESTS_ROW_TEST;
@@ -411,7 +423,7 @@ int cli_tests_pane_row(const CliTestsPaneCfg *args)
         }
         return 0;
     }
-    const unsigned int covers = EMBED_ATOMIC_LOAD(&s_tests.covers);
+    const unsigned int covers = s_tests.covers;
     if ((covers == 0u) || (under > covers))
     {
         return 0;
@@ -465,7 +477,7 @@ void cli_tests_pane_toggle(const CliTestsPaneCfg *args)
 int cli_tests_pane_run(const CliTestsPaneCfg *args)
 {
     cli_test_runs_stop();
-    EMBED_ATOMIC_STORE(&s_running, 0u);
+    s_running = 0;
     if (!args->failed)
     {
         // the call reads the tree's tests again first. A file of tests written since the last read runs too
@@ -499,7 +511,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
     {
         for (unsigned int at = 0u; (at < s_tests.tests) && (count < TESTS_SUPPLIED); at += 1u)
         {
-            if (EMBED_ATOMIC_LOAD(TESTS_OUTCOME(at)) == CLI_TESTS_FAILED)
+            if (*TESTS_OUTCOME(at) == CLI_TESTS_FAILED)
             {
                 TestsTest test;
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -566,15 +578,15 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long number = 0ULL;
     const CliJsonSink sink = {cli_tests_pane_event, NULL};
-    EMBED_ATOMIC_STORE(&s_ended, 0u);
-    EMBED_ATOMIC_STORE(&s_running, 1u);
+    s_ended = 0;
+    s_running = 1;
     const int started = EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = args->root,
                                    .supplied = s_supplied, .count = count, .parallel = s_parallel, .cover = args->cover,
                                    .sink = sink, .number = &number, .err_msg = &err_msg);
     g_platform_guard->persistent_buf_release(text, g_cli_tests_pane_owner);
     if (!started)
     {
-        EMBED_ATOMIC_STORE(&s_running, 0u);
+        s_running = 0;
         cli_notice_post(&(CliNoticesCfg){
             .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot run the tests.", .failed = 1});
         return 0;
@@ -591,7 +603,7 @@ void cli_tests_pane_stop(const CliTestsPaneCfg *args)
 int cli_tests_pane_running(const CliTestsPaneCfg *args)
 {
     (void)args;
-    return EMBED_ATOMIC_LOAD(&s_running) != 0u;
+    return s_running;
 }
 
 int cli_tests_pane_any_failed(const CliTestsPaneCfg *args)
@@ -599,7 +611,7 @@ int cli_tests_pane_any_failed(const CliTestsPaneCfg *args)
     (void)args;
     for (unsigned int at = 0u; (s_tests.cell != NULL) && (at < s_tests.tests); at += 1u)
     {
-        if (EMBED_ATOMIC_LOAD(TESTS_OUTCOME(at)) == CLI_TESTS_FAILED)
+        if (*TESTS_OUTCOME(at) == CLI_TESTS_FAILED)
         {
             return 1;
         }
@@ -723,7 +735,7 @@ EMBED_INLINE void tests_started(const TestsPaneCtx *args)
             .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
         if (test.given)
         {
-            EMBED_ATOMIC_STORE(TESTS_OUTCOME(at), CLI_TESTS_RUNNING);
+            *TESTS_OUTCOME(at) = CLI_TESTS_RUNNING;
         }
     }
 }
@@ -794,16 +806,16 @@ EMBED_INLINE void tests_result(const TestsPaneCtx *args)
         &(CarcerMovableCfg){.cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .src = &test, .bytes = sizeof(test)});
     if (file_index != TESTS_FILES)
     {
-        EMBED_ATOMIC_STORE(TESTS_FILE_MESSAGES(file_index), EMBED_ATOMIC_LOAD(TESTS_FILE_MESSAGES(file_index)) + 1u);
+        *TESTS_FILE_MESSAGES(file_index) = *TESTS_FILE_MESSAGES(file_index) + 1u;
     }
-    EMBED_ATOMIC_STORE(TESTS_OUTCOME(at), result);
+    *TESTS_OUTCOME(at) = result;
 }
 
 // the coverage: the files' lines that ran and that the run missed, published through their count
 EMBED_INLINE void tests_coverage(const TestsPaneCtx *args)
 {
     const CliJson *json = args->json;
-    EMBED_ATOMIC_STORE(&s_tests.covers, 0u);
+    s_tests.covers = 0u;
     const unsigned int files = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                           .object = args->node, .name = "files");
     unsigned int count = 0u;
@@ -849,7 +861,7 @@ EMBED_INLINE void tests_coverage(const TestsPaneCtx *args)
             .cell = s_tests.cell, .offset = TESTS_COVER_AT(count), .src = &cover, .bytes = sizeof(cover)});
         count += 1u;
     }
-    EMBED_ATOMIC_STORE(&s_tests.covers, count);
+    s_tests.covers = count;
 }
 
 // a run's end: its counts, its seconds in tenths and its message, no test left running
@@ -870,16 +882,17 @@ EMBED_INLINE void tests_done(const TestsPaneCtx *args)
     (void)mmgr_line_finish(&line);
     for (unsigned int at = 0u; at < s_tests.tests; at += 1u)
     {
-        if (EMBED_ATOMIC_LOAD(TESTS_OUTCOME(at)) == CLI_TESTS_RUNNING)
+        if (*TESTS_OUTCOME(at) == CLI_TESTS_RUNNING)
         {
-            EMBED_ATOMIC_STORE(TESTS_OUTCOME(at), CLI_TESTS_NONE);
+            *TESTS_OUTCOME(at) = CLI_TESTS_NONE;
         }
     }
-    EMBED_ATOMIC_STORE(&s_ended, 1u);
-    EMBED_ATOMIC_STORE(&s_running, 0u);
+    s_ended = 1;
+    s_running = 0;
 }
 
-void cli_tests_pane_event(const CliEachJsonSizeCfg *args)
+// the report `json` of `size` bytes read into the rows, on the window's thread
+static void tests_report_read(const CliEachJsonSizeCfg *args)
 {
     if (s_tests.cell == NULL)
     {
@@ -916,23 +929,105 @@ void cli_tests_pane_event(const CliEachJsonSizeCfg *args)
     g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    EMBED_ATOMIC_STORE(&s_changed, 1u);
+}
+
+// A report of a run, in a movable cell of its own: its bytes, then its text and a NUL. The run's thread pushes it on
+// the ring under the next ticket. The thread waits while the place of the ticket holds the ticket of one lap before.
+// Then the window's thread wakes. The code passes over a report that the cells cannot meet, whole
+void cli_tests_pane_event(const CliEachJsonSizeCfg *args)
+{
+    const unsigned long long size = args->size;
+    const unsigned long long bytes = sizeof(size) + size + 1ULL;
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_tests_pane_owner);
+    static const char s_end = '\0';
+    const int written =
+        (cell != NULL) &&
+        g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &size, .bytes = sizeof(size)}) &&
+        ((size == 0ULL) || g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                               .cell = cell, .offset = sizeof(size), .src = args->json, .bytes = size})) &&
+        g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = sizeof(s_end)});
+    if (!written)
+    {
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_tests_pane_owner);
+        return;
+    }
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_report_ticket, 1u);
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_report_wake);
+        if (cli_ticket_room(&s_reports, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_report_wake, .seen = seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_report_turnstiles, address,
+                     &s_reports, stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_report_turnstiles, address, &s_reports,
+                     stamp, (void *)(embed_word)cell, &found);
     if (s_woken != NULL)
     {
         s_woken();
     }
 }
 
+// The cell of the next report on the ring, which the window's thread pops, and its place released. The cell, or NULL
+// where no report waits. The caller gives the cell back
+static const CarcerMovableEntry *tests_report_taken(void)
+{
+    embed_word stamp = 0u;
+    if (!cli_ticket_pushed(&s_reports, s_report_taken, &stamp))
+    {
+        return NULL;
+    }
+    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+    void *popped = NULL;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_report_turnstiles, address, &s_reports,
+                     stamp, &popped, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_report_turnstiles, &s_reports,
+                     stamp, &found);
+    s_report_taken += 1u;
+    // the run's thread that waits for the room of its place
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_report_wake);
+    // Explicit cast reads the job of the place as the token of the cell that the run's thread pushed
+    return (const CarcerMovableEntry *)popped;
+}
+
 int cli_tests_pane_changed(const CliTestsPaneCfg *args)
 {
     (void)args;
-    return EMBED_ATOMIC_EXCHANGE_32(&s_changed, 0u) != 0u;
+    int changed = 0;
+    for (const CarcerMovableEntry *cell = tests_report_taken(); cell != NULL; cell = tests_report_taken())
+    {
+        unsigned long long size = 0ULL;
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &size, .bytes = sizeof(size)});
+        const unsigned long long bytes = sizeof(size) + size + 1ULL;
+        char *const read = g_platform_guard->temporary_buf_alloc(bytes, g_cli_tests_pane_owner);
+        if ((read != NULL) && g_platform_guard->movable_buf_read(
+                                  &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
+        {
+            tests_report_read(&(CliEachJsonSizeCfg){.context = NULL, .json = read + sizeof(size), .size = size});
+        }
+        g_platform_guard->persistent_buf_release(read, g_cli_tests_pane_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_tests_pane_owner);
+        changed = 1;
+    }
+    return changed;
 }
 
 int cli_tests_pane_said(const CliTestsPaneCfg *args)
 {
     (void)args;
-    return (EMBED_ATOMIC_LOAD(&s_running) != 0u) || (EMBED_ATOMIC_LOAD(&s_ended) != 0u);
+    return s_running || s_ended;
 }
 
 unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
@@ -943,7 +1038,7 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
     {
         return 0ULL;
     }
-    if (EMBED_ATOMIC_LOAD(&s_running) != 0u)
+    if (s_running)
     {
         unsigned int done = 0u;
         for (unsigned int at = 0u; at < s_tests.tests; at += 1u)
@@ -951,7 +1046,7 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
             TestsTest test;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_tests.cell, .offset = TESTS_TEST_AT(at), .dst = &test, .bytes = sizeof(test)});
-            const unsigned int outcome = EMBED_ATOMIC_LOAD(TESTS_OUTCOME(at));
+            const unsigned int outcome = *TESTS_OUTCOME(at);
             done += (test.given && (outcome != CLI_TESTS_RUNNING) && (outcome != CLI_TESTS_NONE)) ? 1u : 0u;
         }
         mmgr_line_put(&line, "Running with ");
@@ -962,7 +1057,7 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
         mmgr_line_decimal(&line, done, 1u);
         mmgr_line_put(&line, " done.");
     }
-    else if (EMBED_ATOMIC_LOAD(&s_ended) != 0u)
+    else if (s_ended)
     {
         *args->failed_out = s_tests.failed > 0ULL;
         if ((s_tests.message[0] != '\0') && (s_tests.passed == 0ULL) && (s_tests.failed == 0ULL))

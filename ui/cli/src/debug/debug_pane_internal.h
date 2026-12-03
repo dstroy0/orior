@@ -74,7 +74,7 @@ typedef struct
 // the chosen frame.
 //
 // Also the status line in its own bytes with its end, and whether it reports a failure. Then the bar's flags, set as
-// the state changes, where the wake goes, and the requests' table. Last, whether events wait on the ring of the sink
+// the state changes, where the wake goes, and the requests' table
 typedef struct
 {
     CliDebugPaneStore frames;
@@ -105,7 +105,6 @@ typedef struct
     unsigned char displayed[CLI_DEBUG_STEPS];
     void (*woken)(void);
     const CliDebugPaneRequestsNs *requests;
-    embed_atomic_u32 waiting;
 } CliDebugPaneState;
 
 extern CliDebugPaneState g_cli_debug_pane;

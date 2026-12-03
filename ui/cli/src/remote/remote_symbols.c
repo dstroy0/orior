@@ -43,13 +43,15 @@ typedef struct
 } SymbolsAsk;
 
 // The asks, and the number of the last one, which one fetch-add moves for each ask. Then the turnstiles that each move
-// of an ask passes through
+// of an ask passes through. Last, the wake that the asks wait on. An answer, a move of the link's state and the end of
+// the mode move it
 static struct
 {
     SymbolsAsk asks[SYMBOLS_ASKS_MAX];
     embed_atomic_u32 last;
     EmbedTurnstiles turnstiles;
-} s_symbols;
+    CliWake wake;
+} s_symbols = {.wake = CLI_WAKE_INIT};
 
 // the jobs of the states of the asks, on a claim and job ring of their own
 static CliJobRing s_ask_jobs = CLI_JOB_RING_INIT(s_ask_jobs);
@@ -191,6 +193,7 @@ static unsigned char *symbols_asked(unsigned int kind, const unsigned char *fiel
     unsigned char *answer = NULL;
     for (;;)
     {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_symbols.wake);
         if (symbols_ask_moved(ask, number, SYMBOLS_ASK_CAME, SYMBOLS_ASK_FREEING))
         {
             *answer_size = ask->size;
@@ -205,15 +208,30 @@ static unsigned char *symbols_asked(unsigned int kind, const unsigned char *fiel
             return answer;
         }
         const unsigned int state = cli_remote_mode_state();
-        const int waiting = sent && ((state == CLI_REMOTE_UP) || (state == CLI_REMOTE_JOINING)) &&
-                            (cli_clock_milliseconds() < until);
+        const unsigned long long now = cli_clock_milliseconds();
+        const int waiting = sent && ((state == CLI_REMOTE_UP) || (state == CLI_REMOTE_JOINING)) && (now < until);
         if (!waiting && symbols_ask_moved(ask, number, SYMBOLS_ASK_WAITING, SYMBOLS_ASK_FREEING))
         {
             symbols_ask_freed(ask);
             return NULL;
         }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+        // An ask that waits sleeps until a wake or the end of its time. An ask that the mode's thread fills sleeps
+        // until the move to SYMBOLS_ASK_CAME, which wakes it
+        if (waiting)
+        {
+            (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_symbols.wake, .seen = seen,
+                             .milliseconds_u64 = until - now);
+        }
+        else
+        {
+            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_symbols.wake, .seen = seen);
+        }
     }
+}
+
+void cli_remote_symbols_woken(void)
+{
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_symbols.wake);
 }
 
 // the text that ends at the first 0 from `*at` inside `size` bytes of `bytes`, `*at` moved past its 0: the text, or
@@ -371,6 +389,7 @@ void cli_remote_symbols_taken(const unsigned char *bytes, unsigned long long siz
         }
         ask->size = (ask->cell != NULL) ? answer_size : 0ULL;
         symbols_ask_set(ask, number, SYMBOLS_ASK_CAME);
+        cli_remote_symbols_woken();
     }
 }
 
@@ -387,6 +406,7 @@ void cli_remote_symbols_ended(void)
             symbols_ask_freed(ask);
         }
     }
+    cli_remote_symbols_woken();
 }
 
 // The head of a far ask on the jobs' ring: the link of its answer, and its kind and number. Then the bytes of its

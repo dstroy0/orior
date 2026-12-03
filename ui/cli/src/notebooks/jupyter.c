@@ -68,10 +68,17 @@ EMBED_INLINE void jupyter_let_go(const JupyterCtx *args)
     EMBED_CALL(cli_sock_internal.socket_end, CliSockCtx, .sock = &kernel->control);
     EMBED_CALL(cli_sock_internal.socket_end, CliSockCtx, .sock = &kernel->iopub);
     const unsigned long long until = cli_clock_milliseconds() + CLI_KERNEL_READERS_WAIT;
-    while ((EMBED_ATOMIC_LOAD(&kernel->read_state) > 0u) && (cli_clock_milliseconds() < until))
+    // the call reads the wake before the test. Thus a reader that ends between the two ends the wait at once
+    for (;;)
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &kernel->wake,
-                         .milliseconds_u64 = until - cli_clock_milliseconds());
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &kernel->wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if ((EMBED_ATOMIC_LOAD(&kernel->read_state) == 0u) || (now >= until))
+        {
+            break;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &kernel->wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
     const int ended = (EMBED_ATOMIC_LOAD(&kernel->read_state) == 0u);
     if (!ended)
@@ -254,7 +261,8 @@ static int jupyter_connected_while(const JupyterCtx *args)
             mmgr_line_put_n(err_msg, why, refused.at);
             return 0;
         }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
+        // the pause is the system's wait on the kernel, and its end ends the pause at once
+        (void)platform_program_ended_within(&args->kernel->spawned, 100000ULL);
     }
 }
 
@@ -471,7 +479,8 @@ EMBED_INLINE int jupyter_ports_read(const JupyterCtx *args)
             mmgr_line_put(args->err_msg, "the kernel ended before it wrote the ports it bound");
             return 0;
         }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = CLI_KERNEL_PORTS_EVERY);
+        // the pause is the system's wait on the kernel, and its end ends the pause at once
+        (void)platform_program_ended_within(&args->kernel->spawned, CLI_KERNEL_PORTS_EVERY * 1000ULL);
     }
     mmgr_line_put(args->err_msg, "the kernel wrote no ports it bound to its connection file in time");
     return 0;

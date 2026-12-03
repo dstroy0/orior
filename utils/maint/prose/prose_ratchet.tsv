@@ -693,7 +693,7 @@ ui/cli/src/databases/db.h	1
 ui/cli/src/databases/db_children.c	4
 ui/cli/src/databases/db_grid.c	3
 ui/cli/src/databases/db_grid.h	21
-ui/cli/src/databases/db_pane_internal.h	21
+ui/cli/src/databases/db_pane_internal.h	19
 ui/cli/src/databases/db_pane_tree.c	2
 ui/cli/src/databases/db_wire.h	1
 ui/cli/src/debug/dap_internal.h	2

@@ -37,6 +37,69 @@ void cli_db_pane_jobs_run(void (*run)(void *context), void *context)
     cli_job_ring_run(&s_db_pane_jobs, run, context);
 }
 
+// the places of the ring of the ended runs as a shift
+#define PANE_ENDS_SHIFT 2u
+
+// The ended runs: a ticket ring of embedded_types over its places, behind its turnstiles. A run pushes its record under
+// the next ticket as its last act, and the step pops them in order. The wake moves at each pop. The step alone reads
+// and writes the next ticket that it pops
+static EmbedTicketRingSlot s_end_slots[1u << PANE_ENDS_SHIFT];
+static EmbedTicketRing s_ends = {.mask = (1u << PANE_ENDS_SHIFT) - 1u, .slots = s_end_slots};
+static EmbedTurnstiles s_end_turnstiles;
+static embed_atomic_u32 s_end_ticket;
+static embed_u32 s_end_taken;
+static CliWake s_end_wake = CLI_WAKE_INIT;
+
+// The run `run` pushed on the ring of the ended runs under the next ticket. The run waits while the place of the ticket
+// holds the ticket of one lap before. Then the view's thread wakes
+static void pane_end_pushed(CliDbPaneRunning *run)
+{
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_end_ticket, 1u);
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
+        if (cli_ticket_room(&s_ends, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, .seen = seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    // Explicit cast carries the address of the run as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)run;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_end_turnstiles, address, &s_ends,
+                     stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_end_turnstiles, address, &s_ends,
+                     stamp, run, &found);
+    if (g_cli_db_pane_state.woken != NULL)
+    {
+        g_cli_db_pane_state.woken();
+    }
+}
+
+// The next ended run on the ring, which the step pops, and its place released. 1, or 0 where no run ended
+static int pane_end_taken(void)
+{
+    embed_word stamp = 0u;
+    if (!cli_ticket_pushed(&s_ends, s_end_taken, &stamp))
+    {
+        return 0;
+    }
+    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+    void *popped = NULL;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_end_turnstiles, address, &s_ends, stamp,
+                     &popped, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_end_turnstiles, &s_ends, stamp,
+                     &found);
+    s_end_taken += 1u;
+    // the run that waits for the room of its place
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_end_wake);
+    return 1;
+}
+
 typedef struct
 {
     const char *name;
@@ -642,10 +705,10 @@ int cli_db_pane_row(const CliDbPaneCfg *args)
     return job.out;
 }
 
-// The run on its own thread: the statement run on the query link into the answer's cell, the end set and the view's
-// thread woken. No caller waits for the thread, and the statement runs in cells of the pool. Thus the run holds a pass
-// of the pool, and a close of the pool stops the statement first (pane_closed). Where the pool closed before the run
-// began, the process ends, and the run does nothing
+// The run, a job of the jobs' ring. It runs the statement on the query link into the answer's cell. Then it pushes
+// itself on the ring of the ended runs, which wakes the view's thread. The statement runs in cells of the pool. Thus
+// the run holds a pass of the pool, and a close of the pool stops the statement first (pane_closed). Where the pool
+// closed before the run began, the process ends, and the run does nothing
 static void pane_run_work(void *context)
 {
     CliDbPaneRunning *const run = context;
@@ -657,20 +720,17 @@ static void pane_run_work(void *context)
     run->ran = EMBED_CALL(cli_db_out_failure.run, CliDbOutFailureCfg, .open = run->open, .statement = run->statement,
                           .size = run->size, .answered = run->answered, .page = CLI_DB_PANE_PAGE, .out = &run->out,
                           .failure = &run->failure);
-    EMBED_ATOMIC_STORE(&run->ended, 1u);
-    if (g_cli_db_pane_state.woken != NULL)
-    {
-        g_cli_db_pane_state.woken();
-    }
+    pane_end_pushed(run);
     platform_pool_pass_left(&pass);
 }
 
-// The hook that the close of the pool runs before it drains the passes. The hook stops a statement that still runs.
-// Thus the drain waits for the stop and not for the server's answer
+// The hook that the close of the pool runs before it drains the passes. The hook stops the statement of a run that is
+// out, which a statement that ended takes as nothing to stop. Thus the drain waits for the stop and not for the
+// server's answer
 static void pane_closed(void)
 {
     CliDbPaneRunning *const run = &g_cli_db_pane_state.run;
-    if (run->located && (EMBED_ATOMIC_LOAD(&run->ended) == 0u) && (run->open != NULL))
+    if (run->located && (run->open != NULL))
     {
         char why[CLI_NAME_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -723,7 +783,6 @@ static int cli_db_pane_run_run(const CliDbPaneCfg *args)
     run->out = (VerbaLinea){run->answer, CLI_DB_PANE_ANSWER, 0ULL};
     run->ran = 0;
     run->located = 1;
-    EMBED_ATOMIC_STORE(&run->ended, 0u);
     EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = connection.name);
     // the hook that stops a statement as the pool closes, added once
     static int s_close_hooked;
@@ -731,14 +790,11 @@ static int cli_db_pane_run_run(const CliDbPaneCfg *args)
     {
         s_close_hooked = platform_at_close(pane_closed);
     }
-    run->thread = (CliThread){pane_run_work, run, 0u};
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &run->thread))
+    // where the jobs' ring cannot start a thread, this call runs the job itself, as threads.c asks
+    run->thread = (CliThread){pane_run_work, run, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &run->thread))
     {
-        run->statement = NULL;
-        run->answer = NULL;
-        run->located = 0;
-        EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = NULL);
-        return 0;
+        pane_run_work(run);
     }
     return 1;
 }
@@ -787,6 +843,15 @@ int cli_db_pane_running(const CliDbPaneCfg *args)
     CliDbPaneRunningJob job = {args, 0};
     cli_db_pane_jobs_run(cli_db_pane_running_job, &job);
     return job.out;
+}
+
+void cli_db_pane_waited(const CliDbPaneCfg *args)
+{
+    (void)args;
+    if (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .root = NULL))
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &g_cli_db_pane_state.run.thread);
+    }
 }
 
 // the ask before a guarded statement answered: the statement it confirms run, Run It pressed, or let go
@@ -890,10 +955,12 @@ static int cli_db_pane_step_run(const CliDbPaneCfg *args)
     (void)args;
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     CliDbPaneRunning *const run = &pane->run;
-    if (!run->located || (EMBED_ATOMIC_EXCHANGE_32(&run->ended, 0u) == 0u))
+    if (!pane_end_taken())
     {
         return 0;
     }
+    // the run pushed itself as its last act, and its ticket ends at once after
+    EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &run->thread);
     run->located = 0;
     CliDbConnection connection;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_db_pane_state.connections_cell,

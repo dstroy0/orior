@@ -418,8 +418,12 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
                EMBED_CALL(cli_at_terminal.undo, CliAtTerminalCfg, .home = home, .id = name, .out = out,
                           .err_msg = err_msg);
     }
+    // a command of the catalog that the terminal does not run is the window's, and the refusal names the window
+    CliItem node;
+    const int windows =
+        cli_chain_item(&(CliCommandsMenuCfg){.word_text = args->command, .item = &node}) && !node.terminal;
     mmgr_line_put(err_msg, args->command);
-    mmgr_line_put(err_msg, " has no part in imp");
+    mmgr_line_put(err_msg, windows ? " runs in a window" : " has no part in imp");
     *none = 1;
     return 0;
 }

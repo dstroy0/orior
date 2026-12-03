@@ -1242,6 +1242,7 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
     if (walk == NULL)
     {
         cli_tree_run(cli_tree_walk_given_job, NULL);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
         return;
     }
     const CliMounts mounts = cli_capacity_names_internal.mounts();
@@ -1293,6 +1294,7 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
     {
         EMBED_ATOMIC_STORE(&s_running, 0u);
         EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
         g_platform_guard->persistent_buf_release(walk->read_text, g_cli_code_owner);
         g_platform_guard->persistent_buf_release(walk->read_symbols, g_cli_code_owner);
         g_platform_guard->persistent_buf_release(walk->file_bytes, g_cli_code_owner);
@@ -1343,4 +1345,21 @@ void cli_tree_walk_stop(void)
 int cli_tree_unwalked(void)
 {
     return EMBED_ATOMIC_LOAD(&g_cli_tree_walking) && !EMBED_ATOMIC_LOAD(&s_read);
+}
+
+int cli_tree_unwalked_within(unsigned long long milliseconds)
+{
+    // the call reads the wake before the test. Thus a walk that ends between the two ends the wait at once
+    const unsigned long long until = cli_clock_milliseconds() + milliseconds;
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if (!cli_tree_unwalked() || (now >= until))
+        {
+            return cli_tree_unwalked();
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
+    }
 }

@@ -474,10 +474,17 @@ int cli_lsp_request(const CliLspErrMsgLengthCfg *args)
     const int sent = EMBED_CALL(cli_lsp_writer_lock.send_parts, CliLspWriterLockCfg, .writer = &args->lsp->input,
                                 .parts = parts, .count = 7u, .err_msg = args->err_msg);
     const unsigned long long until = cli_clock_milliseconds() + args->wait;
-    while (sent && !waiter->answered && (cli_clock_milliseconds() < until))
+    // the call reads the wake before the test. Thus an answer that comes between the two ends the wait at once
+    for (;;)
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &args->lsp->wake,
-                         .milliseconds_u64 = until - cli_clock_milliseconds());
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->lsp->wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if (!sent || waiter->answered || (now >= until))
+        {
+            break;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &args->lsp->wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
     const int answered = waiter->answered;
     char error[1024];
@@ -634,7 +641,11 @@ void cli_lsp_stop(const CliLspContextCfg *args)
     g_platform_guard->persistent_buf_release(answer.message, g_cli_servers_owner);
     (void)EMBED_CALL(cli_lsp_err_msg_length.notify, CliLspErrMsgLengthCfg, .lsp = args->lsp, .method = "exit",
                      .params = "null", .length = 4ULL, .err_msg = &err_buf);
-    EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
+    // the server gets 100 ms to end on its own after its exit, and the system's wait ends at its end
+    if (!args->lsp->ended && (args->lsp->spawned.process != 0ULL))
+    {
+        (void)platform_program_ended_within(&args->lsp->spawned, 100000ULL);
+    }
     EMBED_CALL(cli_lsp_internal.end, CliLspCtx, .lsp = args->lsp);
     EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = args->lsp, .event = CLI_OVERSEER_STOPPED);
 }
@@ -662,10 +673,17 @@ void cli_lsp_unref(const CliLspContextCfg *args)
     EMBED_CALL(cli_lsp_internal.end, CliLspCtx, .lsp = args->lsp);
     EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &args->lsp->spawned);
     const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
-    while ((EMBED_ATOMIC_LOAD(&args->lsp->read_state) > 0u) && (cli_clock_milliseconds() < until))
+    // the call reads the wake before the test. Thus a reader that ends between the two ends the wait at once
+    for (;;)
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &args->lsp->wake,
-                         .milliseconds_u64 = until - cli_clock_milliseconds());
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->lsp->wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if ((EMBED_ATOMIC_LOAD(&args->lsp->read_state) == 0u) || (now >= until))
+        {
+            break;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &args->lsp->wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
     const int read = (EMBED_ATOMIC_LOAD(&args->lsp->read_state) == 0u);
     EMBED_CALL(cli_lsp_type_internal.files_let_go, CliLspTypeCtx, .lsp_read = args->lsp);

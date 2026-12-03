@@ -573,12 +573,7 @@ int cli_references_definition(const CliReferencesPlaceCfg *args)
     // declarations asked for again once it read them
     if (!asked.defined_found && asked.reading)
     {
-        CliWake pause = CLI_WAKE_INIT;
-        const unsigned long long last_ms = cli_clock_milliseconds() + CLI_PANELS_DEFINITION_WAIT_MS;
-        while (cli_tree_unwalked() && (cli_clock_milliseconds() < last_ms))
-        {
-            (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 20ULL);
-        }
+        (void)cli_tree_unwalked_within(CLI_PANELS_DEFINITION_WAIT_MS);
         asked.reading = 0;
         panels_hover_tree_run(&asked);
     }

@@ -13,14 +13,14 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 
-// A profile: where it reports, its process, and whether a wait on it is still due. Also the count of its readers that
-// still read, which each reader lowers once, and the code that the shim reported the program ended with
+// A profile: where it reports, its process, and whether a wait on it is still due. Also the code that the shim reported
+// the program ended with. Last, its readers. The reader of its output runs on a thread of its own. The reader of its
+// errors is a job of the jobs' ring of threads.c, and the reader of the output waits on it
 typedef struct
 {
     CliJsonSink sink;
     PlatformProgram spawned;
     int running;
-    embed_atomic_u32 going;
     int has_code;
     long long code;
     CliThread output_thread;
@@ -252,16 +252,12 @@ static void profile_error_line(const CliProfileLineSizeCfg *args)
     EMBED_CALL(profile_output_emit, ProfileCtx, .profile = profile, .line = line, .size = size, .error = 1);
 }
 
-// A reader's end, reported to the profile. One fetch-sub lowers the count, and so the reader that takes it to 0 alone
-// gives the place back. The wake of the waiters on it goes after either end
+// The end of the profile, after the reader of the output waited on the reader of the errors. The call closes its
+// process, gives its place back, and wakes the waiters on a place
 EMBED_INLINE void profile_reader_end(const ProfileCtx *args)
 {
-    if (EMBED_CALL(embed_atomic_u32_table.fetch_sub, EmbedAtomicU32FetchSubCfg, .word = &args->profile->going,
-                   .value = 1u) == 1u)
-    {
-        EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &args->profile->spawned);
-        profile_place_given(args->profile);
-    }
+    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &args->profile->spawned);
+    profile_place_given(args->profile);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
@@ -269,11 +265,8 @@ EMBED_INLINE void profile_reader_end(const ProfileCtx *args)
 static void profile_errors_read(void *context)
 {
     CliProfile *const profile = (CliProfile *)context;
-    if (EMBED_CALL(profile_lines, ProfileCtx, .profile = profile, .pipe = profile->spawned.err,
-                   .each_line = profile_error_line))
-    {
-        EMBED_CALL(profile_reader_end, ProfileCtx, .profile = profile);
-    }
+    (void)EMBED_CALL(profile_lines, ProfileCtx, .profile = profile, .pipe = profile->spawned.err,
+                     .each_line = profile_error_line);
 }
 
 // what the program writes, read until it ends. Then the code waits for its errors, and waits on its process where
@@ -287,12 +280,7 @@ static void profile_output_read(void *context)
     {
         return;
     }
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    while (EMBED_ATOMIC_LOAD(&profile->going) > 1u)
-    {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-    }
+    EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &profile->error_thread);
     long long status = 0LL;
     int has_status = 0;
     if (profile->running)
@@ -365,7 +353,6 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
     }
     profile->sink = sink;
     profile->running = 0;
-    EMBED_ATOMIC_STORE(&profile->going, 0u);
     profile->has_code = 0;
     profile->code = 0LL;
     memor.set(&(MemoriaCfg){.dst = &profile->spawned, .val = 0, .bytes = sizeof(profile->spawned)});
@@ -479,16 +466,15 @@ int cli_profile_start(const CliProfileCfg *args)
                    .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_profile_shim, .cap = CLI_POOL_BYTES}));
     EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &profile->spawned);
     profile->running = 1;
-    EMBED_ATOMIC_STORE(&profile->going, 2u);
     s_running = profile;
     if (!supplied)
     {
         mmgr_line_put(args->err_msg, "cannot give the shim to Python");
         cli_profile_stop();
     }
-    profile->error_thread = (CliThread){profile_errors_read, profile};
+    profile->error_thread = (CliThread){profile_errors_read, profile, PLATFORM_PRIORITY_WORK, {0}, 0u};
     profile->output_thread = (CliThread){profile_output_read, profile};
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &profile->error_thread))
+    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &profile->error_thread))
     {
         profile_errors_read(profile);
     }

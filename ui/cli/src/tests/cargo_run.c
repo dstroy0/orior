@@ -340,9 +340,6 @@ static void run_worker(void *context)
     EMBED_CALL(cli_test_runs_text_worker_internal.test_file_let_go, CliTestRunsTextWorkerCtx, .text = seen,
                .size = seen_size);
     platform_pool_pass_left(&pass);
-    CliTestRun *const run = worker->run;
-    (void)EMBED_ATOMIC_ADD_32(&run->going, 0xffffffffu);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &run->wake);
 }
 
 // the words that request from Cargo a target alone, put after the words
@@ -481,9 +478,8 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
         return 0;
     }
     EMBED_CALL(cli_test_runs_worker_line_internal.test_errors_start, CliTestRunsWorkerLineCtx, .worker = worker);
-    (void)EMBED_ATOMIC_ADD_32(&run->going, 1u);
-    worker->thread = (CliThread){run_worker, worker, PLATFORM_PRIORITY_GUEST};
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &worker->thread))
+    worker->thread = (CliThread){run_worker, worker, PLATFORM_PRIORITY_GUEST, {0}, 0u};
+    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &worker->thread))
     {
         run_worker(worker);
     }

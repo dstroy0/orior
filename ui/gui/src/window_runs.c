@@ -1205,23 +1205,82 @@ void window_own_file_open(const GuiWindowCtx *args)
     EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = mounted, .place = NULL);
 }
 
-// the states of the clone of File, Open, Repository: none, one that runs, one that ended with its repository, and one
-// that ended with none
-#define GUI_WINDOW_CLONE_IDLE 0u
-#define GUI_WINDOW_CLONE_RUNNING 1u
-#define GUI_WINDOW_CLONE_DONE 2u
-#define GUI_WINDOW_CLONE_FAILED 3u
+// the places of the ring of the ended threads as a shift
+#define GUI_WINDOW_ENDS_SHIFT 2u
+
+// The ended threads of the clone and the picker: a ticket ring of embedded_types over its places, behind its
+// turnstiles. A thread pushes its record under the next ticket as its last act, and the window's step pops them in
+// order. The wake moves at each pop. The window's thread alone reads and writes the next ticket that it pops
+static EmbedTicketRingSlot s_end_slots[1u << GUI_WINDOW_ENDS_SHIFT];
+static EmbedTicketRing s_ends = {.mask = (1u << GUI_WINDOW_ENDS_SHIFT) - 1u, .slots = s_end_slots};
+static EmbedTurnstiles s_end_turnstiles;
+static embed_atomic_u32 s_end_ticket;
+static embed_u32 s_end_taken;
+static CliWake s_end_wake = CLI_WAKE_INIT;
+
+// The record `record` pushed on the ring of the ended threads under the next ticket. The thread waits while the place
+// of the ticket holds the ticket of one lap before. Then the window wakes
+static void window_end_pushed(void *record)
+{
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_end_ticket, 1u);
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
+        if (cli_ticket_room(&s_ends, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, .seen = seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    // Explicit cast carries the address of the record as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)record;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_end_turnstiles, address, &s_ends,
+                     stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_end_turnstiles, address, &s_ends,
+                     stamp, record, &found);
+    if (g_window_woken != NULL)
+    {
+        g_window_woken();
+    }
+}
+
+// The record of the next ended thread on the ring, which the window's step pops, and its place released. The record, or
+// NULL where no thread ended
+static void *window_end_taken(void)
+{
+    embed_word stamp = 0u;
+    if (!cli_ticket_pushed(&s_ends, s_end_taken, &stamp))
+    {
+        return NULL;
+    }
+    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+    void *popped = NULL;
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_end_turnstiles, address, &s_ends, stamp,
+                     &popped, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_end_turnstiles, &s_ends, stamp,
+                     &found);
+    s_end_taken += 1u;
+    // the thread that waits for the room of its place
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_end_wake);
+    return popped;
+}
 
 // The clone of File, Open, Repository, on a thread of its own: the address, and the folder that it clones into. Also
-// why it failed, and its thread. The window's thread writes the rest only while the state is GUI_WINDOW_CLONE_IDLE. The
-// clone's thread writes `why` and the state, and then wakes the window
+// why it failed, whether it cloned, its thread, and whether it is out until the step takes it. The window's thread
+// alone reads and writes `out`. It writes the rest only while the clone is not out. The clone's thread writes `why`
+// and `cloned`, and then pushes the record
 typedef struct
 {
     char url[CLI_PATH_MAX_LEN];
     char target[CLI_PATH_MAX_LEN];
     char why[CLI_ERR_MSG_MAX_LEN];
+    int cloned;
     CliThread thread;
-    EMBED_ALIGN(64) embed_atomic_u32 state;
+    int out;
 } GuiWindowClone;
 
 static GuiWindowClone s_clone;
@@ -1232,29 +1291,25 @@ static void window_clone_line(const CliEachLineEndedCfg *args)
     (void)args;
 }
 
-// the clone run on its own thread, with its end stored and the window woken
+// the clone run on its own thread, with its record pushed on the ring of the ended threads as its last act
 static void window_clone_run(void *context)
 {
     GuiWindowClone *const clone = (GuiWindowClone *)context;
     VerbaLinea err_msg = {clone->why, sizeof(clone->why), 0ULL};
-    const int cloned = EMBED_CALL(cli_git_err_msg.clone, CliGitErrMsgCfg, .url = clone->url, .target = clone->target,
-                                  .progress_line = window_clone_line, .context = NULL, .err_msg = &err_msg);
+    clone->cloned = EMBED_CALL(cli_git_err_msg.clone, CliGitErrMsgCfg, .url = clone->url, .target = clone->target,
+                               .progress_line = window_clone_line, .context = NULL, .err_msg = &err_msg);
     clone->why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-    EMBED_ATOMIC_STORE(&clone->state, cloned ? GUI_WINDOW_CLONE_DONE : GUI_WINDOW_CLONE_FAILED);
-    if (g_window_woken != NULL)
-    {
-        g_window_woken();
-    }
+    window_end_pushed(clone);
 }
 
 // The repository at the address `name` cloned into its own folder under the repositories' folder of orior, and then
 // opened in a window of its own. A clone made before opens as it is. The clone runs on a thread of its own, and
-// window_clone_step opens it. 1, or 0 with a notice
+// window_runs_ended_step opens it. 1, or 0 with a notice
 int window_clone_open(const GuiWindowCtx *args)
 {
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_ATOMIC_LOAD(&s_clone.state) != GUI_WINDOW_CLONE_IDLE)
+    if (s_clone.out)
     {
         cli_notice_post(&(CliNoticesCfg){.text = "A clone runs. Wait for its end.", .failed = 1});
         return 0;
@@ -1284,11 +1339,10 @@ int window_clone_open(const GuiWindowCtx *args)
         return 0;
     }
     s_clone.thread = (CliThread){window_clone_run, &s_clone};
-    // the state goes to running before the thread starts, and the thread's end stores the next state after this store
-    EMBED_ATOMIC_STORE(&s_clone.state, GUI_WINDOW_CLONE_RUNNING);
+    s_clone.out = 1;
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_clone.thread))
     {
-        EMBED_ATOMIC_STORE(&s_clone.state, GUI_WINDOW_CLONE_IDLE);
+        s_clone.out = 0;
         cli_notice_post(&(CliNoticesCfg){.text = "The clone could not start.", .failed = 1});
         return 0;
     }
@@ -1297,61 +1351,37 @@ int window_clone_open(const GuiWindowCtx *args)
     return 1;
 }
 
-// the end of the clone taken on the window's thread: the repository opened in its own window, or why it failed
-void window_clone_step(void)
-{
-    const embed_u32 state = EMBED_ATOMIC_LOAD(&s_clone.state);
-    if (state == GUI_WINDOW_CLONE_DONE)
-    {
-        (void)EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = s_clone.target);
-        EMBED_ATOMIC_STORE(&s_clone.state, GUI_WINDOW_CLONE_IDLE);
-    }
-    else if (state == GUI_WINDOW_CLONE_FAILED)
-    {
-        EMBED_CALL(window_failed_notice, GuiWindowCtx,
-                   .key = "The window cannot clone the repository: ", .name = s_clone.why);
-        EMBED_ATOMIC_STORE(&s_clone.state, GUI_WINDOW_CLONE_IDLE);
-    }
-}
-
-// The states of the system's picker: none open, open, closed on a path, and closed with none
-#define GUI_WINDOW_PICK_IDLE 0u
-#define GUI_WINDOW_PICK_OPEN 1u
-#define GUI_WINDOW_PICK_CHOSEN 2u
-#define GUI_WINDOW_PICK_NONE 3u
-
 // The system's picker for a command of File with no words, on a thread of its own. It holds the command, the kind of
-// pick, the path that the user chose, and the thread. The window's thread writes the rest only while the state is
-// GUI_WINDOW_PICK_IDLE. The picker's thread writes the path and the state, and then wakes the window
+// pick, the path that the user chose, and whether the user chose one. Then its thread, and whether it is out until the
+// step takes it. The window's thread alone reads and writes `out`. It writes the rest only while the picker is not out.
+// The picker's thread writes the path and `chosen`, and then pushes the record
 typedef struct
 {
     char name[CLI_NAME_MAX_LEN];
     char path[CLI_PATH_MAX_LEN];
     unsigned int type;
+    int chosen;
     CliThread thread;
-    EMBED_ALIGN(64) embed_atomic_u32 state;
+    int out;
 } GuiWindowPick;
 
 static GuiWindowPick s_pick;
 
-// the picker run on its own thread, with its end stored and the window woken
+// the picker run on its own thread, with its record pushed on the ring of the ended threads as its last act
 static void window_pick_run(void *context)
 {
     GuiWindowPick *const pick = (GuiWindowPick *)context;
-    const int chosen = EMBED_CALL(cli_path_capacity_internal.file_pick, CliPathCapacityCtx, .path_out = pick->path,
-                                  .capacity_bytes = sizeof(pick->path), .type = pick->type);
-    EMBED_ATOMIC_STORE(&pick->state, chosen ? GUI_WINDOW_PICK_CHOSEN : GUI_WINDOW_PICK_NONE);
-    if (g_window_woken != NULL)
-    {
-        g_window_woken();
-    }
+    pick->chosen = EMBED_CALL(cli_path_capacity_internal.file_pick, CliPathCapacityCtx, .path_out = pick->path,
+                              .capacity_bytes = sizeof(pick->path), .type = pick->type);
+    window_end_pushed(pick);
 }
 
 // The system's picker opened for the command `name` of File, with the kind of pick in `at`. The window goes on while
-// the picker is open, and window_pick_step runs the command on the path that the user chose. 1, or 0 with a notice
+// the picker is open, and window_runs_ended_step runs the command on the path that the user chose. 1, or 0 with a
+// notice
 int window_pick_open(const GuiWindowCtx *args)
 {
-    if (EMBED_ATOMIC_LOAD(&s_pick.state) != GUI_WINDOW_PICK_IDLE)
+    if (s_pick.out)
     {
         cli_notice_post(
             &(CliNoticesCfg){.text = "The system's picker is open. Choose in it or close it.", .failed = 1});
@@ -1363,33 +1393,47 @@ int window_pick_open(const GuiWindowCtx *args)
     }
     s_pick.type = args->at;
     s_pick.thread = (CliThread){window_pick_run, &s_pick};
-    // the state goes to open before the thread starts, and the thread's end stores the next state after this store
-    EMBED_ATOMIC_STORE(&s_pick.state, GUI_WINDOW_PICK_OPEN);
+    s_pick.out = 1;
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_pick.thread))
     {
-        EMBED_ATOMIC_STORE(&s_pick.state, GUI_WINDOW_PICK_IDLE);
+        s_pick.out = 0;
         cli_notice_post(&(CliNoticesCfg){.text = "The system's picker could not start.", .failed = 1});
         return 0;
     }
     return 1;
 }
 
-// The end of the picker, taken on the window's thread. Its command runs on the path that the user chose. A picker that
-// the user closed with no path ends with no notice
-void window_pick_step(const GuiWindowCtx *args)
+void window_runs_ended_step(const GuiWindowCtx *args)
 {
-    const embed_u32 state = EMBED_ATOMIC_LOAD(&s_pick.state);
-    if (state == GUI_WINDOW_PICK_CHOSEN)
+    for (void *record = window_end_taken(); record != NULL; record = window_end_taken())
     {
-        const char *const words[1] = {s_pick.path};
-        (void)EMBED_CALL(window_file_run, GuiWindowCtx, .window = args->window, .name = s_pick.name, .words = words,
-                         .count = 1u);
-        args->window->pending = 1;
-        EMBED_ATOMIC_STORE(&s_pick.state, GUI_WINDOW_PICK_IDLE);
-    }
-    else if (state == GUI_WINDOW_PICK_NONE)
-    {
-        EMBED_ATOMIC_STORE(&s_pick.state, GUI_WINDOW_PICK_IDLE);
+        // The clone's end opens the repository in its own window, or tells why it failed
+        if (record == &s_clone)
+        {
+            s_clone.out = 0;
+            if (s_clone.cloned)
+            {
+                (void)EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = s_clone.target);
+            }
+            else
+            {
+                EMBED_CALL(window_failed_notice, GuiWindowCtx,
+                           .key = "The window cannot clone the repository: ", .name = s_clone.why);
+            }
+        }
+        // The picker's end runs its command on the path that the user chose. A picker that the user closed with no
+        // path ends with no notice
+        else if (record == &s_pick)
+        {
+            s_pick.out = 0;
+            if (s_pick.chosen)
+            {
+                const char *const words[1] = {s_pick.path};
+                (void)EMBED_CALL(window_file_run, GuiWindowCtx, .window = args->window, .name = s_pick.name,
+                                 .words = words, .count = 1u);
+                args->window->pending = 1;
+            }
+        }
     }
 }
 

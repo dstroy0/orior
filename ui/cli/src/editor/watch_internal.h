@@ -14,8 +14,9 @@ typedef struct CliWatchCtx CliWatchCtx;
 
 // a change put for the next batch, with its path from the tree's top
 void cli_watch_change(const CliEachPathTypeCfg *args);
-// whether the watch stops now
+// whether the watch stops now, and a rest of `milliseconds` that a stop ends at once: 1 where the watch stops
 int cli_watch_stopping(void);
+int cli_watch_rested(unsigned long long milliseconds);
 // the end of the thread
 void cli_watch_poll_end(void);
 

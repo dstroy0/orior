@@ -5,9 +5,6 @@
 // where it does not stop
 #include "jupyter_internal.h"
 
-// how often the call looks at a kernel that stops, in milliseconds
-#define CLI_KERNEL_STOP_LOOK 50u
-
 void cli_kernel_end(const CliJupyterAtCtx *args)
 {
     if (!args->kernel->ended && (args->kernel->spawned.process != 0ULL))
@@ -116,10 +113,17 @@ int cli_jupyter_request(const CliJupyterErrMsgCfg *args)
                                 .kernel = args->kernel, .socket = socket, .id_read = id, .msg_type = args->msg_type,
                                 .content = args->content, .length = args->length);
     const unsigned long long until = cli_clock_milliseconds() + args->wait;
-    while (sent && !EMBED_ATOMIC_LOAD(&waiter->answered) && (cli_clock_milliseconds() < until))
+    // the call reads the wake before the test. Thus an answer that comes between the two ends the wait at once
+    for (;;)
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &args->kernel->wake,
-                         .milliseconds_u64 = until - cli_clock_milliseconds());
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->kernel->wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if (!sent || EMBED_ATOMIC_LOAD(&waiter->answered) || (now >= until))
+        {
+            break;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &args->kernel->wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
     // the waiter given back in a job, after which no reply writes into it
     cli_kernel_run(jupyter_waited_job, waiter);
@@ -199,15 +203,13 @@ int cli_jupyter_stop(const CliJupyterErrMsgCfg *args)
     (void)EMBED_CALL(cli_jupyter_err_msg_kernel.send, CliJupyterErrMsgKernelCfg, .kernel = args->kernel,
                      .channel = "control", .msg_type = "shutdown_request", .content = "{\"restart\":false}",
                      .length = 17ULL, .id = id, .err_msg = &unsent);
-    const unsigned long long until = cli_clock_milliseconds() + args->wait;
-    while (cli_clock_milliseconds() < until)
+    // the system's wait on the kernel ends at its end or after the wait. The look after it reads the kernel's code
+    const int ended =
+        args->kernel->ended || platform_program_ended_within(&args->kernel->spawned, args->wait * 1000ULL);
+    if (ended && !cli_jupyter_err_msg.alive(args))
     {
-        if (!cli_jupyter_err_msg.alive(args))
-        {
-            EMBED_CALL(cli_jupyter_at_internal.kernel_forgotten, CliJupyterAtCtx, .kernel = args->kernel);
-            return 0;
-        }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = CLI_KERNEL_STOP_LOOK);
+        EMBED_CALL(cli_jupyter_at_internal.kernel_forgotten, CliJupyterAtCtx, .kernel = args->kernel);
+        return 0;
     }
     EMBED_CALL(cli_jupyter_at_internal.kernel_end, CliJupyterAtCtx, .kernel = args->kernel);
     EMBED_CALL(cli_jupyter_at_internal.kernel_forgotten, CliJupyterAtCtx, .kernel = args->kernel);

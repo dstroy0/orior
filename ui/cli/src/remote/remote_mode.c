@@ -45,6 +45,9 @@ static embed_u32 s_out_taken;
 static CliWake s_out_wake = CLI_WAKE_INIT;
 static const CarcerMovableEntry *s_out_waiting;
 
+// the wake that the mode's thread rests on: a push of a message and the end of the mode move it
+static CliWake s_mode_wake = CLI_WAKE_INIT;
+
 // One message's cell: its channel and its bytes, then the bytes
 typedef struct
 {
@@ -94,6 +97,7 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
                      stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_out_turnstiles, address, &s_out,
                      stamp, (void *)(embed_word)cell, &found);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
     return CLI_REMOTE_QUEUED;
 }
 
@@ -250,11 +254,16 @@ static int mode_turn(int *worked)
     *worked = mode_out_step() || *worked;
     *worked = EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_mode.link, .now_ms = now_ms) || *worked;
     *worked = cli_remote_programs_step() || *worked;
-    EMBED_ATOMIC_STORE(&s_link_state, s_mode.link.state);
+    // the asks that wait read the state of the link again as it moves
+    if (EMBED_ATOMIC_EXCHANGE_32(&s_link_state, s_mode.link.state) != s_mode.link.state)
+    {
+        cli_remote_symbols_woken();
+    }
     return EMBED_ATOMIC_LOAD(&s_mode.running) != 0u;
 }
 
-// the thread of the mode: a turn, then a rest where no work waited, until the mode ends
+// The thread of the mode: a turn, then a rest where no work waited, until the mode ends. A push of a message or the end
+// of the mode ends the rest. The rest also ends at CLI_REMOTE_MODE_REST_MS, as the turn reads the link's socket
 static void mode_thread(void *context)
 {
     (void)context;
@@ -262,10 +271,12 @@ static void mode_thread(void *context)
     while (going)
     {
         int worked = 0;
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_mode_wake);
         going = mode_turn(&worked);
-        if (!worked)
+        if (going && !worked)
         {
-            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = CLI_REMOTE_MODE_REST_MS);
+            (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_mode_wake, .seen = seen,
+                             .milliseconds_u64 = CLI_REMOTE_MODE_REST_MS);
         }
     }
 }
@@ -344,6 +355,7 @@ void cli_remote_mode_ended(void)
     }
     // the mode ends at the end of the turn under way, and every part ends once the mode's thread ended
     EMBED_ATOMIC_STORE(&s_mode.running, 0u);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
     platform_worker_joined(&s_mode.worker);
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
     mode_out_dropped();

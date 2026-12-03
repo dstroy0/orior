@@ -290,19 +290,9 @@ void test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come(
     TEST_ASSERT_TRUE(choice.inert);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_requests_pane.send, CliRequestsPaneCfg, .root = s_root, .path = "calls.http",
                                  .key = PANE_KEY, .line = 1ULL));
-    const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
-    int taken = 0;
-    while (!taken && (cli_clock_milliseconds() < until))
-    {
-        taken = EMBED_CALL(cli_requests_pane.step, CliRequestsPaneCfg, .root = s_root, .displayed = 0);
-        platform_thread_yield();
-    }
-    TEST_ASSERT_TRUE(taken);
-    while ((EMBED_ATOMIC_LOAD(&s_woken_count) == 0u) && (cli_clock_milliseconds() < until))
-    {
-        platform_thread_yield();
-    }
+    EMBED_CALL(cli_requests_pane.waited, CliRequestsPaneCfg, .at = 0u);
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&s_woken_count));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_pane.step, CliRequestsPaneCfg, .root = s_root, .displayed = 0));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_requests_pane.sending, CliRequestsPaneCfg, .at = 0u));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_pane.choice, CliRequestsPaneCfg, .at = CLI_REQUESTS_CHOICE_SEND,
                                 .row = &choice));

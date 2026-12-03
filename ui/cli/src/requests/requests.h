@@ -188,8 +188,9 @@ void cli_requests_pane_begin(const CliRequestsPaneCfg *args);
 // worker reads the stored answers again. Returns 1 where the send started, or 0 where a send runs or nothing is to send
 // (requests_pane.c)
 int cli_requests_pane_send(const CliRequestsPaneCfg *args);
-// whether a send runs (requests_pane.c)
+// whether a send runs, and the wait until a send that runs ends its job (requests_pane.c)
 int cli_requests_pane_sending(const CliRequestsPaneCfg *args);
+void cli_requests_pane_waited(const CliRequestsPaneCfg *args);
 // the answer of a send, taken in where one came in. While `displayed`, the answers follow the request that the
 // displayed view's cursor is in. Returns 1 where the rows changed (requests_pane.c)
 int cli_requests_pane_step(const CliRequestsPaneCfg *args);
@@ -241,6 +242,7 @@ typedef struct
     void (*begin)(const CliRequestsPaneCfg *args);
     int (*send)(const CliRequestsPaneCfg *args);
     int (*sending)(const CliRequestsPaneCfg *args);
+    void (*waited)(const CliRequestsPaneCfg *args);
     int (*step)(const CliRequestsPaneCfg *args);
     int (*follow)(const CliRequestsPaneCfg *args);
     void (*env)(const CliRequestsPaneCfg *args);
@@ -255,12 +257,13 @@ typedef struct
     unsigned int (*choices)(const CliRequestsPaneCfg *args);
     int (*choice)(const CliRequestsPaneCfg *args);
 } CliRequestsPaneNs;
-EMBED_TABLE_LAYOUT(CliRequestsPaneNs, begin, send, sending, step, follow, env, rows, row, toggle, show, check, compare,
-                   curl, copy, choices, choice);
+EMBED_TABLE_LAYOUT(CliRequestsPaneNs, begin, send, sending, waited, step, follow, env, rows, row, toggle, show, check,
+                   compare, curl, copy, choices, choice);
 EMBED_TABLE_STORAGE CliRequestsPaneNs cli_requests_pane EMBED_UNUSED = {
     .begin = cli_requests_pane_begin,
     .send = cli_requests_pane_send,
     .sending = cli_requests_pane_sending,
+    .waited = cli_requests_pane_waited,
     .step = cli_requests_pane_step,
     .follow = cli_requests_pane_follow,
     .env = cli_requests_pane_env,

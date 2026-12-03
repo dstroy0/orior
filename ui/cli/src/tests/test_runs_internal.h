@@ -86,8 +86,8 @@ typedef struct
     char event[CLI_TEST_EVENT];
 } CliTestWorker;
 
-// A run: whether its place is in use, its number, where it reports, its tree and own folder, and when it started. Also
-// the threads still at work, an atomic word. In jobs of the tests ring, its counts of passed, failed and skipped, and
+// A run: whether its place is in use, its number, where it reports, its tree and own folder, and when it started. In
+// jobs of the tests ring, its counts of passed, failed and skipped, and
 // what it reports at its end. Also its processes, and the tests that its cargo processes run by name. Also the Python
 // tests given, by their place in the order that the shares take them, and each share's first place and size. Also the
 // texts that it stores, and the results received, each by its process and name, with its outcome
@@ -99,8 +99,6 @@ struct CliTestRun
     char root[CLI_PATH_MAX_LEN];
     char scratch[CLI_PATH_MAX_LEN];
     unsigned long long started;
-    CliWake wake;
-    embed_atomic_u32 going;
     unsigned long long passed;
     unsigned long long failed;
     unsigned long long skipped;

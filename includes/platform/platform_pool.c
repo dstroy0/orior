@@ -217,10 +217,19 @@ static void platform_mover_ended(void)
         return;
     }
     EMBED_ATOMIC_STORE(&s_mover_ending, 1u);
-    while (EMBED_ATOMIC_LOAD(&s_mover_ended) == 0u)
+    platform_mover_woken();
+    // The mover moves the wake word as it ends. The word's wait compares the word with seen before it sleeps, and so it
+    // loses no end that lands first
+    for (;;)
     {
-        platform_mover_woken();
-        platform_thread_yield();
+        const embed_atomic_word_value seen =
+            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_mover_wake);
+        if (EMBED_ATOMIC_LOAD(&s_mover_ended) != 0u)
+        {
+            break;
+        }
+        (void)EMBED_CALL(embed_word_wait, EmbedWordWaitCfg, .word = &s_mover_wake, .old_value = seen,
+                         .nanoseconds = EMBED_WAIT_INFINITE);
     }
     s_mover_run = NULL;
 }

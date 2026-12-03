@@ -94,19 +94,15 @@ int cli_toolchains_path_of_shell(const CliToolchainsShellCtx *args)
     {
         return 0;
     }
-    const unsigned long long began = cli_clock_milliseconds();
-    long long code = 0LL;
-    while (!EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &spawned, .code = &code))
+    // the system's wait on the shell ends at its end or as the patience runs out
+    if (!platform_program_ended_within(&spawned, CLI_SHELL_PATIENCE * 1000ULL))
     {
-        if ((cli_clock_milliseconds() - began) >= CLI_SHELL_PATIENCE)
-        {
-            EMBED_CALL(cli_id_internal.spawn_tree_end, CliIdCtx, .id_u64 = spawned.id);
-            EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
-            EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
-            return 0;
-        }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
+        EMBED_CALL(cli_id_internal.spawn_tree_end, CliIdCtx, .id_u64 = spawned.id);
+        EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
+        EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
+        return 0;
     }
+    (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
     unsigned long long read = 0ULL;
     for (;;)
     {

@@ -10,9 +10,8 @@
 #include "files_internal.h"
 #include "watch_internal.h"
 
-// how often the call reads the tree, and the slices that the wait between readings goes in, in milliseconds
+// how often the call reads the tree, in milliseconds
 #define CLI_WATCH_POLL_EVERY 2000u
-#define CLI_WATCH_SLICE 50u
 
 // git's index and HEAD, read in every reading, and when each was last written, 0 where it is not there
 static const char *const s_git_paths[2] = {".git/index", ".git/HEAD"};
@@ -71,15 +70,7 @@ void cli_watch_poll(void *context)
     const char *const root = (const char *)context;
     for (;;)
     {
-        int stopping = 0;
-        unsigned int waited = 0u;
-        while (!stopping && (waited < CLI_WATCH_POLL_EVERY))
-        {
-            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = CLI_WATCH_SLICE);
-            stopping = cli_watch_stopping();
-            waited += CLI_WATCH_SLICE;
-        }
-        if (stopping)
+        if (cli_watch_rested(CLI_WATCH_POLL_EVERY))
         {
             break;
         }

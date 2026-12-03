@@ -300,9 +300,9 @@ int cli_tests_pane_running(const CliTestsPaneCfg *args);
 int cli_tests_pane_any_failed(const CliTestsPaneCfg *args);
 // what a run reports, as test_runs.h passes it. A run's start marks as running the tests it got. A result sets its
 // test's outcome, time and message. The coverage lists the files' lines. The end counts the run, and leaves no test
-// running. Each wakes the window
+// running. The run's thread pushes each report on a ring, and wakes the window
 void cli_tests_pane_event(const CliEachJsonSizeCfg *args);
-// whether a report came since the last ask, which clears it
+// the reports that came, read into the rows on the window's thread: 1 where any came
 int cli_tests_pane_changed(const CliTestsPaneCfg *args);
 // whether there is a summary, of a run that goes on or that ended
 int cli_tests_pane_said(const CliTestsPaneCfg *args);

@@ -18,8 +18,8 @@ typedef struct CliRunResultPieceStruct
 } CliRunResultPiece;
 
 // A work state that a run takes: the process, and the jobs that read its errors, write its input and watch its time.
-// The run waits on their tickets. Also the input. Then the milliseconds that it can run, 1 in `finished` once its
-// output ended, which the watcher reads, and what it gave
+// The run waits on their tickets. Also the input. Then the milliseconds that it can run, and 1 in `finished` once its
+// output ended. The run wakes the watcher on `ended` as it sets `finished`. Last, what it gave
 typedef struct
 {
     PlatformProgram spawned;
@@ -30,6 +30,7 @@ typedef struct
     unsigned long long length;
     unsigned long long limit;
     embed_atomic_u32 finished;
+    CliWake ended;
     CliRunResult run_result;
 } CliRunResultWorkState;
 
@@ -189,29 +190,28 @@ static void cli_input_write(void *context)
     EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &work_state->spawned);
 }
 
-// the run's time watched until its output ends. Where it runs past its limit first, the code ends the run with every
-// process under it
+// The run's time watched on the wake `ended` until its output ends. Where it runs past its limit first, the code ends
+// the run with every process under it
 static void cli_on_watch(void *context)
 {
     CliRunResultWorkState *const work_state = (CliRunResultWorkState *)context;
-    const unsigned long long began = cli_clock_milliseconds();
-    int going = 1;
-    while (going)
+    const unsigned long long until = cli_clock_milliseconds() + work_state->limit;
+    for (;;)
     {
-        const embed_u32 finished = EMBED_ATOMIC_LOAD(&work_state->finished);
-        if (finished != 0u)
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &work_state->ended);
+        if (EMBED_ATOMIC_LOAD(&work_state->finished) != 0u)
         {
-            going = 0;
-            continue;
+            return;
         }
-        if ((cli_clock_milliseconds() - began) >= work_state->limit)
+        const unsigned long long now = cli_clock_milliseconds();
+        if (now >= until)
         {
             work_state->run_result.stopped = 1;
             EMBED_CALL(cli_id_internal.spawn_tree_end, CliIdCtx, .id_u64 = work_state->spawned.id);
-            going = 0;
-            continue;
+            return;
         }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &work_state->ended, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
 }
 
@@ -272,6 +272,8 @@ int cli_run_result_within(const CliWordsCtx *args)
     work_state->writer = (CliThread){cli_input_write, work_state};
     work_state->limit = args->milliseconds_u64;
     EMBED_ATOMIC_STORE(&work_state->finished, 0u);
+    // the wake starts at its first generation before any job of the run reads it
+    memor.set(&(MemoriaCfg){.dst = &work_state->ended, .val = 0, .bytes = sizeof(work_state->ended)});
     work_state->watcher = (CliThread){cli_on_watch, work_state};
     // The reader, the writer and the watcher run as jobs of their own, the reader and the writer here where no thread
     // starts. A watcher that cannot start leaves the run to take its time. The run waits on their tickets before it
@@ -295,6 +297,7 @@ int cli_run_result_within(const CliWordsCtx *args)
         cli_errors_read(work_state);
     }
     EMBED_ATOMIC_STORE(&work_state->finished, 1u);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &work_state->ended);
     if (read_state)
     {
         EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &work_state->reader);

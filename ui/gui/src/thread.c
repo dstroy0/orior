@@ -1265,9 +1265,15 @@ void cli_view_end(void)
     EMBED_ATOMIC_STORE(&s_view.ending, 1u);
     EMBED_ATOMIC_ORDERED();
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
-    while (EMBED_ATOMIC_LOAD(&s_view.running) != 0u)
+    // the call reads the wake before the test. Thus a view that ends between the two ends the wait at once
+    for (;;)
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_view.ended, .milliseconds_u64 = 1ULL);
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_view.ended);
+        if (EMBED_ATOMIC_LOAD(&s_view.running) == 0u)
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_view.ended, .seen = seen);
     }
     cli_command_line_tree_end();
     s_view.cell = NULL;

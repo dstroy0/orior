@@ -77,9 +77,9 @@ typedef struct
     int open;
 } CliDbPaneForm;
 
-// The run on its thread: the thread, the connection it runs on, the statement in a cell sized to it, whether its ask
-// was answered, its answer's cell and line, its failure, whether it ran, whether it is, and whether its thread
-// ended, set on that thread
+// The run, a job of the jobs' ring of threads.c: its record of the ring, and the connection it runs on. Also the
+// statement in a cell sized to it, and whether its ask got an answer. Then its answer's cell and line, its failure,
+// whether it ran, and whether it is out until the step takes it
 typedef struct
 {
     CliThread thread;
@@ -93,7 +93,6 @@ typedef struct
     CliDbFailure failure;
     int ran;
     int located;
-    embed_atomic_u32 ended;
 } CliDbPaneRunning;
 
 // A connection's schema tree as the pane last showed it: its nodes and their text, each in a movable cell sized to

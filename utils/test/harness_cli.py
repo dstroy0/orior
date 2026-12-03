@@ -188,6 +188,8 @@ def cmd_cli_test(a):
     build_env = harness_unity.sanitize_env(a.sanitize, "build/sanitizer_build", dict(checks_env(a) or os.environ))
     if a.owners:
         os.environ["ORIOR_CELLS_OWNERS"] = "1"
+    # the suites that fake a tool in Python run it with the harness's own interpreter
+    os.environ["ORIOR_TEST_PYTHON"] = sys.executable
 
     def library_built(target):
         """impero's library built for `target` through ui/cli/build.sh: its archive, or None where the build failed."""

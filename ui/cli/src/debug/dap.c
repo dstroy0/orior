@@ -446,10 +446,17 @@ int cli_dap_wait(const CliDapErrMsgCommandSeqCfg *args)
                                                                                                : NULL;
         at += 1u;
     }
-    while ((waiter != NULL) && !waiter->answered && (cli_clock_milliseconds() < until))
+    // the call reads the wake before the test. Thus an answer that comes between the two ends the wait at once
+    for (;;)
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &args->dap->wake,
-                         .milliseconds_u64 = until - cli_clock_milliseconds());
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->dap->wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if ((waiter == NULL) || waiter->answered || (now >= until))
+        {
+            break;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &args->dap->wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
     const int answered = (waiter != NULL) && waiter->answered;
     const int failed = answered && (waiter->error[0] != '\0');
@@ -534,7 +541,11 @@ void cli_dap_stop(const CliDapCfg *args)
                      .length = cellul.len(&(CatenaFinitaCfg){.src = arguments, .cap = CLI_POOL_BYTES}), .wait = 3000ULL,
                      .answer = &answer, .err_msg = &err_buf);
     g_platform_guard->persistent_buf_release(answer.message, g_cli_debug_owner);
-    EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
+    // the adapter that runs as a program gets 100 ms to end on its own, and the system's wait ends at its end
+    if ((args->dap->type == CLI_DAP_PROGRAM) && !args->dap->ended && (args->dap->spawned.process != 0ULL))
+    {
+        (void)platform_program_ended_within(&args->dap->spawned, 100000ULL);
+    }
     EMBED_CALL(cli_dap_internal.end, CliDapCtx, .dap = args->dap);
 }
 
@@ -553,10 +564,17 @@ void cli_dap_unref(const CliDapCfg *args)
     }
     EMBED_CALL(cli_dap_internal.end, CliDapCtx, .dap = args->dap);
     const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
-    while ((EMBED_ATOMIC_LOAD(&args->dap->read_state) > 0u) && (cli_clock_milliseconds() < until))
+    // the call reads the wake before the test. Thus a reader that ends between the two ends the wait at once
+    for (;;)
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &args->dap->wake,
-                         .milliseconds_u64 = until - cli_clock_milliseconds());
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->dap->wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if ((EMBED_ATOMIC_LOAD(&args->dap->read_state) == 0u) || (now >= until))
+        {
+            break;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &args->dap->wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
     const int read = (EMBED_ATOMIC_LOAD(&args->dap->read_state) == 0u);
     if (!read)

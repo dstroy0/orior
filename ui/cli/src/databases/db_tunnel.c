@@ -158,7 +158,8 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
             EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure, .message = message);
             return 0;
         }
-        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
+        // the pause is the system's wait on ssh, and its end ends the pause at once
+        (void)platform_program_ended_within(&args->tunnel->child, 100000ULL);
     }
 }
 

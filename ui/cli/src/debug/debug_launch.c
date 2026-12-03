@@ -336,10 +336,17 @@ EMBED_INLINE int launch_initialized_within(const DebugLaunchCtx *args)
 {
     unsigned long long milliseconds = args->milliseconds;
     const unsigned long long until = cli_clock_milliseconds() + milliseconds;
-    while (!EMBED_ATOMIC_LOAD(&args->place->initialized) && (cli_clock_milliseconds() < until))
+    // the call reads the wake before the test. Thus an event that comes between the two ends the wait at once
+    for (;;)
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &g_cli_debug.wake,
-                         .milliseconds_u64 = until - cli_clock_milliseconds());
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &g_cli_debug.wake);
+        const unsigned long long now = cli_clock_milliseconds();
+        if (EMBED_ATOMIC_LOAD(&args->place->initialized) || (now >= until))
+        {
+            break;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &g_cli_debug.wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
     const int initialized = (int)EMBED_ATOMIC_LOAD(&args->place->initialized);
     return initialized;

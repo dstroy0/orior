@@ -309,13 +309,8 @@ EMBED_INLINE unsigned long long terminal_file_empty_tail(const TerminalCtx *args
 // the paged text under `key`: the call waits on it until its index read its file whole
 EMBED_INLINE void terminal_indexed(const TerminalCtx *args)
 {
-    CliWake pause = CLI_WAKE_INIT;
     unsigned long long lines = 0ULL;
-    int whole = 0;
-    while (EMBED_CALL(cli_pages.count, CliPagesCfg, .key = args->key, .lines = &lines, .whole = &whole) && !whole)
-    {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 1ULL);
-    }
+    (void)EMBED_CALL(cli_pages.whole, CliPagesCfg, .key = args->key, .lines = &lines);
 }
 
 // the tab's file opened as its text, paged, and its view opened on it. The call makes the file where it is not, and
@@ -738,8 +733,17 @@ EMBED_INLINE void terminal_wait_free(const TerminalCtx *args)
     {
         (void)EMBED_CALL(cli_terminal_shell.drain, CliTerminalShellCfg, .shell = &args->tab->shell, .xterm = NULL,
                          .now_ms = cli_clock_milliseconds());
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause,
-                         .milliseconds_u64 = CLI_TERMINAL_LOOK_MS);
+        // No system wait reads the pipe of a pseudo-terminal on each system, and so the drain looks again after a
+        // pause. While the program runs, the system's wait on it is the pause, and the end of the shell ends it at once
+        if (!args->tab->shell.ended && (args->tab->shell.spawned.process != 0ULL))
+        {
+            (void)platform_program_ended_within(&args->tab->shell.spawned, CLI_TERMINAL_LOOK_MS * 1000ULL);
+        }
+        else
+        {
+            (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause,
+                             .milliseconds_u64 = CLI_TERMINAL_LOOK_MS);
+        }
     }
     if (args->tab->shell.state != CLI_TERMINAL_SHELL_RUNNING)
     {

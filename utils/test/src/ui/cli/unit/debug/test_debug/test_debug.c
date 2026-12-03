@@ -5,9 +5,10 @@
 // their conditions, counts and messages, memory comes as base64, stepping sets debugpy's rules and lldb's patterns, and
 // C, Rust and Python each have a debugger
 #include "ui/cli/src/debug/debug_internal.h"
-#include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/debug/debug_start.h"
+#include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/runs/runner.h"
+#include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -496,6 +497,68 @@ void test_c_and_rust_have_a_build_and_python_does_not(void)
     TEST_ASSERT_TRUE(c_build);
     TEST_ASSERT_TRUE(rust_build);
     TEST_ASSERT_FALSE(python_build);
+}
+
+// the reports of a profile, each after the last, and the wake that each report moves
+static char s_profile_reports[1u << 16u];
+static unsigned long long s_profile_reports_at;
+static CliWake s_profile_wake = CLI_WAKE_INIT;
+
+// a report of the profile put after the reports so far, and the test woken
+static void profile_reported(const CliEachJsonSizeCfg *args)
+{
+    VerbaLinea line = {s_profile_reports, sizeof(s_profile_reports), s_profile_reports_at};
+    mmgr_line_put_n(&line, args->json, args->size);
+    mmgr_line_ch(&line, '\n');
+    s_profile_reports_at = mmgr_line_ok(&line) ? line.at : s_profile_reports_at;
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_profile_wake);
+}
+
+void test_a_profile_reports_what_the_program_wrote_and_then_its_end(void)
+{
+    char python[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
+    {
+        TEST_IGNORE_MESSAGE("no Python on this machine");
+    }
+    char dir[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    cli_unity_folder("debug_profile", dir);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "said.py", .joined = path);
+    static const char s_program[] = "import sys\nprint('out here')\nprint('err here', file=sys.stderr)\n";
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = s_program, .size = CLI_UNITY_LENGTH(s_program)));
+    s_profile_reports_at = 0ULL;
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_profile.start, CliProfileCfg, .root = dir, .file = path, .remote = NULL,
+                                .sink = (CliJsonSink){profile_reported, NULL}, .err_msg = &err_msg));
+    // the end comes after both readers of the program ended, the reader of its errors waited on its ticket
+    const unsigned long long until = cli_clock_milliseconds() + 60000ULL;
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_profile_wake);
+        s_profile_reports[s_profile_reports_at] = '\0';
+        const unsigned long long now = cli_clock_milliseconds();
+        if ((cellul.find(&(CatenaFinitaCfg){.src = s_profile_reports,
+                                            .cap = sizeof(s_profile_reports),
+                                            .other = "\"type\":\"done\"",
+                                            .other_cap = CLI_POOL_BYTES}) != NULL) ||
+            (now >= until))
+        {
+            break;
+        }
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_profile_wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
+    }
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
+        .src = s_profile_reports, .cap = sizeof(s_profile_reports), .other = "out here", .other_cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
+        .src = s_profile_reports, .cap = sizeof(s_profile_reports), .other = "err here", .other_cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_profile_reports,
+                                                        .cap = sizeof(s_profile_reports),
+                                                        .other = "The run ended.",
+                                                        .other_cap = CLI_POOL_BYTES}));
 }
 
 void test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing(void)
