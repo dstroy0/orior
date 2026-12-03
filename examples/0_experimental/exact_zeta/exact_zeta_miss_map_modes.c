@@ -884,87 +884,6 @@ static int minimum_at(const MapPoint *fine, size_t spot)
 }
 
 /**
- * @brief Room for one more pulse at the end of the list, which doubles where it is full.
- *
- * @param[in,out] out The list.
- */
-static void pulses_room(Pulses *out)
-{
-    if (out->count >= out->capacity)
-    {
-        out->capacity = (out->capacity == 0u) ? 64u : (out->capacity * 2u);
-        out->values = (Pulse *)map_memory(platform_cell_grown(
-            out->values, out->count * sizeof(Pulse), out->capacity * sizeof(Pulse), platform_place_g_program_owner, 0));
-    }
-}
-
-/**
- * @brief The egg of a window's swell: its deepest fall before the middle over its highest rise after it.
- *
- * @param[in] swells The swells of the window [BORROWS].
- * @param[in] middle The middle of the window.
- * @return           The egg, 0 where the swell does not rise after the middle.
- */
-static double swell_egg(const Doubles *swells, size_t middle)
-{
-    double lead = swells->values[0];
-    for (size_t at = 1u; at <= middle; at += 1u)
-    {
-        lead = (swells->values[at] < lead) ? swells->values[at] : lead;
-    }
-    lead = -lead;
-    double trail = swells->values[middle];
-    for (size_t at = middle + 1u; at < swells->count; at += 1u)
-    {
-        trail = (swells->values[at] > trail) ? swells->values[at] : trail;
-    }
-    return (trail > 0.0) ? (lead / trail) : 0.0;
-}
-
-/**
- * @brief The size of the loop at each step of a window where the twist passes a quarter of its peak.
- *
- * @param[in]  swells The swells of the window [BORROWS].
- * @param[in]  twists The twists of the window [BORROWS].
- * @param[in]  sign   The sign of the twist at the middle.
- * @param[in]  peak   The peak of the twist.
- * @param[in]  delta  The distance of the zero of F from the line.
- * @param[out] loop   The sizes [BORROWS].
- */
-static void loop_sizes(const Doubles *swells, const Doubles *twists, double sign, double peak, double delta,
-                       Doubles *loop)
-{
-    loop->count = 0u;
-    for (size_t at = 0u; at < twists->count; at += 1u)
-    {
-        const double swell_value = swells->values[at];
-        const double twist_value = twists->values[at];
-        if ((sign * twist_value) > (0.25 * peak))
-        {
-            doubles_push(loop,
-                         (((swell_value * swell_value) + (twist_value * twist_value)) / (sign * twist_value)) * delta);
-        }
-    }
-}
-
-/**
- * @brief The peak of a window's twist on the side of its sign.
- *
- * @param[in] twists The twists of the window, one at least [BORROWS].
- * @param[in] sign   The sign of the twist at the middle, 1 or -1.
- * @return           The peak, its sign taken out.
- */
-static double twist_peak(const Doubles *twists, double sign)
-{
-    double peak = sign * twists->values[0];
-    for (size_t at = 1u; at < twists->count; at += 1u)
-    {
-        peak = ((sign * twists->values[at]) > peak) ? (sign * twists->values[at]) : peak;
-    }
-    return peak;
-}
-
-/**
  * @brief The twist pulses that F casts off where it passes near a zero of its own, t* = gamma + i delta.
  *
  * @param[in]  fine    The fine points [BORROWS].
@@ -1018,16 +937,47 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         // The window is a small positive count of fine steps.
         const size_t middle = (size_t)span;
         const double sign = (twists.values[middle] > 0.0) ? 1.0 : -1.0;
-        const double peak = twist_peak(&twists, sign);
-        loop_sizes(&swells, &twists, sign, peak, delta, &loop);
+        double peak = sign * twists.values[0];
+        for (size_t at = 1u; at < twists.count; at += 1u)
+        {
+            peak = ((sign * twists.values[at]) > peak) ? (sign * twists.values[at]) : peak;
+        }
+        loop.count = 0u;
+        for (size_t at = 0u; at < twists.count; at += 1u)
+        {
+            const double swell_value = swells.values[at];
+            const double twist_value = twists.values[at];
+            if ((sign * twist_value) > (0.25 * peak))
+            {
+                doubles_push(&loop,
+                             (((swell_value * swell_value) + (twist_value * twist_value)) / (sign * twist_value)) *
+                                 delta);
+            }
+        }
         doubles_sort(&loop);
-        const double egg = swell_egg(&swells, middle);
+        double lead = swells.values[0];
+        for (size_t at = 1u; at <= middle; at += 1u)
+        {
+            lead = (swells.values[at] < lead) ? swells.values[at] : lead;
+        }
+        lead = -lead;
+        double trail = swells.values[middle];
+        for (size_t at = middle + 1u; at < swells.count; at += 1u)
+        {
+            trail = (swells.values[at] > trail) ? swells.values[at] : trail;
+        }
         Sum total = {0.0, 0.0};
         for (size_t at = 0u; at < twists.count; at += 1u)
         {
             sum_add(&total, twists.values[at]);
         }
-        pulses_room(out);
+        if (out->count >= out->capacity)
+        {
+            out->capacity = (out->capacity == 0u) ? 64u : (out->capacity * 2u);
+            out->values = (Pulse *)map_memory(platform_cell_grown(out->values, out->count * sizeof(Pulse),
+                                                                  out->capacity * sizeof(Pulse),
+                                                                  platform_place_g_program_owner, 0));
+        }
         Pulse *const pulse = &out->values[out->count];
         pulse->delta = delta;
         pulse->clock_delta = delta * clock;
@@ -1035,7 +985,7 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         pulse->sign = sign;
         pulse->loop_low = (loop.count > 0u) ? loop.values[loop.count / 10u] : 0.0;
         pulse->loop_high = (loop.count > 0u) ? loop.values[(9u * loop.count) / 10u] : 0.0;
-        pulse->egg = egg;
+        pulse->egg = (trail > 0.0) ? (lead / trail) : 0.0;
         pulse->turn = ((sign * sum_value(&total)) * dt) / (2.0 * arith_atan(reach));
         // The window lies inside the lattice, and its ends are not negative.
         pulse->low = (size_t)(here - span);
@@ -1045,88 +995,6 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
     platform_cell_released(swells.values, platform_place_g_program_owner);
     platform_cell_released(twists.values, platform_place_g_program_owner);
     platform_cell_released(loop.values, platform_place_g_program_owner);
-}
-
-/**
- * @brief One row of the pulses against the single pole: the deciles of one field of every pulse.
- *
- * @param[in] pulses The pulses [BORROWS].
- * @param[in] label  The field, from 0 to 5.
- * @param[in] name   The row's name [BORROWS].
- */
-static void pulse_decile_row(const Pulses *pulses, int label, const char *name)
-{
-    Doubles values = {NULL, 0u, 0u};
-    for (size_t pulse = 0u; pulse < pulses->count; pulse += 1u)
-    {
-        const Pulse *const one = &pulses->values[pulse];
-        const double fields[6] = {one->clock_delta, one->peak, one->loop_low, one->loop_high, one->egg, one->turn};
-        doubles_push(&values, fields[label]);
-    }
-    char text[128];
-    if (values.count > 0u)
-    {
-        deciles_text(&values, 3u, 8u, text, sizeof(text));
-    }
-    else
-    {
-        VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
-        mmgr_line_put(&buffer_line, "-");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  ");
-        mmgr_line_put_columns(output_line, name, 40u);
-        mmgr_line_put(output_line, " ");
-        mmgr_line_put_right(output_line, text, 26u);
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    platform_cell_released(values.values, platform_place_g_program_owner);
-}
-
-/**
- * @brief The least and the most drag of the fine points across a miss's two zeros.
- *
- * @param[in]  fine      The fine points [BORROWS].
- * @param[in]  count     How many.
- * @param[in]  squares   The squares of the fine points [BORROWS].
- * @param[in]  pair      The miss [BORROWS].
- * @param[out] low_out   The least drag.
- * @param[out] high_out  The most drag.
- */
-static void drag_range(const MapPoint *fine, size_t count, const double *squares, const Miss *pair, double *low_out,
-                       double *high_out)
-{
-    double low_drag = 0.0;
-    double high_drag = 0.0;
-    for (size_t spot = pair->first.before; spot <= pair->second.after; spot += 1u)
-    {
-        const double drag = ripple_at(fine, count, squares, spot).drag;
-        low_drag = ((spot == pair->first.before) || (drag < low_drag)) ? drag : low_drag;
-        high_drag = ((spot == pair->first.before) || (drag > high_drag)) ? drag : high_drag;
-    }
-    *low_out = low_drag;
-    *high_out = high_drag;
-}
-
-/**
- * @brief A mark on each fine point inside a pulse of a cell.
- *
- * @param[in]  pulses The pulses [BORROWS].
- * @param[in]  before The first pulse of the cell.
- * @param[out] marks  The marks, one to a fine point [BORROWS].
- */
-static void pulses_marked(const Pulses *pulses, size_t before, unsigned char *marks)
-{
-    for (size_t pulse = before; pulse < pulses->count; pulse += 1u)
-    {
-        for (size_t spot = pulses->values[pulse].low; spot <= pulses->values[pulse].high; spot += 1u)
-        {
-            marks[spot] = 1u;
-        }
-    }
 }
 
 /**
@@ -1168,7 +1036,13 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         pulses_of(fine.points, fine.count, squares, &pulses);
         unsigned char *const marks =
             (unsigned char *)map_memory(platform_cell_cleared(fine.count + 1u, 1u, platform_place_g_program_owner, 0));
-        pulses_marked(&pulses, before, marks);
+        for (size_t pulse = before; pulse < pulses.count; pulse += 1u)
+        {
+            for (size_t spot = pulses.values[pulse].low; spot <= pulses.values[pulse].high; spot += 1u)
+            {
+                marks[spot] = 1u;
+            }
+        }
         for (size_t spot = 0u; spot < fine.count; spot += 1u)
         {
             covered += marks[spot];
@@ -1187,7 +1061,12 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
             inside += marks[dip];
             double low_drag = 0.0;
             double high_drag = 0.0;
-            drag_range(fine.points, fine.count, squares, pair, &low_drag, &high_drag);
+            for (size_t spot = pair->first.before; spot <= pair->second.after; spot += 1u)
+            {
+                const double drag = ripple_at(fine.points, fine.count, squares, spot).drag;
+                low_drag = ((spot == pair->first.before) || (drag < low_drag)) ? drag : low_drag;
+                high_drag = ((spot == pair->first.before) || (drag > high_drag)) ? drag : high_drag;
+            }
             if (low_drag < 0.0)
             {
                 back += 1;
@@ -1250,7 +1129,34 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         "swell lead over trail, pole 1",          "turn over 2 atan(4), pole 1"};
     for (int label = 0; label < 6; label += 1)
     {
-        pulse_decile_row(&pulses, label, LABELS[label]);
+        Doubles values = {NULL, 0u, 0u};
+        for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
+        {
+            const Pulse *const one = &pulses.values[pulse];
+            const double fields[6] = {one->clock_delta, one->peak, one->loop_low, one->loop_high, one->egg, one->turn};
+            doubles_push(&values, fields[label]);
+        }
+        char text[128];
+        if (values.count > 0u)
+        {
+            deciles_text(&values, 3u, 8u, text, sizeof(text));
+        }
+        else
+        {
+            VerbaLinea buffer_line = mmgr_line_over(text, sizeof(text));
+            mmgr_line_put(&buffer_line, "-");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, LABELS[label], 40u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put_right(output_line, text, 26u);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        platform_cell_released(values.values, platform_place_g_program_owner);
     }
     const double miss_count = (double)((misses > 1) ? misses : 1);
     const double point_count = (double)((total > 1) ? total : 1);
@@ -1458,64 +1364,6 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
 }
 
 /**
- * @brief The row of one band of delta theta': the sources under it, their share of a zero, and their share that turns
- *        back.
- *
- * @param[in] sources      The sources [BORROWS].
- * @param[in] source_count How many.
- * @param[in] bound        The band's bound.
- * @param[in] zeros        The count of zeros, 1 at least.
- */
-static void source_band_row(const Source *sources, size_t source_count, double bound, double zeros)
-{
-    size_t inside = 0u;
-    size_t back = 0u;
-    for (size_t at = 0u; at < source_count; at += 1u)
-    {
-        if (sources[at].clock_delta < bound)
-        {
-            inside += 1u;
-            back += (sources[at].delta < 0.0) ? 1u : 0u;
-        }
-    }
-    char label[32];
-    py_repr(bound, 1, label, sizeof(label));
-    const double inside_count = (double)((inside > 0u) ? inside : 1u);
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  ");
-        mmgr_line_put_columns(output_line, label, 26u);
-        mmgr_line_put(output_line, " ");
-        mmgr_line_decimal_columns(output_line, (unsigned long long)inside, 10u);
-        mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, (double)inside / zeros, 4u, 10u, EMBED_FALSE);
-        mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, (100.0 * (double)back) / inside_count, 1u, 9u, EMBED_FALSE);
-        mmgr_line_ch(output_line, '%');
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-}
-
-/**
- * @brief Room for one more source at the end of the list, which doubles where it is full.
- *
- * @param[in,out] sources         The list.
- * @param[in]     source_count    How many it holds.
- * @param[in,out] source_capacity How many it has room for.
- */
-static void sources_room(Source **sources, size_t source_count, size_t *source_capacity)
-{
-    if (source_count >= *source_capacity)
-    {
-        *source_capacity = (*source_capacity == 0u) ? 256u : (*source_capacity * 2u);
-        *sources = (Source *)map_memory(platform_cell_grown(*sources, source_count * sizeof(Source),
-                                                            *source_capacity * sizeof(Source),
-                                                            platform_place_g_program_owner, 0));
-    }
-}
-
-/**
  * @brief Each local minimum of |F| as a source, a zero of F at t* = gamma + i delta.
  *
  * @param[in] binary The device program [BORROWS].
@@ -1567,7 +1415,13 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
                 continue;
             }
             const double delta = arith_copysign(1.0 / c_abs(f_rel), f_rel.im);
-            sources_room(&sources, source_count, &source_capacity);
+            if (source_count >= source_capacity)
+            {
+                source_capacity = (source_capacity == 0u) ? 256u : (source_capacity * 2u);
+                sources = (Source *)map_memory(platform_cell_grown(sources, source_count * sizeof(Source),
+                                                                   source_capacity * sizeof(Source),
+                                                                   platform_place_g_program_owner, 0));
+            }
             sources[source_count].time = TWO_PI * squares[spot];
             sources[source_count].delta = delta;
             sources[source_count].clock_delta = arith_abs(delta) * clock;
@@ -1628,7 +1482,33 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
     }
     for (int band = 0; band < SOURCE_BAND_COUNT; band += 1)
     {
-        source_band_row(sources, source_count, SOURCE_BANDS[band], zeros);
+        size_t inside = 0u;
+        size_t back = 0u;
+        for (size_t at = 0u; at < source_count; at += 1u)
+        {
+            if (sources[at].clock_delta < SOURCE_BANDS[band])
+            {
+                inside += 1u;
+                back += (sources[at].delta < 0.0) ? 1u : 0u;
+            }
+        }
+        char label[32];
+        py_repr(SOURCE_BANDS[band], 1, label, sizeof(label));
+        const double inside_count = (double)((inside > 0u) ? inside : 1u);
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, label, 26u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_decimal_columns(output_line, (unsigned long long)inside, 10u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (double)inside / zeros, 4u, 10u, EMBED_FALSE);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, (100.0 * (double)back) / inside_count, 1u, 9u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '%');
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
     Doubles near = {NULL, 0u, 0u};
     for (size_t at = 0u; at < source_count; at += 1u)
@@ -1848,348 +1728,85 @@ static void zeros_located(const MapPoint *fine, size_t count, const double *squa
 }
 
 /**
- * @brief The row of psi(x) and the sum of D to x.
+ * @brief The sources locked on ln n for every n to N, and the primes past N read from the certified zeros.
  *
- * @param[in] lam     Lambda(n) for each integer [BORROWS].
- * @param[in] reading D(x) for each integer [BORROWS].
- * @param[in] integer x.
+ * @param[in] binary The device program [BORROWS].
+ * @param[in] base   The first cell.
+ * @param[in] count  The cells.
+ * @param[in] rate   The points a zero.
+ * @return           0 where every host check passes, else 1.
+ * @note log F has the Dirichlet coefficients of zeta to N. The lock is Lambda(n) n^(-1/2), which is 0 at every n that
+ *       is not a prime power. This reads back what F comes from, and checks that the code places the sources right.
+ * @note By Landau, the zeros of Z in [T1, T2] sum to -((T2 - T1) / 2 pi) Lambda(x) / sqrt(x) for every x > 1. With a
+ *       Hann taper w, D(x) = -(4 pi / (T2 - T1)) sqrt(x) sum of w cos(gamma ln x) reads Lambda(x). Each integer
+ *       stands apart while x is under (T2 - T1) / 4 pi.
+ * @note The code calls each x that reads past ln 2 / 2 a prime power. The sieve grades the calls, and the witness of
+ *       Proth proves every one that his theorem reaches. The code reads the sum of D to x against psi(x).
  */
-static void psi_row(const double *lam, const double *reading, embed_i64 integer)
+static int main_primes(const char *binary, embed_i64 base, embed_i64 count, double rate)
 {
-    Sum psi = {0.0, 0.0};
-    Sum read = {0.0, 0.0};
-    for (embed_i64 term = 2; term <= integer; term += 1)
+    TuringConstants constants;
+    turing_constants(&constants);
+    Doubles sources = {NULL, 0u, 0u};
+    Doubles gammas = {NULL, 0u, 0u};
+    embed_i64 failed = 0;
+    embed_i64 top_n = 0;
+    for (embed_i64 at = base; at < (base + count); at += 1)
     {
-        sum_add(&psi, lam[term]);
-    }
-    for (embed_i64 term = 2; term <= integer; term += 1)
-    {
-        sum_add(&read, reading[term]);
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  ");
+        const double rise = turing_rises(at);
+        const embed_i64 fine_p = fine_bits(rate, rise);
+        Listing fine;
+        failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
+        double *const squares = squares_of(at, fine.count);
+        const double dt = TWO_PI * (squares[1] - squares[0]);
+        for (size_t spot = 1u; (spot + 1u) < fine.count; spot += 1u)
         {
-            char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const embed_i64 linea_value = (embed_i64)((long long)integer);
-            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-            (void)mmgr_line_finish(&linea_piece_line);
-            mmgr_line_put_columns(output_line, linea_piece, 8u);
-        }
-        mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, sum_value(&psi), 2u, 12u, EMBED_FALSE);
-        mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, sum_value(&read), 2u, 12u, EMBED_FALSE);
-        mmgr_line_put(output_line, " ");
-        {
-            char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const embed_i64 linea_value = (embed_i64)((long long)integer);
-            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-            (void)mmgr_line_finish(&linea_piece_line);
-            mmgr_line_put_right(output_line, linea_piece, 12u);
-        }
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-}
-
-/**
- * @brief The calls past N that Proth's test reaches: those it proves prime and composite, and those where it disagrees
- *        with the sieve.
- *
- * @param[in] lam       Lambda(n) for each integer [BORROWS].
- * @param[in] reading   D(x) for each integer [BORROWS].
- * @param[in] threshold The reading past which an integer is a call.
- * @param[in] top_n     N.
- * @param[in] reach     The last integer.
- */
-static void prime_proth_calls(const double *lam, const double *reading, double threshold, embed_i64 top_n,
-                              embed_i64 reach)
-{
-    embed_i64 proved_prime = 0;
-    embed_i64 proved_composite = 0;
-    embed_i64 proved_other = 0;
-    embed_i64 disagree = 0;
-    for (embed_i64 integer = top_n + 1; integer <= reach; integer += 1)
-    {
-        if (reading[integer] <= threshold)
-        {
-            continue;
-        }
-        // The calls are positive and far below 2^63.
-        const ProthVerdict verdict = proth_verdict((embed_u64)integer);
-        if (verdict == PROTH_UNREACHED)
-        {
-            continue;
-        }
-        proved_prime += (verdict == PROTH_PRIME) ? 1 : 0;
-        proved_composite += (verdict == PROTH_COMPOSITE) ? 1 : 0;
-        proved_other += (verdict == PROTH_INCONCLUSIVE) ? 1 : 0;
-        int is_prime = lam[integer] > 0.0;
-        // The divisors stay below the root of the call, a small count.
-        const embed_i64 root = (embed_i64)whole_root((embed_u64)integer);
-        embed_i64 divisor = 2;
-        while (is_prime && (divisor <= root))
-        {
-            is_prime = (integer % divisor) != 0;
-            divisor += 1;
-        }
-        if ((verdict == PROTH_PRIME) != is_prime)
-        {
-            disagree += 1;
-        }
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  calls past N that Proth reaches: ");
-        mmgr_line_decimal_signed(output_line, (long long)proved_prime);
-        mmgr_line_put(output_line, " proved prime, ");
-        mmgr_line_decimal_signed(output_line, (long long)proved_composite);
-        mmgr_line_put(output_line, " proved composite, ");
-        mmgr_line_decimal_signed(output_line, (long long)proved_other);
-        mmgr_line_put(output_line, " otherwise; ");
-        mmgr_line_decimal_signed(output_line, (long long)disagree);
-        mmgr_line_put(output_line, " against the sieve");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-}
-
-/**
- * @brief The quantiles of D / Lambda at the prime powers, and of |D| at every other integer.
- *
- * @param[in] lam     Lambda(n) for each integer [BORROWS].
- * @param[in] reading D(x) for each integer [BORROWS].
- * @param[in] reach   The last integer.
- */
-static void prime_ratio_quantiles(const double *lam, const double *reading, embed_i64 reach)
-{
-    Doubles all_ratio = {NULL, 0u, 0u};
-    Doubles rest = {NULL, 0u, 0u};
-    for (embed_i64 integer = 2; integer <= reach; integer += 1)
-    {
-        if (lam[integer] > 0.0)
-        {
-            doubles_push(&all_ratio, reading[integer] / lam[integer]);
-        }
-        else
-        {
-            doubles_push(&rest, arith_abs(reading[integer]));
-        }
-    }
-    doubles_sort(&all_ratio);
-    doubles_sort(&rest);
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  D / Lambda at the prime powers, 1/10/50/90/99: ");
-        platform_line_out_ended();
-    }
-    static const double RATIO_PLACES[5] = {0.01, 0.1, 0.5, 0.9, 0.99};
-    for (int at = 0; at < 5; at += 1)
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, (at > 0) ? " " : "");
-        mmgr_line_fixed(output_line, all_ratio.values[quantile_at(RATIO_PLACES[at], all_ratio.count)], 3u, 0u,
-                        EMBED_FALSE);
-        platform_line_out_ended();
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "; |D| elsewhere, 50/90/99/max: ");
-        platform_line_out_ended();
-    }
-    static const double REST_PLACES[4] = {0.5, 0.9, 0.99, 1.0};
-    for (int at = 0; at < 4; at += 1)
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, (at > 0) ? " " : "");
-        mmgr_line_fixed(output_line, rest.values[quantile_at(REST_PLACES[at], rest.count)], 3u, 0u, EMBED_FALSE);
-        platform_line_out_ended();
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    platform_cell_released(all_ratio.values, platform_place_g_program_owner);
-    platform_cell_released(rest.values, platform_place_g_program_owner);
-}
-
-/**
- * @brief Each wrong call, with its reading and its Lambda.
- *
- * @param[in] lam       Lambda(n) for each integer [BORROWS].
- * @param[in] reading   D(x) for each integer [BORROWS].
- * @param[in] threshold The reading past which an integer is a call.
- * @param[in] reach     The last integer.
- */
-static void prime_wrong_calls(const double *lam, const double *reading, double threshold, embed_i64 reach)
-{
-    int first_wrong = 1;
-    for (embed_i64 integer = 2; integer <= reach; integer += 1)
-    {
-        if ((reading[integer] > threshold) != (lam[integer] > 0.0))
-        {
+            const Complex w = fine.points[spot].w;
+            if (!minimum_at(fine.points, spot) || (c_abs(w) == 0.0))
             {
-                VerbaLinea *const output_line = platform_line_out();
-                mmgr_line_put(output_line, first_wrong ? "" : ", ");
-                mmgr_line_decimal_signed(output_line, (long long)integer);
-                mmgr_line_put(output_line, " (D ");
-                mmgr_line_fixed(output_line, reading[integer], 3u, 0u, EMBED_FALSE);
-                mmgr_line_put(output_line, ", Lambda ");
-                mmgr_line_fixed(output_line, lam[integer], 3u, 0u, EMBED_FALSE);
-                mmgr_line_put(output_line, ")");
-                platform_line_out_ended();
+                continue;
             }
-            first_wrong = 0;
+            const double clock = 0.5 * arith_log(squares[spot]);
+            const Complex f_rel = c_div(derivative_at(fine.points, spot, dt, clock), w);
+            if (!c_zero(f_rel) && ((clock / c_abs(f_rel)) < 1.0))
+            {
+                doubles_push(&sources, TWO_PI * squares[spot]);
+            }
         }
-    }
-}
-
-/**
- * @brief The row of one band of integers. It gives the prime powers, the calls, the right and false calls and the
- *        misses. Then it gives the median of D / Lambda.
- *
- * @param[in] lam       Lambda(n) for each integer [BORROWS].
- * @param[in] reading   D(x) for each integer [BORROWS].
- * @param[in] threshold The reading past which an integer is a call.
- * @param[in] low       The band's first integer.
- * @param[in] high      The band's last integer.
- */
-static void prime_band_row(const double *lam, const double *reading, double threshold, embed_i64 low, embed_i64 high)
-{
-    embed_i64 truth = 0;
-    embed_i64 called = 0;
-    embed_i64 right = 0;
-    Doubles ratios = {NULL, 0u, 0u};
-    for (embed_i64 integer = low; integer <= high; integer += 1)
-    {
-        const int is_power = lam[integer] > 0.0;
-        const int is_called = reading[integer] > threshold;
-        truth += is_power ? 1 : 0;
-        called += is_called ? 1 : 0;
-        right += (is_called && is_power) ? 1 : 0;
-        if (is_power)
-        {
-            doubles_push(&ratios, reading[integer] / lam[integer]);
-        }
-    }
-    char label[48];
-    {
-        VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
-        mmgr_line_decimal_signed(&buffer_line, (long long)low);
-        mmgr_line_put(&buffer_line, " to ");
-        mmgr_line_decimal_signed(&buffer_line, (long long)high);
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    const double middle = (ratios.count > 0u) ? sorted_place(&ratios, ratios.count / 2u) : 0.0;
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  ");
-        mmgr_line_put_columns(output_line, label, 14u);
-        mmgr_line_put(output_line, " ");
-        {
-            char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const embed_i64 linea_value = (embed_i64)((long long)truth);
-            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-            (void)mmgr_line_finish(&linea_piece_line);
-            mmgr_line_put_right(output_line, linea_piece, 8u);
-        }
-        mmgr_line_put(output_line, " ");
-        {
-            char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const embed_i64 linea_value = (embed_i64)((long long)called);
-            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-            (void)mmgr_line_finish(&linea_piece_line);
-            mmgr_line_put_right(output_line, linea_piece, 8u);
-        }
-        mmgr_line_put(output_line, " ");
-        {
-            char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const embed_i64 linea_value = (embed_i64)((long long)right);
-            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-            (void)mmgr_line_finish(&linea_piece_line);
-            mmgr_line_put_right(output_line, linea_piece, 8u);
-        }
-        mmgr_line_put(output_line, " ");
-        {
-            char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const embed_i64 linea_value = (embed_i64)((long long)(called - right));
-            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-            (void)mmgr_line_finish(&linea_piece_line);
-            mmgr_line_put_right(output_line, linea_piece, 8u);
-        }
-        mmgr_line_put(output_line, " ");
-        {
-            char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const embed_i64 linea_value = (embed_i64)((long long)(truth - right));
-            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-            (void)mmgr_line_finish(&linea_piece_line);
-            mmgr_line_put_right(output_line, linea_piece, 8u);
-        }
-        mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, middle, 3u, 12u, EMBED_FALSE);
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    platform_cell_released(ratios.values, platform_place_g_program_owner);
-}
-
-/**
- * @brief The reading D(x) of each integer from 2 to the reach, from the zeros and their weights.
- *
- * @param[in]  gammas  The zeros [BORROWS].
- * @param[in]  weights The weight of each zero [BORROWS].
- * @param[in]  scale   The scale of the sum.
- * @param[in]  reach   The last integer.
- * @param[out] reading The reading of each integer [BORROWS].
- */
-static void primes_reading(const Doubles *gammas, const double *weights, double scale, embed_i64 reach, double *reading)
-{
-    for (embed_i64 integer = 2; integer <= reach; integer += 1)
-    {
-        const double lx = arith_log((double)integer);
-        double total = 0.0;
-        for (size_t at = 0u; at < gammas->count; at += 1u)
-        {
-            total += weights[at] * arith_cos(gammas->values[at] * lx);
-        }
-        reading[integer] = ((-scale) * arith_root((double)integer)) * total;
-        if ((integer % 500) == 0)
+        zeros_located(fine.points, fine.count, squares, &gammas);
+        top_n = (at > top_n) ? at : top_n;
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "    read to ");
-            mmgr_line_decimal_signed(output_line, (long long)integer);
+            mmgr_line_put(output_line, "  cell ");
+            mmgr_line_decimal_signed(output_line, (long long)at);
+            mmgr_line_put(output_line, " done, ");
+            mmgr_line_decimal(output_line, (unsigned long long)sources.count, 1u);
+            mmgr_line_put(output_line, " sources and ");
+            mmgr_line_decimal(output_line, (unsigned long long)gammas.count, 1u);
+            mmgr_line_put(output_line, " zeros so far");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
+        platform_cell_released(squares, platform_place_g_program_owner);
+        platform_cell_released(fine.points, platform_place_g_program_owner);
     }
-}
-
-/**
- * @brief The lock of the sources on ln n for every n from 2 to N. The prime powers lock past every other n, and the
- *        report says by how much.
- *
- * @param[in] sources The heights of the sources [BORROWS].
- * @param[in] lam_n   Lambda(n) for each n to N [BORROWS].
- * @param[in] top_n   N.
- */
-static void primes_locked(const Doubles *sources, const double *lam_n, embed_i64 top_n)
-{
+    double *const lam_n = sieve_mangoldt(top_n);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  the wave origins: ");
+        mmgr_line_decimal(output_line, (unsigned long long)sources.count, 1u);
+        mmgr_line_put(output_line, " sources, locked on ln n for n from 2 to N = ");
+        mmgr_line_decimal_signed(output_line, (long long)top_n);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     Doubles power_z = {NULL, 0u, 0u};
     Doubles other_z = {NULL, 0u, 0u};
     Doubles ratio = {NULL, 0u, 0u};
     Doubles power_directions = {NULL, 0u, 0u};
     for (embed_i64 term = 2; term <= top_n; term += 1)
     {
-        const Lock lock = rayleigh(sources, arith_log((double)term));
+        const Lock lock = rayleigh(&sources, arith_log((double)term));
         if (lam_n[term] > 0.0)
         {
             doubles_push(&power_z, lock.z);
@@ -2265,100 +1882,6 @@ static void primes_locked(const Doubles *sources, const double *lam_n, embed_i64
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    platform_cell_released(power_z.values, platform_place_g_program_owner);
-    platform_cell_released(other_z.values, platform_place_g_program_owner);
-    platform_cell_released(power_directions.values, platform_place_g_program_owner);
-    platform_cell_released(ratio.values, platform_place_g_program_owner);
-}
-
-/**
- * @brief The height of each source of a cell that lies past the clock.
- *
- * @param[in]     points  The fine points [BORROWS].
- * @param[in]     count   How many.
- * @param[in]     squares The squares of the fine points [BORROWS].
- * @param[in]     dt      The fine step in t.
- * @param[in,out] sources The heights.
- */
-static void cell_sources(const MapPoint *points, size_t count, const double *squares, double dt, Doubles *sources)
-{
-    for (size_t spot = 1u; (spot + 1u) < count; spot += 1u)
-    {
-        const Complex w = points[spot].w;
-        if (!minimum_at(points, spot) || (c_abs(w) == 0.0))
-        {
-            continue;
-        }
-        const double clock = 0.5 * arith_log(squares[spot]);
-        const Complex f_rel = c_div(derivative_at(points, spot, dt, clock), w);
-        if (!c_zero(f_rel) && ((clock / c_abs(f_rel)) < 1.0))
-        {
-            doubles_push(sources, TWO_PI * squares[spot]);
-        }
-    }
-}
-
-/**
- * @brief The sources locked on ln n for every n to N, and the primes past N read from the certified zeros.
- *
- * @param[in] binary The device program [BORROWS].
- * @param[in] base   The first cell.
- * @param[in] count  The cells.
- * @param[in] rate   The points a zero.
- * @return           0 where every host check passes, else 1.
- * @note log F has the Dirichlet coefficients of zeta to N. The lock is Lambda(n) n^(-1/2), which is 0 at every n that
- *       is not a prime power. This reads back what F comes from, and checks that the code places the sources right.
- * @note By Landau, the zeros of Z in [T1, T2] sum to -((T2 - T1) / 2 pi) Lambda(x) / sqrt(x) for every x > 1. With a
- *       Hann taper w, D(x) = -(4 pi / (T2 - T1)) sqrt(x) sum of w cos(gamma ln x) reads Lambda(x). Each integer
- *       stands apart while x is under (T2 - T1) / 4 pi.
- * @note The code calls each x that reads past ln 2 / 2 a prime power. The sieve grades the calls, and the witness of
- *       Proth proves every one that his theorem reaches. The code reads the sum of D to x against psi(x).
- */
-static int main_primes(const char *binary, embed_i64 base, embed_i64 count, double rate)
-{
-    TuringConstants constants;
-    turing_constants(&constants);
-    Doubles sources = {NULL, 0u, 0u};
-    Doubles gammas = {NULL, 0u, 0u};
-    embed_i64 failed = 0;
-    embed_i64 top_n = 0;
-    for (embed_i64 at = base; at < (base + count); at += 1)
-    {
-        const double rise = turing_rises(at);
-        const embed_i64 fine_p = fine_bits(rate, rise);
-        Listing fine;
-        failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
-        double *const squares = squares_of(at, fine.count);
-        const double dt = TWO_PI * (squares[1] - squares[0]);
-        cell_sources(fine.points, fine.count, squares, dt, &sources);
-        zeros_located(fine.points, fine.count, squares, &gammas);
-        top_n = (at > top_n) ? at : top_n;
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  cell ");
-            mmgr_line_decimal_signed(output_line, (long long)at);
-            mmgr_line_put(output_line, " done, ");
-            mmgr_line_decimal(output_line, (unsigned long long)sources.count, 1u);
-            mmgr_line_put(output_line, " sources and ");
-            mmgr_line_decimal(output_line, (unsigned long long)gammas.count, 1u);
-            mmgr_line_put(output_line, " zeros so far");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        platform_cell_released(squares, platform_place_g_program_owner);
-        platform_cell_released(fine.points, platform_place_g_program_owner);
-    }
-    double *const lam_n = sieve_mangoldt(top_n);
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  the wave origins: ");
-        mmgr_line_decimal(output_line, (unsigned long long)sources.count, 1u);
-        mmgr_line_put(output_line, " sources, locked on ln n for n from 2 to N = ");
-        mmgr_line_decimal_signed(output_line, (long long)top_n);
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    primes_locked(&sources, lam_n, top_n);
     // the zeros located give the zeros' range, and cells with none give no range
     if (gammas.count == 0u)
     {
@@ -2398,7 +1921,24 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     // The reach is a small positive count.
     double *const reading = (double *)map_memory(platform_cell_cleared(
         (size_t)((reach > 0) ? reach : 0) + 2u, sizeof(double), platform_place_g_program_owner, 0));
-    primes_reading(&gammas, weights, scale, reach, reading);
+    for (embed_i64 integer = 2; integer <= reach; integer += 1)
+    {
+        const double lx = arith_log((double)integer);
+        double total = 0.0;
+        for (size_t at = 0u; at < gammas.count; at += 1u)
+        {
+            total += weights[at] * arith_cos(gammas.values[at] * lx);
+        }
+        reading[integer] = ((-scale) * arith_root((double)integer)) * total;
+        if ((integer % 500) == 0)
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "    read to ");
+            mmgr_line_decimal_signed(output_line, (long long)integer);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+    }
     const double threshold = arith_log(2.0) / 2.0;
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -2429,21 +1969,210 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         {
             continue;
         }
-        prime_band_row(lam, reading, threshold, low, high);
+        embed_i64 truth = 0;
+        embed_i64 called = 0;
+        embed_i64 right = 0;
+        Doubles ratios = {NULL, 0u, 0u};
+        for (embed_i64 integer = low; integer <= high; integer += 1)
+        {
+            const int is_power = lam[integer] > 0.0;
+            const int is_called = reading[integer] > threshold;
+            truth += is_power ? 1 : 0;
+            called += is_called ? 1 : 0;
+            right += (is_called && is_power) ? 1 : 0;
+            if (is_power)
+            {
+                doubles_push(&ratios, reading[integer] / lam[integer]);
+            }
+        }
+        char label[48];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(label, sizeof(label));
+            mmgr_line_decimal_signed(&buffer_line, (long long)low);
+            mmgr_line_put(&buffer_line, " to ");
+            mmgr_line_decimal_signed(&buffer_line, (long long)high);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        const double middle = (ratios.count > 0u) ? sorted_place(&ratios, ratios.count / 2u) : 0.0;
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put_columns(output_line, label, 14u);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)truth);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_right(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)called);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_right(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)right);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_right(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)(called - right));
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_right(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)(truth - right));
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_right(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, middle, 3u, 12u, EMBED_FALSE);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        platform_cell_released(ratios.values, platform_place_g_program_owner);
     }
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  every wrong call: ");
         platform_line_out_ended();
     }
-    prime_wrong_calls(lam, reading, threshold, reach);
+    int first_wrong = 1;
+    for (embed_i64 integer = 2; integer <= reach; integer += 1)
+    {
+        if ((reading[integer] > threshold) != (lam[integer] > 0.0))
+        {
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, first_wrong ? "" : ", ");
+                mmgr_line_decimal_signed(output_line, (long long)integer);
+                mmgr_line_put(output_line, " (D ");
+                mmgr_line_fixed(output_line, reading[integer], 3u, 0u, EMBED_FALSE);
+                mmgr_line_put(output_line, ", Lambda ");
+                mmgr_line_fixed(output_line, lam[integer], 3u, 0u, EMBED_FALSE);
+                mmgr_line_put(output_line, ")");
+                platform_line_out_ended();
+            }
+            first_wrong = 0;
+        }
+    }
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    prime_ratio_quantiles(lam, reading, reach);
-    prime_proth_calls(lam, reading, threshold, top_n, reach);
+    Doubles all_ratio = {NULL, 0u, 0u};
+    Doubles rest = {NULL, 0u, 0u};
+    for (embed_i64 integer = 2; integer <= reach; integer += 1)
+    {
+        if (lam[integer] > 0.0)
+        {
+            doubles_push(&all_ratio, reading[integer] / lam[integer]);
+        }
+        else
+        {
+            doubles_push(&rest, arith_abs(reading[integer]));
+        }
+    }
+    doubles_sort(&all_ratio);
+    doubles_sort(&rest);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  D / Lambda at the prime powers, 1/10/50/90/99: ");
+        platform_line_out_ended();
+    }
+    static const double RATIO_PLACES[5] = {0.01, 0.1, 0.5, 0.9, 0.99};
+    for (int at = 0; at < 5; at += 1)
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, (at > 0) ? " " : "");
+        mmgr_line_fixed(output_line, all_ratio.values[quantile_at(RATIO_PLACES[at], all_ratio.count)], 3u, 0u,
+                        EMBED_FALSE);
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "; |D| elsewhere, 50/90/99/max: ");
+        platform_line_out_ended();
+    }
+    static const double REST_PLACES[4] = {0.5, 0.9, 0.99, 1.0};
+    for (int at = 0; at < 4; at += 1)
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, (at > 0) ? " " : "");
+        mmgr_line_fixed(output_line, rest.values[quantile_at(REST_PLACES[at], rest.count)], 3u, 0u, EMBED_FALSE);
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    embed_i64 proved_prime = 0;
+    embed_i64 proved_composite = 0;
+    embed_i64 proved_other = 0;
+    embed_i64 disagree = 0;
+    for (embed_i64 integer = top_n + 1; integer <= reach; integer += 1)
+    {
+        if (reading[integer] <= threshold)
+        {
+            continue;
+        }
+        // The calls are positive and far below 2^63.
+        const ProthVerdict verdict = proth_verdict((embed_u64)integer);
+        if (verdict == PROTH_UNREACHED)
+        {
+            continue;
+        }
+        proved_prime += (verdict == PROTH_PRIME) ? 1 : 0;
+        proved_composite += (verdict == PROTH_COMPOSITE) ? 1 : 0;
+        proved_other += (verdict == PROTH_INCONCLUSIVE) ? 1 : 0;
+        int is_prime = lam[integer] > 0.0;
+        // The divisors stay below the root of the call, a small count.
+        const embed_i64 root = (embed_i64)whole_root((embed_u64)integer);
+        embed_i64 divisor = 2;
+        while (is_prime && (divisor <= root))
+        {
+            is_prime = (integer % divisor) != 0;
+            divisor += 1;
+        }
+        if ((verdict == PROTH_PRIME) != is_prime)
+        {
+            disagree += 1;
+        }
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  calls past N that Proth reaches: ");
+        mmgr_line_decimal_signed(output_line, (long long)proved_prime);
+        mmgr_line_put(output_line, " proved prime, ");
+        mmgr_line_decimal_signed(output_line, (long long)proved_composite);
+        mmgr_line_put(output_line, " proved composite, ");
+        mmgr_line_decimal_signed(output_line, (long long)proved_other);
+        mmgr_line_put(output_line, " otherwise; ");
+        mmgr_line_decimal_signed(output_line, (long long)disagree);
+        mmgr_line_put(output_line, " against the sieve");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -2465,7 +2194,43 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         {
             continue;
         }
-        psi_row(lam, reading, integer);
+        Sum psi = {0.0, 0.0};
+        Sum read = {0.0, 0.0};
+        for (embed_i64 term = 2; term <= integer; term += 1)
+        {
+            sum_add(&psi, lam[term]);
+        }
+        for (embed_i64 term = 2; term <= integer; term += 1)
+        {
+            sum_add(&read, reading[term]);
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)integer);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(output_line, linea_piece, 8u);
+            }
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, sum_value(&psi), 2u, 12u, EMBED_FALSE);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_fixed(output_line, sum_value(&read), 2u, 12u, EMBED_FALSE);
+            mmgr_line_put(output_line, " ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)integer);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_right(output_line, linea_piece, 12u);
+            }
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
     }
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -2481,6 +2246,12 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     platform_cell_released(reading, platform_place_g_program_owner);
     platform_cell_released(sources.values, platform_place_g_program_owner);
     platform_cell_released(gammas.values, platform_place_g_program_owner);
+    platform_cell_released(power_z.values, platform_place_g_program_owner);
+    platform_cell_released(other_z.values, platform_place_g_program_owner);
+    platform_cell_released(power_directions.values, platform_place_g_program_owner);
+    platform_cell_released(ratio.values, platform_place_g_program_owner);
+    platform_cell_released(all_ratio.values, platform_place_g_program_owner);
+    platform_cell_released(rest.values, platform_place_g_program_owner);
     return (failed == 0) ? 0 : 1;
 }
 
@@ -3263,32 +3034,6 @@ static int sources_reach(const Complex *places, size_t count, double t_a, double
 }
 
 /**
- * @brief Whether the pass of a pole of one of the sources meets the step.
- *
- * @param[in] places The sources [BORROWS].
- * @param[in] count  How many.
- * @param[in] clock  The clock at the step.
- * @param[in] rate   The rate of the cell.
- * @param[in] t_a    The step's first height.
- * @param[in] t_b    The step's last height.
- * @return           1 where one does, else 0.
- */
-static int sources_pole(const Complex *places, size_t count, double clock, double rate, double t_a, double t_b)
-{
-    int pole = 0;
-    for (size_t source = 0u; source < count; source += 1u)
-    {
-        double low = 0.0;
-        double high = 0.0;
-        if (pole_passes(places[source], clock, rate, &low, &high) && (low <= t_b) && (high >= t_a))
-        {
-            pole = 1;
-        }
-    }
-    return pole;
-}
-
-/**
  * @brief The flags of each rule on each coarse step of a cell.
  *
  * @param[in]     fine    The fine points, with F'/F [BORROWS].
@@ -3339,7 +3084,16 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
             end += 1;
         }
         hits[TWIST_MODEL] = same && model;
-        const int pole = sources_pole(places, place_count, clock, rate, t_a, t_b);
+        int pole = 0;
+        for (size_t source = 0u; source < place_count; source += 1u)
+        {
+            double low = 0.0;
+            double high = 0.0;
+            if (pole_passes(places[source], clock, rate, &low, &high) && (low <= t_b) && (high >= t_a))
+            {
+                pole = 1;
+            }
+        }
         hits[5] = pole;
         hits[6] = pole || hermite;
         hits[7] = pole || hermite || hits[TWIST_MODEL];
@@ -3795,48 +3549,6 @@ static embed_i64 whole_of(const char *text)
 typedef int (*RatedMode)(const char *binary, embed_i64 base, embed_i64 count, double rate);
 
 /**
- * @brief Runs a mode that takes a base, a count of cells and a rate, once its arguments pass their checks.
- *
- * @param[in] run  The mode.
- * @param[in] name The mode's name, for its usage line [BORROWS].
- * @param[in] argc The count of arguments.
- * @param[in] argv The arguments [BORROWS].
- * @return         The mode's outcome, or 2 on a usage error.
- */
-static int main_rated(RatedMode run, const char *name, int argc, char **argv)
-{
-    if (argc < 6)
-    {
-        {
-            EngineNote engine_note;
-            engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "usage: exact_zeta_miss_map <binary> ");
-            mmgr_line_put(&engine_note.line, name);
-            mmgr_line_put(&engine_note.line, " <base> <cells> <rate>");
-            mmgr_line_ch(&engine_note.line, '\n');
-            engine_note_written(&engine_note);
-        }
-        return 2;
-    }
-    // A cell is a count from 0. The fine points of a negative cell step backward, and no mode reads them
-    const embed_i64 base = whole_of(argv[3]);
-    if (base < 0)
-    {
-        {
-            EngineNote engine_note;
-            engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "the base cell is 0 or more: ");
-            mmgr_line_put(&engine_note.line, argv[3]);
-            mmgr_line_ch(&engine_note.line, '\n');
-            engine_note_written(&engine_note);
-        }
-        return 2;
-    }
-    return run(argv[1], base, whole_of(argv[4]),
-               EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL));
-}
-
-/**
  * @brief Runs the mode that the arguments name.
  *
  * @param[in] argc The count of arguments.
@@ -3869,7 +3581,35 @@ int program_main(int argc, char **argv)
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = RATED[at],
                        .ci = EMBED_FALSE))
         {
-            return main_rated(RUNS[at], RATED[at], argc, argv);
+            if (argc < 6)
+            {
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "usage: exact_zeta_miss_map <binary> ");
+                    mmgr_line_put(&engine_note.line, RATED[at]);
+                    mmgr_line_put(&engine_note.line, " <base> <cells> <rate>");
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
+                return 2;
+            }
+            // A cell is a count from 0. The fine points of a negative cell step backward, and no mode reads them
+            const embed_i64 base = whole_of(argv[3]);
+            if (base < 0)
+            {
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "the base cell is 0 or more: ");
+                    mmgr_line_put(&engine_note.line, argv[3]);
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
+                return 2;
+            }
+            return RUNS[at](binary, base, whole_of(argv[4]),
+                            EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL));
         }
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "e",

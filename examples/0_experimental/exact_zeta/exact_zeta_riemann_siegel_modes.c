@@ -273,35 +273,6 @@ static void make_folder(const char *path)
 }
 
 /**
- * @brief The sign changes of D, E and Z over the rows of a cell.
- *
- * @param[in]  rows  The rows [BORROWS].
- * @param[in]  steps The last row.
- * @param[out] flags A row of flags, steps + 1 of them at least [BORROWS].
- * @param[out] flips The changes of D, E and Z [BORROWS].
- */
-static void sphere_flips(const Ball *rows, embed_i64 steps, int *flags, size_t flips[3])
-{
-    for (int which = 0; which < 3; which += 1)
-    {
-        for (embed_i64 j = 0; j <= steps; j += 1)
-        {
-            const OriorExactInteger *value = &rows[j].z;
-            if (which == 0)
-            {
-                value = &rows[j].d;
-            }
-            else if (which == 1)
-            {
-                value = &rows[j].e;
-            }
-            flags[j] = value->sign > 0;
-        }
-        flips[which] = sign_changes(flags, (size_t)steps + 1u, NULL);
-    }
-}
-
-/**
  * @brief The main of the sphere mode: the ball over cells first to last on 2^m parts, its trace in build/sphere.
  *
  * @param[in] first  The first cell.
@@ -391,7 +362,23 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
             gap = (z_cmp(&size, &gap) > 0) ? size : gap;
         }
         size_t flips[3];
-        sphere_flips(rows, steps, flags, flips);
+        for (int which = 0; which < 3; which += 1)
+        {
+            for (embed_i64 j = 0; j <= steps; j += 1)
+            {
+                const OriorExactInteger *value = &rows[j].z;
+                if (which == 0)
+                {
+                    value = &rows[j].d;
+                }
+                else if (which == 1)
+                {
+                    value = &rows[j].e;
+                }
+                flags[j] = value->sign > 0;
+            }
+            flips[which] = sign_changes(flags, (size_t)steps + 1u, NULL);
+        }
         for (embed_i64 j = 0; j <= (2 * steps); j += 1)
         {
             DecimalPair p;
@@ -1217,148 +1204,6 @@ static void gram_point_signs(MotionCell *cell, GramSigns *gram, const OriorExact
 }
 
 /**
- * @brief Gram's law as agreement at lag 2: for each ball, the pairs of certified signs two Gram points apart, and how
- *        many agree.
- *
- * @param[in]  gram       The signs of each ball [BORROWS].
- * @param[in]  ball_count The balls.
- * @param[out] agree      The pairs that agree, for each ball [BORROWS].
- * @param[out] pairs      The pairs, for each ball [BORROWS].
- */
-static void gram_agreement(const GramSigns *gram, size_t ball_count, embed_i64 *agree, embed_i64 *pairs)
-{
-    for (size_t ball = 0u; ball < ball_count; ball += 1u)
-    {
-        const GramSigns *const signs = &gram[ball];
-        for (size_t at = 0u; (at + 2u) < signs->capacity; at += 1u)
-        {
-            if ((signs->sign[at] >= 0) && (signs->sign[at + 2u] >= 0))
-            {
-                pairs[ball] += 1;
-                agree[ball] += signs->sign[at] == signs->sign[at + 2u];
-            }
-        }
-    }
-}
-
-/**
- * @brief The excess of each ball's zeros over the flips, added to its total.
- *
- * @param[in]     cell       The cell [BORROWS].
- * @param[in]     ball_count The balls.
- * @param[in]     flips      The flips of the frame.
- * @param[out]    excess     The excess of each ball [BORROWS].
- * @param[in,out] totals     The total of each ball [BORROWS].
- * @return                   The intervals that the nulls leave open.
- */
-static embed_i64 cell_excess(const MotionCell *cell, size_t ball_count, embed_i64 flips, embed_i64 *excess,
-                             embed_i64 *totals)
-{
-    embed_i64 open_nulls = 0;
-    for (size_t ball = 0u; ball < ball_count; ball += 1u)
-    {
-        excess[ball] = cell->zeros[ball] - flips;
-        totals[ball] += excess[ball];
-        open_nulls += (ball > 0u) ? cell->open[ball] : 0;
-    }
-    return open_nulls;
-}
-
-/**
- * @brief Rice's count of the zeros that the cell expects, from the rate of the waves at each grid point.
- *
- * @param[in]  grid       The grid [BORROWS].
- * @param[in]  grid_count Its points.
- * @param[in]  cell       The cell [BORROWS].
- * @param[out] expected   The count at the scale.
- */
-static void rice_expected(const MotionPoint *grid, size_t grid_count, const MotionCell *cell,
-                          OriorExactInteger *expected)
-{
-    OriorExactInteger harmonic;
-    orior_exact_zero(&harmonic);
-    for (embed_i64 n = 1; n <= cell->nu; n += 1)
-    {
-        OriorExactInteger under;
-        OriorExactInteger part;
-        z_set(&under, n);
-        z_floor_div(&cell->scale, &under, &part);
-        z_add(&harmonic, &part, &harmonic);
-    }
-    orior_exact_zero(expected);
-    for (size_t j = 0u; j < grid_count; j += 1u)
-    {
-        OriorExactInteger value;
-        z_mul(&grid[j].rate_sum, &cell->scale, &value);
-        z_floor_div(&value, &harmonic, &value);
-        z_isqrt(&value, &value);
-        // j is below the grid count.
-        z_mul_small(&value, 4 * ((cell->nu << cell->bits) + (embed_i64)j), &value);
-        floor_bits(&value, cell->bits, &value);
-        z_mul_small(&value, ((j == 0u) || ((j + 1u) == grid_count)) ? 1 : 2, &value);
-        z_add(expected, &value, expected);
-    }
-    floor_bits(expected, cell->bits + 1, expected);
-}
-
-/**
- * @brief The signs of each ball at each Gram point of the cell, found between the grid points that bracket it.
- *
- * @param[in,out] cell       The cell.
- * @param[in]     grid       The grid [BORROWS].
- * @param[in]     grid_count Its points.
- * @param[in,out] gram       The signs of each ball at the Gram points.
- * @param[in]     big_pi     Pi at the working digits [BORROWS].
- * @param[in]     work       The working digits.
- * @return                   The flips of the frame over the cell.
- */
-static embed_i64 motion_gram(MotionCell *cell, const MotionPoint *grid, size_t grid_count, GramSigns *gram,
-                             const OriorExactInteger *big_pi, embed_i32 work)
-{
-    embed_i64 *const index = (embed_i64 *)siegel_memory(
-        platform_cell_taken(grid_count * sizeof(embed_i64), platform_place_g_program_owner, 0));
-    for (size_t j = 0u; j < grid_count; j += 1u)
-    {
-        OriorExactInteger ratio;
-        z_floor_div(&grid[j].theta, big_pi, &ratio);
-        index[j] = z_small(&ratio);
-    }
-    const embed_i64 flips = index[grid_count - 1u] - index[0];
-    for (size_t j = 0u; (j + 1u) < grid_count; j += 1u)
-    {
-        for (embed_i64 k = index[j] + 1; k <= index[j + 1u]; k += 1)
-        {
-            gram_point_signs(cell, gram, big_pi, j, k, work);
-        }
-    }
-    platform_cell_released(index, platform_place_g_program_owner);
-    return flips;
-}
-
-/**
- * @brief The turns of each null of a cell. The locked nulls come first and the unlocked ones after, with each draw
- *        from its own seed.
- *
- * @param[in]  heads The heads of the waves [BORROWS].
- * @param[in]  cell  The cell [BORROWS].
- * @param[in]  draws The draws of each null.
- * @param[out] balls The turns of each ball, the identity first [BORROWS].
- */
-static void motion_nulls(const OriorExactInteger (*heads)[2], const MotionCell *cell, embed_i64 draws,
-                         OriorExactInteger (**balls)[2])
-{
-    for (int locked_pass = 0; locked_pass < 2; locked_pass += 1)
-    {
-        for (embed_i64 k = 0; k < draws; k += 1)
-        {
-            const size_t ball = 1u + ((size_t)locked_pass * (size_t)draws) + (size_t)k;
-            // The seed of each draw is a small offset from the seed of the shuffles.
-            null_turns(heads, cell->nu, locked_pass == 0, SHUFFLE_SEED + (embed_u32)k, &cell->scale, balls[ball]);
-        }
-    }
-}
-
-/**
  * @brief The main of the motion mode: the ball over cells first to last against its locked and unlocked nulls.
  *
  * @param[in] first  The first cell. Cells start at 6, where t >= 200 and the bound of Gabcke holds.
@@ -1459,7 +1304,15 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
             balls[0][n][0] = cell.scale;
             orior_exact_zero(&balls[0][n][1]);
         }
-        motion_nulls(heads, &cell, draws, balls);
+        for (int locked_pass = 0; locked_pass < 2; locked_pass += 1)
+        {
+            for (embed_i64 k = 0; k < draws; k += 1)
+            {
+                const size_t ball = 1u + ((size_t)locked_pass * (size_t)draws) + (size_t)k;
+                // The seed of each draw is a small offset from the seed of the shuffles.
+                null_turns(heads, nu, locked_pass == 0, SHUFFLE_SEED + (embed_u32)k, &cell.scale, balls[ball]);
+            }
+        }
         cell.balls = balls;
         budgets(nu, work, cell.bounds, &cell.rho);
         cell.zeros = (embed_i64 *)siegel_memory(
@@ -1489,12 +1342,56 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
             z_set(&numerator, (embed_i64)j);
             motion_walk(&cell, &numerator, bits, &grid[j], &grid[j + 1u], all, ball_count);
         }
-        const embed_i64 flips = motion_gram(&cell, grid, grid_count, gram, &big_pi, work);
+        embed_i64 *const index = (embed_i64 *)siegel_memory(
+            platform_cell_taken(grid_count * sizeof(embed_i64), platform_place_g_program_owner, 0));
+        for (size_t j = 0u; j < grid_count; j += 1u)
+        {
+            OriorExactInteger ratio;
+            z_floor_div(&grid[j].theta, &big_pi, &ratio);
+            index[j] = z_small(&ratio);
+        }
+        const embed_i64 flips = index[grid_count - 1u] - index[0];
+        for (size_t j = 0u; (j + 1u) < grid_count; j += 1u)
+        {
+            for (embed_i64 k = index[j] + 1; k <= index[j + 1u]; k += 1)
+            {
+                gram_point_signs(&cell, gram, &big_pi, j, k, work);
+            }
+        }
+        OriorExactInteger harmonic;
+        orior_exact_zero(&harmonic);
+        for (embed_i64 n = 1; n <= nu; n += 1)
+        {
+            OriorExactInteger under;
+            OriorExactInteger part;
+            z_set(&under, n);
+            z_floor_div(&cell.scale, &under, &part);
+            z_add(&harmonic, &part, &harmonic);
+        }
         OriorExactInteger expected;
-        rice_expected(grid, grid_count, &cell, &expected);
+        orior_exact_zero(&expected);
+        for (size_t j = 0u; j < grid_count; j += 1u)
+        {
+            OriorExactInteger value;
+            z_mul(&grid[j].rate_sum, &cell.scale, &value);
+            z_floor_div(&value, &harmonic, &value);
+            z_isqrt(&value, &value);
+            // j is below the grid count.
+            z_mul_small(&value, 4 * ((nu << bits) + (embed_i64)j), &value);
+            floor_bits(&value, bits, &value);
+            z_mul_small(&value, ((j == 0u) || ((j + 1u) == grid_count)) ? 1 : 2, &value);
+            z_add(&expected, &value, &expected);
+        }
+        floor_bits(&expected, bits + 1, &expected);
         embed_i64 *const excess = (embed_i64 *)siegel_memory(
             platform_cell_taken(ball_count * sizeof(embed_i64), platform_place_g_program_owner, 0));
-        const embed_i64 open_nulls = cell_excess(&cell, ball_count, flips, excess, totals);
+        embed_i64 open_nulls = 0;
+        for (size_t ball = 0u; ball < ball_count; ball += 1u)
+        {
+            excess[ball] = cell.zeros[ball] - flips;
+            totals[ball] += excess[ball];
+            open_nulls += (ball > 0u) ? cell.open[ball] : 0;
+        }
         const size_t draw_count = (size_t)draws;
         char texts[4][256];
         OriorExactInteger read;
@@ -1553,6 +1450,7 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         }
         platform_file_flush(out);
         platform_cell_released(excess, platform_place_g_program_owner);
+        platform_cell_released(index, platform_place_g_program_owner);
         for (size_t j = 0u; j < grid_count; j += 1u)
         {
             motion_point_free(&grid[j]);
@@ -1573,7 +1471,18 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         platform_cell_cleared(ball_count, sizeof(embed_i64), platform_place_g_program_owner, 0));
     embed_i64 *const pairs = (embed_i64 *)siegel_memory(
         platform_cell_cleared(ball_count, sizeof(embed_i64), platform_place_g_program_owner, 0));
-    gram_agreement(gram, ball_count, agree, pairs);
+    for (size_t ball = 0u; ball < ball_count; ball += 1u)
+    {
+        const GramSigns *const signs = &gram[ball];
+        for (size_t at = 0u; (at + 2u) < signs->capacity; at += 1u)
+        {
+            if ((signs->sign[at] >= 0) && (signs->sign[at + 2u] >= 0))
+            {
+                pairs[ball] += 1;
+                agree[ball] += signs->sign[at] == signs->sign[at + 2u];
+            }
+        }
+    }
     const size_t draw_count = (size_t)draws;
     {
         mmgr_line_put(platform_file_line(out), "  over cells ");
@@ -1766,122 +1675,6 @@ static void put_words(PlatformFile *handle, const OriorExactInteger *value, embe
 }
 
 /**
- * @brief The real and the imaginary part of one point from its line of the device's output.
- *
- * @param[in]  line      The line, its limbs in hexadecimal [BORROWS].
- * @param[in]  out_limbs The limbs of the line.
- * @param[in]  places    The offset and the bits of each part [BORROWS].
- * @param[out] value     The two parts [BORROWS].
- */
-static void tail_word_parts(char *line, long long out_limbs, const long long places[2][2], OriorExactInteger value[2])
-{
-    OriorExactInteger word;
-    orior_exact_zero(&word);
-    char *cursor = line;
-    for (long long limb = 0; (limb < out_limbs) && (limb < (long long)ORIOR_EXACT_LIMBS); limb += 1)
-    {
-        word.limb[limb] = (embed_u32)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = cursor,
-                                                               .end = (const char **)(&cursor), .base = 16);
-    }
-    word.sign = 0;
-    for (long long limb = 0; limb < out_limbs; limb += 1)
-    {
-        if (word.limb[limb] != 0u)
-        {
-            word.sign = 1;
-            break;
-        }
-    }
-    for (int part = 0; part < 2; part += 1)
-    {
-        OriorExactInteger shifted;
-        floor_bits(&word, places[part][0], &shifted);
-        OriorExactInteger modulus;
-        z_two_to(places[part][1], &modulus);
-        z_mod(&shifted, &modulus, &value[part]);
-        OriorExactInteger high;
-        z_two_to(places[part][1] - 1, &high);
-        if (z_cmp(&value[part], &high) >= 0)
-        {
-            z_sub(&value[part], &modulus, &value[part]);
-        }
-    }
-}
-
-/**
- * @brief The bits of each rho field, as wide as the widest rho, and the offset of each field past the first three.
- *
- * @param[in]     rho         The rho values [BORROWS].
- * @param[in]     n_sum       The terms of the sum.
- * @param[in]     one         1 [BORROWS].
- * @param[in]     field_count How many fields.
- * @param[in,out] bits        The bits of each field, the first three set [BORROWS].
- * @param[in,out] offsets     The offset of each field [BORROWS].
- */
-static void tail_fields_laid(const OriorExactInteger *rho, embed_i64 n_sum, const OriorExactInteger *one,
-                             size_t field_count, embed_i64 *bits, embed_i64 *offsets)
-{
-    embed_i64 rho_bits = signed_bits(one);
-    for (embed_i64 k = 0; k < (n_sum - 1); k += 1)
-    {
-        const embed_i64 these = signed_bits(&rho[k]);
-        rho_bits = (these > rho_bits) ? these : rho_bits;
-    }
-    for (size_t at = 3u; at < field_count; at += 1u)
-    {
-        bits[at] = rho_bits;
-    }
-    offsets[0] = 0;
-    offsets[1] = 0;
-    offsets[2] = bits[1];
-    for (size_t at = 3u; at < field_count; at += 1u)
-    {
-        offsets[at] = offsets[at - 1u] + bits[at - 1u];
-    }
-}
-
-/**
- * @brief The widest bound of a term of the tail, over each k to n_sum, at the scale.
- *
- * @param[in]     n_sum     The terms of the sum.
- * @param[in]     top_small The power of two past the widest t.
- * @param[in]     scale     The scale [BORROWS].
- * @param[in]     one       1 [BORROWS].
- * @param[in,out] widest    The widest bound, 0 at the start.
- */
-static void tail_widest(embed_i64 n_sum, embed_i64 top_small, const OriorExactInteger *scale,
-                        const OriorExactInteger *one, OriorExactInteger *widest)
-{
-    for (embed_i64 k = 1; k <= n_sum; k += 1)
-    {
-        ZetaRational bernoulli;
-        zeta_bernoulli(k, &bernoulli);
-        OriorExactInteger grown;
-        z_set(&grown, 1);
-        for (embed_i64 j = 0; j < ((2 * k) - 1); j += 1)
-        {
-            z_mul_small(&grown, top_small + j + 1, &grown);
-        }
-        OriorExactInteger bound;
-        z_abs(&bernoulli.top, &bound);
-        z_mul(&bound, &grown, &bound);
-        z_mul(&bound, scale, &bound);
-        OriorExactInteger under = bernoulli.under;
-        for (embed_i64 j = 0; j < ((2 * k) - 1); j += 1)
-        {
-            z_mul_small(&under, n_sum, &under);
-        }
-        z_floor_div(&bound, &under, &bound);
-        z_add(&bound, one, &bound);
-        OriorExactInteger reach;
-        z_set(&reach, top_small + (2 * k) + 2);
-        z_mul(&reach, &reach, &reach);
-        z_mul(&bound, &reach, &bound);
-        *widest = (z_cmp(&bound, widest) > 0) ? bound : *widest;
-    }
-}
-
-/**
  * @brief C at each t, each real and imaginary part at the digits, from the device.
  *
  * @param[in,out] tail   The device [BORROWS].
@@ -1948,7 +1741,33 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, size_t cou
     }
     OriorExactInteger widest;
     orior_exact_zero(&widest);
-    tail_widest(n_sum, top_small, &scale, &one, &widest);
+    for (embed_i64 k = 1; k <= n_sum; k += 1)
+    {
+        ZetaRational bernoulli;
+        zeta_bernoulli(k, &bernoulli);
+        OriorExactInteger grown;
+        z_set(&grown, 1);
+        for (embed_i64 j = 0; j < ((2 * k) - 1); j += 1)
+        {
+            z_mul_small(&grown, top_small + j + 1, &grown);
+        }
+        OriorExactInteger bound;
+        z_abs(&bernoulli.top, &bound);
+        z_mul(&bound, &grown, &bound);
+        z_mul(&bound, &scale, &bound);
+        OriorExactInteger under = bernoulli.under;
+        for (embed_i64 j = 0; j < ((2 * k) - 1); j += 1)
+        {
+            z_mul_small(&under, n_sum, &under);
+        }
+        z_floor_div(&bound, &under, &bound);
+        z_add(&bound, &one, &bound);
+        OriorExactInteger reach;
+        z_set(&reach, top_small + (2 * k) + 2);
+        z_mul(&reach, &reach, &reach);
+        z_mul(&bound, &reach, &bound);
+        widest = (z_cmp(&bound, &widest) > 0) ? bound : widest;
+    }
     const embed_i64 width = signed_bits(&widest) + 2;
     const size_t field_count = 3u + (size_t)(n_sum - 1);
     embed_i64 *const bits = (embed_i64 *)siegel_memory(
@@ -1960,7 +1779,23 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, size_t cou
     bits[0] = signed_bits(&value);
     bits[1] = z_bit_length(&scale) + 1;
     bits[2] = z_bit_length(&scale) + 1;
-    tail_fields_laid(rho, n_sum, &one, field_count, bits, offsets);
+    embed_i64 rho_bits = signed_bits(&one);
+    for (embed_i64 k = 0; k < (n_sum - 1); k += 1)
+    {
+        const embed_i64 these = signed_bits(&rho[k]);
+        rho_bits = (these > rho_bits) ? these : rho_bits;
+    }
+    for (size_t at = 3u; at < field_count; at += 1u)
+    {
+        bits[at] = rho_bits;
+    }
+    offsets[0] = 0;
+    offsets[1] = 0;
+    offsets[2] = bits[1];
+    for (size_t at = 3u; at < field_count; at += 1u)
+    {
+        offsets[at] = offsets[at - 1u] + bits[at - 1u];
+    }
     const embed_i64 point_limbs = (bits[0] + 31) / 32;
     const embed_i64 shared_bits = offsets[field_count - 1u] + bits[field_count - 1u];
     const embed_i64 shared_limbs = (shared_bits + 31) / 32;
@@ -2068,8 +1903,38 @@ static int tail_coefficients(DeviceTail *tail, const DecimalPair *ts, size_t cou
         {
             zeta_stop("the device output is short");
         }
+        OriorExactInteger word;
+        orior_exact_zero(&word);
+        char *cursor = line;
+        for (long long limb = 0; (limb < out_limbs) && (limb < (long long)ORIOR_EXACT_LIMBS); limb += 1)
+        {
+            word.limb[limb] = (embed_u32)(unsigned long)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = cursor,
+                                                                   .end = (const char **)(&cursor), .base = 16);
+        }
+        word.sign = 0;
+        for (long long limb = 0; limb < out_limbs; limb += 1)
+        {
+            if (word.limb[limb] != 0u)
+            {
+                word.sign = 1;
+                break;
+            }
+        }
         const long long places[2][2] = {{re_offset, re_bits}, {im_offset, im_bits}};
-        tail_word_parts(line, out_limbs, places, values[at]);
+        for (int part = 0; part < 2; part += 1)
+        {
+            OriorExactInteger shifted;
+            floor_bits(&word, places[part][0], &shifted);
+            OriorExactInteger modulus;
+            z_two_to(places[part][1], &modulus);
+            z_mod(&shifted, &modulus, &values[at][part]);
+            OriorExactInteger high;
+            z_two_to(places[part][1] - 1, &high);
+            if (z_cmp(&values[at][part], &high) >= 0)
+            {
+                z_sub(&values[at][part], &modulus, &values[at][part]);
+            }
+        }
     }
     int same = 0;
     if (platform_file_text_read(line, sizeof(line), output) != NULL)

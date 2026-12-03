@@ -249,55 +249,6 @@ embed_i64 py_round(double value)
 }
 
 /**
- * @brief A double's significant digits in the plain form, at the point that the exponent moves.
- *
- * @param[out] text        The text [BORROWS].
- * @param[in]  capacity    Its bytes.
- * @param[in]  significant The significant digits [BORROWS].
- * @param[in]  precision   How many.
- * @param[in]  exponent    The decimal exponent, from -4 to 15.
- * @param[in]  negative    1 where the value is below 0.
- * @param[in]  dot_zero    1 where a whole value ends in .0.
- */
-static void py_repr_plain(char *text, size_t capacity, const char *significant, int precision, int exponent,
-                          int negative, int dot_zero)
-{
-    VerbaLinea buffer_line = mmgr_line_over(text, capacity);
-    mmgr_line_put(&buffer_line, negative ? "-" : "");
-    if (exponent < 0)
-    {
-        // a value below 1: a zero, the point, the zeros that the exponent names, and the digits
-        mmgr_line_put(&buffer_line, "0.");
-        for (int zero = 0; zero < (-exponent - 1); zero += 1)
-        {
-            mmgr_line_ch(&buffer_line, '0');
-        }
-        // Explicit cast takes the count of the digits, from 1 to 17, as unsigned
-        (void)mmgr_line_put_n(&buffer_line, significant, (size_t)precision);
-    }
-    else
-    {
-        // a value of 1 or more: the digits of the whole part, zeros where the digits run out, then the rest after a
-        // point
-        for (int at = 0; at <= exponent; at += 1)
-        {
-            mmgr_line_ch(&buffer_line, (at < precision) ? significant[at] : '0');
-        }
-        if (exponent < (precision - 1))
-        {
-            mmgr_line_ch(&buffer_line, '.');
-            // Explicit cast takes the count of the digits after the point, from 1 to 16, as unsigned
-            (void)mmgr_line_put_n(&buffer_line, significant + exponent + 1, (size_t)(precision - 1 - exponent));
-        }
-        else if (dot_zero)
-        {
-            mmgr_line_put(&buffer_line, ".0");
-        }
-    }
-    (void)mmgr_line_finish(&buffer_line);
-}
-
-/**
  * @brief The shortest digits of a double that read back to it, as repr of CPython writes them.
  *
  * @param[in]  value    The double.
@@ -370,7 +321,39 @@ void py_repr(double value, int dot_zero, char *text, size_t capacity)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = significant + 1, .src = digits + negative + 2,
                // Explicit cast takes the count of the digits after the point, from 0 to 16, as unsigned
                .bytes = (precision > 1) ? (size_t)(precision - 1) : 0u);
-    py_repr_plain(text, capacity, significant, precision, exponent, negative, dot_zero);
+    VerbaLinea buffer_line = mmgr_line_over(text, capacity);
+    mmgr_line_put(&buffer_line, negative ? "-" : "");
+    if (exponent < 0)
+    {
+        // a value below 1: a zero, the point, the zeros that the exponent names, and the digits
+        mmgr_line_put(&buffer_line, "0.");
+        for (int zero = 0; zero < (-exponent - 1); zero += 1)
+        {
+            mmgr_line_ch(&buffer_line, '0');
+        }
+        // Explicit cast takes the count of the digits, from 1 to 17, as unsigned
+        (void)mmgr_line_put_n(&buffer_line, significant, (size_t)precision);
+    }
+    else
+    {
+        // a value of 1 or more: the digits of the whole part, zeros where the digits run out, then the rest after a
+        // point
+        for (int at = 0; at <= exponent; at += 1)
+        {
+            mmgr_line_ch(&buffer_line, (at < precision) ? significant[at] : '0');
+        }
+        if (exponent < (precision - 1))
+        {
+            mmgr_line_ch(&buffer_line, '.');
+            // Explicit cast takes the count of the digits after the point, from 1 to 16, as unsigned
+            (void)mmgr_line_put_n(&buffer_line, significant + exponent + 1, (size_t)(precision - 1 - exponent));
+        }
+        else if (dot_zero)
+        {
+            mmgr_line_put(&buffer_line, ".0");
+        }
+    }
+    (void)mmgr_line_finish(&buffer_line);
 }
 
 /**
@@ -949,32 +932,6 @@ static int gap_order(const void *left, const void *right)
 }
 
 /**
- * @brief A miss put at the end of the list, which grows where it is full.
- *
- * @param[in,out] misses The list.
- * @param[in]     start  The coarse point before.
- * @param[in]     finish The coarse point after.
- * @param[in]     first  The first fine zero.
- * @param[in]     second The second fine zero.
- */
-static void miss_append(Misses *misses, size_t start, size_t finish, Zero first, Zero second)
-{
-    if (misses->count >= misses->capacity)
-    {
-        misses->capacity = (misses->capacity == 0u) ? 64u : (misses->capacity * 2u);
-        misses->values =
-            (Miss *)map_memory(platform_cell_grown(misses->values, misses->count * sizeof(Miss),
-                                                   misses->capacity * sizeof(Miss), platform_place_g_program_owner, 0));
-    }
-    Miss *const miss = &misses->values[misses->count];
-    miss->start = start;
-    miss->finish = finish;
-    miss->first = first;
-    miss->second = second;
-    misses->count += 1u;
-}
-
-/**
  * @brief Each pair that a coarse lattice hides: the coarse step it hides in, and the two fine zeros.
  *
  * @param[in]  coarse       The coarse points [BORROWS].
@@ -1062,7 +1019,19 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
             taken[first] = 1u;
             taken[first + 1u] = 1u;
             taken_count += 2;
-            miss_append(misses, start, finish, inside[first], inside[first + 1u]);
+            if (misses->count >= misses->capacity)
+            {
+                misses->capacity = (misses->capacity == 0u) ? 64u : (misses->capacity * 2u);
+                misses->values = (Miss *)map_memory(platform_cell_grown(misses->values, misses->count * sizeof(Miss),
+                                                                        misses->capacity * sizeof(Miss),
+                                                                        platform_place_g_program_owner, 0));
+            }
+            Miss *const miss = &misses->values[misses->count];
+            miss->start = start;
+            miss->finish = finish;
+            miss->first = inside[first];
+            miss->second = inside[first + 1u];
+            misses->count += 1u;
         }
     }
     platform_cell_released(inside, platform_place_g_program_owner);
@@ -1912,145 +1881,56 @@ static void figure_begin(Figure *out, int width, int height)
 }
 
 /**
- * @brief The span of the curves of the misses on display. It is the largest size of a point of any. Three times the
- *        95th percentile of their heights bounds it.
+ * @brief The map as an SVG: three polar panels, the turn against the distance from the track, the radii, and the
+ *        curves.
  *
- * @param[in] misses    The misses [BORROWS].
- * @param[in] displayed How many show.
- * @return              The span, 1 where no curve has a point.
+ * @param[in]  misses The misses [BORROWS].
+ * @param[in]  radii  The radii [BORROWS].
+ * @param[in]  folder The folder [BORROWS].
+ * @param[out] path   The path of the map [BORROWS]. PATH_BYTES of them.
  */
-static double curves_span(const Placements *misses, size_t displayed)
+static void draw(const Placements *misses, const Doubles *radii, const char *folder, char path[PATH_BYTES])
 {
-    double span = 0.0;
-    int any = 0;
-    double *const heights =
-        (double *)map_memory(platform_cell_taken((displayed + 1u) * sizeof(double), platform_place_g_program_owner, 0));
-    for (size_t at = 0u; at < displayed; at += 1u)
+    Figure out;
+    platform_text_begun(&out, FIGURE_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    figure_begin(&out, 3 * PANEL, 2 * PANEL);
+    const double top_radius = field_ninety_fifth(misses, FIELD_RADIUS);
+    polar(&out, 0, 0, misses, FIELD_ANGLE, FIELD_RADII, "from the center, heading at 0, in radii", top_radius);
+    polar(&out, PANEL, 0, misses, FIELD_ANGLE, FIELD_UNITS, "the same, in units", top_radius);
+    polar(&out, 2 * PANEL, 0, misses, FIELD_RESIDUAL_ANGLE, FIELD_RESIDUAL_RADII,
+          "from the steady arc, the spin taken out, in radii", top_radius);
+    Box box = axes(&out, 0, PANEL, "the turn before against the distance from the arc",
+                   "turn over the last step, radians", "distance from the arc, radii");
+    double spin_low = (misses->count > 0u) ? misses->values[0].spin : 0.0;
+    double spin_high = spin_low;
+    for (size_t at = 1u; at < misses->count; at += 1u)
+    {
+        spin_low = (misses->values[at].spin < spin_low) ? misses->values[at].spin : spin_low;
+        spin_high = (misses->values[at].spin > spin_high) ? misses->values[at].spin : spin_high;
+    }
+    double reach = field_ninety_fifth(misses, FIELD_RESIDUAL_RADII);
+    reach = (reach != 0.0) ? reach : 1.0;
+    for (size_t at = 0u; at < misses->count; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
-        double height = 0.0;
-        for (size_t row = 0u; row < miss->curve_count; row += 1u)
+        const double span = ((spin_high - spin_low) != 0.0) ? (spin_high - spin_low) : 1.0;
+        const double across = box.left + (((double)(box.right - box.left) * (miss->spin - spin_low)) / span);
+        const double ratio = miss->residual_radii / reach;
+        const double up = box.bottom - ((double)(box.bottom - box.top) * ((ratio < 1.0) ? ratio : 1.0));
+        char color[64];
+        shade(color, sizeof(color), miss->radius, top_radius);
         {
-            double size = arith_abs(miss->curve[row][0]);
-            size = (arith_abs(miss->curve[row][1]) > size) ? arith_abs(miss->curve[row][1]) : size;
-            size = (arith_abs(miss->curve[row][2]) > size) ? arith_abs(miss->curve[row][2]) : size;
-            span = (!any || (size > span)) ? size : span;
-            any = 1;
-            height =
-                ((row == 0u) || (arith_abs(miss->curve[row][2]) > height)) ? arith_abs(miss->curve[row][2]) : height;
+            mmgr_line_put(&out.line, "<circle cx=\"");
+            mmgr_line_fixed(&out.line, (double)(across), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" cy=\"");
+            mmgr_line_fixed(&out.line, (double)(up), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" r=\"2\" fill=\"");
+            mmgr_line_put(&out.line, color);
+            mmgr_line_put(&out.line, "\"/>");
+            mmgr_line_ch(&out.line, '\n');
         }
-        heights[at] = height;
     }
-    if (!any)
-    {
-        span = 1.0;
-    }
-    const double tripled = ninety_fifth(heights, displayed) * 3.0;
-    const double bound = (tripled != 0.0) ? tripled : span;
-    span = (span < bound) ? span : bound;
-    platform_cell_released(heights, platform_place_g_program_owner);
-    return span;
-}
-
-/**
- * @brief The panel of each miss's curve over and under the center's plane, the first 200 of them.
- *
- * @param[in,out] out    The figure.
- * @param[in]     misses The misses [BORROWS].
- */
-static void draw_curve_panel(Figure *out, const Placements *misses)
-{
-    const int panel_left = 2 * PANEL;
-    const int panel_top = PANEL;
-    {
-        mmgr_line_put(&out->line, "<text x=\"");
-        mmgr_line_decimal_signed(&out->line, panel_left + 10);
-        mmgr_line_put(&out->line, "\" y=\"");
-        mmgr_line_decimal_signed(&out->line, panel_top + 18);
-        mmgr_line_put(&out->line, "\" font-size=\"13\">each miss's curve over and under the center's plane</text>");
-        mmgr_line_ch(&out->line, '\n');
-    }
-    const size_t displayed = (misses->count < 200u) ? misses->count : 200u;
-    const double span = curves_span(misses, displayed);
-    const double middle_x = panel_left + (PANEL / 2.0);
-    const double middle_y = (panel_top + (PANEL / 2.0)) + 20.0;
-    const double scale = ((PANEL / 2.0) - MARGIN) / ((span != 0.0) ? span : 1.0);
-    const double slant[2] = {arith_cos(radians(30.0)) * 0.5, arith_sin(radians(30.0)) * 0.5};
-    const double corners[4][2] = {{-span, -span}, {span, -span}, {span, span}, {-span, span}};
-    Points plane;
-    platform_text_begun(&plane, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    for (int corner = 0; corner < 4; corner += 1)
-    {
-        points_spaced(&plane);
-        mmgr_line_fixed(&plane.line,
-                        (double)(middle_x + (scale * (corners[corner][0] + (slant[0] * corners[corner][1])))), 1u, 0u,
-                        EMBED_FALSE);
-        mmgr_line_put(&plane.line, ",");
-        mmgr_line_fixed(&plane.line, (double)(middle_y - (scale * (slant[1] * corners[corner][1]))), 1u, 0u,
-                        EMBED_FALSE);
-    }
-    {
-        mmgr_line_put(&out->line, "<polygon points=\"");
-        mmgr_line_put(&out->line, text_read(&plane));
-        mmgr_line_put(&out->line, "\" fill=\"#eef\" stroke=\"#99a\"/>");
-        mmgr_line_ch(&out->line, '\n');
-    }
-    platform_text_ended(&plane);
-    for (size_t at = 0u; at < displayed; at += 1u)
-    {
-        const Placed *const miss = &misses->values[at];
-        Points points;
-        platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        for (size_t row = 0u; row < miss->curve_count; row += 1u)
-        {
-            points_spaced(&points);
-            mmgr_line_fixed(&points.line,
-                            (double)(middle_x + (scale * (miss->curve[row][0] + (slant[0] * miss->curve[row][1])))), 1u,
-                            0u, EMBED_FALSE);
-            mmgr_line_put(&points.line, ",");
-            mmgr_line_fixed(&points.line,
-                            (double)(middle_y - (scale * (miss->curve[row][2] + (slant[1] * miss->curve[row][1])))), 1u,
-                            0u, EMBED_FALSE);
-        }
-        // The hue is from 0 to 359.
-        {
-            mmgr_line_put(&out->line, "<polyline points=\"");
-            mmgr_line_put(&out->line, text_read(&points));
-            mmgr_line_put(&out->line, "\" fill=\"none\" stroke=\"hsl(");
-            mmgr_line_decimal_signed(&out->line, (int)((at * 47u) % 360u));
-            mmgr_line_put(&out->line, ",60");
-            mmgr_line_ch(&out->line, '%');
-            mmgr_line_put(&out->line, ",45");
-            mmgr_line_ch(&out->line, '%');
-            mmgr_line_put(&out->line, ")\" stroke-width=\"0.7\"/>");
-            mmgr_line_ch(&out->line, '\n');
-        }
-        platform_text_ended(&points);
-    }
-    {
-        mmgr_line_put(&out->line, "<text x=\"");
-        mmgr_line_decimal_signed(&out->line, panel_left + 10);
-        mmgr_line_put(&out->line, "\" y=\"");
-        mmgr_line_decimal_signed(&out->line, (panel_top + PANEL) - 12);
-        mmgr_line_put(&out->line,
-                      "\" font-size=\"11\">along the heading to the right, across it into the page, up away "
-                      "from zero; radii</text>");
-        mmgr_line_ch(&out->line, '\n');
-    }
-}
-
-/**
- * @brief The panel of the radius: the share in each of 40 bins of every coarse point's, the misses' centers' and the
- *        misses' dips'.
- *
- * @param[in,out] out    The figure.
- * @param[in]     misses The misses [BORROWS].
- * @param[in]     radii  The radius at every coarse point [BORROWS].
- */
-static void draw_radius_panel(Figure *out, const Placements *misses, const Doubles *radii)
-{
-    const Box box =
-        axes(out, PANEL, PANEL, "the ball's radius", "|w|, out to the 99th percentile", "share in each of 40 bins");
+    box = axes(&out, PANEL, PANEL, "the ball's radius", "|w|, out to the 99th percentile", "share in each of 40 bins");
     const double limit = sorted_at(radii->values, radii->count, (99u * radii->count) / 100u);
     double shares[3][40];
     static const char *const COLORS[3] = {"#4a7fb5", "#e08a2c", "#3a9a3a"};
@@ -2107,95 +1987,132 @@ static void draw_radius_panel(Figure *out, const Placements *misses, const Doubl
             }
         }
         {
-            mmgr_line_put(&out->line, "<polyline points=\"");
-            mmgr_line_put(&out->line, text_read(&points));
-            mmgr_line_put(&out->line, "\" fill=\"none\" stroke=\"");
-            mmgr_line_put(&out->line, COLORS[series]);
-            mmgr_line_put(&out->line, "\" stroke-width=\"1.6\"/>");
-            mmgr_line_ch(&out->line, '\n');
+            mmgr_line_put(&out.line, "<polyline points=\"");
+            mmgr_line_put(&out.line, text_read(&points));
+            mmgr_line_put(&out.line, "\" fill=\"none\" stroke=\"");
+            mmgr_line_put(&out.line, COLORS[series]);
+            mmgr_line_put(&out.line, "\" stroke-width=\"1.6\"/>");
+            mmgr_line_ch(&out.line, '\n');
         }
         platform_text_ended(&points);
     }
     static const char *const LEGEND[3] = {"every coarse point", "misses' centers", "misses' dips"};
     for (int at = 0; at < 3; at += 1)
     {
-        mmgr_line_put(&out->line, "<text x=\"");
-        mmgr_line_decimal_signed(&out->line, box.right - 130);
-        mmgr_line_put(&out->line, "\" y=\"");
-        mmgr_line_decimal_signed(&out->line, box.top + 14 + (14 * at));
-        mmgr_line_put(&out->line, "\" font-size=\"11\" fill=\"");
-        mmgr_line_put(&out->line, COLORS[at]);
-        mmgr_line_put(&out->line, "\">");
-        mmgr_line_put(&out->line, LEGEND[at]);
-        mmgr_line_put(&out->line, "</text>");
-        mmgr_line_ch(&out->line, '\n');
+        mmgr_line_put(&out.line, "<text x=\"");
+        mmgr_line_decimal_signed(&out.line, box.right - 130);
+        mmgr_line_put(&out.line, "\" y=\"");
+        mmgr_line_decimal_signed(&out.line, box.top + 14 + (14 * at));
+        mmgr_line_put(&out.line, "\" font-size=\"11\" fill=\"");
+        mmgr_line_put(&out.line, COLORS[at]);
+        mmgr_line_put(&out.line, "\">");
+        mmgr_line_put(&out.line, LEGEND[at]);
+        mmgr_line_put(&out.line, "</text>");
+        mmgr_line_ch(&out.line, '\n');
     }
-}
-
-/**
- * @brief The panel of the turn before each miss against its distance from the arc, each dot shaded by its radius.
- *
- * @param[in,out] out        The figure.
- * @param[in]     misses     The misses [BORROWS].
- * @param[in]     top_radius The radius of the darkest shade.
- */
-static void draw_turn_panel(Figure *out, const Placements *misses, double top_radius)
-{
-    const Box box = axes(out, 0, PANEL, "the turn before against the distance from the arc",
-                         "turn over the last step, radians", "distance from the arc, radii");
-    double spin_low = (misses->count > 0u) ? misses->values[0].spin : 0.0;
-    double spin_high = spin_low;
-    for (size_t at = 1u; at < misses->count; at += 1u)
+    const int panel_left = 2 * PANEL;
+    const int panel_top = PANEL;
     {
-        spin_low = (misses->values[at].spin < spin_low) ? misses->values[at].spin : spin_low;
-        spin_high = (misses->values[at].spin > spin_high) ? misses->values[at].spin : spin_high;
+        mmgr_line_put(&out.line, "<text x=\"");
+        mmgr_line_decimal_signed(&out.line, panel_left + 10);
+        mmgr_line_put(&out.line, "\" y=\"");
+        mmgr_line_decimal_signed(&out.line, panel_top + 18);
+        mmgr_line_put(&out.line, "\" font-size=\"13\">each miss's curve over and under the center's plane</text>");
+        mmgr_line_ch(&out.line, '\n');
     }
-    double reach = field_ninety_fifth(misses, FIELD_RESIDUAL_RADII);
-    reach = (reach != 0.0) ? reach : 1.0;
-    for (size_t at = 0u; at < misses->count; at += 1u)
+    const size_t displayed = (misses->count < 200u) ? misses->count : 200u;
+    double span = 0.0;
+    int any = 0;
+    double *const heights =
+        (double *)map_memory(platform_cell_taken((displayed + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+    for (size_t at = 0u; at < displayed; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
-        const double span = ((spin_high - spin_low) != 0.0) ? (spin_high - spin_low) : 1.0;
-        const double across = box.left + (((double)(box.right - box.left) * (miss->spin - spin_low)) / span);
-        const double ratio = miss->residual_radii / reach;
-        const double up = box.bottom - ((double)(box.bottom - box.top) * ((ratio < 1.0) ? ratio : 1.0));
-        char color[64];
-        shade(color, sizeof(color), miss->radius, top_radius);
+        double height = 0.0;
+        for (size_t row = 0u; row < miss->curve_count; row += 1u)
         {
-            mmgr_line_put(&out->line, "<circle cx=\"");
-            mmgr_line_fixed(&out->line, (double)(across), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" cy=\"");
-            mmgr_line_fixed(&out->line, (double)(up), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" r=\"2\" fill=\"");
-            mmgr_line_put(&out->line, color);
-            mmgr_line_put(&out->line, "\"/>");
-            mmgr_line_ch(&out->line, '\n');
+            double size = arith_abs(miss->curve[row][0]);
+            size = (arith_abs(miss->curve[row][1]) > size) ? arith_abs(miss->curve[row][1]) : size;
+            size = (arith_abs(miss->curve[row][2]) > size) ? arith_abs(miss->curve[row][2]) : size;
+            span = (!any || (size > span)) ? size : span;
+            any = 1;
+            height =
+                ((row == 0u) || (arith_abs(miss->curve[row][2]) > height)) ? arith_abs(miss->curve[row][2]) : height;
         }
+        heights[at] = height;
     }
-}
-
-/**
- * @brief The map as an SVG: three polar panels, the turn against the distance from the track, the radii, and the
- *        curves.
- *
- * @param[in]  misses The misses [BORROWS].
- * @param[in]  radii  The radii [BORROWS].
- * @param[in]  folder The folder [BORROWS].
- * @param[out] path   The path of the map [BORROWS]. PATH_BYTES of them.
- */
-static void draw(const Placements *misses, const Doubles *radii, const char *folder, char path[PATH_BYTES])
-{
-    Figure out;
-    platform_text_begun(&out, FIGURE_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    figure_begin(&out, 3 * PANEL, 2 * PANEL);
-    const double top_radius = field_ninety_fifth(misses, FIELD_RADIUS);
-    polar(&out, 0, 0, misses, FIELD_ANGLE, FIELD_RADII, "from the center, heading at 0, in radii", top_radius);
-    polar(&out, PANEL, 0, misses, FIELD_ANGLE, FIELD_UNITS, "the same, in units", top_radius);
-    polar(&out, 2 * PANEL, 0, misses, FIELD_RESIDUAL_ANGLE, FIELD_RESIDUAL_RADII,
-          "from the steady arc, the spin taken out, in radii", top_radius);
-    draw_turn_panel(&out, misses, top_radius);
-    draw_radius_panel(&out, misses, radii);
-    draw_curve_panel(&out, misses);
+    if (!any)
+    {
+        span = 1.0;
+    }
+    const double tripled = ninety_fifth(heights, displayed) * 3.0;
+    const double bound = (tripled != 0.0) ? tripled : span;
+    span = (span < bound) ? span : bound;
+    platform_cell_released(heights, platform_place_g_program_owner);
+    const double middle_x = panel_left + (PANEL / 2.0);
+    const double middle_y = (panel_top + (PANEL / 2.0)) + 20.0;
+    const double scale = ((PANEL / 2.0) - MARGIN) / ((span != 0.0) ? span : 1.0);
+    const double slant[2] = {arith_cos(radians(30.0)) * 0.5, arith_sin(radians(30.0)) * 0.5};
+    const double corners[4][2] = {{-span, -span}, {span, -span}, {span, span}, {-span, span}};
+    Points plane;
+    platform_text_begun(&plane, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    for (int corner = 0; corner < 4; corner += 1)
+    {
+        points_spaced(&plane);
+        mmgr_line_fixed(&plane.line,
+                        (double)(middle_x + (scale * (corners[corner][0] + (slant[0] * corners[corner][1])))), 1u, 0u,
+                        EMBED_FALSE);
+        mmgr_line_put(&plane.line, ",");
+        mmgr_line_fixed(&plane.line, (double)(middle_y - (scale * (slant[1] * corners[corner][1]))), 1u, 0u,
+                        EMBED_FALSE);
+    }
+    {
+        mmgr_line_put(&out.line, "<polygon points=\"");
+        mmgr_line_put(&out.line, text_read(&plane));
+        mmgr_line_put(&out.line, "\" fill=\"#eef\" stroke=\"#99a\"/>");
+        mmgr_line_ch(&out.line, '\n');
+    }
+    platform_text_ended(&plane);
+    for (size_t at = 0u; at < displayed; at += 1u)
+    {
+        const Placed *const miss = &misses->values[at];
+        Points points;
+        platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        for (size_t row = 0u; row < miss->curve_count; row += 1u)
+        {
+            points_spaced(&points);
+            mmgr_line_fixed(&points.line,
+                            (double)(middle_x + (scale * (miss->curve[row][0] + (slant[0] * miss->curve[row][1])))), 1u,
+                            0u, EMBED_FALSE);
+            mmgr_line_put(&points.line, ",");
+            mmgr_line_fixed(&points.line,
+                            (double)(middle_y - (scale * (miss->curve[row][2] + (slant[1] * miss->curve[row][1])))), 1u,
+                            0u, EMBED_FALSE);
+        }
+        // The hue is from 0 to 359.
+        {
+            mmgr_line_put(&out.line, "<polyline points=\"");
+            mmgr_line_put(&out.line, text_read(&points));
+            mmgr_line_put(&out.line, "\" fill=\"none\" stroke=\"hsl(");
+            mmgr_line_decimal_signed(&out.line, (int)((at * 47u) % 360u));
+            mmgr_line_put(&out.line, ",60");
+            mmgr_line_ch(&out.line, '%');
+            mmgr_line_put(&out.line, ",45");
+            mmgr_line_ch(&out.line, '%');
+            mmgr_line_put(&out.line, ")\" stroke-width=\"0.7\"/>");
+            mmgr_line_ch(&out.line, '\n');
+        }
+        platform_text_ended(&points);
+    }
+    {
+        mmgr_line_put(&out.line, "<text x=\"");
+        mmgr_line_decimal_signed(&out.line, panel_left + 10);
+        mmgr_line_put(&out.line, "\" y=\"");
+        mmgr_line_decimal_signed(&out.line, (panel_top + PANEL) - 12);
+        mmgr_line_put(&out.line, "\" font-size=\"11\">along the heading to the right, across it into the page, up away "
+                                 "from zero; radii</text>");
+        mmgr_line_ch(&out.line, '\n');
+    }
     {
         mmgr_line_put(&out.line, "</svg>");
         mmgr_line_ch(&out.line, '\n');
@@ -2301,114 +2218,6 @@ static void turns_of(const MapPoint *coarse, size_t count, int size, Doubles *tu
 }
 
 /**
- * @brief The report of the turns over a step. It gives them at every coarse point, at the misses, and past a sixth
- *        of a turn. Then it gives the deciles of the tip's own turn across a miss's step.
- *
- * @param[in] misses The misses, one at least [BORROWS].
- * @param[in] spins  The turn over each coarse step, one at least [BORROWS].
- */
-static void spins_report(const Placements *misses, const Doubles *spins)
-{
-    double *const ordered = sorted_copy(spins->values, spins->count);
-    const double top = ordered[(9u * spins->count) / 10u];
-    Doubles miss_spins = {NULL, 0u, 0u};
-    field_values(misses, FIELD_SPIN, &miss_spins);
-    size_t in_top = 0u;
-    for (size_t at = 0u; at < misses->count; at += 1u)
-    {
-        in_top += (misses->values[at].spin >= top) ? 1u : 0u;
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  the turn over a step: median ");
-        mmgr_line_fixed(output_line, (double)(ordered[spins->count / 2u]), 3u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " radians at every coarse point, ");
-        mmgr_line_fixed(output_line, (double)(sorted_at(miss_spins.values, miss_spins.count, misses->count / 2u)), 3u,
-                        0u, EMBED_FALSE);
-        mmgr_line_put(output_line, " at the misses' centers; misses in the largest tenth of turns: ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)in_top) / (double)misses->count), 1u, 0u, EMBED_FALSE);
-        mmgr_line_ch(output_line, '%');
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    platform_cell_released(miss_spins.values, platform_place_g_program_owner);
-    const double sixth = PI_DOUBLE / 3.0;
-    size_t steps_past = 0u;
-    for (size_t at = 0u; at < spins->count; at += 1u)
-    {
-        steps_past += (arith_abs(spins->values[at]) > sixth) ? 1u : 0u;
-    }
-    size_t seen_past = 0u;
-    size_t true_past = 0u;
-    for (size_t at = 0u; at < misses->count; at += 1u)
-    {
-        seen_past += (arith_abs(misses->values[at].seen_turn) > sixth) ? 1u : 0u;
-        true_past += (arith_abs(misses->values[at].true_turn) > sixth) ? 1u : 0u;
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  turns past a sixth of a turn: ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)steps_past) / (double)spins->count), 1u, 0u,
-                        EMBED_FALSE);
-        mmgr_line_ch(output_line, '%');
-        mmgr_line_put(output_line, " of every coarse step's; at the misses, ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)seen_past) / (double)misses->count), 1u, 0u,
-                        EMBED_FALSE);
-        mmgr_line_ch(output_line, '%');
-        mmgr_line_put(output_line, " of the steps' as the coarse chords see them and ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)true_past) / (double)misses->count), 1u, 0u,
-                        EMBED_FALSE);
-        mmgr_line_ch(output_line, '%');
-        mmgr_line_put(output_line, " of the tip's own");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    double *const own = (double *)map_memory(
-        platform_cell_taken((misses->count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
-    for (size_t at = 0u; at < misses->count; at += 1u)
-    {
-        own[at] = arith_abs(misses->values[at].true_turn);
-    }
-    {
-        // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch = platform_cell_taken((unsigned long long)(misses->count) * (sizeof(double)),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        if (sort_scratch == NULL)
-        {
-            platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
-            platform_process_ended(1);
-        }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = own, .bytes = sizeof(double), .scratch = sort_scratch,
-                         .count = misses->count, .order = double_order);
-        platform_cell_released(sort_scratch, platform_place_g_program_owner);
-    }
-    const size_t tenth = misses->count / 10u;
-    const size_t stride = (tenth > 1u) ? tenth : 1u;
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  the tip's own turn across a miss's step: deciles [");
-        platform_line_out_ended();
-    }
-    for (size_t at = tenth; at < misses->count; at += stride)
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, (at > tenth) ? ", " : "");
-        mmgr_line_put(output_line, "'");
-        mmgr_line_fixed(output_line, (double)(degrees(own[at])), 0u, 0u, EMBED_FALSE);
-        mmgr_line_put(output_line, "'");
-        platform_line_out_ended();
-    }
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "] degrees");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-    platform_cell_released(own, platform_place_g_program_owner);
-    platform_cell_released(ordered, platform_place_g_program_owner);
-}
-
-/**
  * @brief The map of the misses of cells first to last, coarse against fine.
  *
  * @param[in] binary      The device program [BORROWS].
@@ -2473,7 +2282,104 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
     char path[PATH_BYTES];
     if ((misses.count > 0u) && (spins.count > 0u))
     {
-        spins_report(&misses, &spins);
+        double *const ordered = sorted_copy(spins.values, spins.count);
+        const double top = ordered[(9u * spins.count) / 10u];
+        Doubles miss_spins = {NULL, 0u, 0u};
+        field_values(&misses, FIELD_SPIN, &miss_spins);
+        size_t in_top = 0u;
+        for (size_t at = 0u; at < misses.count; at += 1u)
+        {
+            in_top += (misses.values[at].spin >= top) ? 1u : 0u;
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  the turn over a step: median ");
+            mmgr_line_fixed(output_line, (double)(ordered[spins.count / 2u]), 3u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, " radians at every coarse point, ");
+            mmgr_line_fixed(output_line, (double)(sorted_at(miss_spins.values, miss_spins.count, misses.count / 2u)),
+                            3u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, " at the misses' centers; misses in the largest tenth of turns: ");
+            mmgr_line_fixed(output_line, (double)((100.0 * (double)in_top) / (double)misses.count), 1u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_ch(output_line, '%');
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        platform_cell_released(miss_spins.values, platform_place_g_program_owner);
+        const double sixth = PI_DOUBLE / 3.0;
+        size_t steps_past = 0u;
+        for (size_t at = 0u; at < spins.count; at += 1u)
+        {
+            steps_past += (arith_abs(spins.values[at]) > sixth) ? 1u : 0u;
+        }
+        size_t seen_past = 0u;
+        size_t true_past = 0u;
+        for (size_t at = 0u; at < misses.count; at += 1u)
+        {
+            seen_past += (arith_abs(misses.values[at].seen_turn) > sixth) ? 1u : 0u;
+            true_past += (arith_abs(misses.values[at].true_turn) > sixth) ? 1u : 0u;
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  turns past a sixth of a turn: ");
+            mmgr_line_fixed(output_line, (double)((100.0 * (double)steps_past) / (double)spins.count), 1u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_ch(output_line, '%');
+            mmgr_line_put(output_line, " of every coarse step's; at the misses, ");
+            mmgr_line_fixed(output_line, (double)((100.0 * (double)seen_past) / (double)misses.count), 1u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_ch(output_line, '%');
+            mmgr_line_put(output_line, " of the steps' as the coarse chords see them and ");
+            mmgr_line_fixed(output_line, (double)((100.0 * (double)true_past) / (double)misses.count), 1u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_ch(output_line, '%');
+            mmgr_line_put(output_line, " of the tip's own");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        double *const own = (double *)map_memory(
+            platform_cell_taken((misses.count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+        for (size_t at = 0u; at < misses.count; at += 1u)
+        {
+            own[at] = arith_abs(misses.values[at].true_turn);
+        }
+        {
+            // the sort of MMgr, a merge through a temporary cell of every element
+            void *const sort_scratch = platform_cell_taken((unsigned long long)(misses.count) * (sizeof(double)),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            if (sort_scratch == NULL)
+            {
+                platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
+                platform_process_ended(1);
+            }
+            (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = own, .bytes = sizeof(double), .scratch = sort_scratch,
+                             .count = misses.count, .order = double_order);
+            platform_cell_released(sort_scratch, platform_place_g_program_owner);
+        }
+        const size_t tenth = misses.count / 10u;
+        const size_t stride = (tenth > 1u) ? tenth : 1u;
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  the tip's own turn across a miss's step: deciles [");
+            platform_line_out_ended();
+        }
+        for (size_t at = tenth; at < misses.count; at += stride)
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, (at > tenth) ? ", " : "");
+            mmgr_line_put(output_line, "'");
+            mmgr_line_fixed(output_line, (double)(degrees(own[at])), 0u, 0u, EMBED_FALSE);
+            mmgr_line_put(output_line, "'");
+            platform_line_out_ended();
+        }
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "] degrees");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        platform_cell_released(own, platform_place_g_program_owner);
+        platform_cell_released(ordered, platform_place_g_program_owner);
         join_path(path, folder, "spins.tsv");
         write_column(&spins, path);
     }
@@ -2879,195 +2785,6 @@ static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
 }
 
 /**
- * @brief The share of a series' values in each of 40 bins of the value over its median, up to 4. The tallest share of
- *        the panel so far goes with it.
- *
- * @param[in]     values  The values [BORROWS].
- * @param[in]     middle  The median, which is not zero.
- * @param[out]    shares  The 40 shares [BORROWS].
- * @param[in,out] tallest The tallest share of the panel.
- * @param[in,out] any     1 once the panel has a share.
- */
-static void series_shares(const Doubles *values, double middle, double *shares, double *tallest, int *any)
-{
-    embed_i64 bins[40] = {0};
-    for (size_t at = 0u; at < values->count; at += 1u)
-    {
-        const double scaled = values->values[at] / middle;
-        if (scaled < 4.0)
-        {
-            // The bin of a value below 4 is from 0 to 39.
-            bins[(int)(10.0 * scaled)] += 1;
-        }
-    }
-    const double total = (double)((values->count > 0u) ? values->count : 1u);
-    for (int bin = 0; bin < 40; bin += 1)
-    {
-        shares[bin] = (double)bins[bin] / total;
-        *tallest = (!*any || (shares[bin] > *tallest)) ? shares[bin] : *tallest;
-        *any = 1;
-    }
-}
-
-/**
- * @brief One panel of shares. For each fold that shows, it draws every point's and its misses' share in each of 40
- *        bins of the height over its median. The height is the radius on panel 0 and the turn a step on panel 1.
- *
- * @param[in,out] out    The figure.
- * @param[in]     folds  The folds [BORROWS].
- * @param[in]     shown  How many show, five at most.
- * @param[in]     panel  The panel, 0 or 1.
- * @param[in]     title  The panel's title [BORROWS].
- * @param[in]     colors The color of each fold that shows [BORROWS].
- */
-static void draw_folds_shares(Figure *out, const Fold *folds, size_t shown, int panel, const char *title,
-                              const char *const *colors)
-{
-    const Box box = axes(out, (panel + 1) * PANEL, 0, title, "in the height's own units, to 4", "share");
-    const size_t curve_count = 2u * shown;
-    double (*const curves)[40] = (double (*)[40])map_memory(
-        platform_cell_taken((curve_count + 1u) * sizeof(double[40]), platform_place_g_program_owner, 0));
-    double tallest = 0.0;
-    int any = 0;
-    for (size_t fold = 0u; fold < shown; fold += 1u)
-    {
-        const Doubles *const every = (panel == 0) ? &folds[fold].radii : &folds[fold].turns;
-        double middle = median_of(every->values, every->count);
-        middle = (middle != 0.0) ? middle : 1.0;
-        Doubles ours = {NULL, 0u, 0u};
-        field_values(&folds[fold].misses, (panel == 0) ? FIELD_RADIUS : FIELD_SPIN_SIZE, &ours);
-        for (int series = 0; series < 2; series += 1)
-        {
-            const Doubles *const values = (series == 0) ? every : &ours;
-            series_shares(values, middle, curves[(2u * fold) + (size_t)series], &tallest, &any);
-        }
-        platform_cell_released(ours.values, platform_place_g_program_owner);
-    }
-    tallest = (tallest != 0.0) ? tallest : 1.0;
-    for (size_t curve = 0u; curve < curve_count; curve += 1u)
-    {
-        Points points;
-        platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        for (int bin = 0; bin < 40; bin += 1)
-        {
-            points_spaced(&points);
-            mmgr_line_fixed(&points.line, (double)(box.left + (((double)(box.right - box.left) * (bin + 0.5)) / 40.0)),
-                            1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&points.line, ",");
-            mmgr_line_fixed(&points.line,
-                            (double)(box.bottom - (((double)(box.bottom - box.top) * curves[curve][bin]) / tallest)),
-                            1u, 0u, EMBED_FALSE);
-        }
-        const int dashed = (curve % 2u) == 0u;
-        {
-            mmgr_line_put(&out->line, "<polyline points=\"");
-            mmgr_line_put(&out->line, text_read(&points));
-            mmgr_line_put(&out->line, "\" fill=\"none\" stroke=\"");
-            mmgr_line_put(&out->line, colors[curve / 2u]);
-            mmgr_line_put(&out->line, "\" stroke-width=\"1.4\"");
-            mmgr_line_put(&out->line, dashed ? " stroke-dasharray=\"4,3\"" : "");
-            mmgr_line_put(&out->line, "/>");
-            mmgr_line_ch(&out->line, '\n');
-        }
-        platform_text_ended(&points);
-    }
-    platform_cell_released(curves, platform_place_g_program_owner);
-}
-
-/**
- * @brief The polar panel of the folds. It draws each miss of the first five from the steady arc, in steps. It goes out
- *        to the 95th percentile of every fold's.
- *
- * @param[in,out] out    The figure.
- * @param[in]     folds  The folds [BORROWS].
- * @param[in]     count  How many.
- * @param[in]     shown  How many show, five at most.
- * @param[in]     colors The color of each fold that shows [BORROWS].
- */
-static void draw_folds_polar(Figure *out, const Fold *folds, size_t count, size_t shown, const char *const *colors)
-{
-    const double middle_x = PANEL / 2.0;
-    const double middle_y = (PANEL / 2.0) + 10.0;
-    const double rim = (PANEL / 2.0) - MARGIN;
-    Doubles every_steps = {NULL, 0u, 0u};
-    for (size_t fold = 0u; fold < count; fold += 1u)
-    {
-        for (size_t at = 0u; at < folds[fold].misses.count; at += 1u)
-        {
-            doubles_push(&every_steps, folds[fold].misses.values[at].residual_steps);
-        }
-    }
-    double reach = ninety_fifth(every_steps.values, every_steps.count);
-    reach = (reach != 0.0) ? reach : 1.0;
-    platform_cell_released(every_steps.values, platform_place_g_program_owner);
-    {
-        mmgr_line_put(
-            &out->line,
-            "<text x=\"10\" y=\"18\" font-size=\"13\">from the steady arc, heading at 0, in steps; out to the 95th "
-            "percentile</text>");
-        mmgr_line_ch(&out->line, '\n');
-    }
-    for (int ring = 1; ring <= 4; ring += 1)
-    {
-        {
-            mmgr_line_put(&out->line, "<circle cx=\"");
-            mmgr_line_fixed(&out->line, (double)(middle_x), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" cy=\"");
-            mmgr_line_fixed(&out->line, (double)(middle_y), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" r=\"");
-            mmgr_line_fixed(&out->line, (double)((rim * ring) / 4.0), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" fill=\"none\" stroke=\"#ccc\"/>");
-            mmgr_line_ch(&out->line, '\n');
-        }
-        {
-            mmgr_line_put(&out->line, "<text x=\"");
-            mmgr_line_fixed(&out->line, (double)(middle_x + 3.0), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" y=\"");
-            mmgr_line_fixed(&out->line, (double)((middle_y - ((rim * ring) / 4.0)) - 2.0), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" font-size=\"10\" fill=\"#666\">");
-            mmgr_line_general(&out->line, (double)((reach * ring) / 4.0), 3u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "</text>");
-            mmgr_line_ch(&out->line, '\n');
-        }
-    }
-    for (int spoke = 0; spoke < 360; spoke += 45)
-    {
-        const double turn = radians((double)spoke);
-        {
-            mmgr_line_put(&out->line, "<text x=\"");
-            mmgr_line_fixed(&out->line, (double)(middle_x + ((rim + 14.0) * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" y=\"");
-            mmgr_line_fixed(&out->line, (double)((middle_y - ((rim + 14.0) * arith_cos(turn))) + 4.0), 1u, 0u,
-                            EMBED_FALSE);
-            mmgr_line_put(&out->line, "\" font-size=\"10\" text-anchor=\"middle\">");
-            mmgr_line_decimal_signed(&out->line, spoke);
-            mmgr_line_put(&out->line, "</text>");
-            mmgr_line_ch(&out->line, '\n');
-        }
-    }
-    for (size_t fold = 0u; fold < shown; fold += 1u)
-    {
-        for (size_t at = 0u; at < folds[fold].misses.count; at += 1u)
-        {
-            const Placed *const miss = &folds[fold].misses.values[at];
-            const double turn = radians(miss->residual_angle);
-            const double ratio = miss->residual_steps / reach;
-            const double reach_out = ((ratio < 1.0) ? ratio : 1.0) * rim;
-            {
-                mmgr_line_put(&out->line, "<circle cx=\"");
-                mmgr_line_fixed(&out->line, (double)(middle_x + (reach_out * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
-                mmgr_line_put(&out->line, "\" cy=\"");
-                mmgr_line_fixed(&out->line, (double)(middle_y - (reach_out * arith_cos(turn))), 1u, 0u, EMBED_FALSE);
-                mmgr_line_put(&out->line, "\" r=\"1.6\" fill=\"");
-                mmgr_line_put(&out->line, colors[fold]);
-                mmgr_line_put(&out->line, "\" fill-opacity=\"0.6\"/>");
-                mmgr_line_ch(&out->line, '\n');
-            }
-        }
-    }
-}
-
-/**
  * @brief The heights side by side: the pull from the arc in steps, the radius over its median, and the turn over its
  *        median.
  *
@@ -3085,11 +2802,156 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
     Figure out;
     platform_text_begun(&out, FIGURE_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     figure_begin(&out, width, PANEL);
-    draw_folds_polar(&out, folds, count, shown, COLORS);
+    const double middle_x = PANEL / 2.0;
+    const double middle_y = (PANEL / 2.0) + 10.0;
+    const double rim = (PANEL / 2.0) - MARGIN;
+    Doubles every_steps = {NULL, 0u, 0u};
+    for (size_t fold = 0u; fold < count; fold += 1u)
+    {
+        for (size_t at = 0u; at < folds[fold].misses.count; at += 1u)
+        {
+            doubles_push(&every_steps, folds[fold].misses.values[at].residual_steps);
+        }
+    }
+    double reach = ninety_fifth(every_steps.values, every_steps.count);
+    reach = (reach != 0.0) ? reach : 1.0;
+    platform_cell_released(every_steps.values, platform_place_g_program_owner);
+    {
+        mmgr_line_put(
+            &out.line,
+            "<text x=\"10\" y=\"18\" font-size=\"13\">from the steady arc, heading at 0, in steps; out to the 95th "
+            "percentile</text>");
+        mmgr_line_ch(&out.line, '\n');
+    }
+    for (int ring = 1; ring <= 4; ring += 1)
+    {
+        {
+            mmgr_line_put(&out.line, "<circle cx=\"");
+            mmgr_line_fixed(&out.line, (double)(middle_x), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" cy=\"");
+            mmgr_line_fixed(&out.line, (double)(middle_y), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" r=\"");
+            mmgr_line_fixed(&out.line, (double)((rim * ring) / 4.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" fill=\"none\" stroke=\"#ccc\"/>");
+            mmgr_line_ch(&out.line, '\n');
+        }
+        {
+            mmgr_line_put(&out.line, "<text x=\"");
+            mmgr_line_fixed(&out.line, (double)(middle_x + 3.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" y=\"");
+            mmgr_line_fixed(&out.line, (double)((middle_y - ((rim * ring) / 4.0)) - 2.0), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" font-size=\"10\" fill=\"#666\">");
+            mmgr_line_general(&out.line, (double)((reach * ring) / 4.0), 3u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "</text>");
+            mmgr_line_ch(&out.line, '\n');
+        }
+    }
+    for (int spoke = 0; spoke < 360; spoke += 45)
+    {
+        const double turn = radians((double)spoke);
+        {
+            mmgr_line_put(&out.line, "<text x=\"");
+            mmgr_line_fixed(&out.line, (double)(middle_x + ((rim + 14.0) * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" y=\"");
+            mmgr_line_fixed(&out.line, (double)((middle_y - ((rim + 14.0) * arith_cos(turn))) + 4.0), 1u, 0u,
+                            EMBED_FALSE);
+            mmgr_line_put(&out.line, "\" font-size=\"10\" text-anchor=\"middle\">");
+            mmgr_line_decimal_signed(&out.line, spoke);
+            mmgr_line_put(&out.line, "</text>");
+            mmgr_line_ch(&out.line, '\n');
+        }
+    }
+    for (size_t fold = 0u; fold < shown; fold += 1u)
+    {
+        for (size_t at = 0u; at < folds[fold].misses.count; at += 1u)
+        {
+            const Placed *const miss = &folds[fold].misses.values[at];
+            const double turn = radians(miss->residual_angle);
+            const double ratio = miss->residual_steps / reach;
+            const double reach_out = ((ratio < 1.0) ? ratio : 1.0) * rim;
+            {
+                mmgr_line_put(&out.line, "<circle cx=\"");
+                mmgr_line_fixed(&out.line, (double)(middle_x + (reach_out * arith_sin(turn))), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(&out.line, "\" cy=\"");
+                mmgr_line_fixed(&out.line, (double)(middle_y - (reach_out * arith_cos(turn))), 1u, 0u, EMBED_FALSE);
+                mmgr_line_put(&out.line, "\" r=\"1.6\" fill=\"");
+                mmgr_line_put(&out.line, COLORS[fold]);
+                mmgr_line_put(&out.line, "\" fill-opacity=\"0.6\"/>");
+                mmgr_line_ch(&out.line, '\n');
+            }
+        }
+    }
     static const char *const TITLES[2] = {"the radius over its median", "the turn a step over its median"};
     for (int panel = 0; panel < 2; panel += 1)
     {
-        draw_folds_shares(&out, folds, shown, panel, TITLES[panel], COLORS);
+        const Box box = axes(&out, (panel + 1) * PANEL, 0, TITLES[panel], "in the height's own units, to 4", "share");
+        const size_t curve_count = 2u * shown;
+        double (*const curves)[40] = (double (*)[40])map_memory(
+            platform_cell_taken((curve_count + 1u) * sizeof(double[40]), platform_place_g_program_owner, 0));
+        double tallest = 0.0;
+        int any = 0;
+        for (size_t fold = 0u; fold < shown; fold += 1u)
+        {
+            const Doubles *const every = (panel == 0) ? &folds[fold].radii : &folds[fold].turns;
+            double middle = median_of(every->values, every->count);
+            middle = (middle != 0.0) ? middle : 1.0;
+            Doubles ours = {NULL, 0u, 0u};
+            field_values(&folds[fold].misses, (panel == 0) ? FIELD_RADIUS : FIELD_SPIN_SIZE, &ours);
+            for (int series = 0; series < 2; series += 1)
+            {
+                const Doubles *const values = (series == 0) ? every : &ours;
+                embed_i64 bins[40] = {0};
+                for (size_t at = 0u; at < values->count; at += 1u)
+                {
+                    const double scaled = values->values[at] / middle;
+                    if (scaled < 4.0)
+                    {
+                        // The bin of a value below 4 is from 0 to 39.
+                        bins[(int)(10.0 * scaled)] += 1;
+                    }
+                }
+                double *const shares = curves[(2u * fold) + (size_t)series];
+                const double total = (double)((values->count > 0u) ? values->count : 1u);
+                for (int bin = 0; bin < 40; bin += 1)
+                {
+                    shares[bin] = (double)bins[bin] / total;
+                    tallest = (!any || (shares[bin] > tallest)) ? shares[bin] : tallest;
+                    any = 1;
+                }
+            }
+            platform_cell_released(ours.values, platform_place_g_program_owner);
+        }
+        tallest = (tallest != 0.0) ? tallest : 1.0;
+        for (size_t curve = 0u; curve < curve_count; curve += 1u)
+        {
+            Points points;
+            platform_text_begun(&points, POINTS_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            for (int bin = 0; bin < 40; bin += 1)
+            {
+                points_spaced(&points);
+                mmgr_line_fixed(&points.line,
+                                (double)(box.left + (((double)(box.right - box.left) * (bin + 0.5)) / 40.0)), 1u, 0u,
+                                EMBED_FALSE);
+                mmgr_line_put(&points.line, ",");
+                mmgr_line_fixed(
+                    &points.line,
+                    (double)(box.bottom - (((double)(box.bottom - box.top) * curves[curve][bin]) / tallest)), 1u, 0u,
+                    EMBED_FALSE);
+            }
+            const int dashed = (curve % 2u) == 0u;
+            {
+                mmgr_line_put(&out.line, "<polyline points=\"");
+                mmgr_line_put(&out.line, text_read(&points));
+                mmgr_line_put(&out.line, "\" fill=\"none\" stroke=\"");
+                mmgr_line_put(&out.line, COLORS[curve / 2u]);
+                mmgr_line_put(&out.line, "\" stroke-width=\"1.4\"");
+                mmgr_line_put(&out.line, dashed ? " stroke-dasharray=\"4,3\"" : "");
+                mmgr_line_put(&out.line, "/>");
+                mmgr_line_ch(&out.line, '\n');
+            }
+            platform_text_ended(&points);
+        }
+        platform_cell_released(curves, platform_place_g_program_owner);
     }
     for (size_t fold = 0u; fold < shown; fold += 1u)
     {

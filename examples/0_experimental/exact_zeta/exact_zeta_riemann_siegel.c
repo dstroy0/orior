@@ -938,315 +938,6 @@ static void seam_against_c(embed_i64 nu, OriorExactInteger *jump, OriorExactInte
 /* ---------------------------------------------------------------- the default report */
 
 /**
- * @brief The line of the zeros of C_n on (0, 1), each halved to 2^-ZERO_BITS, with the p in a cell where it vanishes.
- *
- * @param[in] out  The output.
- * @param[in] n    The curve.
- * @param[in] full 2^ZERO_BITS [BORROWS].
- * @param[in] one  1 [BORROWS].
- * @return         How many zeros, 64 at most.
- */
-static embed_i64 curve_zeros_line(PlatformFile *out, embed_i64 n, const OriorExactInteger *full,
-                                  const OriorExactInteger *one)
-{
-    OriorExactInteger zeros[64];
-    embed_i64 parts = 0;
-    const size_t count = curve_zeros(n, ZERO_BITS, zeros, &parts);
-    {
-        mmgr_line_put(platform_file_line(out), "    C_");
-        {
-            char linea_piece[24u];
-            VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-            const embed_i64 linea_value = (embed_i64)((long long)n);
-            mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-            (void)mmgr_line_finish(&linea_piece_line);
-            mmgr_line_put_columns(platform_file_line(out), linea_piece, 3u);
-        }
-        mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), (unsigned long long)count, 1u);
-        mmgr_line_put(platform_file_line(out), "  parts 2^");
-        mmgr_line_decimal_signed(platform_file_line(out), (long long)parts);
-        mmgr_line_put(platform_file_line(out), "  ");
-    }
-    for (size_t at = 0u; at < count; at += 1u)
-    {
-        char z_text_buffer[256];
-        char p_low[256];
-        char p_high[256];
-        dyadic(&zeros[at], ZERO_BITS, 30, z_text_buffer, sizeof(z_text_buffer));
-        OriorExactInteger value;
-        z_sub(full, &zeros[at], &value);
-        z_sub(&value, one, &value);
-        dyadic(&value, ZERO_BITS + 1, 12, p_low, sizeof(p_low));
-        z_add(full, &zeros[at], &value);
-        dyadic(&value, ZERO_BITS + 1, 12, p_high, sizeof(p_high));
-        {
-            mmgr_line_put(platform_file_line(out), (at > 0u) ? "  " : "");
-            mmgr_line_put(platform_file_line(out), "z ");
-            mmgr_line_put(platform_file_line(out), z_text_buffer);
-            mmgr_line_put(platform_file_line(out), " p ");
-            mmgr_line_put(platform_file_line(out), p_low);
-            mmgr_line_put(platform_file_line(out), ", ");
-            mmgr_line_put(platform_file_line(out), p_high);
-        }
-    }
-    platform_file_text_put("\n", out);
-    platform_file_flush(out);
-    // The count is at most 64.
-    return (embed_i64)count;
-}
-
-/**
- * @brief C_0(1) to C_10(1) less Gabcke's Table IV, in units of the 50th place.
- *
- * @param[in]  one    1 [BORROWS].
- * @param[in]  spread The spread that each may take [BORROWS].
- * @param[out] apart  Each difference [BORROWS].
- * @return            1 where each is within the spread, else 0.
- */
-static int table_four_apart(const OriorExactInteger *one, const OriorExactInteger *spread, OriorExactInteger apart[11])
-{
-    int table_four = 1;
-    for (embed_i64 n = 0; n < 11; n += 1)
-    {
-        embed_i32 places = 50;
-        OriorExactInteger read;
-        rs_c_verdict(n, one, 0, &places, &read);
-        const char *const printed = TABLE_IV_AT_ONE[n];
-        const int negative = printed[0] == '-';
-        const char *const digits = printed + (negative ? 3 : 2);
-        OriorExactInteger value;
-        zeta_require(orior_exact_from_decimal(
-                         digits,
-                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = digits, .cap = PLATFORM_TEXT_TO_TERMINATOR), 0u,
-                         &value),
-                     "decimal");
-        if (negative)
-        {
-            value.sign = -value.sign;
-        }
-        z_sub(&read, &value, &apart[n]);
-        OriorExactInteger size;
-        z_abs(&apart[n], &size);
-        table_four = table_four && (z_cmp(&size, spread) <= 0);
-    }
-    return table_four;
-}
-
-/**
- * @brief Whether C_0 to C_5 by Gabcke's generator match MathWorld's c_0 to c_5, rational for rational.
- *
- * @return 1 where each matches, else 0.
- */
-static int mathworld_matched(void)
-{
-    int mathworld = 1;
-    for (embed_i64 n = 0; n < 6; n += 1)
-    {
-        const ZetaRow *const row = rs_d_row(n);
-        int matched = (int)row->count == ZETA_MATHWORLD_COUNTS[n];
-        for (size_t k = 0u; k < row->count; k += 1u)
-        {
-            // k is at most 3n / 4, and fits a machine integer.
-            const embed_i64 m = (3 * n) - (4 * (embed_i64)k);
-            OriorExactInteger num;
-            z_mul_small(&row->values[k], ((m % 2) == 0) ? 1 : -1, &num);
-            OriorExactInteger den;
-            z_two_to((2 * n) + m, &den);
-            OriorExactInteger part;
-            z_set(&part, 1);
-            for (embed_i64 at = 2; at <= m; at += 1)
-            {
-                z_mul_small(&part, at, &part);
-            }
-            z_mul(&den, &part, &den);
-            ZetaRational mine;
-            rational_make(&num, &den, &mine);
-            int seen = 0;
-            for (int at = 0; at < ZETA_MATHWORLD_COUNTS[n]; at += 1)
-            {
-                const ZetaMathWorldTerm *const term = &ZETA_MATHWORLD_TERMS[n][at];
-                if ((term->derivative == m) && (term->pi_half == (n - (embed_i64)k)))
-                {
-                    ZetaRational theirs;
-                    rational_small(term->numerator, term->denominator, &theirs);
-                    seen = rational_cmp(&mine, &theirs) == 0;
-                }
-            }
-            matched = matched && seen;
-        }
-        mathworld = mathworld && matched;
-    }
-    return mathworld;
-}
-
-/**
- * @brief Each Gram point where the drawn null, with R left out, gives another sign.
- *
- * @param[in] out         The output.
- * @param[in] found       The Gram points [BORROWS].
- * @param[in] found_count How many.
- * @param[in] signs       The sign at each index [BORROWS].
- * @param[in] null_signs  The null's sign at each index [BORROWS].
- * @return                How many differ.
- */
-static size_t null_flips(PlatformFile *out, const GramBracket *found, size_t found_count, const int *signs,
-                         const int *null_signs)
-{
-    size_t flipped = 0u;
-    for (size_t at = 0u; at < found_count; at += 1u)
-    {
-        const embed_i64 n = found[at].index;
-        if (null_signs[n] != signs[n])
-        {
-            {
-                mmgr_line_put(platform_file_line(out), (flipped > 0u) ? ", " : "");
-                mmgr_line_decimal_signed(platform_file_line(out), (long long)n);
-            }
-            flipped += 1u;
-        }
-    }
-    return flipped;
-}
-
-/**
- * @brief The gap of Z by Riemann-Siegel against Euler-Maclaurin at each u displayed, with R and without it.
- *
- * @param[in] out The output.
- * @return        1 where the gap with R is narrower at 4 places at every u, else 0.
- */
-static int gap_rows(PlatformFile *out)
-{
-    static const embed_i32 GAP_PLACES[3] = {2, 4, 8};
-    int narrower = 1;
-    for (unsigned at = 0u; at < 6u; at += 1u)
-    {
-        DecimalPair u;
-        pair_small(POINTS[at], 1, &u);
-        u.places = 1;
-        z_set(&u.numerator, POINTS[at]);
-        OriorExactInteger with_r[3];
-        OriorExactInteger without[3];
-        for (unsigned which = 0u; which < 3u; which += 1u)
-        {
-            OriorExactInteger em;
-            euler_maclaurin(&u, GAP_PLACES[which], &em);
-            gap_at(&u, GAP_PLACES[which], 1, &em, &with_r[which]);
-            gap_at(&u, GAP_PLACES[which], 0, &em, &without[which]);
-        }
-        OriorExactInteger first_size;
-        OriorExactInteger second_size;
-        z_abs(&with_r[1], &first_size);
-        z_abs(&without[1], &second_size);
-        narrower = narrower && (z_cmp(&first_size, &second_size) < 0);
-        char u_text[64];
-        pair_text(&u, 1, u_text, sizeof(u_text));
-        DecimalPair t;
-        time_of(&u, 2, &t);
-        char t_text[64];
-        pair_text(&t, 2, t_text, sizeof(t_text));
-        char with_text[256];
-        char without_text[256];
-        list_text(with_r, 3u, with_text, sizeof(with_text));
-        list_text(without, 3u, without_text, sizeof(without_text));
-        {
-            mmgr_line_put(platform_file_line(out), "  ");
-            mmgr_line_put_columns(platform_file_line(out), u_text, 6u);
-            mmgr_line_put(platform_file_line(out), " ");
-            mmgr_line_put_columns(platform_file_line(out), t_text, 8u);
-            mmgr_line_put(platform_file_line(out), " ");
-            mmgr_line_put_columns(platform_file_line(out), with_text, 30u);
-            mmgr_line_put(platform_file_line(out), " ");
-            mmgr_line_put(platform_file_line(out), without_text);
-            mmgr_line_put(platform_file_line(out), "\n");
-        }
-    }
-    return narrower;
-}
-
-/**
- * @brief Each Gram point where Gram's law fails, and the bracket of u where its sign settles.
- *
- * @param[in]  out           The output.
- * @param[in]  found         The Gram points [BORROWS].
- * @param[in]  found_count   How many.
- * @param[in]  signs         The sign at each index [BORROWS].
- * @param[in]  settled       The settled bracket at each index [BORROWS].
- * @param[out] first_bad_out The first index where the law fails, -1 where none does.
- * @return                   How many fail.
- */
-static size_t gram_failures(PlatformFile *out, const GramBracket *found, size_t found_count, const int *signs,
-                            const GramBracket *settled, embed_i64 *first_bad_out)
-{
-    platform_file_text_put("  Gram's law fails at n = ", out);
-    size_t bad_count = 0u;
-    embed_i64 first_bad = -1;
-    for (size_t at = 0u; at < found_count; at += 1u)
-    {
-        if (signs[found[at].index] == -1)
-        {
-            {
-                mmgr_line_put(platform_file_line(out), (bad_count > 0u) ? ", " : "");
-                mmgr_line_decimal_signed(platform_file_line(out), (long long)found[at].index);
-            }
-            first_bad = (bad_count == 0u) ? found[at].index : first_bad;
-            bad_count += 1u;
-        }
-    }
-    platform_file_text_put((bad_count == 0u) ? "none\n" : "\n", out);
-    for (size_t at = 0u; at < found_count; at += 1u)
-    {
-        if (signs[found[at].index] == -1)
-        {
-            const GramBracket *const bracket = &settled[found[at].index];
-            {
-                mmgr_line_put(platform_file_line(out), "    g_");
-                mmgr_line_decimal_signed(platform_file_line(out), (long long)found[at].index);
-                mmgr_line_put(platform_file_line(out), " in u [");
-            }
-            pair_print(&bracket->low, 10, out);
-            platform_file_text_put(", ", out);
-            pair_print(&bracket->high, 10, out);
-            platform_file_text_put("]\n", out);
-        }
-    }
-    *first_bad_out = first_bad;
-    return bad_count;
-}
-
-/**
- * @brief The sign of (-1)^n Z(g_n) at each Gram point, 32 to a row.
- *
- * @param[in] out         The output.
- * @param[in] found       The Gram points [BORROWS].
- * @param[in] found_count How many.
- * @param[in] signs       The sign at each index [BORROWS].
- */
-static void gram_sign_rows(PlatformFile *out, const GramBracket *found, size_t found_count, const int *signs)
-{
-    for (size_t row = 0u; row < found_count; row += 32u)
-    {
-        {
-            mmgr_line_put(platform_file_line(out), "    ");
-            {
-                char linea_piece[24u];
-                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
-                const embed_i64 linea_value = (embed_i64)((long long)found[row].index);
-                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
-                (void)mmgr_line_finish(&linea_piece_line);
-                mmgr_line_put_right(platform_file_line(out), linea_piece, 4u);
-            }
-            mmgr_line_put(platform_file_line(out), "  ");
-        }
-        for (size_t at = row; (at < found_count) && (at < (row + 32u)); at += 1u)
-        {
-            platform_file_char_put((signs[found[at].index] > 0) ? '+' : '-', out);
-        }
-        platform_file_text_put("\n", out);
-    }
-}
-
-/**
  * @brief The Gram points, the signs of Z, the gaps against Euler-Maclaurin, the null, and every C_n.
  *
  * @param[in] height_text The height [BORROWS].
@@ -1372,9 +1063,58 @@ int main_report(const char *height_text, int bits)
     const size_t cuts = riemann_settle(&riemann, placed, found_count, &walk, signs, settled);
     const embed_i64 spent = now_ms() - begun;
     platform_file_text_put("  the sign of (-1)^n Z(g_n) by Riemann-Siegel:\n", out);
-    gram_sign_rows(out, found, found_count, signs);
+    for (size_t row = 0u; row < found_count; row += 32u)
+    {
+        {
+            mmgr_line_put(platform_file_line(out), "    ");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)found[row].index);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_right(platform_file_line(out), linea_piece, 4u);
+            }
+            mmgr_line_put(platform_file_line(out), "  ");
+        }
+        for (size_t at = row; (at < found_count) && (at < (row + 32u)); at += 1u)
+        {
+            platform_file_char_put((signs[found[at].index] > 0) ? '+' : '-', out);
+        }
+        platform_file_text_put("\n", out);
+    }
+    platform_file_text_put("  Gram's law fails at n = ", out);
+    size_t bad_count = 0u;
     embed_i64 first_bad = -1;
-    const size_t bad_count = gram_failures(out, found, found_count, signs, settled, &first_bad);
+    for (size_t at = 0u; at < found_count; at += 1u)
+    {
+        if (signs[found[at].index] == -1)
+        {
+            {
+                mmgr_line_put(platform_file_line(out), (bad_count > 0u) ? ", " : "");
+                mmgr_line_decimal_signed(platform_file_line(out), (long long)found[at].index);
+            }
+            first_bad = (bad_count == 0u) ? found[at].index : first_bad;
+            bad_count += 1u;
+        }
+    }
+    platform_file_text_put((bad_count == 0u) ? "none\n" : "\n", out);
+    for (size_t at = 0u; at < found_count; at += 1u)
+    {
+        if (signs[found[at].index] == -1)
+        {
+            const GramBracket *const bracket = &settled[found[at].index];
+            {
+                mmgr_line_put(platform_file_line(out), "    g_");
+                mmgr_line_decimal_signed(platform_file_line(out), (long long)found[at].index);
+                mmgr_line_put(platform_file_line(out), " in u [");
+            }
+            pair_print(&bracket->low, 10, out);
+            platform_file_text_put(", ", out);
+            pair_print(&bracket->high, 10, out);
+            platform_file_text_put("]\n", out);
+        }
+    }
     size_t short_count = 0u;
     for (size_t at = 0u; at < found_count; at += 1u)
     {
@@ -1429,7 +1169,50 @@ int main_report(const char *height_text, int bits)
         mmgr_line_put(platform_file_line(out), "R left out, at 2, 4 and 8");
         mmgr_line_put(platform_file_line(out), "\n");
     }
-    const int narrower = gap_rows(out);
+    static const embed_i32 GAP_PLACES[3] = {2, 4, 8};
+    int narrower = 1;
+    for (unsigned at = 0u; at < 6u; at += 1u)
+    {
+        DecimalPair u;
+        pair_small(POINTS[at], 1, &u);
+        u.places = 1;
+        z_set(&u.numerator, POINTS[at]);
+        OriorExactInteger with_r[3];
+        OriorExactInteger without[3];
+        for (unsigned which = 0u; which < 3u; which += 1u)
+        {
+            OriorExactInteger em;
+            euler_maclaurin(&u, GAP_PLACES[which], &em);
+            gap_at(&u, GAP_PLACES[which], 1, &em, &with_r[which]);
+            gap_at(&u, GAP_PLACES[which], 0, &em, &without[which]);
+        }
+        OriorExactInteger first_size;
+        OriorExactInteger second_size;
+        z_abs(&with_r[1], &first_size);
+        z_abs(&without[1], &second_size);
+        narrower = narrower && (z_cmp(&first_size, &second_size) < 0);
+        char u_text[64];
+        pair_text(&u, 1, u_text, sizeof(u_text));
+        DecimalPair t;
+        time_of(&u, 2, &t);
+        char t_text[64];
+        pair_text(&t, 2, t_text, sizeof(t_text));
+        char with_text[256];
+        char without_text[256];
+        list_text(with_r, 3u, with_text, sizeof(with_text));
+        list_text(without, 3u, without_text, sizeof(without_text));
+        {
+            mmgr_line_put(platform_file_line(out), "  ");
+            mmgr_line_put_columns(platform_file_line(out), u_text, 6u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), t_text, 8u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put_columns(platform_file_line(out), with_text, 30u);
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_put(platform_file_line(out), without_text);
+            mmgr_line_put(platform_file_line(out), "\n");
+        }
+    }
     {
         mmgr_line_put(platform_file_line(out),
                       "  at 4 places the gap with R is narrower than without it at every u displayed: ");
@@ -1447,7 +1230,19 @@ int main_report(const char *height_text, int bits)
         platform_cell_cleared((size_t)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, 0));
     (void)riemann_settle(&null, placed, found_count, &walk, null_signs, null_settled);
     platform_file_text_put("  drawn null, R left out: the sign of (-1)^n Z(g_n) differs at n = ", out);
-    const size_t flipped = null_flips(out, found, found_count, signs, null_signs);
+    size_t flipped = 0u;
+    for (size_t at = 0u; at < found_count; at += 1u)
+    {
+        const embed_i64 n = found[at].index;
+        if (null_signs[n] != signs[n])
+        {
+            {
+                mmgr_line_put(platform_file_line(out), (flipped > 0u) ? ", " : "");
+                mmgr_line_decimal_signed(platform_file_line(out), (long long)n);
+            }
+            flipped += 1u;
+        }
+    }
     platform_file_text_put((flipped == 0u) ? "none\n" : "\n", out);
     platform_file_flush(out);
 
@@ -1456,7 +1251,43 @@ int main_report(const char *height_text, int bits)
         "\n  every C_n by Gabcke's generator, each an exact sum of rationals times powers of pi and sqrt(2 -+ sqrt "
         "2) / 2\n",
         out);
-    const int mathworld = mathworld_matched();
+    int mathworld = 1;
+    for (embed_i64 n = 0; n < 6; n += 1)
+    {
+        const ZetaRow *const row = rs_d_row(n);
+        int matched = (int)row->count == ZETA_MATHWORLD_COUNTS[n];
+        for (size_t k = 0u; k < row->count; k += 1u)
+        {
+            // k is at most 3n / 4, and fits a machine integer.
+            const embed_i64 m = (3 * n) - (4 * (embed_i64)k);
+            OriorExactInteger num;
+            z_mul_small(&row->values[k], ((m % 2) == 0) ? 1 : -1, &num);
+            OriorExactInteger den;
+            z_two_to((2 * n) + m, &den);
+            OriorExactInteger part;
+            z_set(&part, 1);
+            for (embed_i64 at = 2; at <= m; at += 1)
+            {
+                z_mul_small(&part, at, &part);
+            }
+            z_mul(&den, &part, &den);
+            ZetaRational mine;
+            rational_make(&num, &den, &mine);
+            int seen = 0;
+            for (int at = 0; at < ZETA_MATHWORLD_COUNTS[n]; at += 1)
+            {
+                const ZetaMathWorldTerm *const term = &ZETA_MATHWORLD_TERMS[n][at];
+                if ((term->derivative == m) && (term->pi_half == (n - (embed_i64)k)))
+                {
+                    ZetaRational theirs;
+                    rational_small(term->numerator, term->denominator, &theirs);
+                    seen = rational_cmp(&mine, &theirs) == 0;
+                }
+            }
+            matched = matched && seen;
+        }
+        mathworld = mathworld && matched;
+    }
     const ZetaRow *const row_eight = rs_d_row(8);
     int table_two = row_eight->count == 7u;
     for (size_t k = 0u; table_two && (k < 7u); k += 1u)
@@ -1485,11 +1316,34 @@ int main_report(const char *height_text, int bits)
         mmgr_line_put(platform_file_line(out), "\n");
     }
     OriorExactInteger apart[11];
+    int table_four = 1;
     OriorExactInteger one;
     z_set(&one, 1);
     OriorExactInteger spread;
     z_set(&spread, TABLE_SPREAD);
-    const int table_four = table_four_apart(&one, &spread, apart);
+    for (embed_i64 n = 0; n < 11; n += 1)
+    {
+        embed_i32 places = 50;
+        OriorExactInteger read;
+        rs_c_verdict(n, &one, 0, &places, &read);
+        const char *const printed = TABLE_IV_AT_ONE[n];
+        const int negative = printed[0] == '-';
+        const char *const digits = printed + (negative ? 3 : 2);
+        OriorExactInteger value;
+        zeta_require(orior_exact_from_decimal(
+                         digits,
+                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = digits, .cap = PLATFORM_TEXT_TO_TERMINATOR), 0u,
+                         &value),
+                     "decimal");
+        if (negative)
+        {
+            value.sign = -value.sign;
+        }
+        z_sub(&read, &value, &apart[n]);
+        OriorExactInteger size;
+        z_abs(&apart[n], &size);
+        table_four = table_four && (z_cmp(&size, &spread) <= 0);
+    }
     char apart_text[512];
     list_text(apart, 11u, apart_text, sizeof(apart_text));
     {
@@ -1513,7 +1367,51 @@ int main_report(const char *height_text, int bits)
     z_two_to(ZERO_BITS, &full);
     for (embed_i64 n = 0; n <= TOP_C; n += 1)
     {
-        counts[n] = curve_zeros_line(out, n, &full, &one);
+        OriorExactInteger zeros[64];
+        embed_i64 parts = 0;
+        const size_t count = curve_zeros(n, ZERO_BITS, zeros, &parts);
+        // The count is at most 64.
+        counts[n] = (embed_i64)count;
+        {
+            mmgr_line_put(platform_file_line(out), "    C_");
+            {
+                char linea_piece[24u];
+                VerbaLinea linea_piece_line = mmgr_line_over(linea_piece, sizeof linea_piece);
+                const embed_i64 linea_value = (embed_i64)((long long)n);
+                mmgr_line_decimal_signed(&linea_piece_line, linea_value);
+                (void)mmgr_line_finish(&linea_piece_line);
+                mmgr_line_put_columns(platform_file_line(out), linea_piece, 3u);
+            }
+            mmgr_line_put(platform_file_line(out), " ");
+            mmgr_line_decimal(platform_file_line(out), (unsigned long long)count, 1u);
+            mmgr_line_put(platform_file_line(out), "  parts 2^");
+            mmgr_line_decimal_signed(platform_file_line(out), (long long)parts);
+            mmgr_line_put(platform_file_line(out), "  ");
+        }
+        for (size_t at = 0u; at < count; at += 1u)
+        {
+            char z_text_buffer[256];
+            char p_low[256];
+            char p_high[256];
+            dyadic(&zeros[at], ZERO_BITS, 30, z_text_buffer, sizeof(z_text_buffer));
+            OriorExactInteger value;
+            z_sub(&full, &zeros[at], &value);
+            z_sub(&value, &one, &value);
+            dyadic(&value, ZERO_BITS + 1, 12, p_low, sizeof(p_low));
+            z_add(&full, &zeros[at], &value);
+            dyadic(&value, ZERO_BITS + 1, 12, p_high, sizeof(p_high));
+            {
+                mmgr_line_put(platform_file_line(out), (at > 0u) ? "  " : "");
+                mmgr_line_put(platform_file_line(out), "z ");
+                mmgr_line_put(platform_file_line(out), z_text_buffer);
+                mmgr_line_put(platform_file_line(out), " p ");
+                mmgr_line_put(platform_file_line(out), p_low);
+                mmgr_line_put(platform_file_line(out), ", ");
+                mmgr_line_put(platform_file_line(out), p_high);
+            }
+        }
+        platform_file_text_put("\n", out);
+        platform_file_flush(out);
     }
     {
         mmgr_line_put(platform_file_line(out), "  sign changes on [63/64, 1] at 2^14 and 2^15 parts, C_0 to C_");
@@ -2640,37 +2538,6 @@ static void functional(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_
 }
 
 /**
- * @brief The three gaps of one point against their bars. The widest gap and the narrowest bar of the cell so far take
- *        them where they pass.
- *
- * @param[in,out] these   The gaps, which become their sizes.
- * @param[in]     bars    The bars.
- * @param[in]     j       The point, 0 for the cell's first.
- * @param[in,out] gaps    The widest gaps so far.
- * @param[in,out] allowed The narrowest bars so far.
- * @return                1 where each gap is within its bar, else 0.
- */
-static int set_gaps_taken(OriorExactInteger these[3], const OriorExactInteger bars[3], embed_i64 j,
-                          OriorExactInteger gaps[3], OriorExactInteger allowed[3])
-{
-    int every = 1;
-    for (int at = 0; at < 3; at += 1)
-    {
-        z_abs(&these[at], &these[at]);
-        every = every && (z_cmp(&these[at], &bars[at]) <= 0);
-        if ((j == 0) || (z_cmp(&these[at], &gaps[at]) > 0))
-        {
-            gaps[at] = these[at];
-        }
-        if ((j == 0) || (z_cmp(&bars[at], &allowed[at]) < 0))
-        {
-            allowed[at] = bars[at];
-        }
-    }
-    return every;
-}
-
-/**
  * @brief The main of the set mode: the set over cells first to last, at points in each cell.
  *
  * @param[in] first  The first cell.
@@ -2729,7 +2596,19 @@ int set_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i32 places, e
             z_add(&budget, &phi_budget, &bars[0]);
             z_add(&budget, &two, &bars[1]);
             z_add(&phi_budget, &two, &bars[2]);
-            every = set_gaps_taken(these, bars, j, gaps, allowed) && every;
+            for (int at = 0; at < 3; at += 1)
+            {
+                z_abs(&these[at], &these[at]);
+                every = every && (z_cmp(&these[at], &bars[at]) <= 0);
+                if ((j == 0) || (z_cmp(&these[at], &gaps[at]) > 0))
+                {
+                    gaps[at] = these[at];
+                }
+                if ((j == 0) || (z_cmp(&bars[at], &allowed[at]) < 0))
+                {
+                    allowed[at] = bars[at];
+                }
+            }
             if (j == 0)
             {
                 first_rest = rest;
