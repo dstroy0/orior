@@ -53,10 +53,9 @@ int program_main(int count, char **arguments)
     }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
-    char daemon[ENGINE_PATH_CAPACITY];
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
-    if (!run_daemon_path(daemon, sizeof(daemon)) || !run_signum(&request, arguments, count, &submit.signum, &error))
+    if (!run_signum(&request, arguments, count, &submit.signum, &error))
     {
         {
             const char *const error_text = s_run_unsubmitted;
@@ -69,11 +68,9 @@ int program_main(int count, char **arguments)
     submit.declared = request.processors * TESSERA_HOST_PROCESSOR;
     submit.grace_microseconds = RUN_RUNNING_MICROSECONDS;
     submit.sweep_microseconds = RUN_SWEEP_MICROSECONDS;
-    submit.idle_microseconds = RUN_IDLE_MICROSECONDS;
     // a request does not reserve the processors that it names past the tracked peak of the signum. The job waits only
     // for capacity. It still reserves the tracked peak where that is more than it named
     submit.override_budget = 1u;
-    submit.daemon_path = daemon;
     submit.error = &error;
     const unsigned long long submitted_at = run_now();
     TesseraClient *client = NULL;
@@ -81,12 +78,15 @@ int program_main(int count, char **arguments)
     if (tessera_job_submit(&submit, &client, &ticket) != 0L)
     {
         {
+            // the endpoint of the system's daemon, which its service makes
+            char endpoint[ENGINE_PATH_CAPACITY];
+            const int named = tessera_path_endpoint(endpoint, sizeof(endpoint));
             EngineNote engine_note;
             engine_note_begun(&engine_note);
             mmgr_line_put(&engine_note.line, "  tessera_run: ");
             mmgr_line_put(&engine_note.line, label);
-            mmgr_line_put(&engine_note.line, " was not admitted by the host's daemon (");
-            mmgr_line_put(&engine_note.line, daemon);
+            mmgr_line_put(&engine_note.line, " was not admitted by the system's daemon (");
+            mmgr_line_put(&engine_note.line, named ? endpoint : "no endpoint");
             mmgr_line_put(&engine_note.line, ")");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);

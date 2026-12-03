@@ -1229,7 +1229,7 @@ utils/test/src/cu/engine/rmc/web_check.sh	3
 utils/test/src/cu/engine/runtime/daemon/tessera_burn.c	1
 utils/test/src/cu/engine/runtime/daemon/tessera_crossing_test.sh	1
 utils/test/src/cu/engine/runtime/daemon/tessera_frame_test.c	2
-utils/test/src/cu/engine/runtime/daemon/tessera_job_test.cu	15
+utils/test/src/cu/engine/runtime/daemon/tessera_job_test.cu	6
 utils/test/src/cu/engine/runtime/daemon/tessera_ledger_test_heap.c	4
 utils/test/src/cu/engine/runtime/daemon/tessera_measure_test.cu	2
 utils/test/src/cu/engine/runtime/daemon/tessera_run_test.sh	2

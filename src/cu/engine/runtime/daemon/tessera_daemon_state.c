@@ -197,7 +197,8 @@ static int daemon_ticket_path(unsigned long long identity, const TesseraPeer *pe
 {
     char folder[ENGINE_PATH_CAPACITY];
     if ((peer->device == NULL) ||
-        !tessera_path_lost(peer->device->device, identity, &peer->signum, folder, ENGINE_PATH_CAPACITY) ||
+        !tessera_path_lost(g_daemon.root, peer->device->device, identity, &peer->signum, folder,
+                           ENGINE_PATH_CAPACITY) ||
         (make && !platform_folders_made(folder, TESSERA_DAEMON_FOLDER_MODE)))
     {
         return 0;

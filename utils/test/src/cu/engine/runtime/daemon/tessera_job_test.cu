@@ -1,15 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 //
-// tessera end to end: the client against the system's daemon, on this device. The client starts the daemon built
-// beside it where the system has none. Every job is reserved its declaration over the bytes its process already
-// occupied as it requested, which the daemon measures and reports on admission. The test retains its first job's
-// memory: every later job's process is on it. A job declaring less than it then occupies is admitted on its
-// declaration and informed it grew. The daemon records its peak under its signum. The same signum declaring four
-// times that peak is prompted, and admitted on the override. Declaring within the peak it is admitted at once.
-// Declaring over it again with no answer, it is reserved past its grace time and lost, its ticket naming the lost and
-// found place. The precalc saved there releases it, and its ticket is sealed with the precalc note in it. The history's
-// seal is tessera_history_test's, since a test cannot end the system's daemon.
+// tessera end to end: the client against the system's daemon, on this device. The run starts the daemon, and its own
+// folder is the one argument here. No client starts a daemon.
+//
+// The daemon reserves each job its declaration over the bytes that its process already occupied as it requested. The
+// daemon measures those bytes and reports them on admission. The test retains its first job's memory, and every later
+// job's process is on it. A job that declares less than it then occupies gets its declaration, and the daemon tells it
+// that it grew. The daemon records its peak under its signum.
+//
+// The daemon prompts a job of the same signum that declares four times that peak, and the override admits it. A job
+// within the peak starts at once. A job over it again that gives no answer stays reserved past its grace time, and the
+// daemon counts it lost. Its ticket names the lost and found place, a folder of the user's own. The precalc saved there
+// releases it. The daemon seals its own ticket, in the daemon's folder, with the precalc note in it.
+// tessera_history_test checks the history's seal, since a test cannot end the system's daemon.
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/runtime/daemon/tessera.h"
 #include "../../../../../../../src/cu/engine/runtime/obsignatio/obsignatio.h"
@@ -138,7 +142,7 @@ int program_main(int count, char **arguments)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  tessera job test: the daemon's path is the one argument");
+            mmgr_line_put(output_line, "  tessera job test: the daemon's own folder (its --state) is the one argument");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -174,8 +178,6 @@ int program_main(int count, char **arguments)
     submit.declared = JOB_TEST_DECLARED;
     submit.grace_microseconds = 400000ULL;
     submit.sweep_microseconds = 20000ULL;
-    submit.idle_microseconds = 2000000ULL;
-    submit.daemon_path = arguments[1];
     submit.error = &error;
 
     // 1: admitted on its declaration, then grows past it
@@ -261,8 +263,12 @@ int program_main(int count, char **arguments)
     }
     answer = (answer == 0L) ? tessera_job_precalc_saved(client, &error) : -1L;
     job_check(answer == 0L, "the precalc saved in lost and found releases the job");
-    job_check((answer == 0L) && job_ticket_sealed(ticket.lost_path),
-              "the lost ticket is sealed with the precalc note in it");
+    // the daemon's ticket of the lost job is in the daemon's own folder, which the run gave it
+    char daemon_lost[ENGINE_PATH_CAPACITY];
+    const int daemon_named = tessera_path_lost(arguments[1], submit.device, ticket.identity, &submit.signum,
+                                               daemon_lost, sizeof(daemon_lost));
+    job_check((answer == 0L) && daemon_named && job_ticket_sealed(daemon_lost),
+              "the daemon's lost ticket is sealed with the precalc note in it");
 
     platform_device_given(device_memory, platform_place_g_program_owner);
     {

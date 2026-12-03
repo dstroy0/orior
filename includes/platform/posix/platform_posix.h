@@ -15,10 +15,6 @@
 // its own name
 unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found);
 
-// the process at the other end of the local socket `fd`, as the system reports it. 1 with its number in `peer`, or 0
-// with 0 there where the system does not report it
-int platform_socket_peer(int fd, unsigned int *peer);
-
 // the advice that gives up the bytes of pages. Linux drops them at once, and macOS marks them free and takes them back
 // as it needs the memory
 extern const int g_platform_pages_discard;

@@ -12,10 +12,9 @@
 #include "../../../../engine/runtime/obsignatio/obsignatio.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the grace of a reservation, the sweep of the measure, and the idle time of the daemon, as a sim takes them
+// the grace of a reservation and the sweep of the measure, as a sim takes them
 #define CUBIN_RUN_JOB_GRACE_MICROSECONDS 2000000ULL
 #define CUBIN_RUN_JOB_SWEEP_MICROSECONDS 20000ULL
-#define CUBIN_RUN_JOB_IDLE_MICROSECONDS 5000000ULL
 
 // the job of the launch under way, NULL between two launches
 static TesseraClient *s_job;
@@ -27,12 +26,10 @@ int cubin_run_job_admitted(const unsigned char *container, unsigned long long co
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
-    char daemon[ENGINE_PATH_CAPACITY];
     PlatformDeviceIdentity identity;
     const ObsignatioSignumRequest signum = {
         container, container_size, NULL, OBSIGNATIO_MODE_HASH, submit.signum.bytes, ENGINE_SIGNUM_BYTES, &error};
-    if (!tessera_path_daemon(daemon, sizeof(daemon)) || !platform_device_identity_read(&identity) ||
-        (obsignatio_signum(&signum) != 0L))
+    if (!platform_device_identity_read(&identity) || (obsignatio_signum(&signum) != 0L))
     {
         return 0;
     }
@@ -43,11 +40,9 @@ int cubin_run_job_admitted(const unsigned char *container, unsigned long long co
     submit.declared = declared;
     submit.grace_microseconds = CUBIN_RUN_JOB_GRACE_MICROSECONDS;
     submit.sweep_microseconds = CUBIN_RUN_JOB_SWEEP_MICROSECONDS;
-    submit.idle_microseconds = CUBIN_RUN_JOB_IDLE_MICROSECONDS;
     char override_text[PLATFORM_ENVIRONMENT_BYTES];
     submit.override_budget =
         (platform_environment("TESSERA_OVERRIDE", override_text, sizeof(override_text)) != 0ULL) ? 1u : 0u;
-    submit.daemon_path = daemon;
     submit.error = &error;
     // the submit waits until the job fits the room of the part. A job over its recorded peak waits for the override
     TesseraTicket ticket;

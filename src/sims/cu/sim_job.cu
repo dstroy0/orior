@@ -19,7 +19,6 @@
 
 #define SIM_JOB_RUNNING_MICROSECONDS 2000000ULL
 #define SIM_JOB_SWEEP_MICROSECONDS 20000ULL
-#define SIM_JOB_IDLE_MICROSECONDS 5000000ULL
 
 int sim_job_submit(SimResults *results, const char *name, int count, char *const *arguments,
                    unsigned long long declared)
@@ -27,7 +26,6 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     PlatformDeviceIdentity properties;
-    char daemon[ENGINE_PATH_CAPACITY];
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
     // the request is the sim's name and every argument, each ended by a zero byte
@@ -42,7 +40,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
         (unsigned long long)((size_t)bytes), (unsigned int)platform_place_g_program_owner, 0);
     // the call makes the context before the job requests. The daemon measures it with the process, and counts it beside
     // the declaration
-    int ok = (request != NULL) && (declared != 0ULL) && tessera_path_daemon(daemon, sizeof(daemon)) &&
+    int ok = (request != NULL) && (declared != 0ULL) &&
              platform_device_identity_read(&properties) && (platform_device_storage_taken());
     if (ok)
     {
@@ -69,7 +67,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     if (!ok)
     {
         sim_check(results, 0,
-                  "tessera: the sim's job is requested (its signum, declaration, device and the daemon's place)");
+                  "tessera: the sim's job is requested (its signum, declaration and device)");
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = submit.device, .src = properties.uuid, .bytes = TESSERA_DEVICE_BYTES);
@@ -79,11 +77,9 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     submit.declared = declared;
     submit.grace_microseconds = SIM_JOB_RUNNING_MICROSECONDS;
     submit.sweep_microseconds = SIM_JOB_SWEEP_MICROSECONDS;
-    submit.idle_microseconds = SIM_JOB_IDLE_MICROSECONDS;
     char override_text[PLATFORM_ENVIRONMENT_BYTES];
     submit.override_budget =
         (platform_environment("TESSERA_OVERRIDE", override_text, sizeof(override_text)) != 0ULL) ? 1u : 0u;
-    submit.daemon_path = daemon;
     submit.error = &error;
     TesseraTicket ticket;
     TesseraClient *client = NULL;

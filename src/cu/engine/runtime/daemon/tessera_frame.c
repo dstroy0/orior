@@ -12,7 +12,7 @@
 #define TESSERA_AT_DECLARED 64u
 #define TESSERA_AT_RUNNING 72u
 #define TESSERA_AT_SWEEP 80u
-#define TESSERA_AT_IDLE 88u
+#define TESSERA_AT_BLANK 88u
 #define TESSERA_AT_BYTES 96u
 #define TESSERA_AT_MEASURED 104u
 #define TESSERA_AT_IDENTITY 112u
@@ -69,7 +69,7 @@ static int tessera_type_known(unsigned int type)
 int tessera_frame_pack(const TesseraFrame *frame, unsigned char bytes[TESSERA_FRAME_BYTES])
 {
     if ((frame->magic != TESSERA_MAGIC) || (frame->version != TESSERA_VERSION) || !tessera_type_known(frame->type) ||
-        (frame->override_budget > 1u))
+        (frame->override_budget > 1u) || (frame->blank != 0ULL))
     {
         return 0;
     }
@@ -84,7 +84,7 @@ int tessera_frame_pack(const TesseraFrame *frame, unsigned char bytes[TESSERA_FR
     tessera_put_long(bytes, TESSERA_AT_DECLARED, frame->declared);
     tessera_put_long(bytes, TESSERA_AT_RUNNING, frame->grace_microseconds);
     tessera_put_long(bytes, TESSERA_AT_SWEEP, frame->sweep_microseconds);
-    tessera_put_long(bytes, TESSERA_AT_IDLE, frame->idle_microseconds);
+    tessera_put_long(bytes, TESSERA_AT_BLANK, 0ULL);
     tessera_put_long(bytes, TESSERA_AT_BYTES, frame->bytes);
     tessera_put_long(bytes, TESSERA_AT_MEASURED, frame->measured);
     tessera_put_long(bytes, TESSERA_AT_IDENTITY, frame->identity);
@@ -106,13 +106,13 @@ int tessera_frame_unpack(const unsigned char bytes[TESSERA_FRAME_BYTES], Tessera
     read.declared = tessera_get_long(bytes, TESSERA_AT_DECLARED);
     read.grace_microseconds = tessera_get_long(bytes, TESSERA_AT_RUNNING);
     read.sweep_microseconds = tessera_get_long(bytes, TESSERA_AT_SWEEP);
-    read.idle_microseconds = tessera_get_long(bytes, TESSERA_AT_IDLE);
+    read.blank = tessera_get_long(bytes, TESSERA_AT_BLANK);
     read.bytes = tessera_get_long(bytes, TESSERA_AT_BYTES);
     read.measured = tessera_get_long(bytes, TESSERA_AT_MEASURED);
     read.identity = tessera_get_long(bytes, TESSERA_AT_IDENTITY);
     read.luid = tessera_get_long(bytes, TESSERA_AT_LUID);
     if ((read.magic != TESSERA_MAGIC) || (read.version != TESSERA_VERSION) || !tessera_type_known(read.type) ||
-        (read.override_budget > 1u))
+        (read.override_budget > 1u) || (read.blank != 0ULL))
     {
         return 0;
     }

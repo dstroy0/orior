@@ -544,16 +544,22 @@ int daemon_peer_start(TesseraPeer *peer, unsigned long long pid)
     return 1;
 }
 
-int daemon_arguments(int count, char **arguments, unsigned long long *idle)
+int daemon_arguments(int count, char **arguments, unsigned long long *idle, char *root)
 {
     const char *end = NULL;
-    if ((count != 3) || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                    .other = "--idle", .ci = EMBED_FALSE))
+    if ((count != 5) ||
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = "--idle", .ci = EMBED_FALSE) ||
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[3], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = "--state", .ci = EMBED_FALSE))
     {
         return 0;
     }
     *idle = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = &end, .base = 10);
-    return (end != arguments[2]) && (*end == '\0');
+    // the daemon's own folder, which its service names: its lock, its history and its tickets
+    VerbaLinea line = mmgr_line_over(root, ENGINE_PATH_CAPACITY);
+    mmgr_line_put(&line, arguments[4]);
+    return (end != arguments[2]) && (*end == '\0') && (arguments[4][0] != '\0') && (mmgr_line_finish(&line) != 0ULL);
 }
 
 int daemon_socket_passed(void)

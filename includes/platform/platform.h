@@ -723,6 +723,14 @@ int platform_local_accepted(unsigned long long listener, unsigned long long *str
 // The listener at `path` joined, the stream into `stream`: 1, or 0 where none listens there
 int platform_local_joined(const char *path, unsigned long long *stream);
 
+// the process at the other end of the local socket `fd`, as the system reports it. 1 with its number in `peer`, or 0
+// with 0 there where the system does not report it
+int platform_socket_peer(int fd, unsigned int *peer);
+
+// The user of the process at the other end of the local socket `fd`, as the kernel reports it: its uid on Linux and
+// macOS. 1 with it in `user`, or 0 with 0 there where the system does not report it. Windows has no such socket
+int platform_socket_peer_user(int fd, unsigned int *user);
+
 // The standard input, where `output` is 0, or the standard output, as a stream that never waits
 unsigned long long platform_standard_stream(int output);
 

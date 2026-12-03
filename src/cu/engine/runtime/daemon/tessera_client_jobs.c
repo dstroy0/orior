@@ -144,8 +144,13 @@ static long tessera_decided(TesseraClient *client, TesseraTicket *ticket, unsign
         {
             ticket->over_budget = 0u;
             ticket->lost = 1u;
-            const int named = tessera_path_lost(client->device, frame.identity, &client->signum, ticket->lost_path,
-                                                ENGINE_PATH_CAPACITY);
+            // The job saves its work in the user's own folder of tessera, which the daemon never writes. The client
+            // makes it, open to the user alone
+            char root[ENGINE_PATH_CAPACITY];
+            const int named = tessera_path_root(root, sizeof(root)) &&
+                              tessera_path_lost(root, client->device, frame.identity, &client->signum,
+                                                ticket->lost_path, ENGINE_PATH_CAPACITY) &&
+                              platform_folders_made(ticket->lost_path, 0700u);
             return TESSERA_CHECK(named, ticket, error, ENGINE_ERROR_REQUEST) ? 0L : TESSERA_ERROR;
         }
         TESSERA_CHECK(0, &frame, error, ENGINE_ERROR_REQUEST);
@@ -186,10 +191,10 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
         tessera_client_end(made);
         return TESSERA_ERROR;
     }
-    const TesseraConnect outcome = tessera_connect(made, endpoint);
+    // The system's daemon answers at its endpoint, which its service makes, and no client starts one. The client
+    // sends a frame only to the daemon that it trusts
     const int connected =
-        (outcome == TESSERA_CONNECT_MADE) || ((outcome == TESSERA_CONNECT_ABSENT) && (submit->daemon_path != NULL) &&
-                                              tessera_spawn_and_connect(made, submit, endpoint));
+        (tessera_connect(made, endpoint) == TESSERA_CONNECT_MADE) && tessera_daemon_trusted(made, endpoint);
     if (!TESSERA_CHECK(connected, endpoint, submit->error, ENGINE_ERROR_RESOURCE))
     {
         tessera_client_end(made);
@@ -208,7 +213,6 @@ long tessera_job_submit(const TesseraJobSubmit *submit, TesseraClient **client, 
     frame.declared = submit->declared;
     frame.grace_microseconds = submit->grace_microseconds;
     frame.sweep_microseconds = submit->sweep_microseconds;
-    frame.idle_microseconds = submit->idle_microseconds;
     // where no one measures a pid from outside, the process reports the bytes that it already allocated as it
     // requests. A host job is on nothing, because the processors that it uses count only after it runs
     unsigned long long located = 0ULL;

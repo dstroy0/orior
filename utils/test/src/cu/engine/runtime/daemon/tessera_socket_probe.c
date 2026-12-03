@@ -60,8 +60,6 @@ int program_main(int count, char **arguments)
     submit.declared = 1ULL;
     submit.grace_microseconds = 1000000ULL;
     submit.sweep_microseconds = 20000ULL;
-    submit.idle_microseconds = 1000000ULL;
-    submit.daemon_path = NULL;
     submit.error = &error;
     TesseraClient *client = NULL;
     TesseraTicket ticket;

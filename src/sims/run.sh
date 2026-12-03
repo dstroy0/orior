@@ -153,28 +153,14 @@ PLATFORM_OBJECTS=("${SHARED_OBJECTS[@]}")
 shared_objects_built SIM_WORDS "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${HOST_SOURCES[@]}" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 
-# A sim that uses the device is a job on the device's tessera daemon. The client goes into the sim, and the script
-# builds the daemon beside it, where the sim starts it when none answers. The sources come as the two clients, then the
-# three that the clients and the daemon both link, then the daemon's own
+# A sim that uses the device is a job on the system's tessera daemon, which its service starts. The client goes into
+# the sim: its two sources, then the three that it shares with the daemon
 shared_objects_built SIM_WORDS "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c \
-    "$DAEMON_DIRECTORY"/tessera_{paths,frame,self,ledger,measure}.c \
-    "$DAEMON_DIRECTORY"/tessera_daemon_{state,admission,peers,main}.c || exit 1
-OBJECTS+=("${SHARED_OBJECTS[@]:0:5}")
-DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
-# the client starts the system's daemon through the programs of the platform, which the sim links
-shared_objects_built SIM_WORDS "${PLATFORM_PROGRAMS[@]}" || exit 1
+    "$DAEMON_DIRECTORY"/tessera_{paths,frame,self}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${WIDTH[@]}" "${INCLUDES[@]}")
 exact_types_split_built SEAL_WORDS "$OBSIGNATIO_CU"/obsignatio_{hash,seal}.cu || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
-case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) DAEMON="$OUT/tessera_daemon.exe"; DAEMON_LIBRARIES=(-lpdh) ;;
-    *) DAEMON="$OUT/tessera_daemon"; DAEMON_LIBRARIES=(-ldl -lpthread) ;;
-esac
-rm -f "$DAEMON"
-EXACT_TYPES_PROGRAM_FLAGS=()
-exact_types_split_link "$DAEMON" "${LONG_PATHS[@]}" "${DAEMON_OBJECTS[@]}" "${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DAEMON_LIBRARIES[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
-[ -f "$DAEMON" ] || { echo "  build failed: the tessera daemon did not link"; exit 1; }
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "${WIDTH[@]}" "${LONG_PATHS[@]}" "${SOURCES[@]}" "$SIMS/cu/sim_job.cu" "${MODULE_SOURCES[@]}" "${OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"

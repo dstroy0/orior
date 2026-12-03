@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <unistd.h>
 
 // The address wait and wake of macOS. The operation is compare and wait, the wake goes to every sleeper, and the call
 // returns the error in place of errno. The limit is in microseconds, and 0 is no end
@@ -41,6 +42,16 @@ int platform_socket_peer(int fd, unsigned int *peer)
     const int read_well = (getsockopt(fd, 0, 2, &pid, &length) == 0);
     // a process number that the system reports is positive, which an unsigned int holds
     *peer = read_well ? (unsigned int)pid : 0u;
+    return read_well;
+}
+
+int platform_socket_peer_user(int fd, unsigned int *user)
+{
+    // getpeereid of libSystem gives the user of the far end of a local socket, as macOS has no SO_PEERCRED
+    uid_t uid = 0u;
+    gid_t gid = 0u;
+    const int read_well = (getpeereid(fd, &uid, &gid) == 0);
+    *user = read_well ? (unsigned int)uid : 0u;
     return read_well;
 }
 

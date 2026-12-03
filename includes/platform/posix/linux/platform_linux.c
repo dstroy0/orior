@@ -27,6 +27,15 @@ int platform_socket_peer(int fd, unsigned int *peer)
     return read_well;
 }
 
+int platform_socket_peer_user(int fd, unsigned int *user)
+{
+    KernelCredentials credentials;
+    kernel_socklen length = sizeof(credentials);
+    const int read_well = (kernel_getsockopt(fd, KERNEL_SOL_SOCKET, KERNEL_SO_PEERCRED, &credentials, &length) == 0);
+    *user = read_well ? (unsigned int)credentials.uid : 0u;
+    return read_well;
+}
+
 void platform_word_slept(embed_atomic_word *word, embed_atomic_word_value old_value, embed_word nanoseconds)
 {
     KernelTime span;

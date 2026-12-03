@@ -11,12 +11,24 @@
 #define TESSERA_SEPARATOR '/'
 #endif
 
+// The one endpoint of the system's daemon, which its service makes. On Linux and macOS it is a socket in a folder that
+// only the daemon's account writes, under root's folder of running state. On Windows it is a pipe. Every client
+// knows it before anything else, and a build of a test names its own, in a header of its run
+#if defined(TESSERA_TEST_ENDPOINT)
+#include "tessera_test_endpoint.h"
+#endif
+#if !defined(TESSERA_ENDPOINT)
 #if defined(_WIN32)
-_Alignas(8) static const char s_tessera_pipe[] = "\\\\.\\pipe\\tessera";
+#define TESSERA_ENDPOINT "\\\\.\\pipe\\tessera"
+#elif defined(__APPLE__)
+#define TESSERA_ENDPOINT "/var/run/tessera/tessera.sock"
 #else
-_Alignas(8) static const char s_tessera_socket[] = "/tessera.sock";
+#define TESSERA_ENDPOINT "/run/tessera/tessera.sock"
+#endif
+#endif
+_Alignas(8) static const char s_tessera_endpoint[] = TESSERA_ENDPOINT;
+#if !defined(_WIN32)
 _Alignas(8) static const char s_tessera_local_state[] = "/.local/state/tessera";
-_Alignas(8) static const char s_tessera_temporary[] = "/tmp";
 #endif
 _Alignas(8) static const char s_tessera_folder[] = "tessera";
 _Alignas(8) static const char s_tessera_lost[] = "lostandfound";
@@ -60,52 +72,7 @@ static int tessera_line_done(VerbaLinea *line)
 int tessera_path_endpoint(char *path, unsigned int capacity)
 {
     VerbaLinea line = {path, capacity, 0ULL};
-#if defined(_WIN32)
-    mmgr_line_put(&line, s_tessera_pipe);
-#else
-    char runtime_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const runtime = tessera_environment("XDG_RUNTIME_DIR", runtime_text);
-    if (runtime != NULL)
-    {
-        tessera_text_staged(&line, runtime);
-    }
-    else
-    {
-        mmgr_line_put(&line, s_tessera_temporary);
-    }
-    mmgr_line_put(&line, s_tessera_socket);
-#endif
-    return tessera_line_done(&line);
-}
-
-int tessera_path_daemon(char *path, unsigned int capacity)
-{
-    VerbaLinea line = {path, capacity, 0ULL};
-    char named_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const named = tessera_environment("TESSERA_DAEMON", named_text);
-    if ((named != NULL) && (named[0] != '\0'))
-    {
-        mmgr_line_put(&line, named);
-        return tessera_line_done(&line);
-    }
-    // the folder of the program, up to its last separator, then the name of the daemon
-    char program[ENGINE_PATH_CAPACITY];
-    const size_t length = platform_module_path(program, sizeof(program));
-    size_t folder = length;
-    while ((folder != 0u) && (program[folder - 1u] != '/') && (program[folder - 1u] != '\\'))
-    {
-        folder -= 1u;
-    }
-    if (folder == 0u)
-    {
-        return 0;
-    }
-    mmgr_line_put_n(&line, program, folder);
-#if defined(_WIN32)
-    mmgr_line_put(&line, "tessera_daemon.exe");
-#else
-    mmgr_line_put(&line, "tessera_daemon");
-#endif
+    mmgr_line_put(&line, s_tessera_endpoint);
     return tessera_line_done(&line);
 }
 
@@ -145,23 +112,20 @@ int tessera_path_root(char *path, unsigned int capacity)
     return tessera_line_done(&line);
 }
 
-int tessera_path_state(const unsigned char device[TESSERA_DEVICE_BYTES], char *path, unsigned int capacity)
+int tessera_path_state(const char *root, const unsigned char device[TESSERA_DEVICE_BYTES], char *path,
+                       unsigned int capacity)
 {
-    if (!tessera_path_root(path, capacity))
-    {
-        return 0;
-    }
     VerbaLinea line = {path, capacity, 0ULL};
-    line.at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    mmgr_line_put(&line, root);
     mmgr_line_ch(&line, TESSERA_SEPARATOR);
     tessera_bytes_hex(&line, device, TESSERA_DEVICE_BYTES);
     return tessera_line_done(&line);
 }
 
-int tessera_path_lost(const unsigned char device[TESSERA_DEVICE_BYTES], unsigned long long identity,
+int tessera_path_lost(const char *root, const unsigned char device[TESSERA_DEVICE_BYTES], unsigned long long identity,
                       const EngineSignum *signum, char *path, unsigned int capacity)
 {
-    if (!tessera_path_state(device, path, capacity))
+    if (!tessera_path_state(root, device, path, capacity))
     {
         return 0;
     }

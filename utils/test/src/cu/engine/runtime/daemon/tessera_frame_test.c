@@ -43,7 +43,7 @@ static void frame_test_fill(FrameTestStream *stream, TesseraFrame *frame)
     frame->declared = frame_test_next(stream);
     frame->grace_microseconds = frame_test_next(stream);
     frame->sweep_microseconds = frame_test_next(stream);
-    frame->idle_microseconds = frame_test_next(stream);
+    frame->blank = 0ULL;
     frame->bytes = frame_test_next(stream);
     frame->measured = frame_test_next(stream);
     frame->identity = frame_test_next(stream);
@@ -59,9 +59,9 @@ static int frame_test_same(const TesseraFrame *left, const TesseraFrame *right)
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->signum.bytes, .other = right->signum.bytes,
                        .bytes = ENGINE_SIGNUM_BYTES) == 0) &&
            (left->declared == right->declared) && (left->grace_microseconds == right->grace_microseconds) &&
-           (left->sweep_microseconds == right->sweep_microseconds) &&
-           (left->idle_microseconds == right->idle_microseconds) && (left->bytes == right->bytes) &&
-           (left->measured == right->measured) && (left->identity == right->identity) && (left->luid == right->luid);
+           (left->sweep_microseconds == right->sweep_microseconds) && (left->blank == right->blank) &&
+           (left->bytes == right->bytes) && (left->measured == right->measured) &&
+           (left->identity == right->identity) && (left->luid == right->luid);
 }
 
 static unsigned long long frame_test_round_trip(unsigned long long *failed)
@@ -155,6 +155,25 @@ static unsigned long long frame_test_error(unsigned long long *failed)
     wrong.override_budget = 2u;
     *failed += tessera_frame_pack(&wrong, bytes) ? 1ULL : 0ULL;
     cases += 1ULL;
+    // Before version 3 the blank word was an idle time. A frame with any bit of it set does not pack, and its bytes
+    // do not unpack
+    wrong = frame;
+    wrong.blank = 1ULL;
+    *failed += tessera_frame_pack(&wrong, bytes) ? 1ULL : 0ULL;
+    cases += 1ULL;
+    unsigned char whole[TESSERA_FRAME_BYTES];
+    *failed += tessera_frame_pack(&frame, whole) ? 0ULL : 1ULL;
+    cases += 1ULL;
+    for (unsigned int bit = 0u; bit < 64u; bit += 1u)
+    {
+        unsigned char broken[TESSERA_FRAME_BYTES];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = broken, .src = whole, .bytes = TESSERA_FRAME_BYTES);
+        // one bit of the blank word, which starts at byte 88
+        broken[88u + (bit / 8u)] = (unsigned char)(broken[88u + (bit / 8u)] ^ (1u << (bit % 8u)));
+        TesseraFrame read;
+        *failed += tessera_frame_unpack(broken, &read) ? 1ULL : 0ULL;
+        cases += 1ULL;
+    }
     return cases;
 }
 

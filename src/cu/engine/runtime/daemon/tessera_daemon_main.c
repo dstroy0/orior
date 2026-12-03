@@ -10,7 +10,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 _Alignas(8) static const char s_daemon_lock_file[] = "daemon.lock";
-_Alignas(8) static const char s_daemon_usage[] = "  tessera daemon: --idle <microseconds>\n";
+_Alignas(8) static const char s_daemon_usage[] = "  tessera daemon: --idle <microseconds> --state <folder>\n";
 _Alignas(8) static const char s_daemon_no_state[] = "  tessera daemon: no state directory could be made\n";
 _Alignas(8) static const char s_daemon_gpu_unmeasured[] = "  tessera daemon: this GPU could not be measured, and is not "
                                                           "gated: ";
@@ -124,7 +124,7 @@ static int daemon_devices_open(void)
 int program_main(int count, char **arguments)
 {
     unsigned long long idle = 0ULL;
-    if (!daemon_arguments(count, arguments, &idle))
+    if (!daemon_arguments(count, arguments, &idle, g_daemon.root))
     {
         {
             const char *const error_text = s_daemon_usage;
@@ -134,8 +134,7 @@ int program_main(int count, char **arguments)
         }
         return 2;
     }
-    if (!tessera_path_root(g_daemon.root, ENGINE_PATH_CAPACITY) ||
-        !platform_folders_made(g_daemon.root, TESSERA_DAEMON_FOLDER_MODE) ||
+    if (!platform_folders_made(g_daemon.root, TESSERA_DAEMON_FOLDER_MODE) ||
         !tessera_path_endpoint(g_daemon.endpoint, ENGINE_PATH_CAPACITY))
     {
         {
@@ -329,17 +328,18 @@ int program_main(int count, char **arguments)
         {
             continue;
         }
-        KernelCredentials credentials;
-        kernel_socklen length = sizeof(credentials);
         TesseraPeer *const peer =
             (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer), platform_place_g_program_owner, 0);
+        // the peer's process and its user, as the kernel reports them for the socket
+        unsigned int pid = 0u;
+        unsigned int user = 0u;
+        const int credited =
+            (peer != NULL) && platform_socket_peer(accepted, &pid) && platform_socket_peer_user(accepted, &user);
         // the uid in the order of its bytes from the bottom, the same on every host
         unsigned char uid[4];
-        const int credited = (peer != NULL) && (kernel_getsockopt(accepted, KERNEL_SOL_SOCKET, KERNEL_SO_PEERCRED,
-                                                                  &credentials, &length) == 0);
         for (unsigned int byte = 0u; byte < 4u; byte += 1u)
         {
-            uid[byte] = credited ? (unsigned char)(((unsigned long long)credentials.uid >> (8u * byte)) & 0xFFu) : 0u;
+            uid[byte] = (unsigned char)((user >> (8u * byte)) & 0xFFu);
         }
         const int named =
             credited && daemon_peer_owner(&peer->owner, "uid", uid, 4u) && (kernel_pipe2(peer->wake, 0) == 0);
@@ -349,8 +349,7 @@ int program_main(int count, char **arguments)
             kernel_fcntl(peer->wake[0], KERNEL_F_SETFL, KERNEL_O_NONBLOCK);
             kernel_fcntl(peer->wake[1], KERNEL_F_SETFL, KERNEL_O_NONBLOCK);
         }
-        // a peer's pid is positive, which fits in an unsigned long long
-        if (!named || !daemon_peer_start(peer, (unsigned long long)credentials.pid))
+        if (!named || !daemon_peer_start(peer, (unsigned long long)pid))
         {
             kernel_close(accepted);
             platform_cell_released(peer, platform_place_g_program_owner);

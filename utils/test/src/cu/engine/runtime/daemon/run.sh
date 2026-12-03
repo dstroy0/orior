@@ -15,16 +15,46 @@ source "$TOP/../includes/file_defs/file_defs.sh"
 source "$TOP/../includes/exact_types/exact_types.sh"
 # where the run goes, --host or --device; a host run leaves out the two tests that measure the device
 platform_device_choice "$@"
-# The run's daemons and clients answer at a socket and keep a history of the run's own. The user's daemon and history
-# stay apart from them, as the endpoint and the state are folders of the run
-export XDG_RUNTIME_DIR="$OUT/runtime" XDG_STATE_HOME="$OUT/state"
-mkdir -p -m 700 "$XDG_RUNTIME_DIR" "$XDG_STATE_HOME"
+# The run's daemon answers at an endpoint of the run, which a header of the run names to the build, apart from the
+# system's daemon. The endpoint's folder and the folder above it are the user's alone, as the client's check of the
+# daemon asks. The daemon keeps its lock, history and tickets in a folder of the run. The user's own folder of
+# tessera, where a lost job saves its work, is a folder of the run too
+export XDG_STATE_HOME="$OUT/state"
+mkdir -p -m 700 "$XDG_STATE_HOME" "$OUT/runtime" "$OUT/runtime/tessera" "$OUT/daemon_state"
+case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN*) ENDPOINT='\\\\.\\pipe\\tessera-test-'"$(basename "$OUT")" ;;
+    *) ENDPOINT="$OUT/runtime/tessera/tessera.sock" ;;
+esac
+printf '#define TESSERA_ENDPOINT "%s"\n' "$ENDPOINT" > "$OUT/tessera_test_endpoint.h"
+DAEMON_STATE="$(cygpath -w "$OUT/daemon_state" 2>/dev/null || echo "$OUT/daemon_state")"
+# the run's daemon, which the run starts once the daemon links, and stops as it ends
+DAEMON_PID=""
+trap '[ -z "$DAEMON_PID" ] || kill "$DAEMON_PID" 2> /dev/null' EXIT
+daemon_started()
+{
+    [ -n "$DAEMON_PID" ] && return 0
+    # an idle time past the run's length: the run stops it
+    "$OUT/tessera_daemon$SUFFIX" --idle 3600000000 --state "$DAEMON_STATE" &
+    DAEMON_PID=$!
+    local tries=0
+    while [ "$tries" -lt 100 ]; do
+        case "$(uname -s)" in
+            MINGW* | MSYS* | CYGWIN*) sleep 1; return 0 ;;
+            *) [ -S "$ENDPOINT" ] && return 0 ;;
+        esac
+        sleep 0.1
+        tries=$((tries + 1))
+    done
+    echo "  the run's daemon made no endpoint at $ENDPOINT"
+    return 1
+}
 # a program of Linux links no C library, and macOS keeps its loader and its threads
 SYSTEM_LIBRARIES=()
 [ "$(uname -s)" = Linux ] || SYSTEM_LIBRARIES=(-ldl -lpthread)
 OBSIGNATIO="$TOP/cu/engine/runtime/obsignatio"
 OBSIGNATIO_CU="$TOP/cu/engine/runtime/obsignatio"
-INCLUDES=(-I "$TOP/cu/engine" -I "$MODULE" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
+INCLUDES=(-I "$TOP/cu/engine" -I "$MODULE" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU"
+    -DTESSERA_TEST_ENDPOINT -I "$OUT")
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
         MSVC_BIN="$(toolchain_folder msvc cl)"
@@ -220,8 +250,8 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         echo "  tessera_job_test: it measures the device, which a host run leaves out"
     elif [ "$DEVICE_TOOLCHAIN" != "1" ]; then
         echo "  tessera_job_test not built: no CUDA toolchain"
-    elif [ -f "$OUT/tessera_job_test$SUFFIX" ]; then
-        "$OUT/tessera_job_test$SUFFIX" "$(cygpath -w "$OUT/tessera_daemon$SUFFIX" 2>/dev/null || echo "$OUT/tessera_daemon$SUFFIX")"
+    elif [ -f "$OUT/tessera_job_test$SUFFIX" ] && daemon_started; then
+        "$OUT/tessera_job_test$SUFFIX" "$DAEMON_STATE"
         STATUS=$?
         echo "  tessera_job_test exit $STATUS"
         [ "$STATUS" -eq 0 ] || FAILED=1
@@ -243,12 +273,22 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         "${LONG_PATHS[@]}" \
         -o "$OUT/tessera_run$SUFFIX"
     build_host "$TEST/tessera_burn.c" "${PLATFORM_LINK[@]}" -o "$OUT/tessera_burn$SUFFIX"
-    if [ -f "$OUT/tessera_run$SUFFIX" ] && [ -f "$OUT/tessera_burn$SUFFIX" ]; then
+    if [ -f "$OUT/tessera_run$SUFFIX" ] && [ -f "$OUT/tessera_burn$SUFFIX" ] && daemon_started; then
         rm -rf "$OUT/tessera_run_scratch"
         bash "$TEST/tessera_run_test.sh" "$OUT/tessera_run$SUFFIX" "$OUT/tessera_burn$SUFFIX" "$OUT/tessera_run_scratch"
         STATUS=$?
         echo "  tessera_run_test exit $STATUS"
         [ "$STATUS" -eq 0 ] || FAILED=1
+        # the client's check of the daemon reads the folders of a socket, which Windows has not
+        case "$(uname -s)" in
+            MINGW* | MSYS* | CYGWIN*) echo "  tessera_trust_test: the pipe of Windows has no folder to check" ;;
+            *)
+                bash "$TEST/tessera_trust_test.sh" "$OUT/tessera_run$SUFFIX" "$(dirname "$ENDPOINT")" "$OUT/trust_records"
+                STATUS=$?
+                echo "  tessera_trust_test exit $STATUS"
+                [ "$STATUS" -eq 0 ] || FAILED=1
+                ;;
+        esac
     else
         echo "  build failed: tessera_run or tessera_burn did not compile"
         FAILED=1

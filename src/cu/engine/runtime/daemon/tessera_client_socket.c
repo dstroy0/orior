@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tessera_client_socket.c: the client connects to the daemon, or spawns it and then connects. It also sends and
-// receives frames
+// tessera_client_socket.c: the client connects to the system's daemon and checks that the daemon is the system's. It
+// also sends and receives frames. No client starts a daemon: the daemon's service does
 //
 // the internal header comes first, since it sets the macros of the system before any header
 #include "tessera_client_internal.h"
@@ -9,13 +9,6 @@
 #include "../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-
-#if !defined(_WIN32)
-_Alignas(8) static const char s_client_lock[] = "/daemon.lock";
-#endif
-
-// how long the client waits on the daemon that it started between two tries to connect
-#define TESSERA_CLIENT_STEP_MICROSECONDS 10000ULL
 
 TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint)
 {
@@ -66,81 +59,88 @@ TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint)
 #endif
 }
 
-#if !defined(_WIN32)
-static int tessera_daemon_owns_lock(void)
+#if defined(_WIN32)
+// the user of the token of the process `pid`, into `user`, at most `bytes`: 1, or 0 where it does not read
+static int tessera_process_user(DWORD pid, unsigned char *user, DWORD bytes)
 {
-    _Alignas(8) char lock_path[ENGINE_PATH_CAPACITY];
-    if (!tessera_path_root(lock_path, ENGINE_PATH_CAPACITY))
+    const HANDLE process =
+        (pid == 0u) ? GetCurrentProcess() : OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (process == NULL)
     {
         return 0;
     }
-    VerbaLinea line = {lock_path, ENGINE_PATH_CAPACITY,
-                       EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lock_path, .cap = PLATFORM_TEXT_TO_TERMINATOR)};
-    mmgr_line_put(&line, s_client_lock);
-    if (mmgr_line_finish(&line) == 0ULL)
+    HANDLE token = NULL;
+    const int opened = OpenProcessToken(process, TOKEN_QUERY, &token) != 0;
+    DWORD length = 0u;
+    const int read = opened && GetTokenInformation(token, TokenUser, user, bytes, &length);
+    if (opened)
+    {
+        CloseHandle(token);
+    }
+    if (pid != 0u)
+    {
+        CloseHandle(process);
+    }
+    return read && IsValidSid(((const TOKEN_USER *)user)->User.Sid);
+}
+#else
+// the facts of the folder that holds `path`, its name cut at its last separator: 1, or 0 where it is no folder, a
+// link, or not there
+static int tessera_folder_of(const char *path, char *folder, KernelFacts *facts)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    size_t cut = length;
+    while ((cut != 0u) && (path[cut - 1u] != '/'))
+    {
+        cut -= 1u;
+    }
+    // a path with no folder, or the root alone, holds no folder that the check reads
+    if ((cut <= 1u) || (cut > ENGINE_PATH_CAPACITY))
     {
         return 0;
     }
-    const int lock = kernel_open(lock_path, KERNEL_O_RDONLY, 0u);
-    if (lock < 0)
-    {
-        return 0;
-    }
-    const int free_now = kernel_flock(lock, KERNEL_LOCK_SH | KERNEL_LOCK_NB) == 0;
-    kernel_close(lock);
-    return !free_now;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder, .src = path, .bytes = cut - 1u);
+    folder[cut - 1u] = '\0';
+    return (kernel_lstat(folder, facts) == 0) && KERNEL_S_ISDIR(facts->st_mode);
 }
 #endif
 
-int tessera_spawn_and_connect(TesseraClient *client, const TesseraJobSubmit *submit, const char *endpoint)
+int tessera_daemon_trusted(const TesseraClient *client, const char *endpoint)
 {
-    _Alignas(8) char idle_text[TESSERA_ARGUMENT_CAPACITY];
-    VerbaLinea idle_line = {idle_text, TESSERA_ARGUMENT_CAPACITY, 0ULL};
-    mmgr_line_decimal(&idle_line, submit->idle_microseconds, 1u);
-    if (mmgr_line_finish(&idle_line) == 0ULL)
-    {
-        return 0;
-    }
-    // The system's daemon outlives the client that starts it, out of every job and group of the client's. It has no
-    // console and no output, and a fault shows no dialog
-    const char *const words[] = {submit->daemon_path, "--idle", idle_text, NULL};
-    char why[ENGINE_PATH_CAPACITY];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    PlatformStart start;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &start, .bytes = sizeof(start), .val = 0);
-    start.words = words;
-    start.output = PLATFORM_OUTPUT_NONE;
-    start.windowless = 1;
-    start.outlives = 1;
-    start.fault_silent = 1;
-    start.err_msg = &err_msg;
-    PlatformProgram daemon;
-    if (!platform_program_started(&start, &daemon))
-    {
-        return 0;
-    }
-    // The client waits a step on the daemon's end between each try to connect. A daemon that ended errored or found
-    // the system's daemon in its place. On POSIX the system's lock tells the two apart, while the daemon in place makes
-    // its socket
-    int ended = 0;
-    TesseraConnect outcome = tessera_connect(client, endpoint);
-    while (outcome == TESSERA_CONNECT_ABSENT)
-    {
-        ended = ended || platform_program_ended_within(&daemon, TESSERA_CLIENT_STEP_MICROSECONDS);
 #if defined(_WIN32)
-        const int in_place = 0;
-#else
-        const int in_place = tessera_daemon_owns_lock();
-#endif
-        if (ended && !in_place)
-        {
-            outcome = tessera_connect(client, endpoint);
-            break;
-        }
-        outcome = tessera_connect(client, endpoint);
+    (void)endpoint;
+    ULONG pid = 0u;
+    _Alignas(8) unsigned char server[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    _Alignas(8) unsigned char own[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    _Alignas(8) unsigned char local_service[SECURITY_MAX_SID_SIZE];
+    DWORD local_bytes = (DWORD)sizeof(local_service);
+    if (!GetNamedPipeServerProcessId(client->pipe, &pid) || !tessera_process_user(pid, server, sizeof(server)) ||
+        !tessera_process_user(0u, own, sizeof(own)) ||
+        !CreateWellKnownSid(WinLocalServiceSid, NULL, local_service, &local_bytes))
+    {
+        return 0;
     }
-    platform_program_closed(&daemon);
-    return outcome == TESSERA_CONNECT_MADE;
+    const PSID answering = ((const TOKEN_USER *)server)->User.Sid;
+    return EqualSid(answering, (PSID)local_service) || EqualSid(answering, ((const TOKEN_USER *)own)->User.Sid);
+#else
+    unsigned int answering = 0u;
+    char folder[ENGINE_PATH_CAPACITY];
+    char parent[ENGINE_PATH_CAPACITY];
+    KernelFacts held;
+    KernelFacts holder;
+    if (!platform_socket_peer_user(client->socket_descriptor, &answering) ||
+        !tessera_folder_of(endpoint, folder, &held) || !tessera_folder_of(folder, parent, &holder))
+    {
+        return 0;
+    }
+    // The folder of the endpoint is the daemon's: its owner is the user of the process that answers, and no other user
+    // writes it. Root or this user alone writes the folder above it. No other user can then put it there
+    const unsigned int written_by_others = 022u;
+    const unsigned int own = kernel_getuid();
+    return ((unsigned int)held.st_uid == answering) && (((unsigned int)held.st_mode & written_by_others) == 0u) &&
+           (((unsigned int)holder.st_uid == 0u) || ((unsigned int)holder.st_uid == own)) &&
+           (((unsigned int)holder.st_mode & written_by_others) == 0u);
+#endif
 }
 
 int tessera_send(TesseraClient *client, const TesseraFrame *frame)

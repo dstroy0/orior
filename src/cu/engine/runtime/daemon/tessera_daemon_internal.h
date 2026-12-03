@@ -174,7 +174,8 @@ void daemon_thread_run(void *unused);
 
 int daemon_peer_start(TesseraPeer *peer, unsigned long long pid);
 
-int daemon_arguments(int count, char **arguments, unsigned long long *idle);
+// `--idle <microseconds> --state <folder>`: the idle time into `idle`, and the daemon's own folder into `root`
+int daemon_arguments(int count, char **arguments, unsigned long long *idle, char *root);
 
 int daemon_socket_passed(void);
 

@@ -1,8 +1,12 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# tessera's daemon, the one of the system, started by its socket: systemd passes the listening socket over as fd 3
+# tessera's daemon, the one of the system, started by its socket. systemd passes the listening socket over as fd 3
 # (LISTEN_FDS=1), the daemon takes it in place of a socket of its own, and ends once it has held no job for its idle
-# time. The next connection starts it again. Each job's own idle time replaces the one given here.
+# time. The next connection starts it again.
+#
+# The daemon runs as a user that systemd makes for it, with no login and no rights of its own. The unit names each
+# thing that it may touch: its socket, its own folder under /var/lib, its devices and the processes that it reads.
+# The unit opens no other path to it. It runs nothing for a peer, and it writes no path that a peer names
 [Unit]
 Description=tessera daemon, the gate of the system's jobs
 Requires=tessera.socket
@@ -13,4 +17,27 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/tessera_daemon --idle 5000000
+ExecStart=/usr/local/bin/tessera_daemon --idle 5000000 --state ${STATE_DIRECTORY}
+DynamicUser=yes
+StateDirectory=tessera
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native

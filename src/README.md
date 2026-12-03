@@ -347,11 +347,14 @@ writes each chunk as a stage, with the bytes it needs, as JSON to the path the c
 [runtime/daemon/README.md](cu/engine/runtime/daemon/README.md) is the full guide: starting the daemon, submitting, what each ticket means, the
 job test, Linux, and the service files. In short:
 
-- **One daemon per device.** Every process that wants the device's memory submits a job to it
-  (`tessera_job_submit`) and declares the bytes it needs on top of what it already holds there, its located, which
-  the daemon measures as it asks. The daemon admits jobs while the bytes they have yet to find fit the device's
-  measured headroom. Several can run at once. A client that finds no daemon starts one from `daemon_path`, and the
-  daemon exits once it has been idle for the idle time.
+- **One daemon for the system.** It gates the host's processors and every GPU, for every user. Every process that
+  wants a device submits a job to it (`tessera_job_submit`) and declares the bytes it needs on top of what it already
+  holds there, its located, which the daemon measures as it asks. The daemon admits jobs while the bytes they have yet
+  to find fit the device's measured headroom. Several can run at once. Its service starts it, no client does, and it
+  exits once it has been idle for its own idle time.
+- **Each user within that user's own rights.** The daemon reads each client's user from the kernel. A job draws on
+  no room of another user's job, and only its own user's peaks judge it. The client checks that the daemon at the
+  endpoint is the system's before it sends a frame.
 - **The ticket.** An admitted job runs and is then released (`tessera_job_release`). A job **withheld** (`asked`)
   declared more than its signum's retained peak: override it (`tessera_job_override`) or wait (`tessera_job_wait`). A job
   **lost** was reserved past its grace time: write its precalc into `lost_path`, then call `tessera_job_precalc_saved`.
@@ -360,9 +363,9 @@ job test, Linux, and the service files. In short:
 - **Sweeps.** The daemon measures each running job every `sweep_microseconds`. A job that holds more than its
   reservation is grown to match and told. Growth never stops a running job, but nothing new is admitted while the
   device is overcommitted.
-- **Sealed state.** The history is one 48-byte record per signum plus a 32-byte seal (obsignatio's keyed BLAKE3). The
-  daemon errors on a history whose seal fails, whose length is wrong, or that has no seal. Every ticket in lost and found
-  ends with a seal line.
+- **Sealed state.** The history is a 16-byte head, one 80-byte record per owner and signum, and a 32-byte seal
+  (obsignatio's keyed BLAKE3). The daemon errors on a history whose seal fails, whose head or length is wrong, or that
+  has no seal. Every ticket in lost and found ends with a seal line.
 - **The frame** between client and daemon is 128 bytes (`TESSERA_FRAME_BYTES`).
 
 **The reservation, as the code is.** The working tree reserves each job the larger of its declaration and its
@@ -374,21 +377,20 @@ if it cost less we remember that for next time". The max rule is not approved an
 
 | | Windows | Linux | Linux under WSL 2 |
 |---|---|---|---|
-| endpoint | `\\.\pipe\tessera-<uuid>` | `$TESSERA_RUNTIME`, else `$XDG_RUNTIME_DIR`, else `/tmp`, then `/tessera-<uuid>.sock` | the same as Linux |
+| endpoint | `\\.\pipe\tessera` | `/run/tessera/tessera.sock` | the same as Linux |
 | one daemon | `FILE_FLAG_FIRST_PIPE_INSTANCE` | a lock file, and a live endpoint answering | the same as Linux |
 | measures | each job's pid, through the PDH counter under WDDM | each job's pid, through NVML | each client reports its own bytes through dxcore (`tessera_self.c`), and the daemon runs in reported mode (`tessera_self_paravirtual` reads `/proc/sys/kernel/osrelease`) |
-| service | none: the first client starts it | systemd user units `runtime/daemon/service/tessera@.socket` and `tessera@.service`, one instance per device UUID, with the socket passed over as fd 3 | the same as Linux |
+| service | none yet: no daemon answers | systemd system units `runtime/daemon/service/tessera.socket` and `tessera.service`, the daemon as a user that systemd makes for it, with the socket passed over as fd 3 | the same as Linux |
 
-In a container, mount the host's socket and name its folder with `TESSERA_RUNTIME`. The daemon reads a client's pid
-with `SO_PEERCRED`, which gives the pid in the host's namespace. Native Linux (NVML by pid) has not run here, because this
+In a container, mount the host's `/run/tessera` at the same path. The daemon reads a client's pid and user with
+`SO_PEERCRED`, which gives them in the host's namespace. Native Linux (NVML by pid) has not run here, because this
 machine has no native Linux NVIDIA driver.
 
 ## The sims as jobs
 
 Every sim that uses the device submits one job (`src/sims/cu/sim_job.cu`) before its first device allocation, and
 `sim_close` releases it. The signum is over the sim's name and arguments. The declaration is the buffers the sim names
-for itself. The daemon is `$TESSERA_DAEMON`, else the `tessera_daemon` beside the sim, which `src/sims/run.sh` builds
-there. With `TESSERA_OVERRIDE` set to any value, a declaration over the retained peak is admitted. `povm_state` and `ka_psi`
+for itself. The daemon is the system's. With `TESSERA_OVERRIDE` set to any value, a declaration over the retained peak is admitted. `povm_state` and `ka_psi`
 never touch the device, and they submit nothing.
 
 ## Every file and its steps

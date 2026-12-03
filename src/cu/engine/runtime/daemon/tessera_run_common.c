@@ -11,12 +11,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#if (defined(_WIN32))
-_Alignas(8) static const char s_run_daemon[] = "tessera_daemon.exe";
-#endif
-#if !(defined(_WIN32))
-_Alignas(8) static const char s_run_daemon[] = "tessera_daemon";
-#endif
 
 unsigned long long run_now(void)
 {
@@ -100,35 +94,6 @@ size_t run_own_path(char *path, size_t capacity)
     }
     path[length] = '\0';
     return length;
-}
-
-int run_daemon_path(char *path, size_t capacity)
-{
-    // $TESSERA_DAEMON names the daemon; otherwise it is the tessera_daemon beside this program
-    char named_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const named =
-        (platform_environment("TESSERA_DAEMON", named_text, sizeof(named_text)) != 0ULL) ? named_text : NULL;
-    if ((named != NULL) && (named[0] != '\0'))
-    {
-        VerbaLinea formed_line_1 = mmgr_line_over(path, capacity);
-        mmgr_line_put(&formed_line_1, named);
-        (void)mmgr_line_finish(&formed_line_1);
-        const int written = (int)formed_line_1.at;
-        // the call compares a length that is not negative whole against the capacity
-        return (written > 0) && ((size_t)written < capacity);
-    }
-    size_t directory_length = run_own_path(path, capacity);
-    while ((directory_length != 0u) && (path[directory_length - 1u] != '/') && (path[directory_length - 1u] != '\\'))
-    {
-        directory_length -= 1u;
-    }
-    if ((directory_length == 0u) || ((directory_length + sizeof(s_run_daemon)) > capacity))
-    {
-        return 0;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + directory_length, .src = s_run_daemon,
-               .bytes = sizeof(s_run_daemon));
-    return 1;
 }
 
 int run_signum(const RunRequest *request, char **arguments, int count, EngineSignum *signum, EngineError *error)

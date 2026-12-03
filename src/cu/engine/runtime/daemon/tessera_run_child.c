@@ -69,8 +69,11 @@ static int run_records_place(RunChannel *channel, const EngineSignum *signum)
     char *const records = channel->records;
     const size_t capacity = sizeof(channel->records);
     const int chosen = platform_environment("TESSERA_RUN_RECORDS", records, capacity) != 0ULL;
-    // the capacity is a buffer size this file allocates, which an unsigned int counts
-    if (!chosen && !tessera_path_state(host, records, (unsigned int)capacity))
+    // The records are the user's own, under the user's own folder of tessera. The capacity is a buffer size of this
+    // file, which an unsigned int counts
+    char root[ENGINE_PATH_CAPACITY];
+    if (!chosen &&
+        (!tessera_path_root(root, sizeof(root)) || !tessera_path_state(root, host, records, (unsigned int)capacity)))
     {
         return 0;
     }

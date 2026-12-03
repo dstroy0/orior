@@ -20,7 +20,6 @@
 
 #define RUN_RUNNING_MICROSECONDS 2000000ULL
 #define RUN_SWEEP_MICROSECONDS 1000000ULL
-#define RUN_IDLE_MICROSECONDS 30000000ULL
 // until a parent and its child greeted each other, each reads the other's record this often
 #define RUN_GREETING_MICROSECONDS 20000ULL
 // a keepalive unchanged this long sends the child to look for its parent ($TESSERA_RUN_SILENT_MS)
@@ -100,8 +99,6 @@ unsigned long long run_self_pid(void);
 int run_arguments(int count, char **arguments, RunRequest *request);
 
 size_t run_own_path(char *path, size_t capacity);
-
-int run_daemon_path(char *path, size_t capacity);
 
 int run_signum(const RunRequest *request, char **arguments, int count, EngineSignum *signum, EngineError *error);
 

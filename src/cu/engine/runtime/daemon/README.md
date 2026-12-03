@@ -51,10 +51,11 @@ This builds and runs the whole suite, and builds the daemon into the run's build
 | `tessera_job_test` | the client against the built daemon, every path below | 25 checks, 0 failed |
 | `tessera_run_test.sh` | host jobs through `tessera_run` (below): the exit code passed on, the command on the jobs' processors at below normal priority, its processors measured, a job waiting for one that holds them all, two that fit at once, the errors, a command watched by a child (confirmed, a parent killed, on Linux a parent stopped, no launch record) | 14 checks, 0 failed on Windows; 15 on Linux |
 
-The endpoint names the device instead of the state: the job test proves the daemon only when no other daemon holds the
-device. On Linux and macOS `run.sh` gives its tests folders of their own, `XDG_RUNTIME_DIR` and `XDG_STATE_HOME` in
-the run's build folder. The job test and the host test each start a daemon there, apart from the user's daemon and
-its history. On Windows the pipe's name is fixed, and the tests reach the user's daemon.
+The run is apart from the system's daemon. `run.sh` writes the run's endpoint into a header of the run, which its
+build reads (`TESSERA_TEST_ENDPOINT`). It then starts the daemon that it built there, with a folder of the run
+(`--state`). The
+user's own folder of tessera is a folder of the run too (`XDG_STATE_HOME`). The job test, the host test and the check of
+the daemon reach that daemon alone, and the run stops it as it ends.
 
 A client links `tessera_client_*.c`, `tessera_paths.c`, `tessera_frame.c`, `tessera_self.c` and MMgr's line (`verba_scribo/verba_linea.h`). The
 daemon also links `tessera_ledger.c`, `tessera_measure.c` and obsignatio (`engine/runtime/obsignatio/obsignatio_*.cu`),
@@ -85,33 +86,45 @@ tessera daemon. It is written and has not been built or run.
 
 ## Starting the daemon
 
-**You normally don't start it.** A client that finds no daemon starts one itself, as long as its ask names the
-daemon's path (`daemon_path`), then connects and carries on. The daemon ends itself once it has had no job for its
-idle time. So the first job on a device starts the daemon and the last one lets it go.
+**No client starts it.** The system has one daemon, and its service starts it: systemd's socket on Linux (see
+**Service files**). Every client connects to the one endpoint. Where no one installed the service, a client finds no
+daemon there, and errs. The daemon ends itself once it has had no job for its idle time, and the next connection starts it
+again.
 
-To start it by hand:
+To start it by hand, as the service does:
 
 ```
-tessera_daemon --device <32 lowercase hex digits> --luid <hex> --idle <microseconds>
+tessera_daemon --idle <microseconds> --state <folder>
 ```
 
-- `--device`: the device's UUID, 16 bytes as 32 lowercase hex digits (`cudaDeviceProp::uuid`).
-- `--luid`: the adapter's LUID in hex (`cudaDeviceProp::luid` on Windows; 0 elsewhere). Under WDDM it picks the
-  adapter's per-process counter.
 - `--idle`: how long the daemon waits with no job before it exits. No job changes it.
+- `--state`: the daemon's own folder: its lock, its history and its tickets. The service gives it `/var/lib/tessera`.
 
-Only one daemon runs for each device. On Windows a second daemon's pipe fails at birth
-(`FILE_FLAG_FIRST_PIPE_INSTANCE`). On Linux a second daemon can't take the lock file.
+Only one daemon runs. On Windows a second daemon's pipe fails at birth (`FILE_FLAG_FIRST_PIPE_INSTANCE`). On Linux a
+second daemon can't take the lock file.
 
 ## Where it lives
 
-| | Windows | Linux |
-|---|---|---|
-| endpoint | `\\.\pipe\tessera` | `$XDG_RUNTIME_DIR/tessera.sock`, else `/tmp/tessera.sock` |
-| state | `%LOCALAPPDATA%\tessera`, then `\<uuid>` | `$XDG_STATE_HOME/tessera`, else `$HOME/.local/state/tessera`, then `/<uuid>` |
-| lost and found | `<state>\lostandfound\<identity>-<signum>\` | `<state>/lostandfound/<identity>-<signum>/` |
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| endpoint | `\\.\pipe\tessera` | `/run/tessera/tessera.sock` | `/var/run/tessera/tessera.sock` |
+| the daemon's folder | its `--state` | its `--state`, `/var/lib/tessera` from its service | its `--state` |
+| the daemon's tickets | `<daemon's folder>\<uuid>\lostandfound\<identity>-<signum>\ticket` | `<daemon's folder>/<uuid>/lostandfound/<identity>-<signum>/ticket` | as Linux |
+| a user's own folder | `%LOCALAPPDATA%\tessera` | `$XDG_STATE_HOME/tessera`, else `$HOME/.local/state/tessera` | as Linux |
+| a lost job's saved work | `<user's folder>\<uuid>\lostandfound\<identity>-<signum>\` | `<user's folder>/<uuid>/lostandfound/<identity>-<signum>/` | as Linux |
 
-The state directory holds the history and lost and found.
+The endpoint is fixed, and every client knows it before anything else. A build of a test names its own endpoint in a
+header of its run (`TESSERA_TEST_ENDPOINT`), apart from the system's. The daemon's folder holds its lock, its history
+and its tickets, and no user writes it. A user's own folder holds the work that the user's lost jobs saved, and the
+records of `tessera_run`, and the daemon never writes it.
+
+**The client checks the daemon.** Before its first frame, a client checks that the daemon at the endpoint is the
+system's (`tessera_daemon_trusted`). On Linux and macOS the endpoint's folder is the daemon's. The process at the
+far end of the socket runs as the folder's owner, and no other user writes the folder. Root or the client's own user
+alone writes the folder above it. Under systemd root makes the folder and the socket, and the far end reports root.
+
+On Windows the pipe's server runs as LocalService, or as the client's own user. A client that finds any of it
+otherwise sends nothing, since a process that listened there first would else take the frames of every job.
 
 **The history is sealed.** It opens with a 16-byte head: the name `tesshist`, then the number of its form, 2, in 8
 bytes from the bottom. Then it holds every owner's peak and run time for each signum, one 80-byte record each: the
@@ -142,10 +155,8 @@ ask.signum = request_signum;          // the BLAKE3 root of the job's request: s
 ask.declared = bytes_needed;          // what the job needs on top of what its process holds; must not be 0
 ask.grace_microseconds = 2000000;   // how long it may wait withheld over budget before it is lost
 ask.sweep_microseconds = 20000;       // how often its process is measured while it runs; must not be 0
-ask.idle_microseconds = 5000000;      // the --idle of a daemon that this client starts; a running daemon keeps its own
 ask.override_budget = 0;              // 1 admits it on its declaration even over its signum's peak
 ask.waiting_microseconds = 0;         // how long it may wait to fit the headroom; 0 waits until it fits
-ask.daemon_path = "path/to/tessera_daemon.exe";   // lets the client start the daemon; NULL if one is running
 ask.error = &error;
 
 TesseraClient *client = NULL;
@@ -198,7 +209,8 @@ and a pid reused by a new process is never taken for the old one.
 
 ## What the job test shows
 
-`utils/test/src/cu/engine/runtime/daemon/tessera_job_test.cu` runs every path above against the real daemon, starting it through `daemon_path`:
+`utils/test/src/cu/engine/runtime/daemon/tessera_job_test.cu` runs every path above against the real daemon, which `run.sh`
+starts with a folder of the run (`--state`):
 
 1. A new signum declaring 64 MiB is admitted with 64 MiB granted over its located, which was 24,576 bytes: the test
    makes no context before it asks. It then takes 256 MiB of device memory, and its release reports that it grew to
@@ -271,7 +283,7 @@ device allocation, and `sim_close` releases the job:
 - **Signum:** the sim's name and its arguments.
 - **Declaration:** the buffers the sim names for itself, on top of its located: `sim_job_submit` makes the context
   before it asks, and prints the located when admitted.
-- **Daemon:** `$TESSERA_DAEMON`, else the `tessera_daemon` beside the sim, which `../../../sims/run.sh` builds there.
+- **Daemon:** the system's, at its one endpoint.
 - **When withheld:** `TESSERA_OVERRIDE=1` admits a declaration over the retained peak.
 
 `povm_state` and `ka_psi` never touch the device and submit nothing. Each sim's count includes
@@ -316,8 +328,7 @@ tessera_run --processors <count> [--name <text>] [--child] -- <command> [argumen
 - **Signum:** the name, then every word of the command.
 - **Declaration:** the count times 1,000, with `override_budget` set: a count past the signum's retained peak is not withheld
   for asking. The job still reserves its retained peak where that is more than the count, as every job does (a build
-  declaring 1 reserved nvcc's measured 3.430 on its next run). Sweep 1 s, idle 30 s. The daemon is
-  `$TESSERA_DAEMON`, else the `tessera_daemon` beside it.
+  declaring 1 reserved nvcc's measured 3.430 on its next run). Sweep 1 s. The daemon is the system's.
 - **The command** starts once the job is admitted, pinned to the mask at below normal priority. On Windows it runs in a
   job object of its own (`JOB_OBJECT_LIMIT_AFFINITY`), created with `BELOW_NORMAL_PRIORITY_CLASS`, which every process
   it starts inherits. On Linux the child sets `sched_setaffinity` and at least nice 10 before its exec.
@@ -432,49 +443,54 @@ growth, the peak retained, the wake. A daemon in reported mode ignores these fra
 gcc builds all of it with 0 warnings. On a native Linux driver the daemon measures each pid through NVML and
 ignores reports. This machine has no native Linux NVIDIA driver, so that path has not run.
 
-**One endpoint, one daemon.** The socket path names the device instead of the state. A daemon with another state
-folder can reach the same path. Before binding, a daemon connects to the path: if something answers,
-it says so and exits. It removes the socket file at idle only if that file is still the one it bound.
+**One endpoint, one daemon.** A daemon that binds the endpoint itself, as one started by hand does, first connects to
+it: if something answers, it says so and exits. It removes the socket file at idle only if that file is still the
+one it bound.
 
 ## Service files
 
-The system has one daemon. It gates the host's processors and every GPU that NVML lists, in one ledger of every job,
-and answers at one endpoint: the pipe `\\.\pipe\tessera` on Windows, and `$XDG_RUNTIME_DIR/tessera.sock` (or
-`/tmp/tessera.sock`) elsewhere. Its lock, its history and each device's lost and found are under one root:
-`%LOCALAPPDATA%\tessera`, or `$XDG_STATE_HOME/tessera`, or `~/.local/state/tessera`.
+The system has one daemon. It gates the host's processors and every GPU that NVML lists, in one ledger of every job of
+every user, and answers at one endpoint. Two daemons would each count a device as theirs, and race for it.
 
-**Windows needs no unit.** The first client starts the daemon, `FILE_FLAG_FIRST_PIPE_INSTANCE` keeps it to one for
-the system, and it ends once it has been idle.
-
-**Linux, systemd user units** in `service/`:
+**Linux, systemd system units** in `service/`:
 
 ```bash
-cp tessera_daemon ~/.local/bin/
-cp engine/runtime/daemon/service/tessera.socket engine/runtime/daemon/service/tessera.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now tessera.socket
+sudo cp tessera_daemon /usr/local/bin/
+sudo cp engine/runtime/daemon/service/tessera.socket engine/runtime/daemon/service/tessera.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tessera.socket
 ```
 
-- `tessera.socket` listens on `%t/tessera.sock` (`$XDG_RUNTIME_DIR`), the path the client looks for.
+- `tessera.socket` listens on `/run/tessera/tessera.sock`, the path every client looks for. systemd makes the folder
+  as root, and every user may connect.
 - On the first connection systemd starts `tessera.service`, which passes the socket over as fd 3 (`LISTEN_FDS=1`).
   The daemon takes that socket in place of one of its own. When idle it exits and leaves the socket, and the next
   connection starts it again.
+- **The daemon gets only what the unit names.** It runs as a user that systemd makes for it (`DynamicUser=yes`). That
+  user has no login and no capability, and gains no privilege. Its own folder is `/var/lib/tessera` (`StateDirectory`), passed as
+  `--state`, and the rest of the system is read-only to it. It has no network and cannot reach the home folders, and
+  its temporary files are its own. It reads the devices that it measures and the processes that it reads, and touches nothing else.
 - A daemon that errors in place of a start (its history's seal fails, or the host's cores do not read) accepts and
-  closes every connection that waits on the socket before it exits. The client that started it errors, and systemd
-  has nothing queued to start it for again. `StartLimitIntervalSec=0` keeps systemd's start limit from turning away
-  the next real client.
+  closes every connection that waits on the socket before it exits. The client errs, and systemd has nothing queued to
+  start it for again. `StartLimitIntervalSec=0` keeps systemd's start limit from turning away the next real client.
 
-**Docker.** Mount the host's socket into the container and point the container's `XDG_RUNTIME_DIR` at its folder:
+`systemd-analyze verify` passes both units. No machine has installed or run them yet.
+
+**Windows and macOS have no service yet.** Windows needs the daemon to run as a service of LocalService. Its pipe
+needs a descriptor that lets each local user connect. macOS needs a launchd daemon that passes its socket. Until each
+has one, no daemon answers there, and a client errs.
+
+**Docker.** Mount the host's endpoint folder into the container at the same path:
 
 ```bash
-docker run --gpus all -v "$XDG_RUNTIME_DIR/tessera.sock:/run/tessera/tessera.sock" \
-    -e XDG_RUNTIME_DIR=/run/tessera ...
+docker run --gpus all -v /run/tessera:/run/tessera ...
 ```
 
-The daemon reads a client's pid with `SO_PEERCRED`, which the kernel gives in the daemon's pid namespace, the
-host's, and that is the pid NVML reports. `utils/test/src/cu/engine/runtime/daemon/tessera_socket_probe.c` is a client
-with no device of its own. It submits one 1-byte job for a named device, with no daemon path, and only a listening
-socket can answer.
+The daemon reads a client's pid and user with `SO_PEERCRED`. The kernel gives them in the daemon's pid namespace, the
+host's, and that is the pid NVML reports. A container in a user namespace of its own sees the socket's root as another
+user, and its client's check of the daemon refuses it. `utils/test/src/cu/engine/runtime/daemon/tessera_socket_probe.c`
+is a client with no device of its own. It submits one 1-byte job for a named device, and only a listening socket can
+answer.
 
 ## Not built yet
 

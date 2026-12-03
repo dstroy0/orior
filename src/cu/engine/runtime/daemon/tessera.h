@@ -21,8 +21,10 @@ extern "C"
 #define TESSERA_ERROR (-1L)
 #define TESSERA_FRAME_BYTES 128u
 #define TESSERA_MAGIC 0x41525353u
-// the frames of the system's one daemon; a daemon or a client of another version refuses each frame of this one
-#define TESSERA_VERSION 2u
+// The frames of the system's one daemon. A daemon or a client of another version refuses each frame of this one.
+// Version 3 leaves the idle word of the frame blank. The system's daemon sets its own idle time, and no client
+// starts it
+#define TESSERA_VERSION 3u
 #define TESSERA_DEVICE_BYTES 16u
 
 // a device of sixteen zero bytes names the host's processors, which a job declares and reports in thousandths of one
@@ -60,7 +62,8 @@ extern "C"
         unsigned long long declared;
         unsigned long long grace_microseconds;
         unsigned long long sweep_microseconds;
-        unsigned long long idle_microseconds;
+        // the word of a client's idle time before version 3, written 0. A frame with any other word there errors
+        unsigned long long blank;
         unsigned long long bytes;
         unsigned long long measured;
         unsigned long long identity;
@@ -77,21 +80,21 @@ _Static_assert(sizeof(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is
 
     int tessera_frame_unpack(const unsigned char bytes[TESSERA_FRAME_BYTES], TesseraFrame *frame);
 
-    // the one endpoint of the system's daemon, which gates the host's processors and every GPU
+    // The one endpoint of the system's daemon, which gates the host's processors and every GPU. Its service makes it,
+    // and no client starts the daemon. A build of a test names its own endpoint (TESSERA_ENDPOINT)
     int tessera_path_endpoint(char *path, unsigned int capacity);
 
-    // The program of the system's daemon into `path`: $TESSERA_DAEMON where it names one, else the tessera_daemon
-    // beside the program that calls. 1, or 0 where the path does not fit
-    int tessera_path_daemon(char *path, unsigned int capacity);
-
-    // the folder of the system's daemon: its lock, and a folder of each device's history and tickets
+    // The user's own folder of tessera: the work that its lost jobs saved, and the records of tessera_run. The
+    // daemon keeps its lock, its history and its tickets in a folder of its own, which its service gives it
     int tessera_path_root(char *path, unsigned int capacity);
 
-    // the folder of one device's history and tickets, under the root
-    int tessera_path_state(const unsigned char device[TESSERA_DEVICE_BYTES], char *path, unsigned int capacity);
+    // the folder of one device under `root`: the user's own root, or the daemon's
+    int tessera_path_state(const char *root, const unsigned char device[TESSERA_DEVICE_BYTES], char *path,
+                           unsigned int capacity);
 
-    int tessera_path_lost(const unsigned char device[TESSERA_DEVICE_BYTES], unsigned long long identity,
-                          const EngineSignum *signum, char *path, unsigned int capacity);
+    // the folder of one lost job of a device under `root`: the user's own root, or the daemon's
+    int tessera_path_lost(const char *root, const unsigned char device[TESSERA_DEVICE_BYTES],
+                          unsigned long long identity, const EngineSignum *signum, char *path, unsigned int capacity);
 
     // a paravirtual device (WSL) measures no process from outside it; each job's process measures itself and reports so
     TESSERA_EXPORT int tessera_self_paravirtual(void);
@@ -113,9 +116,7 @@ _Static_assert(sizeof(TesseraFrame) == TESSERA_FRAME_BYTES, "tessera: a frame is
         unsigned long long declared;
         unsigned long long grace_microseconds;
         unsigned long long sweep_microseconds;
-        unsigned long long idle_microseconds;
         unsigned int override_budget;
-        const char *daemon_path;
         EngineError *error;
         // how long the submit waits for the job to fit the headroom. Past it the submit errs, its connection closes
         // and the daemon drops the job. 0 waits until it fits
