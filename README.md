@@ -6,71 +6,63 @@ An IDE, a transpiler and a search engine, written in C and CUDA. Every number in
 
 ![The Edit view with a coherence file open, the bridge beside it and the terminal under it](ui/docs/img/window.png)
 
-## Components
+The engine measures the structure in an object against a permutation null. It keeps the object's counts, shuffles their order, and measures what the shuffle destroyed. Nothing is rounded, estimated or trained. The transpiler compiles a program written in [gnascor](docs/gnascor.md) into each target language. Angluin's L\*, with U\*, the overseer and the conference, works out the definitions of a target that nobody described.
 
-### 1. IDE (C)
+What the work claims, what it does not claim, and the results are on the [home page of the docs](docs/index.md). [Areas of research](docs/research.md) has every result, the failed ones too. [Where to start reading](docs/research_papers.md) lists the twenty-four research papers.
 
-- **impero** ([`ui/cli/`](ui/cli)) is the command-line IDE and the library the GUI links. It is standalone and vectorized, and targets Windows, macOS, Linux and other POSIX systems, including AArch64 with NEON. Memory and CPU use: measurement pending.
-- **tabvla** ([`ui/gui/src/`](ui/gui/src)) is the GUI: a native window in C on Windows and on Linux under X11, with impero built in. It is standalone, the commands of impero drive it, and it shows them to the user as menu actions. The command line, impero, holds every command, all state and all memory. It draws each frame on a thread of its own ([`ui/cli/src/editor/view.c`](ui/cli/src/editor/view.c)). The editor is the center of the window. The Rust and JavaScript under [`ui/gui/`](ui/gui) stay until tabvla matches them 1:1.
+## The IDE (C)
 
-Build and verification:
+- **impero** ([`ui/cli/`](ui/cli)), the program `imp`, is the command-line IDE and the library the window links. It holds every command, all state and all memory. It targets Windows, macOS, Linux and other POSIX systems, AArch64 with NEON among them.
+- **tabvla** ([`ui/gui/src/`](ui/gui/src)), the program `tab`, is the window: native C on Windows, and on Linux under X11. impero is built in, and its commands are the window's menu actions. The editor is the center of the window. Each frame draws on a thread of its own ([`ui/cli/src/editor/view.c`](ui/cli/src/editor/view.c)). The window does not build on macOS.
 
-- Every CLI module is unit tested and fuzzed with Unity.
-- Hot paths are compared across toolchains (Clang/LLVM, GCC, cc) through disassembly to IR, toolchain dumps and Ghidra.
-- Binary behavior is verifiable end to end for a target platform, statically and in execution:
-  1. Static analysis: the binary is represented as flat binary relations.
-  2. Hardware execution: an empty vendor container is the sandbox. Any part of a binary can be injected into it to check how the platform executes it.
-  3. Combining the two with the toolchain comparison gives an end-to-end differential of the IR for each target platform, and checks execution on the target when the hardware is available.
-  4. This lowers the risk of damaging expensive hardware with an unforeseen bug. Functional safety and aerospace use the same approach.
+The editor keeps a project as a tree: the filesystem is the trunk and the files are the branches. The tree walk gives each branch its grammar and syntax rules once. A file gets them again only when it changes or saves, and it rejoins the tree through a FIFO write scheduler. The highlight draws before the text appears.
 
-Editor model: a project is held as a tree, with the filesystem as the trunk and files as the branches. Grammar and syntax rules are assigned to branch nodes once, during the tree walk, and again only when a file changes or is saved and rejoins the tree through a FIFO write scheduler. Highlighting is drawn before the text appears.
+Memory use, CPU use and speed against other IDEs, Vim and Neovim: measurement pending.
 
-Performance against other IDEs, Vim and Neovim (highlighting time, copy and paste cold and hot, from the OS and within orior): measurement pending.
+How the build is checked:
 
-### 2. Transpiler (C, CUDA, C++)
+1. Unity unit tests cover each CLI module, in the suites under [`utils/test/src/ui/cli/unit/`](utils/test/src/ui/cli/unit).
+2. Hot paths are compared across toolchains (Clang/LLVM, GCC, cc) through the IR, the toolchain dumps and Ghidra.
+3. Static analysis puts a binary into flat binary relations.
+4. An empty vendor container is the sandbox for hardware execution. Any part of a binary can go into it, to check how the platform runs it.
+5. The two together with the toolchain comparison give a differential of the IR for each target platform, end to end. Where the hardware is there, it checks the run on the target too. This lowers the risk that a bug nobody foresaw damages costly hardware, as in functional safety and aerospace.
 
-Depends on impero.
+## The transpiler (C, CUDA, C++)
 
-- **Zero-trust sealing**, for data integrity:
-  1. The whole codebase can be sealed with a BLAKE3 hash per line, accumulated into a 32-word Merkle DAG root.
-  2. The vendor container can be sealed to run only under that root, which makes the execution pipeline zero-trust.
-  3. Signature files are small, archivable, and can be regenerated independently by anyone.
-  4. A signature file gives anyone after-the-fact verification with any tool that reads a TSV of BLAKE3 hashes and the DAG. For example, a certifying body can disassemble a medical device, fingerprint its binaries, and compare that fingerprint 1:1 with the signature file registered with them.
-- **Any language to any language.** A language is defined by a grammar TSV following the TSV format in [`src/lng/`](src/lng).
-- **VHDL** verification with Yosys and GHDL.
-- **SASS**: native, resident, streaming (context reuse), for any architecture.
-- **Streaming**: gsm streamed into the vendor container and transpiled on the fly.
-- **L\* query protocol**: Angluin's L\* plus orior's U\* (unknown coherence), the overseer and the conference. U\*, the overseer and the conference turn the minimally adequate teacher (MAT) into a reinforcement feedback loop.
-- **Vendor container** ([`src/cu/transpiler/vendor_bin_layouts/`](src/cu/transpiler/vendor_bin_layouts)): an empty vendor binary layout, ready for machine code injection on the fly.
-- **gsm**, gnascor assembly: pure relational binary assembly (1,1→2; 0,1→1; 1,0→1; 0,0→0; 2,2→3 for uncertainty), written as mnemonics. The table, the mnemonic definitions and the higher-order operators are in [`src/lng/gnascor_asm_lng.tsv`](src/lng/gnascor_asm_lng.tsv).
-- **g**, the gnascor high-order language: mnemonic, in [`src/lng/gnascor_hol_lng.tsv`](src/lng/gnascor_hol_lng.tsv).
+The transpiler depends on impero.
 
-[The language: gnascor](docs/gnascor.md) covers both and the query protocol.
+- **Zero-trust sealing.** A BLAKE3 hash of each line of the codebase accumulates into a 32-word Merkle DAG root. The vendor container can be sealed to run only under that root, and the pipeline of execution is then zero-trust. A signature file is small and archivable, and anyone can make it again. Any tool that reads a TSV of BLAKE3 hashes and the DAG checks it after the fact. A certifying body can disassemble a medical device, fingerprint its binaries, and compare the fingerprint 1:1 with the signature file on its register.
+- **Any language to any language.** A grammar TSV in the format of [`src/lng/`](src/lng) defines a language.
+- **VHDL**, checked with Yosys and GHDL.
+- **SASS**: native, resident and streaming (context reuse), for any architecture.
+- **Streaming**: gsm streams into the vendor container, and the transpiler turns it on the fly.
+- **The L\* query protocol**: Angluin's L\* with orior's U\* (unknown coherence), the overseer and the conference. These three turn the minimally adequate teacher (MAT) into a loop of reinforcement feedback.
+- **The vendor container** ([`src/cu/transpiler/vendor_bin_layouts/`](src/cu/transpiler/vendor_bin_layouts)): an empty vendor binary layout, ready for machine code on the fly.
+- **gsm**, gnascor assembly: pure relational binary assembly (1,1→2; 0,1→1; 1,0→1; 0,0→0; 2,2→3 for uncertainty), written as mnemonics. [`src/lng/gnascor_asm_lng.tsv`](src/lng/gnascor_asm_lng.tsv) has the table, the mnemonics and the higher-order operators.
+- **g**, the gnascor high-order language, in [`src/lng/gnascor_hol_lng.tsv`](src/lng/gnascor_hol_lng.tsv).
 
-### 3. Engine (C, CUDA, C++)
+[The language: gnascor](docs/gnascor.md) covers both, and the query protocol.
+
+## The engine (C, CUDA, C++)
 
 **Ingest**
 
-- **Compression** approaches the information content of the data by separating out its noise, using a fixed set of reproducible, fully random noise types, N\* = {pink, Poisson, photon, Johnson–Nyquist, ...}. See [Compression](theory/workbooks/compression).
-- **File ECC**: obsignatio seals every file with a BLAKE3 hash per line, accumulated into a 32-word Merkle DAG. The signature file holds the line hashes, so any flipped bit is detected, traced to the line whose hash no longer matches, and healed there. The compression depends on this: data stored in a lattice after its noise is removed needs error correction that is close to perfect. BLAKE3's 256-bit output makes a missed error, two different lines with the same hash, negligibly likely, and the per-line hashes locate the error to its line. The seal does not depend on BLAKE3: a longer, newer or stronger hash can replace it, and the chance of a missed error falls as the hash gets longer. The signature file is written beside the file and can be regenerated with any tool that reads a table of BLAKE3 hashes. See [`src/cu/engine/runtime/obsignatio/`](src/cu/engine/runtime/obsignatio).
-- **Storage**: the base storage class is the Atom (n·n^n^n virtual bytes). The data sets its own bounds, so nothing is truncated. What does not fit in memory stays on disk and is read through a window.
+- **Compression** comes close to the information content of the data. It takes the noise out with a fixed set of noise types, each reproducible and fully random: N\* = {pink, Poisson, photon, Johnson–Nyquist, ...}. See [Compression](theory/workbooks/compression).
+- **File ECC.** obsignatio seals each file with a BLAKE3 hash of each line, into a 32-word Merkle DAG. The signature file beside the file has the line hashes. A flipped bit shows as the one line whose hash no longer matches, and obsignatio heals it there. The compression needs this: data in a lattice with its noise out needs error correction that is close to perfect. With 256 bits of BLAKE3, two lines with one hash are negligibly likely. The seal does not need BLAKE3: a longer, newer or stronger hash can take its place, and a longer hash misses fewer errors. See [`src/cu/engine/runtime/obsignatio/`](src/cu/engine/runtime/obsignatio).
+- **Storage.** The base storage class is the Atom (n·n^n^n virtual bytes). The data sets its own bounds, and nothing is cut. What does not fit in memory stays on disk, and a window reads it.
 
 **Runtime**
 
 - **membrane**: the vendor container, with an optional Merkle DAG seal.
-- **tessera**: the job scheduler, which deploys ribosomes.
-- **ribosomes**: native programs the engine emits. A ribosome is called a nucleus once it is inside the membrane.
-- **engine**: forms questions as ribosomes and emits them into the membrane.
+- **tessera**: the job scheduler, which sends out ribosomes.
+- **ribosomes**: native programs that the engine emits. Inside the membrane, a ribosome is a nucleus.
+- **engine**: puts each question as a ribosome and emits it into the membrane.
 
 **Search**: the [sift](docs/sift.md), the [permutation null](docs/method.md) and shift agreement.
 
-The engine measures the structure in an object against a permutation null. It retains the object's counts, shuffles their order, and measures what the shuffle destroyed, with nothing rounded, estimated or trained. The transpiler compiles a program written in [gnascor](docs/gnascor.md) into each target language. Angluin's L\*, with U\*, the overseer and the conference, works out the definitions of a target that nobody described.
-
-What the work claims, what it does not claim, and the results are on the [home page of the docs](docs/index.md). [Areas of research](docs/research.md) has every result, including the ones that failed, and [Where to start reading](docs/research_papers.md) lists the twenty-four research papers.
-
 ## Build
 
-You need CMake, Ninja and a C11 compiler for the engine. The CLI and tabvla need Clang, with `llvm-rc` on Windows. On Linux the window speaks the X protocol itself and needs no X11 library. [Setup](docs/setup.md) gives the details of the engine. The build of the CLI and tabvla checks what it needs before it starts, and [the app's own page](ui/README.md#running-it) lists each part.
+The engine needs CMake, Ninja and a C11 compiler. impero and tabvla need Clang, with `llvm-rc` on Windows. On Linux the window speaks the X protocol itself and needs no X11 library. [Setup](docs/setup.md) gives the engine's details. The build of impero and tabvla checks for each part it needs before it starts, and [the app's own page](ui/README.md#running-it) lists them.
 
 ```sh
 git clone --recurse-submodules https://github.com/dstroy0/orior.git && cd orior
@@ -79,24 +71,24 @@ ui/cli/build.sh                     # impero, into build/cli/<target>/
 ui/cli/build.sh window              # tabvla, into build/cli/<target>/
 ```
 
-On Windows PowerShell, the engine builds with `utils/maint/engine/build_engine.ps1`, and the CLI and tabvla build under Git's bash. [The app](docs/app.md) covers using the IDE.
+The submodules are MMgr and embedded_types. On Windows the engine builds with `utils/maint/engine/build_engine.ps1` in PowerShell, and impero and tabvla build under the bash of Git. [The app](docs/app.md) covers the IDE in use.
 
 ## Documentation
 
-| page                                                    | what it covers                                                                    |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [Setup](docs/setup.md)                                  | dependencies, building the C engine, building the search kernel with no build system |
-| [The app](docs/app.md)                                  | the IDE window and its command line                                               |
-| [Using it](docs/usage.md)                               | running the measure on your own data, the six parts, and a C call to the search kernel |
-| [The algorithm](docs/method.md)                         | the one construction, the six parts, and why nothing is bounded or tuned          |
-| [The engine](docs/engine.md)                            | the parts and their status, the files, the compression floor and the transforms   |
-| [The language: gnascor](docs/gnascor.md)                | the internal language, the query protocol, and the transpiler                     |
-| [The sift](docs/sift.md)                                | the search kernel, what each grader answers, and the renderer                     |
-| [Why the count is exact](docs/ENGINE_PROOF.md)          | the proofs that every probe set returns the exact count                           |
-| [What those proofs license](docs/ENGINE_DIRECTIONS.md)  | searching an encoded corpus, searching by equality pattern, and planning from the census alone |
-| [Areas of research](docs/research.md)                   | what came back from each subject, and every row that failed                       |
-| [Where to start reading](docs/research_papers.md)       | the twenty-four research papers, each with what it holds                          |
-| [The conditions of use](docs/condition_of_use.md)       | language, closed material, naming a writer, the scan of a patient, systems you do not own |
+| page | what it covers |
+| --- | --- |
+| [Setup](docs/setup.md) | the dependencies, the build of the C engine, and the build of the search kernel with no build system |
+| [The app](docs/app.md) | the IDE window and its command line |
+| [Using it](docs/usage.md) | the measure on your own data, the six parts, and a C call to the search kernel |
+| [The algorithm](docs/method.md) | the one construction, the six parts, and why nothing is bounded or tuned |
+| [The engine](docs/engine.md) | the parts and their status, the files, the compression floor and the transforms |
+| [The language: gnascor](docs/gnascor.md) | the internal language, the query protocol, and the transpiler |
+| [The sift](docs/sift.md) | the search kernel, what each grader answers, and the renderer |
+| [Why the count is exact](docs/ENGINE_PROOF.md) | the proofs that every probe set returns the exact count |
+| [What those proofs license](docs/ENGINE_DIRECTIONS.md) | a search of an encoded corpus, a search by equality pattern, and a plan from the census alone |
+| [Areas of research](docs/research.md) | what came back from each subject, and every row that failed |
+| [Where to start reading](docs/research_papers.md) | the twenty-four research papers, each with what it holds |
+| [The conditions of use](docs/condition_of_use.md) | language, closed material, naming a writer, the scan of a patient, systems you do not own |
 
 ## Contributing and security
 
@@ -104,6 +96,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## Licensing
 
-It will always be free to use under the AGPL. A negotiated commercial contract and an educator's license are the other two, and each binds whoever signs it to every condition of use. [Licensing](docs/licensing.md) says which governs a use.
+Orior is free to use under the AGPL, always. The other two licenses are a negotiated commercial contract and an educator's license, and each binds whoever signs it to every condition of use. [Licensing](docs/licensing.md) says which one governs a use.
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>

@@ -10,7 +10,6 @@
 .github/workflows/sonarcloud.yml	5
 .github/workflows/ui.yml	3
 .gitignore	13
-README.md	4
 docs/javascript/mathjax.js	1
 docs/javascript/orior.js	25
 docs/stylesheets/orior.css	32
