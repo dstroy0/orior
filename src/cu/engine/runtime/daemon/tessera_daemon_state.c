@@ -23,6 +23,8 @@ _Alignas(8) static const char s_daemon_sweep[] = "\nsweep_microseconds ";
 _Alignas(8) static const char s_daemon_reason[] = "\nreason ";
 _Alignas(8) static const char s_daemon_signum[] = "\nsignum ";
 _Alignas(8) static const char s_daemon_seal[] = "seal ";
+// the name at the head of the history file, 8 bytes with no terminator read
+_Alignas(8) static const char s_daemon_history_name[] = "tesshist";
 _Alignas(8) static const
     char s_daemon_history_bad[] = "  tessera daemon: the history did not read, or its seal did not verify: ";
 _Alignas(8) static const
@@ -92,8 +94,9 @@ int daemon_history_load(void)
     // the file is its whole records, then the seal over them; any other length is a broken history
     int ok = platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END) == 0;
     const long length = ok ? platform_file_tell(file) : -1L;
-    ok = ok && (length >= (long)OBSIGNATIO_SIGNUM_BYTES) &&
-         ((((unsigned long long)length - OBSIGNATIO_SIGNUM_BYTES) % TESSERA_HISTORY_RECORD) == 0ULL) &&
+    ok = ok && (length >= (long)(TESSERA_HISTORY_HEAD + OBSIGNATIO_SIGNUM_BYTES)) &&
+         ((((unsigned long long)length - TESSERA_HISTORY_HEAD - OBSIGNATIO_SIGNUM_BYTES) % TESSERA_HISTORY_RECORD) ==
+          0ULL) &&
          (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0);
     // a length checked non-negative above is the file's byte count
     const unsigned long long total = ok ? (unsigned long long)length : 0ULL;
@@ -105,13 +108,17 @@ int daemon_history_load(void)
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const ObsignatioSealRequest seal = {bytes, sealed, (bytes != NULL) ? bytes + sealed : NULL, &error};
-    ok = ok && (obsignatio_seal_verify(&seal) == 1L);
-    for (unsigned long long at = 0ULL; ok && (at < sealed); at += TESSERA_HISTORY_RECORD)
+    ok = ok && (obsignatio_seal_verify(&seal) == 1L) &&
+         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = s_daemon_history_name, .bytes = 8u) == 0) &&
+         (daemon_get_long(bytes + 8u) == TESSERA_HISTORY_FORM);
+    for (unsigned long long at = TESSERA_HISTORY_HEAD; ok && (at < sealed); at += TESSERA_HISTORY_RECORD)
     {
         TesseraHistory entry;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry.signum.bytes, .src = bytes + at, .bytes = ENGINE_SIGNUM_BYTES);
-        entry.peak = daemon_get_long(bytes + at + ENGINE_SIGNUM_BYTES);
-        entry.duration = daemon_get_long(bytes + at + ENGINE_SIGNUM_BYTES + 8u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry.owner.bytes, .src = bytes + at, .bytes = ENGINE_SIGNUM_BYTES);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry.signum.bytes, .src = bytes + at + ENGINE_SIGNUM_BYTES,
+                   .bytes = ENGINE_SIGNUM_BYTES);
+        entry.peak = daemon_get_long(bytes + at + (2u * ENGINE_SIGNUM_BYTES));
+        entry.duration = daemon_get_long(bytes + at + (2u * ENGINE_SIGNUM_BYTES) + 8u);
         ok = tessera_ledger_remember(&g_daemon.ledger, &entry);
     }
     platform_cell_released(bytes, platform_place_g_program_owner);
@@ -135,8 +142,9 @@ int daemon_history_save(void)
     {
         return 0;
     }
-    // every record, then the seal over them all. The daemon reports a history that it does not save, and never drops it
-    const unsigned long long sealed = g_daemon.ledger.history_count * TESSERA_HISTORY_RECORD;
+    // the head, every record, then the seal over them all. The daemon reports a history that it does not save, and
+    // never drops it
+    const unsigned long long sealed = TESSERA_HISTORY_HEAD + (g_daemon.ledger.history_count * TESSERA_HISTORY_RECORD);
     const unsigned long long total = sealed + OBSIGNATIO_SIGNUM_BYTES;
     unsigned char *const bytes =
         (unsigned char *)platform_cell_taken((size_t)total, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -152,13 +160,17 @@ int daemon_history_save(void)
         }
         return 0;
     }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes, .src = s_daemon_history_name, .bytes = 8u);
+    daemon_put_long(bytes + 8u, TESSERA_HISTORY_FORM);
     for (unsigned long long at = 0ULL; at < g_daemon.ledger.history_count; at += 1ULL)
     {
         const TesseraHistory *const entry = &g_daemon.ledger.history[at];
-        unsigned char *const record = bytes + (at * TESSERA_HISTORY_RECORD);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = entry->signum.bytes, .bytes = ENGINE_SIGNUM_BYTES);
-        daemon_put_long(record + ENGINE_SIGNUM_BYTES, entry->peak);
-        daemon_put_long(record + ENGINE_SIGNUM_BYTES + 8u, entry->duration);
+        unsigned char *const record = bytes + TESSERA_HISTORY_HEAD + (at * TESSERA_HISTORY_RECORD);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = entry->owner.bytes, .bytes = ENGINE_SIGNUM_BYTES);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record + ENGINE_SIGNUM_BYTES, .src = entry->signum.bytes,
+                   .bytes = ENGINE_SIGNUM_BYTES);
+        daemon_put_long(record + (2u * ENGINE_SIGNUM_BYTES), entry->peak);
+        daemon_put_long(record + (2u * ENGINE_SIGNUM_BYTES) + 8u, entry->duration);
     }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);

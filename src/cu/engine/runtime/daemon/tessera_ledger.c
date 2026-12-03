@@ -75,9 +75,10 @@ const TesseraJob *tessera_ledger_job(const TesseraLedger *ledger, unsigned long 
     return tessera_core_find(ledger, identity);
 }
 
-const TesseraHistory *tessera_ledger_history(const TesseraLedger *ledger, const EngineSignum *signum)
+const TesseraHistory *tessera_ledger_history(const TesseraLedger *ledger, const EngineSignum *owner,
+                                             const EngineSignum *signum)
 {
-    return tessera_core_history(ledger, signum);
+    return tessera_core_history(ledger, owner, signum);
 }
 
 unsigned long long tessera_ledger_wants(const TesseraLedger *ledger, const TesseraJob *job)

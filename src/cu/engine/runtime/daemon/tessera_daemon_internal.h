@@ -25,7 +25,12 @@
 #define TESSERA_DAEMON_FOLDER_MODE 0700u
 #define TESSERA_DAEMON_FOREVER 0xFFFFFFFFFFFFFFFFULL
 #define TESSERA_DAEMON_MILLION 1000000ULL
-#define TESSERA_HISTORY_RECORD (ENGINE_SIGNUM_BYTES + 16u)
+#define TESSERA_HISTORY_RECORD ((2u * ENGINE_SIGNUM_BYTES) + 16u)
+// The head of the history file: its name, then the number of its form. A file of another form holds no head of
+// this form, and the daemon reads it as broken. A file from before records named their owner is such a file. Its
+// records of another size would else read as records of this one
+#define TESSERA_HISTORY_HEAD 16u
+#define TESSERA_HISTORY_FORM 2ULL
 #define TESSERA_TICKET_CAPACITY 4096u
 #if defined(_WIN32)
 #define TESSERA_DAEMON_SEPARATOR '\\'
@@ -80,6 +85,8 @@ typedef struct TesseraPeer
     int wake[2];
 #endif
     unsigned long long pid;
+    // the user of the peer's process, as the system names it as the peer connects (daemon_peer_owner)
+    EngineSignum owner;
     TesseraProcess *process;
     // the device that the peer's submit named, NULL until then
     TesseraDaemonDevice *device;

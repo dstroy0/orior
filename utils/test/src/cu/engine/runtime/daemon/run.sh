@@ -15,6 +15,10 @@ source "$TOP/../includes/file_defs/file_defs.sh"
 source "$TOP/../includes/exact_types/exact_types.sh"
 # where the run goes, --host or --device; a host run leaves out the two tests that measure the device
 platform_device_choice "$@"
+# The run's daemons and clients answer at a socket and keep a history of the run's own. The user's daemon and history
+# stay apart from them, as the endpoint and the state are folders of the run
+export XDG_RUNTIME_DIR="$OUT/runtime" XDG_STATE_HOME="$OUT/state"
+mkdir -p -m 700 "$XDG_RUNTIME_DIR" "$XDG_STATE_HOME"
 # a program of Linux links no C library, and macOS keeps its loader and its threads
 SYSTEM_LIBRARIES=()
 [ "$(uname -s)" = Linux ] || SYSTEM_LIBRARIES=(-ldl -lpthread)
@@ -34,7 +38,7 @@ case "$(uname -s)" in
         }
         build_device()
         {
-            daemon_split_linked "$@" -lpdh
+            daemon_split_linked "$@" -lpdh -ladvapi32
         }
         build_seal()
         {

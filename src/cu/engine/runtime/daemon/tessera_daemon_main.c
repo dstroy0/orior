@@ -22,6 +22,66 @@ _Alignas(8) static const char s_daemon_no_cores[] =
     "  tessera daemon: the host's cores could not be read, and no processor could be given to jobs\n";
 #if defined(_WIN32)
 _Alignas(8) static const char s_daemon_no_pipe[] = "  tessera daemon: the next pipe instance could not be made\n";
+_Alignas(8) static const char s_daemon_not_reverted[] =
+    "  tessera daemon: it could not stop acting as a peer's user, and ends rather than act as that user\n";
+#endif
+
+// the bytes that name a user before the seal: a tag of the kind of name, then the name. The tag keeps a uid and a SID
+// apart, and the most is the tag and the longest SID of Windows, 68 bytes
+#define DAEMON_OWNER_TAG 4u
+#define DAEMON_OWNER_NAME_BYTES (DAEMON_OWNER_TAG + 68u)
+
+// The owner of a peer: the seal of the user that the system names for the peer's process. The daemon reads the user
+// from the kernel as the peer connects, never from a frame. A peer then reaches no job and no tracked peak of
+// another user. 1, or 0 where the seal fails
+static int daemon_peer_owner(EngineSignum *owner, const char tag[DAEMON_OWNER_TAG], const unsigned char *name,
+                             unsigned int bytes)
+{
+    _Alignas(8) unsigned char named[DAEMON_OWNER_NAME_BYTES];
+    if (bytes > (DAEMON_OWNER_NAME_BYTES - DAEMON_OWNER_TAG))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named, .src = tag, .bytes = DAEMON_OWNER_TAG);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = named + DAEMON_OWNER_TAG, .src = name, .bytes = bytes);
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    const ObsignatioSealRequest seal = {named, DAEMON_OWNER_TAG + bytes, owner->bytes, &error};
+    return obsignatio_seal(&seal) == 0L;
+}
+
+#if defined(_WIN32)
+// The user of the pipe's client. The daemon acts as the client only long enough to read the user of its token, and
+// stops at once. A daemon that cannot return to its own user ends, since it would else act for the next peer with
+// that user's rights. 1, or 0 where the user does not read
+static int daemon_pipe_owner(HANDLE pipe, EngineSignum *owner)
+{
+    if (!ImpersonateNamedPipeClient(pipe))
+    {
+        return 0;
+    }
+    HANDLE token = NULL;
+    const int opened = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &token) != 0;
+    if (!RevertToSelf())
+    {
+        platform_terminal_write(1, s_daemon_not_reverted,
+                                (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg,
+                                                               .src = s_daemon_not_reverted,
+                                                               .cap = PLATFORM_TEXT_TO_TERMINATOR));
+        platform_process_ended(1);
+    }
+    // the user of the token: TOKEN_USER, then its SID, at most the longest SID
+    _Alignas(8) unsigned char user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD length = 0u;
+    const int read = opened && GetTokenInformation(token, TokenUser, user, (DWORD)sizeof(user), &length);
+    if (opened)
+    {
+        CloseHandle(token);
+    }
+    const PSID sid = read ? ((const TOKEN_USER *)user)->User.Sid : NULL;
+    return read && IsValidSid(sid) &&
+           daemon_peer_owner(owner, "sid", (const unsigned char *)sid, (unsigned int)GetLengthSid(sid));
+}
 #endif
 
 // The devices of the system opened at their index in the ledger: the host's processors at index 0, then every GPU that
@@ -228,7 +288,8 @@ int program_main(int count, char **arguments)
         TesseraPeer *const peer =
             connected ? (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer), platform_place_g_program_owner, 0)
                       : NULL;
-        const int named = (peer != NULL) && GetNamedPipeClientProcessId(listening, &pid);
+        const int named = (peer != NULL) && GetNamedPipeClientProcessId(listening, &pid) &&
+                          daemon_pipe_owner(listening, &peer->owner);
         if (named)
         {
             peer->pipe = listening;
@@ -272,9 +333,16 @@ int program_main(int count, char **arguments)
         kernel_socklen length = sizeof(credentials);
         TesseraPeer *const peer =
             (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer), platform_place_g_program_owner, 0);
-        const int named = (peer != NULL) &&
-                          (kernel_getsockopt(accepted, KERNEL_SOL_SOCKET, KERNEL_SO_PEERCRED, &credentials, &length) == 0) &&
-                          (kernel_pipe2(peer->wake, 0) == 0);
+        // the uid in the order of its bytes from the bottom, the same on every host
+        unsigned char uid[4];
+        const int credited = (peer != NULL) && (kernel_getsockopt(accepted, KERNEL_SOL_SOCKET, KERNEL_SO_PEERCRED,
+                                                                  &credentials, &length) == 0);
+        for (unsigned int byte = 0u; byte < 4u; byte += 1u)
+        {
+            uid[byte] = credited ? (unsigned char)(((unsigned long long)credentials.uid >> (8u * byte)) & 0xFFu) : 0u;
+        }
+        const int named =
+            credited && daemon_peer_owner(&peer->owner, "uid", uid, 4u) && (kernel_pipe2(peer->wake, 0) == 0);
         if (named)
         {
             peer->socket_descriptor = accepted;

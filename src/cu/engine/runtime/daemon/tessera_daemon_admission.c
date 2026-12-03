@@ -156,10 +156,10 @@ void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
         TesseraJobRequest request;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &request, .bytes = sizeof(request), .val = 0);
         request.signum = frame->signum;
+        request.owner = peer->owner;
         request.declared = frame->declared;
         request.grace_microseconds = frame->grace_microseconds;
         request.sweep_microseconds = frame->sweep_microseconds;
-        request.idle_microseconds = frame->idle_microseconds;
         request.override_budget = frame->override_budget;
         request.device = acceptable ? daemon_device_index(device) : TESSERA_LEDGER_DEVICES;
         // The job that the submit's process runs inside, as tessera_run passes it down. The ledger lends that job's
@@ -269,7 +269,7 @@ static void daemon_fired(const TesseraEvent *event, unsigned long long now)
     }
     if (event->type == TESSERA_EVENT_LOST)
     {
-        const TesseraHistory *const previous = tessera_ledger_history(&g_daemon.ledger, &peer->signum);
+        const TesseraHistory *const previous = tessera_ledger_history(&g_daemon.ledger, &peer->owner, &peer->signum);
         const unsigned long long last_peak = (previous != NULL) ? previous->peak : 0ULL;
         daemon_ticket_write(peer->identity, peer, last_peak, 0ULL, s_daemon_reason_grace);
         daemon_post(peer, TESSERA_NOTICE_LOST, peer->identity, peer->declared, last_peak);

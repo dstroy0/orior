@@ -221,11 +221,13 @@ TESSERA_CORE long long tessera_core_headroom(const TesseraLedger *ledger, unsign
     return (taken <= capacity) ? (long long)(capacity - taken) : -(long long)(taken - capacity);
 }
 
-TESSERA_CORE const TesseraHistory *tessera_core_history(const TesseraLedger *ledger, const EngineSignum *signum)
+TESSERA_CORE const TesseraHistory *tessera_core_history(const TesseraLedger *ledger, const EngineSignum *owner,
+                                                        const EngineSignum *signum)
 {
     for (unsigned long long at = 0ULL; at < ledger->history_count; at += 1ULL)
     {
-        if (tessera_core_signum_same(&ledger->history[at].signum, signum))
+        if (tessera_core_signum_same(&ledger->history[at].owner, owner) &&
+            tessera_core_signum_same(&ledger->history[at].signum, signum))
         {
             return &ledger->history[at];
         }
@@ -238,7 +240,7 @@ TESSERA_CORE const TesseraHistory *tessera_core_history(const TesseraLedger *led
 // reserves the capacity that the job will take from its start, and not only after a sweep sees it grow
 TESSERA_CORE unsigned long long tessera_core_wants(const TesseraLedger *ledger, const TesseraJob *job)
 {
-    const TesseraHistory *const previous = tessera_core_history(ledger, &job->request.signum);
+    const TesseraHistory *const previous = tessera_core_history(ledger, &job->request.owner, &job->request.signum);
     const unsigned long long total = tessera_core_sum(job->request.located, job->request.declared);
     return ((previous != NULL) && (previous->peak > total)) ? previous->peak : total;
 }
@@ -260,7 +262,7 @@ TESSERA_CORE int tessera_core_submit(TesseraLedger *ledger, const TesseraJobRequ
     {
         return 0;
     }
-    const TesseraHistory *const previous = tessera_core_history(ledger, &request->signum);
+    const TesseraHistory *const previous = tessera_core_history(ledger, &request->owner, &request->signum);
     const int over = (previous != NULL) && (request->declared > previous->peak) && (request->override_budget == 0u);
     TesseraJob *const job = &ledger->jobs[ledger->job_count];
     job->identity = ledger->next_identity;
@@ -324,7 +326,8 @@ TESSERA_CORE int tessera_core_remember(TesseraLedger *ledger, const TesseraHisto
 {
     for (unsigned long long at = 0ULL; at < ledger->history_count; at += 1ULL)
     {
-        if (tessera_core_signum_same(&ledger->history[at].signum, &entry->signum))
+        if (tessera_core_signum_same(&ledger->history[at].owner, &entry->owner) &&
+            tessera_core_signum_same(&ledger->history[at].signum, &entry->signum))
         {
             ledger->history[at] = *entry;
             return 1;

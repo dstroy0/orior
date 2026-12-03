@@ -32,7 +32,7 @@ static void test_located(TestResults *results)
     test_check(results, tessera_ledger_measure(&ledger, first, 900ULL, &event) && (event.type == TESSERA_EVENT_GREW) &&
                             (tessera_ledger_job(&ledger, first)->reservation == 900ULL));
     test_check(results, tessera_ledger_release(&ledger, first, 50ULL, 1) &&
-                            (tessera_ledger_history(&ledger, &request.signum)->peak == 900ULL));
+                            (tessera_ledger_history(&ledger, &request.owner, &request.signum)->peak == 900ULL));
     // a job located on 300 that declares 650 under the recorded 900 is in budget, and its reservation is its whole 950
     request.located = 300ULL;
     unsigned long long third = 0ULL;
@@ -63,6 +63,8 @@ static void test_idle(TestResults *results)
     TesseraLedger ledger;
     tessera_ledger_open(&ledger);
     tessera_ledger_device(&ledger, 0u, 1000ULL, 0ULL);
+    // the daemon's own idle time, which no job sets
+    tessera_ledger_idle(&ledger, 0ULL, 5000ULL);
     unsigned long long identity = 0ULL;
     TesseraEvent event;
     TesseraEvent events[TEST_EVENTS];
@@ -70,7 +72,7 @@ static void test_idle(TestResults *results)
     tessera_ledger_submit(&ledger, &request, 0ULL, &identity, &event);
     tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS);
     tessera_ledger_release(&ledger, identity, 50ULL, 1);
-    test_check(results, tessera_ledger_history(&ledger, &request.signum) == NULL);
+    test_check(results, tessera_ledger_history(&ledger, &request.owner, &request.signum) == NULL);
     test_check(results, test_idle_fired(&ledger, 50ULL + 4999ULL) == 0);
     test_check(results, test_idle_fired(&ledger, 50ULL + 5000ULL) == 1);
 
@@ -315,11 +317,50 @@ static void test_lend(TestResults *results)
     tessera_ledger_close(&ledger);
 }
 
+// Two users on one device. A job of the second user names the first user's running job as its parent. It draws on
+// none of that room, and waits for the device's own headroom, as a job of no parent does. The peak of the first
+// user's job of a signum judges the first user's next job of that signum. It judges none of the second user's
+static void test_owners(TestResults *results)
+{
+    TesseraLedger ledger;
+    tessera_ledger_open(&ledger);
+    tessera_ledger_device(&ledger, 0u, 12ULL, 0ULL);
+    TesseraEvent event;
+    TesseraEvent events[TEST_EVENTS];
+    const TesseraJobRequest suite = test_request(51ULL, 2ULL);
+    unsigned long long parent = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &suite, 0ULL, &parent, &event) &&
+                            (tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS) == 1ULL));
+    TesseraJobRequest borrower = test_request(52ULL, 12ULL);
+    borrower.owner = test_signum(2ULL);
+    borrower.parent = parent;
+    unsigned long long other = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &borrower, 1ULL, &other, &event) &&
+                            (tessera_ledger_admit(&ledger, 1ULL, events, TEST_EVENTS) == 0ULL) &&
+                            (tessera_ledger_job(&ledger, other)->lent == 0ULL));
+    test_check(results, tessera_ledger_headroom(&ledger, 0u) == 10LL);
+    test_check(results, tessera_ledger_release(&ledger, other, 2ULL, 0));
+    // the first user's job grows to 9 and finishes, and its peak is the first user's alone
+    test_check(results, tessera_ledger_measure(&ledger, parent, 9ULL, &event) &&
+                            tessera_ledger_release(&ledger, parent, 3ULL, 1));
+    TesseraJobRequest second = test_request(51ULL, 4ULL);
+    second.owner = test_signum(2ULL);
+    test_check(results, (tessera_ledger_history(&ledger, &suite.owner, &suite.signum) != NULL) &&
+                            (tessera_ledger_history(&ledger, &suite.owner, &suite.signum)->peak == 9ULL) &&
+                            (tessera_ledger_history(&ledger, &second.owner, &second.signum) == NULL));
+    // its own declaration judges the second user's job of the same signum, and the first user's peak does not
+    unsigned long long own = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &second, 4ULL, &own, &event) &&
+                            (tessera_ledger_wants(&ledger, tessera_ledger_job(&ledger, own)) == 4ULL));
+    tessera_ledger_close(&ledger);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     TestResults lend = {"a child draws its parent's room", 0ULL, 0ULL};
+    TestResults owners = {"each user within its own jobs", 0ULL, 0ULL};
     TestResults devices = {"one queue over every device", 0ULL, 0ULL};
     TestResults headroom = {"headroom identity", 0ULL, 0ULL};
     TestResults heap = {"deadlines in order", 0ULL, 0ULL};
@@ -336,7 +377,9 @@ int program_main(int word_count, char **words)
     test_backfill(&head_results, &finished);
     test_devices(&devices);
     test_lend(&lend);
+    test_owners(&owners);
     test_report(&lend);
+    test_report(&owners);
     test_report(&devices);
     test_report(&headroom);
     test_report(&heap);
@@ -345,8 +388,9 @@ int program_main(int word_count, char **words)
     test_report(&idle);
     test_report(&head_results);
     test_report(&finished);
-    const unsigned long long failed = lend.failed + devices.failed + headroom.failed + heap.failed + budget.failed +
-                                      located.failed + idle.failed + head_results.failed + finished.failed;
+    const unsigned long long failed = lend.failed + owners.failed + devices.failed + headroom.failed + heap.failed +
+                                      budget.failed + located.failed + idle.failed + head_results.failed +
+                                      finished.failed;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  tessera ledger: ");

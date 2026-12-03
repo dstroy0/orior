@@ -13,7 +13,26 @@ declares how many bytes the job needs. The daemon measures what the process alre
 its **located** (its CUDA context, and anything it retained from an earlier job), and counts it beside the declaration.
 It admits jobs while the bytes they have yet to find fit the device's measured headroom, and several run at once. It measures each running job's process by pid on every sweep. A job that grows
 past its declaration retains running, and its client is told what it grew to. When a job is released, its measured
-peak and run time are retained under its **signum**, and the next job with that signum is judged against that peak.
+peak and run time are retained under its **owner** and its **signum**. The next job of that owner with that signum is
+judged against that peak.
+
+## Users
+
+Tessera is the gate of the system's resources, and it gates each user within that user's own rights. It never
+acts with more than the user whose process asks.
+
+- **The user comes from the system.** As a process connects, the daemon reads its user from the kernel: the uid of
+  the socket's peer on Linux (`SO_PEERCRED`), or the user of the pipe client's token on Windows. Windows reads the
+  token as the daemon acts as the client for that one read, and the daemon stops at once. A daemon that cannot stop
+  acting as the client ends. No frame names a user. The daemon keeps the user as the job's **owner**, a seal of the
+  kind of name and the name.
+- **A parent lends only to its own user.** A job that names a running job as its parent draws on that job's room
+  only where both have one owner. A job of another user that names it waits for the device's own headroom.
+- **A peak judges its own user's jobs.** A finished job's peak and run time are retained under its owner and its
+  signum. Another user's job of the same signum is judged on its own declaration.
+- **The daemon sets its own idle time.** It is `--idle`, and no job changes it.
+- **The daemon runs nothing for a peer, and touches no path that a peer names.** `tessera_run` runs its command in
+  its own process, as its own user. The daemon writes only its own lock, history and tickets, under its own root.
 
 ## Building
 
@@ -33,9 +52,9 @@ This builds and runs the whole suite, and builds the daemon into the run's build
 | `tessera_run_test.sh` | host jobs through `tessera_run` (below): the exit code passed on, the command on the jobs' processors at below normal priority, its processors measured, a job waiting for one that holds them all, two that fit at once, the errors, a command watched by a child (confirmed, a parent killed, on Linux a parent stopped, no launch record) | 14 checks, 0 failed on Windows; 15 on Linux |
 
 The endpoint names the device instead of the state: the job test proves the daemon only when no other daemon holds the
-device. `run.sh` gives its tests an endpoint of their own, `TESSERA_RUNTIME`, which Windows reads into the pipe's name
-as Linux reads it into the socket's folder. The job test and the host test each start a daemon there, apart from the
-daemons real jobs are using.
+device. On Linux and macOS `run.sh` gives its tests folders of their own, `XDG_RUNTIME_DIR` and `XDG_STATE_HOME` in
+the run's build folder. The job test and the host test each start a daemon there, apart from the user's daemon and
+its history. On Windows the pipe's name is fixed, and the tests reach the user's daemon.
 
 A client links `tessera_client_*.c`, `tessera_paths.c`, `tessera_frame.c`, `tessera_self.c` and MMgr's line (`verba_scribo/verba_linea.h`). The
 daemon also links `tessera_ledger.c`, `tessera_measure.c` and obsignatio (`engine/runtime/obsignatio/obsignatio_*.cu`),
@@ -79,8 +98,7 @@ tessera_daemon --device <32 lowercase hex digits> --luid <hex> --idle <microseco
 - `--device`: the device's UUID, 16 bytes as 32 lowercase hex digits (`cudaDeviceProp::uuid`).
 - `--luid`: the adapter's LUID in hex (`cudaDeviceProp::luid` on Windows; 0 elsewhere). Under WDDM it picks the
   adapter's per-process counter.
-- `--idle`: how long the daemon waits with no job before it exits. Each submitted job's own idle time replaces
-  it.
+- `--idle`: how long the daemon waits with no job before it exits. No job changes it.
 
 Only one daemon runs for each device. On Windows a second daemon's pipe fails at birth
 (`FILE_FLAG_FIRST_PIPE_INSTANCE`). On Linux a second daemon can't take the lock file.
@@ -89,16 +107,19 @@ Only one daemon runs for each device. On Windows a second daemon's pipe fails at
 
 | | Windows | Linux |
 |---|---|---|
-| endpoint | `\\.\pipe\tessera-<uuid>`, or `\\.\pipe\tessera-<$TESSERA_RUNTIME>-<uuid>` when it is set (a backslash in it written `_`) | `$TESSERA_RUNTIME`, else `$XDG_RUNTIME_DIR`, else `/tmp`, then `/tessera-<uuid>.sock` |
-| state | `$TESSERA_STATE`, else `%LOCALAPPDATA%\tessera`, then `\<uuid>` | `$TESSERA_STATE`, else `$XDG_STATE_HOME/tessera`, else `$HOME/.local/state/tessera`, then `/<uuid>` |
+| endpoint | `\\.\pipe\tessera` | `$XDG_RUNTIME_DIR/tessera.sock`, else `/tmp/tessera.sock` |
+| state | `%LOCALAPPDATA%\tessera`, then `\<uuid>` | `$XDG_STATE_HOME/tessera`, else `$HOME/.local/state/tessera`, then `/<uuid>` |
 | lost and found | `<state>\lostandfound\<identity>-<signum>\` | `<state>/lostandfound/<identity>-<signum>/` |
 
 The state directory holds the history and lost and found.
 
-**The history is sealed.** It is every signum's peak and run time, one 48-byte record each, then a 32-byte seal
-over all of them: obsignatio's keyed BLAKE3 at the file level. The daemon writes it to `history.fresh` and renames
-it over `history`. A save that fails is reported on the daemon's stderr with the path. On start the daemon errors on
-a history whose seal doesn't hold, whose length is not whole records plus the seal, or that has no seal at all. It
+**The history is sealed.** It opens with a 16-byte head: the name `tesshist`, then the number of its form, 2, in 8
+bytes from the bottom. Then it holds every owner's peak and run time for each signum, one 80-byte record each: the
+owner, the signum, the peak and the run time. A 32-byte seal over the head and the records ends it: obsignatio's
+keyed BLAKE3 at the file level. The daemon writes it to `history.fresh` and renames it over `history`. A save that
+fails is reported on the daemon's stderr with the path. On start the daemon errors on a history whose seal doesn't
+hold, whose head is not of this form, whose length is not the head, whole records and the seal, or that has no seal
+at all. A history of the form before owners has no head, and so errors. It
 says so with the path and exits, and no job is admitted. A missing history is a fresh start. An errored history is
 never rewritten: move it aside to start fresh, or put back a good copy.
 
@@ -121,7 +142,7 @@ ask.signum = request_signum;          // the BLAKE3 root of the job's request: s
 ask.declared = bytes_needed;          // what the job needs on top of what its process holds; must not be 0
 ask.grace_microseconds = 2000000;   // how long it may wait withheld over budget before it is lost
 ask.sweep_microseconds = 20000;       // how often its process is measured while it runs; must not be 0
-ask.idle_microseconds = 5000000;      // how long the daemon lives on once no job is left
+ask.idle_microseconds = 5000000;      // the --idle of a daemon that this client starts; a running daemon keeps its own
 ask.override_budget = 0;              // 1 admits it on its declaration even over its signum's peak
 ask.waiting_microseconds = 0;         // how long it may wait to fit the headroom; 0 waits until it fits
 ask.daemon_path = "path/to/tessera_daemon.exe";   // lets the client start the daemon; NULL if one is running
@@ -193,8 +214,8 @@ and a pid reused by a new process is never taken for the old one.
    With the file restored, the daemon starts and the same signum over its peak is asked with the retained peak, and the
    history really was read.
 
-The test runs in its own state directory (`run.sh` sets `TESSERA_STATE` to `<build>/tessera_state`), because
-part 5 damages the history deliberately.
+The test runs in its own state directory (`run.sh` sets `XDG_STATE_HOME` to `<build>/state`), because part 5 damages
+the history deliberately.
 
 ## The engine's runs
 
@@ -224,7 +245,7 @@ Run on one sample (44b6_0113de3b) in a scratch set, with the daemon's real state
 | `--run iapx-prove` | 838,860,800 | 3,962,761,216 |
 | `--run iapx-prove` again | 838,860,800 | 3,958,566,912 |
 
-The history holds both signa, two records and the seal (128 bytes).
+The history holds both signa: the head, two records and the seal (208 bytes).
 
 **A job is reserved the larger of its declaration and its signum's retained peak** (`tessera_ledger_wants`). Admission,
 the head's shadow, the backfill's spare and the reservation all use the wanted bytes. A declaration over the retained
@@ -411,8 +432,8 @@ growth, the peak retained, the wake. A daemon in reported mode ignores these fra
 gcc builds all of it with 0 warnings. On a native Linux driver the daemon measures each pid through NVML and
 ignores reports. This machine has no native Linux NVIDIA driver, so that path has not run.
 
-**One endpoint, one daemon.** The socket path names the device instead of the state. A daemon with another
-`TESSERA_STATE` can reach the same path. Before binding, a daemon connects to the path: if something answers,
+**One endpoint, one daemon.** The socket path names the device instead of the state. A daemon with another state
+folder can reach the same path. Before binding, a daemon connects to the path: if something answers,
 it says so and exits. It removes the socket file at idle only if that file is still the one it bound.
 
 ## Service files

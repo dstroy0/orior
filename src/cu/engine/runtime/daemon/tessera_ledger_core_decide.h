@@ -11,6 +11,7 @@ TESSERA_CORE int tessera_core_history_save(TesseraLedger *ledger, const TesseraJ
 {
     TesseraHistory history;
     history.signum = job->request.signum;
+    history.owner = job->request.owner;
     history.peak = job->peak;
     history.duration = now - job->started;
     return tessera_core_remember(ledger, &history);
@@ -26,7 +27,6 @@ TESSERA_CORE int tessera_core_release(TesseraLedger *ledger, unsigned long long 
     }
     const int history = (finished == 0) || (job->state != TESSERA_JOB_RUNNING) || (job->measures == 0ULL) ||
                         tessera_core_history_save(ledger, job, now);
-    ledger->idle_microseconds = job->request.idle_microseconds;
     tessera_core_remove(ledger, job);
     if (ledger->job_count == 0ULL)
     {
@@ -51,7 +51,7 @@ TESSERA_CORE int tessera_core_idle(TesseraLedger *ledger, unsigned long long now
 
 TESSERA_CORE int tessera_core_start(TesseraLedger *ledger, TesseraJob *job, unsigned long long now, TesseraEvent *event)
 {
-    const TesseraHistory *const previous = tessera_core_history(ledger, &job->request.signum);
+    const TesseraHistory *const previous = tessera_core_history(ledger, &job->request.owner, &job->request.signum);
     const unsigned long long next_sweep = tessera_core_sum(now, job->request.sweep_microseconds);
     if (!tessera_core_heap_push(ledger, next_sweep, job->identity, TESSERA_EVENT_SWEEP))
     {
@@ -118,14 +118,16 @@ TESSERA_CORE int tessera_core_shadow(const TesseraLedger *ledger, unsigned int d
     }
 }
 
-// What a job that waits may draw on the room of its parent, at max `needs`. 0 where it names no parent, or its parent
-// runs on no device of its own
+// What a job that waits may draw on the room of its parent, at max `needs`. 0 where it names no parent, or where
+// its parent runs on no device of its own. 0 also where its parent is of another owner: no user draws on another
+// user's room
 TESSERA_CORE unsigned long long tessera_core_lendable(const TesseraLedger *ledger, const TesseraJob *job,
                                                       unsigned long long needs)
 {
     const TesseraJob *const parent =
         (job->request.parent != 0ULL) ? tessera_core_find(ledger, job->request.parent) : NULL;
-    if ((parent == NULL) || (parent->state != TESSERA_JOB_RUNNING) || (parent->request.device != job->request.device))
+    if ((parent == NULL) || (parent->state != TESSERA_JOB_RUNNING) || (parent->request.device != job->request.device) ||
+        !tessera_core_signum_same(&parent->request.owner, &job->request.owner))
     {
         return 0ULL;
     }
@@ -190,7 +192,7 @@ TESSERA_CORE unsigned long long tessera_core_admit(TesseraLedger *ledger, unsign
                                 : TESSERA_CORE_SHUT;
             continue;
         }
-        const TesseraHistory *const previous = tessera_core_history(ledger, &job->request.signum);
+        const TesseraHistory *const previous = tessera_core_history(ledger, &job->request.owner, &job->request.signum);
         if ((previous == NULL) || !fits)
         {
             continue;

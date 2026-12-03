@@ -37,14 +37,18 @@ extern "C"
     //
     // The job's whole declaration is the two together, and the device's measured use already counts the located
     // bytes. `parent` is the running job of an ancestor process on the same device, 0 for none. The job draws on that
-    // job's room first, since its work is a part of the parent's
+    // job's room first, since its work is a part of the parent's.
+    //
+    // `owner` is the user whose process requests, as the daemon reads the user from the system and never from the
+    // request. A job draws on no room of a parent of another owner, and only the peaks of its own owner judge it.
+    // Tessera then gates each user within that user's own jobs
     typedef struct
     {
         EngineSignum signum;
+        EngineSignum owner;
         unsigned long long declared;
         unsigned long long grace_microseconds;
         unsigned long long sweep_microseconds;
-        unsigned long long idle_microseconds;
         unsigned int override_budget;
         unsigned int device;
         unsigned long long located;
@@ -69,9 +73,11 @@ extern "C"
         unsigned long long lent;
     } TesseraJob;
 
+    // the peak and run time of the last finished job of a signum, for its owner
     typedef struct
     {
         EngineSignum signum;
+        EngineSignum owner;
         unsigned long long peak;
         unsigned long long duration;
     } TesseraHistory;
@@ -201,7 +207,9 @@ extern "C"
 
     const TesseraJob *tessera_ledger_job(const TesseraLedger *ledger, unsigned long long identity);
 
-    const TesseraHistory *tessera_ledger_history(const TesseraLedger *ledger, const EngineSignum *signum);
+    // the tracked peak of `signum` for `owner`, or NULL where the ledger tracks none
+    const TesseraHistory *tessera_ledger_history(const TesseraLedger *ledger, const EngineSignum *owner,
+                                                 const EngineSignum *signum);
 
     unsigned long long tessera_ledger_wants(const TesseraLedger *ledger, const TesseraJob *job);
 

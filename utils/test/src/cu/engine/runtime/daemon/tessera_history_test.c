@@ -98,6 +98,11 @@ int program_main(int count, char **arguments)
             // a byte of each signum of its own: its place and its entry, below 256
             saved[entry].signum.bytes[at] = (unsigned char)((at * 7u) + (entry * 31u) + 1u);
         }
+        // two users: the entries in turn are of the one and the other
+        for (unsigned int at = 0u; at < ENGINE_SIGNUM_BYTES; at += 1u)
+        {
+            saved[entry].owner.bytes[at] = (unsigned char)((at * 3u) + ((entry % 2u) * 101u) + 5u);
+        }
         saved[entry].peak = 4096ULL << entry;
         saved[entry].duration = 1000000ULL + entry;
         remembered = remembered && tessera_ledger_remember(&g_daemon.ledger, &saved[entry]);
@@ -105,13 +110,14 @@ int program_main(int count, char **arguments)
     history_check(remembered && daemon_history_save(), "the history saves under the root");
     unsigned long long length = 0ULL;
     unsigned char *const sealed = named ? history_file_read(history, &length) : NULL;
-    history_check((sealed != NULL) && (length > OBSIGNATIO_SIGNUM_BYTES) &&
-                      (((length - OBSIGNATIO_SIGNUM_BYTES) % TESSERA_HISTORY_RECORD) == 0ULL),
-                  "the history on disk is whole records and a seal");
+    history_check((sealed != NULL) && (length > (TESSERA_HISTORY_HEAD + OBSIGNATIO_SIGNUM_BYTES)) &&
+                      (((length - TESSERA_HISTORY_HEAD - OBSIGNATIO_SIGNUM_BYTES) % TESSERA_HISTORY_RECORD) == 0ULL),
+                  "the history on disk is its head, whole records and a seal");
     int whole = history_read_fresh() && (g_daemon.ledger.history_count == HISTORY_TEST_ENTRIES);
     for (unsigned int entry = 0u; whole && (entry < HISTORY_TEST_ENTRIES); entry += 1u)
     {
-        const TesseraHistory *const read = tessera_ledger_history(&g_daemon.ledger, &saved[entry].signum);
+        const TesseraHistory *const read =
+            tessera_ledger_history(&g_daemon.ledger, &saved[entry].owner, &saved[entry].signum);
         whole = (read != NULL) && (read->peak == saved[entry].peak) && (read->duration == saved[entry].duration);
     }
     history_check(whole, "read back, each tracked peak and duration is the one saved");
@@ -120,8 +126,8 @@ int program_main(int count, char **arguments)
         unsigned char *const damaged =
             (unsigned char *)platform_cell_taken((size_t)length, platform_place_g_program_owner, 0);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = damaged, .src = sealed, .bytes = (size_t)length);
-        // one byte of the first record's peak
-        damaged[ENGINE_SIGNUM_BYTES] ^= 0x01u;
+        // one byte of the first record's peak, past the head, the owner and the signum
+        damaged[TESSERA_HISTORY_HEAD + (2u * ENGINE_SIGNUM_BYTES)] ^= 0x01u;
         history_check(history_file_write(history, damaged, length) && !history_read_fresh(),
                       "a history damaged by one byte does not read");
         history_check(history_file_write(history, sealed, length - 1ULL) && !history_read_fresh(),
@@ -132,10 +138,23 @@ int program_main(int count, char **arguments)
         const TesseraHistory *restored = NULL;
         if (history_file_write(history, sealed, length) && history_read_fresh())
         {
-            restored = tessera_ledger_history(&g_daemon.ledger, &saved[HISTORY_TEST_ENTRIES - 1u].signum);
+            restored = tessera_ledger_history(&g_daemon.ledger, &saved[HISTORY_TEST_ENTRIES - 1u].owner,
+                                              &saved[HISTORY_TEST_ENTRIES - 1u].signum);
         }
         history_check((restored != NULL) && (restored->peak == saved[HISTORY_TEST_ENTRIES - 1u].peak),
                       "restored, it reads, and the peak it tracked is there");
+        // The form before owners: records of a signum, a peak and a run time, then the seal, with no head. Two
+        // records of 48 bytes and the seal are 128 bytes, the length of one record of this form, a head and a seal.
+        // The head alone turns the file away, which would else read as one record of other bytes
+        _Alignas(8) unsigned char before[(2u * (ENGINE_SIGNUM_BYTES + 16u)) + OBSIGNATIO_SIGNUM_BYTES];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = before, .bytes = sizeof(before), .val = 0x5Au);
+        EngineError error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        const unsigned long long records = sizeof(before) - OBSIGNATIO_SIGNUM_BYTES;
+        const ObsignatioSealRequest seal = {before, records, before + records, &error};
+        history_check((obsignatio_seal(&seal) == 0L) && history_file_write(history, before, sizeof(before)) &&
+                          !history_read_fresh(),
+                      "a history of the form before owners, its seal whole, does not read");
         platform_cell_released(sealed, platform_place_g_program_owner);
     }
     tessera_ledger_close(&g_daemon.ledger);

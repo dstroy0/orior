@@ -60,7 +60,6 @@ TesseraJobRequest test_request(unsigned long long seed, unsigned long long decla
     request.declared = declared;
     request.grace_microseconds = 1000ULL;
     request.sweep_microseconds = 100ULL;
-    request.idle_microseconds = 5000ULL;
     return request;
 }
 
@@ -178,7 +177,7 @@ void test_budget(TestResults *results)
     test_check(results, tessera_ledger_measure(&ledger, first, 300ULL, &event) &&
                             (tessera_ledger_job(&ledger, first)->reservation == 450ULL));
     test_check(results, tessera_ledger_release(&ledger, first, 90ULL, 1));
-    const TesseraHistory *const previous = tessera_ledger_history(&ledger, &request.signum);
+    const TesseraHistory *const previous = tessera_ledger_history(&ledger, &request.owner, &request.signum);
     test_check(results, (previous != NULL) && (previous->peak == 450ULL) && (previous->duration == 90ULL));
 
     unsigned long long second = 0ULL;
@@ -205,7 +204,7 @@ void test_budget(TestResults *results)
     }
     test_check(results, lost_after_override == 0);
     test_check(results, tessera_ledger_release(&ledger, third, 3100ULL, 0) &&
-                            (tessera_ledger_history(&ledger, &greedy.signum)->peak == 450ULL));
+                            (tessera_ledger_history(&ledger, &greedy.owner, &greedy.signum)->peak == 450ULL));
 
     unsigned long long late = 0ULL;
     test_check(results, tessera_ledger_submit(&ledger, &greedy, 4000ULL, &late, &event) &&
@@ -220,7 +219,8 @@ void test_budget(TestResults *results)
     TesseraLedger saved;
     tessera_ledger_open(&saved);
     tessera_ledger_device(&saved, 0u, 1000ULL, 700ULL);
-    const TesseraHistory remembered = {request.signum, 450ULL, 90ULL};
+    const TesseraHistory remembered = {
+        .signum = request.signum, .owner = request.owner, .peak = 450ULL, .duration = 90ULL};
     test_check(results, tessera_ledger_remember(&saved, &remembered));
     unsigned long long modest = 0ULL;
     const TesseraJobRequest under = test_request(7ULL, 100ULL);

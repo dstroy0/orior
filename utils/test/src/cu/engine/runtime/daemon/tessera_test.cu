@@ -98,13 +98,15 @@ static TesseraCall device_test_call(unsigned long long now, unsigned long long s
     call.start_limit = 1ULL + device_test_below(TESSERA_CALL_EVENTS + 4ULL);
     call.idle_microseconds = 1000ULL + device_test_below(5000ULL);
     call.request.signum = device_test_signum(device_test_below(DEVICE_TEST_SIGNUMS));
+    // two users: a parent of the other user lends nothing, and a peak judges its own user's jobs alone
+    call.request.owner = device_test_signum(DEVICE_TEST_SIGNUMS + device_test_below(2ULL));
     call.request.declared = 1ULL + device_test_below(600ULL);
     call.request.grace_microseconds = 1000ULL;
     call.request.sweep_microseconds = 100ULL + device_test_below(400ULL);
-    call.request.idle_microseconds = 5000ULL;
     call.request.override_budget = (device_test_below(4ULL) == 0ULL) ? 1u : 0u;
     call.request.located = device_test_below(300ULL);
     call.history.signum = device_test_signum(device_test_below(DEVICE_TEST_SIGNUMS));
+    call.history.owner = device_test_signum(DEVICE_TEST_SIGNUMS + device_test_below(2ULL));
     call.history.peak = device_test_below(900ULL);
     call.history.duration = device_test_below(3000ULL);
     return call;
@@ -139,9 +141,9 @@ static int device_test_job_same(const TesseraJob *left, const TesseraJob *right)
     const TesseraJobRequest *const request = &left->request;
     const TesseraJobRequest *const other = &right->request;
     return (left->identity == right->identity) && device_test_signum_same(&request->signum, &other->signum) &&
-           (request->declared == other->declared) && (request->grace_microseconds == other->grace_microseconds) &&
+           device_test_signum_same(&request->owner, &other->owner) && (request->declared == other->declared) &&
+           (request->grace_microseconds == other->grace_microseconds) &&
            (request->sweep_microseconds == other->sweep_microseconds) &&
-           (request->idle_microseconds == other->idle_microseconds) &&
            (request->override_budget == other->override_budget) && (request->located == other->located) &&
            (left->state == right->state) && (left->reservation == right->reservation) && (left->used == right->used) &&
            (left->peak == right->peak) && (left->measures == right->measures) &&
@@ -164,6 +166,7 @@ static int device_test_ledger_same(const TesseraLedger *left, const TesseraLedge
     for (unsigned long long at = 0ULL; same && (at < left->history_count); at += 1ULL)
     {
         same = device_test_signum_same(&left->history[at].signum, &right->history[at].signum) &&
+               device_test_signum_same(&left->history[at].owner, &right->history[at].owner) &&
                (left->history[at].peak == right->history[at].peak) &&
                (left->history[at].duration == right->history[at].duration);
     }
