@@ -288,13 +288,16 @@ compiled() {
     fi
     local changed=""
     if [[ -f "$stamp" ]]; then
-        changed="$(find "$TOP/ui" "$TOP/includes" -name '*.h' -newer "$stamp" -printf '%f\n' 2>/dev/null)"
+        # each name without its folders; sed, since the find of macOS has no -printf
+        changed="$(find "$TOP/ui" "$TOP/includes" -name '*.h' -newer "$stamp" 2>/dev/null | sed 's|.*/||')"
     fi
-    declare -A stale=()
+    # the objects whose lists name a changed header, one on each line between newlines, since macOS's bash 3.2 has no
+    # associative array
+    local stale=$'\n'
     if [[ -n "$changed" ]]; then
         local listed
         while IFS= read -r listed; do
-            stale["${listed%.d}"]=1
+            stale+="${listed%.d}"$'\n'
         done < <(grep -r -l -F --include='*.d' -f <(printf '%s\n' "$changed") "$objects" 2>/dev/null)
     fi
     OBJECTS=()
@@ -306,7 +309,7 @@ compiled() {
         local object="$objects/${relative//\//__}.o"
         OBJECTS+=("$object")
         if [[ -n "$every" ]] || [[ ! -f "$object" ]] || [[ ! -f "$object.d" ]] || [[ "$source" -nt "$object" ]] ||
-            [[ -n "${stale[$object]:-}" ]]; then
+            [[ "$stale" == *$'\n'"$object"$'\n'* ]]; then
             if [[ "${#running[@]}" -ge "$JOBS" ]]; then
                 wait "${running[0]}"
                 running=("${running[@]:1}")

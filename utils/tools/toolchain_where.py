@@ -55,12 +55,16 @@ def bootstrap_bash():
     if os.name != "nt":
         return "bash"
     git = shutil.which("git")
-    if git is not None:
-        home = os.path.dirname(os.path.dirname(os.path.realpath(git)))
+    # Git's shell puts the git of mingw64\bin on the PATH, and a terminal of Windows puts the git of cmd there. Each is
+    # a folder or two below Git's own. The search therefore climbs from the folder of git to the root
+    folder = os.path.dirname(os.path.realpath(git)) if git is not None else None
+    while folder is not None:
         for inside in (("bin", "bash.exe"), ("usr", "bin", "bash.exe")):
-            path = os.path.join(home, *inside)
+            path = os.path.join(folder, *inside)
             if os.path.isfile(path):
                 return path
+        parent = os.path.dirname(folder)
+        folder = parent if parent != folder else None
     raise SystemExit("Git's bash was not found beside the git on the PATH, and imp is not built to find one")
 
 
@@ -91,8 +95,12 @@ def imp():
                     time.sleep(1)
             try:
                 if built() is None:
-                    subprocess.run([bootstrap_bash(), "ui/cli/build.sh"], cwd=findroot.root(), stdin=subprocess.DEVNULL,
-                                   stdout=sys.stderr, check=False)
+                    # each line of the build goes to sys.stderr as Python holds it, which the harness tees to its log
+                    with subprocess.Popen([bootstrap_bash(), "ui/cli/build.sh"], cwd=findroot.root(),
+                                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                          text=True, errors="replace") as build:
+                        for line in build.stdout:
+                            sys.stderr.write(line)
             finally:
                 os.rmdir(lock)
             found = built()
