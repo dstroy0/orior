@@ -30,4 +30,13 @@ struct CliMavenCfg
     VerbaLinea *out;
 };
 
+// Maven's empty settings document, as Maven's schema of settings 1.2.0 heads one
+#define CLI_MAVEN_SETTINGS_EMPTY                                                                                       \
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"                                                                     \
+    "<settings xmlns=\"http://maven.apache.org/SETTINGS/1.2.0\"\n"                                                     \
+    "          xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n"                                              \
+    "          xsi:schemaLocation=\"http://maven.apache.org/SETTINGS/1.2.0 "                                           \
+    "https://maven.apache.org/xsd/settings-1.2.0.xsd\">\n"                                                             \
+    "</settings>\n"
+
 #endif

@@ -62,6 +62,7 @@ typedef struct CliOwnerCtx CliOwnerCtx;
 typedef struct CliFileStageCtx CliFileStageCtx;
 typedef struct CliLineCtx CliLineCtx;
 typedef struct CliPathErrMsgTypeCtx CliPathErrMsgTypeCtx;
+typedef struct CliPathTextErrMsgCtx CliPathTextErrMsgCtx;
 typedef struct CliCapacityLogonCtx CliCapacityLogonCtx;
 typedef struct CliClockCivilCtx CliClockCivilCtx;
 typedef struct CliCapacityFoldersCtx CliCapacityFoldersCtx;
@@ -842,9 +843,8 @@ int cli_home_ensure_user_css(const CliPathErrMsgTypeCtx *args);
 // the settings file at `path_out`, made as an empty object with its folder, where it is not there. The return is 1, or
 // 0 with the reason (home.c)
 int cli_settings_ensure(const CliPathErrMsgTypeCtx *args);
-// Maven's settings for the reader, `.m2/settings.xml` in the home folder, into `path_out`, sized CLI_PATH_MAX_LEN.
-// The call writes Maven's empty settings document there where no file is yet. 1, or 0 with why (home.c)
-int cli_maven_settings_ensure(const CliPathErrMsgTypeCtx *args);
+// the file at `path`, written with `text` with its folder where no file is there yet. 1, or 0 with why (home.c)
+int cli_home_file_ensure(const CliPathTextErrMsgCtx *args);
 // a file or a folder, opened as the system opens it
 int cli_home_reveal(const CliPathErrMsgNameCtx *args);
 
@@ -1230,6 +1230,13 @@ struct CliLineCtx
 struct CliPathErrMsgTypeCtx
 {
     char *path_out;
+    VerbaLinea *err_msg;
+};
+
+struct CliPathTextErrMsgCtx
+{
+    const char *path;
+    const char *text;
     VerbaLinea *err_msg;
 };
 
@@ -2112,17 +2119,24 @@ typedef struct
     int (*home_ensure_menus)(const CliPathErrMsgTypeCtx *args);
     int (*home_ensure_user_css)(const CliPathErrMsgTypeCtx *args);
     int (*settings_ensure)(const CliPathErrMsgTypeCtx *args);
-    int (*maven_settings_ensure)(const CliPathErrMsgTypeCtx *args);
 } CliPathErrMsgTypeNs;
 EMBED_TABLE_LAYOUT(CliPathErrMsgTypeNs, home_user_css, home_menus, home_ensure_menus, home_ensure_user_css,
-                   settings_ensure, maven_settings_ensure);
+                   settings_ensure);
 EMBED_TABLE_STORAGE CliPathErrMsgTypeNs cli_path_err_msg_type_internal EMBED_UNUSED = {
     .home_user_css = cli_home_user_css,
     .home_menus = cli_home_menus,
     .home_ensure_menus = cli_home_ensure_menus,
     .home_ensure_user_css = cli_home_ensure_user_css,
     .settings_ensure = cli_settings_ensure,
-    .maven_settings_ensure = cli_maven_settings_ensure,
+};
+
+typedef struct
+{
+    int (*home_file_ensure)(const CliPathTextErrMsgCtx *args);
+} CliPathTextErrMsgNs;
+EMBED_TABLE_LAYOUT(CliPathTextErrMsgNs, home_file_ensure);
+EMBED_TABLE_STORAGE CliPathTextErrMsgNs cli_path_text_err_msg_internal EMBED_UNUSED = {
+    .home_file_ensure = cli_home_file_ensure,
 };
 
 #endif

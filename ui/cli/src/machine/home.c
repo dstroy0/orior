@@ -4,7 +4,6 @@
 // reader's plugins under `plugins/`, and the stylesheet `user.css` that the window puts over its own. Also
 // `menus.json`, the reader's menus and toolbar. It is `orior` in the system's folder for settings, %APPDATA% on Windows
 // and $XDG_CONFIG_HOME or ~/.config elsewhere, or the folder ORIOR_HOME names
-#include "../builds/maven_internal.h"
 #include "../command_line/cli_internal.h"
 #include "../text/text.h"
 
@@ -54,9 +53,6 @@ typedef struct
 {
     const char *name;
     char *path;
-    const char *path_read;
-    const char *text;
-    VerbaLinea *err_msg;
 } HomeCtx;
 // `name` in orior's own folder into `path`: 1, or 0 where impero has no folder of its own
 EMBED_INLINE int cli_home_by_name(const HomeCtx *args)
@@ -95,10 +91,9 @@ int cli_home_languages(const CliFolderCtx *args)
     return EMBED_CALL(cli_home_by_name, HomeCtx, .name = "languages", .path = args->folder_out);
 }
 
-// the file at `path` made with `text` where it is not there yet, its folder with it
-EMBED_INLINE int cli_home_ensure(const HomeCtx *args)
+int cli_home_file_ensure(const CliPathTextErrMsgCtx *args)
 {
-    const char *path = args->path_read;
+    const char *path = args->path;
     const char *text = args->text;
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
     {
@@ -137,34 +132,14 @@ int cli_home_ensure_menus(const CliPathErrMsgTypeCtx *args)
         mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store menus");
         return 0;
     }
-    return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = CLI_MENUS,
-                      .err_msg = args->err_msg);
+    return EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = args->path_out,
+                      .text = CLI_MENUS, .err_msg = args->err_msg);
 }
 
 int cli_settings_ensure(const CliPathErrMsgTypeCtx *args)
 {
-    return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = "{\n}\n",
-                      .err_msg = args->err_msg);
-}
-
-// Maven's empty settings document, as Maven's schema of settings 1.2.0 heads one
-#define HOME_MAVEN_SETTINGS                                                                                            \
-    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"                                                                     \
-    "<settings xmlns=\"http://maven.apache.org/SETTINGS/1.2.0\"\n"                                                     \
-    "          xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n"                                              \
-    "          xsi:schemaLocation=\"http://maven.apache.org/SETTINGS/1.2.0 "                                           \
-    "https://maven.apache.org/xsd/settings-1.2.0.xsd\">\n"                                                             \
-    "</settings>\n"
-
-int cli_maven_settings_ensure(const CliPathErrMsgTypeCtx *args)
-{
-    if (!EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = args->path_out))
-    {
-        mmgr_line_put(args->err_msg, "impero cannot find the home folder that Maven's settings are in");
-        return 0;
-    }
-    return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = HOME_MAVEN_SETTINGS,
-                      .err_msg = args->err_msg);
+    return EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = args->path_out,
+                      .text = "{\n}\n", .err_msg = args->err_msg);
 }
 
 int cli_home_ensure_user_css(const CliPathErrMsgTypeCtx *args)
@@ -174,8 +149,8 @@ int cli_home_ensure_user_css(const CliPathErrMsgTypeCtx *args)
         mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store a stylesheet");
         return 0;
     }
-    return EMBED_CALL(cli_home_ensure, HomeCtx, .path_read = args->path_out, .text = CLI_USER_CSS,
-                      .err_msg = args->err_msg);
+    return EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = args->path_out,
+                      .text = CLI_USER_CSS, .err_msg = args->err_msg);
 }
 
 int cli_home_reveal(const CliPathErrMsgNameCtx *args)

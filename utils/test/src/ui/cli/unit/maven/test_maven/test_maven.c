@@ -202,8 +202,9 @@ void test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are
     char path[CLI_PATH_MAX_LEN];
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int made = EMBED_CALL(cli_path_err_msg_type_internal.maven_settings_ensure, CliPathErrMsgTypeCtx,
-                                .path_out = path, .err_msg = &err_msg);
+    const int found = EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = path);
+    const int made = found && EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx,
+                                         .path = path, .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg);
     const int empty_document =
         made && file_reads(path, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                                  "<settings xmlns=\"http://maven.apache.org/SETTINGS/1.2.0\"\n"
@@ -214,8 +215,8 @@ void test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are
     const int under_m2 = cellul.has(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .other = ".m2"});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path,
                                 .bytes = "<settings/>\n", .size = 12u, .fresh = 1));
-    const int again = EMBED_CALL(cli_path_err_msg_type_internal.maven_settings_ensure, CliPathErrMsgTypeCtx,
-                                 .path_out = path, .err_msg = &err_msg);
+    const int again = EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = path,
+                                 .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg);
     const int kept = again && file_reads(path, "<settings/>\n");
     (void)platform_environment_set("USERPROFILE", had_profile ? was_profile : "");
     (void)platform_environment_set("HOME", had_home ? was_home : "");
