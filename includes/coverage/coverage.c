@@ -574,7 +574,7 @@ static int scene_tiles_read(const CoverageSceneCfg *args)
 // They lie over `carry`, the winding that each of the 4 rows of the tile has from the edges left of the tile. Each
 // share goes into `shares` at its Morton place. Each edge whose last tile in the row this is adds its height to the
 // carry
-static void scene_tile_shares(CoverageScene *scene, unsigned int first, unsigned int last, int row, int column,
+static void scene_tile_shares(const CoverageScene *scene, unsigned int first, unsigned int last, int row, int column,
                               int carry[COVERAGE_TILE], unsigned char *shares)
 {
     int sum[COVERAGE_TILE * COVERAGE_TILE];

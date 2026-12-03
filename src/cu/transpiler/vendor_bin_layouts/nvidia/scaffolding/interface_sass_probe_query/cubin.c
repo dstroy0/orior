@@ -53,7 +53,7 @@ int sass_cubin_safe(const SassProbe *probe, const char *path)
 
 // the cubin at `path` run on the device through interface_ptx_probe over one case whose first word is `first`, its
 // answer into `answered`: 1, or 0 with the reason printed
-static int sass_cubin_run(SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room)
+static int sass_cubin_run(const SassProbe *probe, const char *path, unsigned int first, char *answered, size_t room)
 {
     char output[1024];
     {

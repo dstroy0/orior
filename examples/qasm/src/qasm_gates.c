@@ -26,7 +26,7 @@ static void qasm_gate_controls(QasmGate *gate, const unsigned int *qubits, unsig
 
 // the entry r e^{i phase} at G: (r cos, r sin), with r and the phase's cos and sin at G; slack grows by the product's
 static int qasm_entry(QasmParser *parser, const OriorExactInteger *radius, const QasmAngle *phase, int negate,
-                      long long *re, long long *im, unsigned long long *slack)
+                      long long *re, long long *im, const unsigned long long *slack)
 {
     OriorExactInteger c;
     OriorExactInteger s;

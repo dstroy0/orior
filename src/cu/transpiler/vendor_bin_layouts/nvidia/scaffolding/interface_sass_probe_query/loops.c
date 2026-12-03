@@ -165,7 +165,7 @@ static int sass_loop_answer(SassProbe *probe, unsigned int count, unsigned int *
 }
 
 // `candidate` written into the loop and assembled into queried.cubin: 1, or 0 with the reason printed
-static int sass_loop_written(SassProbe *probe, const SassMachine *machine, const char *was, const char *candidate)
+static int sass_loop_written(const SassProbe *probe, const SassMachine *machine, const char *was, const char *candidate)
 {
     static char s_body[4096];
     static char s_query_text[65536];

@@ -42,7 +42,7 @@ static void interface_ptx_check(InterfacePtxTest *test, int passed, const char *
 
 // one question queried of the probe in a process of its own, its answer and its output printed whole; 0 where the
 // interface itself failed
-static int interface_ptx_probe(InterfacePtxTest *test, const char *question, InterfaceAnswer *answer)
+static int interface_ptx_probe(const InterfacePtxTest *test, const char *question, InterfaceAnswer *answer)
 {
     char path[1024];
     {

@@ -280,7 +280,7 @@ long tessera_job_precalc_saved(TesseraClient *client, EngineError *error)
 }
 
 // 1 when a whole frame from the daemon waits for a read, read with no block
-static int tessera_waiting(TesseraClient *client)
+static int tessera_waiting(const TesseraClient *client)
 {
 #if defined(_WIN32)
     DWORD available = 0u;

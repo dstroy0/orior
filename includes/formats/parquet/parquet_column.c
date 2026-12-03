@@ -351,7 +351,7 @@ static int parquet_dictionary_page_decode(ParquetColumnWalk *walk, const Parquet
 
 // the levels of one page, decoded into the scratch and stored in `levels` at levels_done, each a byte. The call does
 // not store a level whose ceiling is zero, and that level decodes to zeros. The call refuses a level past its ceiling
-static int parquet_levels_store(ParquetColumnWalk *walk, const ParquetHybridRead *read, unsigned int max,
+static int parquet_levels_store(const ParquetColumnWalk *walk, const ParquetHybridRead *read, unsigned int max,
                                 unsigned char *levels)
 {
     unsigned char *const into = levels + walk->levels_done;

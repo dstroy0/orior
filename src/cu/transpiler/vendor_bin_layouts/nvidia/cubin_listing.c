@@ -51,7 +51,7 @@ static unsigned int s_starts = 0u;
 
 // The disassembler, run over the stream at `path`, raw as `architecture` where that is not NULL. The call stores what
 // it printed in s_output. The return is 0 where it ended clean, 1 where it did not, and -1 where it could not run
-static int listing_read(const char *nvdisasm, const char *architecture, char *path)
+static int listing_read(const char *nvdisasm, const char *architecture, const char *path)
 {
     char binary[] = "--binary";
     const char *const raw[] = {nvdisasm, binary, architecture, path, NULL};
@@ -216,7 +216,7 @@ static int listing_raw_cleared(QryShared *run, ListedCode *codes, unsigned int c
 // the cubin of every code not set aside, written from the pattern and read once. The call cuts its listing into the
 // listing of each code, and passes them to the run. The return is 1 where it read clean, and 0 where it did not, with
 // nothing passed
-static int listing_cubin_read(QryShared *run, ListedCode *codes, unsigned int count, const unsigned char *pattern,
+static int listing_cubin_read(QryShared *run, const ListedCode *codes, unsigned int count, const unsigned char *pattern,
                               unsigned long long pattern_size, const char *nvdisasm)
 {
     ContainerPart *const parts = (ContainerPart *)platform_cell_cleared((size_t)count + 1u, sizeof(ContainerPart),

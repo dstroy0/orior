@@ -313,7 +313,7 @@ static int tiff_xml_unsigned(TiffFile *file, const char *tag, const char *tag_en
     return file->reason == NULL;
 }
 
-static void tiff_ome_candidates(TiffFile *file, const char *text)
+static void tiff_ome_candidates(const TiffFile *file, const char *text)
 {
     {
         EngineNote engine_note;

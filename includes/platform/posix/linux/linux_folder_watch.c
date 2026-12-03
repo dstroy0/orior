@@ -23,7 +23,7 @@ void folder_watch_folder_put(CliFolderWatch *watch, const char *path)
 
 // a wait of `timeout_ms` on the inotify of `watch` and on its stop, -1 for no end. 1 where changes came, each read
 // off the inotify. 0 where the time ran out. -1 where the stop came or the wait failed
-static int folder_watch_waited(CliFolderWatch *watch, int timeout_ms)
+static int folder_watch_waited(const CliFolderWatch *watch, int timeout_ms)
 {
     const int inotify = folder_watch_descriptor(watch->notified);
     KernelWait waits[2] = {{inotify, KERNEL_POLLIN, 0}, {folder_watch_descriptor(watch->stopped), KERNEL_POLLIN, 0}};
