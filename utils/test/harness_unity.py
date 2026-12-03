@@ -102,7 +102,7 @@ def host_target():
         return "x86_64-pc-windows-msvc", ".exe", ["-lws2_32", "-lsynchronization", "-lsecur32", "-lcrypt32", "-lshell32", "-ladvapi32", "-luser32", "-lole32", "-luuid"]
     machine = os.uname().machine
     if sys.platform == "darwin":
-        return machine + "-apple-darwin", "", ["-lpthread", "-lm"]
+        return machine + "-apple-darwin", "", ["-lpthread", "-lm", "-framework", "CoreServices"]
     # a program of Linux is static with no C library, as ui/cli/build.sh links it: linux_runtime.c gives its entry
     ldd = subprocess.run(["ldd", "--version"], capture_output=True, text=True, check=False)
     if "musl" in (ldd.stdout + ldd.stderr).lower():

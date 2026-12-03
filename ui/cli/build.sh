@@ -206,7 +206,8 @@ words_of() {
     LIBRARY_WORDS=()
     case "$target" in
         *windows*) SUFFIX=".exe"; LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid) ;;
-        *darwin*) SUFFIX=""; LIBRARIES=(-lpthread -lm) ;;
+        # the watch of the tree on macOS reads FSEvents, which CoreServices gives
+        *darwin*) SUFFIX=""; LIBRARIES=(-lpthread -lm -framework CoreServices) ;;
         # A program of Linux is static with no C library: linux_runtime.c gives its entry and its thread storage. No
         # math call sets errno. Thus a square root is the instruction of the processor at each level of optimization
         *) SUFFIX=""; LIBRARIES=(-nostdlib -static); LIBRARY_WORDS=(-fno-math-errno) ;;

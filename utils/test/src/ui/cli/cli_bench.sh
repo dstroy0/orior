@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# cli_bench.sh: the command line's common paths timed: its library built by ui/cli/build.sh, bench/cli_bench.c
-# compiled against it at -O2, and run over the corpus, the C and headers under ui/cli/src, from build/cli_test.
-# Each row it writes is retained in build/harness/bench/bench.tsv with the run's stamp and label before it, so a run
-# before a change is beside the run after it. The first argument is the label, the second the repeats.
+# cli_bench.sh: the command line's common paths timed. ui/cli/build.sh builds its library, and bench/cli_bench.c
+# compiles against it at -O2. The bench reads its corpus from build/cli_test. The corpus holds the C and headers of
+# ui/cli/src.
+# build/harness/bench/bench.tsv keeps each row that it writes, after the run's stamp and label. Thus a run before a
+# change is beside the run after it. The first argument is the label, the second the repeats.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
@@ -16,7 +17,7 @@ source "$TOP/ui/cli/lto_words.sh"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32) ;;
-    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; LIBRARIES=(-lpthread -lm) ;;
+    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; LIBRARIES=(-lpthread -lm -framework CoreServices) ;;
     *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; LIBRARIES=(-lpthread -ldl -lm -lrt) ;;
 esac
 MMGR="$TOP/includes/mmgr"
