@@ -108,11 +108,15 @@ class Window:
             win.keys_sent(self.handle, list(names))
 
     def escaped(self):
-        """What a form left open closed: each dialog of the system that the window opened, then the window's own with
-        Escape."""
+        """What a form left open closed. Escape goes first to each other window of the process, as the dialog and
+        Preferences. A modal dialog holds the main window's keys while it shows. Then each dialog of the system that
+        the window opened closes. Last, Escape goes to the main window."""
         if os.name == "nt" and self.alive():
             import harness_win32 as win
 
+            for handle in win.windows_of(self.process.pid):
+                if handle != self.handle:
+                    win.keys_sent(handle, ["Escape"])
             win.dialogs_closed(self.process.pid)
         self.keys("Escape")
 

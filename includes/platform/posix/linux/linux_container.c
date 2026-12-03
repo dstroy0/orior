@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_container.c: the command line's calls on Linux: the system's processes listed from /proc, this program's
-// path and the words it was started with from /proc/self, and a file copied with the reader's rights raised by
+// path and the words it was started with from /proc/self, and a program run with the reader's rights raised by
 // pkexec
 #if defined(__linux__)
 // O_CLOEXEC and readlink are POSIX, outside strict C11
@@ -128,20 +128,48 @@ unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
     return reserved;
 }
 
-int cli_raised_platform(const CliErrMsgFromCtx *args)
+int cli_raised_run(const CliRaisedRunCtx *args)
 {
-    const char *const words[6] = {"pkexec", "/bin/cp", "--", args->from_text, args->to, NULL};
+    // pkexec first, then the words
+    const char *words[CLI_RAISED_WORDS + 2u];
+    words[0] = "pkexec";
+    unsigned int count = 0u;
+    while ((count < CLI_RAISED_WORDS) && (args->words[count] != NULL))
+    {
+        words[count + 1u] = args->words[count];
+        count += 1u;
+    }
+    words[count + 1u] = NULL;
     PlatformProgram child;
-    if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
+    if ((args->words[count] != NULL) ||
+        !EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_OWN))
     {
         mmgr_line_put(args->err_msg, "pkexec: it could not be started");
         return 0;
     }
     const long long code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
+    // pkexec ends 126 where the reader declines, and 127 where it gives no rights
     if ((code == 126LL) || (code == 127LL))
     {
         mmgr_line_put(args->err_msg, "the reader did not give the rights");
+        return 0;
+    }
+    *args->code = code;
+    return 1;
+}
+
+int cli_raised_held(void)
+{
+    return kernel_getuid() == 0u;
+}
+
+int cli_raised_platform(const CliErrMsgFromCtx *args)
+{
+    const char *const words[5] = {"/bin/cp", "--", args->from_text, args->to, NULL};
+    long long code = 1LL;
+    if (!cli_raised_run(&(CliRaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
+    {
         return 0;
     }
     if (code != 0LL)

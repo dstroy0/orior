@@ -144,8 +144,9 @@ void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
         // a job names a device of the system, whose LUID the first job on it reports and every later one repeats
         TesseraDaemonDevice *const device = daemon_device_of(frame->device);
         const int known = (device != NULL) && (!device->luid_known || (frame->luid == device->luid));
-        const int acceptable = (peer->identity == 0ULL) && (peer->lost_identity == 0ULL) && known &&
-                               (frame->declared != 0ULL) && (frame->sweep_microseconds != 0ULL);
+        // once the system asks the daemon to stop, it admits no new job, and the job's client errs
+        const int acceptable = !daemon_stopping() && (peer->identity == 0ULL) && (peer->lost_identity == 0ULL) &&
+                               known && (frame->declared != 0ULL) && (frame->sweep_microseconds != 0ULL);
         if (acceptable && !device->luid_known)
         {
             device->luid = frame->luid;
@@ -241,24 +242,30 @@ void daemon_handle(TesseraPeer *peer, const TesseraFrame *frame)
     daemon_post(peer, TESSERA_NOTICE_ERROR, frame->identity, 0ULL, 0ULL);
 }
 
+void daemon_ended(void)
+{
+    (void)daemon_history_save();
+#if !defined(_WIN32)
+    KernelFacts endpoint;
+    const int ours = !g_daemon.socket_activated && (kernel_stat(g_daemon.endpoint, &endpoint) == 0) &&
+                     (endpoint.st_dev == g_daemon.endpoint_device) && (endpoint.st_ino == g_daemon.endpoint_inode);
+    if (ours)
+    {
+        kernel_unlink(g_daemon.endpoint);
+    }
+#else
+    daemon_service_told(SERVICE_STOPPED);
+#endif
+    platform_process_ended(0);
+}
+
 static void daemon_fired(const TesseraEvent *event, unsigned long long now)
 {
     if (event->type == TESSERA_EVENT_IDLE)
     {
         if (g_daemon.peer_count == 0ULL)
         {
-            (void)daemon_history_save();
-#if !defined(_WIN32)
-            KernelFacts endpoint;
-            const int ours = !g_daemon.socket_activated && (kernel_stat(g_daemon.endpoint, &endpoint) == 0) &&
-                             (endpoint.st_dev == g_daemon.endpoint_device) &&
-                             (endpoint.st_ino == g_daemon.endpoint_inode);
-            if (ours)
-            {
-                kernel_unlink(g_daemon.endpoint);
-            }
-#endif
-            platform_process_ended(0);
+            daemon_ended();
         }
         return;
     }

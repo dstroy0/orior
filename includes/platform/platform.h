@@ -249,6 +249,8 @@ typedef void (*PlatformSignalHandler)(int number);
 #define PLATFORM_SIGNAL_ADDRESS 11
 #define PLATFORM_SIGNAL_ARITHMETIC 8
 #define PLATFORM_SIGNAL_INSTRUCTION 4
+// the request to end that a service manager sends. Windows numbers none, and its service hears a stop of its own
+#define PLATFORM_SIGNAL_TERMINATE 15
 #if defined(_WIN32)
 #define PLATFORM_SIGNAL_ABORT 22
 #define PLATFORM_SIGNAL_TRAP 0
@@ -733,6 +735,11 @@ int platform_socket_peer(int fd, unsigned int *peer);
 // The user of the process at the other end of the local socket `fd`, as the kernel reports it: its uid on Linux and
 // macOS. 1 with it in `user`, or 0 with 0 there where the system does not report it. Windows has no such socket
 int platform_socket_peer_user(int fd, unsigned int *user);
+
+// The one socket that listens, which the system's service manager made and handed to this process: systemd's on
+// Linux, launchd's on macOS. 1 with it in `listening`, or 0 with -1 there where no manager handed one. Windows has no
+// such socket
+int platform_socket_handed(int *listening);
 
 // The standard input, where `output` is 0, or the standard output, as a stream that never waits
 unsigned long long platform_standard_stream(int output);

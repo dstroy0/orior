@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com> -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational -->
+<!-- tessera's daemon, a launchd daemon of the system: the one daemon, which gates the host's processors and every GPU.
+     `imp file tessera install` puts this file in /Library/LaunchDaemons, and the daemon in /usr/local/bin.
+
+     launchd listens on the socket and starts the daemon at the first connection. The daemon takes the socket
+     (launch_activate_socket) and ends once it has held no job for its idle time. The next connection starts it again.
+     The install makes the socket's folder, /private/var/tessera, as root's alone. Every user connects, and a client
+     checks that root listens there.
+
+     The daemon runs as _tessera, a user with no login that the install makes. It writes its own folder alone,
+     /private/var/db/tessera, open to it alone. It runs nothing for a peer, and touches no path that a peer names.
+
+     A stop is graceful. launchd sends SIGTERM, and the daemon admits no new job. It ends once the jobs that it holds
+     have ended. ExitTimeOut 0 is no limit, and launchd sends no kill. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>orior.tessera</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/tessera_daemon</string>
+        <string>--idle</string>
+        <string>5000000</string>
+        <string>--state</string>
+        <string>/private/var/db/tessera</string>
+    </array>
+    <key>UserName</key>
+    <string>_tessera</string>
+    <key>GroupName</key>
+    <string>_tessera</string>
+    <key>Umask</key>
+    <integer>63</integer>
+    <key>Sockets</key>
+    <dict>
+        <key>Listeners</key>
+        <dict>
+            <key>SockPathName</key>
+            <string>/private/var/tessera/tessera.sock</string>
+            <key>SockPathMode</key>
+            <integer>438</integer>
+            <key>SockType</key>
+            <string>stream</string>
+            <key>SockFamily</key>
+            <string>Unix</string>
+        </dict>
+    </dict>
+    <key>ExitTimeOut</key>
+    <integer>0</integer>
+    <key>ProcessType</key>
+    <string>Standard</string>
+</dict>
+</plist>

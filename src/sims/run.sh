@@ -163,7 +163,7 @@ exact_types_split_built SEAL_WORDS "$OBSIGNATIO_CU"/obsignatio_{hash,seal}.cu ||
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "${WIDTH[@]}" "${LONG_PATHS[@]}" "${SOURCES[@]}" "$SIMS/cu/sim_job.cu" "${MODULE_SOURCES[@]}" "${OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
+exact_types_split_link "$BINARY" "${WIDTH[@]}" "${LONG_PATHS[@]}" "${SOURCES[@]}" "$SIMS/cu/sim_job.cu" "$SIMS/cu/sim_camera_render.cu" "${MODULE_SOURCES[@]}" "${OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $SIM"; exit 1; }
 
 "$BINARY" "${SIM_ARGUMENTS[@]}"

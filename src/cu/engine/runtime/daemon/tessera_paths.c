@@ -12,8 +12,8 @@
 #endif
 
 // The one endpoint of the system's daemon, which its service makes. On Linux and macOS it is a socket in a folder that
-// only the daemon's account writes, under root's folder of running state. On Windows it is a pipe. Every client
-// knows it before anything else, and a build of a test names its own, in a header of its run
+// only root writes, and the service manager listens on it. On Windows it is a pipe. Every client knows it before
+// anything else, and a build of a test names its own, in a header of its run
 #if defined(TESSERA_TEST_ENDPOINT)
 #include "tessera_test_endpoint.h"
 #endif
@@ -21,7 +21,9 @@
 #if defined(_WIN32)
 #define TESSERA_ENDPOINT "\\\\.\\pipe\\tessera"
 #elif defined(__APPLE__)
-#define TESSERA_ENDPOINT "/var/run/tessera/tessera.sock"
+// The install makes the folder, root's alone. /var/run is not such a folder. The group daemon writes it, and the
+// system empties it at each start. The folder /var is a link, and a client's check reads the folder that it names
+#define TESSERA_ENDPOINT "/private/var/tessera/tessera.sock"
 #else
 #define TESSERA_ENDPOINT "/run/tessera/tessera.sock"
 #endif

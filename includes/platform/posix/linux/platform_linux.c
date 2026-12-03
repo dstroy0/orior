@@ -40,6 +40,32 @@ int platform_socket_peer_user(int fd, unsigned int *user)
     return read_well;
 }
 
+// the decimal number that `text` holds whole, or 0 where it holds anything else
+static unsigned long long platform_decimal_read(const char *text)
+{
+    unsigned long long value = 0ULL;
+    unsigned int at = 0u;
+    for (; (text[at] >= '0') && (text[at] <= '9') && (at < 20u); at += 1u)
+    {
+        value = (value * 10ULL) + (unsigned long long)(text[at] - '0');
+    }
+    return ((at == 0u) || (text[at] != '\0')) ? 0ULL : value;
+}
+
+int platform_socket_handed(int *listening)
+{
+    // systemd passes the sockets that listen from fd 3 on. It names the process that they are for in LISTEN_PID, and
+    // their count in LISTEN_FDS. A child inherits both variables, and the pid keeps the socket from the child
+    char pid_text[PLATFORM_ENVIRONMENT_BYTES];
+    char count_text[PLATFORM_ENVIRONMENT_BYTES];
+    const int handed = (platform_environment("LISTEN_PID", pid_text, sizeof(pid_text)) != 0ULL) &&
+                       (platform_environment("LISTEN_FDS", count_text, sizeof(count_text)) != 0ULL) &&
+                       (platform_decimal_read(pid_text) == platform_process_id()) &&
+                       (platform_decimal_read(count_text) == 1ULL);
+    *listening = handed ? 3 : -1;
+    return handed;
+}
+
 void platform_word_slept(embed_atomic_word *word, embed_atomic_word_value old_value, embed_word nanoseconds)
 {
     KernelTime span;

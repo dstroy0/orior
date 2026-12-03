@@ -129,9 +129,9 @@ int cli_file_word(const CliCommandLineOutCtx *args);
 int cli_plugins_list(void);
 int cli_new_plugin(const CliCommandLineWordsCountCtx *args);
 int cli_toolchains_words(const CliCommandLineWordsCountCtx *args);
-// the words of the command line that are programs of their own: `write-raised`, `deploy`, `libraries` and `sea`, where
-// `first` is one. Returns 1 with the code to exit with into `code`, or 0 where it is none of them
-// (command_line_programs.c)
+// the words of the command line that are programs of their own: `write-raised`, `tessera-raised`, `deploy`,
+// `libraries` and `sea`, where `first` is one. Returns 1 with the code to exit with into `code`, or 0 where it is none
+// of them (command_line_programs.c)
 int cli_line_program(const CliCommandLineWordsCtx *args);
 // the toolchain that `add` describes, added: its name, then each flag and its value. Returns 1 with a report of the
 // addition into `out`, or 0 with why given (command_line_tools.c)

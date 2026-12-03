@@ -263,11 +263,14 @@ orior file toolchains install <tool>    run its installer where orior has one, e
 orior file toolchains add-path <tool>   put its folder on your PATH; add-path orior adds orior
 orior file toolchains use <tool> <dir>  run a toolchain from a folder; forget <tool> drops it
 orior file toolchains where <tool> [p]  the path of its program, or of program p beside it, for a script
+orior file tessera <job>                tessera's service: install, start, stop, reinstall or clean
 orior <file>[:line[:column]]            open a file of the tree in the window
 orior --completions <shell>             completions for bash, zsh, fish or powershell
 ```
 
 `list`, `show` and `bridge` work alone as well. A job is named by its id, by the end of its id after a slash, or by its title, where that names only one: `orior run sim/noise_floor`, `orior run show noise_floor`. A run's output streams as it comes, and `orior` exits with the code of its last step.
+
+`orior file tessera <job>` runs a job of tessera's service, the one daemon of the system, which gates the host's processors and every GPU. A job runs only when you name it. `install` and `reinstall` build the daemon in the tree first, with your own rights. The system then prompts you for its rights, and the job runs with them. A stop is graceful: the daemon admits no new job, and the stop waits until the jobs that it holds end. `install`, `reinstall` and `clean` stop the service first. `clean` removes the service, the daemon, its user and its folder. The daemon's [README](https://github.com/dstroy0/orior/blob/main/src/cu/engine/runtime/daemon/README.md) says what each system holds.
 
 To complete words as you type, load the script for your shell: `eval "$(orior --completions bash)"` in bash, `orior --completions fish | source` in fish, and `orior --completions powershell | Out-String | Invoke-Expression` in PowerShell.
 

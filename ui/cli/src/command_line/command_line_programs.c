@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_programs.c: the command line's words that are programs of their own. The word `write-raised` copies a
-// file that impero staged over the file that the reader gave the rights to write. The word `deploy` previews, sends or
+// file that impero staged over the file that the reader gave the rights to write. The word `tessera-raised` runs a job
+// of tessera's service with the rights that the reader gave (tessera_service.h). The word `deploy` previews, sends or
 // rolls back a deployment that the tree names. The word `libraries` reports what a program loads and from where. The
 // word `sea` builds a script into Node's single executable
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
+#include "../machine/tessera_service.h"
 #include "../programs/binary.h"
 #include "../programs/executables.h"
 #include "../programs/sea.h"
@@ -203,6 +205,18 @@ static int cli_line_program_with(const CliCommandLineWordsCtx *args, CliPrograms
                            .err_msg = &err_msg)
                     ? 0
                     : EMBED_CALL(programs_fail, CommandLineProgramsCtx, .err_msg = &err_msg, .code = 1);
+        return 1;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "tessera-raised", .cap = CLI_POOL_BYTES}))
+    {
+        if (args->count < 4u)
+        {
+            EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                       .text = "tessera-raised needs the job, orior's tree and the file of its account");
+            *code = CLI_WRONG;
+            return 1;
+        }
+        *code = cli_tessera_service_program(args->words, args->count);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "deploy", .cap = CLI_POOL_BYTES}))

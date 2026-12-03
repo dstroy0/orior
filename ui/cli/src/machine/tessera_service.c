@@ -1,0 +1,309 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// tessera_service.c: the jobs of the system's tessera daemon as a service (tessera_service.h). The call reads the job's
+// word, builds the daemon with the reader's rights, and runs the job with the system's. A process that holds the rights
+// runs the job itself. Else orior's own program runs again as `imp tessera-raised`, and writes its account to a file.
+// This process prints that account once the raised one ends
+#include "tessera_service.h"
+#include "../programs/executables.h"
+
+// the jobs, as the reader names them
+#define TESSERA_SERVICE_JOB_COUNT 5u
+static const char *const s_tessera_service_jobs[TESSERA_SERVICE_JOB_COUNT] = {"install", "start", "stop", "reinstall",
+                                                                              "clean"};
+
+// the account of a job that runs raised: the lines so far, and the file that the reader's process reads them from
+#define TESSERA_SERVICE_ACCOUNT_BYTES (1u << 16u)
+typedef struct
+{
+    char text[TESSERA_SERVICE_ACCOUNT_BYTES];
+    unsigned long long used;
+    const char *path;
+} TesseraServiceAccountCtx;
+static TesseraServiceAccountCtx s_tessera_service_account;
+
+// whether `job` is the job `name`
+static int tessera_service_is(const char *job, const char *name)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = job, .other = name, .cap = CLI_POOL_BYTES});
+}
+
+// whether `job` is one of the jobs
+static int tessera_service_known(const char *job)
+{
+    for (unsigned int at = 0u; at < TESSERA_SERVICE_JOB_COUNT; at += 1u)
+    {
+        if (tessera_service_is(job, s_tessera_service_jobs[at]))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void cli_tessera_service_said(const CliTesseraServiceCfg *job, const char *text)
+{
+    job->say(job->context, text);
+}
+
+int cli_tessera_service_path(const CliTesseraServicePathCfg *args)
+{
+    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, args->job->root);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, args->part);
+    if (mmgr_line_finish(&line) == 0ULL)
+    {
+        mmgr_line_put(args->job->err_msg, args->job->root);
+        mmgr_line_put(args->job->err_msg, ": the path of orior's tree is too long");
+        return 0;
+    }
+    return 1;
+}
+
+// the line in `line`, `length` bytes, said on the job's account under the program that printed it
+static void tessera_service_printed(const CliTesseraServiceCfg *job, char *line, unsigned long long length)
+{
+    while ((length != 0ULL) && (line[length - 1u] == '\r'))
+    {
+        length -= 1ULL;
+    }
+    line[length] = '\0';
+    job->say(job->context, line);
+}
+
+long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
+{
+    // the words said first, as a shell would read them
+    char said[CLI_PATH_MAX_LEN];
+    VerbaLinea words = {said, sizeof(said), 0ULL};
+    mmgr_line_put(&words, "  $");
+    for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
+    {
+        mmgr_line_ch(&words, ' ');
+        mmgr_line_put(&words, args->words[at]);
+    }
+    if ((args->out == NULL) && (mmgr_line_finish(&words) != 0ULL))
+    {
+        args->job->say(args->job->context, said);
+    }
+    PlatformProgram child;
+    if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = args->words,
+                    .folder = NULL, .output = QUERY_OUTPUT_PIPED))
+    {
+        mmgr_line_put(args->job->err_msg, args->words[0]);
+        mmgr_line_put(args->job->err_msg, ": it could not be started");
+        return -1LL;
+    }
+    // A program's lines, each said as it ends, or its output kept whole. The account hears a line past the room in
+    // parts
+    char line[1024];
+    unsigned long long held = 0ULL;
+    unsigned long long kept = 0ULL;
+    char piece[4096];
+    for (;;)
+    {
+        const unsigned long long got = EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx,
+                                                  .process = &child, .piece = piece, .capacity_u64 = sizeof(piece));
+        if (got == 0ULL)
+        {
+            break;
+        }
+        for (unsigned long long at = 0ULL; at < got; at += 1ULL)
+        {
+            if (args->out != NULL)
+            {
+                if ((kept + 1ULL) < args->capacity)
+                {
+                    args->out[kept] = piece[at];
+                    kept += 1ULL;
+                }
+                continue;
+            }
+            if ((piece[at] == '\n') || (held == (sizeof(line) - 1u)))
+            {
+                tessera_service_printed(args->job, line, held);
+                held = 0ULL;
+            }
+            if (piece[at] != '\n')
+            {
+                line[held] = piece[at];
+                held += 1ULL;
+            }
+        }
+    }
+    if (held != 0ULL)
+    {
+        tessera_service_printed(args->job, line, held);
+    }
+    if (args->out != NULL)
+    {
+        args->out[kept] = '\0';
+    }
+    return EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
+}
+
+// The daemon built in orior's tree with the reader's own rights, as `harness.py build tessera` builds it. 1, or 0 with
+// why
+static int tessera_service_built(const CliTesseraServiceCfg *args)
+{
+    char bash[CLI_PATH_MAX_LEN];
+    char script[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "bash", .name = "bash", .path = bash,
+                    .err_msg = args->err_msg) ||
+        !EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args,
+                    .part = CLI_TESSERA_SERVICE_SOURCES "/build.sh", .path = script))
+    {
+        return 0;
+    }
+    args->say(args->context, "tessera: the daemon builds in orior's tree, with the reader's own rights");
+    const char *const words[3] = {bash, script, NULL};
+    if (EMBED_CALL(cli_tessera_service_ran, CliTesseraServiceRunCfg, .job = args, .words = words) != 0LL)
+    {
+        mmgr_line_put(args->err_msg, "the daemon's build failed, and nothing was installed");
+        return 0;
+    }
+    return 1;
+}
+
+// the account of a job that runs raised, said by the reader's process: each line of the file at `path`
+static void tessera_service_account_said(const CliTesseraServiceCfg *args, const char *path)
+{
+    // Explicit cast reads the account's bytes as its text
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_tessera_service_account.text,
+                                                         sizeof(s_tessera_service_account.text) - 1u);
+    if (size >= sizeof(s_tessera_service_account.text))
+    {
+        return;
+    }
+    unsigned long long start = 0ULL;
+    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
+    {
+        if (s_tessera_service_account.text[at] == '\n')
+        {
+            s_tessera_service_account.text[at] = '\0';
+            args->say(args->context, s_tessera_service_account.text + start);
+            start = at + 1ULL;
+        }
+    }
+}
+
+// The job run with the rights that the system prompts the reader for: orior's own program again, as `imp
+// tessera-raised`. Its account goes to a file in a folder of the reader's own, and this process says it after. 1, or 0
+// with why
+static int tessera_service_raised_run(const CliTesseraServiceCfg *args)
+{
+    char program[CLI_PATH_MAX_LEN];
+    char base[CLI_PATH_MAX_LEN];
+    char folder[CLI_PATH_MAX_LEN];
+    char account[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = base);
+    VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
+    mmgr_line_put(&folder_line, base);
+    mmgr_line_put(&folder_line, "/orior-raised");
+    VerbaLinea account_line = {account, sizeof(account), 0ULL};
+    mmgr_line_put(&account_line, (mmgr_line_finish(&folder_line) != 0ULL) ? folder : "");
+    mmgr_line_put(&account_line, "/tessera-");
+    mmgr_line_decimal(&account_line, cli_process_own(), 0u);
+    mmgr_line_put(&account_line, ".txt");
+    if ((mmgr_line_finish(&account_line) == 0ULL) ||
+        !EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+                    .capacity_bytes = sizeof(program)) ||
+        !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder) ||
+        !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = account, .bytes = "",
+                    .size = 0ULL))
+    {
+        mmgr_line_put(args->err_msg, "the file of the raised job's account could not be made");
+        return 0;
+    }
+    args->say(args->context, "tessera: the system asks for its rights");
+    if (!tessera_service_is(args->job, "start") && !tessera_service_is(args->job, "install"))
+    {
+        args->say(args->context, "tessera: the daemon admits no new job, and the call waits for the jobs that it "
+                                 "holds to end");
+    }
+    const char *const words[6] = {program, "tessera-raised", args->job, args->root, account, NULL};
+    long long code = 1LL;
+    const int ran = cli_raised_run(&(CliRaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg});
+    if (ran)
+    {
+        tessera_service_account_said(args, account);
+    }
+    EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = account);
+    if (ran && (code != 0LL))
+    {
+        mmgr_line_put(args->err_msg, "tessera ");
+        mmgr_line_put(args->err_msg, args->job);
+        mmgr_line_put(args->err_msg, " failed");
+    }
+    return ran && (code == 0LL);
+}
+
+int cli_tessera_service_asked(const CliTesseraServiceCfg *args)
+{
+    char files[CLI_PATH_MAX_LEN];
+    if (!tessera_service_known(args->job))
+    {
+        mmgr_line_put(args->err_msg, "tessera takes " CLI_TESSERA_SERVICE_JOBS);
+        return 0;
+    }
+    if (!EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args, .part = CLI_TESSERA_SERVICE_FILES,
+                    .path = files))
+    {
+        return 0;
+    }
+    if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = files))
+    {
+        mmgr_line_put(args->err_msg, args->root);
+        mmgr_line_put(args->err_msg, " is not orior's tree: run imp in orior's tree, or name it with --root");
+        return 0;
+    }
+    // A process that holds the rights builds nothing, since its build would leave files that the reader cannot change.
+    // It installs the daemon that the reader built
+    const int held = cli_raised_held();
+    const int builds = tessera_service_is(args->job, "install") || tessera_service_is(args->job, "reinstall");
+    if (builds && !held && !tessera_service_built(args))
+    {
+        return 0;
+    }
+    return held ? cli_tessera_service_raised(args) : tessera_service_raised_run(args);
+}
+
+// a line of the raised job's account kept, and the account written whole to its file for the reader's process
+static void tessera_service_account_kept(void *context, const char *text)
+{
+    (void)context;
+    VerbaLinea line = {s_tessera_service_account.text, sizeof(s_tessera_service_account.text),
+                       s_tessera_service_account.used};
+    mmgr_line_put(&line, text);
+    mmgr_line_ch(&line, '\n');
+    if (!mmgr_line_ok(&line))
+    {
+        return;
+    }
+    s_tessera_service_account.used = line.at;
+    (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
+                     .path = s_tessera_service_account.path, .bytes = s_tessera_service_account.text,
+                     .size = s_tessera_service_account.used);
+}
+
+int cli_tessera_service_program(const char *const *words, unsigned int count)
+{
+    (void)count;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    s_tessera_service_account.path = words[3];
+    s_tessera_service_account.used = 0ULL;
+    const CliTesseraServiceCfg job = {
+        .job = words[1], .root = words[2], .say = tessera_service_account_kept, .context = NULL, .err_msg = &err_msg};
+    const int done = tessera_service_known(words[1]) && cli_tessera_service_raised(&job);
+    if (!done)
+    {
+        if (!tessera_service_known(words[1]))
+        {
+            mmgr_line_put(&err_msg, "tessera takes " CLI_TESSERA_SERVICE_JOBS);
+        }
+        tessera_service_account_kept(NULL, (mmgr_line_finish(&err_msg) != 0ULL) ? why : "the job failed");
+    }
+    return done ? 0 : 1;
+}
