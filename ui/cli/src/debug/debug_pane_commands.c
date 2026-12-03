@@ -58,7 +58,7 @@ typedef struct
     unsigned long long length;
     unsigned int type;
     const char *name;
-    const char *path;
+    char *path;
     const char *const *words;
     unsigned int line;
     unsigned int at;
@@ -210,9 +210,9 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
                                   .value_out = args->value_out, .capacity = args->capacity);
     if (valued && (args->path != NULL) &&
         !EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "memory",
-                    .value_out = (char *)args->path, .capacity = CLI_NAME_MAX_LEN))
+                    .value_out = args->path, .capacity = CLI_NAME_MAX_LEN))
     {
-        ((char *)args->path)[0] = '\0';
+        args->path[0] = '\0';
     }
     g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
     g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
