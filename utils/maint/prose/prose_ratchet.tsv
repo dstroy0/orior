@@ -14,7 +14,6 @@ README.md	4
 docs/javascript/mathjax.js	1
 docs/javascript/orior.js	25
 docs/stylesheets/orior.css	32
-evidence/proofs/posits/proof_boundary_inheritance/proof_boundary_inheritance.sh	1
 evidence/proofs/posits/proof_conservation.py	11
 evidence/proofs/posits/proof_constants_two_routes.py	19
 evidence/proofs/posits/proof_corpus_audit.py	6
@@ -142,7 +141,6 @@ examples/0_experimental/exact_check_ladder.py	12
 examples/0_experimental/exact_congruent_number.py	18
 examples/0_experimental/exact_descent_rank.py	35
 examples/0_experimental/exact_identities_spread_precision.py	21
-examples/0_experimental/exact_navier_stokes/build_exact_navier_stokes.sh	1
 examples/0_experimental/exact_residue_code_detects_uncertainty.py	20
 examples/0_experimental/exact_translation_by_ntt.py	22
 examples/0_experimental/exact_zeta_arrival.cu	2

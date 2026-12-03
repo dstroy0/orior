@@ -2,7 +2,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds proof_boundary_inheritance on the ring of examples/0_experimental/exact_navier_stokes and on
-# includes/exact_types, into build/proof_boundary_inheritance, then runs it. The compiler is CC where it is set,
+# includes/exact_types, into build/proof_boundary_inheritance, then runs it. The compiler is CC where CC has a value,
 # else cc.
 #
 # Run evidence/proofs/posits/proof_boundary_inheritance/proof_boundary_inheritance.sh with no arguments.
@@ -22,5 +22,5 @@ mkdir -p "$OUT"
 
 "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra -DORIOR_EXACT_LIMBS=256u "${EXACT_TYPES_FLAGS[@]}" \
     -o "$OUT/proof_boundary_inheritance" "$HERE/proof_boundary_inheritance.c" "$RING/torus_fields.c" \
-    "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
+    "$RING/torus_fields_vectors.c" "${EXACT_TYPES_ARITHMETIC[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
 "$OUT/proof_boundary_inheritance"

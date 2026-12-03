@@ -2,7 +2,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds the two Navier-Stokes reports of this directory on includes/exact_types into build/exact_navier_stokes,
-# then runs each. The compiler is CC where it is set, else cc.
+# then runs each. The compiler is CC where CC has a value, else cc.
 #
 # Run examples/0_experimental/exact_navier_stokes/build_exact_navier_stokes.sh to build and run both.
 # Pass torus or cascade to run one of them.
@@ -20,7 +20,7 @@ OUT="$TOP/build/exact_navier_stokes/$(uname -s | tr "[:upper:]" "[:lower:]")"
 mkdir -p "$OUT"
 
 WIDTH=(-DORIOR_EXACT_LIMBS=32u -DORIOR_EXACT_DIGITS=256u)
-SOURCES=("$HERE/torus_fields.c" "${EXACT_TYPES_ARITHMETIC[@]}")
+SOURCES=("$HERE/torus_fields.c" "$HERE/torus_fields_vectors.c" "${EXACT_TYPES_ARITHMETIC[@]}")
 
 WHICH="${1:-both}"
 STATUS=0

@@ -2096,3 +2096,7 @@ number	source
 0x0832	utils/test/src/ui/gui/side_menu_test.c
 0x0833	utils/test/src/ui/gui/stages_test.c
 0x0834	utils/test/src/ui/gui/wordmark_test.c
+0x0835	examples/0_experimental/exact_navier_stokes/torus_fields_internal.h
+0x0836	examples/0_experimental/exact_navier_stokes/torus_fields_vectors.c
+0x0837	includes/platform/posix/linux/x11_wire_internal.h
+0x0838	includes/platform/posix/linux/x11_wire_requests.c
