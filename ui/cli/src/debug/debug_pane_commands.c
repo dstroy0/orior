@@ -377,7 +377,7 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
                                                                          .id = g_cli_debug_pane.session,
                                                                          .thread = g_cli_debug_pane.thread,
                                                                          .named = cli_debug_pane_path_written,
-                                                                         .context = (void *)args->root}) &&
+                                                                         .context = args->root}) &&
         mmgr_line_ok(&out);
     CliJson json = {0};
     const unsigned int root =
@@ -732,7 +732,7 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
                                                                      .err_msg = &err_msg,
                                                                      .id = g_cli_debug_pane.session,
                                                                      .named = cli_debug_pane_path_written,
-                                                                     .context = (void *)args->root,
+                                                                     .context = args->root,
                                                                      .frame = chosen.reference,
                                                                      .name = args->name});
     CliJson json = {0};
