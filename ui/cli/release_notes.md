@@ -81,7 +81,8 @@
 
 ## Remote work
 
-- File > Open > Folder on Another Machine opens a project on a different computer as `user@host:folder`.
+- File > Open > Folder on Another Machine opens a project on a different computer as `user@host:folder`, in a running
+  container as `docker:container:folder`, or in WSL as `wsl:distribution:folder`.
 - The far computer keeps the files. Each edit and save goes to the far `imp`.
 - Hover, completion, signatures and the diagnostics of the language servers come from the far computer.
 - One window can hold many sessions over ssh. The far `imp` of a session runs its commands.

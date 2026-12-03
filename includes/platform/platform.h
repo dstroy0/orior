@@ -673,6 +673,7 @@ typedef struct
     PlatformRefusal *refusal;            // Why a start failed, as the system gave it, or NULL.
     int confined;                        // It starts no child process: the kernel refuses each start.
     const PlatformBox *box;              // Where `confined`, the box that it and each child of it run in, or NULL.
+    int link;                            // It carries the link of the remote mode, and it starts in that mode too.
 } PlatformStart;
 
 // The program of `start` started, its output and its errors where `output` sends them. Where `detached`, it heads a job
@@ -702,8 +703,10 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
 
 // The remote mode: this process starts no program from now on, and its link to a far imp runs each one. Each call that
 // starts a program refuses from then on: platform_program_started, platform_program_shared, platform_program_terminal
-// and platform_program_run_in. A process sets the mode once, before its first thread. A system that starts no process
-// of any kind, as iOS, builds with PLATFORM_STARTS_PROGRAMS 0, and its process takes the remote mode from the start
+// and platform_program_run_in. A start of platform_program_started whose `link` is 1 still starts, as that program
+// carries the link to the far imp. A process sets the mode once, before its first thread. A system that starts no
+// process of any kind, as iOS, builds with PLATFORM_STARTS_PROGRAMS 0, and its process takes the remote mode from the
+// start
 void platform_programs_closed(void);
 
 // 1 where this process starts programs, and 0 in the remote mode
@@ -781,8 +784,8 @@ int platform_tcp_joined(unsigned long long stream);
 // of an end of a program's record, and so every call on a program's ends takes it
 int platform_pipe_pair(unsigned long long *read_end, unsigned long long *write_end, int write_unwaited);
 
-// The end `end` of a pipe, or of a program's record, set to write with no wait. Linux and macOS set it, and on Windows
-// the call does nothing, as a pipe there takes its mode as platform_pipe_pair makes it
+// The end `end` of a pipe, or of a program's record, set to write with no wait. A write that finds the pipe full
+// takes what fits, 0 bytes where none fits, and returns at once
 void platform_pipe_unwaited(unsigned long long end);
 
 // At most `size` bytes of `bytes` written to the write end `write_end`, of a pipe or of a program. The write waits for

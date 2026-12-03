@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// remote_mode.h: the near end of the remote mode. It holds the link to the far host, the ssh that carries it, and a
-// thread of its own that steps both and the programs. A connection that ends leaves the link whole, and the thread
-// joins the far host again after CLI_REMOTE_MODE_RETRY_MS. The session then goes on from where it left off
-// (remote_mode.c)
+// remote_mode.h: the near end of the remote mode. It holds the link to the far host and the way that carries it: the
+// ssh, or the program of docker, wsl or sh. Its own thread steps them and the programs. A connection that ends leaves
+// the link whole, and the thread joins the far host again after CLI_REMOTE_MODE_RETRY_MS. The session then goes on from
+// where it left off (remote_mode.c)
 #ifndef REMOTE_MODE_H
 #define REMOTE_MODE_H
 #include "remote_ssh.h"
@@ -15,7 +15,11 @@ typedef struct CliRemoteModeCfg CliRemoteModeCfg;
 #define CLI_REMOTE_MODE_REST_MS 2u
 
 // The mode begun on `host` as `user`, its far end the command `command`, the serve of the far host's imp. It starts new
-// keys after `rekey_bytes` bytes, or the default where that is 0. 1, or 0 with why given
+// keys after `rekey_bytes` bytes, or the default where that is 0.
+//
+// `way` is CLI_LINK_SSH for that, the zero of the record (comms/link.h). For CLI_LINK_DOCKER, CLI_LINK_WSL or
+// CLI_LINK_LOCAL, `host` names the container, the distribution or nothing, and `user` stays unread. The way's program
+// then runs `command` in its shell, and its input and output carry the link. 1, or 0 with why given
 int cli_remote_mode_begun(const CliRemoteModeCfg *args);
 // the mode ended: its thread waited for, its programs ended, its link and its ssh closed
 void cli_remote_mode_ended(void);
@@ -32,6 +36,7 @@ struct CliRemoteModeCfg
     const char *host;
     const char *user;
     const char *command;
+    unsigned int way;
     unsigned long long rekey_bytes;
     VerbaLinea *err_msg;
 };

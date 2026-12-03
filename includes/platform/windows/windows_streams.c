@@ -155,7 +155,10 @@ int platform_tcp_begun(const char *host, unsigned int port, unsigned long long *
 
 void platform_pipe_unwaited(unsigned long long end)
 {
-    (void)end;
+    // A pipe of no name is a pipe of the system's named pipes, and the mode of no wait holds for its write end
+    DWORD mode = PIPE_READMODE_BYTE | PIPE_NOWAIT;
+    // Explicit cast reads the integer of the end back as its handle
+    (void)SetNamedPipeHandleState((HANDLE)(uintptr_t)end, &mode, NULL, NULL);
 }
 
 // the bytes that the system holds in a pipe of the remote mode, beyond which a write with no wait takes none

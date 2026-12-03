@@ -6,14 +6,17 @@
 // On the far host that ORIOR_REMOTE_TEST_HOST names, the client signs in and reads what its command writes. The link
 // runs over it to the far imp, and it goes on over a new connection with each body once. The client starts new
 // exchanges of keys, and the link goes on through each. In the remote mode a program runs on the far host, and its
-// output, its input and its code cross the link
+// output, its input and its code cross the link. In a container that ORIOR_REMOTE_TEST_DOCKER names, and in a WSL
+// distribution that ORIOR_REMOTE_TEST_WSL names, the program of the way carries the link. A program's output and code
+// cross it
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
+#include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_ssh.h"
-#include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_symbols.h"
+#include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
 #include "ui/cli/src/servers/servers.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -439,6 +442,65 @@ void test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input
     CLI_TEST_ASSERT_CONTAINS("24 80", s_out);
     CLI_TEST_ASSERT_CONTAINS("terminal_ran", s_out);
     cli_remote_mode_ended();
+}
+
+// The remote mode begun over `way` to the container or the distribution `name`, its far end the imp at `imp` on the
+// folder `folder`. A program there writes its system and a line, and ends with 5. Its output and its code must come
+// back over the link that the way's program carries
+static void way_program_crossed(unsigned int way, const char *name, const char *imp, const char *folder)
+{
+    char command[(2u * CLI_PATH_MAX_LEN) + 64u];
+    VerbaLinea line = {command, sizeof(command), 0ULL};
+    mmgr_line_put(&line, "mkdir -p ");
+    mmgr_line_put(&line, folder);
+    mmgr_line_put(&line, " && ");
+    mmgr_line_put(&line, imp);
+    mmgr_line_put(&line, " sessions remote-serve ");
+    mmgr_line_put(&line, folder);
+    (void)mmgr_line_finish(&line);
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int begun = EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = name, .user = "", .command = command,
+                                 .way = way, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_TRUE_MESSAGE(begun, why);
+    static char s_out[4096];
+    const char *const shell[4] = {"sh", "-c", "uname -s; echo container_ran; exit 5", NULL};
+    PlatformProgram spawned;
+    err_msg.at = 0ULL;
+    const PlatformStart shell_start = {.words = shell, .err_msg = &err_msg};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &shell_start,
+                                .program = &spawned, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(cli_remote_program_is(&spawned));
+    (void)output_read(&spawned, s_out, sizeof(s_out));
+    TEST_ASSERT_EQUAL_INT64(5LL, EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned));
+    EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
+    CLI_TEST_ASSERT_CONTAINS("Linux\ncontainer_ran\n", s_out);
+    cli_remote_mode_ended();
+}
+
+void test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its_output_and_code_cross_the_link(void)
+{
+    char container[256];
+    char imp[CLI_PATH_MAX_LEN];
+    if ((platform_environment("ORIOR_REMOTE_TEST_DOCKER", container, sizeof(container)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_DOCKER_IMP", imp, sizeof(imp)) == 0ULL))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_DOCKER and ORIOR_REMOTE_TEST_DOCKER_IMP name no container and its imp");
+    }
+    way_program_crossed(CLI_LINK_DOCKER, container, imp, "/tmp/remote_docker_tree");
+}
+
+void test_in_the_remote_mode_over_wsl_a_program_runs_in_the_distribution_and_its_output_and_code_cross_the_link(void)
+{
+    char distribution[256];
+    char imp[CLI_PATH_MAX_LEN];
+    if ((platform_environment("ORIOR_REMOTE_TEST_WSL", distribution, sizeof(distribution)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_WSL_IMP", imp, sizeof(imp)) == 0ULL))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_WSL and ORIOR_REMOTE_TEST_WSL_IMP name no distribution and its imp");
+    }
+    way_program_crossed(CLI_LINK_WSL, distribution, imp, "/tmp/remote_wsl_tree");
 }
 
 // What a listing of the far tree passed on: how many children, and whether the folder and the file that it looks for

@@ -1,25 +1,31 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// remote_mode.c: the near end of the remote mode. Its thread alone steps the ssh, the link and the programs. Every
-// other thread gives the link a message on the outbound ring. It joins the far host again where a connection ends
-// (remote_mode.h)
+// remote_mode.c: the near end of the remote mode. Its thread alone steps the ssh or the way's program, the link and the
+// programs. Every other thread gives the link a message on the outbound ring. It joins the far host again where a
+// connection ends (remote_mode.h)
 #include "remote_mode.h"
+#include "../comms/link.h"
 #include "remote_programs.h"
-#include "remote_tree.h"
 #include "remote_symbols.h"
+#include "remote_tree.h"
 #include "remote_views.h"
 
-// The mode: whether it runs, what it joins, its link, its ssh, the moment of its next join, and its thread. The
-// mode's thread alone reads and writes the link and the ssh while it runs
+// The mode: whether it runs, what it joins and the way it joins it, its link, and its ssh. Over docker, wsl or this
+// machine, the program of the way carries the link on its pipes, and `piped_ended` is 1 once a pipe ended. Then the
+// moment of its next join, and its thread. The mode's thread alone reads and writes the link, the ssh and the program
+// while it runs
 static struct
 {
     embed_atomic_u32 running;
-    char host[256];
+    unsigned int way;
+    char host[CLI_PATH_MAX_LEN];
     char user[64];
     char command[512];
     unsigned long long rekey_bytes;
     CliRemoteLink link;
     CliRemoteSsh ssh;
+    PlatformProgram piped;
+    int piped_ended;
     int joined;
     unsigned long long retry_ms;
     PlatformWorker worker;
@@ -210,22 +216,143 @@ static void mode_recv(void *context, unsigned int channel, const unsigned char *
     }
 }
 
-// a new ssh to the far host begun and its channel given to the link: 1, or 0 where it could not begin
+// `size` bytes of `bytes` offered to the input of the way's program: the count that it took, 0 where its pipe is full,
+// or -1 where it ended
+static long long mode_piped_write(void *context, const unsigned char *bytes, unsigned long long size)
+{
+    (void)context;
+    const long long put = platform_pipe_offered(s_mode.piped.in, bytes, size);
+    s_mode.piped_ended = s_mode.piped_ended || (put < 0LL);
+    return put;
+}
+
+// At most `capacity` bytes that wait in the output of the way's program read into `bytes`: their count, 0 where none
+// waits, or -1 where it ended
+static long long mode_piped_read(void *context, unsigned char *bytes, unsigned long long capacity)
+{
+    (void)context;
+    int ended = 0;
+    const unsigned long long got = platform_program_read_ready(s_mode.piped.out, bytes, capacity, &ended);
+    if ((got == 0ULL) && ended)
+    {
+        s_mode.piped_ended = 1;
+        return -1LL;
+    }
+    // a count of at most `capacity`, which the piece of a step keeps far below the top of a long long
+    return (long long)got;
+}
+
+// The program of the way that carries the link ended and let go, where one runs. It gets a moment to end on its own as
+// its input closes, and its tree ends after that
+static void mode_piped_ended(void)
+{
+    if (s_mode.piped.process == 0ULL)
+    {
+        return;
+    }
+    platform_program_input_closed(&s_mode.piped);
+    if (!platform_program_ended_within(&s_mode.piped, 100000ULL))
+    {
+        (void)platform_program_tree_stopped(&s_mode.piped, 100000ULL, 1u);
+    }
+    (void)platform_program_waited(&s_mode.piped);
+    platform_program_closed(&s_mode.piped);
+    memor.set(&(MemoriaCfg){.dst = &s_mode.piped, .val = 0, .bytes = sizeof(s_mode.piped)});
+}
+
+// It begins the way of the mode at `now_ms`: an ssh to the far host, or the program of docker, wsl or sh. That program
+// runs the far imp. The link then takes its stream. It gives 1, or 0 and why where it could not begin
+static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
+{
+    CliRemoteTransport transport;
+    if (s_mode.way == CLI_LINK_SSH)
+    {
+        if (!EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &s_mode.ssh, .host = s_mode.host, .port = 22u,
+                        .user = s_mode.user, .command = s_mode.command, .rekey_bytes = s_mode.rekey_bytes,
+                        .key_path = s_mode.key_path, .known_hosts_path = s_mode.known_path, .now_ms = now_ms,
+                        .err_msg = err_msg))
+        {
+            return 0;
+        }
+        EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &s_mode.ssh, .transport_out = &transport);
+    }
+    else
+    {
+        // The words of the way's program take a cell of the call, and the call gives it back once the program starts.
+        // Its errors go to nothing, as no reader drains them
+        CliWords *const words = g_platform_guard->temporary_buf_alloc(sizeof(*words), g_cli_remote_owner);
+        if (words == NULL)
+        {
+            mmgr_line_put(err_msg, "not enough memory to start the way to the remote host");
+            return 0;
+        }
+        CliLinkAddress *const address = g_platform_guard->temporary_buf_alloc(sizeof(*address), g_cli_remote_owner);
+        if (address == NULL)
+        {
+            g_platform_guard->persistent_buf_release(words, g_cli_remote_owner);
+            mmgr_line_put(err_msg, "not enough memory to start the way to the remote host");
+            return 0;
+        }
+        memor.set(&(MemoriaCfg){.dst = address, .val = 0, .bytes = sizeof(*address)});
+        address->way = s_mode.way;
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = address->name, .src = s_mode.host, .cap = sizeof(address->name)});
+        EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = address, .line = s_mode.command,
+                   .terminal = 0, .words = words);
+        const PlatformStart start = {.words = words->word_text,
+                                     .input_piped = 1,
+                                     .output = PLATFORM_OUTPUT_ALONE,
+                                     .detached = 1,
+                                     .windowless = 1,
+                                     .ends_with_starter = 1,
+                                     .found_on_path = 1,
+                                     .link = 1,
+                                     .err_msg = err_msg};
+        const int started = !words->full && platform_program_started(&start, &s_mode.piped);
+        if (words->full)
+        {
+            mmgr_line_put(err_msg, "the command of the remote host is longer than impero runs");
+        }
+        g_platform_guard->persistent_buf_release(address, g_cli_remote_owner);
+        g_platform_guard->persistent_buf_release(words, g_cli_remote_owner);
+        if (!started)
+        {
+            return 0;
+        }
+        platform_pipe_unwaited(s_mode.piped.in);
+        s_mode.piped_ended = 0;
+        transport = (CliRemoteTransport){mode_piped_write, mode_piped_read, NULL};
+    }
+    EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_mode.link, .transport = &transport, .now_ms = now_ms);
+    return 1;
+}
+
+// the way of the mode ended: its ssh, or its program
+static void mode_way_ended(void)
+{
+    if (s_mode.way == CLI_LINK_SSH)
+    {
+        EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
+    }
+    else
+    {
+        mode_piped_ended();
+    }
+}
+
+// whether the way of the mode ended or failed
+static int mode_way_lost(void)
+{
+    const unsigned int ssh_state = s_mode.ssh.state;
+    return (s_mode.way == CLI_LINK_SSH) ? ((ssh_state == CLI_SSH_FAILED) || (ssh_state == CLI_SSH_ENDED))
+                                        : s_mode.piped_ended;
+}
+
+// a new way to the far host begun and its stream given to the link: 1, or 0 where it could not begin
 static int mode_joined(unsigned long long now_ms)
 {
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &s_mode.ssh, .host = s_mode.host, .port = 22u,
-                    .user = s_mode.user, .command = s_mode.command, .rekey_bytes = s_mode.rekey_bytes,
-                    .key_path = s_mode.key_path, .known_hosts_path = s_mode.known_path, .now_ms = now_ms,
-                    .err_msg = &err_msg))
-    {
-        return 0;
-    }
-    CliRemoteTransport transport;
-    EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &s_mode.ssh, .transport_out = &transport);
-    EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_mode.link, .transport = &transport, .now_ms = now_ms);
-    return 1;
+    return mode_way_begun(now_ms, &err_msg);
 }
 
 // One turn of the mode's thread: a join where none holds the link, then the messages that wait, then a step of each
@@ -233,10 +360,9 @@ static int mode_joined(unsigned long long now_ms)
 static int mode_turn(int *worked)
 {
     const unsigned long long now_ms = cli_clock_milliseconds();
-    const unsigned int ssh_state = s_mode.ssh.state;
-    if (s_mode.joined && ((ssh_state == CLI_SSH_FAILED) || (ssh_state == CLI_SSH_ENDED) || !s_mode.link.attached))
+    if (s_mode.joined && (mode_way_lost() || !s_mode.link.attached))
     {
-        EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
+        mode_way_ended();
         EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_mode.link, .now_ms = now_ms);
         s_mode.joined = 0;
         s_mode.retry_ms = now_ms + CLI_REMOTE_MODE_RETRY_MS;
@@ -247,7 +373,7 @@ static int mode_turn(int *worked)
         s_mode.retry_ms = now_ms + CLI_REMOTE_MODE_RETRY_MS;
     }
     *worked = 0;
-    if (s_mode.joined)
+    if (s_mode.joined && (s_mode.way == CLI_LINK_SSH))
     {
         *worked = EMBED_CALL(cli_remote_ssh.step, CliRemoteSshCfg, .ssh = &s_mode.ssh, .now_ms = now_ms);
     }
@@ -295,16 +421,27 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.user, .src = args->user, .cap = sizeof(s_mode.user)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.command, .src = args->command, .cap = sizeof(s_mode.command)});
     s_mode.rekey_bytes = args->rekey_bytes;
-    if (!EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = s_mode.key_path,
+    s_mode.way = args->way;
+    if ((s_mode.way == CLI_LINK_SSH) &&
+        !EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = s_mode.key_path,
                     .known_hosts_path_out = s_mode.known_path))
     {
         mmgr_line_put(args->err_msg, "the system has no home folder for the ssh key of the user");
         return 0;
     }
+    // the link's name: `user@host` over ssh, else the way and the container or the distribution
+    static const char *const s_ways[4] = {"", "docker:", "wsl:", "local:"};
     char name[CLI_NAME_MAX_LEN];
     VerbaLinea named = {name, sizeof(name), 0ULL};
-    mmgr_line_put(&named, s_mode.user);
-    mmgr_line_ch(&named, '@');
+    if (s_mode.way == CLI_LINK_SSH)
+    {
+        mmgr_line_put(&named, s_mode.user);
+        mmgr_line_ch(&named, '@');
+    }
+    else
+    {
+        mmgr_line_put(&named, s_ways[(s_mode.way < 4u) ? s_mode.way : 0u]);
+    }
     mmgr_line_put(&named, s_mode.host);
     (void)mmgr_line_finish(&named);
     if (!EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_mode.link, .name = name, .far = 0, .recv = mode_recv,
@@ -315,20 +452,13 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     char why[512];
     VerbaLinea first = {why, sizeof(why), 0ULL};
     // the first join reports why it failed, and the thread tries again after it
-    if (!EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &s_mode.ssh, .host = s_mode.host, .port = 22u,
-                    .user = s_mode.user, .command = s_mode.command, .rekey_bytes = s_mode.rekey_bytes,
-                    .key_path = s_mode.key_path, .known_hosts_path = s_mode.known_path,
-                    .now_ms = cli_clock_milliseconds(), .err_msg = &first))
+    if (!mode_way_begun(cli_clock_milliseconds(), &first))
     {
         (void)mmgr_line_finish(&first);
         mmgr_line_put(args->err_msg, why);
         EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
         return 0;
     }
-    CliRemoteTransport transport;
-    EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &s_mode.ssh, .transport_out = &transport);
-    EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_mode.link, .transport = &transport,
-               .now_ms = cli_clock_milliseconds());
     s_mode.joined = 1;
     EMBED_ATOMIC_STORE(&s_link_state, s_mode.link.state);
     EMBED_ATOMIC_STORE(&s_mode.running, 1u);
@@ -339,7 +469,7 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     {
         EMBED_ATOMIC_STORE(&s_mode.running, 0u);
         EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
-        EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
+        mode_way_ended();
         EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
         mmgr_line_put(args->err_msg, "the thread of the remote mode did not start");
         return 0;
@@ -363,7 +493,7 @@ void cli_remote_mode_ended(void)
     cli_remote_tree_ended();
     cli_remote_views_ended();
     cli_remote_symbols_ended();
-    EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &s_mode.ssh);
+    mode_way_ended();
     EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
 }
 

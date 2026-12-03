@@ -1135,8 +1135,8 @@ int window_folder_window_open(const GuiWindowCtx *args)
     return 1;
 }
 
-// This program started again on the far tree that the first word names as `user@host:folder`, a window of its own in
-// the remote mode. 1, or 0 with a notice
+// This program started again on the far tree that the first word names as `user@host:folder`,
+// `docker:container:folder` or `wsl:distribution:folder`, a window of its own in the remote mode. 1, or 0 with a notice
 int window_remote_window_open(const GuiWindowCtx *args)
 {
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -1144,14 +1144,18 @@ int window_remote_window_open(const GuiWindowCtx *args)
     CliLinkAddress address;
     if (args->count == 0u)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Type the remote folder as user@host:folder.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){
+            .text = "Type the remote folder as user@host:folder, docker:container:folder or wsl:distribution:folder.",
+            .failed = 1});
         return 0;
     }
     if (!EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = args->words[0], .address_out = &address,
                     .err_msg = &err_msg) ||
-        (address.way != CLI_LINK_SSH))
+        (address.way == CLI_LINK_LOCAL))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Type the remote folder as user@host:folder.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){
+            .text = "Type the remote folder as user@host:folder, docker:container:folder or wsl:distribution:folder.",
+            .failed = 1});
         return 0;
     }
     char program[CLI_PATH_MAX_LEN];

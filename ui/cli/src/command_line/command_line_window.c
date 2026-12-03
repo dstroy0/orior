@@ -164,9 +164,10 @@ static void window_watch_take(const CliWatchBatchCfg *args)
     g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
 }
 
-// The remote mode begun where ORIOR_REMOTE names a far tree as `user@host:folder`. The window's tree is then that
-// folder, and the far host's imp holds it open. ORIOR_REMOTE_IMP names the far imp, and `imp` is its name where it
-// names none. 1 where the mode began, and 0 where ORIOR_REMOTE names none or the mode did not begin, with why written
+// The remote mode begun where ORIOR_REMOTE names a far tree as `user@host:folder`, `docker:container:folder`,
+// `wsl:distribution:folder` or `local:folder`. The window's tree is then that folder, and the far imp holds it open.
+// ORIOR_REMOTE_IMP names the far imp, and `imp` is its name where it names none. 1 where the mode began, and 0 where
+// ORIOR_REMOTE names none or the mode did not begin, with why written
 static int window_remote_begun(VerbaLinea *err_msg)
 {
     char named[CLI_PATH_MAX_LEN];
@@ -181,9 +182,11 @@ static int window_remote_begun(VerbaLinea *err_msg)
     {
         return 0;
     }
+    // over ssh the name is `user@host`, and the other ways name the container or the distribution alone
+    const int ssh = (address.way == CLI_LINK_SSH);
     const char *const at =
-        cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = sizeof(address.name), .byte = '@'});
-    if ((address.way != CLI_LINK_SSH) || (at == NULL))
+        ssh ? cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = sizeof(address.name), .byte = '@'}) : NULL;
+    if (ssh && (at == NULL))
     {
         mmgr_line_put(err_msg, "type the remote folder as user@host:folder");
         return 0;
@@ -191,7 +194,7 @@ static int window_remote_begun(VerbaLinea *err_msg)
     char user[CLI_NAME_MAX_LEN];
     VerbaLinea user_line = {user, sizeof(user), 0ULL};
     // the '@' that chr found is inside the name, past its start
-    mmgr_line_put_n(&user_line, address.name, (unsigned long long)(at - address.name));
+    mmgr_line_put_n(&user_line, address.name, ssh ? (unsigned long long)(at - address.name) : 0ULL);
     char program[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_REMOTE_IMP",
                     .value_out = program, .capacity = sizeof(program)))
@@ -212,8 +215,8 @@ static int window_remote_begun(VerbaLinea *err_msg)
         mmgr_line_put(err_msg, "the remote folder is too long");
         return 0;
     }
-    if (!EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = at + 1, .user = user, .command = command,
-                    .err_msg = err_msg))
+    if (!EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = ssh ? at + 1 : address.name, .user = user,
+                    .command = command, .way = address.way, .err_msg = err_msg))
     {
         return 0;
     }

@@ -597,7 +597,7 @@ static int platform_process_created(PlatformStartCell *cell, const PlatformStart
 int platform_program_started(const PlatformStart *start, PlatformProgram *program)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .val = 0, .bytes = sizeof(*program));
-    if (!platform_programs_open())
+    if (!platform_programs_open() && !start->link)
     {
         mmgr_line_put(start->err_msg, PLATFORM_PROGRAMS_CLOSED);
         return 0;
