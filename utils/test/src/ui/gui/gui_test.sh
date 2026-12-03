@@ -108,7 +108,7 @@ optimized_of() {
         *) echo -O2 ;;
     esac
 }
-COMPILE_WORDS=("--target=$HOST" -std=c11 -g "${LTO_WORDS[@]}" "${SANITIZE_WORDS[@]}" "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}"
+COMPILE_WORDS=("--target=$HOST" -std=c11 -g ${LTO_WORDS[@]+"${LTO_WORDS[@]}"} ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}"
     ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} -Dcli_clock_milliseconds=test_clock_milliseconds)
 
 # The jobs that run at once: a compile for each processor, and fewer links, as each link optimizes the whole program on
@@ -171,7 +171,7 @@ fi
 link_one() {
     local test="$1" name="$2" optimized="$3"
     local -n objects="OBJECTS_${optimized#-}"
-    "$CC" "${COMPILE_WORDS[@]}" "$optimized" "${LINK_WORDS[@]}" -o "$RUN/$name$SUFFIX" "$test" "${objects[@]}" \
+    "$CC" "${COMPILE_WORDS[@]}" "$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$RUN/$name$SUFFIX" "$test" "${objects[@]}" \
         "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
 }
 LIMIT="$LINKS"
