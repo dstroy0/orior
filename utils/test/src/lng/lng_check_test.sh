@@ -30,7 +30,7 @@ ARCHIVE="$LNG/.lake/build/lib/Lng_LngLift.a"
 # EXACT_TYPES_PLATFORM_PROGRAM holds flags, sources and libraries in one list. Each flag goes to every compile, each
 # source becomes an object, and each library goes to the link
 flags=(-I "$LEAN_PREFIX/include")
-sources=("$HERE/lng_check_test.c" "$TOP/src/lng/lng.c" "$TOP/src/lng/lng_lift.c" "${FILE_DEFS_FORMATS[@]}")
+sources=("$HERE/lng_check_test.c" "$TOP/src/lng/lng.c" "$TOP/src/lng/lng_checks.c" "$TOP/src/lng/lng_lift.c" "${FILE_DEFS_FORMATS[@]}")
 libraries=()
 program=("${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
 at=0

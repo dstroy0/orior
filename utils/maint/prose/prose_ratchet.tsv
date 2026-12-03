@@ -655,7 +655,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler/sched
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_krs_check.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_widen_all.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_widen_ask.sh	1
-src/lng/lng_check.sh	2
 src/sims/cu/engine/analysis/noise_root/noise_root.cu	1
 src/sims/cu/sim_camera_scene.h	1
 theory/lng/Lng/any.lean	3
