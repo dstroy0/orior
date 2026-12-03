@@ -3525,6 +3525,48 @@ static embed_i64 whole_of(const char *text)
 typedef int (*RatedMode)(const char *binary, embed_i64 base, embed_i64 count, double rate);
 
 /**
+ * @brief Runs a mode that takes a base, a count of cells and a rate, once its arguments pass their checks.
+ *
+ * @param[in] run  The mode.
+ * @param[in] name The mode's name, for its usage line [BORROWS].
+ * @param[in] argc The count of arguments.
+ * @param[in] argv The arguments [BORROWS].
+ * @return         The mode's outcome, or 2 on a usage error.
+ */
+static int main_rated(RatedMode run, const char *name, int argc, char **argv)
+{
+    if (argc < 6)
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "usage: exact_zeta_miss_map <binary> ");
+            mmgr_line_put(&engine_note.line, name);
+            mmgr_line_put(&engine_note.line, " <base> <cells> <rate>");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        return 2;
+    }
+    // A cell is a count from 0. The fine points of a negative cell step backward, and no mode reads them
+    const embed_i64 base = whole_of(argv[3]);
+    if (base < 0)
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "the base cell is 0 or more: ");
+            mmgr_line_put(&engine_note.line, argv[3]);
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        return 2;
+    }
+    return run(argv[1], base, whole_of(argv[4]),
+               EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL));
+}
+
+/**
  * @brief Runs the mode that the arguments name.
  *
  * @param[in] argc The count of arguments.
@@ -3557,35 +3599,7 @@ int program_main(int argc, char **argv)
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = RATED[at],
                        .ci = EMBED_FALSE))
         {
-            if (argc < 6)
-            {
-                {
-                    EngineNote engine_note;
-                    engine_note_begun(&engine_note);
-                    mmgr_line_put(&engine_note.line, "usage: exact_zeta_miss_map <binary> ");
-                    mmgr_line_put(&engine_note.line, RATED[at]);
-                    mmgr_line_put(&engine_note.line, " <base> <cells> <rate>");
-                    mmgr_line_ch(&engine_note.line, '\n');
-                    engine_note_written(&engine_note);
-                }
-                return 2;
-            }
-            // A cell is a count from 0. The fine points of a negative cell step backward, and no mode reads them
-            const embed_i64 base = whole_of(argv[3]);
-            if (base < 0)
-            {
-                {
-                    EngineNote engine_note;
-                    engine_note_begun(&engine_note);
-                    mmgr_line_put(&engine_note.line, "the base cell is 0 or more: ");
-                    mmgr_line_put(&engine_note.line, argv[3]);
-                    mmgr_line_ch(&engine_note.line, '\n');
-                    engine_note_written(&engine_note);
-                }
-                return 2;
-            }
-            return RUNS[at](binary, base, whole_of(argv[4]),
-                            EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL));
+            return main_rated(RUNS[at], RATED[at], argc, argv);
         }
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "e",
