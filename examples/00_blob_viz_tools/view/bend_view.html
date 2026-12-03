@@ -152,6 +152,20 @@
     vertical-align: 3px;
     margin-right: 3px;
   }
+  /* A header that a screen reader reads and the page does not show. Its cells take no height, and each
+   name clips to one point. */
+  .unseen-head th {
+    padding: 0;
+    border: 0;
+  }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 </style>
 
 <div id="stage"></div>
@@ -217,7 +231,7 @@
     />
     <span class="val" id="reliefOut">0.38</span>
   </div>
-  <table id="readout" style="margin-top: 6px"></table>
+  <table id="readout" style="margin-top: 6px"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">reading</span></th><th scope="col"><span class="unseen">value</span></th></tr></thead><tbody></tbody></table>
 </div>
 
 <div class="box" id="chartBox" style="right: 14px; bottom: 14px; width: 420px">
@@ -244,7 +258,7 @@
 
 <div class="box" id="checkBox" style="right: 14px; top: 14px; width: 260px">
   <h4>Page against generator</h4>
-  <table id="checks"></table>
+  <table id="checks"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">check</span></th><th scope="col"><span class="unseen">result</span></th></tr></thead><tbody></tbody></table>
 </div>
 
 <script>const EV = {};
@@ -923,7 +937,7 @@ EV.watchLoop = (label, step, options = {}) => {
       }
       html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
     }
-    document.getElementById("readout").innerHTML = html;
+    document.getElementById("readout").tBodies[0].innerHTML = html;
   }
 
   function drawChecks() {
@@ -942,7 +956,7 @@ EV.watchLoop = (label, step, options = {}) => {
     for (var i = 0; i < rows.length; i++) {
       html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
     }
-    document.getElementById("checks").innerHTML = html;
+    document.getElementById("checks").tBodies[0].innerHTML = html;
   }
 
   var chart = document.getElementById("chart");

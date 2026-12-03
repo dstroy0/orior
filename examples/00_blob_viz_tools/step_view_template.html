@@ -273,6 +273,14 @@
     padding: 0.1em 0.34em;
     border-radius: 2px;
   }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 </style>
 
 <div class="wrap">
@@ -303,7 +311,7 @@
   <canvas id="weights" width="1000" height="74"></canvas>
 
   <div class="grid">
-    <table id="table"></table>
+    <table id="table"><thead><tr><th class="name" scope="col"><span class="unseen">variable</span></th><th class="ruler" scope="col" style="text-align:left">bit 31 . . . 0</th><th scope="col"><span class="unseen">hex</span></th></tr></thead><tbody></tbody></table>
   </div>
   <div id="probe">
     Click any bit to follow it: its value on both sides, and every round where that position of that variable differs.
@@ -435,9 +443,6 @@
 
     function draw() {
       var rows = [];
-      rows.push(
-        '<tr><th class="name"></th><th class="ruler" style="text-align:left">' + "bit 31 . . . 0</th><th></th></tr>",
-      );
 
       if (mode === "round") {
         // One round, every chosen variable. Good for seeing a round's internals at once.
@@ -503,7 +508,7 @@
           );
         }
       }
-      table.innerHTML = rows.join("");
+      table.tBodies[0].innerHTML = rows.join("");
 
       var da = (DATA.rounds[at].base[DATA.keys.indexOf("a")] ^ DATA.rounds[at].flip[DATA.keys.indexOf("a")]) >>> 0;
       document.getElementById("summary").textContent = "a differs in " + popcount(da) + " of 32 bits";

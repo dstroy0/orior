@@ -28,6 +28,11 @@ static void comb_indices(size_t count_fine, embed_i64 step, const embed_i64 *pat
     {
         total += pattern[at];
     }
+    // An empty pattern, or one whose steps do not add to a positive count, lays down no places.
+    if (total <= 0)
+    {
+        return;
+    }
     // The step and the pattern are small counts.
     const double scale = (double)(step * (embed_i64)pattern_count) / (double)total;
     const size_t stride = (size_t)((step > 1) ? step : 1);
@@ -916,7 +921,8 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         const embed_i64 span = (embed_i64)arith_ceil((reach * delta) / dt);
         // The lanes are below 2^63.
         const embed_i64 here = (embed_i64)lane;
-        if ((delta < (least * dt)) || ((delta * clock) >= 1.0) || ((here - span) < 1) ||
+        // The window reads at least one step on each side of the minimum, and its middle is the minimum.
+        if ((span < 1) || (delta < (least * dt)) || ((delta * clock) >= 1.0) || ((here - span) < 1) ||
             ((here + span) > ((embed_i64)count - 2)))
         {
             continue;
@@ -3564,7 +3570,21 @@ int program_main(int argc, char **argv)
                 }
                 return 2;
             }
-            return RUNS[at](binary, whole_of(argv[3]), whole_of(argv[4]),
+            // A cell is a count from 0. The fine points of a negative cell step backward, and no mode reads them
+            const embed_i64 base = whole_of(argv[3]);
+            if (base < 0)
+            {
+                {
+                    EngineNote engine_note;
+                    engine_note_begun(&engine_note);
+                    mmgr_line_put(&engine_note.line, "the base cell is 0 or more: ");
+                    mmgr_line_put(&engine_note.line, argv[3]);
+                    mmgr_line_ch(&engine_note.line, '\n');
+                    engine_note_written(&engine_note);
+                }
+                return 2;
+            }
+            return RUNS[at](binary, base, whole_of(argv[4]),
                             EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = argv[5], .end = NULL));
         }
     }

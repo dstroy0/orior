@@ -228,7 +228,7 @@
 
 <div class="box" id="found" style="right: 14px; top: 70px; width: 288px">
   <h4>Derived from the boundary</h4>
-  <table id="foundTable"></table>
+  <table id="foundTable"><thead><tr><th scope="col">period</th><th scope="col">radius</th><th scope="col">built</th><th scope="col">off by</th></tr></thead><tbody></tbody></table>
 </div>
 
 <div class="box" id="curveBox" style="left: 14px; bottom: 14px; width: 430px">
@@ -238,7 +238,7 @@
 
 <div class="box" id="cost" style="right: 14px; bottom: 14px; width: 288px">
   <h4>What a shadow has to survive</h4>
-  <table id="costTable"></table>
+  <table id="costTable"><thead><tr><th scope="col">scattering lengths</th><th scope="col">straight through</th></tr></thead><tbody></tbody></table>
 </div>
 
 <!--NAMESPACE EV-->
@@ -527,7 +527,7 @@
   // ---------------------------------------------------------------------------------------------
 
   function drawFound() {
-    var html = "<tr><th>period</th><th>radius</th><th>built</th><th>off by</th></tr>";
+    var html = "";
     if (!DATA.found.length) {
       html += "<tr><td colspan=4 style='color:var(--faint)'>nothing was above the noise</td></tr>";
     }
@@ -554,11 +554,11 @@
     html += "<tr><td colspan=4 style='height:6px'></td></tr>";
     html += "<tr><td>bodies built</td><td class='num' colspan=3>" + bodies.length + "</td></tr>";
     html += "<tr><td>periods found</td><td class='num' colspan=3>" + DATA.found.length + "</td></tr>";
-    document.getElementById("foundTable").innerHTML = html;
+    document.getElementById("foundTable").tBodies[0].innerHTML = html;
   }
 
   function drawCost() {
-    var html = "<tr><th>scattering lengths</th><th>straight through</th></tr>";
+    var html = "";
     for (var i = 0; i < DATA.attenuation.length; i++) {
       html +=
         "<tr><td class='num'>" +
@@ -574,7 +574,7 @@
       "A shadow is the part that went straight. Through a scattering ball that part is what is " +
       "left after the exponential above, and the source has to outshine the glow by that much " +
       "before an edge survives at all.</td></tr>";
-    document.getElementById("costTable").innerHTML = html;
+    document.getElementById("costTable").tBodies[0].innerHTML = html;
   }
 
   var curveCanvas = document.getElementById("curveCanvas");

@@ -57,6 +57,10 @@ td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .legend-row { margin: 3px 0; }
 #status { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); color: var(--dim); font-size: 10.5px; pointer-events: none; }
 .note { color: var(--dim); margin-top: 8px; font-size: 10px; }
+/* A header that a screen reader reads and the page does not show. Its cells take no height, and each name
+   clips to one point. */
+.unseen-head th { padding: 0; border: 0; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -104,7 +108,7 @@ td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 
 <div id="readings" class="panel">
   <h2>What The Engine Holds</h2>
-  <table id="readingTable"></table>
+  <table id="readingTable"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">reading</span></th><th scope="col"><span class="unseen">value</span></th></tr></thead><tbody></tbody></table>
 </div>
 
 <div id="legend" class="panel">
@@ -733,7 +737,7 @@ function updateReadings(frame) {
       ["true target", truth >= 0 ? `${b.size[truth]} voxels, ${b.bodies[truth]} bodies` : "not held"],
       ["linked to", children.length ? children.map(c => `${c === truth ? "true " : ""}${b.size[c]}v/${b.bodies[c]}b`).join(", ") : "nothing"]);
   }
-  document.getElementById("readingTable").innerHTML = rows.map(([name, value]) => name === "" ? `<tr class="gap"><td></td><td></td></tr>` : `<tr><td>${name}</td><td>${value}</td></tr>`).join("");
+  document.getElementById("readingTable").tBodies[0].innerHTML = rows.map(([name, value]) => name === "" ? `<tr class="gap"><td></td><td></td></tr>` : `<tr><td>${name}</td><td>${value}</td></tr>`).join("");
 }
 
 // ---- the live image -----------------------------------------------------------------------------------

@@ -211,6 +211,20 @@
   .open-report.refused {
     color: var(--hot);
   }
+  /* A header that a screen reader reads and the page does not show. Its cells take no height, and each
+   name clips to one point. */
+  .unseen-head th {
+    padding: 0;
+    border: 0;
+  }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 </style>
 
 <div id="stage"></div>
@@ -274,7 +288,7 @@
 
 <div class="box" id="counts" style="right: 14px; top: 70px; width: 268px">
   <h4>What the boundary holds</h4>
-  <table id="countTable"></table>
+  <table id="countTable"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">reading</span></th><th scope="col"><span class="unseen">value</span></th></tr></thead><tbody></tbody></table>
 </div>
 
 <div class="box" id="spec" style="right: 14px; bottom: 14px; width: 268px">
@@ -288,7 +302,7 @@
 
 <div class="box" id="pairs" style="left: 14px; bottom: 14px; width: 300px">
   <h4>Circles that meet</h4>
-  <div class="scroll"><table id="pairTable"></table></div>
+  <div class="scroll"><table id="pairTable"><thead><tr><th scope="col">circles</th><th scope="col">apart</th><th scope="col">seen</th><th scope="col">over</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <script>const EV = {};
@@ -1136,11 +1150,11 @@ window.BAR = (function () {
       }
       html += "<tr><td>" + rows[i][0] + "</td><td class='num'>" + rows[i][1] + "</td></tr>";
     }
-    document.getElementById("countTable").innerHTML = html;
+    document.getElementById("countTable").tBodies[0].innerHTML = html;
   }
 
   function drawPairs(met) {
-    var html = "<tr><th>circles</th><th>apart</th><th>seen</th><th>over</th></tr>";
+    var html = "";
     var show = met.found.slice(0, 40);
     if (!show.length) {
       html += "<tr><td colspan=4 style='color:var(--faint)'>none at this level</td></tr>";
@@ -1164,7 +1178,7 @@ window.BAR = (function () {
         show[k].room.toFixed(2) +
         "</td></tr>";
     }
-    document.getElementById("pairTable").innerHTML = html;
+    document.getElementById("pairTable").tBodies[0].innerHTML = html;
   }
 
   function drawSpectrum() {

@@ -323,6 +323,20 @@ beside it; edit those, never the built page.
   @media (max-width: 760px) {
     #right { display: none; }
   }
+  /* A header that a screen reader reads and the page does not show. Its cells take no height, and each
+   name clips to one point. */
+  .unseen-head th {
+    padding: 0;
+    border: 0;
+  }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 </style>
 </head>
 <body>
@@ -350,9 +364,9 @@ beside it; edit those, never the built page.
 </div>
 
 <div id="right">
-  <div class="box" id="counts"><h4>counts</h4><table id="countTable"></table></div>
-  <div class="box" id="dims" hidden><h4>dimensions</h4><table id="dimTable"></table><canvas id="bars" width="280" height="110" style="width:100%"></canvas><div class="note" id="barNote"></div></div>
-  <div class="box" id="lineage" hidden><h4>lineage</h4><table id="lineageTable"></table><div class="note" id="lineageNote"></div></div>
+  <div class="box" id="counts"><h4>counts</h4><table id="countTable"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">reading</span></th><th scope="col"><span class="unseen">value</span></th></tr></thead><tbody></tbody></table></div>
+  <div class="box" id="dims" hidden><h4>dimensions</h4><table id="dimTable"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">reading</span></th><th scope="col"><span class="unseen">value</span></th></tr></thead><tbody></tbody></table><canvas id="bars" width="280" height="110" style="width:100%"></canvas><div class="note" id="barNote"></div></div>
+  <div class="box" id="lineage" hidden><h4>lineage</h4><table id="lineageTable"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">reading</span></th><th scope="col"><span class="unseen">value</span></th></tr></thead><tbody></tbody></table><div class="note" id="lineageNote"></div></div>
   <div class="box" id="legend" hidden><h4>legend</h4><div id="legendBody"></div></div>
   <div class="box" id="review" hidden><h4>review</h4><div class="note" id="reviewNote"></div><ol id="reviewList"></ol></div>
   <div class="box machine-only" id="machine" hidden><h4>state</h4><pre id="machineText"></pre></div>
@@ -3661,7 +3675,7 @@ EV.centroidText = (object, cell, places) => {
 };
 
 EV.table = (element, rows) => {
-  element.replaceChildren(
+  element.tBodies[0].replaceChildren(
     ...rows.map(([name, value, type]) => {
       const row = document.createElement("tr");
       const left = document.createElement("td");

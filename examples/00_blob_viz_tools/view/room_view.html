@@ -655,6 +655,24 @@
   .open-report.refused {
     color: var(--hot);
   }
+  /* A header that a screen reader reads and the page does not show. Its cells take no height, and each
+   name clips to one point. */
+  .unseen-head th {
+    padding: 0;
+    border: 0;
+  }
+  .unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The fixed layout reads its columns from the first row, the header's. */
+  .unseen-head th:first-child {
+    width: 44%;
+  }
 </style>
 
 <div id="stage"></div>
@@ -967,7 +985,7 @@
   style="right: 14px; top: 70px; width: var(--side-w)"
 >
   <h4>What stops the beam</h4>
-  <table id="countTable"></table>
+  <table id="countTable"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">reading</span></th><th scope="col"><span class="unseen">value</span></th></tr></thead><tbody></tbody></table>
 </div>
 
 <!-- The arithmetic behind the surface, above the surface's own bars.
@@ -987,7 +1005,7 @@
   <div class="formula dimmed">
     K<sub>l</sub> = (r/R)<sup>l</sup> &middot; e<sup>&minus;l(l+1)&tau;</sup>
   </div>
-  <table id="sumTable"></table>
+  <table id="sumTable"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">reading</span></th><th scope="col"><span class="unseen">value</span></th></tr></thead><tbody></tbody></table>
   <div class="note" id="sumNote"></div>
 </div>
 
@@ -1028,7 +1046,7 @@
   style="left: 14px; bottom: 14px; width: var(--panel-w); display: none"
 >
   <h4>The eight arms</h4>
-  <table id="armTable"></table>
+  <table id="armTable"><thead class="unseen-head"><tr><th scope="col"><span class="unseen">arm</span></th><th scope="col"><span class="unseen">hand and share</span></th></tr></thead><tbody></tbody></table>
   <div class="note" id="armNote"></div>
 </div>
 
@@ -3627,7 +3645,7 @@ window.BAR = (function () {
       }
       html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
     }
-    document.getElementById("countTable").innerHTML = html;
+    document.getElementById("countTable").tBodies[0].innerHTML = html;
 
     document.getElementById("where").textContent =
       here > ROOM
@@ -4677,7 +4695,7 @@ window.BAR = (function () {
       return;
     }
     if (!sumRows) {
-      sumRows = document.getElementById("sumTable");
+      sumRows = document.getElementById("sumTable").tBodies[0];
     }
 
     var modes = (ceiling + 1) * (ceiling + 1);
@@ -5095,7 +5113,7 @@ window.BAR = (function () {
       return;
     }
     if (!armRows) {
-      armRows = document.getElementById("armTable");
+      armRows = document.getElementById("armTable").tBodies[0];
     }
 
     var share = new Float64Array(armDirs.length);

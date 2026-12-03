@@ -556,7 +556,7 @@ static int platform_box_mounts_cloned(PlatformBoxMounts *mounts)
 // number of the error kept
 static int platform_box_mount_target(const PlatformBoxMount *mount, char *target, size_t capacity)
 {
-    VerbaLinea line = {target, capacity, 0ULL};
+    VerbaLinea line = mmgr_line_over(target, capacity);
     mmgr_line_put(&line, PLATFORM_BOX_MOUNT_ROOT);
     mmgr_line_put(&line, mount->path);
     const size_t length = mmgr_line_finish(&line);
@@ -639,7 +639,7 @@ static int platform_box_mapped(const char *path, const char *text, size_t length
 static int platform_box_id_mapped(const char *path, unsigned long long id)
 {
     char text[64];
-    VerbaLinea line = {text, sizeof(text), 0ULL};
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_decimal(&line, id, 1u);
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, id, 1u);

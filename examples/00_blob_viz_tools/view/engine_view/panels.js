@@ -52,7 +52,7 @@ EV.centroidText = (object, cell, places) => {
 };
 
 EV.table = (element, rows) => {
-  element.replaceChildren(
+  element.tBodies[0].replaceChildren(
     ...rows.map(([name, value, type]) => {
       const row = document.createElement("tr");
       const left = document.createElement("td");
