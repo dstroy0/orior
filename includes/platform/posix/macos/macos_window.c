@@ -1,0 +1,1543 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// macos_window.c: the window on macOS, through AppKit, which this C file reaches through the runtime of Objective-C.
+// The first open makes three classes: a window of no border that can take the keys, its view, and a delegate for
+// the window's notes. The view draws the raster that the window gets as an image of Core Graphics.
+//
+// The pixels of the system are the points of AppKit times the scale of the screen. A place on the screen counts from
+// the top left of the main screen, as on Windows and on X11. The thread wakes through a source of the main run loop.
+// The records of the windows, the surfaces of the pointers and the icon's pixels are this file's own
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE
+#include "../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../../ui/gui/src/system.h"
+
+#include "../../../../ui/cli/src/command_line/cli_internal.h"
+
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreGraphics/CoreGraphics.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
+
+// the name of the note of a change of the wish for less motion, as AppKit exports it
+extern id const NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;
+
+// The constants of AppKit that the window names, as the headers of the macOS SDK give them. A C file cannot read the
+// headers of AppKit, which are Objective-C
+#define SYSTEM_STYLE_RESIZABLE 8UL
+#define SYSTEM_STYLE_MINIATURIZABLE 4UL
+#define SYSTEM_BACKING_BUFFERED 2UL
+#define SYSTEM_POLICY_REGULAR 0L
+#define SYSTEM_EVENT_APPLICATION_DEFINED 15UL
+#define SYSTEM_EVENT_MASK_ANY (~0UL)
+#define SYSTEM_FLAG_SHIFT (1UL << 17u)
+#define SYSTEM_FLAG_CONTROL (1UL << 18u)
+#define SYSTEM_FLAG_OPTION (1UL << 19u)
+#define SYSTEM_FLAG_COMMAND (1UL << 20u)
+#define SYSTEM_OCCLUSION_VISIBLE (1UL << 1u)
+#define SYSTEM_ORDERED_ABOVE 1L
+#define SYSTEM_TRACK_ENTERED_EXITED 0x01UL
+#define SYSTEM_TRACK_MOVED 0x02UL
+#define SYSTEM_TRACK_ACTIVE_ALWAYS 0x80UL
+#define SYSTEM_TRACK_VISIBLE_RECT 0x200UL
+#define SYSTEM_JOIN_ALL_SPACES 1UL
+#define SYSTEM_STATIONARY 16UL
+#define SYSTEM_IGNORES_CYCLE 64UL
+
+// the rows that one notch of the wheel scrolls, and the points that one line of a free wheel moves
+#define SYSTEM_WHEEL_ROWS 3
+#define SYSTEM_LINE_POINTS 10.0
+// the windows that are at once: the main one, Preferences' and the dialog's
+#define SYSTEM_WINDOWS 3u
+// The corners' radius of a window of macOS in points, and the color under the raster before the first one comes
+#define SYSTEM_CORNER_RADIUS 10.0
+#define SYSTEM_GROUND 0x131331u
+// the refreshes of the screen in a second where the screen does not say
+#define SYSTEM_RATE 60L
+
+// The key codes of the keyboard that the window names, as Events.h of Carbon numbers them
+#define SYSTEM_KEY_RETURN 0x24u
+#define SYSTEM_KEY_TAB 0x30u
+#define SYSTEM_KEY_SPACE 0x31u
+#define SYSTEM_KEY_BACKSPACE 0x33u
+#define SYSTEM_KEY_ESCAPE 0x35u
+#define SYSTEM_KEY_KEYPAD_ENTER 0x4cu
+#define SYSTEM_KEY_CONTEXT_MENU 0x6eu
+#define SYSTEM_KEY_HELP 0x72u
+#define SYSTEM_KEY_HOME 0x73u
+#define SYSTEM_KEY_PAGE_UP 0x74u
+#define SYSTEM_KEY_DELETE 0x75u
+#define SYSTEM_KEY_END 0x77u
+#define SYSTEM_KEY_PAGE_DOWN 0x79u
+#define SYSTEM_KEY_LEFT 0x7bu
+#define SYSTEM_KEY_RIGHT 0x7cu
+#define SYSTEM_KEY_DOWN 0x7du
+#define SYSTEM_KEY_UP 0x7eu
+// the characters of the function keys that AppKit gives, outside the text that a user types
+#define SYSTEM_FUNCTION_FIRST 0xf700u
+#define SYSTEM_FUNCTION_LAST 0xf8ffu
+
+// A message of the runtime that gives back a rectangle. On x86_64 the rectangle comes back through memory, and the
+// call is objc_msgSend_stret. On arm64 it comes back in registers, through objc_msgSend
+#if defined(__x86_64__)
+#define SYSTEM_SEND_RECT objc_msgSend_stret
+#else
+#define SYSTEM_SEND_RECT objc_msgSend
+#endif
+
+struct GuiSystem
+{
+    int taken;
+    id window;
+    id view;
+    id delegate;
+    // the source of the main run loop that a wake signals, on the main window alone
+    CFRunLoopSourceRef source;
+    const GuiSystemEvents *events;
+    void *context;
+    GuiRaster displayed;
+    int closed;
+    // the client's sides in pixels, and the scale in percent that the last size went with
+    unsigned int width;
+    unsigned int height;
+    int scale;
+    GuiSystem *owner;
+    GuiSystem *owned;
+    // whether a modal window that this one owns is open: then this one takes no input
+    int blocked;
+    int modal;
+    // whether the window has the focus, whether it fills its screen, and its frame before it did
+    int focused;
+    int maximized;
+    CGRect restored;
+    // whether the window is on the screen, as the last note gave it
+    int on_screen;
+    // whether the window reads the raw motion of the mouse, and whether it locks the pointer in its middle
+    int raw;
+    int locked;
+    // the border that a press of the left button drags, GUI_HIT_CLIENT for none. Also the pointer on the screen and
+    // the frame as the press found them, in points
+    unsigned int resize;
+    CGPoint resize_from;
+    CGRect resize_frame;
+    // the parts of a notch of the wheel down that no whole notch took yet
+    int wheel_down;
+    // the theme's colors of the border with the focus and without it, 0 for no border, and the one on the layer now
+    GuiColor border_active;
+    GuiColor border_inactive;
+    GuiColor border_shown;
+};
+
+static GuiSystem s_systems[SYSTEM_WINDOWS];
+// the classes of the window, of its view and of its delegate, made at the first open
+static Class s_window_class;
+static Class s_view_class;
+static Class s_delegate_class;
+// the cursor of no pixels that the view shows, the color space of the rasters, and whether the program began
+static id s_blank_cursor;
+static CGColorSpaceRef s_color_space;
+static int s_begun;
+// the icon's pixels, which the image of the icon reads for as long as the system keeps it
+static GuiColor s_icon_pixels[GUI_ICON_LARGE * GUI_ICON_LARGE];
+
+typedef struct
+{
+    GuiSystem *system;
+    const GuiSystem *system_read;
+    id object;
+    id event;
+    unsigned int hit;
+    int down;
+    const GuiInput *input;
+    GuiRect part;
+} SystemMacCtx;
+
+// The messages of the runtime, one for each shape of arguments and answer that the window sends. Each casts
+// objc_msgSend to the exact type of the method, as the runtime asks of a call from C
+static SEL system_selector(const char *name)
+{
+    return sel_registerName(name);
+}
+
+static id system_send(id receiver, const char *name)
+{
+    return ((id (*)(id, SEL))objc_msgSend)(receiver, system_selector(name));
+}
+
+static id system_send_id(id receiver, const char *name, id argument)
+{
+    return ((id (*)(id, SEL, id))objc_msgSend)(receiver, system_selector(name), argument);
+}
+
+static void system_send_bool(id receiver, const char *name, BOOL argument)
+{
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(receiver, system_selector(name), argument);
+}
+
+static void system_send_long(id receiver, const char *name, long argument)
+{
+    ((void (*)(id, SEL, long))objc_msgSend)(receiver, system_selector(name), argument);
+}
+
+static void system_send_double(id receiver, const char *name, double argument)
+{
+    ((void (*)(id, SEL, double))objc_msgSend)(receiver, system_selector(name), argument);
+}
+
+static void system_send_pointer(id receiver, const char *name, const void *argument)
+{
+    ((void (*)(id, SEL, const void *))objc_msgSend)(receiver, system_selector(name), argument);
+}
+
+static void system_send_rect(id receiver, const char *name, CGRect argument)
+{
+    ((void (*)(id, SEL, CGRect))objc_msgSend)(receiver, system_selector(name), argument);
+}
+
+static void system_send_size(id receiver, const char *name, CGSize argument)
+{
+    ((void (*)(id, SEL, CGSize))objc_msgSend)(receiver, system_selector(name), argument);
+}
+
+static void system_frame_put(id window, CGRect frame)
+{
+    ((void (*)(id, SEL, CGRect, BOOL))objc_msgSend)(window, system_selector("setFrame:display:"), frame, YES);
+}
+
+static BOOL system_bool(id receiver, const char *name)
+{
+    return ((BOOL (*)(id, SEL))objc_msgSend)(receiver, system_selector(name));
+}
+
+static long system_long(id receiver, const char *name)
+{
+    return ((long (*)(id, SEL))objc_msgSend)(receiver, system_selector(name));
+}
+
+static unsigned long system_unsigned(id receiver, const char *name)
+{
+    return ((unsigned long (*)(id, SEL))objc_msgSend)(receiver, system_selector(name));
+}
+
+static double system_double(id receiver, const char *name)
+{
+    return ((double (*)(id, SEL))objc_msgSend)(receiver, system_selector(name));
+}
+
+static void *system_pointer(id receiver, const char *name)
+{
+    return ((void *(*)(id, SEL))objc_msgSend)(receiver, system_selector(name));
+}
+
+static CGPoint system_point(id receiver, const char *name)
+{
+    return ((CGPoint (*)(id, SEL))objc_msgSend)(receiver, system_selector(name));
+}
+
+static CGRect system_rect(id receiver, const char *name)
+{
+    return ((CGRect (*)(id, SEL))SYSTEM_SEND_RECT)(receiver, system_selector(name));
+}
+
+static id system_class(const char *name)
+{
+    // Explicit cast takes a class as the object that receives its class methods
+    return (id)objc_getClass(name);
+}
+
+// the application, which every call of AppKit goes through
+static id system_application(void)
+{
+    return system_send(system_class("NSApplication"), "sharedApplication");
+}
+
+// a string of Foundation that holds `text`, released with the pool that is open
+static id system_string(const char *text)
+{
+    return ((id (*)(id, SEL, const char *))objc_msgSend)(system_class("NSString"),
+                                                           system_selector("stringWithUTF8String:"), text);
+}
+
+// a pool of Foundation that takes what the calls after it release later, and the pool given back
+static id system_pool_open(void)
+{
+    return system_send(system_send(system_class("NSAutoreleasePool"), "alloc"), "init");
+}
+
+static void system_pool_close(id pool)
+{
+    (void)system_send(pool, "drain");
+}
+
+// the height of the main screen in points: a place counts down from the top of this screen
+static double system_main_height(void)
+{
+    const id screens = system_send(system_class("NSScreen"), "screens");
+    if (system_unsigned(screens, "count") == 0UL)
+    {
+        return 0.0;
+    }
+    const id main = ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), 0UL);
+    return system_rect(main, "frame").size.height;
+}
+
+// the scale of the main screen: its pixels over its points. A place on the screen is in these pixels
+static double system_main_scale(void)
+{
+    const id screens = system_send(system_class("NSScreen"), "screens");
+    if (system_unsigned(screens, "count") == 0UL)
+    {
+        return 1.0;
+    }
+    const id main = ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), 0UL);
+    const double scale = system_double(main, "backingScaleFactor");
+    return (scale > 0.0) ? scale : 1.0;
+}
+
+// the scale of the window's own screen, its pixels over its points
+static double system_window_scale(const SystemMacCtx *args)
+{
+    const double scale = system_double(args->system_read->window, "backingScaleFactor");
+    return (scale > 0.0) ? scale : 1.0;
+}
+
+// the record of the window whose view or delegate is `object`, NULL where none is
+static GuiSystem *system_of(const SystemMacCtx *args)
+{
+    for (unsigned int at = 0u; at < SYSTEM_WINDOWS; at += 1u)
+    {
+        if (s_systems[at].taken && !s_systems[at].closed &&
+            ((s_systems[at].view == args->object) || (s_systems[at].delegate == args->object)))
+        {
+            return &s_systems[at];
+        }
+    }
+    return NULL;
+}
+
+// the first record no window is on, cleared and taken: NULL where every one is
+static GuiSystem *system_record_take(void)
+{
+    for (unsigned int at = 0u; at < SYSTEM_WINDOWS; at += 1u)
+    {
+        if (!s_systems[at].taken)
+        {
+            memor.set(&(MemoriaCfg){.dst = &s_systems[at], .val = 0, .bytes = sizeof(s_systems[at])});
+            s_systems[at].taken = 1;
+            return &s_systems[at];
+        }
+    }
+    return NULL;
+}
+
+// an event of the application's own put first in the queue. The loop then takes it and reads whether its window closed
+static void system_loop_poke(void)
+{
+    const id event =
+        ((id (*)(id, SEL, unsigned long, CGPoint, unsigned long, double, long, id, short, long, long))objc_msgSend)(
+            system_class("NSEvent"),
+            system_selector("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:"
+                            "data2:"),
+            SYSTEM_EVENT_APPLICATION_DEFINED, CGPointZero, 0UL, 0.0, 0L, (id)NULL, (short)0, 0L, 0L);
+    ((void (*)(id, SEL, id, BOOL))objc_msgSend)(system_application(), system_selector("postEvent:atStart:"), event, YES);
+}
+
+// the modifier keys down in an event's flags, as system.h names them. The command key and the control key are both Mod
+EMBED_INLINE unsigned int system_mods(const SystemMacCtx *args)
+{
+    const unsigned long flags = system_unsigned(args->event, "modifierFlags");
+    return ((flags & SYSTEM_FLAG_SHIFT) ? GUI_MOD_SHIFT : 0u) |
+           ((flags & (SYSTEM_FLAG_COMMAND | SYSTEM_FLAG_CONTROL)) ? GUI_MOD_CONTROL : 0u) |
+           ((flags & SYSTEM_FLAG_OPTION) ? GUI_MOD_ALT : 0u);
+}
+
+// where an event of the mouse is in the client, in pixels from its top left. The view counts down from its top
+EMBED_INLINE GuiInput system_at(const SystemMacCtx *args)
+{
+    const CGPoint in_window = system_point(args->event, "locationInWindow");
+    const CGPoint in_view = ((CGPoint (*)(id, SEL, CGPoint, id))objc_msgSend)(
+        args->system->view, system_selector("convertPoint:fromView:"), in_window, (id)NULL);
+    const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = args->system);
+    // a client's pixels are far inside what an int counts
+    return (GuiInput){.x = (int)(in_view.x * scale), .y = (int)(in_view.y * scale)};
+}
+
+// an input given to the window, where no modal window that it owns takes the input from it
+EMBED_INLINE void system_input(const SystemMacCtx *args)
+{
+    if (!args->system->blocked)
+    {
+        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = args->input);
+    }
+}
+
+// The border on the window's layer in the theme's color for whether the window has the focus. A window that fills its
+// screen has no border and no round corners, as on Windows 11. The call sets the layer only where the color changed
+EMBED_INLINE void system_border_set(const SystemMacCtx *args)
+{
+    GuiSystem *const system = args->system;
+    const GuiColor color =
+        system->maximized ? 0u : (system->focused ? system->border_active : system->border_inactive);
+    const id layer = system_send(system->view, "layer");
+    system_send_double(layer, "setCornerRadius:", system->maximized ? 0.0 : SYSTEM_CORNER_RADIUS);
+    if ((color == system->border_shown) || (layer == NULL))
+    {
+        return;
+    }
+    system->border_shown = color;
+    if (color == 0u)
+    {
+        system_send_double(layer, "setBorderWidth:", 0.0);
+        return;
+    }
+    const CGColorRef border = CGColorCreateGenericRGB((double)GUI_RED_OF(color) / 255.0,
+                                                      (double)GUI_GREEN_OF(color) / 255.0,
+                                                      (double)GUI_BLUE_OF(color) / 255.0, 1.0);
+    system_send_pointer(layer, "setBorderColor:", border);
+    CGColorRelease(border);
+    // one pixel of the screen, in points
+    system_send_double(layer, "setBorderWidth:",
+                       1.0 / EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = system));
+}
+
+// The window's sides read again in pixels, and the view told where they or the scale changed
+EMBED_INLINE void system_sized(const SystemMacCtx *args)
+{
+    GuiSystem *const system = args->system;
+    const CGRect bounds = system_rect(system->view, "bounds");
+    const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = system);
+    // a client's pixels are far inside what an unsigned int counts, and a scale in percent is a few hundred
+    const unsigned int width = (unsigned int)((bounds.size.width * scale) + 0.5);
+    const unsigned int height = (unsigned int)((bounds.size.height * scale) + 0.5);
+    const int percent = (int)((scale * 100.0) + 0.5);
+    if ((width == system->width) && (height == system->height) && (percent == system->scale))
+    {
+        return;
+    }
+    system->width = width;
+    system->height = height;
+    system->scale = percent;
+    // the refreshes of the screen in a second, where the screen says; macOS 12 and later say
+    long rate = SYSTEM_RATE;
+    const id screen = system_send(system->window, "screen");
+    if ((screen != NULL) &&
+        ((BOOL (*)(id, SEL, SEL))objc_msgSend)(screen, system_selector("respondsToSelector:"),
+                                                system_selector("maximumFramesPerSecond")))
+    {
+        const long said = system_long(screen, "maximumFramesPerSecond");
+        rate = (said > 0L) ? said : SYSTEM_RATE;
+    }
+    EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context, .width = width,
+               .height = height, .scale = percent,
+               .frame_ms = (unsigned int)((1000L + (rate / 2L)) / rate));
+}
+
+// The view's drawRect: the color of the ground, then the raster displayed from the client's top left. The raster's
+// pixels are 0xAARRGGBB words, a BGRA pixel each in memory. The image reads them in place, for this draw alone
+static void system_view_draw(id self, SEL command, CGRect dirty)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    const id graphics = system_send(system_class("NSGraphicsContext"), "currentContext");
+    if ((system == NULL) || (graphics == NULL))
+    {
+        return;
+    }
+    // Explicit cast takes the context's pointer as the Core Graphics context that it is
+    const CGContextRef context = (CGContextRef)system_pointer(graphics, "CGContext");
+    CGContextSetRGBFillColor(context, (double)GUI_RED_OF(SYSTEM_GROUND) / 255.0,
+                             (double)GUI_GREEN_OF(SYSTEM_GROUND) / 255.0, (double)GUI_BLUE_OF(SYSTEM_GROUND) / 255.0,
+                             1.0);
+    CGContextFillRect(context, dirty);
+    const GuiRaster *const raster = &system->displayed;
+    if ((raster->pixels == NULL) || (raster->width == 0u) || (raster->height == 0u))
+    {
+        return;
+    }
+    const size_t row_bytes = (size_t)raster->width * sizeof(GuiColor);
+    const CGDataProviderRef provider =
+        CGDataProviderCreateWithData(NULL, raster->pixels, row_bytes * raster->height, NULL);
+    const CGImageRef image =
+        CGImageCreate(raster->width, raster->height, 8u, 32u, row_bytes, s_color_space,
+                      kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaNoneSkipFirst, provider, NULL, false,
+                      kCGRenderingIntentDefault);
+    if (image != NULL)
+    {
+        // The view counts down from its top, and an image draws up from its rectangle's bottom. The call turns the
+        // context over for the image, and the image's first row goes at the top of the client
+        const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = system);
+        const CGRect bounds = system_rect(self, "bounds");
+        const double width = (double)raster->width / scale;
+        const double height = (double)raster->height / scale;
+        CGContextSaveGState(context);
+        CGContextTranslateCTM(context, 0.0, bounds.size.height);
+        CGContextScaleCTM(context, 1.0, -1.0);
+        CGContextSetInterpolationQuality(context, kCGInterpolationNone);
+        CGContextDrawImage(context, CGRectMake(0.0, bounds.size.height - height, width, height), image);
+        CGContextRestoreGState(context);
+        CGImageRelease(image);
+    }
+    CGDataProviderRelease(provider);
+}
+
+// the rows of the raster that `part` spans drawn in the view at once, in points. An empty part draws the whole client
+EMBED_INLINE void system_draw_now(const SystemMacCtx *args)
+{
+    GuiSystem *const system = args->system;
+    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part))
+    {
+        system_send_bool(system->view, "setNeedsDisplay:", YES);
+    }
+    else
+    {
+        const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = system);
+        system_send_rect(system->view, "setNeedsDisplayInRect:",
+                         CGRectMake((double)args->part.x / scale, (double)args->part.y / scale, (double)args->part.width / scale,
+                                    (double)args->part.height / scale));
+    }
+    (void)system_send(system->view, "displayIfNeeded");
+}
+
+// The view's answers that need no record: its top is its origin, it takes the keys, and a first press on it counts
+static BOOL system_view_yes(id self, SEL command)
+{
+    (void)self;
+    (void)command;
+    return YES;
+}
+
+static BOOL system_view_first_press(id self, SEL command, id event)
+{
+    (void)self;
+    (void)command;
+    (void)event;
+    return YES;
+}
+
+// the view's cursor: one of no pixels over the whole client, for the window draws its own pointer
+static void system_view_cursor_rects(id self, SEL command)
+{
+    (void)command;
+    ((void (*)(id, SEL, CGRect, id))objc_msgSend)(self, system_selector("addCursorRect:cursor:"),
+                                                  system_rect(self, "bounds"), s_blank_cursor);
+}
+
+// a key press given to the window. A key that has a name in the editor goes as that key, after the modifier keys
+// down. A typed character goes as text where the key gives one and Mod is not down
+static void system_view_key(id self, SEL command, id event)
+{
+    (void)command;
+    static const struct
+    {
+        unsigned short code;
+        const char *name;
+    } s_named[] = {{SYSTEM_KEY_LEFT, "Left"},       {SYSTEM_KEY_RIGHT, "Right"},
+                   {SYSTEM_KEY_UP, "Up"},           {SYSTEM_KEY_DOWN, "Down"},
+                   {SYSTEM_KEY_HOME, "Home"},       {SYSTEM_KEY_END, "End"},
+                   {SYSTEM_KEY_PAGE_UP, "PageUp"},  {SYSTEM_KEY_PAGE_DOWN, "PageDown"},
+                   {SYSTEM_KEY_BACKSPACE, "Backspace"}, {SYSTEM_KEY_DELETE, "Delete"},
+                   {SYSTEM_KEY_RETURN, "Enter"},    {SYSTEM_KEY_KEYPAD_ENTER, "Enter"},
+                   {SYSTEM_KEY_TAB, "Tab"},         {SYSTEM_KEY_ESCAPE, "Escape"},
+                   {SYSTEM_KEY_SPACE, "Space"},     {SYSTEM_KEY_HELP, "Insert"},
+                   {SYSTEM_KEY_CONTEXT_MENU, "ContextMenu"}};
+    // the key codes of F1 to F12, in order
+    static const unsigned short s_functions[12] = {0x7au, 0x78u, 0x63u, 0x76u, 0x60u, 0x61u,
+                                                   0x62u, 0x64u, 0x65u, 0x6du, 0x67u, 0x6fu};
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    const unsigned short code = ((unsigned short (*)(id, SEL))objc_msgSend)(event, system_selector("keyCode"));
+    const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
+    char own[32];
+    VerbaLinea named = {own, sizeof(own), 0ULL};
+    int has_name = 0;
+    for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
+    {
+        if (s_named[at].code == code)
+        {
+            mmgr_line_put(&named, s_named[at].name);
+            has_name = 1;
+        }
+    }
+    for (unsigned int at = 0u; !has_name && (at < 12u); at += 1u)
+    {
+        if (s_functions[at] == code)
+        {
+            mmgr_line_ch(&named, 'F');
+            mmgr_line_decimal(&named, (unsigned long long)at + 1ULL, 1u);
+            has_name = 1;
+        }
+    }
+    // The key's own character, with no modifier but the shift key, as X11 reads a key's symbol
+    const id plain = system_send(event, "charactersIgnoringModifiers");
+    const unsigned short first =
+        ((plain != NULL) && (system_unsigned(plain, "length") > 0UL))
+            ? ((unsigned short (*)(id, SEL, unsigned long))objc_msgSend)(plain, system_selector("characterAtIndex:"), 0UL)
+            : 0u;
+    if (!has_name && (first > 0x20u) && (first < 0x7fu))
+    {
+        // a character's key goes by its capital, and a digit or a punctuation key by its own character
+        mmgr_line_ch(&named, (char)(((first >= 'a') && (first <= 'z')) ? (first - 'a' + 'A') : first));
+        has_name = 1;
+    }
+    if (has_name && (mmgr_line_finish(&named) != 0ULL))
+    {
+        char whole[48];
+        VerbaLinea line = {whole, sizeof(whole), 0ULL};
+        mmgr_line_put(&line, (mods & GUI_MOD_CONTROL) ? "Mod+" : "");
+        mmgr_line_put(&line, (mods & GUI_MOD_ALT) ? "Alt+" : "");
+        mmgr_line_put(&line, (mods & GUI_MOD_SHIFT) ? "Shift+" : "");
+        mmgr_line_put(&line, own);
+        (void)mmgr_line_finish(&line);
+        EMBED_CALL(system_input, SystemMacCtx, .input = GUI_KEY_INPUT(whole), .system = system);
+    }
+    const id typed = system_send(event, "characters");
+    if ((mods & GUI_MOD_CONTROL) || (typed == NULL) || (system_unsigned(typed, "length") == 0UL))
+    {
+        return;
+    }
+    const unsigned short character =
+        ((unsigned short (*)(id, SEL, unsigned long))objc_msgSend)(typed, system_selector("characterAtIndex:"), 0UL);
+    const char *const text = system_pointer(typed, "UTF8String");
+    if ((text != NULL) && (character >= 0x20u) && (character != 0x7fu) &&
+        ((character < SYSTEM_FUNCTION_FIRST) || (character > SYSTEM_FUNCTION_LAST)))
+    {
+        EMBED_CALL(system_input, SystemMacCtx,
+                   .input = GUI_TEXT_INPUT(text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1024u})),
+                   .system = system);
+    }
+}
+
+// a key let go, or a change of a modifier key alone: the window reads neither
+static void system_view_nothing(id self, SEL command, id event)
+{
+    (void)self;
+    (void)command;
+    (void)event;
+}
+
+// The pointer's motion given to the window. While the window reads raw input and has the focus, the motion goes as a
+// relative input in the counts of the mouse. A locked pointer gives no motion of its own
+EMBED_INLINE void system_moved(const SystemMacCtx *args)
+{
+    GuiSystem *const system = args->system;
+    if (system->raw && system->focused)
+    {
+        // a report's counts are a few hundred at most, far inside an int
+        const int across = (int)system_double(args->event, "deltaX");
+        const int down = (int)system_double(args->event, "deltaY");
+        if ((across != 0) || (down != 0))
+        {
+            EMBED_CALL(system_input, SystemMacCtx,
+                       .input = &(GuiInput){.type = GUI_INPUT_RELATIVE, .x = across, .y = down}, .system = system);
+        }
+    }
+    if (system->locked)
+    {
+        return;
+    }
+    GuiInput moved = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = args->event);
+    moved.type = GUI_INPUT_MOVED;
+    moved.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = args->event);
+    EMBED_CALL(system_input, SystemMacCtx, .input = &moved, .system = system);
+}
+
+// the frame of a window that a press on its border drags, as the pointer is now. No side goes under the least size
+EMBED_INLINE void system_resized(const SystemMacCtx *args)
+{
+    GuiSystem *const system = args->system;
+    const CGPoint now = system_point(system_class("NSEvent"), "mouseLocation");
+    const double across = now.x - system->resize_from.x;
+    const double up = now.y - system->resize_from.y;
+    const double scale = system_main_scale();
+    const double least_width = (double)CLI_POSITION_MIN_WIDTH / scale;
+    const double least_height = (double)CLI_POSITION_MIN_HEIGHT / scale;
+    const unsigned int hit = system->resize;
+    const int left = (hit == GUI_HIT_LEFT) || (hit == GUI_HIT_TOP_LEFT) || (hit == GUI_HIT_BOTTOM_LEFT);
+    const int right = (hit == GUI_HIT_RIGHT) || (hit == GUI_HIT_TOP_RIGHT) || (hit == GUI_HIT_BOTTOM_RIGHT);
+    const int top = (hit == GUI_HIT_TOP) || (hit == GUI_HIT_TOP_LEFT) || (hit == GUI_HIT_TOP_RIGHT);
+    const int bottom = (hit == GUI_HIT_BOTTOM) || (hit == GUI_HIT_BOTTOM_LEFT) || (hit == GUI_HIT_BOTTOM_RIGHT);
+    const CGRect from = system->resize_frame;
+    CGRect frame = from;
+    if (left)
+    {
+        frame.size.width = (from.size.width - across > least_width) ? (from.size.width - across) : least_width;
+        frame.origin.x = from.origin.x + from.size.width - frame.size.width;
+    }
+    if (right)
+    {
+        frame.size.width = (from.size.width + across > least_width) ? (from.size.width + across) : least_width;
+    }
+    // AppKit counts up from the bottom of the main screen: the top is the origin and the height together
+    if (top)
+    {
+        frame.size.height = (from.size.height + up > least_height) ? (from.size.height + up) : least_height;
+    }
+    if (bottom)
+    {
+        frame.size.height = (from.size.height - up > least_height) ? (from.size.height - up) : least_height;
+        frame.origin.y = from.origin.y + from.size.height - frame.size.height;
+    }
+    system_frame_put(system->window, frame);
+}
+
+// A press of the left button. On the caption the system moves the window, and on a border the window resizes as the
+// pointer moves. Else the press goes to the window
+static void system_view_left_down(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if ((system == NULL) || system->blocked)
+    {
+        if ((system != NULL) && (system->owned != NULL))
+        {
+            // a window under a modal one gives the modal one the focus
+            (void)system_send_id(system->owned->window, "makeKeyAndOrderFront:", (id)NULL);
+        }
+        return;
+    }
+    GuiInput down = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    const unsigned int hit =
+        EMBED_CALL(system->events->hit, GuiEachInputCfg, .context = system->context, .input = GUI_MOVED_INPUT(down.x, down.y));
+    if (hit == GUI_HIT_CAPTION)
+    {
+        (void)system_send_id(system->window, "performWindowDragWithEvent:", event);
+        return;
+    }
+    if ((hit >= GUI_HIT_LEFT) && (hit <= GUI_HIT_BOTTOM_RIGHT) && !system->maximized)
+    {
+        system->resize = hit;
+        system->resize_from = system_point(system_class("NSEvent"), "mouseLocation");
+        system->resize_frame = system_rect(system->window, "frame");
+        return;
+    }
+    down.type = GUI_INPUT_DOWN;
+    down.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
+    EMBED_CALL(system_input, SystemMacCtx, .input = &down, .system = system);
+}
+
+// the left button moved while down: the border that it drags follows it, else it goes as a motion
+static void system_view_left_dragged(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    if (system->resize != GUI_HIT_CLIENT)
+    {
+        EMBED_CALL(system_resized, SystemMacCtx, .system = system);
+        return;
+    }
+    EMBED_CALL(system_moved, SystemMacCtx, .system = system, .event = event);
+}
+
+// the left button let go: the end of a drag of a border, else a release that goes to the window
+static void system_view_left_up(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    if (system->resize != GUI_HIT_CLIENT)
+    {
+        system->resize = GUI_HIT_CLIENT;
+        return;
+    }
+    GuiInput up = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    up.type = GUI_INPUT_UP;
+    up.button = GUI_BUTTON_LEFT;
+    up.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
+    EMBED_CALL(system_input, SystemMacCtx, .input = &up, .system = system);
+}
+
+// the pointer moved with no button down, or with the right or the middle one down
+static void system_view_moved(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system != NULL)
+    {
+        EMBED_CALL(system_moved, SystemMacCtx, .system = system, .event = event);
+    }
+}
+
+// a press of the right button, and the menu that a press of it opens, as on X11
+static void system_view_right_down(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    GuiInput press = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    press.type = GUI_INPUT_DOWN;
+    press.button = GUI_BUTTON_RIGHT;
+    press.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
+    EMBED_CALL(system_input, SystemMacCtx, .input = &press, .system = system);
+    press.type = GUI_INPUT_MENU;
+    EMBED_CALL(system_input, SystemMacCtx, .input = &press, .system = system);
+}
+
+// a press or a release of the middle button. Other buttons go nowhere
+EMBED_INLINE void system_middle(const SystemMacCtx *args)
+{
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = args->object);
+    if ((system == NULL) || (system_long(args->event, "buttonNumber") != 2L))
+    {
+        return;
+    }
+    GuiInput press = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = args->event);
+    press.type = args->down ? GUI_INPUT_DOWN : GUI_INPUT_UP;
+    press.button = GUI_BUTTON_MIDDLE;
+    press.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = args->event);
+    EMBED_CALL(system_input, SystemMacCtx, .input = &press, .system = system);
+}
+
+static void system_view_middle_down(id self, SEL command, id event)
+{
+    (void)command;
+    EMBED_CALL(system_middle, SystemMacCtx, .object = self, .event = event, .down = 1);
+}
+
+static void system_view_middle_up(id self, SEL command, id event)
+{
+    (void)command;
+    EMBED_CALL(system_middle, SystemMacCtx, .object = self, .event = event, .down = 0);
+}
+
+// One turn of the wheel or of a touchpad. The window keeps the sum of its parts of a notch, GUI_WHEEL_UNITS a notch.
+// Each whole notch scrolls SYSTEM_WHEEL_ROWS rows. A touchpad gives points, and SYSTEM_LINE_POINTS of them make one notch. The system
+// gives up and left as positive, and the window takes down and right
+static void system_view_wheel(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    const double per_notch = system_bool(event, "hasPreciseScrollingDeltas") ? SYSTEM_LINE_POINTS : 1.0;
+    // a turn's units are a few thousand at most, far inside an int
+    const int down = (int)(-system_double(event, "scrollingDeltaY") * (double)GUI_WHEEL_UNITS / per_notch);
+    const int across = (int)(-system_double(event, "scrollingDeltaX") * (double)GUI_WHEEL_UNITS / per_notch);
+    system->wheel_down += down;
+    const int notches = system->wheel_down / GUI_WHEEL_UNITS;
+    system->wheel_down -= notches * GUI_WHEEL_UNITS;
+    if ((down == 0) && (across == 0))
+    {
+        return;
+    }
+    const GuiInput at = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    EMBED_CALL(system_input, SystemMacCtx,
+               .input = GUI_WHEEL_INPUT(at.x, at.y, notches * SYSTEM_WHEEL_ROWS, down, across), .system = system);
+}
+
+// the pointer gone from the client
+static void system_view_exited(id self, SEL command, id event)
+{
+    (void)command;
+    (void)event;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system != NULL)
+    {
+        EMBED_CALL(system_input, SystemMacCtx, .input = GUI_LEFT_INPUT(), .system = system);
+    }
+}
+
+// the delegate's answer to the system's request to close: the program closes the window itself, after its note
+static BOOL system_delegate_should_close(id self, SEL command, id sender)
+{
+    (void)command;
+    (void)sender;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system != NULL)
+    {
+        system->events->closing(system->context);
+    }
+    return NO;
+}
+
+// the window resized, or moved to a screen of another scale
+static void system_delegate_sized(id self, SEL command, id note)
+{
+    (void)command;
+    (void)note;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system != NULL)
+    {
+        EMBED_CALL(system_sized, SystemMacCtx, .system = system);
+        EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
+    }
+}
+
+// the window took the focus or lost it: its border takes the color for it, and the view hears of it
+EMBED_INLINE void system_focus(const SystemMacCtx *args)
+{
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = args->object);
+    if (system == NULL)
+    {
+        return;
+    }
+    system->focused = args->down;
+    EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
+    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
+               .input = &(GuiInput){.type = args->down ? GUI_INPUT_FOCUS : GUI_INPUT_BLUR});
+}
+
+static void system_delegate_focused(id self, SEL command, id note)
+{
+    (void)command;
+    (void)note;
+    EMBED_CALL(system_focus, SystemMacCtx, .object = self, .down = 1);
+}
+
+static void system_delegate_blurred(id self, SEL command, id note)
+{
+    (void)command;
+    (void)note;
+    EMBED_CALL(system_focus, SystemMacCtx, .object = self, .down = 0);
+}
+
+// the window went off the screen or came back on it: the view hears of each change alone
+static void system_delegate_shown(id self, SEL command, id note)
+{
+    (void)command;
+    (void)note;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    const int on_screen = (system_unsigned(system->window, "occlusionState") & SYSTEM_OCCLUSION_VISIBLE) != 0UL;
+    if (on_screen != system->on_screen)
+    {
+        system->on_screen = on_screen;
+        EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context,
+                   .displayed = on_screen);
+    }
+}
+
+// the system's wish for less motion changed
+static void system_delegate_motion(id self, SEL command, id note)
+{
+    (void)command;
+    (void)note;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system != NULL)
+    {
+        system->events->motion(system->context);
+    }
+}
+
+// The run loop's source of a wake, as the main window's thread gets it: the view's orders done
+static void system_woken(void *info)
+{
+    GuiSystem *const system = info;
+    if (!system->closed)
+    {
+        system->events->woken(system->context);
+    }
+}
+
+// a method `name` of the types `types` given to `class` as `function`
+static void system_method(Class class, const char *name, IMP function, const char *types)
+{
+    (void)class_addMethod(class, system_selector(name), function, types);
+}
+
+// The program begun on AppKit once. That is the application, which shows in the Dock, and the three classes. Also
+// the cursor of no pixels and the color space of the rasters
+static void system_begin(void)
+{
+    if (s_begun)
+    {
+        return;
+    }
+    s_begun = 1;
+    const id application = system_application();
+    system_send_long(application, "setActivationPolicy:", SYSTEM_POLICY_REGULAR);
+    (void)system_send(application, "finishLaunching");
+    s_color_space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+
+    // A window of no border can take the keys and be the main window only where its class says so
+    s_window_class = objc_allocateClassPair((Class)objc_getClass("NSWindow"), "OriorWindow", 0u);
+    system_method(s_window_class, "canBecomeKeyWindow", (IMP)system_view_yes, "c@:");
+    system_method(s_window_class, "canBecomeMainWindow", (IMP)system_view_yes, "c@:");
+    objc_registerClassPair(s_window_class);
+
+    s_view_class = objc_allocateClassPair((Class)objc_getClass("NSView"), "OriorView", 0u);
+    system_method(s_view_class, "isFlipped", (IMP)system_view_yes, "c@:");
+    system_method(s_view_class, "acceptsFirstResponder", (IMP)system_view_yes, "c@:");
+    system_method(s_view_class, "acceptsFirstMouse:", (IMP)system_view_first_press, "c@:@");
+    system_method(s_view_class, "drawRect:", (IMP)system_view_draw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}");
+    system_method(s_view_class, "resetCursorRects", (IMP)system_view_cursor_rects, "v@:");
+    system_method(s_view_class, "keyDown:", (IMP)system_view_key, "v@:@");
+    system_method(s_view_class, "keyUp:", (IMP)system_view_nothing, "v@:@");
+    system_method(s_view_class, "flagsChanged:", (IMP)system_view_nothing, "v@:@");
+    system_method(s_view_class, "mouseDown:", (IMP)system_view_left_down, "v@:@");
+    system_method(s_view_class, "mouseDragged:", (IMP)system_view_left_dragged, "v@:@");
+    system_method(s_view_class, "mouseUp:", (IMP)system_view_left_up, "v@:@");
+    system_method(s_view_class, "mouseMoved:", (IMP)system_view_moved, "v@:@");
+    system_method(s_view_class, "rightMouseDragged:", (IMP)system_view_moved, "v@:@");
+    system_method(s_view_class, "otherMouseDragged:", (IMP)system_view_moved, "v@:@");
+    system_method(s_view_class, "rightMouseDown:", (IMP)system_view_right_down, "v@:@");
+    system_method(s_view_class, "rightMouseUp:", (IMP)system_view_nothing, "v@:@");
+    system_method(s_view_class, "otherMouseDown:", (IMP)system_view_middle_down, "v@:@");
+    system_method(s_view_class, "otherMouseUp:", (IMP)system_view_middle_up, "v@:@");
+    system_method(s_view_class, "scrollWheel:", (IMP)system_view_wheel, "v@:@");
+    system_method(s_view_class, "mouseExited:", (IMP)system_view_exited, "v@:@");
+    system_method(s_view_class, "mouseEntered:", (IMP)system_view_nothing, "v@:@");
+    objc_registerClassPair(s_view_class);
+
+    s_delegate_class = objc_allocateClassPair((Class)objc_getClass("NSObject"), "OriorWindowDelegate", 0u);
+    system_method(s_delegate_class, "windowShouldClose:", (IMP)system_delegate_should_close, "c@:@");
+    system_method(s_delegate_class, "windowDidResize:", (IMP)system_delegate_sized, "v@:@");
+    system_method(s_delegate_class, "windowDidChangeBackingProperties:", (IMP)system_delegate_sized, "v@:@");
+    system_method(s_delegate_class, "windowDidBecomeKey:", (IMP)system_delegate_focused, "v@:@");
+    system_method(s_delegate_class, "windowDidResignKey:", (IMP)system_delegate_blurred, "v@:@");
+    system_method(s_delegate_class, "windowDidChangeOcclusionState:", (IMP)system_delegate_shown, "v@:@");
+    system_method(s_delegate_class, "windowDidMiniaturize:", (IMP)system_delegate_shown, "v@:@");
+    system_method(s_delegate_class, "windowDidDeminiaturize:", (IMP)system_delegate_shown, "v@:@");
+    system_method(s_delegate_class, "motionChanged:", (IMP)system_delegate_motion, "v@:@");
+    objc_registerClassPair(s_delegate_class);
+
+    // an image of no representation is a cursor of no pixels
+    const id clear = ((id (*)(id, SEL, CGSize))objc_msgSend)(system_send(system_class("NSImage"), "alloc"),
+                                                            system_selector("initWithSize:"), CGSizeMake(1.0, 1.0));
+    s_blank_cursor = ((id (*)(id, SEL, id, CGPoint))objc_msgSend)(system_send(system_class("NSCursor"), "alloc"),
+                                                                 system_selector("initWithImage:hotSpot:"), clear,
+                                                                 CGPointZero);
+    (void)system_send(clear, "release");
+}
+
+// A place in the system's pixels, from the top left of the main screen, as the frame of AppKit in points. That
+// frame counts up from the bottom left of the main screen
+EMBED_INLINE CGRect system_frame_of(const CliWindowPosition *place)
+{
+    const double scale = system_main_scale();
+    const double width = (double)place->width / scale;
+    const double height = (double)place->height / scale;
+    return CGRectMake((double)place->x / scale, system_main_height() - ((double)place->y / scale) - height, width,
+                      height);
+}
+
+// A window made at `place`, of no border, with its view, its delegate and the title `title`, and shown. A window
+// that another owns stays in front of its owner
+static void system_window_make(GuiSystem *system, const CliWindowPosition *place, const char *title)
+{
+    system_begin();
+    const CGRect frame = system_frame_of(place);
+    system->window = ((id (*)(id, SEL, CGRect, unsigned long, unsigned long, BOOL))objc_msgSend)(
+        system_send((id)s_window_class, "alloc"), system_selector("initWithContentRect:styleMask:backing:defer:"),
+        frame, SYSTEM_STYLE_RESIZABLE | SYSTEM_STYLE_MINIATURIZABLE, SYSTEM_BACKING_BUFFERED, NO);
+    system_send_bool(system->window, "setReleasedWhenClosed:", NO);
+    (void)system_send_id(system->window, "setTitle:", system_string(title));
+    // the corners round off through the layer, and what lies outside them shows the screen under the window
+    system_send_bool(system->window, "setOpaque:", NO);
+    (void)system_send_id(system->window, "setBackgroundColor:", system_send(system_class("NSColor"), "clearColor"));
+    system_send_bool(system->window, "setHasShadow:", YES);
+    system_send_bool(system->window, "setAcceptsMouseMovedEvents:", YES);
+    const double scale = system_main_scale();
+    system_send_size(system->window, "setContentMinSize:",
+                     CGSizeMake((double)CLI_POSITION_MIN_WIDTH / scale, (double)CLI_POSITION_MIN_HEIGHT / scale));
+
+    system->view = ((id (*)(id, SEL, CGRect))objc_msgSend)(system_send((id)s_view_class, "alloc"),
+                                                           system_selector("initWithFrame:"),
+                                                           CGRectMake(0.0, 0.0, frame.size.width, frame.size.height));
+    system_send_bool(system->view, "setWantsLayer:", YES);
+    system_send_bool(system_send(system->view, "layer"), "setMasksToBounds:", YES);
+    (void)system_send_id(system->window, "setContentView:", system->view);
+    // the pointer's motion and its exit from the client, wherever the window is and whatever has the focus
+    const id area = ((id (*)(id, SEL, CGRect, unsigned long, id, id))objc_msgSend)(
+        system_send(system_class("NSTrackingArea"), "alloc"), system_selector("initWithRect:options:owner:userInfo:"),
+        CGRectZero,
+        SYSTEM_TRACK_ENTERED_EXITED | SYSTEM_TRACK_MOVED | SYSTEM_TRACK_ACTIVE_ALWAYS | SYSTEM_TRACK_VISIBLE_RECT,
+        system->view, (id)NULL);
+    (void)system_send_id(system->view, "addTrackingArea:", area);
+    (void)system_send(area, "release");
+
+    system->delegate = system_send(system_send((id)s_delegate_class, "alloc"), "init");
+    (void)system_send_id(system->window, "setDelegate:", system->delegate);
+    (void)system_send_id(system->window, "makeFirstResponder:", system->view);
+    system->on_screen = 1;
+    system->resize = GUI_HIT_CLIENT;
+}
+
+// the window put on the screen with the focus, its sides told to the view, and the view told it shows
+static void system_window_shown(GuiSystem *system)
+{
+    (void)system_send_id(system->window, "makeKeyAndOrderFront:", (id)NULL);
+    EMBED_CALL(system_sized, SystemMacCtx, .system = system);
+    EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
+    EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context, .displayed = 1);
+}
+
+void gui_system_display_max(const GuiSystemWidthCfg *args)
+{
+    *args->width = 0u;
+    *args->height = 0u;
+    system_begin();
+    const id pool = system_pool_open();
+    const id screens = system_send(system_class("NSScreen"), "screens");
+    const unsigned long count = system_unsigned(screens, "count");
+    unsigned long long most = 0ULL;
+    for (unsigned long at = 0UL; at < count; at += 1UL)
+    {
+        const id screen =
+            ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), at);
+        const CGRect frame = system_rect(screen, "frame");
+        const double scale = system_double(screen, "backingScaleFactor");
+        // a screen's pixels are far inside what an unsigned int counts
+        const unsigned int width = (unsigned int)((frame.size.width * scale) + 0.5);
+        const unsigned int height = (unsigned int)((frame.size.height * scale) + 0.5);
+        if ((unsigned long long)width * height > most)
+        {
+            most = (unsigned long long)width * height;
+            *args->width = width;
+            *args->height = height;
+        }
+    }
+    system_pool_close(pool);
+}
+
+unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
+{
+    system_begin();
+    const id pool = system_pool_open();
+    const id screens = system_send(system_class("NSScreen"), "screens");
+    const unsigned long count = system_unsigned(screens, "count");
+    const double scale = system_main_scale();
+    const double main_height = system_main_height();
+    unsigned int put = 0u;
+    // the part of each screen that the Dock and the menu bar leave, from the top left of the main screen
+    for (unsigned long at = 0UL; (at < count) && (put < args->max); at += 1UL)
+    {
+        const id screen =
+            ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), at);
+        const CGRect area = system_rect(screen, "visibleFrame");
+        // a screen's place and sides in pixels are far inside what an int counts
+        args->areas[put] = (CliWindowArea){(int)(area.origin.x * scale),
+                                           (int)((main_height - area.origin.y - area.size.height) * scale),
+                                           (unsigned int)(area.size.width * scale),
+                                           (unsigned int)(area.size.height * scale)};
+        put += 1u;
+    }
+    system_pool_close(pool);
+    return put;
+}
+
+GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
+{
+    GuiSystem *const system = system_record_take();
+    if (system == NULL)
+    {
+        mmgr_line_put(args->err_msg, "the program's three windows already are");
+        return NULL;
+    }
+    system->events = args->events;
+    system->context = args->context;
+    const id pool = system_pool_open();
+    system_window_make(system, args->place, args->title);
+    // the wake of the view's thread: a source on the main run loop in every mode, a move and a resize among them
+    CFRunLoopSourceContext source = {.version = 0, .info = system, .perform = system_woken};
+    system->source = CFRunLoopSourceCreate(NULL, 0, &source);
+    CFRunLoopAddSource(CFRunLoopGetMain(), system->source, kCFRunLoopCommonModes);
+    // the change of the wish for less motion comes to the delegate from the workspace's own center of notes
+    const id workspace = system_send(system_class("NSWorkspace"), "sharedWorkspace");
+    ((void (*)(id, SEL, id, SEL, id, id))objc_msgSend)(
+        system_send(workspace, "notificationCenter"), system_selector("addObserver:selector:name:object:"),
+        system->delegate, system_selector("motionChanged:"),
+        NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, (id)NULL);
+    system_send_bool(system_application(), "activateIgnoringOtherApps:", YES);
+    system_window_shown(system);
+    if (args->place->maximized)
+    {
+        EMBED_CALL(gui_system_table.act, GuiSystemCfg, .system = system, .act = GUI_ACT_MAXIMIZE);
+    }
+    system_pool_close(pool);
+    return system;
+}
+
+GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
+{
+    GuiSystem *const owner = args->owner;
+    GuiSystem *const system = system_record_take();
+    if (system == NULL)
+    {
+        mmgr_line_put(args->err_msg, "the program's three windows already are");
+        return NULL;
+    }
+    system->events = args->events;
+    system->context = args->context;
+    system->owner = owner;
+    system->modal = args->modal;
+    const id pool = system_pool_open();
+    system_window_make(system, args->place, args->title);
+    ((void (*)(id, SEL, id, long))objc_msgSend)(owner->window, system_selector("addChildWindow:ordered:"),
+                                                system->window, SYSTEM_ORDERED_ABOVE);
+    owner->owned = system;
+    owner->blocked = args->modal;
+    system_window_shown(system);
+    system_pool_close(pool);
+    return system;
+}
+
+void gui_system_run(const GuiSystemCfg *args)
+{
+    const id application = system_application();
+    const id future = system_send(system_class("NSDate"), "distantFuture");
+    while (!args->system->closed)
+    {
+        const id pool = system_pool_open();
+        const id event = ((id (*)(id, SEL, unsigned long, id, id, BOOL))objc_msgSend)(
+            application, system_selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), SYSTEM_EVENT_MASK_ANY,
+            future, (id)kCFRunLoopDefaultMode, YES);
+        if (event != NULL)
+        {
+            (void)system_send_id(application, "sendEvent:", event);
+        }
+        system_pool_close(pool);
+    }
+}
+
+void gui_system_pumped(const GuiSystemCfg *args)
+{
+    const id application = system_application();
+    const id pool = system_pool_open();
+    const id past = system_send(system_class("NSDate"), "distantPast");
+    id event = (id)NULL;
+    do
+    {
+        event = ((id (*)(id, SEL, unsigned long, id, id, BOOL))objc_msgSend)(
+            application, system_selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), SYSTEM_EVENT_MASK_ANY,
+            past, (id)kCFRunLoopDefaultMode, YES);
+        if (event != NULL)
+        {
+            (void)system_send_id(application, "sendEvent:", event);
+        }
+    } while ((event != NULL) && !args->system->closed);
+    system_pool_close(pool);
+}
+
+void *gui_system_native(const GuiSystemPositionCfg *args)
+{
+    return (void *)args->system_read->window;
+}
+
+void gui_system_close(const GuiSystemCfg *args)
+{
+    GuiSystem *const system = args->system;
+    if (system->closed)
+    {
+        return;
+    }
+    system->closed = 1;
+    const id pool = system_pool_open();
+    if (system->locked)
+    {
+        (void)CGAssociateMouseAndMouseCursorPosition(1);
+        system->locked = 0;
+    }
+    (void)system_send_id(system->window, "setDelegate:", (id)NULL);
+    if (system->owner != NULL)
+    {
+        (void)system_send_id(system->owner->window, "removeChildWindow:", system->window);
+        system->owner->owned = NULL;
+        system->owner->blocked = 0;
+    }
+    else
+    {
+        (void)system_send_id(system_send(system_send(system_class("NSWorkspace"), "sharedWorkspace"),
+                                         "notificationCenter"),
+                             "removeObserver:", system->delegate);
+    }
+    (void)system_send_id(system->window, "orderOut:", (id)NULL);
+    (void)system_send(system->window, "close");
+    system_pool_close(pool);
+    // the loop waits for an event, and this one wakes it to read that the window closed
+    system_loop_poke();
+}
+
+void gui_system_free(const GuiSystemCfg *args)
+{
+    GuiSystem *const system = args->system;
+    if (system->source != NULL)
+    {
+        CFRunLoopSourceInvalidate(system->source);
+        CFRelease(system->source);
+        system->source = NULL;
+    }
+    // the objects go with the next pool that drains, after the event that may still read them
+    (void)system_send(system->view, "autorelease");
+    (void)system_send(system->delegate, "autorelease");
+    (void)system_send(system->window, "autorelease");
+    system->taken = 0;
+}
+
+void gui_system_present(const GuiSystemRasterCfg *args)
+{
+    args->system->displayed = *args->raster;
+    args->system->border_active = args->border_active;
+    args->system->border_inactive = args->border_inactive;
+    if (args->system->closed)
+    {
+        return;
+    }
+    EMBED_CALL(system_border_set, SystemMacCtx, .system = args->system);
+    EMBED_CALL(system_draw_now, SystemMacCtx, .part = (GuiRect){0, 0, 0, 0}, .system = args->system);
+}
+
+void gui_system_present_part(const GuiSystemRasterCfg *args)
+{
+    args->system->displayed = *args->raster;
+    args->system->border_active = args->border_active;
+    args->system->border_inactive = args->border_inactive;
+    if (args->system->closed || EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part))
+    {
+        return;
+    }
+    EMBED_CALL(system_border_set, SystemMacCtx, .system = args->system);
+    EMBED_CALL(system_draw_now, SystemMacCtx, .part = args->part, .system = args->system);
+}
+
+void gui_system_wake(const GuiSystemCfg *args)
+{
+    // a source's signal and the run loop's wake are safe from any thread
+    CFRunLoopSourceSignal(args->system->source);
+    CFRunLoopWakeUp(CFRunLoopGetMain());
+}
+
+int gui_system_refresh_wait(void)
+{
+    // the window draws through AppKit, which gives it no wait for the screen's refresh
+    return 0;
+}
+
+void gui_system_icon(const GuiSystemTitleIconCfg *args)
+{
+    const GuiRaster *const icon = args->taskbar_icon;
+    const unsigned long long pixels = (unsigned long long)icon->width * icon->height;
+    if ((pixels == 0ULL) || (pixels > (sizeof(s_icon_pixels) / sizeof(s_icon_pixels[0]))))
+    {
+        return;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = s_icon_pixels, .src = icon->pixels, .bytes = pixels * sizeof(GuiColor)});
+    const id pool = system_pool_open();
+    const size_t row_bytes = (size_t)icon->width * sizeof(GuiColor);
+    const CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, s_icon_pixels, row_bytes * icon->height, NULL);
+    // the icon's alpha is straight, not multiplied into its colors
+    const CGImageRef image =
+        CGImageCreate(icon->width, icon->height, 8u, 32u, row_bytes, s_color_space,
+                      kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaFirst, provider, NULL, false,
+                      kCGRenderingIntentDefault);
+    CGDataProviderRelease(provider);
+    if (image != NULL)
+    {
+        const id picture = ((id (*)(id, SEL, CGImageRef, CGSize))objc_msgSend)(
+            system_send(system_class("NSImage"), "alloc"), system_selector("initWithCGImage:size:"), image,
+            CGSizeMake((double)icon->width, (double)icon->height));
+        (void)system_send_id(system_application(), "setApplicationIconImage:", picture);
+        (void)system_send(picture, "release");
+        CGImageRelease(image);
+    }
+    system_pool_close(pool);
+}
+
+void gui_system_act(const GuiSystemCfg *args)
+{
+    GuiSystem *const system = args->system;
+    const id pool = system_pool_open();
+    if (args->act == GUI_ACT_MINIMIZE)
+    {
+        (void)system_send_id(system->window, "miniaturize:", (id)NULL);
+    }
+    else if (args->act == GUI_ACT_MAXIMIZE)
+    {
+        // The window fills the part of its screen that the Dock and the menu bar leave, or goes back to its frame
+        // before. A window of no border has no zoom of the system's
+        if (system->maximized)
+        {
+            system->maximized = 0;
+            system_frame_put(system->window, system->restored);
+        }
+        else
+        {
+            const id screen = system_send(system->window, "screen");
+            if (screen != NULL)
+            {
+                system->restored = system_rect(system->window, "frame");
+                system->maximized = 1;
+                system_frame_put(system->window, system_rect(screen, "visibleFrame"));
+            }
+        }
+        EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
+        (void)system_send(system->window, "invalidateShadow");
+    }
+    else if ((args->act == GUI_ACT_RAW_ON) || (args->act == GUI_ACT_RAW_OFF))
+    {
+        // the deltas of each motion of the mouse are its raw motion, with no speed curve of the system's
+        system->raw = args->act == GUI_ACT_RAW_ON;
+    }
+    else if (args->act == GUI_ACT_LOCK_ON)
+    {
+        // The pointer stays in the window's middle and the mouse moves it no more. The window's own cursor of no
+        // pixels stays on it. The warp takes a place from the top left of the main screen, in points
+        const CGRect frame = system_rect(system->window, "frame");
+        (void)CGAssociateMouseAndMouseCursorPosition(0);
+        (void)CGWarpMouseCursorPosition(CGPointMake(frame.origin.x + (frame.size.width / 2.0),
+                                                    system_main_height() - frame.origin.y - (frame.size.height / 2.0)));
+        system->locked = 1;
+    }
+    else if (args->act == GUI_ACT_LOCK_OFF)
+    {
+        (void)CGAssociateMouseAndMouseCursorPosition(1);
+        system->locked = 0;
+    }
+    else
+    {
+        system->events->closing(system->context);
+    }
+    system_pool_close(pool);
+}
+
+void gui_system_on_position(const GuiSystemPositionCfg *args)
+{
+    const id pool = system_pool_open();
+    // a window that fills its screen keeps the frame that it goes back to
+    const CGRect frame =
+        args->system_read->maximized ? args->system_read->restored : system_rect(args->system_read->window, "frame");
+    const double scale = system_main_scale();
+    // a place and sides in pixels are far inside what an int counts
+    args->position_out->x = (int)(frame.origin.x * scale);
+    args->position_out->y = (int)((system_main_height() - frame.origin.y - frame.size.height) * scale);
+    args->position_out->width = (unsigned int)((frame.size.width * scale) + 0.5);
+    args->position_out->height = (unsigned int)((frame.size.height * scale) + 0.5);
+    args->position_out->maximized = args->system_read->maximized;
+    system_pool_close(pool);
+}
+
+int gui_system_scale(const GuiSystemPositionCfg *args)
+{
+    // a scale in percent is a few hundred
+    return (int)((EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = args->system_read) * 100.0) + 0.5);
+}
+
+int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
+{
+    (void)args;
+    const id workspace = system_send(system_class("NSWorkspace"), "sharedWorkspace");
+    return system_bool(workspace, "accessibilityDisplayShouldReduceMotion") ? 1 : 0;
+}
+
+// The own surface of a pointer on macOS: a window of no border at the cursor's level over every window. It is clear
+// where its picture is, and a press goes through it to the window under it. Its layer shows the picture, from pixels
+// that this file keeps for as long as the layer shows them
+typedef struct
+{
+    id window;
+    int shown;
+} SystemPointer;
+static SystemPointer s_pointers[GUI_SYSTEM_POINTERS];
+static GuiColor s_pointer_pixels[GUI_SYSTEM_POINTERS][GUI_POINTER_PICTURE_MAX];
+
+// the surface `pointer` opened, off the screen, with its layer
+static void system_pointer_open(SystemPointer *pointer)
+{
+    system_begin();
+    pointer->window = ((id (*)(id, SEL, CGRect, unsigned long, unsigned long, BOOL))objc_msgSend)(
+        system_send(system_class("NSWindow"), "alloc"), system_selector("initWithContentRect:styleMask:backing:defer:"),
+        CGRectMake(0.0, 0.0, 1.0, 1.0), 0UL, SYSTEM_BACKING_BUFFERED, NO);
+    system_send_bool(pointer->window, "setReleasedWhenClosed:", NO);
+    system_send_bool(pointer->window, "setOpaque:", NO);
+    (void)system_send_id(pointer->window, "setBackgroundColor:", system_send(system_class("NSColor"), "clearColor"));
+    system_send_bool(pointer->window, "setHasShadow:", NO);
+    system_send_bool(pointer->window, "setIgnoresMouseEvents:", YES);
+    system_send_long(pointer->window, "setLevel:", (long)CGWindowLevelForKey(kCGCursorWindowLevelKey));
+    system_send_long(pointer->window, "setCollectionBehavior:",
+                     (long)(SYSTEM_JOIN_ALL_SPACES | SYSTEM_STATIONARY | SYSTEM_IGNORES_CYCLE));
+    system_send_bool(system_send(pointer->window, "contentView"), "setWantsLayer:", YES);
+}
+
+void gui_system_pointer_put(const GuiSystemPointerCfg *args)
+{
+    if (args->at >= GUI_SYSTEM_POINTERS)
+    {
+        return;
+    }
+    SystemPointer *const pointer = &s_pointers[args->at];
+    const id pool = system_pool_open();
+    if (pointer->window == NULL)
+    {
+        system_pointer_open(pointer);
+    }
+    // a surface whose window closed goes off the screen
+    if (!args->shown || (args->system_read == NULL) || args->system_read->closed)
+    {
+        if (pointer->shown)
+        {
+            (void)system_send_id(pointer->window, "orderOut:", (id)NULL);
+            pointer->shown = 0;
+        }
+        system_pool_close(pool);
+        return;
+    }
+    const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = args->system_read);
+    CGRect frame = system_rect(pointer->window, "frame");
+    const int pictured = (args->picture != NULL) && (args->width > 0u) && (args->height > 0u) &&
+                         (args->width <= GUI_POINTER_PIXELS_MAX) && (args->height <= GUI_POINTER_PIXELS_MAX);
+    if (pictured)
+    {
+        // the picture's pixels, each its color multiplied by its alpha, kept for the layer
+        GuiColor *const kept = s_pointer_pixels[args->at];
+        const size_t row_bytes = (size_t)args->width * sizeof(GuiColor);
+        memor.cpy(&(MemoriaCfg){.dst = kept, .src = args->picture, .bytes = row_bytes * args->height});
+        const CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, kept, row_bytes * args->height, NULL);
+        const CGImageRef image =
+            CGImageCreate(args->width, args->height, 8u, 32u, row_bytes, s_color_space,
+                          kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaPremultipliedFirst, provider, NULL,
+                          false, kCGRenderingIntentDefault);
+        CGDataProviderRelease(provider);
+        const id layer = system_send(system_send(pointer->window, "contentView"), "layer");
+        system_send_double(layer, "setContentsScale:", scale);
+        // Explicit cast takes the image as the object that the layer keeps, as Core Animation reads its contents
+        (void)system_send_id(layer, "setContents:", (id)image);
+        CGImageRelease(image);
+        frame.size = CGSizeMake((double)args->width / scale, (double)args->height / scale);
+    }
+    // the picture's top left at x, y of the client. A window of no border is its client alone
+    const CGRect client = system_rect(args->system_read->window, "frame");
+    frame.origin.x = client.origin.x + ((double)args->x / scale);
+    frame.origin.y = client.origin.y + client.size.height - ((double)args->y / scale) - frame.size.height;
+    system_frame_put(pointer->window, frame);
+    if (!pointer->shown)
+    {
+        (void)system_send(pointer->window, "orderFrontRegardless");
+        pointer->shown = 1;
+    }
+    system_pool_close(pool);
+}
+
+void gui_system_pointer_close(const GuiSystemPointerCfg *args)
+{
+    (void)args;
+    const id pool = system_pool_open();
+    for (unsigned int at = 0u; at < GUI_SYSTEM_POINTERS; at += 1u)
+    {
+        if (s_pointers[at].window != NULL)
+        {
+            (void)system_send_id(s_pointers[at].window, "orderOut:", (id)NULL);
+            (void)system_send(s_pointers[at].window, "close");
+            (void)system_send(s_pointers[at].window, "autorelease");
+        }
+        s_pointers[at] = (SystemPointer){NULL, 0};
+    }
+    system_pool_close(pool);
+}
+#endif

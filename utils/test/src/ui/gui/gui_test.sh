@@ -24,12 +24,15 @@ CC="${CC:-clang}"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid) ;;
-    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY=""; LIBRARIES=(-lpthread -lm) ;;
-    # The body of Linux speaks the X protocol through its own client, x11_wire.c, and links no library of X. A check of
-    # Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its entry, and the check
-    # defines program_main
+    # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
+    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
+            LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation) ;;
+    # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
+    # library of X. A check of Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its
+    # entry, and the check defines program_main
     *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"
-       BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"; LIBRARIES=(-nostdlib -static) ;;
+       BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"
+       BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"; LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
     HOST="$(uname -m)-alpine-linux-musl"
@@ -79,6 +82,7 @@ fi
 MODULES=()
 [ -n "$BODY" ] && MODULES+=("$BODY")
 [ -n "${BODY_CLIENT:-}" ] && MODULES+=("$BODY_CLIENT")
+[ -n "${BODY_REQUESTS:-}" ] && MODULES+=("$BODY_REQUESTS")
 while IFS= read -r source; do
     case "$source" in
         */main.c) ;;

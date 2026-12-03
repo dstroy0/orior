@@ -438,9 +438,11 @@ fi
 if [[ "$WINDOW" = 1 ]]; then
     case "$TARGET" in
         *windows*) BODY=("windows/windows_window.c"); GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
-        *darwin*) echo "  build failed: the window has no body for $TARGET"; exit 1 ;;
+        # the window of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
+        *darwin*) BODY=("posix/macos/macos_window.c")
+                  GUI_LIBRARIES=(-lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation) ;;
         # the window of Linux speaks the X protocol through its own client, and links no library of X
-        *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c"); GUI_LIBRARIES=() ;;
+        *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c" "posix/linux/x11_wire_requests.c"); GUI_LIBRARIES=() ;;
     esac
     GUI_SOURCES=()
     for part in "${BODY[@]}"; do

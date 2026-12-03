@@ -5,8 +5,8 @@
 # app, each on the system's own runner:
 #
 #   cli     the command line's checks on Ubuntu for x86-64 and for arm64, on Windows and on macOS;
-#   window  the window's C checks on Ubuntu for x86-64 and for arm64, on X's display in memory, and on
-#           Windows; macOS has no window to check.
+#   window  the window's C checks on Ubuntu for x86-64 and for arm64, on X's display in memory, on
+#           Windows and on macOS, after the build of the window itself.
 #
 # A push to main that changes the app's Markdown alone runs nothing; a pull request is matched by
 # all it changes. The job fails where any check fails.
@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
@@ -110,10 +110,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential clang clangd lld llvm cmake ninja-build libssl-dev xvfb fonts-dejavu-core
 
+      - name: The window's build
+        run: bash ui/cli/build.sh window
+
       - name: The window's checks
         if: runner.os == 'Linux'
         run: xvfb-run -a -s '-screen 0 1920x1080x24 -dpi 96' python utils/test/harness.py window check
 
       - name: The window's checks
-        if: runner.os == 'Windows'
+        if: runner.os != 'Linux'
         run: python utils/test/harness.py window check
