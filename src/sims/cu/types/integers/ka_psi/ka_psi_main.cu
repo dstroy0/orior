@@ -3,6 +3,9 @@
 // ka_psi_main.cu: products, the cover and main
 #include "ka_psi_internal.h"
 
+// The pool of the sim. The level tables of one run take one cell of about 52 MB, past the platform's least pool
+extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+
 // result = left . right; result is distinct from both
 static void psi_value_product(const PsiValue *left, const PsiValue *right, PsiValue *result)
 {

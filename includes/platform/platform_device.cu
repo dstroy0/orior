@@ -625,9 +625,6 @@ static_assert(PLATFORM_DEVICE_STAMP_PLACE + (2u * sizeof(unsigned long long)) <=
 // the nanoseconds that a wait for the device lasts at max where the program declares none
 #define PLATFORM_DEVICE_WAIT_NS (3600ULL * 1000000000ULL)
 
-// the nanoseconds of a wait for the device that the program declares: 0, which reads as PLATFORM_DEVICE_WAIT_NS
-EMBED_WEAK_ZERO(const unsigned long long, g_device_wait_ns)
-
 // The cell of the host pool that holds the staging region, the start of the region, and its address on the device.
 // The cell lives for the program, as the pool of the device does. Thus it is on the persistent tier
 static void *s_stage_cell;
@@ -637,9 +634,6 @@ static unsigned char *s_stage_device;
 // the arrivals of the blocks of every crossing so far, and the epoch of the last crossing
 static unsigned long long s_arrivals;
 static unsigned long long s_epoch;
-
-// the bytes of the pool of the device where the program declares none: 0, which reads as PLATFORM_DEVICE_POOL_BYTES
-EMBED_WEAK_ZERO(const unsigned long long, g_device_pool_bytes)
 
 // 1 once the host took the memory of the pool of the device
 static int s_device_storage_taken;

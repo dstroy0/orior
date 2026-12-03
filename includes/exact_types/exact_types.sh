@@ -197,7 +197,8 @@ exact_types_split_device_added()
 }
 
 # exact_types_device_line: the line of MMgr, the cellblock, the device hooks of the platform (platform_device.cu) and
-# the job interface of tessera (tessera_job.cu), in both passes. The host pass compiles the line and the cellblock as
+# the job interface of tessera (tessera_job.cu), in both passes. The defaults of the device's settings come on the host
+# alone. The host pass compiles the line and the cellblock as
 # C11, and the two .cu as C++. The device pass compiles all four groups to cubins, which the link of each program
 # that links the host objects takes. The interface of tessera crosses the bytes of a job in and out of the pool of the
 # device.
@@ -216,7 +217,13 @@ exact_types_device_line()
         return 1
     exact_types_split_built words "$PLATFORM_TOP/platform_device.cu" \
         "$EXACT_TYPES_REPO/src/cu/engine/runtime/daemon/tessera_job.cu" || return 1
-    EXACT_TYPES_DEVICE_LINE=("${line_objects[@]}" "${SHARED_OBJECTS[@]}")
+    local device_objects=("${SHARED_OBJECTS[@]}")
+    # the defaults of the device's settings, a unit of C on the host alone (platform_device_defaults.c)
+    caller=("${EXACT_TYPES_OBJECTS[@]+"${EXACT_TYPES_OBJECTS[@]}"}")
+    exact_types_compile "$PLATFORM_TOP/platform_device_defaults.c" || return 1
+    line_objects+=("${EXACT_TYPES_OBJECTS[@]}")
+    EXACT_TYPES_OBJECTS=("${caller[@]+"${caller[@]}"}")
+    EXACT_TYPES_DEVICE_LINE=("${line_objects[@]}" "${device_objects[@]}")
     return 0
 }
 
