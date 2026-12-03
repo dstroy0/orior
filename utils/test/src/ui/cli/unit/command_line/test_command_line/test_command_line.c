@@ -375,3 +375,63 @@ void test_a_console_command_that_no_part_runs_is_refused(void)
                           EMBED_CALL(cli_command_line_words_count_internal.console, CliCommandLineWordsCountCtx,
                                      .command = "no-such-part", .named = NULL, .words = NULL, .count = 0u));
 }
+
+// The places of the checks of a ring of places: four records, the ring's places, its turnstiles and its next ticket
+#define TEST_PLACES 4u
+static unsigned char s_place_records[TEST_PLACES][16];
+static EmbedTicketRingSlot s_place_slots[TEST_PLACES];
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
+
+// the ring of the places made empty, its next ticket 0
+static EmbedTicketRing test_places_begun(void)
+{
+    memor.set(&(MemoriaCfg){.dst = s_place_slots, .val = 0, .bytes = sizeof(s_place_slots)});
+    memor.set(&(MemoriaCfg){.dst = &s_place_turnstiles, .val = 0, .bytes = sizeof(s_place_turnstiles)});
+    EMBED_ATOMIC_STORE(&s_place_ticket, 0u);
+    return (EmbedTicketRing){.mask = TEST_PLACES - 1u, .slots = s_place_slots};
+}
+
+// A place taken through many laps of the ring leaves the other places to turn. Each take lands on a free place, and
+// never on the taken one
+void test_a_place_held_through_laps_leaves_the_others_to_turn(void)
+{
+    EmbedTicketRing ring = test_places_begun();
+    embed_word held_stamp = 0u;
+    const unsigned int held = cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket,
+                                                     &s_place_records[0][0], sizeof(s_place_records[0]), &held_stamp);
+    TEST_ASSERT_LESS_THAN_UINT(TEST_PLACES, held);
+    for (unsigned int round = 0u; round < (TEST_PLACES * 5u); round += 1u)
+    {
+        embed_word stamp = 0u;
+        const unsigned int place = cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket,
+                                                          &s_place_records[0][0], sizeof(s_place_records[0]), &stamp);
+        TEST_ASSERT_LESS_THAN_UINT(TEST_PLACES, place);
+        TEST_ASSERT_NOT_EQUAL_UINT(held, place);
+        cli_ticket_place_given(&ring, &s_place_turnstiles, stamp);
+    }
+    cli_ticket_place_given(&ring, &s_place_turnstiles, held_stamp);
+}
+
+// Every place taken: the take refuses with the count of the places. A place given back is the next one taken
+void test_a_take_with_every_place_held_is_refused_until_one_is_given(void)
+{
+    EmbedTicketRing ring = test_places_begun();
+    embed_word stamps[TEST_PLACES] = {0u};
+    unsigned int places[TEST_PLACES] = {0u};
+    for (unsigned int at = 0u; at < TEST_PLACES; at += 1u)
+    {
+        places[at] = cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket, &s_place_records[0][0],
+                                            sizeof(s_place_records[0]), &stamps[at]);
+        TEST_ASSERT_LESS_THAN_UINT(TEST_PLACES, places[at]);
+    }
+    embed_word refused = 0u;
+    TEST_ASSERT_EQUAL_UINT(TEST_PLACES, cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket,
+                                                               &s_place_records[0][0], sizeof(s_place_records[0]),
+                                                               &refused));
+    cli_ticket_place_given(&ring, &s_place_turnstiles, stamps[2]);
+    embed_word again = 0u;
+    TEST_ASSERT_EQUAL_UINT(places[2], cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket,
+                                                             &s_place_records[0][0], sizeof(s_place_records[0]),
+                                                             &again));
+}

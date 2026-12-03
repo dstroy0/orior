@@ -17,41 +17,19 @@ void cli_debug_run(void (*run)(void *context), void *context)
     cli_job_ring_run(&s_debug_jobs, run, context);
 }
 
-// The requests in their places, whether the code took each place, and the wake that each give of a place moves. Only a
-// job of the places' ring reads and writes the marks
+// The requests in their places, the stamp of each place's grant, and the wake that each give of a place moves. The
+// holder of a place alone reads and writes its request and its stamp
 static CliDebugAnswer s_answers[CLI_DEBUG_ANSWERS];
-static unsigned char s_answers_taken[CLI_DEBUG_ANSWERS];
+static embed_word s_answer_stamps[CLI_DEBUG_ANSWERS];
 static CliWake s_answers_wake = CLI_WAKE_INIT;
 
-// the jobs of the places of the requests, on a claim and job ring of their own
-static CliJobRing s_answer_jobs = CLI_JOB_RING_INIT(s_answer_jobs);
-
-// One take or one give of a place as a job: the place, CLI_DEBUG_ANSWERS where the take finds none free
-typedef struct
-{
-    unsigned int at;
-} DebugAnswerPlaceJob;
-
-// the first free place marked as taken, and its index put in the job
-static void debug_answer_place_taken_job(void *context)
-{
-    DebugAnswerPlaceJob *const job = context;
-    const unsigned char *const free_place =
-        memor.chr(&(MemoriaCfg){.src = s_answers_taken, .val = 0, .bytes = sizeof(s_answers_taken)});
-    // the free mark lies in the table of the marks, at or past its start
-    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_answers_taken) : CLI_DEBUG_ANSWERS;
-    if (job->at < CLI_DEBUG_ANSWERS)
-    {
-        s_answers_taken[job->at] = 1u;
-    }
-}
-
-// the place of the job marked as free
-static void debug_answer_place_given_job(void *context)
-{
-    const DebugAnswerPlaceJob *const job = context;
-    s_answers_taken[job->at] = 0u;
-}
+// The places of the requests as a ticket ring of embedded_types, one place for each request, behind its turnstiles. Then
+// the next ticket
+EMBED_STATIC_ASSERT((CLI_DEBUG_ANSWERS & (CLI_DEBUG_ANSWERS - 1u)) == 0u, "CLI_DEBUG_ANSWERS must be a power of two");
+static EmbedTicketRingSlot s_answer_slots[CLI_DEBUG_ANSWERS];
+static EmbedTicketRing s_answer_ring = {.mask = CLI_DEBUG_ANSWERS - 1u, .slots = s_answer_slots};
+static EmbedTurnstiles s_answer_turnstiles;
+static embed_atomic_u32 s_answer_ticket;
 
 typedef struct
 {
@@ -257,9 +235,14 @@ CliDebugAnswer *cli_debug_answer_alloc(void)
     while (answer == NULL)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_answers_wake);
-        DebugAnswerPlaceJob place = {CLI_DEBUG_ANSWERS};
-        cli_job_ring_run(&s_answer_jobs, debug_answer_place_taken_job, &place);
-        answer = (place.at < CLI_DEBUG_ANSWERS) ? &s_answers[place.at] : NULL;
+        embed_word stamp = 0u;
+        const unsigned int place = cli_ticket_place_taken(&s_answer_ring, &s_answer_turnstiles, &s_answer_ticket,
+                                                          (unsigned char *)s_answers, sizeof(s_answers[0]), &stamp);
+        answer = (place < CLI_DEBUG_ANSWERS) ? &s_answers[place] : NULL;
+        if (answer != NULL)
+        {
+            s_answer_stamps[place] = stamp;
+        }
         if (answer == NULL)
         {
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_answers_wake, .seen = wake_seen);
@@ -280,8 +263,7 @@ void cli_debug_answer_free(const CliDebugSessionCommandCtx *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     // the request lies in the table of the places, at or past its start
-    DebugAnswerPlaceJob place = {(unsigned int)(args->answer - s_answers)};
-    cli_job_ring_run(&s_answer_jobs, debug_answer_place_given_job, &place);
+    cli_ticket_place_given(&s_answer_ring, &s_answer_turnstiles, s_answer_stamps[args->answer - s_answers]);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_answers_wake);
 }
 

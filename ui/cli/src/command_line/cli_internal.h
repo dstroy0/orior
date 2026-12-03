@@ -359,9 +359,9 @@ EMBED_INLINE int cli_ticket_done(const EmbedTicketRing *ring, embed_u32 ticket)
            ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
 }
 
-// Whether the slot of the ticket `next` is ready for its grant. That is a zero word on the first lap of the ring, else
-// the released word of the ticket one lap before. A producer that grants only then keeps every live ticket within one
-// lap of the ring. The proofs of the ring need that, and the pop of the consumer in ticket order relies on it
+// Whether the place of the ticket `next` is ready for its grant on a ring whose consumer pops in ticket order. That is a
+// zero word on the first lap of the ring, else the released word of the ticket one lap before. The consumer waits for
+// the push of each ticket in turn, and so the producer grants each ticket that it takes, in its own place
 EMBED_INLINE int cli_ticket_room(const EmbedTicketRing *ring, embed_u32 next)
 {
     const embed_u64 current =
@@ -372,6 +372,49 @@ EMBED_INLINE int cli_ticket_room(const EmbedTicketRing *ring, embed_u32 next)
     return ((current == 0u) && (next < lap)) ||
            (((current & EMBED_TICKET_RELEASED_BIT) != 0u) &&
             (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) == next - lap));
+}
+
+// A place of the ring `ring` taken for a holder, on a ring with no consumer in ticket order. The places' records lie in
+// `records`, `record_bytes` each, one for each place. The call takes the next tickets, one lap of the ring at most. The
+// grant of a ticket lands on a zero or released place, and fails on a place that a holder has. The caller pushes the
+// record of the place that the grant lands on, and pops it as its holder. Returns the index of the place with its
+// stamp in `stamp_out`, or the place count where a holder has each place
+EMBED_INLINE unsigned int cli_ticket_place_taken(EmbedTicketRing *ring, EmbedTurnstiles *turnstiles,
+                                                 embed_atomic_u32 *next, unsigned char *records,
+                                                 unsigned long long record_bytes, embed_word *stamp_out)
+{
+    // Explicit cast narrows the place count, at max 2^31, to the width of an index
+    const unsigned int lap = (unsigned int)(ring->mask + 1u);
+    for (unsigned int tried = 0u; tried < lap; tried += 1u)
+    {
+        const embed_u32 ticket = EMBED_ATOMIC_ADD_32(next, 1u);
+        const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+        // Explicit cast carries the address of a local of this thread as the place that the passes enter at
+        const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
+        embed_u64 found = 0u;
+        if (EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, turnstiles, address, ring, stamp,
+                       &found))
+        {
+            // Explicit cast narrows the ticket's place, below the place count, to the width of an index
+            const unsigned int place = (unsigned int)(ticket & ring->mask);
+            unsigned char *const record = records + ((unsigned long long)place * record_bytes);
+            void *popped = NULL;
+            (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, turnstiles, address, ring, stamp,
+                             record, &found);
+            (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, turnstiles, address, ring, stamp,
+                             &popped, &found);
+            *stamp_out = stamp;
+            return place;
+        }
+    }
+    return lap;
+}
+
+// The place of the stamp `stamp` given back: released once every pass that began before the release ends
+EMBED_INLINE void cli_ticket_place_given(EmbedTicketRing *ring, EmbedTurnstiles *turnstiles, embed_word stamp)
+{
+    embed_u64 found = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, turnstiles, ring, stamp, &found);
 }
 
 // The priority that a thread or a program starts at (PLATFORM_PRIORITY_WORK and the rest, platform.h). Thus what must

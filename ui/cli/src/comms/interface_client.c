@@ -3,7 +3,7 @@
 // interface_client.c: a process's end of the interface, joined by its key. A thread reads what comes, and queues each
 // message on a channel that it listens on. It stores each answer for the thread that waits on it. The end writes what
 // it requests a frame at a time, and passes the region of a long body over with its frame
-#include "../command_line/job_ring.h"
+#include "../command_line/cli_internal.h"
 #include "../command_line/rings.h"
 #include "../text/text.h"
 #include "interface_internal.h"
@@ -32,38 +32,14 @@ struct CliIpcClient
 };
 static CliIpcClient s_clients[CLI_IPC_CLIENTS];
 
-// whether a thread holds each end. Only a job of the ends' ring reads and writes the marks
-static unsigned char s_taken[CLI_IPC_CLIENTS];
-
-// the jobs of the ends, on a claim and job ring of their own
-static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
-
-// One take or one give of an end as a job: the end's place, CLI_IPC_CLIENTS where the take finds none free
-typedef struct
-{
-    unsigned int at;
-} ClientPlaceJob;
-
-// the first free end marked as taken, and its index put in the job
-static void client_place_taken_job(void *context)
-{
-    ClientPlaceJob *const job = context;
-    const unsigned char *const free_place =
-        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
-    // the free mark lies in the table of the marks, at or past its start
-    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_IPC_CLIENTS;
-    if (job->at < CLI_IPC_CLIENTS)
-    {
-        s_taken[job->at] = 1u;
-    }
-}
-
-// the end of the job marked as free
-static void client_place_given_job(void *context)
-{
-    const ClientPlaceJob *const job = context;
-    s_taken[job->at] = 0u;
-}
+// The stamp of each end's grant, which the holder of the end alone reads and writes. Then the ends as a ticket ring of
+// embedded_types, one place for each end, behind its turnstiles, and the next ticket
+static embed_word s_stamps[CLI_IPC_CLIENTS];
+EMBED_STATIC_ASSERT((CLI_IPC_CLIENTS & (CLI_IPC_CLIENTS - 1u)) == 0u, "CLI_IPC_CLIENTS must be a power of two");
+static EmbedTicketRingSlot s_place_slots[CLI_IPC_CLIENTS];
+static EmbedTicketRing s_place_ring = {.mask = CLI_IPC_CLIENTS - 1u, .slots = s_place_slots};
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
 
 typedef struct
 {
@@ -266,9 +242,14 @@ static int client_request(const InterfaceClientCtx *args)
 
 CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
 {
-    ClientPlaceJob place = {CLI_IPC_CLIENTS};
-    cli_job_ring_run(&s_place_jobs, client_place_taken_job, &place);
-    CliIpcClient *const client = (place.at < CLI_IPC_CLIENTS) ? &s_clients[place.at] : NULL;
+    embed_word stamp = 0u;
+    const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+                                                      (unsigned char *)s_clients, sizeof(s_clients[0]), &stamp);
+    CliIpcClient *const client = (place < CLI_IPC_CLIENTS) ? &s_clients[place] : NULL;
+    if (client != NULL)
+    {
+        s_stamps[place] = stamp;
+    }
     if (client == NULL)
     {
         mmgr_line_put(args->err_msg, "this process has the maximum number of interface ends");
@@ -325,7 +306,7 @@ CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
     {
         EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &client->end);
         client->answer = NULL;
-        cli_job_ring_run(&s_place_jobs, client_place_given_job, &place);
+        cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
     return client;
@@ -358,8 +339,7 @@ void cli_ipc_leave(const CliIpcClientCfg *args)
     EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &args->client->end);
     args->client->answer = NULL;
     // the end lies in the table of the ends, at or past its start
-    ClientPlaceJob place = {(unsigned int)(args->client - s_clients)};
-    cli_job_ring_run(&s_place_jobs, client_place_given_job, &place);
+    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[args->client - s_clients]);
 }
 
 int cli_ipc_listen(const CliIpcErrMsgCfg *args)

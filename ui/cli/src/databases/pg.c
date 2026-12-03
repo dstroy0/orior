@@ -3,7 +3,7 @@
 // pg.c: a PostgreSQL connection's messages, read off the socket through a capacity of their own, and sent whole. Also a
 // statement started by the simple query protocol, with its rows read a page at a time. Last, a running statement
 // stopped by a cancel request
-#include "../command_line/job_ring.h"
+#include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
 #include "../machine/net.h"
 #include "../text/json_tree.h"
@@ -11,41 +11,18 @@
 #include "embed_types.h"
 #include "pg_internal.h"
 
-// The records of the links, one for each link open at once, and whether a link holds each place. A record holds its
+// The records of the links, one for each link open at once, and the stamp of each place's grant. A record holds its
 // socket and its password. Thus the records stay fixed outside the pool, where they punch no hole in the persistent
-// tier. Only a job of the places' ring reads and writes the marks
+// tier. The holder of a place alone reads and writes its record and its stamp
 static CliPg s_places[CLI_PG_LINKS];
-static unsigned char s_taken[CLI_PG_LINKS];
+static embed_word s_stamps[CLI_PG_LINKS];
 
-// the jobs of the places, on a claim and job ring of their own
-static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
-
-// One take or one give of a place as a job: the place, CLI_PG_LINKS where the take finds none free
-typedef struct
-{
-    unsigned int at;
-} PgPlaceJob;
-
-// the first free place marked as taken, and its index put in the job
-static void pg_place_taken_job(void *context)
-{
-    PgPlaceJob *const job = context;
-    const unsigned char *const free_place =
-        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
-    // the free mark lies in the table of the marks, at or past its start
-    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_PG_LINKS;
-    if (job->at < CLI_PG_LINKS)
-    {
-        s_taken[job->at] = 1u;
-    }
-}
-
-// the place of the job marked as free
-static void pg_place_given_job(void *context)
-{
-    const PgPlaceJob *const job = context;
-    s_taken[job->at] = 0u;
-}
+// The places as a ticket ring of embedded_types, one place for each record, behind its turnstiles. Then the next ticket
+EMBED_STATIC_ASSERT((CLI_PG_LINKS & (CLI_PG_LINKS - 1u)) == 0u, "CLI_PG_LINKS must be a power of two");
+static EmbedTicketRingSlot s_place_slots[CLI_PG_LINKS];
+static EmbedTicketRing s_place_ring = {.mask = CLI_PG_LINKS - 1u, .slots = s_place_slots};
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
 
 typedef struct
 {
@@ -283,13 +260,15 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
         return NULL;
     }
     CliPg *pg = NULL;
-    PgPlaceJob place = {CLI_PG_LINKS};
-    cli_job_ring_run(&s_place_jobs, pg_place_taken_job, &place);
-    pg = (place.at < CLI_PG_LINKS) ? &s_places[place.at] : NULL;
+    embed_word stamp = 0u;
+    const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+    pg = (place < CLI_PG_LINKS) ? &s_places[place] : NULL;
     if (pg != NULL)
     {
         memor.set(&(MemoriaCfg){.dst = pg, .val = 0, .bytes = sizeof(*pg)});
-        pg->place = place.at;
+        pg->place = place;
+        s_stamps[place] = stamp;
     }
     if (pg == NULL)
     {
@@ -314,7 +293,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
         mmgr_zero_buf(pg, sizeof(*pg));
-        cli_job_ring_run(&s_place_jobs, pg_place_given_job, &place);
+        cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
     EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &pg->socket, .milliseconds = within);
@@ -325,7 +304,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
         EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &pg->socket);
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
         mmgr_zero_buf(pg, sizeof(*pg));
-        cli_job_ring_run(&s_place_jobs, pg_place_given_job, &place);
+        cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
     EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &pg->socket, .milliseconds = 0u);
@@ -339,7 +318,7 @@ void cli_pg_close(const CliPgFailureSqlCfg *args)
                      .parts = NULL, .sizes = NULL, .count = 0u, .failure = &failure);
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &args->pg->socket);
     // the password lies in the link's record, zeroed as it closes. Then its place goes free
-    PgPlaceJob place = {args->pg->place};
+    const unsigned int place = args->pg->place;
     mmgr_zero_buf(args->pg, sizeof(*args->pg));
-    cli_job_ring_run(&s_place_jobs, pg_place_given_job, &place);
+    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }

@@ -5,47 +5,24 @@
 // and makes it again, tunnel and all, where its connection broke. Also the session's zone, and the statement that each
 // link runs, stopped from another thread.
 //
-// Each connection is a record of its place. A job of the places' ring takes the place as the connection opens, and
-// another gives it back as it closes. A stop goes inside a pass of the connection's turnstiles. A link's stop goes to 0
-// and the passes drain before the link closes. Thus no stop reaches a closed link
-#include "../command_line/job_ring.h"
+// Each connection is a record of its place, a place of the places' ticket ring. The grant of a place takes the place as
+// the connection opens, and its release gives it back as it closes. A stop goes inside a pass of the connection's
+// turnstiles. A link's stop goes to 0 and the passes drain before the link closes. Thus no stop reaches a closed link
+#include "../command_line/cli_internal.h"
 #include "db_internal.h"
 
-// The records of the connections, one for each connection open at once, and whether a connection holds each place. A
-// record holds its link and its password. Thus the records stay fixed outside the pool, where they punch no hole in the
-// persistent tier. Only a job of the places' ring reads and writes the marks
+// The records of the connections, one for each connection open at once, and the stamp of each place's grant. A record
+// holds its link and its password. Thus the records stay fixed outside the pool, where they punch no hole in the
+// persistent tier. The holder of a place alone reads and writes its record and its stamp
 static CliDbOpen s_places[CLI_DB_OPENS];
-static unsigned char s_taken[CLI_DB_OPENS];
+static embed_word s_stamps[CLI_DB_OPENS];
 
-// the jobs of the places, on a claim and job ring of their own
-static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
-
-// One take or one give of a place as a job: the place, CLI_DB_OPENS where the take finds none free
-typedef struct
-{
-    unsigned int at;
-} DbOpenPlaceJob;
-
-// the first free place marked as taken, and its index put in the job
-static void db_open_place_taken_job(void *context)
-{
-    DbOpenPlaceJob *const job = context;
-    const unsigned char *const free_place =
-        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
-    // the free mark lies in the table of the marks, at or past its start
-    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_DB_OPENS;
-    if (job->at < CLI_DB_OPENS)
-    {
-        s_taken[job->at] = 1u;
-    }
-}
-
-// the place of the job marked as free
-static void db_open_place_given_job(void *context)
-{
-    const DbOpenPlaceJob *const job = context;
-    s_taken[job->at] = 0u;
-}
+// The places as a ticket ring of embedded_types, one place for each record, behind its turnstiles. Then the next ticket
+EMBED_STATIC_ASSERT((CLI_DB_OPENS & (CLI_DB_OPENS - 1u)) == 0u, "CLI_DB_OPENS must be a power of two");
+static EmbedTicketRingSlot s_place_slots[CLI_DB_OPENS];
+static EmbedTicketRing s_place_ring = {.mask = CLI_DB_OPENS - 1u, .slots = s_place_slots};
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
 
 typedef struct
 {
@@ -134,12 +111,14 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
 {
     const CliDbConnection *config = args->config;
     CliDbOpen *open = NULL;
-    DbOpenPlaceJob place = {CLI_DB_OPENS};
-    cli_job_ring_run(&s_place_jobs, db_open_place_taken_job, &place);
-    if (place.at < CLI_DB_OPENS)
+    embed_word stamp = 0u;
+    const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+    if (place < CLI_DB_OPENS)
     {
-        open = &s_places[place.at];
+        open = &s_places[place];
         memor.set(&(MemoriaCfg){.dst = open, .val = 0, .bytes = sizeof(*open)});
+        s_stamps[place] = stamp;
     }
     if (open == NULL)
     {
@@ -223,10 +202,10 @@ void cli_db_close(const CliDbErrMsgCfg *args)
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = args->open->results.path);
     }
     // the record lies in the table of the places, at or past its start
-    DbOpenPlaceJob place = {(unsigned int)(args->open - s_places)};
+    const unsigned int place = (unsigned int)(args->open - s_places);
     // the connection's password lies in its record, zeroed as it closes. Then its place goes free
     mmgr_zero_buf(args->open, sizeof(*args->open));
-    cli_job_ring_run(&s_place_jobs, db_open_place_given_job, &place);
+    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }
 
 // a link taken and passed to `work`, made first where it is none, and let go where its connection broke. The next

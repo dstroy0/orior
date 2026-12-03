@@ -5,47 +5,24 @@
 // its rows a few lines at a time, and sends an interrupt from another thread. Each process's place is a cell taken as
 // it opens and given back as it closes. Its place here is empty while none is open in it
 #include "../command_line/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../command_line/cli_internal.h"
 #include "../servers/lsp.h"
 #include "../tests/test_runs.h"
 #include "../text/text.h"
 #include "db_internal.h"
 
-// The records of the databases, one for each database open at once, and whether a database holds each place. A record
+// The records of the databases, one for each database open at once, and the stamp of each place's grant. A record
 // holds its child process. Thus the records stay fixed outside the pool, where they punch no hole in the persistent
-// tier. Only a job of the places' ring reads and writes the marks
+// tier. The holder of a place alone reads and writes its record and its stamp
 static CliDbLite s_places[CLI_DB_LITES];
-static unsigned char s_taken[CLI_DB_LITES];
+static embed_word s_stamps[CLI_DB_LITES];
 
-// the jobs of the places, on a claim and job ring of their own
-static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
-
-// One take or one give of a place as a job: the place, CLI_DB_LITES where the take finds none free
-typedef struct
-{
-    unsigned int at;
-} DbLitePlaceJob;
-
-// the first free place marked as taken, and its index put in the job
-static void db_lite_place_taken_job(void *context)
-{
-    DbLitePlaceJob *const job = context;
-    const unsigned char *const free_place =
-        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
-    // the free mark lies in the table of the marks, at or past its start
-    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_DB_LITES;
-    if (job->at < CLI_DB_LITES)
-    {
-        s_taken[job->at] = 1u;
-    }
-}
-
-// the place of the job marked as free
-static void db_lite_place_given_job(void *context)
-{
-    const DbLitePlaceJob *const job = context;
-    s_taken[job->at] = 0u;
-}
+// The places as a ticket ring of embedded_types, one place for each record, behind its turnstiles. Then the next ticket
+EMBED_STATIC_ASSERT((CLI_DB_LITES & (CLI_DB_LITES - 1u)) == 0u, "CLI_DB_LITES must be a power of two");
+static EmbedTicketRingSlot s_place_slots[CLI_DB_LITES];
+static EmbedTicketRing s_place_ring = {.mask = CLI_DB_LITES - 1u, .slots = s_place_slots};
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
 
 typedef struct
 {
@@ -263,12 +240,14 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
         return NULL;
     }
     CliDbLite *lite = NULL;
-    DbLitePlaceJob place = {CLI_DB_LITES};
-    cli_job_ring_run(&s_place_jobs, db_lite_place_taken_job, &place);
-    if (place.at < CLI_DB_LITES)
+    embed_word stamp = 0u;
+    const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+    if (place < CLI_DB_LITES)
     {
-        lite = &s_places[place.at];
+        lite = &s_places[place];
         memor.set(&(MemoriaCfg){.dst = lite, .val = 0, .bytes = sizeof(*lite)});
+        s_stamps[place] = stamp;
     }
     if (lite == NULL)
     {
@@ -296,7 +275,7 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
         mmgr_line_put_n(&line, err_msg.out, err_msg.at);
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure, .message = message);
-        cli_job_ring_run(&s_place_jobs, db_lite_place_given_job, &place);
+        cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
     char request[CLI_PATH_MAX_LEN * 2u];
@@ -330,8 +309,7 @@ void cli_db_lite_close(const CliDbErrMsgCtx *args)
     (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &args->lite->child);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &args->lite->child);
     // the record lies in the table of the places, at or past its start
-    DbLitePlaceJob place = {(unsigned int)(args->lite - s_places)};
-    cli_job_ring_run(&s_place_jobs, db_lite_place_given_job, &place);
+    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[args->lite - s_places]);
 }
 
 int cli_db_lite_interrupt(const CliDbErrMsgCtx *args)

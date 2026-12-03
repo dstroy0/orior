@@ -3,47 +3,24 @@
 // mysql_sign.c: a MySQL connection made and let go. The call reads the server's handshake, and sends the answer to its
 // scramble as the account's plugin requires. It follows a switch to another plugin. Where caching_sha2_password
 // requires the whole password over a connection with no encryption, the call seals it by the server's RSA key
-#include "../command_line/job_ring.h"
+#include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
 #include "../machine/net.h"
 #include "../text/json_tree.h"
 #include "mysql_internal.h"
 
-// The records of the links, one for each link open at once, and whether a link holds each place. A record holds its
+// The records of the links, one for each link open at once, and the stamp of each place's grant. A record holds its
 // socket and its password. Thus the records stay fixed outside the pool, where they punch no hole in the persistent
-// tier. Only a job of the places' ring reads and writes the marks
+// tier. The holder of a place alone reads and writes its record and its stamp
 static CliMysql s_places[CLI_MYSQL_LINKS];
-static unsigned char s_taken[CLI_MYSQL_LINKS];
+static embed_word s_stamps[CLI_MYSQL_LINKS];
 
-// the jobs of the places, on a claim and job ring of their own
-static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
-
-// One take or one give of a place as a job: the place, CLI_MYSQL_LINKS where the take finds none free
-typedef struct
-{
-    unsigned int at;
-} MysqlPlaceJob;
-
-// the first free place marked as taken, and its index put in the job
-static void mysql_place_taken_job(void *context)
-{
-    MysqlPlaceJob *const job = context;
-    const unsigned char *const free_place =
-        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
-    // the free mark lies in the table of the marks, at or past its start
-    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_MYSQL_LINKS;
-    if (job->at < CLI_MYSQL_LINKS)
-    {
-        s_taken[job->at] = 1u;
-    }
-}
-
-// the place of the job marked as free
-static void mysql_place_given_job(void *context)
-{
-    const MysqlPlaceJob *const job = context;
-    s_taken[job->at] = 0u;
-}
+// The places as a ticket ring of embedded_types, one place for each record, behind its turnstiles. Then the next ticket
+EMBED_STATIC_ASSERT((CLI_MYSQL_LINKS & (CLI_MYSQL_LINKS - 1u)) == 0u, "CLI_MYSQL_LINKS must be a power of two");
+static EmbedTicketRingSlot s_place_slots[CLI_MYSQL_LINKS];
+static EmbedTicketRing s_place_ring = {.mask = CLI_MYSQL_LINKS - 1u, .slots = s_place_slots};
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
 
 typedef struct
 {
@@ -405,13 +382,15 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
         return NULL;
     }
     CliMysql *mysql = NULL;
-    MysqlPlaceJob place = {CLI_MYSQL_LINKS};
-    cli_job_ring_run(&s_place_jobs, mysql_place_taken_job, &place);
-    mysql = (place.at < CLI_MYSQL_LINKS) ? &s_places[place.at] : NULL;
+    embed_word stamp = 0u;
+    const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+    mysql = (place < CLI_MYSQL_LINKS) ? &s_places[place] : NULL;
     if (mysql != NULL)
     {
         memor.set(&(MemoriaCfg){.dst = mysql, .val = 0, .bytes = sizeof(*mysql)});
-        mysql->place = place.at;
+        mysql->place = place;
+        s_stamps[place] = stamp;
     }
     if (mysql == NULL)
     {
@@ -468,7 +447,7 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     {
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
         mmgr_zero_buf(mysql, sizeof(*mysql));
-        cli_job_ring_run(&s_place_jobs, mysql_place_given_job, &place);
+        cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
     return mysql;
@@ -483,7 +462,7 @@ void cli_mysql_close(const CliMysqlFailureSqlCfg *args)
                      .size = sizeof(quit), .failure = &failure);
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &args->mysql_out->socket);
     // the password lies in the link's record, zeroed as it closes. Then its place goes free
-    MysqlPlaceJob place = {args->mysql_out->place};
+    const unsigned int place = args->mysql_out->place;
     mmgr_zero_buf(args->mysql_out, sizeof(*args->mysql_out));
-    cli_job_ring_run(&s_place_jobs, mysql_place_given_job, &place);
+    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }

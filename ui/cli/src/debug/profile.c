@@ -5,7 +5,7 @@
 // the program's end
 #include "profile.h"
 #include "../command_line/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../command_line/cli_internal.h"
 #include "../servers/lsp.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -41,49 +41,25 @@ typedef struct
 // The start of the lines the shim writes its counts on
 #define CLI_PROFILE_MARK "\x1eorior-profile "
 
-// The profiles in their places, and whether a profile holds each place. Only a job of the places' ring reads and
-// writes the marks
+// The profiles in their places, and the stamp of each place's grant. The holder of a place alone reads and writes its
+// profile and its stamp
 static CliProfile s_profiles[CLI_PROFILES];
-static unsigned char s_taken[CLI_PROFILES];
+static embed_word s_stamps[CLI_PROFILES];
 static CliProfile *s_running;
 static CliWake s_wake = CLI_WAKE_INIT;
 
-// the jobs of the places, on a claim and job ring of their own
-static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
-
-// One take or one give of a place as a job: the place, CLI_PROFILES where the take finds none free
-typedef struct
-{
-    unsigned int at;
-} ProfilePlaceJob;
-
-// the first free place marked as taken, and its index put in the job
-static void profile_place_taken_job(void *context)
-{
-    ProfilePlaceJob *const job = context;
-    const unsigned char *const free_place =
-        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
-    // the free mark lies in the table of the marks, at or past its start
-    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_PROFILES;
-    if (job->at < CLI_PROFILES)
-    {
-        s_taken[job->at] = 1u;
-    }
-}
-
-// the place of the job marked as free
-static void profile_place_given_job(void *context)
-{
-    const ProfilePlaceJob *const job = context;
-    s_taken[job->at] = 0u;
-}
+// The places as a ticket ring of embedded_types, one place for each profile, behind its turnstiles. Then the next ticket
+EMBED_STATIC_ASSERT((CLI_PROFILES & (CLI_PROFILES - 1u)) == 0u, "CLI_PROFILES must be a power of two");
+static EmbedTicketRingSlot s_place_slots[CLI_PROFILES];
+static EmbedTicketRing s_place_ring = {.mask = CLI_PROFILES - 1u, .slots = s_place_slots};
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
 
 // the place of the profile `profile` given back
 static void profile_place_given(CliProfile *profile)
 {
     // the profile lies in the table of the places, at or past its start
-    ProfilePlaceJob place = {(unsigned int)(profile - s_profiles)};
-    cli_job_ring_run(&s_place_jobs, profile_place_given_job, &place);
+    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[profile - s_profiles]);
 }
 
 typedef struct
@@ -374,9 +350,14 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
     while (profile == NULL)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-        ProfilePlaceJob place = {CLI_PROFILES};
-        cli_job_ring_run(&s_place_jobs, profile_place_taken_job, &place);
-        profile = (place.at < CLI_PROFILES) ? &s_profiles[place.at] : NULL;
+        embed_word stamp = 0u;
+        const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+                                                          (unsigned char *)s_profiles, sizeof(s_profiles[0]), &stamp);
+        profile = (place < CLI_PROFILES) ? &s_profiles[place] : NULL;
+        if (profile != NULL)
+        {
+            s_stamps[place] = stamp;
+        }
         if (profile == NULL)
         {
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);

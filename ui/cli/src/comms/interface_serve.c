@@ -5,7 +5,7 @@
 // queue between them. A body past the capacity of a queued message goes in a region of the transfer layer
 #include "interface_serve.h"
 #include "../command_line/callback_cfg.h"
-#include "../command_line/job_ring.h"
+#include "../command_line/cli_internal.h"
 #include "../command_line/rings.h"
 #include "comms_internal.h"
 
@@ -13,38 +13,14 @@
 
 CliIpcServed g_cli_ipc_served = {0};
 
-// whether a joined process holds each place. Only a job of the places' ring reads and writes the marks
-static unsigned char s_taken[CLI_IPC_JOINED];
-
-// the jobs of the places, on a claim and job ring of their own
-static CliJobRing s_place_jobs = CLI_JOB_RING_INIT(s_place_jobs);
-
-// One take or one give of a place as a job: the place, CLI_IPC_JOINED where the take finds none free
-typedef struct
-{
-    unsigned int at;
-} ServePlaceJob;
-
-// the first free place marked as taken, and its index put in the job
-static void serve_place_taken_job(void *context)
-{
-    ServePlaceJob *const job = context;
-    const unsigned char *const free_place =
-        memor.chr(&(MemoriaCfg){.src = s_taken, .val = 0, .bytes = sizeof(s_taken)});
-    // the free mark lies in the table of the marks, at or past its start
-    job->at = (free_place != NULL) ? (unsigned int)(free_place - s_taken) : CLI_IPC_JOINED;
-    if (job->at < CLI_IPC_JOINED)
-    {
-        s_taken[job->at] = 1u;
-    }
-}
-
-// the place of the job marked as free
-static void serve_place_given_job(void *context)
-{
-    const ServePlaceJob *const job = context;
-    s_taken[job->at] = 0u;
-}
+// The stamp of each place's grant, which the holder of the place alone reads and writes. Then the places as a ticket
+// ring of embedded_types, one place for each joined process, behind its turnstiles, and the next ticket
+static embed_word s_stamps[CLI_IPC_JOINED];
+EMBED_STATIC_ASSERT((CLI_IPC_JOINED & (CLI_IPC_JOINED - 1u)) == 0u, "CLI_IPC_JOINED must be a power of two");
+static EmbedTicketRingSlot s_place_slots[CLI_IPC_JOINED];
+static EmbedTicketRing s_place_ring = {.mask = CLI_IPC_JOINED - 1u, .slots = s_place_slots};
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
 
 // the listener that the interface joins through
 static CliIpcListener s_listener;
@@ -215,8 +191,7 @@ EMBED_INLINE void serve_thread_end(const InterfaceServeCtx *args)
         return;
     }
     EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &args->joined->end);
-    ServePlaceJob place = {args->joined->place};
-    cli_job_ring_run(&s_place_jobs, serve_place_given_job, &place);
+    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[args->joined->place]);
 }
 
 // the process's end, which takes no more: the code lets its reader go, and writes nothing more
@@ -410,14 +385,18 @@ static void serve_accept(void *context)
         }
         // a joined process's record, frame, queued bodies and answer are the buffers of its two threads. Thus they
         // stand fixed outside the pool, one set for each place, where they punch no hole in the persistent tier. The
-        // mark of a place guards its set
+        // grant of a place's place guards its set
         static CliIpcJoined s_places[CLI_IPC_JOINED];
         static char s_bytes[CLI_IPC_JOINED]
                            [CLI_IPC_FRAME + (CLI_IPC_ENTRIES * CLI_IPC_ENTRY_BODY) + CLI_IPC_SERVE_ANSWER];
-        ServePlaceJob taken = {CLI_IPC_JOINED};
-        cli_job_ring_run(&s_place_jobs, serve_place_taken_job, &taken);
-        const unsigned int place = taken.at;
+        embed_word stamp = 0u;
+        const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+                                                          (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
         CliIpcJoined *const joined = (place < CLI_IPC_JOINED) ? &s_places[place] : NULL;
+        if (joined != NULL)
+        {
+            s_stamps[place] = stamp;
+        }
         if (joined != NULL)
         {
             memor.set(&(MemoriaCfg){.dst = joined, .val = 0, .bytes = sizeof(*joined)});
