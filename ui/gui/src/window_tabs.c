@@ -889,6 +889,26 @@ int window_item_checked(const CliItem *item)
     {
         return (g_window != NULL) && g_window->scroll_smooth;
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "past-ends"))
+    {
+        return cli_view_past_ends();
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "split"))
+    {
+        return cli_view_beside() >= 0;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "bracket-pairs"))
+    {
+        return (g_window != NULL) && g_window->editor.pairs;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "flick-scroll"))
+    {
+        return (g_window != NULL) && g_window->flick_scroll;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "focus-follows"))
+    {
+        return (g_window != NULL) && g_window->focus_follows;
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "whitespace"))
     {
         return (g_window != NULL) && g_window->editor.whitespace;

@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// frame_test.c: the frame's check: the parts arranged for a window's size are where the page is them, the bar
-// across the top, the status bar across the foot, the side_menu down the left, the frame's gap down the right, the work
-// between them with the tabs row at its head, the map's column at its right and the editor filling the rest, each
-// scaled with the system's scale; and the preview taking the editor's right half beside the text or its whole
-// rectangle alone
+// frame_test.c: the check of the frame. The parts arranged for the size of a window are where the page puts them.
+// The bar goes across the top, the status bar across the foot and the side_menu down the left. The gap of the frame
+// goes down the right. The work is between them with the tabs row at its head and the column of the map at its right.
+// The editor fills the rest, and the scale of the system scales each part.
+//
+// The preview takes the right half of the editor beside the text, or its whole rectangle alone. The split takes one
+// half of the editor, and the editor keeps the other half
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../includes/window/scrollbar.h"
@@ -146,6 +148,29 @@ int program_main(int word_count, char **words)
     cli_check(same(frame.editor, whole.x, whole.y, whole.width - 10 - GUI_SCROLLBAR_STANDOFF, whole.height - 10) &&
                   EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.preview),
               "off again, the editor has its rectangle back");
+    const int across = (whole.width - GUI_SPLIT_GAP) / 2;
+    const int down = (whole.height - GUI_SPLIT_GAP) / 2;
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &frame, .displayed = GUI_FRAME_SPLIT_RIGHT);
+    cli_check(same(frame.editor, whole.x, whole.y, across - 10 - GUI_SCROLLBAR_STANDOFF, whole.height - 10) &&
+                  same(frame.split, whole.x + across + GUI_SPLIT_GAP, whole.y, whole.width - across - GUI_SPLIT_GAP,
+                       whole.height),
+              "split right, the editor keeps the left half with its scrollbars and the split takes the right half "
+              "past a gap");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &frame, .displayed = GUI_FRAME_SPLIT_RIGHT,
+               .second = 1);
+    cli_check(same(frame.split, whole.x, whole.y, across, whole.height) &&
+                  same(frame.editor, whole.x + across + GUI_SPLIT_GAP, whole.y,
+                       whole.width - across - GUI_SPLIT_GAP - 10 - GUI_SCROLLBAR_STANDOFF, whole.height - 10),
+              "with the keys in the second half, the editor takes the right half and the split the left");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &frame, .displayed = GUI_FRAME_SPLIT_DOWN);
+    cli_check(same(frame.editor, whole.x, whole.y, whole.width - 10 - GUI_SCROLLBAR_STANDOFF, down - 10) &&
+                  same(frame.split, whole.x, whole.y + down + GUI_SPLIT_GAP, whole.width,
+                       whole.height - down - GUI_SPLIT_GAP),
+              "split down, the editor keeps the upper half and the split takes the lower half past a gap");
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &frame, .displayed = GUI_FRAME_SPLIT_OFF);
+    cli_check(same(frame.editor, whole.x, whole.y, whole.width - 10 - GUI_SCROLLBAR_STANDOFF, whole.height - 10) &&
+                  EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.split),
+              "split off, the editor has its rectangle back and the split has none");
 
     EMBED_CALL(gui_frame_displayed.terminal, GuiFrameDisplayedCfg, .frame = &frame, .height = 240);
     cli_check(
@@ -199,8 +224,8 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.map),
               "a window too small has a map of none");
 
-    // the claim: the work takes the window less the gap, the bar, the side_menu and the status bar off it, the tabs row
-    // and the map away
+    // The claim: the work takes the window less the gap. The bar, the side_menu and the status bar go off it, and the
+    // tabs row and the map go away
     EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     GuiAutohideNumbers numbers = frame.claim;
     cli_check(EMBED_CALL(gui_frame_holes_table.holes, GuiFrameHolesCfg, .frame_read = &frame, .holes = NULL) == 0u,
@@ -256,7 +281,7 @@ int program_main(int word_count, char **words)
     cli_check((frame.tabs_share == (11 * GUI_FIXED_ONE) / 16) && (frame.tabs.height == 22),
               "the row's share is at the sixteenth nearest the claim's, its height at the claim's own share");
     // the head revealed: the bar comes in as a pane the gap down from the top, past the wordmark's corner. The work
-    // stays until the capacity is taken, then moves down under the bar
+    // stays until the bar takes the capacity, then moves down under the bar
     numbers.claim = GUI_FIXED_ONE;
     numbers.reveal_top = GUI_FIXED_ONE;
     numbers.reveal_down = GUI_FIXED_ONE;
@@ -333,8 +358,8 @@ int program_main(int word_count, char **words)
     numbers.reveal_right = GUI_FIXED_ONE;
     claimed(&frame, &numbers);
     cli_check(frame.map.width == 84, "the right revealed brings the map's column back");
-    // the lag: a pane spans from its part's place to the place at its reveal's lagged number, its far edge trailing
-    // as it comes in, its near edge as it goes, and the contents in the part's own rectangle
+    // The lag: a pane spans from the place of its part to the place at the lagged number of its reveal. Its far edge
+    // trails as it comes in, and its near edge trails as it goes. The contents stay in the own rectangle of the part
     numbers.reveal_bottom = 0;
     numbers.inset_bottom = 0;
     numbers.reveal_right = 0;

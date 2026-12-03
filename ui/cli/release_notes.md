@@ -19,6 +19,10 @@
 - The menu key and Shift+F10 open the editor menu at the caret.
 - Macros > Retain Last Macro keeps the recorded macro with a name. Play Back Last Macro plays it by name.
 - Macros > Keys sets a key combination that plays a retained macro.
+- View > Cursor Past Line Ends lets the cursor go past the end of a line. Text that you type there comes after spaces that fill the cells to it.
+- View > Split Right and Split Down show a second file beside the editor. A press on the second half, or Move to Next Split, gives it the keys. Unsplit closes it.
+- Open in Next Split opens a file in the other half. Split Right and Split Down on a tab put the file of that tab beside the editor.
+- View > Bracket Pair Colorization shows each bracket of a pair in a color of its depth.
 
 ## Navigation
 
@@ -46,6 +50,7 @@
 ## Run, Debug and Test
 
 - A row in the Run pane starts, stops or edits its job, or copies its path. A line row copies the line or the full output.
+- Select all on a line row selects each line of the run. Copy then copies all of them.
 - Toggle Breakpoint puts a dot on a line. The project keeps its breakpoints between runs.
 - Debug File starts a debug session that stops at the breakpoints.
 - Run Failed Tests runs the tests that failed again. Stop Tests stops the test run.
@@ -96,3 +101,6 @@
 - On X11, the window has round corners and a focus border.
 - The window draws only the parts that change.
 - Themes stay in the store of orior and show their icons in the explorer.
+- View > Move Window to Next Display moves the window to the next monitor. The window keeps its size and its place on the monitor.
+- View > Flick Scrolling continues a fast turn of the wheel or the touchpad, and the scroll slows to a stop.
+- View > Focus Follows the Pointer gives the keys to the editor, a pane or a terminal when the pointer moves onto it.

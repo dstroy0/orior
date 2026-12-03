@@ -1100,6 +1100,25 @@ void window_setting_apply(const GuiWindowCtx *args)
     {
         window->scroll_smooth = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FOCUS_FOLLOWS_KEY))
+    {
+        window->focus_follows = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PAST_ENDS_KEY))
+    {
+        cli_view_past_ends_set(
+            &(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PAIRS_KEY))
+    {
+        window->editor.pairs = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+        window->editor.colored_palette = NULL;
+        window->beside.colored_palette = NULL;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FLICK_KEY))
+    {
+        window->flick_scroll = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_WHITESPACE_KEY))
     {
         window->editor.whitespace = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);

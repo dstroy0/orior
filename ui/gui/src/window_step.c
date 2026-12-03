@@ -275,6 +275,9 @@ static void window_start_called(const GuiWindowCfg *args)
     g_window = window;
     g_window_woken = args->woken;
     window->view_displayed = -1;
+    window->split_displayed_seen = -1;
+    window->split_beside_seen = -1;
+    window->beside_sized = -1;
     const char *const root = cli_command_line_root();
     window->title = cli_command_line_tree_name();
     EMBED_CALL(cli_document_colored.colors_to, CliDocumentColoredCfg, .colored = window_colored, .threaded = 1);
@@ -547,6 +550,8 @@ static void window_step_called(const GuiWindowCfg *args)
                    .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                            .table_read = &gui_comms_table)) ||
         window->pending;
+    // the split laid out again where the views of its halves moved
+    EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
     // The preview's rectangle laid out again where its mode moved, and the editor's size passed on. Its items step for
     // the view displayed in it, and draw anew where they moved
     {
@@ -771,6 +776,17 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .notch = (frame->controls_pane_share > 0) ? frame->controls_pane : (GuiRect){0, 0, 0, 0},
                    .radius = frame->radius, .scale = frame->scale,
                    .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
+        // the second split's view in its half, with no caret and no scrollbars
+        if (args->window->beside.frame != NULL)
+        {
+            EMBED_CALL(gui_editor_palette.colors_retain, GuiEditorPaletteCfg, .editor = &args->window->beside,
+                       .palette = palette);
+            EMBED_CALL(gui_editor_position_scale.draw, GuiEditorPositionScaleCfg, .editor = &args->window->beside,
+                       .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .place = frame->split,
+                       .notch = (frame->controls_pane_share > 0) ? frame->controls_pane : (GuiRect){0, 0, 0, 0},
+                       .radius = frame->radius, .scale = frame->scale,
+                       .key = EMBED_CALL(window_beside_key, GuiWindowCtx, .window = args->window));
+        }
         const unsigned int code_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                                                                 .pixels = GUI_CODE_SIZE, .scale = frame->scale);
         EMBED_CALL(gui_problems_path_raster.underlined, GuiProblemsPathRasterCfg, .editor = &args->window->editor,

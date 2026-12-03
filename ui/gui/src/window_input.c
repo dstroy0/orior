@@ -389,8 +389,20 @@ static void window_wheel(const GuiInputHandlerCfg *args)
         const double down = sideways ? 0.0 : (double)args->input->wheel_down * notch;
         const double across =
             ((double)args->input->wheel_across + (sideways ? (double)args->input->wheel_down : 0.0)) * notch;
+        // the scroll's move ends any flick, and the turn's speed starts the next one where the flick is on
+        const double flick_before = window->flick_down;
         EMBED_CALL(window_scroll_to, GuiWindowCtx, .window = window, .on = 1, .down = window->scroll_down_to + down,
                    .across = window->scroll_across_to + across);
+        const unsigned long long now_ms = cli_clock_milliseconds();
+        const unsigned long long gap_ms = now_ms - window->wheel_turned_ms;
+        window->wheel_turned_ms = now_ms;
+        // A turn in a run gives its speed over the time since the last turn, and the run's speed leans to it. A turn
+        // after the gap starts a run of its own, its time the gap
+        const int run = (gap_ms < GUI_FLICK_GAP_MS) && (gap_ms != 0ULL);
+        const double speed = down / (double)(run ? gap_ms : GUI_FLICK_GAP_MS);
+        const double leaned = run ? ((0.6 * speed) + (0.4 * flick_before)) : speed;
+        const double size = (leaned < 0.0) ? -leaned : leaned;
+        window->flick_down = (window->flick_scroll && !sideways && (size >= GUI_FLICK_START)) ? leaned : 0.0;
     }
 }
 
@@ -884,6 +896,14 @@ static void window_press(const GuiInputHandlerCfg *args)
     {
         return;
     }
+    // A press on the second split gives it the keys first. The editor then takes that half, and the press goes on to
+    // the editor there
+    if (!EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &g_window_work) &&
+        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.split, .x = input->x,
+                   .y = input->y))
+    {
+        EMBED_CALL(window_split_move, GuiWindowCtx, .window = window);
+    }
     GuiWindowHit pressed = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y, .hit = &pressed);
     // a press anywhere takes the keys from the displayed pane's field; the field's own action takes them back
@@ -987,6 +1007,29 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
     }
     return EMBED_CALL(gui_tip_pointer.point, GuiTipPointCfg, .tip = &window->tip, .label = label, .keys = keys,
                       .anchor = anchor, .beside = beside, .time_ms = cli_clock_milliseconds());
+}
+
+// The keys go to what the pointer moved onto, as the focus follows it. The editor and its gutter take them, and a
+// terminal's screen takes them. A pane's rows take them from both. The rest of the window leaves them where they are
+static void window_focus_follow(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const unsigned int hit = args->hit->hit;
+    const unsigned int terminal_hit = EMBED_CALL(window_terminal_hit, GuiWindowCtx, .hit = args->hit);
+    const int editor = (hit == CLI_HIT_EDITOR) || (hit == CLI_HIT_GUTTER);
+    const int pane = (hit == CLI_HIT_PANE_ROW) || (hit == CLI_HIT_FOOT_ROW);
+    if ((terminal_hit != CLI_TERMINAL_HIT_PANE) && !editor && !pane)
+    {
+        return;
+    }
+    if (cli_terminal_tabs_keys_follow(&(CliTerminalTabsPressCfg){.hit = terminal_hit, .index = args->hit->index}))
+    {
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
+    }
+    if (editor != window->editing)
+    {
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = editor);
+    }
 }
 
 static void window_move(const GuiInputHandlerCfg *args)
@@ -1131,6 +1174,11 @@ static void window_move(const GuiInputHandlerCfg *args)
         return;
     }
     window->moved = moved;
+    // where the keys follow the pointer, they go to what it moved onto while no button holds a drag or a menu is open
+    if (window->focus_follows && !window->dragging && (cli_menus_levels() == 0u))
+    {
+        EMBED_CALL(window_focus_follow, GuiWindowCtx, .window = window, .hit = &moved);
+    }
     // the bar's tool the pointer is on lights
     const unsigned int top_menu_tool = (moved.hit == CLI_HIT_BAR_TOOL) ? moved.index : GUI_TOP_MENU_TOOL_NONE;
     if (top_menu_tool != window->top_menu_tool_pointed)

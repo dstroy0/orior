@@ -792,6 +792,25 @@ void gui_system_display_max(const GuiSystemWidthCfg *args)
     x11_wire_close(display);
 }
 
+// The monitors of the screen into `monitors`, as many as GUI_MONITORS, the primary first: their count. RandR's list
+// gives them where the server has RandR 1.5. Else the whole screen is a single monitor
+static unsigned int system_monitors_read(X11Wire *display, X11Rectangle *monitors)
+{
+    unsigned int opcode = 0u;
+    unsigned int first_event = 0u;
+    unsigned int first_error = 0u;
+    const X11Screen *const screen = x11_wire_screen(display);
+    const unsigned int count = x11_query_extension(display, "RANDR", &opcode, &first_event, &first_error)
+                                   ? x11_randr_monitors(display, opcode, screen->root, monitors, GUI_MONITORS)
+                                   : 0u;
+    if (count > 0u)
+    {
+        return count;
+    }
+    monitors[0] = (X11Rectangle){0, 0, screen->width, screen->height};
+    return 1u;
+}
+
 unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
 {
     if (args->max == 0u)
@@ -803,9 +822,72 @@ unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
     {
         return 0u;
     }
-    args->areas[0] = (CliWindowArea){0, 0, x11_wire_screen(display)->width, x11_wire_screen(display)->height};
+    X11Rectangle monitors[GUI_MONITORS];
+    const unsigned int listed = system_monitors_read(display, monitors);
     x11_wire_close(display);
-    return 1u;
+    const unsigned int count = (listed < args->max) ? listed : args->max;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        args->areas[at] = (CliWindowArea){monitors[at].x, monitors[at].y, monitors[at].width, monitors[at].height};
+    }
+    return count;
+}
+
+// The window moved to the monitor after the one that holds its middle, the first after the last. It keeps its offset in
+// the monitor and its size, each cut to the next monitor. A maximized window leaves that state for the move, and the
+// window manager maximizes it again on the next monitor
+static void system_display_next(const SystemX11Ctx *args)
+{
+    GuiSystem *const system = args->system;
+    X11Wire *const display = system->display;
+    X11Rectangle monitors[GUI_MONITORS];
+    const unsigned int count = system_monitors_read(display, monitors);
+    unsigned int width = 0u;
+    unsigned int height = 0u;
+    int x = 0;
+    int y = 0;
+    if ((count < 2u) || !x11_get_geometry(display, system->window, &width, &height) ||
+        !x11_translate(display, system->window, x11_wire_screen(display)->root, 0, 0, &x, &y))
+    {
+        return;
+    }
+    // a window's sides are far inside an int
+    const int middle_x = x + (int)(width / 2u);
+    const int middle_y = y + (int)(height / 2u);
+    unsigned int at = 0u;
+    while ((at < count) && !((middle_x >= monitors[at].x) && (middle_x < (monitors[at].x + (int)monitors[at].width)) &&
+                             (middle_y >= monitors[at].y) && (middle_y < (monitors[at].y + (int)monitors[at].height))))
+    {
+        at += 1u;
+    }
+    // a window whose middle is on no monitor goes to the first
+    const X11Rectangle from = (at < count) ? monitors[at] : monitors[count - 1u];
+    const X11Rectangle to = monitors[(at < count) ? ((at + 1u) % count) : 0u];
+    const unsigned int moved_width = (width < to.width) ? width : to.width;
+    const unsigned int moved_height = (height < to.height) ? height : to.height;
+    int left = to.x + (x - from.x);
+    int top = to.y + (y - from.y);
+    left = (left < to.x) ? to.x : left;
+    top = (top < to.y) ? to.y : top;
+    left = ((left + (int)moved_width) > (to.x + (int)to.width)) ? (to.x + (int)(to.width - moved_width)) : left;
+    top = ((top + (int)moved_height) > (to.y + (int)to.height)) ? (to.y + (int)(to.height - moved_height)) : top;
+    const int maximized = EMBED_CALL(system_maximized_read, SystemX11Ctx, .system_read = system);
+    const X11Id root = x11_wire_screen(display)->root;
+    // _NET_WM_STATE's remove is 0 and its add is 1, each for the two atoms of the maximized state
+    const embed_u32 removed[5] = {0u, system->state_maximized_horizontal, system->state_maximized_vertical, 1u, 0u};
+    const embed_u32 added[5] = {1u, system->state_maximized_horizontal, system->state_maximized_vertical, 1u, 0u};
+    if (maximized)
+    {
+        x11_client_message(display, root, X11_SUBSTRUCTURE_REDIRECT_MASK | X11_SUBSTRUCTURE_NOTIFY_MASK, system->window,
+                           system->state, removed);
+    }
+    x11_configure_window(display, system->window, X11_CONFIG_X | X11_CONFIG_Y | X11_CONFIG_WIDTH | X11_CONFIG_HEIGHT,
+                         left, top, moved_width, moved_height);
+    if (maximized)
+    {
+        x11_client_message(display, root, X11_SUBSTRUCTURE_REDIRECT_MASK | X11_SUBSTRUCTURE_NOTIFY_MASK, system->window,
+                           system->state, added);
+    }
 }
 
 // A window made at `place` on the record's connection, undecorated, and not yet mapped. It has its protocols, its least
@@ -1161,6 +1243,10 @@ void gui_system_act(const GuiSystemCfg *args)
     {
         args->system->locked = 0;
         x11_ungrab_pointer(display);
+    }
+    else if (args->act == GUI_ACT_DISPLAY_NEXT)
+    {
+        EMBED_CALL(system_display_next, SystemX11Ctx, .system = args->system);
     }
     else
     {

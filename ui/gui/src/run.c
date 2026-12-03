@@ -261,6 +261,12 @@ static void run_row_draw(const GuiPaneCfg *args)
         EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = args->clip,
                    .color = GUI_FRAME_FADED(palette->selection_idle, share));
     }
+    // a line that Select all holds sits on the selection's ground
+    if ((row.flags & CLI_JOB_RUN_SELECTED) != 0u)
+    {
+        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = args->clip,
+                   .color = GUI_FRAME_FADED(palette->selection, share));
+    }
     const int x =
         EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = args->raster, .palette = palette, .frame = args->frame,
                    .table = args->table, .rect = args->rect, .clip = args->clip, .depth = row.depth);

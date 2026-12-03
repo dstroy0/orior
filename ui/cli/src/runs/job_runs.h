@@ -56,6 +56,8 @@ typedef struct CliJobRunsRunCfg CliJobRunsRunCfg;
 #define CLI_JOB_RUN_OK 0x040u
 #define CLI_JOB_RUN_FAILED 0x080u
 #define CLI_JOB_RUN_DISPLAYED 0x100u
+// a line of the displayed run while Select all holds every line of it
+#define CLI_JOB_RUN_SELECTED 0x200u
 
 // a line's stream: what a step wrote to its output, to its errors, and the command line a step runs
 #define CLI_JOB_RUN_STDOUT 0u
@@ -117,6 +119,10 @@ int cli_job_runs_line_read(const CliJobRunsRowCfg *args);
 // the row `row_at` pressed: a group opened or closed, a job chosen or let go, or a param focused. Also a choice taken,
 // a choice of many turned, or a run displayed. 1 where the row takes the keys
 int cli_job_runs_row_press(const CliJobRunsRowCfg *args);
+// Every line of the displayed run selected. Then whether they are. A press on a row, or another run displayed, lets
+// them go
+void cli_job_runs_select_all(void);
+int cli_job_runs_selected(void);
 // The row `row_at`'s own menu. A job's row has Start, Stop where a run of it goes, Edit and Copy path, each with the
 // job's id. A line's row has Copy with the row's number, and Copy all. The rows have the catalog's labels. 1 where the
 // row has a menu

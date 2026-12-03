@@ -91,6 +91,13 @@
 #define GUI_WINDOW_WHITESPACE_KEY "whitespace"
 #define GUI_WINDOW_MARGIN_KEY "margin"
 #define GUI_WINDOW_PANES_AUTO_KEY "panes.auto"
+// the View menu's switches of the keys that follow the pointer and of the wheel's flick, as settings
+#define GUI_WINDOW_FOCUS_FOLLOWS_KEY "focus-follows"
+#define GUI_WINDOW_FLICK_KEY "flick-scroll"
+// the View menu's switch of the cursor past its line's end, as a setting
+#define GUI_WINDOW_PAST_ENDS_KEY "past-ends"
+// the View menu's switch of the colors of bracket pairs by their depth, as a setting
+#define GUI_WINDOW_PAIRS_KEY "bracket-pairs"
 // the File menu's auto save as a setting
 #define GUI_WINDOW_AUTOSAVE_KEY "autosave"
 // the File menu's rest before auto save writes, in seconds, as a setting
@@ -202,6 +209,11 @@ int window_table_displayed(const GuiWindowCtx *args);
 float window_on_screen(const GuiWindowCtx *args);
 const char *window_displayed_key(const GuiWindowCtx *args);
 void window_editor_frame_read(const GuiWindowCtx *args);
+const char *window_beside_key(const GuiWindowCtx *args);
+void window_beside_frame_read(const GuiWindowCtx *args);
+void window_beside_take(const GuiWindowCtx *args);
+void window_split_follow(const GuiWindowCtx *args);
+void window_split_move(const GuiWindowCtx *args);
 void window_frames_taken(void);
 void window_frames_given(void);
 void window_terminal_take(const GuiWindowCtx *args);

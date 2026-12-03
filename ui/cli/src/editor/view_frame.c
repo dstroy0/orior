@@ -802,6 +802,7 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     EMBED_CALL(view_frame_folds, ViewCtx, .view = view, .folds = &folds, .frame = frame, .out = &bytes,
                .width = columns);
     frame->cursor = view->cursor;
+    frame->cursor_past = view->past;
     frame->anchor = view->anchor;
     frame->has_pair = EMBED_CALL(view_pair_retained, ViewCtx, .view = view, .pair = frame->pair);
     // a tab's use the settings give is 1 or 0, and -1 where they give none

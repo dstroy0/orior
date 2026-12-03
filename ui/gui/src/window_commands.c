@@ -404,6 +404,87 @@ EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// The editor's split as its commands run it. Split Right and Split Down open the split in their direction, or turn
+// an open split that way. The view beside is the view on display before, else the view on display. A tab's Split
+// Right and Split Down put that tab's view beside.
+//
+// Open in Next Split opens its file in the other half, else the view on display before. Move to Next Split gives the
+// keys to the other half, and Unsplit shuts the split. Returns 1, or 0 where `name` is no command of the split
+EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const name = args->name;
+    const int right = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "split-right") ||
+                      EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-split-right");
+    const int down = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "split-down") ||
+                     EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-split-down");
+    const int tab = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-split-right") ||
+                    EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-split-down");
+    const int displayed = cli_view_displayed();
+    const int last = cli_view_last();
+    if (right || down)
+    {
+        const unsigned int at = (tab && (args->count != 0u))
+                                    ? EMBED_CALL(window_tab_at, GuiWindowCtx, .name = args->words[0])
+                                    : cli_view_count();
+        // the tab's view where it is not the one on display, else the one on display before, else the one on display
+        const int other = (last >= 0) ? last : displayed;
+        // the count of views is far inside what an int counts
+        const int beside = ((at < cli_view_count()) && ((int)at != displayed)) ? (int)at : other;
+        if ((cli_view_beside() < 0) && (beside >= 0))
+        {
+            cli_view_beside_show(&(CliViewAtCfg){.at = (unsigned int)beside});
+        }
+        EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &window->frame,
+                   .displayed = down ? GUI_FRAME_SPLIT_DOWN : GUI_FRAME_SPLIT_RIGHT,
+                   .second = window->frame.split_second);
+        EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-in-split"))
+    {
+        // The file opens on display in the editor's half, and the view on display before goes beside it. Then the
+        // halves turn, and the file is in the other half with the keys. A file of the other half trades places as
+        // it shows, and the follow turns the halves
+        const int before = cli_view_beside();
+        if (args->count != 0u)
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = args->words[0], .place = NULL);
+        }
+        else if (last >= 0)
+        {
+            cli_view_show(&(CliViewAtCfg){.at = (unsigned int)last});
+        }
+        const int opened = cli_view_displayed();
+        if ((displayed >= 0) && (opened >= 0) && (opened != displayed) && (opened != before))
+        {
+            cli_view_beside_show(&(CliViewAtCfg){.at = (unsigned int)displayed});
+            const int open = window->frame.split_mode != GUI_FRAME_SPLIT_OFF;
+            EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &window->frame,
+                       .displayed = open ? window->frame.split_mode : GUI_FRAME_SPLIT_RIGHT,
+                       .second = open ? !window->frame.split_second : 1);
+            EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
+        }
+        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "move-to-split"))
+    {
+        EMBED_CALL(window_split_move, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "unsplit"))
+    {
+        cli_view_beside_close();
+        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    return 0;
+}
+
 // The max words that a command the command line runs takes in its terminal tab, the command among them
 #define GUI_WINDOW_TERMINAL_WORDS 32u
 
@@ -500,6 +581,11 @@ int window_command_run(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "exit"))
     {
         window->closing = 1;
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "next-display"))
+    {
+        // the view's thread orders the move of the system, and the system moves the window
+        window->displays_moved += 1u;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preferences") && (args->count >= 2u))
     {
@@ -895,6 +981,11 @@ int window_command_run(const GuiWindowCtx *args)
     {
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_split_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                        .count = args->count))
+    {
+        window->pending = 1;
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview-alone"))
     {
@@ -946,11 +1037,12 @@ int window_command_run(const GuiWindowCtx *args)
     }
     else
     {
-        // a command of the editor with no keys and no branch here goes to the view by its name. The catalog's item
-        // says that it needs the editor
+        // A command of the editor with no keys and no branch here goes to the view by its name. The catalog's item
+        // says that it needs the editor, and the view says that it runs the name
         CliItem item;
         ran = cli_menus_named(&(CliMenusCfg){.name = name, .item = &item}) && (item.needs != NULL) &&
-              EMBED_CALL(window_is, GuiWindowCtx, .name = item.needs, .key = "editor");
+              EMBED_CALL(window_is, GuiWindowCtx, .name = item.needs, .key = "editor") &&
+              cli_view_command_known(&(CliViewAtCfg){.key = name});
         part = ran ? "view" : "none";
         outcome = ran ? "ran" : "none";
         if (ran)

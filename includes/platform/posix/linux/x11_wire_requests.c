@@ -687,6 +687,57 @@ int x11_xi_query_version(X11Wire *wire, unsigned int opcode, unsigned int major,
     return *major_out >= 2u;
 }
 
+unsigned int x11_randr_monitors(X11Wire *wire, unsigned int opcode, X11Id root, X11Rectangle *monitors,
+                                unsigned int max)
+{
+    // RRGetMonitors of randr.xml, minor 42: the header, the window, and get_active with three bytes of pad
+    unsigned char head[32];
+    if (!x11_request(wire, opcode, 42u, 3ULL))
+    {
+        return 0u;
+    }
+    x11_put32(wire, root);
+    x11_put8(wire, 1u);
+    x11_put8(wire, 0u);
+    x11_put16(wire, 0u);
+    if (!x11_reply(wire, wire->sent, head))
+    {
+        return 0u;
+    }
+    // The reply's head holds the count of monitors at 12. Each MONITORINFO is 24 bytes, then a word for each of its
+    // outputs. The count of outputs is at 6, and the rectangle is at 8 as INT16 x, y and CARD16 width, height
+    const unsigned int listed = (unsigned int)x11_u32(head + 12);
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < listed; at += 1u)
+    {
+        unsigned char info[24];
+        if (x11_reply_take(wire, info, sizeof(info)) != sizeof(info))
+        {
+            break;
+        }
+        (void)x11_reply_take(wire, NULL, 4ULL * x11_u16(info + 6));
+        if (count == max)
+        {
+            continue;
+        }
+        // an INT16 on the wire comes in as its CARD16, and the cast gives back its sign
+        const X11Rectangle monitor = {(int)(short)x11_u16(info + 8), (int)(short)x11_u16(info + 10), x11_u16(info + 12),
+                                      x11_u16(info + 14)};
+        if ((info[4] != 0u) && (count > 0u))
+        {
+            monitors[count] = monitors[0];
+            monitors[0] = monitor;
+        }
+        else
+        {
+            monitors[count] = monitor;
+        }
+        count += 1u;
+    }
+    x11_reply_done(wire);
+    return count;
+}
+
 void x11_xi_select_events(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int device, embed_u32 mask)
 {
     // the header, the window, one mask, and the mask's device, its length and its one word

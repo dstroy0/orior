@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_window.c: the window on Windows. A popup window with a sizing frame whose non-client area is nothing, so the
-// client is the whole window and the system still drags, snaps and resizes it by what the window answers to the
-// hit test, the compositor rounding its corners and drawing its one-pixel border; the raster it is passed flipped
-// through the graphics device or blitted into the client as a top-down 32-bit bitmap; the thread woken by a message
-// posted to the window, inside the system's own drag loop too; the scale and the refresh rate read from the window's
-// monitor. The records of the three windows that are at once are this file's own
+// windows_window.c: the window on Windows. It is a popup window with a sizing frame and no non-client area. Thus the
+// client is the whole window. The system drags, snaps and sizes it by the window's answers to the hit test. The
+// compositor rounds its corners and draws its border of one pixel.
+//
+// The graphics device flips the window's raster, or the code copies it into the client as a 32-bit bitmap from the
+// top down. A message to the window wakes its thread, also in the system's own drag loop. The window's monitor gives
+// the scale and the refresh rate. This file keeps the records of the three windows that can be at once
 //
 // As every file of the platform, it compiles to nothing on a system that is not its own
 #if defined(_WIN32)
@@ -73,7 +74,7 @@ struct GuiSystem
     int min_height;
     // the window a modal window disables while it is, NULL for a window that is not modal
     HWND modal_owner;
-    // the wheel's units turned down that add up to no whole notch yet, retained for the next turn's count of rows
+    // the wheel's units turned down that make no whole notch yet, kept for the next turn's count of rows
     int wheel_rest;
     // whether the system moves or sizes the window, its own cursor shown for it
     int sizing;
@@ -138,6 +139,13 @@ typedef struct
     GuiRect part;
     GuiRect other;
 } SystemWindowsCtx;
+
+// the monitors in the system's order, as many as GUI_MONITORS, and their count
+typedef struct
+{
+    HMONITOR monitors[GUI_MONITORS];
+    unsigned int count;
+} SystemMonitorList;
 // the buffers of the device and of the swapchain let go, and the heap with them, after the queue completes every copy
 EMBED_INLINE void system_surfaces_release(const SystemWindowsCtx *args)
 {
@@ -390,7 +398,7 @@ static int system_flip(const SystemWindowsCtx *args)
     }
     const UINT index = IDXGISwapChain3_GetCurrentBackBufferIndex(device->chain);
     ID3D12Resource *const target = device->back[index];
-    // The raster and the buffers are far inside what an int holds. The part changed in each buffer, so each buffer
+    // The raster and the buffers are far inside what an int holds. The part changed in each buffer. Thus each buffer
     // takes it into its stale rectangle. The target buffer then takes its whole stale rectangle from the raster.
     const GuiRect shown = {
         0, 0, (int)((args->raster->width < device->back_width) ? args->raster->width : device->back_width),
@@ -429,7 +437,7 @@ static int system_flip(const SystemWindowsCtx *args)
     from.PlacedFootprint.Footprint.Height = args->raster->height;
     from.PlacedFootprint.Footprint.Depth = 1u;
     from.PlacedFootprint.Footprint.RowPitch = args->raster->width * (UINT)sizeof(GuiColor);
-    // the stale rectangle lies inside the shown one, so its sides are not negative
+    // the stale rectangle lies inside the shown one, and thus its sides are not negative
     const D3D12_BOX box = {
         (UINT)copied.x, (UINT)copied.y, 0u, (UINT)(copied.x + copied.width), (UINT)(copied.y + copied.height), 1u};
     if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = copied))
@@ -1031,7 +1039,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         // A notch is WHEEL_DELTA, positive away from the user, which scrolls up. A touchpad and a free wheel send
-        // parts of a notch. The parts add up in the rest, and a whole notch counts its rows
+        // parts of a notch. The rest keeps the sum of the parts, and a whole notch counts its rows
         const int down = -GET_WHEEL_DELTA_WPARAM(pixel_width);
         system->wheel_rest += down;
         const int notches = system->wheel_rest / WHEEL_DELTA;
@@ -1229,7 +1237,7 @@ GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
     system->min_width = (int)args->place->width;
     system->min_height = (int)args->place->height;
     ShowWindow(system->window, SW_SHOW);
-    // A modal window disables its owner, so the system refuses the owner's input until the modal window closes
+    // A modal window disables its owner. Thus the system refuses the owner's input until the modal window closes
     if (args->modal)
     {
         system->modal_owner = args->owner->window;
@@ -1280,7 +1288,7 @@ void *gui_system_native(const GuiSystemPositionCfg *args)
 void gui_system_close(const GuiSystemCfg *args)
 {
     EMBED_CALL(system_device_release, SystemWindowsCtx, .device = &args->system->device);
-    // The owner of a modal window takes input again before the modal window goes, so the system gives it the focus
+    // The owner of a modal window takes input again before the modal window goes. Thus the system gives it the focus
     if (args->system->modal_owner != NULL)
     {
         EnableWindow(args->system->modal_owner, TRUE);
@@ -1441,8 +1449,83 @@ void gui_system_icon(const GuiSystemTitleIconCfg *args)
     }
 }
 
+// a monitor that the system lists, put on the list in the system's order
+static BOOL CALLBACK system_monitor_listed(HMONITOR monitor, HDC context, LPRECT rect, LPARAM data)
+{
+    (void)context;
+    (void)rect;
+    SystemMonitorList *const list = (SystemMonitorList *)data;
+    if (list->count < GUI_MONITORS)
+    {
+        list->monitors[list->count] = monitor;
+        list->count += 1u;
+    }
+    return TRUE;
+}
+
+// The window moved to the monitor after its own in the system's order, the first after the last. Its normal place keeps
+// its offset in the monitor's work area and its size, each cut to the next area. A window that fills its monitor keeps
+// that state, and the system fills the next monitor with it
+static void system_display_next(const SystemWindowsCtx *args)
+{
+    SystemMonitorList list = {{NULL}, 0u};
+    EnumDisplayMonitors(NULL, NULL, system_monitor_listed, (LPARAM)&list);
+    const HMONITOR own = MonitorFromWindow(args->window, MONITOR_DEFAULTTONEAREST);
+    unsigned int at = 0u;
+    while ((at < list.count) && (list.monitors[at] != own))
+    {
+        at += 1u;
+    }
+    if ((list.count < 2u) || (at == list.count))
+    {
+        return;
+    }
+    MONITORINFO from;
+    MONITORINFO to;
+    from.cbSize = sizeof(from);
+    to.cbSize = sizeof(to);
+    if (!GetMonitorInfoW(own, &from) || !GetMonitorInfoW(list.monitors[(at + 1u) % list.count], &to))
+    {
+        return;
+    }
+    WINDOWPLACEMENT placement;
+    placement.length = sizeof(placement);
+    if (!GetWindowPlacement(args->window, &placement))
+    {
+        return;
+    }
+    // The normal place is in workspace coordinates. They differ from the screen's by one shift for all monitors. Thus
+    // an offset between two areas is the same in both
+    RECT *const place = &placement.rcNormalPosition;
+    const LONG area_width = to.rcWork.right - to.rcWork.left;
+    const LONG area_height = to.rcWork.bottom - to.rcWork.top;
+    const LONG width = ((place->right - place->left) < area_width) ? (place->right - place->left) : area_width;
+    const LONG height = ((place->bottom - place->top) < area_height) ? (place->bottom - place->top) : area_height;
+    LONG left = to.rcWork.left + (place->left - from.rcWork.left);
+    LONG top = to.rcWork.top + (place->top - from.rcWork.top);
+    left = (left < to.rcWork.left) ? to.rcWork.left : left;
+    top = (top < to.rcWork.top) ? to.rcWork.top : top;
+    left = ((left + width) > to.rcWork.right) ? (to.rcWork.right - width) : left;
+    top = ((top + height) > to.rcWork.bottom) ? (to.rcWork.bottom - height) : top;
+    const RECT moved = {left, top, left + width, top + height};
+    *place = moved;
+    // a minimized window comes back as it was before on the next monitor
+    placement.showCmd = (placement.showCmd == SW_SHOWMAXIMIZED) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+    if (placement.showCmd == SW_SHOWMAXIMIZED)
+    {
+        // the system fills the monitor that the normal place is on, once the window leaves the filled state
+        ShowWindow(args->window, SW_RESTORE);
+    }
+    SetWindowPlacement(args->window, &placement);
+}
+
 void gui_system_act(const GuiSystemCfg *args)
 {
+    if (args->act == GUI_ACT_DISPLAY_NEXT)
+    {
+        EMBED_CALL(system_display_next, SystemWindowsCtx, .window = args->system->window);
+        return;
+    }
     if (args->act == GUI_ACT_MINIMIZE)
     {
         ShowWindow(args->system->window, SW_MINIMIZE);
@@ -1517,7 +1600,7 @@ typedef struct
 static SystemPointer s_pointers[GUI_SYSTEM_POINTERS];
 static const wchar_t s_pointer_class[] = L"orior_pointer";
 
-// a pointer's window answers each hit test as clear, so a press goes to the window under it
+// a pointer's window answers each hit test as clear, and thus a press goes to the window under it
 static LRESULT CALLBACK system_pointer_message(HWND window, UINT message, WPARAM word, LPARAM low)
 {
     if (message == WM_NCHITTEST)

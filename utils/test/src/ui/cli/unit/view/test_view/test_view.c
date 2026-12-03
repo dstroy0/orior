@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_view.c: a view opened on a stored text holds the cursor and the selection; the keys move the cursor by
-// characters, words, lines, the line's ends and pages, Shift extending the selection; text typed replaces the
-// selection; Backspace, Delete, Enter and Tab edit; undo and redo step the text back and forth, typing joined into one
-// step; the pointer places the cursor and drags a selection, a double click selects the word; the view follows the
-// cursor and the frame carries the rows in view, the cursor, the anchor and the lines' runs. Each case opens its own
-// view
+// test_view.c: a view opened on a stored text holds the cursor and the selection. The keys move the cursor by
+// characters, words, lines, the line's ends and pages, and Shift makes the selection longer. Text typed replaces the
+// selection. Backspace, Delete, Enter and Tab edit.
+//
+// Undo and redo step the text back and forth, and a run of typed text is one step. The pointer puts the cursor and
+// drags a selection, and a double click selects the word. The view follows the cursor, and the frame carries the rows
+// in view, the cursor, the anchor and the lines' runs. Each case opens its own view
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
@@ -265,6 +266,36 @@ void test_the_view_displayed_and_the_one_displayed_before_it_are_known_by_their_
     cli_view_show(&(CliViewAtCfg){.at = (unsigned int)second});
     TEST_ASSERT_EQUAL_INT(second, cli_view_displayed());
     TEST_ASSERT_EQUAL_INT(first, cli_view_last());
+    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
+    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+}
+
+void test_the_split_holds_a_view_beside_the_one_displayed_and_the_two_trade_places(void)
+{
+    fresh_named(s_text, "check/view.c");
+    const int first = place_of(s_key);
+    words_view();
+    const int second = place_of(s_key2);
+    cli_view_show(&(CliViewAtCfg){.at = (unsigned int)first});
+    TEST_ASSERT_EQUAL_INT(-1, cli_view_beside());
+    cli_view_beside_show(&(CliViewAtCfg){.at = (unsigned int)second});
+    TEST_ASSERT_EQUAL_INT(second, cli_view_beside());
+    TEST_ASSERT_EQUAL_INT(first, cli_view_displayed());
+    cli_view_beside_swap();
+    TEST_ASSERT_EQUAL_INT(second, cli_view_displayed());
+    TEST_ASSERT_EQUAL_INT(first, cli_view_beside());
+    // the view of the second split, shown, trades places with the one on display
+    cli_view_show(&(CliViewAtCfg){.at = (unsigned int)first});
+    TEST_ASSERT_EQUAL_INT(first, cli_view_displayed());
+    TEST_ASSERT_EQUAL_INT(second, cli_view_beside());
+    cli_view_beside_close();
+    TEST_ASSERT_EQUAL_INT(-1, cli_view_beside());
+    // the close of the view on display gives the keys to the view of the second split, and the split shuts
+    cli_view_beside_show(&(CliViewAtCfg){.at = (unsigned int)second});
+    cli_view_show(&(CliViewAtCfg){.at = (unsigned int)first});
+    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
+    TEST_ASSERT_EQUAL_INT(place_of(s_key2), cli_view_displayed());
+    TEST_ASSERT_EQUAL_INT(-1, cli_view_beside());
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
 }
@@ -1823,6 +1854,69 @@ void test_a_selection_sorts_its_own_lines(void)
     key_times("Shift+Down", 3u);
     EMBED_CALL(key, CliNameCfg, .name = "sort-ascending");
     assert_full_text("a\nb\nc\nz");
+}
+
+void test_right_at_a_line_end_goes_past_it_and_text_typed_there_comes_after_spaces(void)
+{
+    cli_view_past_ends_set(&(CliViewAtCfg){.on = 1});
+    fresh("ab\ncd");
+    EMBED_CALL(key, CliNameCfg, .name = "End");
+    key_times("Right", 3u);
+    typed("x");
+    cli_view_past_ends_set(&(CliViewAtCfg){.on = 0});
+    assert_full_text("ab   x\ncd");
+    assert_at(0ULL, 6ULL, 0ULL, 6ULL);
+}
+
+void test_left_and_backspace_past_a_line_end_come_back_a_cell_each(void)
+{
+    cli_view_past_ends_set(&(CliViewAtCfg){.on = 1});
+    fresh("ab");
+    EMBED_CALL(key, CliNameCfg, .name = "End");
+    key_times("Right", 4u);
+    EMBED_CALL(key, CliNameCfg, .name = "Left");
+    EMBED_CALL(key, CliNameCfg, .name = "Backspace");
+    typed("x");
+    cli_view_past_ends_set(&(CliViewAtCfg){.on = 0});
+    assert_full_text("ab  x");
+}
+
+void test_a_move_down_onto_a_short_line_keeps_the_cell_past_its_end(void)
+{
+    cli_view_past_ends_set(&(CliViewAtCfg){.on = 1});
+    fresh("abcdef\nab\nabcdef");
+    key_times("Right", 5u);
+    EMBED_CALL(key, CliNameCfg, .name = "Down");
+    typed("x");
+    EMBED_CALL(key, CliNameCfg, .name = "Down");
+    cli_view_past_ends_set(&(CliViewAtCfg){.on = 0});
+    assert_full_text("abcdef\nab   x\nabcdef");
+    assert_at(2ULL, 6ULL, 2ULL, 6ULL);
+}
+
+void test_a_line_end_wraps_to_the_next_line_while_the_cursor_stays_in_the_text(void)
+{
+    fresh("ab\ncd");
+    EMBED_CALL(key, CliNameCfg, .name = "End");
+    EMBED_CALL(key, CliNameCfg, .name = "Right");
+    typed("x");
+    assert_full_text("ab\nxcd");
+}
+
+void test_the_view_knows_each_command_that_it_runs_by_name_and_no_other(void)
+{
+    static const char *const s_known[] = {
+        "bracket",        "comment",         "copy-line-down", "copy-line-up", "expand-selection", "fill-paragraph",
+        "join-lines",     "lower-case",      "move-line-down", "move-line-up", "select-line",      "shrink-selection",
+        "sort-ascending", "sort-descending", "title-case",     "unique-lines", "upper-case"};
+    for (unsigned int at = 0u; at < (sizeof(s_known) / sizeof(s_known[0])); at += 1u)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(cli_view_command_known(&(CliViewAtCfg){.key = s_known[at]}), s_known[at]);
+    }
+    TEST_ASSERT_FALSE(cli_view_command_known(&(CliViewAtCfg){.key = "split-down"}));
+    TEST_ASSERT_FALSE(cli_view_command_known(&(CliViewAtCfg){.key = "sort"}));
+    TEST_ASSERT_FALSE(cli_view_command_known(&(CliViewAtCfg){.key = "upper-cases"}));
+    TEST_ASSERT_FALSE(cli_view_command_known(&(CliViewAtCfg){.key = ""}));
 }
 
 void test_the_duplicate_lines_are_removed_the_first_of_each_stored(void)

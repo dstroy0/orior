@@ -168,6 +168,9 @@ typedef struct
     unsigned int focus;
     char refusal[CLI_ERR_MSG_MAX_LEN];
     unsigned long long refusal_length;
+    // the run whose every line Select all holds, 0 for none. Its lines show the selection only while it is the
+    // displayed run
+    unsigned long long lines_selected;
 } CliJobRunsStore;
 
 // the one store the three sources share, read and written on the view's thread alone (job_runs.c)

@@ -33,9 +33,10 @@ int window_switch_next(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {"sticky-scroll", "smooth-scroll", "whitespace",      "auto-collapse",
-                                                  "margin-line",   "profile-view",  "containers-view", "database-view",
-                                                  "comms-view",    "pane-open",     "pane-show"};
+    static const char *const s_view_switches[] = {"sticky-scroll", "smooth-scroll",   "flick-scroll",  "past-ends",
+                                                  "whitespace",    "auto-collapse",   "margin-line",   "focus-follows",
+                                                  "profile-view",  "containers-view", "database-view", "comms-view",
+                                                  "pane-open",     "pane-show",       "bracket-pairs"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -76,6 +77,42 @@ int window_view_run(const GuiWindowCtx *args)
                                                 .count = args->count, .on = window->editor.margin_line);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_MARGIN_KEY,
                    .value = window->editor.margin_line ? "true" : "false");
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "bracket-pairs"))
+    {
+        // the colors that each half of the split keeps of its names read again in the colors of the switch
+        window->editor.pairs = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                          .on = window->editor.pairs);
+        window->editor.colored_palette = NULL;
+        window->beside.colored_palette = NULL;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PAIRS_KEY,
+                   .value = window->editor.pairs ? "true" : "false");
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "past-ends"))
+    {
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = cli_view_past_ends());
+        cli_view_past_ends_set(&(CliViewAtCfg){.on = on});
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PAST_ENDS_KEY, .value = on ? "true" : "false");
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "flick-scroll"))
+    {
+        window->flick_scroll = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                          .on = window->flick_scroll);
+        window->flick_down = window->flick_scroll ? window->flick_down : 0.0;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_FLICK_KEY,
+                   .value = window->flick_scroll ? "true" : "false");
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "focus-follows"))
+    {
+        window->focus_follows = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                           .on = window->focus_follows);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_FOCUS_FOLLOWS_KEY,
+                   .value = window->focus_follows ? "true" : "false");
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "auto-collapse"))
@@ -1131,8 +1168,8 @@ void window_rights_answered(const GuiWindowCtx *args)
 // the Run pane's row commands run here: whether `name` is one
 int window_jobs_is(const GuiWindowCtx *args)
 {
-    static const char *const s_jobs_commands[] = {"job-start",     "job-stop",    "job-edit",
-                                                  "job-copy-path", "output-copy", "output-copy-all"};
+    static const char *const s_jobs_commands[] = {"job-start",   "job-stop",        "job-edit",         "job-copy-path",
+                                                  "output-copy", "output-copy-all", "output-select-all"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_jobs_commands,
                       .count = sizeof(s_jobs_commands) / sizeof(s_jobs_commands[0]));
 }
@@ -1141,12 +1178,25 @@ int window_jobs_is(const GuiWindowCtx *args)
 // starts it. Stop chooses it and stops its run. Edit opens the job's file, and Copy path copies the file's path.
 //
 // A line's Copy copies the line of the row that the word numbers. Copy all copies each line of the displayed run, each
-// ended. 1 where one ran, 0 where the window refused it with a notice
+// ended. Select all selects each line of the displayed run, and Copy then copies them all. 1 where one ran, 0 where
+// the window refused it with a notice
 int window_jobs_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     const char *const name = args->name;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy-all"))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-select-all"))
+    {
+        cli_job_runs_select_all();
+        if (!cli_job_runs_selected())
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "No run is on display to select.", .failed = 1});
+        }
+        window->pending = 1;
+        return cli_job_runs_selected();
+    }
+    // Copy of a line while Select all holds the lines copies each line, as Copy all does
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy-all") ||
+        (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy") && cli_job_runs_selected()))
     {
         // the lines go in a cell of the temporary tier for this call alone
         PlatformText text;

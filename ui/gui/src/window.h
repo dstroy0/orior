@@ -114,6 +114,13 @@ typedef struct
 #define GUI_SCROLL_EASE_MS 70.0
 #define GUI_SCROLL_STEP_MAX_MS 40ULL
 #define GUI_SCROLL_STILL 0.25
+// The flick of the wheel. A turn later than the gap after the last one starts its speed again. The flick goes on once
+// the turns stop for the gap. Then the milliseconds in which friction takes all but 1/e of its speed. A flick
+// starts at the start speed and more, in pixels a millisecond, and stops below the stop speed
+#define GUI_FLICK_GAP_MS 60ULL
+#define GUI_FLICK_FRICTION_MS 325.0
+#define GUI_FLICK_START 0.4
+#define GUI_FLICK_STOP 0.02
 // The autoscroll a middle press in the text starts. The pixels either side of the press point scroll nothing, down
 // and across apart. Past them, each pixel of the pointer's distance moves the scroll this many pixels a second
 #define GUI_AUTOSCROLL_REST_PIXELS 8
@@ -208,6 +215,8 @@ typedef struct GuiWindow
     // view's thread. Then the mouse's relative motion added up since the last read, and a read of it the door holds
     int raw_wanted;
     int lock_wanted;
+    // the moves to the next monitor that commands asked for, each ordered of the system once by the view's thread
+    unsigned int displays_moved;
     long long relative_x;
     long long relative_y;
     int relative_read_held;
@@ -252,6 +261,11 @@ typedef struct GuiWindow
     unsigned long long scroll_stepped_ms;
     int scroll_moving;
     unsigned long long scroll_drag_top;
+    // The flick: whether it is on, the View menu's switch and its setting. Then the speed down of the wheel's last
+    // turns in pixels a millisecond, 0 for no flick, and the time of the last turn
+    int flick_scroll;
+    double flick_down;
+    unsigned long long wheel_turned_ms;
     // The autoscroll: whether it runs, the press point, and the pointer's place as it last moved. Then whether the
     // pointer moved past the rest pixels while it ran, and the clock of its last step in milliseconds. It runs from a
     // middle press in the text to the next press. It also ends where the middle button goes up after such a move. A
@@ -316,6 +330,9 @@ typedef struct GuiWindow
     // during an edit. Each is the View menu's switch and its setting
     int scroll_smooth;
     int autohide_wanted;
+    // whether the keys go to the editor, a pane or a terminal's screen as the pointer moves onto it. It is the View
+    // menu's switch and its setting
+    int focus_follows;
     // Whether the window saves changed tabs on its own once the edits rest, and the rest in milliseconds as the setting
     // gives it. Then the clock of the last edit in milliseconds, 0 with none. Last, whether the trust question is in
     // the dialog, its answer taken at the next tick
@@ -349,6 +366,15 @@ typedef struct GuiWindow
     int view_displayed;
     unsigned int rows;
     unsigned int columns;
+    // The editor of the second split with its frame, drawn with no caret. Then the views of the two splits as the
+    // window last laid them out, each -1 for none. Last, the view of the second split that last took a size, -1 for
+    // none, with the rows and the columns of that size
+    GuiEditor beside;
+    int split_displayed_seen;
+    int split_beside_seen;
+    int beside_sized;
+    unsigned int beside_rows;
+    unsigned int beside_columns;
     unsigned int bar_displayed;
     unsigned int bar_folded;
     int map_known;

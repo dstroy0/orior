@@ -330,6 +330,10 @@ int x11_query_extension(X11Wire *wire, const char *name, unsigned int *opcode, u
 // more, with the version it gave in `major_out` and `minor_out`, else 0
 int x11_xi_query_version(X11Wire *wire, unsigned int opcode, unsigned int major, unsigned int minor,
                          unsigned int *major_out, unsigned int *minor_out);
+// RandR's GetMonitors for the screen of `root`, with the extension at `opcode`: the active monitors' rectangles into
+// `monitors`, as many as `max`, the server's primary first. Returns their count, or 0 where the server refused it
+unsigned int x11_randr_monitors(X11Wire *wire, unsigned int opcode, X11Id root, X11Rectangle *monitors,
+                                unsigned int max);
 // XISelectEvents on `window` of the events of `mask`, one word of the types of XI 2, for `device`
 void x11_xi_select_events(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int device, embed_u32 mask);
 // The raw value of the axis `axis` of a RawEvent of XI 2. The call reads it from the event's valuator mask and its

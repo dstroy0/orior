@@ -880,6 +880,8 @@ void view_follow(const ViewCtx *args)
 void view_move(const ViewCtx *args)
 {
     args->view->cursor = args->place;
+    // a place is in the text, and the move that goes past a line's end sets the cells past it after this call
+    args->view->past = 0ULL;
     if (!args->extend)
     {
         args->view->anchor = args->place;
@@ -896,8 +898,10 @@ void view_vertical(const ViewCtx *args)
 {
     if (!args->view->goal_saved)
     {
+        // a cursor past its line's end keeps that cell as its goal
         args->view->goal = EMBED_CALL(view_cell_get, ViewCtx, .view = args->view, .line = args->view->cursor.line,
-                                      .col = args->view->cursor.col);
+                                      .col = args->view->cursor.col) +
+                           args->view->past;
         args->view->goal_saved = 1;
     }
     // a move's count is not negative either way
@@ -910,6 +914,22 @@ void view_vertical(const ViewCtx *args)
                .place = (CliPosition){line, EMBED_CALL(view_col_at, ViewCtx, .view = args->view, .line = line,
                                                        .cell = args->view->goal)},
                .extend = args->extend, .saved = 1);
+    EMBED_CALL(view_past_set, ViewCtx, .view = args->view, .cell = args->view->goal);
+}
+
+void view_past_set(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    const unsigned long long length = EMBED_CALL(view_length, ViewCtx, .view = view, .line = view->cursor.line);
+    if (!g_view_past_ends || (view->cursor.col != length))
+    {
+        view->past = 0ULL;
+        return;
+    }
+    const unsigned long long end =
+        EMBED_CALL(view_cell_get, ViewCtx, .view = view, .line = view->cursor.line, .col = length);
+    const unsigned long long past = (args->cell > end) ? (args->cell - end) : 0ULL;
+    view->past = (past < CLI_VIEW_PAST_MAX) ? past : CLI_VIEW_PAST_MAX;
 }
 
 // the query's cell, taken once at CLI_VIEW_FIND_UNITS, given `more` units past its length: 1, or 0 where no cell is

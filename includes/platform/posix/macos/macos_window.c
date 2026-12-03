@@ -1350,11 +1350,67 @@ void gui_system_icon(const GuiSystemTitleIconCfg *args)
     system_pool_close(pool);
 }
 
+// `frame` moved from the area `from` to the area `to`: its offset in the area and its size kept, each cut to `to`
+static CGRect system_frame_moved(CGRect frame, CGRect from, CGRect to)
+{
+    CGRect moved = frame;
+    moved.size.width = (frame.size.width < to.size.width) ? frame.size.width : to.size.width;
+    moved.size.height = (frame.size.height < to.size.height) ? frame.size.height : to.size.height;
+    moved.origin.x = to.origin.x + (frame.origin.x - from.origin.x);
+    moved.origin.y = to.origin.y + (frame.origin.y - from.origin.y);
+    moved.origin.x = (moved.origin.x < to.origin.x) ? to.origin.x : moved.origin.x;
+    moved.origin.y = (moved.origin.y < to.origin.y) ? to.origin.y : moved.origin.y;
+    const double right = to.origin.x + to.size.width;
+    const double top = to.origin.y + to.size.height;
+    moved.origin.x = ((moved.origin.x + moved.size.width) > right) ? (right - moved.size.width) : moved.origin.x;
+    moved.origin.y = ((moved.origin.y + moved.size.height) > top) ? (top - moved.size.height) : moved.origin.y;
+    return moved;
+}
+
+// The window moved to the screen after its own in the system's list, the first after the last. A window that fills its
+// screen fills the next screen's visible frame, and the frame that it goes back to moves with it
+static void system_display_next(const SystemMacCtx *args)
+{
+    GuiSystem *const system = args->system;
+    const id screens = system_send(system_class("NSScreen"), "screens");
+    const unsigned long count = system_unsigned(screens, "count");
+    const id own = system_send(system->window, "screen");
+    unsigned long at = 0UL;
+    id screen = NULL;
+    while ((at < count) && (screen != own))
+    {
+        screen = ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), at);
+        at += 1UL;
+    }
+    if ((count < 2UL) || (own == NULL) || (screen != own))
+    {
+        return;
+    }
+    // `at` is one past the window's screen, the next screen's place, and the first after the last
+    const id next =
+        ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), at % count);
+    const CGRect from = system_rect(own, "visibleFrame");
+    const CGRect to = system_rect(next, "visibleFrame");
+    if (system->maximized)
+    {
+        system->restored = system_frame_moved(system->restored, from, to);
+        system_frame_put(system->window, to);
+    }
+    else
+    {
+        system_frame_put(system->window, system_frame_moved(system_rect(system->window, "frame"), from, to));
+    }
+}
+
 void gui_system_act(const GuiSystemCfg *args)
 {
     GuiSystem *const system = args->system;
     const id pool = system_pool_open();
-    if (args->act == GUI_ACT_MINIMIZE)
+    if (args->act == GUI_ACT_DISPLAY_NEXT)
+    {
+        EMBED_CALL(system_display_next, SystemMacCtx, .system = system);
+    }
+    else if (args->act == GUI_ACT_MINIMIZE)
     {
         (void)system_send_id(system->window, "miniaturize:", (id)NULL);
     }

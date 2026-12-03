@@ -560,6 +560,43 @@ EMBED_INLINE void view_selection_shrunk(const ViewCtx *args)
     }
 }
 
+// The names of the menus' commands that view_command_run takes, in byte order for a binary search. Each name here has
+// its branch there, and each branch there has its name here
+static const char *const s_view_commands[] = {
+    "bracket",        "comment",         "copy-line-down", "copy-line-up", "expand-selection", "fill-paragraph",
+    "join-lines",     "lower-case",      "move-line-down", "move-line-up", "select-line",      "shrink-selection",
+    "sort-ascending", "sort-descending", "title-case",     "unique-lines", "upper-case"};
+
+int cli_view_command_known(const CliViewAtCfg *args)
+{
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_NAME_MAX_LEN});
+    unsigned int low = 0u;
+    unsigned int high = (unsigned int)(sizeof(s_view_commands) / sizeof(s_view_commands[0]));
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const char *const name = s_view_commands[middle];
+        const unsigned long long other = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN});
+        // the compare reads the shorter name and its terminator, and stops there
+        const unsigned long long bound = ((length < other) ? length : other) + 1ULL;
+        const unsigned long long differs =
+            cellul.diff(&(CatenaFinitaCfg){.src = args->key, .cap = bound, .other = name, .other_cap = bound});
+        if (differs == bound)
+        {
+            return 1;
+        }
+        if ((unsigned char)args->key[differs] < (unsigned char)name[differs])
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle + 1u;
+        }
+    }
+    return 0;
+}
+
 // `name` run where it names a line edit of the menus: 1 with whether the view took it into `reserved`, or 0 where it
 // names none
 static int view_command_run(const ViewCtx *args)
@@ -1207,6 +1244,13 @@ EMBED_INLINE void view_point(const ViewCtx *args)
         return;
     }
     EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = place, .extend = args->input->shift, .saved = 0);
+    // a press past the line's end puts the cursor in the cells past it, where it may go past the ends
+    EMBED_CALL(view_past_set, ViewCtx, .view = args->view, .cell = args->input->column);
+    if (args->view->past != 0ULL)
+    {
+        args->view->goal = args->input->column;
+        args->view->goal_saved = 1;
+    }
 }
 
 // Text the input gives, taken. It goes into find's query where find has the focus, a byte a unit at max. Else it goes
@@ -1264,6 +1308,20 @@ EMBED_INLINE int view_input_text(const ViewCtx *args)
         }
         return 1;
     }
+    // A cursor past its line's end fills the cells up to it with spaces first, and the text goes after them. The spaces
+    // join the typing's step. A line break goes from the line's end with no spaces
+    if ((view->past != 0ULL) && (input->length != 0ULL) && (input->text[0] != '\n'))
+    {
+        char spaces[CLI_VIEW_PAST_MAX];
+        const unsigned long long count = view->past;
+        memor.set(&(MemoriaCfg){.dst = spaces, .val = ' ', .bytes = count});
+        if (!EMBED_CALL(view_edit, ViewCtx, .view = view, .from = view->cursor, .to = view->cursor, .text = spaces,
+                        .length = count, .type = CLI_VIEW_TYPE_TYPE, .err_msg = args->err_msg))
+        {
+            return 0;
+        }
+    }
+    view->past = 0ULL;
     if (one && !blank && (character < 0x10000u))
     {
         return EMBED_CALL(view_character_type, ViewCtx, .view = view, .text = input->text, .length = input->length,
@@ -1285,6 +1343,40 @@ EMBED_INLINE void view_top_put(const ViewCtx *args)
                                   : EMBED_CALL(view_displayed_up, ViewCtx, .view_read = view, .line = top);
 }
 
+// A key that moves the cursor among the cells past its line's end. The view takes it where the cursor may go past the
+// ends and no selection is. Right at the line's end goes a cell past it. Left or Backspace past the end comes a cell
+// back. The goal of a move up or down is the cell that the cursor stands at. Returns 1 where the key moved the cursor,
+// else 0
+EMBED_INLINE int view_past_key(const ViewCtx *args)
+{
+    CliView *const view = args->view;
+    if (!g_view_past_ends || view->paged || (view->find_open && view->find_focus) ||
+        EMBED_CALL(view_select, ViewCtx, .view_read = view))
+    {
+        return 0;
+    }
+    const int right = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Right");
+    const int back = EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Left") ||
+                     EMBED_CALL(view_by_name, ViewCtx, .name = args->name, .required = "Backspace");
+    const unsigned long long length = EMBED_CALL(view_length, ViewCtx, .view = view, .line = view->cursor.line);
+    if (right && (view->cursor.col == length) && (view->past < CLI_VIEW_PAST_MAX))
+    {
+        view->past += 1ULL;
+    }
+    else if (back && (view->past != 0ULL))
+    {
+        view->past -= 1ULL;
+    }
+    else
+    {
+        return 0;
+    }
+    view->goal =
+        EMBED_CALL(view_cell_get, ViewCtx, .view = view, .line = view->cursor.line, .col = length) + view->past;
+    view->goal_saved = 1;
+    return 1;
+}
+
 // The input taken by the view `view`, a copy of the record, which the caller writes back. Returns 1 where the view
 // keeps the input for itself, 0 where it does not or an edit failed with why into `err_msg`
 int view_input_taken(const ViewCtx *args)
@@ -1295,6 +1387,10 @@ int view_input_taken(const ViewCtx *args)
     switch (args->input->type)
     {
     case CLI_VIEW_KEY: {
+        if (EMBED_CALL(view_past_key, ViewCtx, .view = view, .name = args->input->name))
+        {
+            break;
+        }
         reserved =
             EMBED_CALL(view_on_key, ViewCtx, .view = view, .supplied = args->input->name, .err_msg = args->err_msg);
         break;
@@ -1388,6 +1484,12 @@ int view_input_taken(const ViewCtx *args)
     default: {
         break;
     }
+    }
+    // A cursor past its line's end keeps its goal saved. A move or an edit lets the goal go, and the cursor comes back
+    // into the text with it
+    if (!view->goal_saved)
+    {
+        view->past = 0ULL;
     }
     // a paged text's pages learn where the view is, and cache the lines about it
     if (view->paged)

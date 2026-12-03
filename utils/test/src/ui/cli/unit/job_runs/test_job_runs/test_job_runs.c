@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_job_runs.c: the Run pane's store against a catalog of the suite's own: the jobs listed by group in the
-// catalog's order, groups opened and closed, the filter typed and erased; a job chosen with its file, its params and
-// the choices of the one focused, the rows read agreeing with the sections for every row; the form typed, its choices
-// taken, its values with their defaults; a start refused with the runner's sentence; what a run reports taken in on
-// the step, its lines plain with their spans, its end ok or failed, the lines past CLI_LINES_MAX and the ended runs
-// past CLI_JOB_RUNS_RETAINED released; the follow of the last row; a real run started, its lines read and its end; a
-// run stopped; and every cell let go as the catalog is read again and as the store ends
+// test_job_runs.c: the store of the Run pane against a catalog of the suite's own. The checks are these:
+//   - the jobs listed by group in the catalog's order, the groups opened and closed, and the filter typed and erased.
+//   - a job chosen with its file, its params and the choices of the focused param. For every row, the rows that the
+//     store reads agree with the sections.
+//   - the form typed, its choices taken, and its values with their defaults. Also a start that the runner refuses
+//     with its sentence.
+//   - what a run reports, taken in on the step: its lines plain with their spans, and its end ok or failed. The lines
+//     past CLI_LINES_MAX and the ended runs past CLI_JOB_RUNS_RETAINED go.
+//   - Select all on the lines of a run, and the follow of the last row.
+//   - a real run with its lines and its end, and a run stopped.
+//   - every cell let go as the store reads the catalog again and as the store ends.
 #include "ui/cli/src/runs/job_runs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -20,8 +24,8 @@ static char s_text[1u << 14u];
 static CliCatalog s_catalog;
 static char s_root[CLI_PATH_MAX_LEN];
 
-// the catalog positioned: two build jobs, the first with a choice, a choice of many and a required word, a sim job and a
-// view job without a title; the run job's one step a bash script of the tree, `script`
+// The catalog put in place: two build jobs, the first with a choice, a choice of many and a required word. Then a sim
+// job and a view job with no title. The one step of the run job is `script`, a bash script of the tree
 static void catalog_positioned(const char *script)
 {
     EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 16u, .params = s_params, .params_max = 32u, .steps = s_steps, .steps_max = 16u, .request = s_args, .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text, .text_max = sizeof(s_text));
@@ -310,6 +314,28 @@ void test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spa
     TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_LINE, row(run + 1u).type);
 }
 
+void test_select_all_holds_each_line_of_the_displayed_run_until_a_press(void)
+{
+    (void)alpha_chosen();
+    TEST_ASSERT_FALSE(cli_job_runs_selected());
+    reported(CLI_JOB_RUNS_STARTED, 911ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    reported(CLI_JOB_RUNS_LINE, 911ULL, NULL, "stdout", "one", 0LL, 0);
+    reported(CLI_JOB_RUNS_LINE, 911ULL, NULL, "stdout", "two", 0LL, 0);
+    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
+    const unsigned int run = row_of(CLI_JOB_RUN_RUN, 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, row(run + 1u).flags & CLI_JOB_RUN_SELECTED);
+    cli_job_runs_select_all();
+    TEST_ASSERT_TRUE(cli_job_runs_selected());
+    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_SELECTED, row(run + 1u).flags & CLI_JOB_RUN_SELECTED);
+    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_SELECTED, row(run + 2u).flags & CLI_JOB_RUN_SELECTED);
+    TEST_ASSERT_EQUAL_UINT(0u, row(run).flags & CLI_JOB_RUN_SELECTED);
+    (void)pressed(run + 1u);
+    TEST_ASSERT_FALSE(cli_job_runs_selected());
+    TEST_ASSERT_EQUAL_UINT(0u, row(run + 1u).flags & CLI_JOB_RUN_SELECTED);
+    reported(CLI_JOB_RUNS_ENDED, 911ULL, NULL, NULL, NULL, 0LL, 0);
+    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
+}
+
 void test_a_run_past_the_lines_bound_lets_its_oldest_lines_go(void)
 {
     (void)alpha_chosen();
@@ -321,7 +347,8 @@ void test_a_run_past_the_lines_bound_lets_its_oldest_lines_go(void)
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);
         reported(CLI_JOB_RUNS_LINE, 903ULL, NULL, "stdout", text, 0LL, 0);
-        // the reports ring holds 256 in flight: this thread is the view's too, so it steps before the ring fills
+        // The reports ring holds 256 in flight. This thread is also the view's thread, and thus it steps before the
+        // ring fills
         if ((at % 200u) == 199u)
         {
             (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);

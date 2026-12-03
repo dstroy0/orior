@@ -110,6 +110,8 @@ typedef struct
     // the mouse's raw input and the pointer's lock as last ordered of the system
     int raw_ordered;
     int lock_ordered;
+    // the moves to the next monitor ordered of the system
+    unsigned int displays_ordered;
 } CliView;
 
 static CliView s_view;
@@ -1029,6 +1031,19 @@ static void view_raw_follow(void)
     }
 }
 
+// each move to the next monitor that a command asked for, ordered of the system. A full ring keeps the rest for the
+// next frame
+static void view_display_follow(void)
+{
+    const GuiWindow *const window = &s_view.window;
+    const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = GUI_ACT_DISPLAY_NEXT};
+    while ((s_view.displays_ordered != window->displays_moved) &&
+           EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
+    {
+        s_view.displays_ordered += 1u;
+    }
+}
+
 // what the view's thread runs until the view ends: every event in turn, the window's modules stepped, and the tick
 // where its time came. Also what is due, drawn. The window's own moving things come to it by the clock. Each comes no
 // sooner than the monitor's next refresh after the last frame on show
@@ -1082,6 +1097,7 @@ static void view_run(void *context)
         view_pointer_follow();
         view_hands_follow();
         view_raw_follow();
+        view_display_follow();
         view_preferences_follow();
         view_dialog_follow();
         // a command asked the window to close

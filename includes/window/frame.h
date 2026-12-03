@@ -1,10 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// frame.h: the parts and their rectangles for the window's size and the system's scale, as the page positions them out:
-// the bar across the top with the three controls at its right end, the status bar across the foot, the side_menu down the
-// left and the frame's gap down the right, and the work between them, its inside the work less its padding, a side
-// pane at the inside's left where one is displayed, its tabs row at its head past the side, the minimap's column at its
-// right under the tabs row and the editor filling the rest; every size the page's pixels times the scale (frame.c)
+// frame.h: the parts and their rectangles for the size of the window and the scale of the system, as the page puts
+// them. The bar goes across the top with the three controls at its right end. The status bar goes across the foot,
+// the side_menu down the left and the gap of the frame down the right. The work is between them, and its inside is
+// the work less its padding.
+//
+// A side pane is at the left of the inside where one shows. The tabs row is at the head of the inside past the side.
+// The column of the minimap is at its right under the tabs row. The editor fills the rest. Each size is the
+// pixels of the page times the scale (frame.c)
 #ifndef GUI_FRAME_H
 #define GUI_FRAME_H
 #include "embed_dispatch_layout.h"
@@ -76,6 +79,13 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 #define GUI_FRAME_PREVIEW_OFF 0
 #define GUI_FRAME_PREVIEW_BESIDE 1
 #define GUI_FRAME_PREVIEW_ALONE 2
+
+// The editor's split: none, two halves side by side, or two halves one over the other. Then the gap between the
+// halves in the pixels of the page
+#define GUI_FRAME_SPLIT_OFF 0
+#define GUI_FRAME_SPLIT_RIGHT 1
+#define GUI_FRAME_SPLIT_DOWN 2
+#define GUI_SPLIT_GAP 2
 
 // a number of 1 in the frame's arithmetic: every share the parts move on is a whole word, 16 bits of it a fraction
 #define GUI_FIXED_ONE 65536
@@ -170,6 +180,8 @@ typedef struct
 //   - the mode of the preview, one of GUI_FRAME_PREVIEW_*, with its rectangle. It has none while it is off.
 //   - beside the text, the preview has the right half of the editor. Alone, it has the whole rectangle of the editor,
 //     and the editor keeps no width under it.
+//   - the split of the editor, one of GUI_FRAME_SPLIT_*, and whether the editor takes the second half, with the
+//     rectangle of the other half. The other half has none while the split is off.
 //   - the two scrollbars of the editor, one down its right side and one along its foot. Each takes the width of a
 //     scrollbar from the own rectangle of the editor. There are none where the editor has no room for them.
 //   - `tabs_left`. The tabs are in one side_menu, and the tabs row is a window on that side_menu. `tabs_left` is the
@@ -183,6 +195,9 @@ typedef struct
     int terminal_height;
     int preview_mode;
     GuiRect preview;
+    int split_mode;
+    int split_second;
+    GuiRect split;
     GuiAutohideNumbers claim;
     GuiRect top_menu;
     GuiRect controls;
@@ -247,6 +262,9 @@ void gui_frame_terminal(const GuiFrameDisplayedCfg *args);
 // the work's inside positioned again with the preview's mode `displayed`: off, the editor whole. Beside, the editor's right
 // half the preview's; alone, the editor's rectangle the preview's and the editor left none of its width
 void gui_frame_preview(const GuiFrameDisplayedCfg *args);
+// The work's inside positioned again with the editor's split `displayed`, one of GUI_FRAME_SPLIT_*. Where `second` is
+// 1, the editor takes the right or the lower half, and the other half is the split's
+void gui_frame_split(const GuiFrameDisplayedCfg *args);
 // the parts positioned again for the `numbers` of the claim:
 //   - the work grows to the window less the gap on each side as the claim runs.
 //   - the bar, the side_menu and the status bar slide off and back as their reveals run. Each is a pane, in from the
@@ -285,6 +303,7 @@ struct GuiFrameDisplayedCfg
     int displayed;
     int height;
     int away;
+    int second;
 };
 
 struct GuiFramePixelsCfg
@@ -316,12 +335,14 @@ typedef struct
     void (*side)(const GuiFrameDisplayedCfg *args);
     void (*terminal)(const GuiFrameDisplayedCfg *args);
     void (*preview)(const GuiFrameDisplayedCfg *args);
+    void (*split)(const GuiFrameDisplayedCfg *args);
 } GuiFrameDisplayedNs;
-EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview);
+EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split);
 EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .side = gui_frame_side,
     .terminal = gui_frame_terminal,
     .preview = gui_frame_preview,
+    .split = gui_frame_split,
 };
 
 typedef struct

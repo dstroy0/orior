@@ -13,11 +13,11 @@
 // window last took the frame, set on the walk's threads. Last, what wakes the view's thread
 GuiWindow *g_window;
 
-// The frames the window reads for one call: the editor's, then each terminal pane's, each in a cell of the call or
-// NULL. Then how deep the window's calls run now. The cells go back as the outermost call returns
+// The frames the window reads for one call: the editor's, each terminal pane's and the second split's. Each is in a
+// cell of the call or NULL. Then how deep the window's calls run now. The cells go back as the outermost call returns
 typedef struct
 {
-    void *cell[3];
+    void *cell[4];
     unsigned int depth;
 } WindowFrames;
 static WindowFrames s_frames;
@@ -359,6 +359,31 @@ void window_editor_frame_read(const GuiWindowCtx *args)
     args->window->editor.frame = (key != NULL) ? window_frame_read(key, &s_frames.cell[0]) : NULL;
 }
 
+// the key of the view of the editor's second split, copied into the window thread's own buffer, NULL for none
+static char s_beside_key[CLI_NAME_MAX_LEN];
+
+const char *window_beside_key(const GuiWindowCtx *args)
+{
+    (void)args;
+    const int beside = cli_view_beside();
+    // the view beside is among the views
+    return ((beside >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)beside, .key_out = s_beside_key}))
+               ? s_beside_key
+               : NULL;
+}
+
+// The frame of the view of the editor's second split read anew, in place of the one the call read before. There is
+// none while the split has no rectangle
+void window_beside_frame_read(const GuiWindowCtx *args)
+{
+    g_platform_guard->persistent_buf_release(s_frames.cell[3], g_cli_view_owner);
+    s_frames.cell[3] = NULL;
+    const char *const key = (args->window->frame.split.width > 0)
+                                ? EMBED_CALL(window_beside_key, GuiWindowCtx, .window = args->window)
+                                : NULL;
+    args->window->beside.frame = (key != NULL) ? window_frame_read(key, &s_frames.cell[3]) : NULL;
+}
+
 // The frame of the terminal's pane `at` read anew where the pane has one, in place of the one the call read before
 EMBED_INLINE void window_terminal_frame_read(const GuiWindowCtx *args)
 {
@@ -370,7 +395,8 @@ EMBED_INLINE void window_terminal_frame_read(const GuiWindowCtx *args)
                                     : NULL;
 }
 
-// A call of the window begins: the outermost call reads the editor's frame and the terminal panes' frames
+// A call of the window begins: the outermost call reads the frames of the editor, of the terminal's panes and of the
+// second split
 void window_frames_taken(void)
 {
     if (g_window == NULL)
@@ -383,6 +409,7 @@ void window_frames_taken(void)
         EMBED_CALL(window_editor_frame_read, GuiWindowCtx, .window = g_window);
         EMBED_CALL(window_terminal_frame_read, GuiWindowCtx, .window = g_window, .at = 0u);
         EMBED_CALL(window_terminal_frame_read, GuiWindowCtx, .window = g_window, .at = 1u);
+        EMBED_CALL(window_beside_frame_read, GuiWindowCtx, .window = g_window);
     }
 }
 
@@ -394,7 +421,7 @@ void window_frames_given(void)
     {
         return;
     }
-    for (unsigned int at = 0u; at < 3u; at += 1u)
+    for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         g_platform_guard->persistent_buf_release(s_frames.cell[at], g_cli_view_owner);
         s_frames.cell[at] = NULL;
@@ -404,6 +431,7 @@ void window_frames_given(void)
         g_window->editor.frame = NULL;
         g_window->terminal.frame[0] = NULL;
         g_window->terminal.frame[1] = NULL;
+        g_window->beside.frame = NULL;
     }
 }
 
@@ -591,6 +619,133 @@ void window_tokens_load(const GuiWindowCtx *args)
     }
 }
 
+// The view of the second split takes the split's rows and columns where they moved, or where another view went
+// there. A view in both splits keeps the size of the editor. Then the view builds its frame, and the window reads the
+// frame and the names of its colors
+void window_beside_take(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const shown = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    char displayed_key[CLI_NAME_MAX_LEN];
+    displayed_key[0] = '\0';
+    if (shown != NULL)
+    {
+        memor.cpy(
+            &(MemoriaCfg){.dst = displayed_key,
+                          .src = shown,
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = shown, .cap = CLI_NAME_MAX_LEN - 1u}) + 1u});
+    }
+    const char *const key =
+        (window->frame.split.width > 0) ? EMBED_CALL(window_beside_key, GuiWindowCtx, .window = window) : NULL;
+    if (key == NULL)
+    {
+        window->beside_sized = -1;
+        EMBED_CALL(window_beside_frame_read, GuiWindowCtx, .window = window);
+        return;
+    }
+    const int own = !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = displayed_key, .cap = CLI_NAME_MAX_LEN});
+    const int line_height =
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = window->frame.scale);
+    const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                                       .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
+    const float cell =
+        EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = &window->glyphs, .size = size);
+    const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
+                                  .editor_read = &window->beside, .cell = cell, .scale = window->frame.scale);
+    const int rows = (line_height > 0) ? (window->frame.split.height / line_height) : 0;
+    const float across = (float)(window->frame.split.width - gutter);
+    // each count takes in rows and columns only where there is room for them
+    const unsigned int row_count = (rows > 0) ? (unsigned int)rows : 0u;
+    const unsigned int column_count = ((cell > 0.0f) && (across > 0.0f)) ? (unsigned int)(across / cell) : 0u;
+    const int beside = cli_view_beside();
+    if (own && ((beside != window->beside_sized) || (row_count != window->beside_rows) ||
+                (column_count != window->beside_columns)))
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const CliViewInput sized = {.type = CLI_VIEW_SIZE, .rows = row_count, .columns = column_count};
+        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
+        window->beside_sized = beside;
+        window->beside_rows = row_count;
+        window->beside_columns = column_count;
+    }
+    window->beside_sized = own ? window->beside_sized : -1;
+    if (own)
+    {
+        (void)cli_view_frame_build(&(CliViewAtCfg){.key = key});
+    }
+    EMBED_CALL(window_beside_frame_read, GuiWindowCtx, .window = window);
+    memor.cpy(&(MemoriaCfg){.dst = window->beside.names_key,
+                            .src = key,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_NAME_MAX_LEN - 1u}) + 1u});
+    window->beside.names_count =
+        EMBED_CALL(cli_document_names.count, CliDocumentNamesCfg, .key = key, .serial = &window->beside.names_serial);
+    // The second split shows spaces, a block selection and the colors of pairs as the editor shows them. The
+    // formatter's line width is the width of the file on display, and it shows only where the two splits show that
+    // file
+    window->beside.whitespace = window->editor.whitespace;
+    window->beside.column = window->editor.column;
+    window->beside.margin_line = !own && window->editor.margin_line;
+    window->beside.margin = window->editor.margin;
+    window->beside.pairs = window->editor.pairs;
+}
+
+// The split laid out again where the views of its two halves moved. A view beside the one on display opens the split
+// to the right, unless the split is open already. Where the two views traded places, the editor takes the other half,
+// and the keys go there with it. No view beside shuts the split
+void window_split_follow(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const int displayed = cli_view_displayed();
+    const int beside = cli_view_beside();
+    if ((displayed == window->split_displayed_seen) && (beside == window->split_beside_seen))
+    {
+        return;
+    }
+    const int traded = (beside >= 0) && (displayed != beside) && (displayed == window->split_beside_seen) &&
+                       (beside == window->split_displayed_seen);
+    window->split_displayed_seen = displayed;
+    window->split_beside_seen = beside;
+    const int open =
+        (window->frame.split_mode != GUI_FRAME_SPLIT_OFF) ? window->frame.split_mode : GUI_FRAME_SPLIT_RIGHT;
+    const int mode = (beside >= 0) ? open : GUI_FRAME_SPLIT_OFF;
+    const int second = (beside >= 0) && (traded ? !window->frame.split_second : window->frame.split_second);
+    if ((mode != window->frame.split_mode) || (second != window->frame.split_second))
+    {
+        EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = mode,
+                   .second = second);
+        if (window->stage != NULL)
+        {
+            window->stages_stale = 1;
+            EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
+        }
+        EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
+    }
+    EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
+}
+
+// The keys go to the other half of the split, where the split is open. Two views trade places, and the editor takes
+// the other half. One view in both halves stays, and only the editor moves
+void window_split_move(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const int beside = cli_view_beside();
+    if (beside < 0)
+    {
+        return;
+    }
+    if (beside != cli_view_displayed())
+    {
+        cli_view_beside_swap();
+        EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
+        return;
+    }
+    EMBED_CALL(gui_frame_displayed.split, GuiFrameDisplayedCfg, .frame = &window->frame,
+               .displayed = window->frame.split_mode, .second = !window->frame.split_second);
+    EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
+}
+
 void window_view_take(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -680,9 +835,13 @@ void window_view_take(const GuiWindowCtx *args)
     // Every frame the view answers shows the caret through the input rest. Its blink begins after the rest, and the
     // caret stays on display while the keys go.
     window->caret_blink_start_ms = cli_clock_milliseconds() + GUI_CARET_INPUT_REST_MS;
+    // The second split reads its view again, and a scroll draws it again, for a view that both splits show scrolls
+    // in both
+    EMBED_CALL(window_beside_take, GuiWindowCtx, .window = window);
     if (args->on)
     {
         EMBED_CALL(window_scroll_damage, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = window->frame.split);
     }
     else
     {
@@ -742,6 +901,8 @@ void window_scroll_to(const GuiWindowCtx *args)
     const unsigned long long widest = (frame != NULL) ? frame->widest : 0ULL;
     const double max_across = (widest > window->columns) ? ((double)(widest - window->columns) * (double)cell) : 0.0;
     window->scroll_down_to = args->down;
+    // a scroll that the code asks for ends a flick, and the wheel gives the next flick its speed after this call
+    window->flick_down = 0.0;
     const double below_max = (args->across > max_across) ? max_across : args->across;
     window->scroll_across_to = (args->across < 0.0) ? 0.0 : below_max;
     if (!args->on)
@@ -853,6 +1014,15 @@ EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
     const unsigned long long since_ms = now_ms - window->scroll_stepped_ms;
     window->scroll_stepped_ms = now_ms;
     const double span = (double)((since_ms < GUI_SCROLL_STEP_MAX_MS) ? since_ms : GUI_SCROLL_STEP_MAX_MS);
+    // Once the wheel's turns stop for the gap, a flick moves where the scroll goes by its speed. Friction takes its
+    // speed away, and below the stop speed it ends
+    if ((window->flick_down != 0.0) && ((now_ms - window->wheel_turned_ms) > GUI_FLICK_GAP_MS))
+    {
+        window->scroll_down_to += window->flick_down * span;
+        window->flick_down *= arith_exp(-span / GUI_FLICK_FRICTION_MS);
+        const double size = (window->flick_down < 0.0) ? -window->flick_down : window->flick_down;
+        window->flick_down = (size < GUI_FLICK_STOP) ? 0.0 : window->flick_down;
+    }
     // the scroll is where it goes at once while the eased scroll is off
     const double share = window->scroll_smooth ? (1.0 - arith_exp(-span / GUI_SCROLL_EASE_MS)) : 1.0;
     const double rows_before = arith_floor(window->scroll_down / (double)line);
@@ -860,7 +1030,8 @@ EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
                                       .to = window->scroll_down_to, .share = share);
     const int across_moves = EMBED_CALL(window_scroll_toward, GuiWindowCtx, .position = &window->scroll_across,
                                         .to = window->scroll_across_to, .share = share);
-    window->scroll_moving = down_moves || across_moves;
+    // a flick that waits for the gap, or goes on, asks for the next step
+    window->scroll_moving = down_moves || across_moves || (window->flick_down != 0.0);
     // the rows crossed are few each frame, far inside what a long long represents
     const long long crossed = (long long)(arith_floor(window->scroll_down / (double)line) - rows_before);
     // the cell column is not negative, the scroll across kept at 0 and more
@@ -884,6 +1055,7 @@ EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
             // the text ends this way: the scroll stops on the line it was at
             window->scroll_down = rows_before * (double)line;
             window->scroll_down_to = window->scroll_down;
+            window->flick_down = 0.0;
             window->scroll_moving = across_moves;
         }
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 1);

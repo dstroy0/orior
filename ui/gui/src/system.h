@@ -47,6 +47,9 @@ typedef struct
     void (*motion)(void *context);
 } GuiSystemEvents;
 
+// the monitors that the system's calls read, at most
+#define GUI_MONITORS 16u
+
 // the monitors' areas into `areas`, sized for `max`, the system's main one first: their count
 unsigned int gui_system_areas(const GuiSystemAreasCfg *args);
 // the whole size of the monitor with the max pixels, and the part that a taskbar covers with the rest. That is where a

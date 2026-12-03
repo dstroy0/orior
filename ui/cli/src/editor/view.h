@@ -165,7 +165,8 @@ typedef struct
 //
 // A column's width is the max width of its fields, or the width a CLI_VIEW_COLUMN input set. A file that is not a
 // table has `table` 0 and a column count of 0. `colors_serial` is the text's colors serial, read before the rows'
-// runs. A frame with the same serial as an earlier one has the same colors
+// runs. A frame with the same serial as an earlier one has the same colors. `cursor_past` is the cells that the cursor
+// stands past its line's end, 0 where it stands in the text
 typedef struct
 {
     unsigned int colors_serial;
@@ -181,6 +182,7 @@ typedef struct
     unsigned int stickies;
     unsigned int folds;
     CliPosition cursor;
+    unsigned long long cursor_past;
     CliPosition anchor;
     int has_pair;
     CliPosition pair[2];
@@ -307,9 +309,22 @@ int cli_view_last(void);
 void cli_view_show(const CliViewAtCfg *args);
 int cli_view_closing(const CliViewAtCfg *args);
 void cli_view_closing_set(const CliViewAtCfg *args);
+// The view in the editor's second split, beside the one on display, -1 for none. It can be the one on display. Then
+// the one at `at` put beside it, and then the split shut. Last, the two views trade places, and the keys go to the
+// other split
+int cli_view_beside(void);
+void cli_view_beside_show(const CliViewAtCfg *args);
+void cli_view_beside_close(void);
+void cli_view_beside_swap(void);
+// whether the command of the menus that `key` names is one that a view runs by its name
+int cli_view_command_known(const CliViewAtCfg *args);
 // whether the frames carry sticky rows, 1 as the views start; and that switched `on` or off for every view
 int cli_view_sticky(void);
 void cli_view_sticky_set(const CliViewAtCfg *args);
+// Whether the cursor goes past its line's end, 0 as the views start. Then that switched `on` or off for every view.
+// A cursor past the end stands in cells of no text, and text typed there comes after spaces that fill those cells
+int cli_view_past_ends(void);
+void cli_view_past_ends_set(const CliViewAtCfg *args);
 // the width Fill Paragraph positions words within, in cells, 0 for the view's own columns; and that width set
 unsigned long long cli_view_fill(void);
 void cli_view_fill_set(const CliViewAtCfg *args);

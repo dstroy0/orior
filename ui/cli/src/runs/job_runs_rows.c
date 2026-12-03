@@ -422,6 +422,7 @@ int cli_job_runs_row_read(const CliJobRunsRowCfg *args)
         row->stream = line.stream;
         row->number = s_row_run.run;
         row->depth = 3u;
+        row->flags |= cli_job_runs_selected() ? CLI_JOB_RUN_SELECTED : 0u;
         break;
     }
     }
@@ -582,7 +583,7 @@ int cli_job_runs_menu(const CliJobRunsRowCfg *args)
     {
         return 0;
     }
-    // Copy runs with the row's number, and Copy all with no word
+    // Copy runs with the row's number, and Copy all and Select all with no word
     char number[24];
     VerbaLinea line = {number, sizeof(number), 0ULL};
     mmgr_line_decimal(&line, args->row_at, 1u);
@@ -590,12 +591,25 @@ int cli_job_runs_menu(const CliJobRunsRowCfg *args)
     cli_menus_own_begin();
     (void)cli_menus_own_named(&(CliMenusCfg){.command = "output-copy", .item_args = number});
     (void)cli_menus_own_named(&(CliMenusCfg){.command = "output-copy-all", .item_args = ""});
+    (void)cli_menus_own_named(&(CliMenusCfg){.command = "output-select-all", .item_args = ""});
     return 1;
+}
+
+void cli_job_runs_select_all(void)
+{
+    g_cli_job_runs_store.lines_selected = g_cli_job_runs_store.displayed;
+}
+
+int cli_job_runs_selected(void)
+{
+    return (g_cli_job_runs_store.lines_selected != 0ULL) &&
+           (g_cli_job_runs_store.lines_selected == g_cli_job_runs_store.displayed);
 }
 
 int cli_job_runs_row_press(const CliJobRunsRowCfg *args)
 {
     CliJobRunsStore *const store = &g_cli_job_runs_store;
+    store->lines_selected = 0ULL;
     if (args->row_at >= store->rows)
     {
         return 0;

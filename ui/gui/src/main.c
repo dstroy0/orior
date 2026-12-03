@@ -13,10 +13,9 @@
 #include "../../cli/src/scripts/scripts.h"
 #include "system.h"
 
-// the window's size where the store has none, in the system's pixels, and the monitors read at max
+// the window's size where the store has none, in the system's pixels
 #define GUI_FIRST_WIDTH 1440u
 #define GUI_FIRST_HEIGHT 920u
-#define GUI_MONITORS 16u
 
 typedef struct
 {

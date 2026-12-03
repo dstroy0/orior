@@ -95,6 +95,9 @@ int cli_terminal_tabs_key(const CliTerminalTabsCfg *args);
 int cli_terminal_tabs_text(const CliTerminalTabsCfg *args);
 // a press on what `hit` names, a CLI_TERMINAL_HIT_*. A press elsewhere takes the keys from the panel
 void cli_terminal_tabs_press(const CliTerminalTabsPressCfg *args);
+// The keys moved with the pointer, as the focus follows it. A `hit` of CLI_TERMINAL_HIT_PANE gives the keys to the
+// screen at `index`, 0 or 1. Any other hit takes them from the panel. Returns 1 where the keys changed hands
+int cli_terminal_tabs_keys_follow(const CliTerminalTabsPressCfg *args);
 // the pointer moved or let go after a press on a pane, passed to the pane's view. The call gives 1, or 0 where no press
 // on a pane came before it
 int cli_terminal_tabs_pointer(const CliTerminalTabsPressCfg *args);

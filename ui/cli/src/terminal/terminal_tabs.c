@@ -1141,6 +1141,30 @@ EMBED_INLINE void terminal_point(const TerminalCtx *args)
     terminal_dirty();
 }
 
+int cli_terminal_tabs_keys_follow(const CliTerminalTabsPressCfg *args)
+{
+    const int viewed = (args->hit == CLI_TERMINAL_HIT_PANE)
+                           ? EMBED_CALL(terminal_viewed, TerminalCtx, .view = (args->index != 0u) ? 1u : 0u)
+                           : -1;
+    if (viewed >= 0)
+    {
+        if (s_terminal.open && s_terminal.keys && (s_terminal.focused == viewed))
+        {
+            return 0;
+        }
+        EMBED_CALL(terminal_focus, TerminalCtx, .at = viewed);
+        terminal_dirty();
+        return 1;
+    }
+    if (!s_terminal.keys)
+    {
+        return 0;
+    }
+    s_terminal.keys = 0;
+    terminal_dirty();
+    return 1;
+}
+
 void cli_terminal_tabs_press(const CliTerminalTabsPressCfg *args)
 {
     // a place pressed among the tabs is far inside what an int counts

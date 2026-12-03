@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// frame.c: the parts arranged for the window's size and scale, and again for the claim's numbers, each part's place
-// the page's own arithmetic over them: the bar's and the status bar's margins, the frame's padding and the side_menu's
-// margins as style.css sets them from the claim, the reveals and the insets; a part a window too small leaves no inset
-// for is a rectangle of none
+// frame.c: the parts arranged for the window's size and scale, and again for the numbers of the claim. The place of
+// each part comes from the arithmetic of the page. That arithmetic uses the margins of the bar and the status bar.
+// It also uses the padding of the frame and the margins of the side_menu. style.css sets them from the claim, the
+// reveals and the insets. A part with no room for its inset in a small window is a rectangle of none
 #include "frame.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -272,6 +272,27 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     {
         args->frame->preview = (GuiRect){editor.x + editor.width, editor.y, 0, 0};
     }
+    // The split cuts what the preview leaves of the editor into two halves, a gap between them. The editor takes one
+    // half, and the other half is the split's. While the split is off, the split has no rectangle
+    const GuiRect whole = args->frame->editor;
+    const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SPLIT_GAP, .scale = scale);
+    GuiRect first = whole;
+    GuiRect second = (GuiRect){whole.x + whole.width, whole.y, 0, 0};
+    if ((args->frame->split_mode == GUI_FRAME_SPLIT_RIGHT) && (whole.width > (2 * gap)))
+    {
+        const int across = (whole.width - gap) / 2;
+        first = (GuiRect){whole.x, whole.y, across, whole.height};
+        second = (GuiRect){whole.x + across + gap, whole.y, whole.width - across - gap, whole.height};
+    }
+    else if ((args->frame->split_mode == GUI_FRAME_SPLIT_DOWN) && (whole.height > (2 * gap)))
+    {
+        const int down = (whole.height - gap) / 2;
+        first = (GuiRect){whole.x, whole.y, whole.width, down};
+        second = (GuiRect){whole.x, whole.y + down + gap, whole.width, whole.height - down - gap};
+    }
+    const int split = (second.width > 0) && (second.height > 0);
+    args->frame->editor = (split && args->frame->split_second) ? second : first;
+    args->frame->split = !split ? second : (args->frame->split_second ? first : second);
     // The scrollbars of the editor take their room from its rectangle, as the scrollbars of a page do. One goes down its
     // right side, its standoff in from the line of the work. It starts its own thickness down from the head of the
     // text, and stops as far up from the foot of the text. The other goes along its foot. The text never runs under
@@ -646,6 +667,13 @@ void gui_frame_terminal(const GuiFrameDisplayedCfg *args)
 void gui_frame_preview(const GuiFrameDisplayedCfg *args)
 {
     args->frame->preview_mode = args->displayed;
+    EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
+}
+
+void gui_frame_split(const GuiFrameDisplayedCfg *args)
+{
+    args->frame->split_mode = args->displayed;
+    args->frame->split_second = args->second;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 

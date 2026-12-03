@@ -1,18 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// base.c: the frame's base composed through the map. The map is a list of rectangles, each of one layer, the later
-// positioned over the earlier; the rectangles' top and bottom edges cut the rows into bands, and in a band the rectangles
-// covering it have their left and right edges in order, each span between two edges a run of the layer of the last
-// rectangle positioned over it. A row is drawn run by run from its band's runs, a run of a part's ground blended with the
-// layer's one entry, which the compiler positions across the lanes, and a run of the sheet or a pane blended pixel by
-// pixel with the entry of the grain's level there, read straight along the tile tables. An entry at a grain level
-// folds the layer's tint and the grain's white into one blend: the lattice saves (255 - tint) * (255 - grain) / 255
-// of itself, and takes the tint's color by its alpha and the grain's rest, and white by the grain; a layer with no
-// grain is the fill's own blend to the bit. The map's glass sheet lies everywhere outside the work; the work's inside
-// is its parts' grounds, its lines' ring and the map's column the lattice; a hole a part makes in the work is the
-// sheet, its fillets' squares saved the part's ground for the outline to round; and a pane that has slid in is its
-// thinner tint positioned from its edges in the frame's words, the row or column an edge falls in at the edge's share of it,
-// square-cornered here, its corners the pane's own drawing
+// base.c: the frame's base composed through the map. The map is a list of rectangles, each of one layer. A later
+// rectangle goes over an earlier one. The top and bottom edges of the rectangles cut the rows into bands. In a band,
+// the left and right edges of the rectangles over it are in order. Each span between two edges is a run of the layer
+// of the last rectangle over it.
+//
+// The code draws a row run by run from the runs of its band. A run of the ground of a part blends with the one entry
+// of its layer, and the compiler spreads that blend across the lanes. A run of the sheet or of a pane blends pixel by
+// pixel with the entry of the grain's level there. The code reads those entries straight along the tile tables.
+//
+// An entry at a grain level folds the tint of the layer and the white of the grain into one blend. The lattice keeps
+// (255 - tint) * (255 - grain) / 255 of itself. It takes the tint's color by its alpha and the rest of the grain, and
+// white by the grain. A layer with no grain is the blend of the fill itself, to the bit.
+//
+// The glass sheet of the map lies everywhere outside the work. The inside of the work is the grounds of its parts.
+// The ring of its lines and the column of the map are the lattice. A hole that a part makes in the work is the
+// sheet. The squares of its fillets keep the ground of the part, and the outline rounds them.
+//
+// A pane that slid in is its thinner tint, put from its edges in the words of the frame. The row or column that an
+// edge falls in takes the share of the edge. The pane is square at its corners here, and the pane draws its own corners
 #include "base.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -416,6 +422,11 @@ int gui_base_layout(const GuiBaseFrameCfg *args)
                .rect = (GuiRect){frame->editor.x, frame->editor.y, frame->editor.width + frame->editor_bar.width,
                                  frame->editor.height + frame->editor_bar_across.height},
                .layer = GUI_BASE_EDITOR);
+    // the ground of the editor's second split, the editor's own ground. The split has no rectangle while it is off
+    if ((frame->split.width > 0) && (frame->split.height > 0))
+    {
+        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = frame->split, .layer = GUI_BASE_EDITOR);
+    }
     // the panel of the terminal on the ink at half, as the side is, and its views on the ground of the editor. Each is
     // where it is as it arrives, inside the inside of the work, at the part of its opacity so far
     const unsigned int terminal_part = EMBED_CALL(base_part_of, BaseCtx, .share = frame->terminal_share);

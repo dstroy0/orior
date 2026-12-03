@@ -104,6 +104,9 @@ typedef struct
     // the text at the cell column of the width
     int margin_line;
     unsigned int margin;
+    // whether each bracket of a pair shows in a color of its depth. The colors are the terminal's bright yellow,
+    // magenta and cyan in turn
+    int pairs;
 } GuiEditor;
 
 // an editor that shows nothing

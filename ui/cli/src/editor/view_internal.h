@@ -33,6 +33,8 @@
 #define CLI_VIEW_COMMENT 16u
 // the steps Shrink Selection can take back; past them the oldest goes
 #define CLI_VIEW_GROWN 32u
+// the cells that the cursor stands past its line's end at max
+#define CLI_VIEW_PAST_MAX 1024ULL
 // An edit as the view makes it, one temporary cell with its texts after it. It holds the span it replaced, and where
 // the text it put in ends. Last, that text and the text it took out
 typedef struct
@@ -165,6 +167,8 @@ typedef struct
     CliPosition anchor;
     unsigned long long goal;
     int goal_saved;
+    // the cells that the cursor stands past its line's end while the cursor may go past the ends, 0 in the text
+    unsigned long long past;
     CliPosition grown[CLI_VIEW_GROWN][2];
     unsigned int grown_count;
     CliPosition grown_cursor;
@@ -405,6 +409,7 @@ typedef struct
 // The state that more than one file reads. The file that defines each one describes it
 extern const CarcerMovableEntry *g_views;
 extern int g_view_sticky;
+extern int g_view_past_ends;
 extern const CliViewWatcher *g_view_watcher;
 extern unsigned long long g_view_fill_columns;
 
@@ -449,6 +454,9 @@ int view_select(const ViewCtx *args);
 void view_follow(const ViewCtx *args);
 void view_move(const ViewCtx *args);
 void view_vertical(const ViewCtx *args);
+// The cells past the line's end that the cursor of `view` stands at, from the cell `cell` it seeks. That is where the
+// cursor may go past the ends and stands at its line's end, else 0. The count stops at CLI_VIEW_PAST_MAX
+void view_past_set(const ViewCtx *args);
 void view_query_append(const ViewCtx *args);
 unsigned short *view_query_copy(const ViewCtx *args);
 unsigned long long (*view_matches_copy(const ViewCtx *args))[3];

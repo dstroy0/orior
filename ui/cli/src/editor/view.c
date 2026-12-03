@@ -23,11 +23,14 @@ void cli_view_run(void (*run)(void *context), void *context)
 {
     cli_job_ring_run(&s_view_jobs, run, context);
 }
-// the place of the view displayed and of the one displayed before it, each -1 for none
+// the place of the view displayed, of the one displayed before it and of the one in the second split, each -1 for none
 static int s_displayed = -1;
 static int s_last = -1;
+static int s_beside = -1;
 // whether the frames carry sticky rows
 int g_view_sticky = 1;
+// whether the cursor goes past its line's end
+int g_view_past_ends = 0;
 // what watches the views, NULL for none
 const CliViewWatcher *g_view_watcher;
 
@@ -625,7 +628,14 @@ static void cli_view_close_run(const CliViewCfg *args)
                                 .src = &copy,
                                 .bytes = sizeof(CliView)});
         s_last = (s_last == closed) ? -1 : (s_last - ((s_last > closed) ? 1 : 0));
-        if (s_displayed == closed)
+        s_beside = (s_beside == closed) ? -1 : (s_beside - ((s_beside > closed) ? 1 : 0));
+        if ((s_displayed == closed) && (s_beside >= 0))
+        {
+            // the view of the second split takes the keys, and the split shuts
+            s_displayed = s_beside;
+            s_beside = -1;
+        }
+        else if (s_displayed == closed)
         {
             // the view beside it displayed, the one after it where there is one
             s_displayed = (closed < (int)count - 1) ? closed : (closed - 1);
@@ -822,8 +832,10 @@ static void cli_view_show_run(const CliViewAtCfg *args)
     const unsigned int place = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
     if (place != CLI_VIEWS)
     {
-        // a view's place is far inside what an int counts
+        // A view's place is far inside what an int counts. The view of the second split, shown, trades places with
+        // the one on display, and the keys go to its split
         s_last = ((s_displayed >= 0) && (s_displayed != (int)place)) ? s_displayed : s_last;
+        s_beside = ((s_beside == (int)place) && (s_displayed >= 0)) ? s_displayed : s_beside;
         s_displayed = (int)place;
     }
 }
@@ -846,6 +858,78 @@ void cli_view_show(const CliViewAtCfg *args)
 {
     CliViewsJobViewShow call = {args};
     cli_view_run(cli_view_show_job, &call);
+}
+
+static int cli_view_beside_run(void)
+{
+    return EMBED_CALL(view_tab_at, ViewCtx, .index = s_beside);
+}
+
+// the job of cli_view_beside, run by the thread that holds the claim of the views
+static void cli_view_beside_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs. It is the result, as for cli_view_displayed
+    CliViewsJobViewDisplayed *const call = (CliViewsJobViewDisplayed *)context;
+    call->result = cli_view_beside_run();
+}
+
+int cli_view_beside(void)
+{
+    CliViewsJobViewDisplayed call = {-1};
+    cli_view_run(cli_view_beside_job, &call);
+    return call.result;
+}
+
+static void cli_view_beside_show_run(const CliViewAtCfg *args)
+{
+    const unsigned int place = EMBED_CALL(view_tab_place, ViewCtx, .tab = args->at);
+    // a view's place is far inside what an int counts
+    s_beside = (place != CLI_VIEWS) ? (int)place : s_beside;
+}
+
+// the job of cli_view_beside_show, run by the thread that holds the claim of the views
+static void cli_view_beside_show_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs, of the arguments of cli_view_show
+    CliViewsJobViewShow *const call = (CliViewsJobViewShow *)context;
+    cli_view_beside_show_run(call->args);
+}
+
+void cli_view_beside_show(const CliViewAtCfg *args)
+{
+    CliViewsJobViewShow call = {args};
+    cli_view_run(cli_view_beside_show_job, &call);
+}
+
+// the job of cli_view_beside_close, run by the thread that holds the claim of the views
+static void cli_view_beside_close_job(void *context)
+{
+    (void)context;
+    s_beside = -1;
+}
+
+void cli_view_beside_close(void)
+{
+    cli_view_run(cli_view_beside_close_job, NULL);
+}
+
+// the job of cli_view_beside_swap, run by the thread that holds the claim of the views. The trade needs a view in
+// each split
+static void cli_view_beside_swap_job(void *context)
+{
+    (void)context;
+    if ((s_beside >= 0) && (s_displayed >= 0))
+    {
+        const int displayed = s_displayed;
+        s_last = (s_beside != displayed) ? displayed : s_last;
+        s_displayed = s_beside;
+        s_beside = displayed;
+    }
+}
+
+void cli_view_beside_swap(void)
+{
+    cli_view_run(cli_view_beside_swap_job, NULL);
 }
 
 static int cli_view_closing_run(const CliViewAtCfg *args)
@@ -926,6 +1010,16 @@ int cli_view_sticky(void)
 void cli_view_sticky_set(const CliViewAtCfg *args)
 {
     g_view_sticky = args->on ? 1 : 0;
+}
+
+int cli_view_past_ends(void)
+{
+    return g_view_past_ends;
+}
+
+void cli_view_past_ends_set(const CliViewAtCfg *args)
+{
+    g_view_past_ends = args->on ? 1 : 0;
 }
 
 // the width Fill Paragraph fills to, in cells; 0 for the view's own columns

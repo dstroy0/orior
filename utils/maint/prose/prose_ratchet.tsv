@@ -543,7 +543,7 @@ includes/platform/windows/windows_system.c	3
 includes/platform/windows/windows_tessera_run.c	1
 includes/platform/windows/windows_transfer.c	1
 includes/platform/windows/windows_watch.c	1
-includes/platform/windows/windows_window.c	14
+includes/platform/windows/windows_window.c	3
 includes/raster/raster.c	8
 includes/raster/raster.h	2
 includes/regexp/platform/regexp_cells.c	1
@@ -556,7 +556,6 @@ includes/regexp/regexp_match_internal.h	1
 includes/regexp/regexp_read.c	3
 includes/regexp/regexp_walk.c	1
 includes/utf8/utf8.h	1
-includes/window/base.c	6
 includes/window/base.h	3
 includes/window/block.c	1
 includes/window/block.h	2
@@ -572,8 +571,6 @@ includes/window/dialog.c	1
 includes/window/dialog.h	1
 includes/window/docks.c	1
 includes/window/docks.h	5
-includes/window/frame.c	1
-includes/window/frame.h	3
 includes/window/glyphs.c	4
 includes/window/glyphs.h	1
 includes/window/ground.c	1
@@ -753,7 +750,6 @@ ui/cli/src/toolchains/toolchains.h	2
 ui/cli/src/toolchains/toolchains_chosen.c	25
 ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/changes.c	22
-ui/gui/src/editor.c	32
 ui/gui/src/orior.rc	2
 ui/gui/src/preferences.c	3
 ui/gui/src/terminal.c	22
@@ -1450,7 +1446,6 @@ utils/test/src/ui/cli/unit/home/test_home/test_home.c	1
 utils/test/src/ui/cli/unit/install/test_install/test_install.c	2
 utils/test/src/ui/cli/unit/interface/test_interface/test_interface.c	23
 utils/test/src/ui/cli/unit/ipp/test_ipp/test_ipp.c	1
-utils/test/src/ui/cli/unit/job_runs/test_job_runs/test_job_runs.c	5
 utils/test/src/ui/cli/unit/json_tree/test_json_tree/test_json_tree.c	1
 utils/test/src/ui/cli/unit/jupyter/test_jupyter/test_jupyter.c	12
 utils/test/src/ui/cli/unit/keyed/test_keyed/test_keyed.c	2
@@ -1536,7 +1531,6 @@ utils/test/src/ui/cli/unit/trunk/test_trunk/test_trunk.c	2
 utils/test/src/ui/cli/unit/trust/test_trust/test_trust.c	3
 utils/test/src/ui/cli/unit/validate/test_validate/test_validate.c	1
 utils/test/src/ui/cli/unit/version_catalog/test_version_catalog/test_version_catalog.c	2
-utils/test/src/ui/cli/unit/view/test_view/test_view.c	3
 utils/test/src/ui/cli/unit/view_edits/test_view_edits/test_view_edits.c	4
 utils/test/src/ui/cli/unit/vim/test_vim/test_vim.c	1
 utils/test/src/ui/cli/unit/watch/test_watch/test_watch.c	2
@@ -1556,7 +1550,6 @@ utils/test/src/ui/gui/dialog_test.c	2
 utils/test/src/ui/gui/diffview_test.c	9
 utils/test/src/ui/gui/docks_test.c	2
 utils/test/src/ui/gui/foot_test.c	4
-utils/test/src/ui/gui/frame_test.c	6
 utils/test/src/ui/gui/framebuffer_test.c	5
 utils/test/src/ui/gui/git_test.c	3
 utils/test/src/ui/gui/glass_test.c	5

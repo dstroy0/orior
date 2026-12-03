@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// editor.c: the editor part. It draws the view's frame as the window took it of the view, reading its rows, runs, folds
-// and matches where they are in the frame's cell; a run's column counts the units the view counts, so a character past
-// the basic plane counts two
+// editor.c: the editor part. It draws the view's frame as the window took it of the view. It reads the frame's rows,
+// runs, folds and matches where they are in the frame's cell. A run's column counts the units that the view counts.
+// Thus a character past the basic plane counts two
 #include "editor.h"
 #include "../../../includes/arith/arith.h"
 
 #include "../../../includes/window/frame.h"
+#include "../../cli/src/code/symbols.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/text/text.h"
@@ -18,8 +19,8 @@ void gui_editor_init(const GuiEditorCfg *args)
     args->editor->caret_color = 255u;
 }
 
-// The cell position of a line scanned character by character, as the CLI computes it: the cell index of the next
-// character, the index of the table field that contains it, and whether a quote is open
+// The cell position of a line that the code reads a character at a time, as the CLI computes it. It holds the cell
+// index of the next character, the index of the table field that contains it, and whether a quote is open
 typedef struct
 {
     unsigned long long cell;
@@ -97,11 +98,12 @@ int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
                                               .pixels = GUI_GUTTER_BEFORE + GUI_GUTTER_AFTER, .scale = scale);
 }
 
-// `position` incremented past `character`, as the CLI increments it. A table's quote character toggles the quoted
-// state and occupies one cell. The delimiter character, outside a quoted field, ends the field: the next field begins
-// at its column offset from the frame, or at the next cell where the frame has no offset for it or the offset is less
-// than the current cell. A tab character increments to the next multiple of `tab`. Any other character occupies one
-// cell
+// `position` incremented past `character`, as the CLI increments it. A tab character increments to the next multiple
+// of `tab`. A character that is not a tab and not a table's mark occupies one cell.
+//
+// A table's quote character toggles the quoted state and occupies one cell. The delimiter character, outside a quoted
+// field, ends the field. The next field begins at its column offset from the frame. It begins at the next cell where
+// the frame has no offset for it, or where the offset is less than the current cell
 EMBED_INLINE void editor_cell_next(const EditorCtx *args)
 {
     EditorCellPosition *const position = args->position;
@@ -129,8 +131,8 @@ EMBED_INLINE void editor_cell_next(const EditorCtx *args)
     }
 }
 
-// the cell index of a line's unit column, tab characters at their tab stops and a table's fields at their column
-// offsets, a character past the basic plane counting two units; and the line's cell count where `col` is past its end
+// The cell index of a line's unit column, with tab characters at their tab stops and a table's fields at their column
+// offsets. A character past the basic plane counts two units. Where `col` is past the line's end, the line's cell count
 EMBED_INLINE unsigned long long editor_cell_get(const EditorCtx *args)
 {
     const char *const text = args->editor->frame->bytes + args->line_line_pointer->text;
@@ -154,9 +156,9 @@ EMBED_INLINE unsigned long long editor_cell_get(const EditorCtx *args)
     return position.cell;
 }
 
-// The x where a row's first cell is: the text's left edge `x_i32`, after the gutter, moved left by the cells of
-// the file's grid the view has slid past and by the part of a cell the scroll is past them. A cell left of the
-// text's edge is out of view
+// The x where a row's first cell is. It is the text's left edge `x_i32` after the gutter, moved left by the cells of
+// the file's grid that the view slid past. It also moves left by the part of a cell that the scroll is past them. A
+// cell left of the text's edge is out of view
 EMBED_INLINE float editor_text_x(const EditorCtx *args)
 {
     const CliViewFrame *const frame = args->editor->frame;
@@ -262,10 +264,12 @@ GuiRect gui_editor_caret_rect(const GuiEditorPositionCfg *args)
     {
         return none;
     }
+    // a cursor past its line's end stands that many cells right of the end; the cells in view are far inside an int
+    const int past = (int)((float)args->editor_read->frame->cursor_past * cell);
     return EMBED_CALL(
         gui_raster_one.rect_intersect, GuiRasterOneCfg,
-        .one = (GuiRect){at.x, at.y, EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = scale),
-                         at.height},
+        .one = (GuiRect){at.x + past, at.y,
+                         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = scale), at.height},
         .other = text_clip);
 }
 
@@ -313,7 +317,7 @@ GuiRect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args)
         return (GuiRect){0, 0, 0, 0};
     }
     const GuiRect caret = args->editor->caret_rect;
-    // the rectangle's sides are not negative, the rectangle saved being drawn
+    // the rectangle's sides are not negative, and the code draws the rectangle that it saved
     const unsigned int pixel_width = (unsigned int)caret.width;
     const unsigned int pixel_height = (unsigned int)caret.height;
     for (unsigned int row = 0u; row < pixel_height; row += 1u)
@@ -399,8 +403,8 @@ EMBED_INLINE const CliViewFrameFold *editor_fold_on(const EditorCtx *args)
     return NULL;
 }
 
-// the gutter's mark of a fold closed: a triangle pointing right, `pixel_height` pixels tall, its point at the right,
-// drawn with its left side at `x` and its middle on `middle`
+// The gutter's mark of a fold closed: a triangle `pixel_height` pixels tall, its point at the right. Its left side is
+// at `x` and its middle is on `middle`
 EMBED_INLINE void editor_fold_mark(const EditorCtx *args)
 {
     GuiRaster *raster = args->raster;
@@ -422,8 +426,8 @@ EMBED_INLINE void editor_fold_mark(const EditorCtx *args)
     }
 }
 
-// the folded mark after a line that opens a fold closed, from `x`: a rounded ground two cells wide holding three
-// dots, then the closer's text half a cell after it; how far it reaches
+// The folded mark after a line that opens a fold closed, from `x`. It is a rounded ground two cells wide with three
+// dots on it, then the closer's text half a cell after it. Returns how far it reaches
 EMBED_INLINE float editor_folded_draw(const EditorCtx *args)
 {
     GuiRaster *raster = args->raster;
@@ -484,6 +488,28 @@ GuiColor gui_editor_color(const GuiEditorPaletteCfg *args)
     (void)EMBED_CALL(cli_document_names.read, CliDocumentNamesCfg, .key = editor->names_key, .name = args->name,
                      .out = &line);
     const unsigned long long length = mmgr_line_finish(&line);
+    // A name of a pair's depth is the name of the pair, a dot and the depth. With the pairs on, its bracket takes the
+    // color of the depth
+    const unsigned long long head =
+        length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = text, .cap = length, .other = ".");
+    const unsigned long long digits = (head != 0ULL) ? (length - head) : 0ULL;
+    if (editor->pairs && (digits != 0ULL) &&
+        (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + head, .cap = digits, .other = "0123456789") == digits))
+    {
+        text[head - 1ULL] = '\0';
+        if ((EMBED_CALL(cli_symbols_query.name_roles, CliSymbolsQueryCfg, .name = text) & CLI_ROLE_PAIR) != 0u)
+        {
+            static const unsigned int s_pair_colors[] = {11u, 13u, 14u};
+            unsigned int depth = 0u;
+            for (unsigned long long at = head; at < length; at += 1ULL)
+            {
+                // each byte of the depth is a decimal digit, and the depth is less than CLI_HIGHLIGHT_DEPTHS
+                depth = (depth * 10u) + (unsigned int)(text[at] - '0');
+            }
+            return palette->terminal[s_pair_colors[depth % (sizeof(s_pair_colors) / sizeof(s_pair_colors[0]))]];
+        }
+        text[head - 1ULL] = '.';
+    }
     return EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = palette, .name_read = text,
                       .length = length);
 }
@@ -497,7 +523,7 @@ void gui_editor_colors_retain(const GuiEditorPaletteCfg *args)
     {
         return;
     }
-    // the cache stays invalid while the colors change, so a read in that time goes to the palette
+    // the cache stays invalid while the colors change, and thus a read in that time goes to the palette
     editor->colored_palette = NULL;
     const unsigned int retained =
         (editor->names_count < GUI_EDITOR_NAME_COLORS) ? editor->names_count : GUI_EDITOR_NAME_COLORS;
@@ -527,7 +553,8 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
     const char *const text = frame->bytes + args->line_line_pointer->text;
     // a tab stops at the columns the view's indentation sets, as the CLI positions them
     const unsigned long long tab = (frame->indent_size != 0u) ? frame->indent_size : GUI_TAB_COLUMNS;
-    // A line's runs are the document's: their count is read once, and each run's column and name as the draw reaches it
+    // A line's runs are the document's. The draw reads their count once, and each run's column and name as it gets to
+    // it
     const unsigned long long line_number = args->line_line_pointer->number;
     const unsigned int runs = EMBED_CALL(cli_document_line_run_table.count, CliDocumentLineRunCfg, .key = frame->key,
                                          .line = line_number, .mirrored = 1);
@@ -543,9 +570,10 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
     unsigned int next = 0u;
     GuiColor color = palette->editor_text;
     const float start = x;
-    // a table's grid under the text, from the first column to the line past the last: the first line of the file
-    // is the header row on its own ground; a line one scaled pixel wide down the left of every column after the
-    // first and one past the last, each over the row's height, and one along the row's foot, in the table line color
+    // A table's grid under the text, from the first column to the line past the last. The first line of the file is
+    // the header row on its own ground. A line one scaled pixel wide goes down the left of each column after the first.
+    // One more goes past the last, each over the row's height, and one goes along the row's foot. All are in the table
+    // line color
     const int line_width = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = args->scale);
     if ((frame->table != 0u) && (frame->column_count != 0u))
     {
@@ -601,7 +629,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
         units += (character >= 0x10000u) ? 2ULL : 1ULL;
         // a whitespace mark: a tab as an arrow at its first cell, a space as a middle dot, each in the quietest text
         const int marked = editor->whitespace && ((character == '\t') || (character == ' '));
-        // a table's delimiter is drawn as its own character where it is not a tab; its column line is the grid's
+        // the code draws a table's delimiter as its own character where it is not a tab; its column line is the grid's
         const float here = start + ((float)position.cell * cell);
         EMBED_CALL(editor_cell_next, EditorCtx, .editor = editor, .position = &position, .character = character,
                    .tab = tab);
@@ -664,8 +692,8 @@ EMBED_INLINE void editor_box_draw(const EditorCtx *args)
                .color = color);
 }
 
-// the matches on the line `line` drawn on the row `row_rect`, each cell they span in the match ground, the current one
-// in the stronger ground and boxed where `boxed` is 1
+// The matches on the line `line` drawn on the row `row_rect`, each cell that they span in the match ground. The current
+// match is in the stronger ground, and it has a box where `boxed` is 1
 EMBED_INLINE void editor_matches_draw(const EditorCtx *args)
 {
     GuiRaster *raster = args->raster;
@@ -708,9 +736,9 @@ EMBED_INLINE void editor_matches_draw(const EditorCtx *args)
     }
 }
 
-// find's bar drawn at the top right of `place`: its field with the query, or "Find" dim where the query is empty, the
-// caret where the keys are its own, the toggles for case, whole words and a pattern, each lit where it is on, and the
-// count, "No results" where there is none
+// Find's bar drawn at the top right of `place`. Its field holds the query, or "Find" dim where the query is empty, and
+// the caret where the keys are its own. Then the toggles for case, whole words and a pattern, each lit where it is on.
+// Last the count, or "No results" where there is none
 EMBED_INLINE void editor_find_draw(const EditorCtx *args)
 {
     GuiRaster *raster = args->raster;
@@ -838,7 +866,7 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     }
     else
     {
-        // the current match is counted among the matches
+        // the count of the matches holds the current match
         mmgr_line_decimal(&count,
                           (args->editor->frame->find.current >= 0LL)
                               ? (unsigned long long)args->editor->frame->find.current + 1ULL
@@ -854,9 +882,9 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
                .clip = args->place);
 }
 
-// the ground of the row `row_rect` of `line`, its stored row at `stored_line`: the current line's where the cursor
-// is on it and nothing is `selected`, else the span of the selection from `selected_from` to `selected_to` the line
-// holds, its text starting at `text_x` with cells `cell` wide, inside `clip`
+// The ground of the row `row_rect` of `line`, its stored row at `stored_line`. It is the current line's where the
+// cursor is on it and nothing is `selected`. Else it is the span of the selection from `selected_from` to `selected_to`
+// that the line holds. The row's text starts at `text_x` with cells `cell` wide, inside `clip`
 EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
 {
     const unsigned long long line = args->line;
@@ -914,8 +942,8 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
                .color = args->palette->selection);
 }
 
-// a box drawn about each bracket of the pair at the cursor that is on `line`, its stored row at `stored_line`, in
-// the row `row_rect`, its text starting at `text_x` with cells `cell` wide, inside `clip`
+// A box drawn about each bracket of the pair at the cursor that is on `line`, its stored row at `stored_line`. The box
+// is in the row `row_rect`, whose text starts at `text_x` with cells `cell` wide, inside `clip`
 EMBED_INLINE void editor_pair_draw(const EditorCtx *args)
 {
     for (unsigned int each = 0u; args->editor->frame->has_pair && (each < 2u); each += 1u)
@@ -1036,8 +1064,8 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 7, .scale = args->scale),
                    .color = args->palette->number, .clip = args->place);
     }
-    // the text's left is a whole pixel, the gutter's width rounded; the row's mark is the one the frame read for its
-    // line among the lines in view
+    // The text's left is a whole pixel, the gutter's width rounded. The row's mark is the mark that the frame read for
+    // its line among the lines in view
     const int marked =
         (args->marks != NULL) && (line >= args->marks_from) && (line < args->marks_from + args->marks_count);
     EMBED_CALL(gui_gutter.mark_draw, GuiGutterCfg, .raster = raster, .palette = args->palette,
@@ -1098,7 +1126,7 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     const GuiRect text_clip = EMBED_CALL(
         gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place,
         .other = (GuiRect){args->place.x + gutter, args->place.y, args->place.width - gutter, args->place.height});
-    // The frame's first row is `scroll_y` pixels above the editor's top, so the rows run that much further down.
+    // The frame's first row is `scroll_y` pixels above the editor's top. Thus the rows run that much further down.
     // Each part of a row clips to the editor
     const int scroll_y = args->editor->scroll_y;
     const int rows = (line_height > 0) ? (args->place.height + scroll_y + line_height - 1) / line_height : 0;
@@ -1115,8 +1143,8 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     {
         start += 1u;
     }
-    // the change marks of the lines in view, from the first row's line to the last's, read off the store's diff once
-    // for the frame into a temporary cell
+    // The change marks of the lines in view, from the first row's line to the last's. The code reads them off the
+    // store's diff once for the frame into a temporary cell
     unsigned int last = start;
     for (int row = 0; row < rows; row += 1)
     {
@@ -1169,8 +1197,9 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
         EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = margin_rect,
                    .color = args->palette->line);
     }
-    // The sticky rows pinned over the rows at the editor's top, each on the widget's ground with its number and its
-    // runs as a row displayed, a line along their foot; they are whole whatever part of a row the view has scrolled
+    // The sticky rows pinned over the rows at the editor's top. Each is on the widget's ground with its number and its
+    // runs as a row displayed, and a line goes along their foot. They are whole for each part of a row that the view
+    // scrolls
     for (unsigned int pinned = 0u; pinned < args->editor->frame->stickies; pinned += 1u)
     {
         const unsigned int at = args->editor->frame->count + pinned;
@@ -1223,7 +1252,7 @@ int gui_editor_sticky_at(const GuiEditorPositionCellScaleCfg *args)
     {
         return 0;
     }
-    // the pixel is under the editor's top, so the row it is on is not negative
+    // the pixel is under the editor's top, and thus the row it is on is not negative
     const unsigned long long pinned = (unsigned long long)((args->y - args->place.y) / line_height);
     if (pinned >= frame->stickies)
     {
