@@ -2100,3 +2100,7 @@ number	source
 0x0836	examples/0_experimental/exact_navier_stokes/torus_fields_vectors.c
 0x0837	includes/platform/posix/linux/x11_wire_internal.h
 0x0838	includes/platform/posix/linux/x11_wire_requests.c
+0x0839	examples/0_experimental/exact_zeta/exact_zeta_miss_map_internal.h
+0x083a	examples/0_experimental/exact_zeta/exact_zeta_miss_map_modes.c
+0x083b	examples/0_experimental/exact_zeta/exact_zeta_riemann_siegel_internal.h
+0x083c	examples/0_experimental/exact_zeta/exact_zeta_riemann_siegel_modes.c

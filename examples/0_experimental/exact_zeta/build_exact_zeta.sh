@@ -31,6 +31,8 @@ fi
 NAME="$1"
 shift
 STACK=0
+# the files of a program past its first, each named for the program and its part
+PARTS=()
 case "$NAME" in
     zeros) PROGRAM=exact_zeta_zeros LIMBS=1024u ;;
     gram) PROGRAM=exact_zeta_gram LIMBS=1024u ;;
@@ -38,20 +40,23 @@ case "$NAME" in
     certificate) PROGRAM=zeta_zero_certificate LIMBS=1024u ;;
     arrival) PROGRAM=exact_zeta_arrival LIMBS=32u ;;
     spherical) PROGRAM=exact_zeta_spherical LIMBS=256u ;;
-    riemann_siegel) PROGRAM=exact_zeta_riemann_siegel LIMBS=8192u STACK=536870912 ;;
+    riemann_siegel) PROGRAM=exact_zeta_riemann_siegel LIMBS=8192u STACK=536870912 PARTS=(modes) ;;
     turing) PROGRAM=exact_zeta_turing LIMBS=16384u STACK=1073741824 ;;
     lobes) PROGRAM=exact_zeta_lobes LIMBS=1024u ;;
     carrier) PROGRAM=exact_zeta_carrier LIMBS=1024u STACK=268435456 ;;
     tension) PROGRAM=exact_zeta_tension LIMBS=1024u STACK=268435456 ;;
     form_factor) PROGRAM=exact_zeta_form_factor LIMBS=1024u STACK=268435456 ;;
     demon) PROGRAM=exact_zeta_demon LIMBS=1024u STACK=268435456 ;;
-    miss_map) PROGRAM=exact_zeta_miss_map LIMBS=2048u STACK=536870912 ;;
+    miss_map) PROGRAM=exact_zeta_miss_map LIMBS=2048u STACK=536870912 PARTS=(modes) ;;
     *) echo "$USAGE"; exit 2 ;;
 esac
 
 SOURCES=("$HERE/zeta_exact.c" "$HERE/zeta_gram_walk.c" "$HERE/zeta_riemann_siegel.c" "$HERE/zeta_search.c"
     "$HERE/zeta_shuffle.c" "$HERE/zeta_tension.c" "$HERE/zeta_theta.c" "$HERE/zeta_machine.c"
-    "$TOP/includes/arith/arith.c" "${EXACT_TYPES_ARITHMETIC[@]}")
+    "$TOP/includes/arith/arith.c" "${EXACT_TYPES_ARITHMETIC[@]}" "${PLATFORM_PROGRAMS[@]}")
+for part in ${PARTS[@]+"${PARTS[@]}"}; do
+    SOURCES=("$HERE/${PROGRAM}_$part.c" "${SOURCES[@]}")
+done
 # A width below 4096 bits declares its own floor of decimal digits, as exact_integer_widths.h asks.
 DIGITS=()
 if [ "${LIMBS%u}" -lt 128 ]; then
