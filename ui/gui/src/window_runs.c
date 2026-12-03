@@ -314,56 +314,62 @@ int window_breakpoint_run(const GuiWindowCtx *args)
     return 1;
 }
 
-// The file `name` of the tree, or the displayed view's where it is NULL, debugged in a session of its language. The
-// session stops at the tree's breakpoints, and its events go to the Debug pane, which shows. A notice tells why a
-// session did not start. The request's JSON is in a cell of the temporary tier for this call alone
-void window_debug_started(const GuiWindowCtx *args)
+// the most texts of the Debug pane's options, its exceptions and the patterns that a step skips. Then the bytes of a
+// list of the sessions or of the machine's processes
+#define WINDOW_DEBUG_OPTION_TEXTS 48u
+#define WINDOW_DEBUG_LISTED (1ULL << 20u)
+
+typedef struct
+{
+    const CliJson *json;
+    unsigned int node;
+    const char *name;
+} WindowRunsJsonCtx;
+
+// the member `name` of the object `node` of `json` as a whole number, 0 where it is no number
+EMBED_INLINE unsigned long long window_json_whole(const WindowRunsJsonCtx *args)
+{
+    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                           .json_read = args->json, .object = args->node, .name = args->name);
+    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = member,
+                    .type = CFG_JSON_NUMBER))
+    {
+        return 0ULL;
+    }
+    return cellul.to_ulong(&(TransfiguroCfg){.src = args->json->text + args->json->node[member].text});
+}
+
+// The session that the JSON object `value` starts. The session stops at the tree's breakpoints and the Debug pane's
+// exceptions. It steps as the pane's Stepping says, and sends its events to the Debug pane, which shows. The session's
+// number goes into `row_out` where that is not NULL. 1, or 0 with a notice that tells why the session did not start.
+// The request's JSON is in a cell of the temporary tier for this call alone
+int window_debug_begin(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
-    char path[CLI_PATH_MAX_LEN];
-    unsigned long long row = 0ULL;
-    VerbaLinea named = {path, sizeof(path), 0ULL};
-    if (args->name != NULL)
-    {
-        mmgr_line_put(&named, args->name);
-    }
-    if (((args->name != NULL) && (mmgr_line_finish(&named) == 0ULL)) ||
-        ((args->name == NULL) &&
-         !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &row)))
-    {
-        cli_notice_post(&(CliNoticesCfg){.text = "Open a file to debug.", .failed = 1});
-        return;
-    }
-    char language[CLI_NAME_MAX_LEN];
-    if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
-                    .id_out = language))
-    {
-        cli_notice_post(&(CliNoticesCfg){.text = "No plugin supports the language of this file.", .failed = 1});
-        return;
-    }
-    // the breakpoints' JSON and the request around it: a quote can double each text
+    // the breakpoints' JSON, the start and the options around them: a quote can double each text
     const unsigned long long one =
         (2ULL * (CLI_PATH_MAX_LEN + CLI_BREAKPOINT_CONDITION + CLI_BREAKPOINT_HITS + CLI_BREAKPOINT_LOG)) + 96ULL;
-    const unsigned long long bytes =
-        ((unsigned long long)cli_breakpoints_count() * one) + (2ULL * CLI_PATH_MAX_LEN) + 256ULL;
+    const unsigned long long options = 2ULL * WINDOW_DEBUG_OPTION_TEXTS * (CLI_NAME_MAX_LEN + 3u);
+    const unsigned long long bytes = ((unsigned long long)cli_breakpoints_count() * one) +
+                                     cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_ERR_MSG_MAX_LEN}) +
+                                     options + 256ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_view_owner);
     if (text == NULL)
     {
-        return;
+        cli_notice_post(&(CliNoticesCfg){.text = "The window cannot get the memory to start a session.", .failed = 1});
+        return 0;
     }
     VerbaLinea request = {text, bytes, 0ULL};
-    mmgr_line_put(&request, "{\"start\":{\"type\":\"file\",\"path\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &request, .text = path,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}));
-    mmgr_line_put(&request, ",\"language\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &request, .text = language,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = language, .cap = sizeof(language)}));
-    mmgr_line_put(&request, "},\"options\":{\"breakpoints\":");
+    mmgr_line_put(&request, "{\"start\":");
+    mmgr_line_put(&request, args->value);
+    mmgr_line_put(&request, ",\"options\":{\"breakpoints\":");
     EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &request);
+    EMBED_CALL(cli_debug_pane_commands.options, CliDebugPaneCommandCfg, .out = &request);
     mmgr_line_put(&request, "}}");
     const unsigned long long length = mmgr_line_finish(&request);
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    // what the session is, its number first; a long list of its filters cuts off its end, which the call does not read
     char started[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea out = {started, sizeof(started), 0ULL};
     CliJson json;
@@ -389,16 +395,342 @@ void window_debug_started(const GuiWindowCtx *args)
     {
         cli_notice_post(&(CliNoticesCfg){
             .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The debug session did not start.", .failed = 1});
-        return;
+        return 0;
     }
-    // the Debug pane shown at the work's foot where it is not
+    // the session's number follows `{"id":`, the first member that its record writes
+    if ((args->row_out != NULL) && (out.at > 6ULL))
+    {
+        started[(out.at < sizeof(started)) ? out.at : (sizeof(started) - 1u)] = '\0';
+        *args->row_out = cellul.to_ulong(&(TransfiguroCfg){.src = started + 6});
+    }
+    EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = CLI_DEBUG_VIEW_FRAMES);
+    return 1;
+}
+
+// The Debug pane shown at the work's foot where it is not, with its view `at` on display
+void window_debug_shown(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "debug");
     // the tools are fewer than an int counts
     if ((tool < g_gui_tools_count) && (window->side_menu.foot != (int)tool))
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
+    EMBED_CALL(cli_debug_pane_view.view_set, CliDebugPaneViewCfg, .view = args->at);
     window->pending = 1;
+}
+
+// The session that Debug File with Its C started, whose native code a session of its own attaches to once the session
+// reports its process. 0 for none
+static unsigned long long s_window_debug_mixed;
+
+// The file `name` of the tree, or the displayed view's where it is NULL, debugged in a session of its language. Record
+// and Debug File records the run as it goes, where `key` is `record`. Debug File with Its C, where `on` is 1, also
+// attaches to the native code of its process. 1 where the session began, else 0 with a notice that tells why
+int window_debug_started(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long row = 0ULL;
+    VerbaLinea named = {path, sizeof(path), 0ULL};
+    if (args->name != NULL)
+    {
+        mmgr_line_put(&named, args->name);
+    }
+    if (((args->name != NULL) && (mmgr_line_finish(&named) == 0ULL)) ||
+        ((args->name == NULL) &&
+         !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &row)))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Open a file to debug.", .failed = 1});
+        return 0;
+    }
+    char language[CLI_NAME_MAX_LEN];
+    if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+                    .id_out = language))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "No plugin supports the language of this file.", .failed = 1});
+        return 0;
+    }
+    const int record =
+        (args->key != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->key, .other = "record", .cap = 8ULL});
+    if ((record || args->on) && !cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "python", .cap = 8ULL}))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = record ? "Record and Debug File debugs a Python file."
+                                                        : "Debug File with Its C debugs a Python file.",
+                                         .failed = 1});
+        return 0;
+    }
+    char start[(2ULL * CLI_PATH_MAX_LEN) + (2ULL * CLI_NAME_MAX_LEN) + 64ULL];
+    VerbaLinea object = {start, sizeof(start), 0ULL};
+    mmgr_line_put(&object, record ? "{\"type\":\"record\",\"path\":" : "{\"type\":\"file\",\"path\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &object, .text = path,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}));
+    mmgr_line_put(&object, ",\"language\":");
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &object, .text = language,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = language, .cap = sizeof(language)}));
+    mmgr_line_ch(&object, '}');
+    unsigned long long session = 0ULL;
+    const int begun =
+        (mmgr_line_finish(&object) != 0ULL) &&
+        EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = &session);
+    s_window_debug_mixed = (begun && args->on) ? session : s_window_debug_mixed;
+    return begun;
+}
+
+// The session that Debug File with Its C started, followed until it reports its process. Then a session of its own
+// attaches to the native code of that process, and the call follows it no more. The call also lets go a session that
+// ended before it reported one
+void window_debug_mixed_follow(const GuiWindowCtx *args)
+{
+    if (s_window_debug_mixed == 0ULL)
+    {
+        return;
+    }
+    char *const listed = g_platform_guard->temporary_buf_alloc(WINDOW_DEBUG_LISTED, g_cli_view_owner);
+    if (listed == NULL)
+    {
+        return;
+    }
+    VerbaLinea out = {listed, WINDOW_DEBUG_LISTED, 0ULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_debug_sessions(&(CliDebugOutErrMsgIdStepCfg){.out = &out, .err_msg = &err_msg});
+    CliJson json;
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    const unsigned int root = mmgr_line_ok(&out)
+                                  ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                                               .json = &json, .text = listed, .size = out.at, .nodes_more = 0u,
+                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_view_owner)
+                                  : CLI_JSON_NONE;
+    int found = 0;
+    unsigned long long process = 0ULL;
+    for (unsigned int at = 0u;
+         (root != CLI_JSON_NONE) && (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                                .json_read = &json, .array = root, .index = at) != CLI_JSON_NONE);
+         at += 1u)
+    {
+        const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                            .json_read = &json, .array = root, .index = at);
+        if (EMBED_CALL(window_json_whole, WindowRunsJsonCtx, .json = &json, .node = one, .name = "id") ==
+            s_window_debug_mixed)
+        {
+            found = 1;
+            process = EMBED_CALL(window_json_whole, WindowRunsJsonCtx, .json = &json, .node = one, .name = "process");
+        }
+    }
+    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->persistent_buf_release(listed, g_cli_view_owner);
+    if (!found)
+    {
+        s_window_debug_mixed = 0ULL;
+        return;
+    }
+    if (process == 0ULL)
+    {
+        return;
+    }
+    char start[160];
+    VerbaLinea object = {start, sizeof(start), 0ULL};
+    mmgr_line_put(&object, "{\"type\":\"process\",\"pid\":");
+    mmgr_line_decimal(&object, process, 1u);
+    mmgr_line_put(&object, ",\"language\":\"c\",\"parent\":");
+    mmgr_line_decimal(&object, s_window_debug_mixed, 1u);
+    mmgr_line_ch(&object, '}');
+    s_window_debug_mixed = 0ULL;
+    if (mmgr_line_finish(&object) != 0ULL)
+    {
+        (void)EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = args->window, .value = start, .row_out = NULL);
+    }
+}
+
+// Attach to Process: with no words, a menu of the machine's processes at the editor's top, a row each, which attaches
+// to its process. With a number, a session of `language` attaches to that process, Python where the words name no
+// language and the process's program is Python, else C. 1, or 0 where the session did not start
+EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    char *const listed = g_platform_guard->temporary_buf_alloc(WINDOW_DEBUG_LISTED, g_cli_view_owner);
+    if (listed == NULL)
+    {
+        cli_notice_post(
+            &(CliNoticesCfg){.text = "The window cannot get the memory to list the processes.", .failed = 1});
+        return 0;
+    }
+    VerbaLinea out = {listed, WINDOW_DEBUG_LISTED, 0ULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_debug_processes(&(CliDebugOutErrMsgIdStepCfg){.out = &out, .err_msg = &err_msg});
+    CliJson json;
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    const unsigned int root = mmgr_line_ok(&out)
+                                  ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                                               .json = &json, .text = listed, .size = out.at, .nodes_more = 0u,
+                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_view_owner)
+                                  : CLI_JSON_NONE;
+    unsigned long long wanted = 0ULL;
+    const char *end = NULL;
+    if (args->count != 0u)
+    {
+        wanted = cellul.to_ulong(&(TransfiguroCfg){.src = args->words[0], .end = &end});
+    }
+    char language[CLI_NAME_MAX_LEN] = "c";
+    if (args->count == 0u)
+    {
+        cli_menus_own_begin();
+    }
+    for (unsigned int at = 0u;
+         (root != CLI_JSON_NONE) && (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                                .json_read = &json, .array = root, .index = at) != CLI_JSON_NONE);
+         at += 1u)
+    {
+        const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                            .json_read = &json, .array = root, .index = at);
+        const unsigned long long pid =
+            EMBED_CALL(window_json_whole, WindowRunsJsonCtx, .json = &json, .node = one, .name = "pid");
+        unsigned long long name_length = 0ULL;
+        const char *const program =
+            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
+                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                                          .object = one, .name = "name"),
+                       .length_pointer = &name_length);
+        if (args->count == 0u)
+        {
+            // the row's label is the process's number, then its program's name; its word is the number
+            char label[CLI_NAME_MAX_LEN + 32u];
+            VerbaLinea line = {label, sizeof(label), 0ULL};
+            char number[32];
+            VerbaLinea numbered = {number, sizeof(number), 0ULL};
+            mmgr_line_decimal(&numbered, pid, 1u);
+            (void)mmgr_line_finish(&numbered);
+            mmgr_line_put(&line, number);
+            mmgr_line_put(&line, "  ");
+            mmgr_line_put_n(&line, (program != NULL) ? program : "", name_length);
+            (void)mmgr_line_finish(&line);
+            cli_menus_own_row(
+                &(CliMenusCfg){.item = &(CliItem){label, "attach-process", "", number, "", "", 0, 0, 0, 0, 0u}});
+        }
+        else if ((pid == wanted) && (program != NULL) &&
+                 cellul.has(&(CatenaFinitaCfg){.src = program, .cap = name_length, .other = "python", .ci = 1}))
+        {
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = language, .src = "python", .cap = sizeof(language)});
+        }
+    }
+    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->persistent_buf_release(listed, g_cli_view_owner);
+    if (args->count == 0u)
+    {
+        if (cli_menus_own_count() == 0u)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = "The window finds no process to attach to.", .failed = 1});
+            return 0;
+        }
+        cli_menus_own_open(&(CliMenusCfg){.rows = NULL,
+                                          .count = cli_menus_own_count(),
+                                          .place = CLI_MENU_PLACE_POINT,
+                                          .x = window->frame.editor.x,
+                                          .y = window->frame.editor.y});
+        EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    if ((end == NULL) || (end == args->words[0]) || (*end != '\0'))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Attach to Process takes the number of a process.", .failed = 1});
+        return 0;
+    }
+    char start[64u + CLI_NAME_MAX_LEN * 2u];
+    VerbaLinea object = {start, sizeof(start), 0ULL};
+    mmgr_line_put(&object, "{\"type\":\"process\",\"pid\":");
+    mmgr_line_put(&object, args->words[0]);
+    mmgr_line_put(&object, ",\"language\":");
+    const char *const chosen = (args->count > 1u) ? args->words[1] : language;
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &object, .text = chosen,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = chosen, .cap = CLI_NAME_MAX_LEN}));
+    mmgr_line_ch(&object, '}');
+    return (mmgr_line_finish(&object) != 0ULL) &&
+           EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
+}
+
+// whether `name` is one of the Run menu's sessions or the Debug pane's commands that window_debug_run takes
+int window_debug_is(const GuiWindowCtx *args)
+{
+    static const char *const s_sessions[] = {"debug", "record", "debug-mixed", "test-debug", "attach-process"};
+    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_sessions,
+                      .count = sizeof(s_sessions) / sizeof(s_sessions[0])) ||
+           EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = args->name);
+}
+
+// The Run menu's sessions and the Debug pane's commands. Debug File, Record and Debug File and Debug File with Its C
+// debug a file. A test's Debug debugs the test, and Attach to Process attaches to a process. The pane's own commands
+// ask for their words where they have too few, then write to the pane's console, which shows. 1 where the command ran,
+// 2 where its part refused it, and 0 where `name` is none of them
+int window_debug_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const char *const name = args->name;
+    const char *const first = (args->count != 0u) ? args->words[0] : NULL;
+    int ran = 1;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "debug") ||
+        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "record") ||
+        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "debug-mixed"))
+    {
+        ran = EMBED_CALL(window_debug_started, GuiWindowCtx, .window = window, .name = first, .key = name,
+                         .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "debug-mixed"));
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "test-debug"))
+    {
+        if (first == NULL)
+        {
+            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+        }
+        else
+        {
+            char start[64u + (2u * CLI_NAME_MAX_LEN)];
+            VerbaLinea object = {start, sizeof(start), 0ULL};
+            mmgr_line_put(&object, "{\"type\":\"test\",\"id\":");
+            EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &object, .text = first,
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = first, .cap = CLI_NAME_MAX_LEN}));
+            mmgr_line_ch(&object, '}');
+            ran = (mmgr_line_finish(&object) != 0ULL) &&
+                  EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
+        }
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "attach-process"))
+    {
+        ran = EMBED_CALL(window_attach_process, GuiWindowCtx, .window = window, .words = args->words,
+                         .count = args->count);
+    }
+    else if (EMBED_CALL(cli_debug_pane_commands.command_is, CliDebugPaneCommandCfg, .name = name))
+    {
+        if (args->count < EMBED_CALL(cli_debug_pane_commands.least, CliDebugPaneCommandCfg, .name = name))
+        {
+            window->pending = 1;
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name) ? 1 : 2;
+        }
+        // Show Bytecode or Instructions with no session reads the cursor's line of the file on display
+        char path[CLI_PATH_MAX_LEN];
+        unsigned long long row = 0ULL;
+        const int placed =
+            EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &row);
+        char whole[CLI_PATH_MAX_LEN];
+        if (placed)
+        {
+            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = path, .value_out = whole);
+        }
+        // a line of a file is far inside an unsigned int
+        ran = EMBED_CALL(cli_debug_pane_commands.command, CliDebugPaneCommandCfg, .root = cli_command_line_root(),
+                         .name = name, .words = args->words, .count = args->count, .path = placed ? whole : NULL,
+                         .line = (unsigned int)row);
+        EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = CLI_DEBUG_VIEW_CONSOLE);
+    }
+    else
+    {
+        return 0;
+    }
+    window->pending = 1;
+    return ran ? 1 : 2;
 }
 
 // The marked files' commands with their `words`, `count` of them. Mark File turns the displayed file's mark, and the

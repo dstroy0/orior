@@ -20,6 +20,15 @@ extern void test_the_bar_flags_follow_the_session(void);
 extern void test_each_step_reaches_its_request(void);
 extern void test_continued_exited_and_terminated_change_the_rows_and_the_status_line(void);
 extern void test_the_view_displayed_and_the_labels(void);
+extern void test_the_commands_are_known_with_the_words_that_each_needs(void);
+extern void test_a_command_with_no_session_says_so_and_refuses(void);
+extern void test_show_memory_writes_the_bytes_a_row_of_sixteen(void);
+extern void test_the_exceptions_go_to_the_session_and_into_the_next_start(void);
+extern void test_stepping_sets_how_a_step_goes_from_the_next_start(void);
+extern void test_a_value_retained_compares_with_the_value_now(void);
+extern void test_a_variable_watched_goes_by_the_scope_that_holds_it(void);
+extern void test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions(void);
+extern void test_the_values_through_a_run_go_a_line_each(void);
 
 
 /*=======Mock Management=====*/
@@ -115,25 +124,52 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_view_displayed_and_the_labels");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_commands_are_known_with_the_words_that_each_needs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_with_no_session_says_so_and_refuses");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_show_memory_writes_the_bytes_a_row_of_sixteen");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_exceptions_go_to_the_session_and_into_the_next_start");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_stepping_sets_how_a_step_goes_from_the_next_start");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_retained_compares_with_the_value_now");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_variable_watched_goes_by_the_scope_that_holds_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_values_through_a_run_go_a_line_each");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/debug_pane/test_debug_pane/test_debug_pane.c");
-  run_test(test_with_no_session_the_views_show_their_notices_and_no_step_acts, "test_with_no_session_the_views_show_their_notices_and_no_step_acts", 196);
-  run_test(test_a_stop_reads_the_frames_the_first_chosen, "test_a_stop_reads_the_frames_the_first_chosen", 230);
-  run_test(test_a_frame_in_the_tree_opens_at_its_line_and_one_outside_does_not, "test_a_frame_in_the_tree_opens_at_its_line_and_one_outside_does_not", 258);
-  run_test(test_the_first_scope_is_open_and_the_rest_closed, "test_the_first_scope_is_open_and_the_rest_closed", 277);
-  run_test(test_a_variable_opens_closes_and_stays_open_over_a_new_stop, "test_a_variable_opens_closes_and_stays_open_over_a_new_stop", 305);
-  run_test(test_a_watch_is_evaluated_and_its_box_takes_it_out, "test_a_watch_is_evaluated_and_its_box_takes_it_out", 335);
-  run_test(test_the_console_runs_a_piece_on_into_its_line, "test_the_console_runs_a_piece_on_into_its_line", 375);
-  run_test(test_the_console_drops_its_oldest_line_past_its_max, "test_the_console_drops_its_oldest_line_past_its_max", 397);
-  run_test(test_enter_in_the_console_evaluates_in_the_chosen_frame, "test_enter_in_the_console_evaluates_in_the_chosen_frame", 427);
-  run_test(test_the_bar_flags_follow_the_session, "test_the_bar_flags_follow_the_session", 459);
-  run_test(test_each_step_reaches_its_request, "test_each_step_reaches_its_request", 486);
-  run_test(test_continued_exited_and_terminated_change_the_rows_and_the_status_line, "test_continued_exited_and_terminated_change_the_rows_and_the_status_line", 526);
-  run_test(test_the_view_displayed_and_the_labels, "test_the_view_displayed_and_the_labels", 548);
+  run_test(test_with_no_session_the_views_show_their_notices_and_no_step_acts, "test_with_no_session_the_views_show_their_notices_and_no_step_acts", 288);
+  run_test(test_a_stop_reads_the_frames_the_first_chosen, "test_a_stop_reads_the_frames_the_first_chosen", 322);
+  run_test(test_a_frame_in_the_tree_opens_at_its_line_and_one_outside_does_not, "test_a_frame_in_the_tree_opens_at_its_line_and_one_outside_does_not", 350);
+  run_test(test_the_first_scope_is_open_and_the_rest_closed, "test_the_first_scope_is_open_and_the_rest_closed", 369);
+  run_test(test_a_variable_opens_closes_and_stays_open_over_a_new_stop, "test_a_variable_opens_closes_and_stays_open_over_a_new_stop", 397);
+  run_test(test_a_watch_is_evaluated_and_its_box_takes_it_out, "test_a_watch_is_evaluated_and_its_box_takes_it_out", 427);
+  run_test(test_the_console_runs_a_piece_on_into_its_line, "test_the_console_runs_a_piece_on_into_its_line", 467);
+  run_test(test_the_console_drops_its_oldest_line_past_its_max, "test_the_console_drops_its_oldest_line_past_its_max", 489);
+  run_test(test_enter_in_the_console_evaluates_in_the_chosen_frame, "test_enter_in_the_console_evaluates_in_the_chosen_frame", 519);
+  run_test(test_the_bar_flags_follow_the_session, "test_the_bar_flags_follow_the_session", 551);
+  run_test(test_each_step_reaches_its_request, "test_each_step_reaches_its_request", 578);
+  run_test(test_continued_exited_and_terminated_change_the_rows_and_the_status_line, "test_continued_exited_and_terminated_change_the_rows_and_the_status_line", 618);
+  run_test(test_the_view_displayed_and_the_labels, "test_the_view_displayed_and_the_labels", 640);
+  run_test(test_the_commands_are_known_with_the_words_that_each_needs, "test_the_commands_are_known_with_the_words_that_each_needs", 670);
+  run_test(test_a_command_with_no_session_says_so_and_refuses, "test_a_command_with_no_session_says_so_and_refuses", 681);
+  run_test(test_show_memory_writes_the_bytes_a_row_of_sixteen, "test_show_memory_writes_the_bytes_a_row_of_sixteen", 693);
+  run_test(test_the_exceptions_go_to_the_session_and_into_the_next_start, "test_the_exceptions_go_to_the_session_and_into_the_next_start", 706);
+  run_test(test_stepping_sets_how_a_step_goes_from_the_next_start, "test_stepping_sets_how_a_step_goes_from_the_next_start", 723);
+  run_test(test_a_value_retained_compares_with_the_value_now, "test_a_value_retained_compares_with_the_value_now", 739);
+  run_test(test_a_variable_watched_goes_by_the_scope_that_holds_it, "test_a_variable_watched_goes_by_the_scope_that_holds_it", 752);
+  run_test(test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions, "test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions", 767);
+  run_test(test_the_values_through_a_run_go_a_line_each, "test_the_values_through_a_run_go_a_line_each", 781);
 
   return UNITY_END();
 }

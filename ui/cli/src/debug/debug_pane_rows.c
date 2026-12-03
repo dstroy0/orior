@@ -61,9 +61,7 @@ EMBED_INLINE int rows_absolute(const DebugPaneRowsCtx *args)
     return (top != 0ULL) && (top != 2ULL);
 }
 
-// a path that the adapter wrote, as the JSON string that the pane reads it as. It goes from the tree's top where it is
-// under the tree that `context` carries, else as it came
-static void rows_path_written(const CliDebugPathWrittenCfg *args)
+void cli_debug_pane_path_written(const CliDebugPathWrittenCfg *args)
 {
     const char *const root = (const char *)args->context;
     const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
@@ -562,7 +560,7 @@ void cli_debug_pane_frames_read(const CliDebugPaneCtx *args)
                                                                          .err_msg = &err_msg,
                                                                          .id = g_cli_debug_pane.session,
                                                                          .thread = g_cli_debug_pane.thread,
-                                                                         .named = rows_path_written,
+                                                                         .named = cli_debug_pane_path_written,
                                                                          .context = (void *)args->root});
     const unsigned int root =
         (answered && mmgr_line_ok(&out))

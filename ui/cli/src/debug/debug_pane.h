@@ -29,6 +29,7 @@
 typedef struct CliDebugPaneViewCfg CliDebugPaneViewCfg;
 typedef struct CliDebugPaneBarCfg CliDebugPaneBarCfg;
 typedef struct CliDebugPaneInputCfg CliDebugPaneInputCfg;
+typedef struct CliDebugPaneCommandCfg CliDebugPaneCommandCfg;
 
 // the views, one displayed at a time, and how many
 #define CLI_DEBUG_VIEW_FRAMES 0u
@@ -144,7 +145,10 @@ typedef struct
 
 // The requests that the pane sends a session, the debug module's own in cli_debug_pane_requests. They are the sessions
 // that run, a session's threads, a thread's stack, a frame's scopes, and a reference's variables. Also an expression
-// evaluated, a step, a Python session's step into, and a session ended
+// evaluated, a step, a Python session's step into, and a session ended.
+//
+// The pane's commands send the rest: the exceptions to stop on, and a stop where data changes. Also the bytes and the
+// instructions at an address, and the values of a name through a recorded run. Last, the bytecode of a Python line
 typedef struct
 {
     void (*sessions)(const CliDebugOutErrMsgIdStepCfg *args);
@@ -156,9 +160,15 @@ typedef struct
     int (*step)(const CliDebugOutErrMsgIdThreadHowCfg *args);
     int (*step_across)(const CliDebugRootOutErrMsgCfg *args);
     void (*stop)(const CliDebugCfg *args);
+    int (*exceptions)(const CliDebugJsonCfg *args);
+    int (*watch_data)(const CliDebugOutCfg *args);
+    int (*memory)(const CliDebugOutErrMsgIdReferenceOffsetCfg *args);
+    int (*instructions)(const CliDebugOutErrMsgIdReferenceCfg *args);
+    int (*history)(const CliDebugOutErrMsgIdCfg *args);
+    int (*bytecode)(const CliDebugRootOutCfg *args);
 } CliDebugPaneRequestsNs;
 EMBED_TABLE_LAYOUT(CliDebugPaneRequestsNs, sessions, threads, stack, scopes, variables, evaluate, step, step_across,
-                   stop);
+                   stop, exceptions, watch_data, memory, instructions, history, bytecode);
 EMBED_TABLE_STORAGE CliDebugPaneRequestsNs cli_debug_pane_requests EMBED_UNUSED = {
     .sessions = cli_debug_sessions,
     .threads = cli_debug_threads,
@@ -169,6 +179,12 @@ EMBED_TABLE_STORAGE CliDebugPaneRequestsNs cli_debug_pane_requests EMBED_UNUSED 
     .step = cli_debug_step,
     .step_across = cli_debug_step_across,
     .stop = cli_debug_stop,
+    .exceptions = cli_debug_exceptions,
+    .watch_data = cli_debug_watch_data,
+    .memory = cli_debug_memory,
+    .instructions = cli_debug_instructions,
+    .history = cli_debug_history,
+    .bytecode = cli_debug_bytecode,
 };
 
 // the pane begun for the tree at `root`. `woken` wakes the view's thread as an event goes into the store, and
@@ -295,6 +311,44 @@ EMBED_TABLE_STORAGE CliDebugPaneInputNs cli_debug_pane_input EMBED_UNUSED = {
     .field = cli_debug_pane_field,
     .type = cli_debug_pane_type,
     .key = cli_debug_pane_key,
+};
+
+// The pane's own commands (debug_pane_commands.c). Whether `name` is one, and the least words that it takes. Then the
+// command `name` run with `count` words for the tree at `root`. With no session, Show Bytecode or Instructions reads
+// the bytecode of line `line` of the Python file at `path`, counted from 0, where `path` is not NULL. It writes what it
+// did to the console: 1, or 0 where it refused, with the reason on the console
+int cli_debug_pane_command_is(const CliDebugPaneCommandCfg *args);
+unsigned int cli_debug_pane_command_least(const CliDebugPaneCommandCfg *args);
+int cli_debug_pane_command(const CliDebugPaneCommandCfg *args);
+// the exceptions to stop on and how a step goes, written into `out` as the members of a start's options, each with a
+// comma before it
+void cli_debug_pane_options(const CliDebugPaneCommandCfg *args);
+// what the commands keep, emptied: no exceptions, steps in the reader's own code, and no values kept
+void cli_debug_pane_commands_reset(void);
+struct CliDebugPaneCommandCfg
+{
+    const char *root;
+    const char *name;
+    const char *const *words;
+    unsigned int count;
+    const char *path;
+    unsigned int line;
+    VerbaLinea *out;
+};
+
+typedef struct
+{
+    int (*command_is)(const CliDebugPaneCommandCfg *args);
+    unsigned int (*least)(const CliDebugPaneCommandCfg *args);
+    int (*command)(const CliDebugPaneCommandCfg *args);
+    void (*options)(const CliDebugPaneCommandCfg *args);
+} CliDebugPaneCommandNs;
+EMBED_TABLE_LAYOUT(CliDebugPaneCommandNs, command_is, least, command, options);
+EMBED_TABLE_STORAGE CliDebugPaneCommandNs cli_debug_pane_commands EMBED_UNUSED = {
+    .command_is = cli_debug_pane_command_is,
+    .least = cli_debug_pane_command_least,
+    .command = cli_debug_pane_command,
+    .options = cli_debug_pane_options,
 };
 
 #endif

@@ -140,6 +140,9 @@ void cli_debug_pane_variables_read(const CliDebugPaneCtx *args);
 void cli_debug_pane_frames_read(const CliDebugPaneCtx *args);
 // the followed session let go, with `text` the status line, and every view's rows of it empty
 void cli_debug_pane_ended(const CliDebugPaneCtx *args);
+// a path that the adapter wrote, as the JSON string that the pane reads it as. It goes from the tree's top where it is
+// under the tree that `context` carries, else as it came (debug_pane_rows.c)
+void cli_debug_pane_path_written(const CliDebugPathWrittenCfg *args);
 struct CliDebugPaneCtx
 {
     CliDebugPaneStore *store;

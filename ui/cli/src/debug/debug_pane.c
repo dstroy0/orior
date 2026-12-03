@@ -615,6 +615,7 @@ void cli_debug_pane_begin(const CliDebugPaneViewCfg *args)
     {
         EMBED_CALL(cli_debug_pane_internal.store_empty, CliDebugPaneCtx, .store = stores[at]);
     }
+    cli_debug_pane_commands_reset();
     // the events of a session before this one go back unread
     for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
     {

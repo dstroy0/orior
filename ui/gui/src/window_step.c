@@ -544,6 +544,8 @@ static void window_step_called(const GuiWindowCfg *args)
     window->pending =
         EMBED_CALL(cli_debug_pane_view.step, CliDebugPaneViewCfg, .root = cli_command_line_root(), .now_ms = now_ms) ||
         window->pending;
+    // a session of Debug File with Its C followed until it reports its process, then its native code attached
+    EMBED_CALL(window_debug_mixed_follow, GuiWindowCtx, .window = window);
     // the Comms pane listed again as the comms layer moves while in sight, and a send's answer taken in
     window->pending =
         EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .root = cli_command_line_root(), .now_ms = now_ms,

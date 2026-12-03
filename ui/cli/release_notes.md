@@ -53,6 +53,15 @@
 - Select all on a line row selects each line of the run. Copy then copies all of them.
 - Toggle Breakpoint puts a dot on a line. The project keeps its breakpoints between runs.
 - Debug File starts a debug session that stops at the breakpoints.
+- Record and Debug File records a Python run. Step Back and Run Backward then go back through it, and Values Through
+  the Run lists each value of a variable.
+- Debug File with Its C debugs a Python file and attaches to its native code.
+- Attach to Process lists the processes of the machine and attaches to the one you choose. A test's Debug debugs that
+  test.
+- Stop on an Exception and Stepping set where the debugger stops and which code a step goes into.
+- Show Memory and Stop When Memory Changes act on an address. Show Bytecode or Instructions shows the code of a frame,
+  or of the line of a Python file.
+- On a variable, Retain Value, Compare with Retained, Stop When It Changes and Show Memory act on its value.
 - Run Failed Tests runs the tests that failed again. Stop Tests stops the test run.
 - Run Tests in Parallel turns on or off the parallel run of tests.
 

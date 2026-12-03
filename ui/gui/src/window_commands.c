@@ -856,10 +856,10 @@ int window_command_run(const GuiWindowCtx *args)
         // a print command ran
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "debug"))
+    else if (EMBED_CALL(window_debug_is, GuiWindowCtx, .name = name))
     {
-        EMBED_CALL(window_debug_started, GuiWindowCtx, .window = window,
-                   .name = (args->count != 0u) ? args->words[0] : NULL);
+        ran = EMBED_CALL(window_debug_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                         .count = args->count) == 1;
     }
     else if (EMBED_CALL(window_quick_is, GuiWindowCtx, .name = name))
     {
