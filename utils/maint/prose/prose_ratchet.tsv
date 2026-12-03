@@ -8,7 +8,6 @@
 .github/workflows/codeql.yml	2
 .github/workflows/docs.yml	4
 .github/workflows/sonarcloud.yml	5
-.github/workflows/ui.yml	3
 .gitignore	13
 docs/javascript/mathjax.js	1
 docs/javascript/orior.js	25
@@ -502,7 +501,6 @@ includes/platform/posix/linux/linux_processes.c	2
 includes/platform/posix/linux/linux_system.c	1
 includes/platform/posix/linux/linux_transfer.c	1
 includes/platform/posix/linux/linux_watch.c	4
-includes/platform/posix/linux/platform_linux.c	1
 includes/platform/posix/linux/platform_linux_programs.c	2
 includes/platform/posix/linux/tls_libssl.c	3
 includes/platform/posix/macos/macos_container.c	2
@@ -511,7 +509,6 @@ includes/platform/posix/macos/macos_sign.c	1
 includes/platform/posix/macos/macos_system.c	1
 includes/platform/posix/macos/macos_transfer.c	1
 includes/platform/posix/macos/macos_watch.c	1
-includes/platform/posix/macos/platform_macos.c	2
 includes/platform/posix/macos/platform_macos_programs.c	4
 includes/platform/posix/platform_posix_programs.c	1
 includes/platform/posix/posix_clipboard.c	1
@@ -1572,7 +1569,6 @@ utils/test/src/ui/gui/git_test.c	3
 utils/test/src/ui/gui/glass_test.c	5
 utils/test/src/ui/gui/glyphs_test.c	4
 utils/test/src/ui/gui/ground_bench.c	3
-utils/test/src/ui/gui/gui_test.sh	4
 utils/test/src/ui/gui/gutter_test.c	1
 utils/test/src/ui/gui/icon_file.c	2
 utils/test/src/ui/gui/icons_test.c	5

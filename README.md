@@ -13,7 +13,7 @@ What the work claims, what it does not claim, and the results are on the [home p
 ## The IDE (C)
 
 - **impero** ([`ui/cli/`](ui/cli)), the program `imp`, is the command-line IDE and the library the window links. It holds every command, all state and all memory. It targets Windows, macOS, Linux and other POSIX systems, AArch64 with NEON among them.
-- **tabvla** ([`ui/gui/src/`](ui/gui/src)), the program `tab`, is the window: native C on Windows, and on Linux under X11. impero is built in, and its commands are the window's menu actions. The editor is the center of the window. Each frame draws on a thread of its own ([`ui/cli/src/editor/view.c`](ui/cli/src/editor/view.c)). The window does not build on macOS.
+- **tabvla** ([`ui/gui/src/`](ui/gui/src)), the program `tab`, is the window: native C on Windows, on Linux under X11, and on macOS through AppKit. impero is built in, and its commands are the window's menu actions. The editor is the center of the window. Each frame draws on a thread of its own ([`ui/cli/src/editor/view.c`](ui/cli/src/editor/view.c)).
 
 The editor keeps a project as a tree: the filesystem is the trunk and the files are the branches. The tree walk gives each branch its grammar and syntax rules once. A file gets them again only when it changes or saves, and it rejoins the tree through a FIFO write scheduler. The highlight draws before the text appears.
 

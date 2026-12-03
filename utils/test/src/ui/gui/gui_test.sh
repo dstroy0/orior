@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# gui_test.sh: the window's C checked, one check alone opening a window of its own. ui/cli/build.sh builds the command
-# line's library for this machine. The view's modules, the window's, its system body and the checks' cli_check.c are
-# compiled once, on all processors. Each *_test.c here is compiled and linked against them and the library, several at
-# once. Then each check runs from build/gui_test, one at a time, and its exit is said as the harness reads it. The
-# checks named after it run alone where any are, and a program of its own here, the frame bench, by its name. The
-# compiler is CC where it is set, else clang.
+# gui_test.sh: the window's C checked, and one check alone opens a window of its own. ui/cli/build.sh builds the
+# command line's library for this machine. The script compiles the view's modules, the window's, its system body and
+# the checks' cli_check.c once, on all processors. It compiles each *_test.c here and links it against them and the
+# library, several at once. Then each check runs from build/gui_test, one at a time, and the script says its exit as
+# the harness reads it. The checks named after it run alone where any are, and a program of its own here, the frame
+# bench, by its name. The compiler is CC where the caller sets it, else clang.
 set -u
 # The checks are guests of the machine: they run niced, below the window and the host's own work.
 if [ -z "${ORIOR_GUEST:-}" ]; then

@@ -51,11 +51,6 @@ int platform_pages_committed(void *at, unsigned long long bytes)
     return kernel_mprotect(at, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE) == 0;
 }
 
-void platform_pages_discarded(void *at, unsigned long long bytes)
-{
-    (void)kernel_madvise(at, (size_t)bytes, g_platform_pages_discard);
-}
-
 // the threads that platform_thread_started keeps the records of. The mover is the single thread that the platform
 // starts
 #define PLATFORM_THREADS_MAX 4u

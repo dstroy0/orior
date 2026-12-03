@@ -2020,6 +2020,31 @@ static void sessions_checked(void)
             (hand->used && cellul.eq(&(CatenaFinitaCfg){.src = hand->name, .other = machine, .cap = CLI_POOL_BYTES}) &&
              (hand->x == 130) && (hand->y == 90));
     }
+    if (!hand_found || (s_window.pointer.x == 130))
+    {
+        // the machine's name, each hand in use, and the window's own pointer, for the failure below
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  machine ");
+        mmgr_line_put(&engine_note.line, machine);
+        mmgr_line_put(&engine_note.line, ", own pointer at ");
+        mmgr_line_decimal_signed(&engine_note.line, s_window.pointer.x);
+        for (unsigned int at = 0u; at < GUI_WINDOW_HANDS; at += 1u)
+        {
+            const GuiHand *const hand = &s_window.hands[at];
+            if (hand->used)
+            {
+                mmgr_line_put(&engine_note.line, ", hand ");
+                mmgr_line_put(&engine_note.line, hand->name);
+                mmgr_line_put(&engine_note.line, " at ");
+                mmgr_line_decimal_signed(&engine_note.line, hand->x);
+                mmgr_line_ch(&engine_note.line, ' ');
+                mmgr_line_decimal_signed(&engine_note.line, hand->y);
+            }
+        }
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     cli_check(hand_found && (s_window.pointer.x != 130),
               "the replayed pointer steps drive a hand named for the sender, not the window's own pointer");
     cli_check(asked("door-forget", "walk") && answered_is("forgot walk") && asked("door-macros", NULL) &&
@@ -3384,6 +3409,34 @@ static void hover_checked(void)
     {
         stepped_for(50ULL);
         waits += 1u;
+    }
+    if ((s_window.hover.panel == NULL) || (s_window.hover_panel.line != 3ULL))
+    {
+        // the word's box, the pointer's rest, the waits, and the panel that landed, for the failure below
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  hover: word at ");
+        mmgr_line_decimal_signed(&engine_note.line, word.x);
+        mmgr_line_ch(&engine_note.line, ' ');
+        mmgr_line_decimal_signed(&engine_note.line, word.y);
+        mmgr_line_put(&engine_note.line, " size ");
+        mmgr_line_decimal_signed(&engine_note.line, word.width);
+        mmgr_line_ch(&engine_note.line, ' ');
+        mmgr_line_decimal_signed(&engine_note.line, word.height);
+        mmgr_line_put(&engine_note.line, ", pointer at ");
+        mmgr_line_decimal_signed(&engine_note.line, s_window.pointer.x);
+        mmgr_line_ch(&engine_note.line, ' ');
+        mmgr_line_decimal_signed(&engine_note.line, s_window.pointer.y);
+        mmgr_line_put(&engine_note.line, ", waits ");
+        mmgr_line_decimal(&engine_note.line, waits, 1u);
+        mmgr_line_put(&engine_note.line, ", panel ");
+        mmgr_line_put(&engine_note.line, (s_window.hover.panel != NULL) ? "shown" : "none");
+        mmgr_line_put(&engine_note.line, ", its line ");
+        mmgr_line_decimal(&engine_note.line, s_window.hover_panel.line, 1u);
+        mmgr_line_put(&engine_note.line, ", its bytes ");
+        mmgr_line_decimal(&engine_note.line, s_window.hover_panel.length, 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
     }
     cli_check((s_window.hover.panel != NULL) && (s_window.hover_panel.line == 3ULL),
               "the pointer at rest on area brings the tree's hover of it, landed from a worker");

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// platform_macos.c: the platform's calls that macOS alone has (../platform_posix.h). The pages are marked free and
-// taken back as the system needs the memory, an address wait is __ulock_wait, and a thread has a quality of service
+// platform_macos.c: the platform's calls that macOS alone has (../platform_posix.h). The pages give up their bytes at
+// once, an address wait is __ulock_wait, and a thread has a quality of service
 #if defined(__APPLE__)
 // the quality of service of a thread is the system's, outside strict C11
 #define _DARWIN_C_SOURCE
@@ -25,7 +25,14 @@ extern int __ulock_wake(uint32_t operation, void *address, uint64_t wake_value);
 #define PLATFORM_ULOCK_WAKE_ALL 0x00000100u
 #define PLATFORM_ULOCK_NO_ERRNO 0x01000000u
 
-const int g_platform_pages_discard = MADV_FREE;
+// The pages' bytes given up at once. A new mapping of no bytes goes over the span, and the next touch of a page reads
+// zeros. MADV_FREE leaves the pages in the footprint until the system needs the memory. MADV_FREE_REUSABLE asks for
+// MADV_FREE_REUSE before each reuse, and the pool writes into its pages with no call first
+void platform_pages_discarded(void *at, unsigned long long bytes)
+{
+    (void)kernel_mmap(at, (size_t)bytes, KERNEL_PROT_READ | KERNEL_PROT_WRITE,
+                      KERNEL_MAP_PRIVATE | KERNEL_MAP_ANONYMOUS | KERNEL_MAP_FIXED, -1, 0);
+}
 
 unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)
 {

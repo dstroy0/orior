@@ -80,7 +80,7 @@ Clone with `--recurse-submodules`, because MMgr comes from two submodules. Befor
 | --- | --- |
 | Linux | clang, CMake, Ninja and binutils. The window needs no X11 library: it speaks the X protocol itself. Install lld also: without lld, the link needs the LTO plugin of clang. |
 | Windows | Git for Windows, LLVM, CMake and Ninja |
-| macOS | the Xcode command line tools, CMake and Ninja. The window does not build on macOS. |
+| macOS | the Xcode command line tools, CMake and Ninja. The window reaches AppKit through the runtime of Objective-C, and needs no other library. |
 
 `utils/test/window_packages.tsv` gives the package of each part for each manager, and `utils/test/window_managers.tsv` gives the install command of each manager. The build and `harness.py window check --on` read the same two files.
 

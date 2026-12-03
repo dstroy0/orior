@@ -1,15 +1,16 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# The app's tests, by its own harness, on each push to main and each pull request that changes the
-# app, each on the system's own runner:
+# The app's tests, by its own harness, on each system's own runner. They run on each push to main
+# and each pull request that changes the app.
 #
-#   cli     the command line's checks on Ubuntu for x86-64 and for arm64, on Windows and on macOS;
-#   window  the window's C checks on Ubuntu for x86-64 and for arm64, on X's display in memory, on
-#           Windows and on macOS, after the build of the window itself.
+#   cli     The command line's checks. They run on Ubuntu for x86-64 and for arm64, on Windows
+#           and on macOS.
+#   window  The build of the window, then its C checks. They run on the same four runners, and on
+#           Ubuntu on X's display in memory.
 #
-# A push to main that changes the app's Markdown alone runs nothing; a pull request is matched by
-# all it changes. The job fails where any check fails.
+# A push to main that changes the app's Markdown alone runs nothing. All that a pull request
+# changes goes against the paths. The job fails where any check fails.
 
 name: ui
 
@@ -109,6 +110,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential clang clangd lld llvm cmake ninja-build libssl-dev xvfb fonts-dejavu-core
+
+      # clangd for the checks of the C server, from the LLVM of Homebrew. Only clangd goes on the path, and the build
+      # keeps the clang of Xcode
+      - name: macOS's clangd
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm
+          mkdir -p "$RUNNER_TEMP/clangd"
+          ln -sf "$(brew --prefix llvm)/bin/clangd" "$RUNNER_TEMP/clangd/clangd"
+          echo "$RUNNER_TEMP/clangd" >> "$GITHUB_PATH"
 
       - name: The window's build
         run: bash ui/cli/build.sh window

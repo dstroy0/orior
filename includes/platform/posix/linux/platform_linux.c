@@ -1,14 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_linux.c: the platform's calls that Linux alone has (../platform_posix.h). The pages give up their bytes at
-// once, an address wait is a futex, a thread has an id and a nice value of its own, and an idle thread takes the idle
-// policy
+// once, and an address wait is a futex. A thread has an id and a nice value of its own, and an idle thread takes the
+// idle policy
 #include "../platform_posix.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
 
-const int g_platform_pages_discard = KERNEL_MADV_DONTNEED;
+// the pages' bytes given up at once: the next touch of a page reads zeros
+void platform_pages_discarded(void *at, unsigned long long bytes)
+{
+    (void)kernel_madvise(at, (size_t)bytes, KERNEL_MADV_DONTNEED);
+}
 
 unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found)
 {

@@ -15,10 +15,6 @@
 // its own name
 unsigned long long platform_stat_changed_milliseconds(const KernelFacts *found);
 
-// the advice that gives up the bytes of pages. Linux drops them at once, and macOS marks them free and takes them back
-// as it needs the memory
-extern const int g_platform_pages_discard;
-
 // The thread that calls asleep while `word` holds `old_value`, for `nanoseconds` at most, or with no end where it is
 // EMBED_WAIT_INFINITE. The sleep can end early, and the caller tests the word again
 void platform_word_slept(embed_atomic_word *word, embed_atomic_word_value old_value, embed_word nanoseconds);

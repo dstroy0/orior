@@ -306,6 +306,7 @@ void kernel_folder_closed(KernelFolder *folder);
 #define KERNEL_PROT_EXEC 4
 #define KERNEL_MAP_SHARED 0x01
 #define KERNEL_MAP_PRIVATE 0x02
+#define KERNEL_MAP_FIXED 0x10
 #if defined(__linux__)
 #define KERNEL_MAP_ANONYMOUS 0x20
 #define KERNEL_MADV_DONTNEED 4
