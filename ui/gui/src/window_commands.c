@@ -1076,6 +1076,27 @@ int window_command_run(const GuiWindowCtx *args)
     return ran;
 }
 
+// the words after a door macro's name: a number is the times to replay, and `--as` with a name the sender
+static void window_macro_words(const char *const *words, unsigned int count, unsigned long long *times,
+                               const char **sender)
+{
+    unsigned int at = 1u;
+    while (at < count)
+    {
+        if (EMBED_CALL(window_is, GuiWindowCtx, .name = words[at], .key = "--as") && (at + 1u < count))
+        {
+            *sender = words[at + 1u];
+            at += 1u;
+        }
+        else
+        {
+            // a count of rounds is far inside what an int represents
+            *times = (unsigned long long)EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[at]);
+        }
+        at += 1u;
+    }
+}
+
 // A command the command line asks for, through the interface or as the window started. A path's file opens, or a
 // command of the menus, the window's or the view's runs. Returns 1, 0 where its part refused it, and CLI_REACH_NONE
 // where it is none of them
@@ -1140,24 +1161,9 @@ int window_command_named(const char *command, const char *const *words, unsigned
         }
         else
         {
-            // the words after the name: a number is the times to replay, `--as` and a name the sender
             unsigned long long times = 1ULL;
             const char *sender = NULL;
-            unsigned int at = 1u;
-            while (at < count)
-            {
-                if (EMBED_CALL(window_is, GuiWindowCtx, .name = words[at], .key = "--as") && (at + 1u < count))
-                {
-                    sender = words[at + 1u];
-                    at += 1u;
-                }
-                else
-                {
-                    // a count of rounds is far inside what an int represents
-                    times = (unsigned long long)EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[at]);
-                }
-                at += 1u;
-            }
+            window_macro_words(words, count, &times, &sender);
             ok = EMBED_CALL(cli_door_macro.send, CliDoorMacroCfg, .name = first, .times = times, .sender = sender,
                             .err_msg = &line);
             if (ok)

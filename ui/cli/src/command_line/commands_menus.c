@@ -1521,6 +1521,20 @@ int cli_menus_keys_name(const CliMenusCfg *args)
     return job.out;
 }
 
+// the item at token `at`, read into `item`: 1 where its command is `name` with `by_command` 1, else where its keys are
+// `name` and the reader can choose it
+static int commands_item_matched(const CommandsCtx *args)
+{
+    EMBED_CALL(cli_item_read, CommandsCtx, .at = args->at, .item = args->item);
+    if (args->by_command)
+    {
+        return cellul.eq(&(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = 64ULL});
+    }
+    return (args->item->keys[0] != '\0') &&
+           cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->keys, .name = args->name}) &&
+           ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item));
+}
+
 // the item among the entries of the array at token `list`, those of its groups among them, read into `item`. That item
 // has the keys `name`, and the reader can choose it. Where `by_command` is 1, the item's command is `name`. Returns 1,
 // or 0 where none is
@@ -1533,23 +1547,13 @@ static int commands_flat_keyed(const CommandsCtx *args)
         {
             const unsigned int command = cfg_json_member(g_commands_text, g_commands_tokens, at, "command");
             const unsigned int nested = cfg_json_member(g_commands_text, g_commands_tokens, at, "items");
-            if (command != 0u)
-            {
-                EMBED_CALL(cli_item_read, CommandsCtx, .at = at, .item = args->item);
-                const int matched =
-                    args->by_command
-                        ? cellul.eq(&(CatenaFinitaCfg){.src = args->item->command, .other = args->name, .cap = 64ULL})
-                        : ((args->item->keys[0] != '\0') &&
-                           cli_menus_keys_name(&(CliMenusCfg){.keys = args->item->keys, .name = args->name}) &&
-                           ((s_menus_open.disabled == NULL) || !s_menus_open.disabled(args->item)));
-                if (matched)
-                {
-                    return 1;
-                }
-            }
-            else if ((nested != 0u) && (g_commands_tokens[nested].type == CFG_JSON_ARRAY) &&
-                     EMBED_CALL(commands_flat_keyed, CommandsCtx, .list = nested, .name = args->name,
-                                .by_command = args->by_command, .item = args->item))
+            // an entry with a command is an item, and one with none is a group whose items are a list of their own
+            const int matched =
+                (command != 0u) && EMBED_CALL(commands_item_matched, CommandsCtx, .at = at, .item = args->item,
+                                              .name = args->name, .by_command = args->by_command);
+            if (matched || ((command == 0u) && (nested != 0u) && (g_commands_tokens[nested].type == CFG_JSON_ARRAY) &&
+                            EMBED_CALL(commands_flat_keyed, CommandsCtx, .list = nested, .name = args->name,
+                                       .by_command = args->by_command, .item = args->item)))
             {
                 return 1;
             }

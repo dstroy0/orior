@@ -18,6 +18,23 @@ static const char *lng_family(const char *operator_text)
     return operator_text;
 }
 
+// the families of the operators `its` that the checks know, added to `checked`
+static void lng_checked_add(const LngList *its, LngList *checked)
+{
+    if (its == NULL)
+    {
+        return;
+    }
+    for (unsigned int one = 0u; one < its->count; one += 1u)
+    {
+        const char *const family = lng_family(its->text[one]);
+        if (lng_one_of(family, g_lng_checked, LNG_CHECKED))
+        {
+            lng_set_add(checked, family);
+        }
+    }
+}
+
 void lng_form_findings(const LngTable *table, const LngList *names, const LngList *texts, LngList *findings)
 {
     // the operators each word claims, every row of it taken together, C's operator for each
@@ -65,14 +82,7 @@ void lng_form_findings(const LngTable *table, const LngList *names, const LngLis
         {
             const LngList *const its = lng_sets_get(&claims, words.text[at]);
             LngList checked = {NULL, 0u, 0u};
-            for (unsigned int one = 0u; (its != NULL) && (one < its->count); one += 1u)
-            {
-                const char *const family = lng_family(its->text[one]);
-                if (lng_one_of(family, g_lng_checked, LNG_CHECKED))
-                {
-                    lng_set_add(&checked, family);
-                }
-            }
+            lng_checked_add(its, &checked);
             int writes = 0;
             for (unsigned int one = 0u; (one < checked.count) && !writes; one += 1u)
             {

@@ -438,6 +438,27 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     return 1;
 }
 
+// the reference of the row that holds a variable of depth `depth` at `at`: the nearest row above it one level up. A
+// variable at the first level, or one with no such row, keeps `holder`
+static long long commands_holder(const CliDebugPaneStore *store, unsigned int at, unsigned int depth, long long holder)
+{
+    if (depth <= 1u)
+    {
+        return holder;
+    }
+    for (unsigned int up = at; up > 0u; up -= 1u)
+    {
+        CliDebugPaneEntry above;
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = store->entry, .offset = CLI_DEBUG_PANE_ENTRY_AT(up - 1u), .dst = &above, .bytes = sizeof(above)});
+        if (above.depth + 1u == depth)
+        {
+            return above.reference;
+        }
+    }
+    return holder;
+}
+
 // the place of the variable `name` in the store of Variables, and the reference of the scope or variable that holds
 // it into `reference_out`. CLI_DEBUG_PANE_NO_ENTRY where no variable shows by that name
 EMBED_INLINE unsigned int commands_variable(const CommandsCtx *args)
@@ -464,21 +485,7 @@ EMBED_INLINE unsigned int commands_variable(const CommandsCtx *args)
                    .offset = entry.text, .length = entry.text_length, .text_out = text, .capacity = sizeof(text));
         if (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->name, .cap = sizeof(text)}))
         {
-            // the holder of a variable deeper than the first level is the nearest row above it one level up
-            for (unsigned int up = at; (entry.depth > 1u) && (up > 0u); up -= 1u)
-            {
-                CliDebugPaneEntry above;
-                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = store->entry,
-                                                                             .offset = CLI_DEBUG_PANE_ENTRY_AT(up - 1u),
-                                                                             .dst = &above,
-                                                                             .bytes = sizeof(above)});
-                if (above.depth + 1u == entry.depth)
-                {
-                    holder = above.reference;
-                    break;
-                }
-            }
-            *args->reference_out = holder;
+            *args->reference_out = commands_holder(store, at, entry.depth, holder);
             return at;
         }
     }

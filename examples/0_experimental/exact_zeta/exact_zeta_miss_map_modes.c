@@ -3010,6 +3010,30 @@ static void twist_slips(const MapPoint *fine, size_t count, const double *square
 }
 
 /**
+ * @brief Whether a source lies on the step and within the reach of the line.
+ *
+ * @param[in] places The sources [BORROWS].
+ * @param[in] count  How many.
+ * @param[in] t_a    The step's first height.
+ * @param[in] t_b    The step's last height.
+ * @param[in] clock  The clock at the step, which scales a source's distance from the line.
+ * @param[in] reach  The reach.
+ * @return           1 where one source does, else 0.
+ */
+static int sources_reach(const Complex *places, size_t count, double t_a, double t_b, double clock, double reach)
+{
+    for (size_t source = 0u; source < count; source += 1u)
+    {
+        const Complex one = places[source];
+        if ((t_a <= one.re) && (one.re <= t_b) && ((arith_abs(one.im) * clock) < reach))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/**
  * @brief The flags of each rule on each coarse step of a cell.
  *
  * @param[in]     fine    The fine points, with F'/F [BORROWS].
@@ -3043,14 +3067,7 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
         int hits[TWIST_RULE_COUNT] = {0};
         for (int reach = 0; reach < TWIST_REACH_COUNT; reach += 1)
         {
-            for (size_t source = 0u; source < place_count; source += 1u)
-            {
-                const Complex one = places[source];
-                if ((t_a <= one.re) && (one.re <= t_b) && ((arith_abs(one.im) * clock) < TWIST_REACH[reach]))
-                {
-                    hits[reach] = 1;
-                }
-            }
+            hits[reach] = sources_reach(places, place_count, t_a, t_b, clock, TWIST_REACH[reach]);
         }
         const double slopes[2] = {slope_at(&fine[ends[0]], 0.5 * arith_log(squares[ends[0]])),
                                   slope_at(&fine[ends[1]], 0.5 * arith_log(squares[ends[1]]))};
