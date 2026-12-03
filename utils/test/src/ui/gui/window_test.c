@@ -3508,6 +3508,15 @@ static void hover_checked(void)
                                      : (int)((long long)g_cli_servers_panels.hover_take_ms - (long long)now_ms));
         mmgr_line_put(&engine_note.line, " ms, the servers' jobs idle ");
         mmgr_line_decimal_signed(&engine_note.line, cli_servers_jobs_idle());
+        // the place of the last answer that landed for the ask, and whether it shows
+        mmgr_line_put(&engine_note.line, ", the panels' hover ");
+        mmgr_line_decimal_signed(&engine_note.line, g_cli_servers_panels.hover_displayed);
+        mmgr_line_put(&engine_note.line, " at line ");
+        mmgr_line_decimal(&engine_note.line, g_cli_servers_panels.hover_line, 1u);
+        mmgr_line_put(&engine_note.line, " from ");
+        mmgr_line_decimal(&engine_note.line, g_cli_servers_panels.hover_from, 1u);
+        mmgr_line_put(&engine_note.line, " to ");
+        mmgr_line_decimal(&engine_note.line, g_cli_servers_panels.hover_to, 1u);
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
