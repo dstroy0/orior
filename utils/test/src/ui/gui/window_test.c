@@ -3506,7 +3506,8 @@ static void hover_checked(void)
                                  (g_cli_servers_panels.hover_take_ms == 0ULL)
                                      ? -1
                                      : (int)((long long)g_cli_servers_panels.hover_take_ms - (long long)now_ms));
-        mmgr_line_put(&engine_note.line, " ms");
+        mmgr_line_put(&engine_note.line, " ms, the servers' jobs idle ");
+        mmgr_line_decimal_signed(&engine_note.line, cli_servers_jobs_idle());
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
