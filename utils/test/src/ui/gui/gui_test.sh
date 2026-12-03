@@ -117,10 +117,19 @@ PROCESSORS="$(nproc 2>/dev/null || echo 4)"
 LINKS=$(( PROCESSORS / 4 ))
 [ "$LINKS" -ge 2 ] || LINKS=2
 
-# "$@" run in the background after a job ends, where $LIMIT jobs run already
+# "$@" run in the background after a job ends, where $LIMIT jobs run already. A bash before 4.3 has no wait for the
+# next job, as the bash 3.2 of macOS, and looks again after a tenth of a second
+WAIT_NEXT=0
+if [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 3 ]; }; then
+    WAIT_NEXT=1
+fi
 pool_run() {
     while [ "$(jobs -rp | wc -l)" -ge "$LIMIT" ]; do
-        wait -n
+        if [ "$WAIT_NEXT" -eq 1 ]; then
+            wait -n
+        else
+            sleep 0.1
+        fi
     done
     "$@" &
 }
@@ -133,25 +142,24 @@ compile_one() {
     local optimized="$1" source="$2" object="$3"
     "$CC" "${COMPILE_WORDS[@]}" "$optimized" -c -o "$object" "$source" > "$object.log" 2>&1 || : > "$object.failed"
 }
-# the objects of each optimization, OBJECTS_O1 and OBJECTS_O2, empty until a check takes that optimization
-OBJECTS_O1=()
-OBJECTS_O2=()
+# The optimizations whose objects the script compiled, each between spaces. The bash 3.2 of macOS has no reference to
+# a list by its name, and thus each folder's objects come again from the shared sources
+COMPILED=" "
 LIMIT="$PROCESSORS"
 for test in "${TESTS[@]}"; do
     optimized="$(optimized_of "$test")"
-    declare -n level="OBJECTS_${optimized#-}"
-    if [ "${#level[@]}" -eq 0 ]; then
-        folder="$OBJECTS/${optimized#-}"
-        rm -rf "$folder"
-        mkdir -p "$folder"
-        for source in "${SHARED[@]}"; do
-            relative="${source#"$TOP"/}"
-            object="$folder/${relative//\//_}.o"
-            level+=("$object")
-            pool_run compile_one "$optimized" "$source" "$object"
-        done
-    fi
-    unset -n level
+    case "$COMPILED" in
+        *" $optimized "*) continue ;;
+        *) ;;
+    esac
+    COMPILED="$COMPILED$optimized "
+    folder="$OBJECTS/${optimized#-}"
+    rm -rf "$folder"
+    mkdir -p "$folder"
+    for source in "${SHARED[@]}"; do
+        relative="${source#"$TOP"/}"
+        pool_run compile_one "$optimized" "$source" "$folder/${relative//\//_}.o"
+    done
 done
 wait
 SHARED_FAILED=0
@@ -169,8 +177,12 @@ fi
 # Each check compiled and linked against the shared objects, the links at once to $LINKS. A check that does not build
 # leaves its log and a mark
 link_one() {
-    local test="$1" name="$2" optimized="$3"
-    local -n objects="OBJECTS_${optimized#-}"
+    local test="$1" name="$2" optimized="$3" source relative
+    local objects=()
+    for source in "${SHARED[@]}"; do
+        relative="${source#"$TOP"/}"
+        objects+=("$OBJECTS/${optimized#-}/${relative//\//_}.o")
+    done
     "$CC" "${COMPILE_WORDS[@]}" "$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$RUN/$name$SUFFIX" "$test" "${objects[@]}" \
         "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
 }
