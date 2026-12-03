@@ -1,13 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// window_test.c: the window's check on a tree of its own, the window started as the view starts it and driven as the
-// command line and the system drive it: files opened and commands sent through the interface, keys and text as the
-// system passes them. A tab changed while its view is away from its save point; Save and Save All writing the texts to
-// their files with their line ends; a changed tab's close waiting on a second and Close All closing the unchanged tabs
-// and marking the changed; Save and Save All chosen only while a text is changed; a save that cannot write posting its
-// failure with the tab left changed; Reduce Motion displayed on while the saved setting or the system asks for less
-// motion; and the menu key opening the terminal's menu at its key field while the panel takes the keys, a right press
-// away closing it
+// window_test.c: the window's check on a tree of its own. The check starts the window as the view starts it. It drives
+// the window as the command line and the system drive it. It opens files and sends commands through the interface. It
+// gives keys and text as the system passes them.
+//
+// A tab shows a change while its view is away from its save point. Save and Save All write the texts to their files
+// with their line ends. The close of a changed tab waits for a second. Close All closes the tabs with no change and
+// marks the changed tabs. Save and Save All are on only while a text has a change.
+//
+// A save that cannot write posts its failure, and the tab keeps its change. Reduce Motion shows on while the saved
+// setting or the system asks for less motion. The menu key opens the terminal's menu at its key field while the panel
+// takes the keys. A right press away closes that menu.
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../includes/window/top_menu.h"
 #include "../../../../../src/cu/engine/engine_note.h"
@@ -781,6 +784,18 @@ static void edits_cells_checked(void)
     cli_check(row_runs_waited(2u, 5000ULL) > 0u, "the walk colors it");
     cursor_put(10ULL, 0ULL);
     typed("x");
+    // The window's steps send the view to the language server of the file, and that server can start after the first
+    // edit. Its cells are not cells of the edits. Thus the steps go on until a server runs, 30 s at most, before the
+    // first count
+    CliWake pause = CLI_WAKE_INIT;
+    CliServerListing server;
+    const unsigned long long server_until = cli_clock_milliseconds() + 30000ULL;
+    while ((cli_servers_list(&(CliServersCfg){.servers = &server, .capacity = 1u}) == 0u) &&
+           (cli_clock_milliseconds() < server_until))
+    {
+        stepped();
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
+    }
     unsigned long long owners_first[MMGR_CARCER_OWNERS];
     const unsigned long long first = cells_settled(owners_first);
     for (unsigned int edit = 0u; edit < 10u; edit += 1u)

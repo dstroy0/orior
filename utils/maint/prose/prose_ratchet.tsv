@@ -1607,7 +1607,6 @@ utils/test/src/ui/gui/terminal_test.c	1
 utils/test/src/ui/gui/test_clock.h	1
 utils/test/src/ui/gui/tests_test.c	1
 utils/test/src/ui/gui/themes_test.c	3
-utils/test/src/ui/gui/window_test.c	5
 utils/test/src/ui/gui/wordmark_test.c	3
 utils/test/src/ui/gui/work_test.c	6
 utils/test/src/ui/gui/xsettings_test.c	1
