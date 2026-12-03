@@ -164,11 +164,17 @@ int query_path_full(const QueryCapacityPathCtx *args)
 
 int query_terminal_is(void)
 {
-    return kernel_isatty(0);
+    return !query_terminal_sinks() && kernel_isatty(0);
 }
 
 unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args)
 {
+    // a thread whose writes go into a sink reads no input, as a run that has no terminal
+    if (query_terminal_sinks())
+    {
+        args->line[0] = '\0';
+        return QRY_MEMBER_UNREAD;
+    }
     size_t length = 0u;
     unsigned long long whole = 0ULL;
     int read_any = 0;

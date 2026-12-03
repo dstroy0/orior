@@ -1,20 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sessions.h: the windows on other hosts reached as text. A session is a process started over a link, the far end,
-// `imp sessions relay`, its input and output piped back: a door command written to it is sent to the window open on
-// that host, as the command line sends one, and the window's answer comes back on the output. One window holds every
-// session and sends one command to all of them at once, each host's answer read apart and reported under the host's
-// name. Nothing but text goes over the link: no display, no pixels, no keys.
+// sessions.h: the windows on other hosts, which a window reaches as text. A session is a process that a link starts,
+// the far end. That process is `imp sessions relay`, and its input and output come back on pipes. The far end runs
+// each door command that it reads as the command line runs one. The answer comes back on its output. One window holds
+// every session and sends one command to all of them at once.
 //
-// A frame on either pipe is a 4-byte little-endian length and that many bytes. A request's bytes are its id, menu,
-// command and words, each ended by a 0, as the door's own are; an answer's are the id ended by a 0, then
-// CLI_REACH_DONE or CLI_REACH_REFUSED, then its text. One request is in flight on a session at a time.
+// The window reads each host's answer apart and reports it under the host's name. Only text goes over the link: no
+// display, no pixels, no keys. A session on this machine starts no process. The window answers each of its requests
+// itself, on a bounded job, as `imp sessions relay` answers one.
 //
-// With the git option a session carries the tree too. This window's tree is served over git's own protocol from a
-// file server started here, git daemon on a port of the loopback, and over ssh that port is led to the far host. The
-// far end clones the tree into the address's folder where none is there, or names this server as the remote
-// `session` where one is, and `imp sessions pull [ref]` run there fetches a state of this tree and checks it out:
-// every host holds the commit named, nothing is sent twice and no diff is made (sessions.c)
+// A frame on either pipe is a 4-byte little-endian length and that many bytes. A request holds its id, menu, command
+// and words, and a 0 ends each, as the door's own do. An answer holds the id and a 0, then CLI_REACH_DONE or
+// CLI_REACH_REFUSED, then its text. A session has one request in flight at a time.
+//
+// With the git option a session carries the tree too. A file server here, git daemon on a port of the loopback, serves
+// this window's tree over git's own protocol. Over ssh, the link leads that port to the far host. The far end clones
+// the tree into the address's folder where none is there. Where one is, it names this server as the remote `session`.
+// There, `imp sessions pull [ref]` fetches a state of this tree and checks it out.
+//
+// Every host holds the named commit, nothing goes twice, and no diff comes into it (sessions.c)
 #ifndef SESSIONS_H
 #define SESSIONS_H
 #include "../command_line/cli_internal.h"
@@ -26,18 +30,23 @@ typedef struct CliSessionsCfg CliSessionsCfg;
 #define CLI_SESSIONS_FRAME (1u << 16u)
 #define CLI_SESSIONS_WAIT_MS 30000ULL
 
-// A session joined to `address`, `user@host[:folder]`, `docker:container:folder` or `wsl:distribution:folder`, the
-// folder the tree the far window is open on, none for the one window open there, with `count` `request` words after
-// it, `--git` among them where the tree at `root` is served to the host and the folder takes its clone: 1, or 0 with
-// why given. The same with the program and its `words` that run the far end given, ended by a NULL, `address` the
-// host's name as it is reported
+// A session joined to `address`: `user@host[:folder]`, `docker:container:folder`, `wsl:distribution:folder` or
+// `local:folder`. The folder is the tree of the far window, and none names the one window there. The `count`
+// `request` words come after it. A `--git` among them serves the tree at `root` to the host, and the folder takes its
+// clone. 1, or 0 with why given.
+//
+// The second call takes the program and the `words` that run the far end, and a NULL ends them. Its `address` is the
+// name that the reports give the host. A session on this machine has no far end and no words. Its `local` is its place
+// among the sessions on this machine plus one, which the caller took
 int cli_sessions_join(const CliSessionsCfg *args);
 int cli_sessions_join_words(const CliSessionsCfg *args);
-// the tree at `root` served from this machine, the file server started where it is not up, its address as the far
-// host reaches it over the `address` way, CLI_LINK_SSH and the rest, into `out`: 1, or 0 with why given
+// The tree at `root` served from this machine. The call starts the file server where it is not up. The address by
+// which the far host reaches it over the `address` way, CLI_LINK_SSH and the rest, goes into `out`. 1, or 0 with why
+// given
 int cli_sessions_served(const CliSessionsCfg *args);
-// On the far host: the state `request[0]` of the served tree, HEAD where `count` is 0, fetched from the remote
-// `session` of the tree at `root` and checked out, the commit's hash into `out`: 1, or 0 with what git reported
+// On the far host: the call fetches the state `request[0]` of the served tree from the remote `session` of the tree
+// at `root`, and checks it out. The state is HEAD where `count` is 0. The commit's hash goes into `out`. 1, or 0 with
+// what git reported
 int cli_sessions_pull(const CliSessionsCfg *args);
 // the session on `address` ended and forgotten: 1, or 0 with why given where there is none
 int cli_sessions_leave(const CliSessionsCfg *args);
@@ -46,20 +55,22 @@ void cli_sessions_list(const CliSessionsCfg *args);
 // `command` of `menu` with `count` `request` words sent to every session: 1, or 0 with why given where there is no
 // session or a session took no request. The answer gathers as the window steps
 int cli_sessions_send(const CliSessionsCfg *args);
-// whether a sent command's answer is still gathered or a list, join or leave waits to be answered; and the answer
-// once it is whole or CLI_SESSIONS_WAIT_MS passed, into `out` with `done` 1 where every host answered that it ran:
-// 1, or 0 where nothing waits or the answer is not whole yet. Each host's line is its address, `: ` and its text,
-// ` refused: ` and its text where the far window refused, or ` gave no answer`
+// The first call gives 1 where the window still gathers the answer of a command, or a list, join or leave waits for
+// its answer. The second gives the answer into `out` once it is whole or CLI_SESSIONS_WAIT_MS passed. It sets `done`
+// to 1 where every host answered that it ran. It gives 1, or 0 where nothing waits or the answer is not whole yet.
+// Each host's line is its address, `: ` and its text. A refusal of the far window gives ` refused: ` and its text, and
+// no answer gives ` gave no answer`
 int cli_sessions_pending(void);
 int cli_sessions_step(const CliSessionsCfg *args);
-// a refusal waiting to be answered, its text `err_msg`'s: for a join, leave or send the window refused before it began
+// A refusal that waits for its answer, with the text of `err_msg`: a join, leave or send that the window refused
+// before it began
 void cli_sessions_refused(const CliSessionsCfg *args);
 // every session ended and forgotten
 void cli_sessions_close(void);
-// The far end: requests read from this process's input until it ends, each run as impero runs a command line, on the
-// tree `root` where one is named, its answer written to the output. Where `address` names a served tree, the tree is
-// cloned into `root` first, or the server named as its remote `session`: 1 as the input ends, or 0 with what git
-// reported where the tree could not be made ready
+// The far end. It reads requests from this process's input until it ends, and runs each as impero runs a command
+// line. It runs them on the tree `root` where the caller names one, and writes each answer to the output. Where
+// `address` names a served tree, the call first clones the tree into `root`, or names the server as its remote
+// `session`. 1 as the input ends, or 0 with what git reported where the tree did not come ready
 int cli_sessions_relay(const CliSessionsCfg *args);
 
 struct CliSessionsCfg
@@ -74,6 +85,7 @@ struct CliSessionsCfg
     VerbaLinea *out;
     VerbaLinea *err_msg;
     int *done;
+    unsigned int local;
 };
 
 typedef struct

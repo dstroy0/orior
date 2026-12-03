@@ -16,7 +16,7 @@
 #define REMOTE_HELLO_BYTES (REMOTE_HEAD + CLI_REMOTE_TOKEN + 8ULL)
 // the bytes that the serve passes in one read
 #define REMOTE_SERVE_PIECE (64u << 10u)
-// the milliseconds that the serve waits for a host that it started to listen
+// the milliseconds that the serve waits for the host to listen
 #define REMOTE_SERVE_START_MS 5000ULL
 
 // One session of the host: whether it is in use, its link, and its stream where a connection holds it. Then come the
@@ -385,29 +385,34 @@ const char *cli_remote_host_tree(void)
     return (s_host.tree[0] != '\0') ? s_host.tree : NULL;
 }
 
-int cli_remote_host(const CliRemoteCfg *args)
+// The host of `tree`, or of no tree where it is NULL, begun on its socket at `path`. It holds its tree open as a window
+// does: its toolchains, its plugins and its scripts are the tree's own. 1, or 0 with why given
+static int host_held(const char *path, const char *tree, VerbaLinea *err_msg)
 {
-    char path[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = args->tree,
-                    .err_msg = args->err_msg) ||
-        !EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = args->err_msg))
+    if (!EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = err_msg))
     {
         return 0;
     }
-    if ((args->tree != NULL) &&
-        (cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = args->tree, .cap = sizeof(s_host.tree)}) == 0u))
+    if ((tree != NULL) &&
+        (cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = tree, .cap = sizeof(s_host.tree)}) == 0u))
     {
-        mmgr_line_put(args->err_msg, "the folder of the host is too long");
+        mmgr_line_put(err_msg, "the folder of the host is too long");
         cli_remote_host_ended();
         return 0;
     }
-    // The host holds its tree open as a window does: its toolchains, its plugins and its scripts are the tree's own
-    if (args->tree != NULL)
+    if (tree != NULL)
     {
         EMBED_CALL(cli_toolchains_root.set_tree, CliToolchainsRootCfg, .root = s_host.tree);
         EMBED_CALL(cli_plugins_root.set_tree, CliPluginsRootCfg, .root = s_host.tree);
         EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = s_host.tree);
     }
+    return 1;
+}
+
+// The host stepped until it holds no session for CLI_REMOTE_HOST_IDLE_MS, and then ended. The context is unread
+static void host_run(void *context)
+{
+    (void)context;
     unsigned long long idle_from = cli_clock_milliseconds();
     for (;;)
     {
@@ -420,24 +425,19 @@ int cli_remote_host(const CliRemoteCfg *args)
         }
     }
     cli_remote_host_ended();
-    return 1;
 }
 
-// The host of `tree` started apart from this process, with no input and no output. It outlives the serve that starts
-// it
-static int serve_host_started(const char *tree, VerbaLinea *err_msg)
+int cli_remote_host(const CliRemoteCfg *args)
 {
-    char program[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
-                    .capacity_bytes = sizeof(program)))
+    char path[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = args->tree,
+                    .err_msg = args->err_msg) ||
+        !host_held(path, args->tree, args->err_msg))
     {
-        mmgr_line_put(err_msg, "the server cannot find its own executable file");
         return 0;
     }
-    const char *const words[5] = {program, "sessions", "remote-host", tree, NULL};
-    const PlatformStart start = {.words = words, .output = PLATFORM_OUTPUT_NONE, .outlives = 1, .err_msg = err_msg};
-    PlatformProgram host;
-    return platform_program_started(&start, &host);
+    host_run(NULL);
+    return 1;
 }
 
 // What one call of cli_remote_serve works in, a cell of the temporary tier that the call takes and gives back
@@ -458,8 +458,17 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
     }
     unsigned long long host = 0ULL;
     int joined = platform_local_joined(path, &host);
-    if (!joined && !serve_host_started(args->tree, args->err_msg))
+    // Where no host listens, this process is the host, on a thread of its own. The host outlives the passes of this
+    // serve until it holds no session for CLI_REMOTE_HOST_IDLE_MS. Thus a session outlives a link that drops. A serve
+    // that cannot listen joins the host that another serve began in the same moment
+    PlatformWorker worker;
+    memor.set(&(MemoriaCfg){.dst = &worker, .val = 0, .bytes = sizeof(worker)});
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea held_err = {why, sizeof(why), 0ULL};
+    if (!joined && host_held(path, args->tree, &held_err) && !platform_worker_started(&worker, host_run, NULL))
     {
+        cli_remote_host_ended();
+        mmgr_line_put(args->err_msg, "the thread of the host of the remote mode did not start");
         return 0;
     }
     const unsigned long long until = cli_clock_milliseconds() + REMOTE_SERVE_START_MS;
@@ -471,6 +480,13 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
     if (!joined)
     {
         mmgr_line_put(args->err_msg, "the host of the remote mode did not listen");
+        (void)mmgr_line_finish(&held_err);
+        if (held_err.at != 0ULL)
+        {
+            mmgr_line_put(args->err_msg, ": ");
+            mmgr_line_put(args->err_msg, why);
+        }
+        platform_worker_joined(&worker);
         return 0;
     }
     // the bytes on the way each way: from the input to the host, and from the host to the output
@@ -515,6 +531,8 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
         }
     }
     platform_stream_closed(host);
+    // the host of this process, where it is one, ends once it holds no session
+    platform_worker_joined(&worker);
     return 1;
 }
 
@@ -525,7 +543,7 @@ int cli_remote_serve(const CliRemoteCfg *args)
     {
         return 0;
     }
-    // the record starts zero, as the statics that it holds did
+    // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_remote_serve_with(args, cell);
     g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);

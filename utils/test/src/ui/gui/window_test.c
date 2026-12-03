@@ -2913,6 +2913,20 @@ static void commands_run_checked(void)
     stepped();
     command_printed_checked("branch-delete", "[exited 2]", "and with no branch named it ends refused on its tab");
     (void)asked("terminal-close", NULL);
+    // A command that serves another process on its standard streams starts no job, and the window says why
+    {
+        char served_why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea served_err = {served_why, sizeof(served_why), 0ULL};
+        cli_check(!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = "relay", .words = NULL, .count = 0u,
+                              .root = NULL, .err_msg = &served_err),
+                  "relay, which serves another process on its standard streams, starts no job");
+        (void)mmgr_line_finish(&served_err);
+        cli_check(
+            cellul.find(&(CatenaFinitaCfg){
+                .src = served_why, .cap = sizeof(served_why), .other = "serves another process", .other_cap = 22u}) !=
+                NULL,
+            "and the refusal says why");
+    }
     cli_check(!asked("open-repository", NULL), "open-repository without an address is refused");
     // A folder that is not a repository: the clone runs on its own thread, fails, and the window says why
     char nowhere[CLI_PATH_MAX_LEN];

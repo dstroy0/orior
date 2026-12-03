@@ -187,20 +187,23 @@ int query_modified_set(const QueryPathSecondsTypeCtx *args);
 void query_pause(const QueryMillisecondsCtx *args);
 // `path` as a full path, without the `\\?\` prefix Windows gives a canonical one, into `full`, sized for `capacity`
 int query_path_full(const QueryCapacityPathCtx *args);
-// 1 where the standard input is a terminal (windows_query.c, posix_query.c)
+// 1 where the standard input is a terminal, and 0 where this thread has a sink (windows_query.c, posix_query.c)
 int query_terminal_is(void);
-// a line read from the standard input into `line`, sized for `capacity`, as much of it as fits and a 0 after, as
+// A line read from the standard input into `line`, sized for `capacity`, as much of it as fits and a 0 after, as
 // snprintf writes. Returns the line's whole length, `capacity` or more where the code cut it, or QRY_MEMBER_UNREAD at
-// the input's end (windows_query.c, posix_query.c)
+// the input's end. A thread with a sink reads no input, and gets QRY_MEMBER_UNREAD (windows_query.c, posix_query.c)
 unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args);
 // The `length` bytes of `text` written to the standard output, or to its errors. Where this thread has a sink, the
 // bytes go to the sink in place of them (windows_query.c, posix_query.c)
 void query_terminal_write(const QueryErrorsCtx *args);
-// The sink of this thread's writes to the terminal set to `sink`, or taken away where `sink` is NULL. Each write goes
-// into the line, the errors with the output, and a line that ends goes to its flush (query_calls.c)
+// The sink of this thread's writes to the terminal set to `sink`, or taken away where `sink` is NULL. The output goes
+// into `sink`, and the errors go into `errors_sink`, or into `sink` where that is NULL. A line that ends goes to the
+// flush of its line (query_calls.c)
 void query_terminal_sink(const QueryErrorsCtx *args);
 // 1 where this thread has a sink and the bytes of `text` went into it, else 0 (query_calls.c)
 int query_terminal_sunk(const QueryErrorsCtx *args);
+// 1 where this thread has a sink, else 0 (query_calls.c)
+int query_terminal_sinks(void);
 
 // `text` printed through the context's sink, and passed to the run this process is a member of as its console
 void query_print(const QueryTextCtx *args);
@@ -479,6 +482,7 @@ struct QueryErrorsCtx
     const char *text;
     unsigned long long length;
     VerbaLinea *sink;
+    VerbaLinea *errors_sink;
 };
 
 struct QueryWriterCtx

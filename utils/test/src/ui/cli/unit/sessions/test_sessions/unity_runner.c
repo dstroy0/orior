@@ -14,6 +14,8 @@ extern void test_a_far_end_with_no_window_runs_the_command_as_impero(void);
 extern void test_a_command_the_far_end_cannot_run_is_refused_with_its_errors(void);
 extern void test_every_host_answers_on_a_line_of_its_own(void);
 extern void test_a_host_left_answers_no_more(void);
+extern void test_a_session_on_this_machine_runs_the_command_in_this_process(void);
+extern void test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors(void);
 extern void test_a_second_command_while_one_gathers_is_refused(void);
 extern void test_the_tree_is_served_on_the_loopback(void);
 extern void test_the_far_end_clones_the_served_tree_and_pulls_each_state(void);
@@ -101,6 +103,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_host_left_answers_no_more");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_session_on_this_machine_runs_the_command_in_this_process");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_second_command_while_one_gathers_is_refused");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_tree_is_served_on_the_loopback");
@@ -115,17 +121,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/sessions/test_sessions/test_sessions.c");
-  run_test(test_no_session_lists_as_none, "test_no_session_lists_as_none", 82);
-  run_test(test_a_send_with_no_session_is_refused, "test_a_send_with_no_session_is_refused", 88);
-  run_test(test_leaving_a_host_with_no_session_is_refused, "test_leaving_a_host_with_no_session_is_refused", 94);
-  run_test(test_a_far_end_with_no_window_runs_the_command_as_impero, "test_a_far_end_with_no_window_runs_the_command_as_impero", 100);
-  run_test(test_a_command_the_far_end_cannot_run_is_refused_with_its_errors, "test_a_command_the_far_end_cannot_run_is_refused_with_its_errors", 111);
-  run_test(test_every_host_answers_on_a_line_of_its_own, "test_every_host_answers_on_a_line_of_its_own", 123);
-  run_test(test_a_host_left_answers_no_more, "test_a_host_left_answers_no_more", 138);
-  run_test(test_a_second_command_while_one_gathers_is_refused, "test_a_second_command_while_one_gathers_is_refused", 155);
-  run_test(test_the_tree_is_served_on_the_loopback, "test_the_tree_is_served_on_the_loopback", 196);
-  run_test(test_the_far_end_clones_the_served_tree_and_pulls_each_state, "test_the_far_end_clones_the_served_tree_and_pulls_each_state", 221);
-  run_test(test_a_relay_that_ended_gives_no_answer, "test_a_relay_that_ended_gives_no_answer", 257);
+  run_test(test_no_session_lists_as_none, "test_no_session_lists_as_none", 84);
+  run_test(test_a_send_with_no_session_is_refused, "test_a_send_with_no_session_is_refused", 90);
+  run_test(test_leaving_a_host_with_no_session_is_refused, "test_leaving_a_host_with_no_session_is_refused", 96);
+  run_test(test_a_far_end_with_no_window_runs_the_command_as_impero, "test_a_far_end_with_no_window_runs_the_command_as_impero", 102);
+  run_test(test_a_command_the_far_end_cannot_run_is_refused_with_its_errors, "test_a_command_the_far_end_cannot_run_is_refused_with_its_errors", 113);
+  run_test(test_every_host_answers_on_a_line_of_its_own, "test_every_host_answers_on_a_line_of_its_own", 125);
+  run_test(test_a_host_left_answers_no_more, "test_a_host_left_answers_no_more", 140);
+  run_test(test_a_session_on_this_machine_runs_the_command_in_this_process, "test_a_session_on_this_machine_runs_the_command_in_this_process", 185);
+  run_test(test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors, "test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors", 199);
+  run_test(test_a_second_command_while_one_gathers_is_refused, "test_a_second_command_while_one_gathers_is_refused", 213);
+  run_test(test_the_tree_is_served_on_the_loopback, "test_the_tree_is_served_on_the_loopback", 254);
+  run_test(test_the_far_end_clones_the_served_tree_and_pulls_each_state, "test_the_far_end_clones_the_served_tree_and_pulls_each_state", 279);
+  run_test(test_a_relay_that_ended_gives_no_answer, "test_a_relay_that_ended_gives_no_answer", 315);
 
   return UNITY_END();
 }

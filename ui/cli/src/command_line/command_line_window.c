@@ -216,7 +216,8 @@ static int window_remote_begun(VerbaLinea *err_msg)
         return 0;
     }
     if (!EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = ssh ? at + 1 : address.name, .user = user,
-                    .command = command, .way = address.way, .err_msg = err_msg))
+                    .command = command, .program = program, .folder = address.folder, .way = address.way,
+                    .err_msg = err_msg))
     {
         return 0;
     }

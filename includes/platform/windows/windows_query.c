@@ -160,11 +160,17 @@ int query_path_full(const QueryCapacityPathCtx *args)
 
 int query_terminal_is(void)
 {
-    return GetFileType(GetStdHandle(STD_INPUT_HANDLE)) == FILE_TYPE_CHAR;
+    return !query_terminal_sinks() && GetFileType(GetStdHandle(STD_INPUT_HANDLE)) == FILE_TYPE_CHAR;
 }
 
 unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args)
 {
+    // a thread whose writes go into a sink reads no input, as a run that has no terminal
+    if (query_terminal_sinks())
+    {
+        args->line[0] = '\0';
+        return QRY_MEMBER_UNREAD;
+    }
     const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     size_t length = 0u;
     unsigned long long whole = 0ULL;

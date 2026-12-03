@@ -28,6 +28,23 @@ static struct
     int started;
 } s_command_job;
 
+// The commands that serve another process and that no menu runs, in the order of their bytes. `relay` and
+// `remote-serve` read their requests from the standard input, which a window does not hold. The host runs while it
+// holds a session, and it sets the tree of the toolchains, the plugins and the scripts of its whole process
+static const char *const s_command_job_served[3] = {"relay", "remote-host", "remote-serve"};
+
+// 1 where `name` is a command of s_command_job_served
+static int command_job_served(const char *name)
+{
+    int served = 0;
+    for (unsigned int at = 0u; (at < 3u) && !served; at += 1u)
+    {
+        served =
+            cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_command_job_served[at], .cap = CLI_LABEL_MAX_LEN});
+    }
+    return served;
+}
+
 // the flush of the job's line: the `size` bytes of `bytes` printed on the job's tab
 static int command_job_flushed(void *context, const char *bytes, size_t size)
 {
@@ -93,6 +110,13 @@ int cli_command_job_start(const CliCommandJobCfg *args)
         mmgr_line_put(args->err_msg, "The command ");
         mmgr_line_put(args->err_msg, s_command_job.command);
         mmgr_line_put(args->err_msg, " runs already.");
+        return 0;
+    }
+    if (command_job_served(args->name))
+    {
+        mmgr_line_put(args->err_msg, "The command ");
+        mmgr_line_put(args->err_msg, args->name);
+        mmgr_line_put(args->err_msg, " serves another process on its standard streams, and runs only from a shell.");
         return 0;
     }
     cli_command_job_waited();

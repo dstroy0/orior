@@ -104,17 +104,25 @@ int query_environment_write(const QueryNameOutCtx *args)
     return read && mmgr_line_ok(args->out);
 }
 
-// the sink of this thread's writes to the terminal, NULL where they go to the standard output and its errors
+// the sinks of this thread's writes to the terminal, its output and its errors. NULL where they go to the standard
+// output and its errors
 static _Thread_local VerbaLinea *t_query_terminal_sink;
+static _Thread_local VerbaLinea *t_query_terminal_errors_sink;
 
 void query_terminal_sink(const QueryErrorsCtx *args)
 {
     t_query_terminal_sink = args->sink;
+    t_query_terminal_errors_sink = (args->errors_sink != NULL) ? args->errors_sink : args->sink;
+}
+
+int query_terminal_sinks(void)
+{
+    return t_query_terminal_sink != NULL;
 }
 
 int query_terminal_sunk(const QueryErrorsCtx *args)
 {
-    VerbaLinea *const sink = t_query_terminal_sink;
+    VerbaLinea *const sink = args->errors ? t_query_terminal_errors_sink : t_query_terminal_sink;
     if (sink == NULL)
     {
         return 0;

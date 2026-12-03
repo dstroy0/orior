@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_sessions.c: the sessions one window holds: none lists as none, a send or a leave with none is refused with why,
-// a far end of impero's joined as a host runs the command as impero and answers under its name, a command impero
-// cannot run is refused with its errors, every host answers on a line of its own, a host left answers no more, a
-// second command while one gathers is refused, and a far end that ended is reported
+// test_sessions.c: the sessions that one window holds. With none, the list shows none, and the window refuses a send
+// or a leave with why. A far end of impero's runs the command as impero, and answers under its name. A session on
+// this machine starts no process and runs the command in this process. The window refuses a command that impero cannot
+// run, with its errors. Every host answers on a line of its own, and a host that left answers no more.
+//
+// The window refuses a second command while it gathers the first, and it reports a far end that ended
 #include "ui/cli/src/comms/sessions.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -24,8 +26,8 @@ void tearDown(void)
     cli_sessions_close();
 }
 
-// the answer waiting stepped until it is whole or ten seconds pass: 1 where it came, its text into s_text and whether
-// every host ran the command into `done`
+// The answer that waits, stepped until it is whole or ten seconds pass. 1 where it came, with its text into s_text.
+// Whether every host ran the command goes into `done`
 static int stepped(int *done)
 {
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
@@ -42,8 +44,8 @@ static int stepped(int *done)
     return 0;
 }
 
-// impero as ORIOR_IMP names it, the test ignored where none is named, and orior's home a folder of this test's own,
-// where the far end finds no window
+// Impero as ORIOR_IMP names it. The test ignores itself where ORIOR_IMP names none. Orior's home is a folder of this
+// test's own, where the far end finds no window
 static void imp_needed(void)
 {
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_IMP", .value_out = s_imp, .capacity = sizeof(s_imp)))
@@ -150,6 +152,62 @@ void test_a_host_left_answers_no_more(void)
     TEST_ASSERT_TRUE(stepped(&done));
     CLI_TEST_ASSERT_CONTAINS("two: imp ", s_text);
     CLI_TEST_ASSERT_NOT_CONTAINS("one", s_text);
+}
+
+// orior's home a folder of this test's own, where the command finds no window
+static void home_own(void)
+{
+    cli_unity_folder("sessions_home", s_home);
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = s_home));
+}
+
+// a session on this machine joined as `local:<folder>`, on a folder of this test's own, its join answered. It starts
+// no process. Its address goes into s_local
+static char s_local[CLI_PATH_MAX_LEN + 8u];
+static void local_joined(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    cli_unity_folder("sessions_local", folder);
+    VerbaLinea address = {s_local, sizeof(s_local), 0ULL};
+    mmgr_line_put(&address, "local:");
+    mmgr_line_put(&address, folder);
+    (void)mmgr_line_finish(&address);
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.join, CliSessionsCfg, .address = s_local, .request = NULL,
+                                        .count = 0u, .err_msg = &s_err_msg),
+                             s_error);
+    int done = 0;
+    TEST_ASSERT_TRUE(stepped(&done));
+    TEST_ASSERT_TRUE(done);
+    CLI_TEST_ASSERT_CONTAINS("joined local:", s_text);
+}
+
+void test_a_session_on_this_machine_runs_the_command_in_this_process(void)
+{
+    home_own();
+    local_joined();
+    listed();
+    TEST_ASSERT_EQUAL_STRING(s_local, s_text);
+    TEST_ASSERT_TRUE_MESSAGE(about_sent(), s_error);
+    int done = 0;
+    TEST_ASSERT_TRUE(stepped(&done));
+    TEST_ASSERT_TRUE_MESSAGE(done, s_text);
+    CLI_TEST_ASSERT_CONTAINS(s_local, s_text);
+    CLI_TEST_ASSERT_CONTAINS(": imp ", s_text);
+}
+
+void test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors(void)
+{
+    home_own();
+    local_joined();
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = "nowhere", .command = "nothing",
+                                        .request = NULL, .count = 0u, .err_msg = &s_err_msg),
+                             s_error);
+    int done = 1;
+    TEST_ASSERT_TRUE(stepped(&done));
+    TEST_ASSERT_FALSE(done);
+    CLI_TEST_ASSERT_CONTAINS(" refused: ", s_text);
+    CLI_TEST_ASSERT_CONTAINS("nowhere", s_text);
 }
 
 void test_a_second_command_while_one_gathers_is_refused(void)

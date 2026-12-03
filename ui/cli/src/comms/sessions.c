@@ -3,10 +3,12 @@
 // sessions.c: the sessions that one window holds, each a far end started over a link. Also the far end itself, which
 // sends what it reads to the window on its host
 #include "sessions.h"
+#include "../command_line/command_line.h"
 #include "../command_line/job_ring.h"
 #include "../machine/install.h"
 #include "../machine/overseer.h"
 #include "../machine/reach.h"
+#include "embed_atomic.h"
 #include "link.h"
 
 // the bytes a frame's length takes
@@ -15,10 +17,12 @@
 #define SESSIONS_ANSWER (CLI_ERR_MSG_MAX_LEN + 64ULL)
 
 // One session: the address that it joined with, the far end started over its link, and the answer read from it so far.
-// That is `got` bytes of the head and body, whole once `answered` is 1
+// That is `got` bytes of the head and body, whole once `answered` is 1. A session on this machine has no far end. Its
+// `local` is its place among the sessions on this machine, plus one, and 0 for a session with a far end
 typedef struct
 {
     char address[CLI_PATH_MAX_LEN];
+    unsigned int local;
     PlatformProgram child;
     unsigned long long got;
     int answered;
@@ -61,6 +65,7 @@ typedef struct
     VerbaLinea *out;
     VerbaLinea *err_msg;
     int done;
+    unsigned long long *size_out;
 } SessionsOpCtx;
 
 static SessionsCtx s_sessions;
@@ -68,7 +73,31 @@ static SessionsCtx s_sessions;
 // The jobs of the sessions, on a claim and job ring of their own. Only a job reads and writes them
 static CliJobRing s_sessions_jobs = CLI_JOB_RING_INIT(s_sessions_jobs);
 
+// the most sessions on this machine at once
+#define SESSIONS_LOCAL_MAX 8u
+
+// A session on this machine. The window answers each of its requests in its own process, on a bounded job, as
+// `imp sessions relay` answers one. That is the job, the tree that the requests run on, empty for none, and whether
+// the place is in use. Then the request of the job in a movable cell, with its bytes, and whether a job started that
+// no wait took yet. Last, the answer as a frame, its bytes, and 1 once the job wrote it. Only the sessions' jobs touch
+// a place, but for the job, which reads the request and writes the answer before it raises `answered`
+typedef struct
+{
+    CliThread thread;
+    char root[CLI_PATH_MAX_LEN];
+    int used;
+    const CarcerMovableEntry *request;
+    unsigned long long size;
+    int started;
+    unsigned char answer[SESSIONS_HEAD + SESSIONS_ANSWER];
+    unsigned long long answer_size;
+    embed_atomic_u32 answered;
+} SessionsLocal;
+static SessionsLocal s_local[SESSIONS_LOCAL_MAX];
+
 EMBED_INLINE void relay_text_put(const SessionsOpCtx *args);
+EMBED_INLINE int relay_tree_ready(const SessionsOpCtx *args);
+static void sessions_local_job(void *context);
 
 // the record at `at` read into `session`, and `session_read` written at `at`
 EMBED_INLINE void session_read(const SessionsOpCtx *args)
@@ -137,11 +166,70 @@ EMBED_INLINE int sessions_read_whole(const SessionsOpCtx *args)
     return 1;
 }
 
-// the session at `at` ended: its far end killed and waited on, its pipes let go
+// The job of the session on this machine at `place` waited for where one started, its request let go and its place
+// made free
+EMBED_INLINE void session_local_end(unsigned int place)
+{
+    SessionsLocal *const local = &s_local[place];
+    if (local->started)
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &local->thread);
+        local->started = 0;
+    }
+    if (local->request != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(local->request, g_cli_comms_owner);
+        local->request = NULL;
+    }
+    local->used = 0;
+}
+
+// The request of `size` bytes at `bytes_read` begun on a job of the session on this machine at `at`. 1, or 0 where its
+// last job runs still, the cells cannot meet the request, or no thread is free
+EMBED_INLINE int session_local_sent(const SessionsOpCtx *args)
+{
+    SessionsLocal *const local = &s_local[args->at];
+    if (local->started && (EMBED_ATOMIC_LOAD(&local->answered) == 0u))
+    {
+        return 0;
+    }
+    if (local->started)
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &local->thread);
+        local->started = 0;
+    }
+    if (local->request != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(local->request, g_cli_comms_owner);
+    }
+    local->request = g_platform_guard->movable_buf_alloc(args->size, g_cli_comms_owner);
+    if (local->request == NULL)
+    {
+        return 0;
+    }
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = local->request, .offset = 0ULL, .src = args->bytes_read, .bytes = args->size});
+    local->size = args->size;
+    local->answer_size = 0ULL;
+    EMBED_ATOMIC_STORE(&local->answered, 0u);
+    local->thread = (CliThread){sessions_local_job, local, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    // the job never runs on the caller's thread. Its command can reach the window that holds the sessions, and that
+    // window waits for the answer
+    local->started = EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &local->thread);
+    return local->started;
+}
+
+// the session at `at` ended: its far end killed and waited on, its pipes let go. For a session on this machine, its
+// job waited for
 EMBED_INLINE void session_end(const SessionsOpCtx *args)
 {
     CliSession session;
     EMBED_CALL(session_read, SessionsOpCtx, .at = args->at, .session = &session);
+    if (session.local != 0u)
+    {
+        session_local_end(session.local - 1u);
+        return;
+    }
     EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &session.child);
     (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &session.child);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &session.child);
@@ -224,8 +312,12 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
     }
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .role = CLI_OVERSEER_REMOTE,
                .event = CLI_OVERSEER_CONNECTING);
+    // a session on this machine has no far end to start. Its place among the sessions on this machine is the
+    // caller's, taken already
+    session.local = args->local;
     // the words end at a NULL, as a spawn reads them; the count is the settings', and there are none
-    if (!EMBED_CALL(cli_words_err_msg_internal.spawn_piped_as, CliWordsErrMsgCtx, .priority = PLATFORM_PRIORITY_WORK,
+    if ((session.local == 0u) &&
+        !EMBED_CALL(cli_words_err_msg_internal.spawn_piped_as, CliWordsErrMsgCtx, .priority = PLATFORM_PRIORITY_WORK,
                     .spawned = &session.child, .words = args->words, .count = 0u, .folder = NULL, .settings = NULL,
                     .detached = 0, .err_msg = args->err_msg))
     {
@@ -233,15 +325,25 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
         return 0;
     }
     // the link counts as connected at the first whole answer through it
-    EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_SPAWNED,
-               .pid = session.child.id);
+    if (session.local == 0u)
+    {
+        EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_SPAWNED,
+                   .pid = session.child.id);
+    }
     const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
         (unsigned long long)(s_sessions.count + 1u) * sizeof(CliSession), g_cli_comms_owner);
-    if (grown == NULL)
+    if ((grown == NULL) && (session.local != 0u))
+    {
+        session_local_end(session.local - 1u);
+    }
+    if ((grown == NULL) && (session.local == 0u))
     {
         EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &session.child);
         (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &session.child);
         EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &session.child);
+    }
+    if (grown == NULL)
+    {
         mmgr_line_put(args->err_msg, "not enough memory for another session");
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_STOPPED);
         return 0;
@@ -372,44 +474,45 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
     }
     if (address.way == CLI_LINK_LOCAL)
     {
-        // On this machine the far end is impero beside this program, run with its words and no shell line. They are
-        // the words of `sessions relay`, its folder, and the served tree's address
-        char program[CLI_PATH_MAX_LEN];
-        const unsigned long long length = EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx,
-                                                     .path_out = program, .capacity_bytes = sizeof(program))
-                                              ? cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)})
-                                              : 0ULL;
-        VerbaLinea imp = {program, sizeof(program),
-                          length -
-                              cellul.span_not_last(&(CatenaFinitaCfg){.src = program, .cap = length, .other = "/\\"})};
-        mmgr_line_put(&imp, g_cli_install_names[0]);
-        mmgr_line_put(&imp, g_cli_system_facts.program_end);
-        if ((length == 0ULL) || (mmgr_line_finish(&imp) == 0ULL))
+        // On this machine the session has no far end. This process answers each request on a job, as
+        // `imp sessions relay` answers one. The requests run on the address's folder. That is the served tree's clone
+        // where the tree goes with the session, and else the tree that the folder is in
+        unsigned int place = 0u;
+        while ((place < SESSIONS_LOCAL_MAX) && s_local[place].used)
         {
-            mmgr_line_put(args->err_msg, "impero is not in the folder of this program");
+            place += 1u;
+        }
+        if (place == SESSIONS_LOCAL_MAX)
+        {
+            mmgr_line_put(args->err_msg, "this machine has no room for another session");
             return 0;
         }
-        memor.set(&(MemoriaCfg){.dst = &cell->words, .val = 0, .bytes = sizeof(cell->words)});
-        const char *const relay_words[3] = {program, "sessions", "relay"};
-        for (unsigned int at = 0u; at < 3u; at += 1u)
+        SessionsLocal *const local = &s_local[place];
+        memor.set(&(MemoriaCfg){.dst = local, .val = 0, .bytes = sizeof(*local)});
+        local->used = 1;
+        const char *const served =
+            git ? cellul.find(&(CatenaFinitaCfg){.src = line, .cap = sizeof(line), .other = " --git ", .other_cap = 7u})
+                : NULL;
+        int ready = 1;
+        if (served != NULL)
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
-                       .word_text = relay_words[at]);
+            ready = (cellul.copy(&(CatenaFinitaCfg){
+                         .dst = local->root, .src = address.folder, .cap = sizeof(local->root)}) != 0u) &&
+                    EMBED_CALL(relay_tree_ready, SessionsOpCtx, .root = local->root, .address = served + 7,
+                               .err_msg = args->err_msg);
         }
-        if (address.folder[0] != '\0')
+        else if (address.folder[0] != '\0')
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
-                       .word_text = address.folder);
+            ready = EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = address.folder,
+                               .root = local->root, .err_msg = args->err_msg);
         }
-        if (git)
+        const int joined = ready && EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = args->address,
+                                               .local = place + 1u, .err_msg = args->err_msg);
+        if (!joined)
         {
-            const char *const served =
-                cellul.find(&(CatenaFinitaCfg){.src = line, .cap = sizeof(line), .other = " --git ", .other_cap = 7u});
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
-                       .word_text = "--git");
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
-                       .word_text = (served != NULL) ? served + 7 : "");
+            session_local_end(place);
         }
+        return joined;
     }
     else
     {
@@ -432,7 +535,7 @@ static int cli_sessions_join_run(const CliSessionsCfg *args)
     {
         return 0;
     }
-    // the record starts zero, as the statics that it holds did
+    // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_sessions_join_with(args, cell);
     g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
@@ -541,7 +644,9 @@ static void cli_sessions_list_run(const CliSessionsCfg *args)
         }
         mmgr_line_put(out, session.address);
         long long code = 0LL;
-        if (EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &session.child, .code = &code) != 0)
+        // a session on this machine has no far end to end
+        if ((session.local == 0u) &&
+            (EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &session.child, .code = &code) != 0))
         {
             mmgr_line_put(out, " ended");
         }
@@ -616,9 +721,13 @@ static int cli_sessions_send_with(const CliSessionsCfg *args, CliSessionsSendCel
     {
         EMBED_CALL(session_read, SessionsOpCtx, .at = at, .session = &session);
         session.got = 0ULL;
-        // a far end that stopped reading ended. Its line in the answer says so, with no wait for it
-        session.answered = !EMBED_CALL(sessions_frame_write, SessionsOpCtx, .pipe_handle = session.child.in,
-                                       .bytes_read = (const unsigned char *)cell->body, .size = body.at);
+        // a far end that stopped reading ended. Its line in the answer says so, with no wait for it. A session on this
+        // machine takes the request on a job
+        session.answered = (session.local != 0u)
+                               ? !EMBED_CALL(session_local_sent, SessionsOpCtx, .at = session.local - 1u,
+                                             .bytes_read = (const unsigned char *)cell->body, .size = body.at)
+                               : !EMBED_CALL(sessions_frame_write, SessionsOpCtx, .pipe_handle = session.child.in,
+                                             .bytes_read = (const unsigned char *)cell->body, .size = body.at);
         EMBED_CALL(session_write, SessionsOpCtx, .at = at, .session_read = &session);
     }
     return 1;
@@ -631,7 +740,7 @@ static int cli_sessions_send_run(const CliSessionsCfg *args)
     {
         return 0;
     }
-    // the record starts zero, as the statics that it holds did
+    // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_sessions_send_with(args, cell);
     g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
@@ -687,6 +796,18 @@ int cli_sessions_pending(void)
 EMBED_INLINE int session_gathered(const SessionsOpCtx *args)
 {
     CliSession *const session = args->session;
+    // a session on this machine: the answer of its job, whole once the job raised its flag
+    if (session->local != 0u)
+    {
+        SessionsLocal *const local = &s_local[session->local - 1u];
+        if (EMBED_ATOMIC_LOAD(&local->answered) == 0u)
+        {
+            return 0;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = session->answer, .src = local->answer, .bytes = local->answer_size});
+        session->got = local->answer_size;
+        return 1;
+    }
     for (;;)
     {
         const unsigned long long waiting =
@@ -1072,13 +1193,15 @@ EMBED_INLINE void relay_text_put(const SessionsOpCtx *args)
 }
 
 // What one call of relay_answered works in, a cell of the temporary tier that the call takes and gives back. That is
-// the reply, the words of the run, and the program's own path. The words are the path, a root word and its folder, the
-// fields, and the NULL a run ends at
+// the reply, and the output and the errors of the run, each cut to what a reply carries. Then the words of the run and
+// what they came to. The words are a root word and its folder, the fields, and the NULL a run ends at
 typedef struct
 {
     char reply[SESSIONS_ANSWER];
-    const char *word[CLI_WORDS_MAX + CLI_REACH_HEAD_FIELDS + 4u];
-    char program[CLI_PATH_MAX_LEN];
+    char out[SESSIONS_ANSWER];
+    char errors[SESSIONS_ANSWER];
+    const char *word[CLI_WORDS_MAX + CLI_REACH_HEAD_FIELDS + 3u];
+    CliOutcome outcome;
 } CliRelayAnsweredCell;
 
 // relay_answered, working in `cell`
@@ -1089,8 +1212,6 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
     unsigned long long at = 0ULL;
     const char *id = "0";
     unsigned int words = 0u;
-    cell->word[words] = cell->program;
-    words += 1u;
     if (args->root != NULL)
     {
         cell->word[words] = "--root";
@@ -1112,58 +1233,58 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
         at += cellul.len(&(CatenaFinitaCfg){.src = body + at, .cap = args->size - at}) + 1ULL;
     }
     cell->word[words] = NULL;
-    char why[CLI_ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int framed = (fields >= CLI_REACH_HEAD_FIELDS) && (at <= args->size) && (body[args->size - 1ULL] == '\0');
-    CliRunResult *run_result = NULL;
-    int ran = 0;
+    VerbaLinea out = {cell->out, sizeof(cell->out), 0ULL};
+    VerbaLinea errors = {cell->errors, sizeof(cell->errors), 0ULL};
+    int done = 0;
     if (!framed)
     {
-        mmgr_line_put(&err_msg, "the request's fields are not whole");
-    }
-    else if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = cell->program,
-                         .capacity_bytes = sizeof(cell->program)))
-    {
-        mmgr_line_put(&err_msg, "impero finds no path of its own to run");
+        mmgr_line_put(&errors, "the request's fields are not whole");
     }
     else
     {
-        run_result = cli_run_result_alloc();
-        ran = (run_result != NULL) &&
-              EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = cell->word, .folder = NULL, .settings = NULL,
-                         .count = 0u, .run_result = run_result, .err_msg = &err_msg);
+        // the run's writes to the terminal go into the two lines, and the run reads no input. The input of this far end
+        // carries the requests, and stays its own
+        EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = &out, .errors_sink = &errors);
+        EMBED_CALL(cli_command_line_input.run, CliCommandLineInputCfg, .supplied = cell->word, .count = words,
+                   .outcome = &cell->outcome);
+        EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = NULL);
+        if (cell->outcome.window)
+        {
+            mmgr_line_put(&errors, "the command acts in a window, and no window is open on the tree");
+        }
+        done = !cell->outcome.window && (cell->outcome.code == 0);
     }
-    const int done = ran && (run_result->code == 0LL);
     VerbaLinea reply = {cell->reply, sizeof(cell->reply), 0ULL};
     mmgr_line_put(&reply, id);
     mmgr_line_ch(&reply, '\0');
     mmgr_line_ch(&reply, done ? CLI_REACH_DONE : CLI_REACH_REFUSED);
-    if (ran)
+    // what it printed: its output where it ran well, else its errors, or its output where the errors are empty. A line
+    // that filled holds its capacity of bytes
+    const int refused = !done && (errors.at != 0u);
+    EMBED_CALL(relay_text_put, SessionsOpCtx, .out = &reply,
+               .bytes_read = (const unsigned char *)(refused ? cell->errors : cell->out),
+               .size = refused ? errors.at : out.at);
+    const unsigned long long size = mmgr_line_ok(&reply) ? reply.at : 0ULL;
+    if (args->bytes == NULL)
     {
-        // what it printed: its output where it ran well, else its errors, or its output where the errors are empty
-        const int errors = !done && (run_result->err_size != 0ULL);
-        EMBED_CALL(relay_text_put, SessionsOpCtx, .out = &reply,
-                   .bytes_read = (const unsigned char *)(errors ? run_result->err : run_result->out),
-                   .size = errors ? run_result->err_size : run_result->out_size);
+        (void)EMBED_CALL(sessions_frame_write, SessionsOpCtx, .pipe_handle = args->pipe_handle,
+                         .bytes_read = (const unsigned char *)cell->reply, .size = size);
+        return;
     }
-    else
-    {
-        EMBED_CALL(relay_text_put, SessionsOpCtx, .out = &reply, .bytes_read = (const unsigned char *)why,
-                   .size = err_msg.at);
-    }
-    if (run_result != NULL)
-    {
-        EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-    }
-    (void)EMBED_CALL(sessions_frame_write, SessionsOpCtx, .pipe_handle = args->pipe_handle,
-                     .bytes_read = (const unsigned char *)cell->reply, .size = mmgr_line_ok(&reply) ? reply.at : 0ULL);
+    // the frame into the caller's bytes, its head and then the reply, which a reply's room bounds
+    EMBED_CALL(sessions_head_write, SessionsOpCtx, .bytes = args->bytes, .size = size);
+    memor.cpy(&(MemoriaCfg){.dst = args->bytes + SESSIONS_HEAD, .src = cell->reply, .bytes = size});
+    *args->size_out = SESSIONS_HEAD + size;
 }
 
-// One request answered: its fields cut at their 0s, and the command run in a process of its own. It runs as this
-// program runs one from the command line, `imp [--root tree] <menu> <command> [words]`. Where a window is open on the
-// host, that process sends the command through the interface. Where none is, impero runs it here as the terminal can,
-// or opens the window to run it. The answer's mark is the exit code's, and its text is what the process printed. The
-// code cuts the text to what a frame of the answer's carries, and writes it as a frame to `pipe_handle`
+// One request answered: its fields cut at their 0s, and the command run in this process, as impero runs
+// `imp [--root tree] <menu> <command> [words]` from its command line. Where a window is open on the host, the run
+// sends the command through the interface. Where none is, impero runs it here as the terminal can. The answer's mark
+// is the run's code. Its text is what the run printed, cut to what a frame of the answer carries.
+//
+// The code writes the answer as a frame to `pipe_handle`. Where `bytes` is not NULL, the frame goes there in place of
+// the pipe, with its bytes into `size_out`. The room of `bytes` is SESSIONS_HEAD and SESSIONS_ANSWER
 EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
 {
     CliRelayAnsweredCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
@@ -1171,10 +1292,28 @@ EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
     {
         return;
     }
-    // the record starts zero, as the statics that it holds did
+    // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     relay_answered_with(args, cell);
     g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+}
+
+// The job of a session on this machine. It reads its request into a cell of this call, and answers it as
+// `imp sessions relay` answers one. The answer's frame goes in the session's place. The flag goes up last, once the
+// answer is whole. A request that the cells cannot meet gets no answer
+static void sessions_local_job(void *context)
+{
+    SessionsLocal *const local = context;
+    unsigned char *const body = g_platform_guard->temporary_buf_alloc(local->size, g_cli_comms_owner);
+    if (body != NULL)
+    {
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = local->request, .offset = 0ULL, .dst = body, .bytes = local->size});
+        EMBED_CALL(relay_answered, SessionsOpCtx, .root = (local->root[0] != '\0') ? local->root : NULL,
+                   .bytes_read = body, .size = local->size, .bytes = local->answer, .size_out = &local->answer_size);
+        g_platform_guard->persistent_buf_release(body, g_cli_comms_owner);
+    }
+    EMBED_ATOMIC_STORE(&local->answered, 1u);
 }
 
 // What one call of cli_sessions_relay works in, a cell of the temporary tier that the call takes and gives back
@@ -1223,7 +1362,7 @@ int cli_sessions_relay(const CliSessionsCfg *args)
     {
         return 0;
     }
-    // the record starts zero, as the statics that it holds did
+    // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_sessions_relay_with(args, cell);
     g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);

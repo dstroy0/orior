@@ -157,14 +157,14 @@ unsigned long long cli_remote_room(const CliRemoteCfg *args);
 // the link ended: its cells given back and its record taken out of the overseer
 void cli_remote_ended(const CliRemoteCfg *args);
 
-// The far end of the remote mode. The host is one process of each reader, tree and build of imp on the far machine. It
-// keeps the sessions,
-// CLI_REMOTE_SESSIONS at most, each by its token, and it listens on a local socket in orior's own folder. The hello of
-// each connection names its session, and a token of no session begins a new one. A connection that ends leaves its
-// session whole for the next one.
+// The far end of the remote mode. One host runs for each reader, tree and build of imp on the far machine. It keeps the
+// sessions, CLI_REMOTE_SESSIONS at most, each by its token, and it listens on a local socket in orior's own folder. The
+// hello of each connection names its session, and a token of no session begins a new one. A connection that ends
+// leaves its session whole for the next one.
 //
-// The serve is what the near end's ssh runs. It joins the host, and it starts the host first where none listens. It
-// then passes its input to the host and the host's bytes to its output, until either end ends.
+// The serve is what the near end's ssh runs. It joins the host. Where none listens, the serve is the host, on a thread
+// of its own process, and starts no other process. It then passes its input to the host and the host's bytes to its
+// output, until either end ends. A serve that is the host ends once the host holds no session.
 //
 // A serve that names a tree joins the host of that tree. The BLAKE3 of the tree's path and of the program's size and
 // last change names the host's socket. Thus a build of imp never joins the host of another build. The host keeps the
@@ -195,8 +195,8 @@ void cli_remote_host_ended(void);
 // The host of `tree`, or of no tree where it is NULL, run on its socket in orior's own folder. It runs until it holds no
 // session for CLI_REMOTE_HOST_IDLE_MS. 1, or 0 with why given
 int cli_remote_host(const CliRemoteCfg *args);
-// The serve of `tree` run: the host joined, started first where none listens, and the standard streams passed through
-// to it until either end ends. 1, or 0 with why given
+// The serve of `tree` run. It joins the host, or this process is the host where none listens. It then passes the
+// standard streams through to the host until either end ends. 1, or 0 with why given
 int cli_remote_serve(const CliRemoteCfg *args);
 // The path of the socket of the host of `tree` in orior's own folder into `path`, sized for CLI_PATH_MAX_LEN, its folder
 // made. 1, or 0 with why given

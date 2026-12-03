@@ -89,6 +89,9 @@
 - Hover, completion, signatures and the diagnostics of the language servers come from the far computer.
 - One window can hold many sessions over ssh. The far `imp` of a session runs its commands.
 - A session can send the project over git to the far computer.
+- A session on this machine, `local:folder`, runs its commands inside the window and starts no process.
+- The far `imp` holds the sessions in its own process and starts no other. It ends 11 minutes after its last session
+  ends.
 - View > Containers lists the Docker containers of the machine, or the pods of the cluster that kubectl reaches. Each
   row shows the image or the containers, and the status.
 - On a container or a pod, Logs and Open a Terminal open a terminal tab. On a container, Run a Command runs a command
@@ -109,6 +112,7 @@
 - A command that needs words opens a box. The box shows a label and an example of the words.
 - A command of the command line runs from a menu inside the window. Its output and its end show in a terminal tab of
   its own.
+- A command that serves another process on its standard streams does not run from a menu, and a notice tells why.
 - Settings on Every Machine > File or folder keeps the file or folder for settings export and import. Export and import use it when you give no path.
 - Maven Settings opens the Maven settings file. It makes the file if it does not exist.
 - Help > What's New shows these notes.

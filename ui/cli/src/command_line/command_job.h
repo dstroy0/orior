@@ -19,8 +19,9 @@ typedef struct CliCommandJobCfg CliCommandJobCfg;
 // 1 where `name` is a command that impero runs at a terminal or in its console, else 0
 int cli_command_job_is(const CliCommandJobCfg *args);
 // The command `name` with its `count` `words` begun on a bounded job, with a printed tab of its own. It runs on the
-// tree at `root`, or on none where `root` is NULL. 1, or 0 with why given: a command runs already, the words pass
-// their room, or no tab or thread is free
+// tree at `root`, or on none where `root` is NULL. 1, or 0 with why given. A refusal comes where the command serves
+// another process on its standard streams, or a command runs already. It also comes where the words pass their room,
+// or no tab or thread is free
 int cli_command_job_start(const CliCommandJobCfg *args);
 // the wait for the job of the last command, before the window ends
 void cli_command_job_waited(void);

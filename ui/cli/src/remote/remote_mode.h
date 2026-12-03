@@ -17,9 +17,12 @@ typedef struct CliRemoteModeCfg CliRemoteModeCfg;
 // The mode begun on `host` as `user`, its far end the command `command`, the serve of the far host's imp. It starts new
 // keys after `rekey_bytes` bytes, or the default where that is 0.
 //
-// `way` is CLI_LINK_SSH for that, the zero of the record (comms/link.h). For CLI_LINK_DOCKER, CLI_LINK_WSL or
-// CLI_LINK_LOCAL, `host` names the container, the distribution or nothing, and `user` stays unread. The way's program
-// then runs `command` in its shell, and its input and output carry the link. 1, or 0 with why given
+// `way` is CLI_LINK_SSH for that, the zero of the record (comms/link.h). For CLI_LINK_DOCKER or CLI_LINK_WSL, `host`
+// names the container or the distribution, and `user` stays unread. The way's program then runs `command` in its
+// shell, and its input and output carry the link. 1, or 0 with why given.
+//
+// For CLI_LINK_LOCAL, the far imp `program` runs the serve of `folder` with no shell, and `command` stays unread. That
+// process is the far end. The window in the remote mode starts no program of its own and holds no tree of this machine
 int cli_remote_mode_begun(const CliRemoteModeCfg *args);
 // the mode ended: its thread waited for, its programs ended, its link and its ssh closed
 void cli_remote_mode_ended(void);
@@ -36,6 +39,8 @@ struct CliRemoteModeCfg
     const char *host;
     const char *user;
     const char *command;
+    const char *program;
+    const char *folder;
     unsigned int way;
     unsigned long long rekey_bytes;
     VerbaLinea *err_msg;

@@ -21,6 +21,8 @@ static struct
     char host[CLI_PATH_MAX_LEN];
     char user[64];
     char command[512];
+    char program[CLI_PATH_MAX_LEN];
+    char folder[CLI_PATH_MAX_LEN];
     unsigned long long rekey_bytes;
     CliRemoteLink link;
     CliRemoteSsh ssh;
@@ -260,8 +262,9 @@ static void mode_piped_ended(void)
     memor.set(&(MemoriaCfg){.dst = &s_mode.piped, .val = 0, .bytes = sizeof(s_mode.piped)});
 }
 
-// It begins the way of the mode at `now_ms`: an ssh to the far host, or the program of docker, wsl or sh. That program
-// runs the far imp. The link then takes its stream. It gives 1, or 0 and why where it could not begin
+// It begins the way of the mode at `now_ms`. That is an ssh to the far host, or the program of docker or wsl that runs
+// the far imp. On this machine it is the far imp itself. The link then takes its stream. It gives 1, or 0 and why
+// where it could not begin
 static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
 {
     CliRemoteTransport transport;
@@ -296,8 +299,22 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
         memor.set(&(MemoriaCfg){.dst = address, .val = 0, .bytes = sizeof(*address)});
         address->way = s_mode.way;
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = address->name, .src = s_mode.host, .cap = sizeof(address->name)});
-        EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = address, .line = s_mode.command,
-                   .terminal = 0, .words = words);
+        if (s_mode.way == CLI_LINK_LOCAL)
+        {
+            // on this machine the far imp is the program itself, with no shell before it
+            memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = sizeof(*words)});
+            const char *const serve[4] = {s_mode.program, "sessions", "remote-serve", s_mode.folder};
+            for (unsigned int at = 0u; at < 4u; at += 1u)
+            {
+                EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+                           .word_text = serve[at]);
+            }
+        }
+        else
+        {
+            EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = address, .line = s_mode.command,
+                       .terminal = 0, .words = words);
+        }
         const PlatformStart start = {.words = words->word_text,
                                      .input_piped = 1,
                                      .output = PLATFORM_OUTPUT_ALONE,
@@ -420,6 +437,15 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.host, .src = args->host, .cap = sizeof(s_mode.host)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.user, .src = args->user, .cap = sizeof(s_mode.user)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.command, .src = args->command, .cap = sizeof(s_mode.command)});
+    if (args->program != NULL)
+    {
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = s_mode.program, .src = args->program, .cap = sizeof(s_mode.program)});
+    }
+    if (args->folder != NULL)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_mode.folder, .src = args->folder, .cap = sizeof(s_mode.folder)});
+    }
     s_mode.rekey_bytes = args->rekey_bytes;
     s_mode.way = args->way;
     if ((s_mode.way == CLI_LINK_SSH) &&
