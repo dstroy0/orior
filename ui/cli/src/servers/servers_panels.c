@@ -38,11 +38,13 @@ typedef struct
 
 // The hover answers on their way from the workers to the view thread: a ticket ring of movable cells, each an answer.
 // The workers take tickets and push, and the view thread pops in order. The ring's turnstiles, and its entries in the
-// hover's part of the rings block. On the view thread only: the next ticket to pop. A worker that finds no free entry
-// gives its answer back, and nothing waits.
+// hover's part of the rings block. On the view thread only: the next ticket to pop. The view thread pops each ticket in
+// turn, and thus a worker pushes each ticket that it takes. A worker that finds no free entry sleeps on the wake until
+// the view thread lets an entry go
 static EmbedTurnstiles s_hover_turnstiles;
 static EmbedTicketRing s_hover_ring;
 static embed_atomic_u32 s_hover_ticket;
+static CliWake s_hover_wake = CLI_WAKE_INIT;
 static embed_u32 s_hover_taken;
 static int s_hover_ring_positioned;
 
@@ -482,16 +484,20 @@ static void panels_hover_job(const CliServersJobCfg *args)
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
     // Explicit cast carries the cell's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)landed;
-    embed_word seen = 0u;
-    // a ring with no free entry has answers the view thread did not take yet: this answer goes back, and the next ask
-    // reads anew
-    if (!cli_ticket_room(&s_hover_ring, ticket) ||
-        !EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_hover_turnstiles, address,
-                    &s_hover_ring, stamp, &seen))
+    // the entry of the ticket a lap back comes free first. That keeps every live ticket within one lap of the ring, as
+    // the ring's proofs need. The view thread's release wakes the wait
+    for (;;)
     {
-        (void)g_platform_guard->movable_buf_release(landed, g_cli_servers_owner);
-        return;
+        const unsigned int woken = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_hover_wake);
+        if (cli_ticket_room(&s_hover_ring, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_hover_wake, .seen = woken);
     }
+    embed_word seen = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_hover_turnstiles, address,
+                     &s_hover_ring, stamp, &seen);
     // Explicit cast carries the entry, read only, as the ring's job
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_hover_turnstiles, address,
                      &s_hover_ring, stamp, (void *)(embed_word)landed, &seen);
@@ -548,6 +554,7 @@ void panels_hover_answers_taken(const PanelsCtx *args)
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_hover_turnstiles,
                          &s_hover_ring, stamp, &seen);
         s_hover_taken += 1u;
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hover_wake);
     }
 }
 
