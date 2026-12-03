@@ -154,6 +154,11 @@ static void omega_dyadic(OriorExactInteger *value, const unsigned long long *cou
 
 int program_main(int argc, char **argv)
 {
+    // a sim of the device runs on the device alone. On a machine with none it says so and runs no check
+    if (!platform_device_required(&argc, argv))
+    {
+        return 1;
+    }
     platform_line_out_every_write();
     static char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;

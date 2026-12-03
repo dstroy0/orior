@@ -247,6 +247,11 @@ static void knf_controls(SimResults *results, unsigned short *device_lanes, unsi
 
 int program_main(int count, char **arguments)
 {
+    // a sim of the device runs on the device alone. On a machine with none it says so and runs no check
+    if (!platform_device_required(&count, arguments))
+    {
+        return 1;
+    }
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);

@@ -303,8 +303,10 @@ device allocation, and `sim_close` releases the job:
 - **Daemon:** the system's, at its one endpoint.
 - **When withheld:** `TESSERA_OVERRIDE=1` admits a declaration over the retained peak.
 
-`povm_state` and `ka_psi` never touch the device and submit nothing. Each sim's count includes
-its two tessera checks:
+Every sim that uses the device first checks that the machine has one (`platform_device_required`). On a machine
+with none, as the Pi, it says so and runs no check. `povm_state`, `ka_psi`, `goodstein` and `omega_computer` never
+touch the device and submit nothing, and they run on any machine. `pi_tower` uses the device and submits no job.
+Each sim's count includes its two tessera checks:
 
 | sim | declared | peak measured | checks |
 |---|---|---|---|

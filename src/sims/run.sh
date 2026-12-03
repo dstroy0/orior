@@ -144,8 +144,7 @@ case "$(uname -s)" in
         SIM_WORDS=(cc -std=c11 -O2 -fPIC "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${WIDTH[@]}" "${INCLUDES[@]}") ;;
 esac
 # Each source compiles one time for its words (shared_objects.sh). The line of MMgr, the cellblock and the device hooks
-# compile as CUDA (exact_types_device_line). The sim and the daemon link them with nvcc's device link. The process
-# stage, the pool and the system calls of the platform go in the daemon too
+# compile as CUDA (exact_types_device_line). The sim links them with nvcc's device link
 exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 shared_objects_built SIM_WORDS "${EXACT_TYPES_PLATFORM[@]}" || exit 1
@@ -158,6 +157,12 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 shared_objects_built SIM_WORDS "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c \
     "$DAEMON_DIRECTORY"/tessera_{paths,frame,self}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
+# The record machine of chaitin_omega and pi_tower compiles its programs with the toolchain, which it starts through
+# the programs of the platform
+if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
+    shared_objects_built SIM_WORDS "${PLATFORM_PROGRAMS[@]}" || exit 1
+    OBJECTS+=("${SHARED_OBJECTS[@]}")
+fi
 SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${WIDTH[@]}" "${INCLUDES[@]}")
 exact_types_split_built SEAL_WORDS "$OBSIGNATIO_CU"/obsignatio_{hash,seal}.cu || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")

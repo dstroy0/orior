@@ -258,7 +258,8 @@ extern "C"
     PLATFORM_DEVICE_EXPORT int platform_device_chosen(int *count, char **words, int *on_host);
 
     // The choice of platform_device_chosen, for a program that measures the device and has no work on the host. It
-    // refuses --host, and says to run with --device. 1 where the words choose the device and the machine has one
+    // refuses --host, and says to run with --device. On a machine with no device it says that the program runs on the
+    // device alone. 1 where the words choose the device and the machine has one
     PLATFORM_DEVICE_EXPORT int platform_device_required(int *count, char **words);
 
 // The tiles of a prefix sum at max, and the bytes of the temporary cell of their sums at max. A caller counts those

@@ -44,8 +44,11 @@ static void terms_mix(unsigned short *lanes)
 
 int program_main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
+    // a sim of the device runs on the device alone. On a machine with none it says so and runs no check
+    if (!platform_device_required(&argc, argv))
+    {
+        return 1;
+    }
     char line_buffer[SIM_LINE_CAPACITY];
     SimResults results;
     sim_open(&results, line_buffer);
