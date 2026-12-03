@@ -300,8 +300,7 @@ extern int g_document_threaded;
 extern unsigned int g_document_walkers_max;
 extern CliBranchWalker g_document_walkers[CLI_DOC_WALKERS + 1u];
 
-// The calls that one of the document_branch files makes into another. The file that defines each one
-// describes it
+// The calls that one of the document_branch files makes into another. The file that defines each one describes it
 unsigned long long branch_state_text(const DocumentBranchCtx *args);
 void *branch_work_room(const DocumentBranchCtx *args);
 unsigned int *branch_record_alloc(const DocumentBranchCtx *args);

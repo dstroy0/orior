@@ -222,8 +222,7 @@ typedef struct
 // The state that more than one of the servers_panels files reads. The file that defines each one describes it
 extern Panels g_cli_servers_panels;
 
-// The calls that one of the servers_panels files makes into another. The file that defines each one
-// describes it
+// The calls that one of the servers_panels files makes into another. The file that defines each one describes it
 void panels_hover_ring_positioned(void);
 const char *panels_viewed_key(const PanelsCtx *args);
 int panels_word_byte(const PanelsCtx *args);
