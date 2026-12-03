@@ -9,8 +9,18 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
+#if defined(_WIN32)
+#include <sddl.h>
+// the service, the token of a pipe's client and the security of the pipe are advapi32's
+#pragma comment(lib, "advapi32.lib")
+#endif
+
+// the daemon itself, run by hand, or by the service's main on Windows
+static int daemon_run(int count, char **arguments);
+
 _Alignas(8) static const char s_daemon_lock_file[] = "daemon.lock";
-_Alignas(8) static const char s_daemon_usage[] = "  tessera daemon: --idle <microseconds> --state <folder>\n";
+_Alignas(8) static const
+    char s_daemon_usage[] = "  tessera daemon: [--service] --idle <microseconds|never> --state <folder>\n";
 _Alignas(8) static const char s_daemon_no_state[] = "  tessera daemon: no state directory could be made\n";
 _Alignas(8) static const char s_daemon_gpu_unmeasured[] = "  tessera daemon: this GPU could not be measured, and is not "
                                                           "gated: ";
@@ -24,6 +34,13 @@ _Alignas(8) static const char s_daemon_no_cores[] =
 _Alignas(8) static const char s_daemon_no_pipe[] = "  tessera daemon: the next pipe instance could not be made\n";
 _Alignas(8) static const char s_daemon_not_reverted[] =
     "  tessera daemon: it could not stop acting as a peer's user, and ends rather than act as that user\n";
+_Alignas(8) static const char s_daemon_no_security[] = "  tessera daemon: the security of its pipe could not be made\n";
+// The security of the pipe. SYSTEM and the pipe's owner, the daemon's own user, have every right. Every user that
+// signed in reads and writes, with no right to create an instance of the pipe (FILE_CREATE_PIPE_INSTANCE). A process
+// of another user then creates no pipe of the same name beside the daemon's. No right comes down from above it
+_Alignas(8) static const char s_daemon_pipe_security[] = "D:P(A;;GA;;;SY)(A;;GA;;;OW)(A;;0x0012019b;;;AU)";
+// the name of the service, which the service manager knows the daemon by
+_Alignas(8) static char s_daemon_service_name[] = TESSERA_SERVICE_NAME;
 #endif
 
 // the bytes that name a user before the seal: a tag of the kind of name, then the name. The tag keeps a uid and a SID
@@ -51,6 +68,65 @@ static int daemon_peer_owner(EngineSignum *owner, const char tag[DAEMON_OWNER_TA
 }
 
 #if defined(_WIN32)
+// Where the daemon runs as a service: its handle with the service manager, its status, and the words that the service
+// runs it with. The handle is NULL where the daemon runs by hand
+static SERVICE_STATUS_HANDLE s_daemon_service;
+static SERVICE_STATUS s_daemon_status;
+static int s_daemon_count;
+static char **s_daemon_arguments;
+
+void daemon_service_told(DWORD state)
+{
+    if (s_daemon_service == NULL)
+    {
+        return;
+    }
+    s_daemon_status.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
+    s_daemon_status.dwCurrentState = state;
+    s_daemon_status.dwControlsAccepted =
+        (state == SERVICE_RUNNING) ? (SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_PRESHUTDOWN) : 0u;
+    // a stop that jobs hold moves its count on with each beat, and the manager waits two beats for the next
+    s_daemon_status.dwCheckPoint = (state == SERVICE_STOP_PENDING) ? (s_daemon_status.dwCheckPoint + 1u) : 0u;
+    s_daemon_status.dwWaitHint =
+        (state == SERVICE_STOP_PENDING) ? (DWORD)((2ULL * TESSERA_DAEMON_STOP_BEAT) / 1000ULL) : 0u;
+    (void)SetServiceStatus(s_daemon_service, &s_daemon_status);
+}
+
+// A control of the service manager. A stop, and the stop before the system shuts down, ask the daemon to stop. It ends
+// once its jobs end, and its own thread tells the manager so
+static DWORD WINAPI daemon_service_heard(DWORD control, DWORD type, LPVOID data, LPVOID context)
+{
+    (void)type;
+    (void)data;
+    (void)context;
+    if ((control == SERVICE_CONTROL_STOP) || (control == SERVICE_CONTROL_PRESHUTDOWN))
+    {
+        daemon_stop_asked();
+        return NO_ERROR;
+    }
+    return (control == SERVICE_CONTROL_INTERROGATE) ? NO_ERROR : ERROR_CALL_NOT_IMPLEMENTED;
+}
+
+// The service's main, which the service manager calls on a thread of its own. The daemon runs with the words of its
+// service. A daemon that returns failed, and the manager hears its code
+static void WINAPI daemon_service_main(DWORD count, LPSTR *words)
+{
+    (void)count;
+    (void)words;
+    s_daemon_service = RegisterServiceCtrlHandlerExA(s_daemon_service_name, daemon_service_heard, NULL);
+    if (s_daemon_service == NULL)
+    {
+        return;
+    }
+    s_daemon_status.dwWin32ExitCode = NO_ERROR;
+    daemon_service_told(SERVICE_START_PENDING);
+    const int code = daemon_run(s_daemon_count, s_daemon_arguments);
+    s_daemon_status.dwWin32ExitCode = ERROR_SERVICE_SPECIFIC_ERROR;
+    // Explicit cast carries the daemon's exit code, a small positive number, to the manager's word
+    s_daemon_status.dwServiceSpecificExitCode = (DWORD)code;
+    daemon_service_told(SERVICE_STOPPED);
+}
+
 // The user of the pipe's client. The daemon acts as the client only long enough to read the user of its token, and
 // stops at once. A daemon that cannot return to its own user ends, since it would else act for the next peer with
 // that user's rights. 1, or 0 where the user does not read
@@ -121,8 +197,37 @@ static int daemon_devices_open(void)
     return 1;
 }
 
+#if !defined(_WIN32)
+// SIGTERM from the service manager, or SIGINT from the terminal: the daemon stops once its jobs end
+static void daemon_stop_heard(int number)
+{
+    (void)number;
+    daemon_stop_asked();
+}
+#endif
+
 int program_main(int count, char **arguments)
 {
+#if defined(_WIN32)
+    // `--service` first: the service manager started the daemon, and runs it through its own dispatcher
+    if ((count > 1) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[1], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = "--service", .ci = EMBED_FALSE))
+    {
+        s_daemon_count = count - 1;
+        s_daemon_arguments = arguments + 1;
+        SERVICE_TABLE_ENTRYA services[2] = {{s_daemon_service_name, daemon_service_main}, {NULL, NULL}};
+        return StartServiceCtrlDispatcherA(services) ? 0 : 1;
+    }
+#endif
+    return daemon_run(count, arguments);
+}
+
+static int daemon_run(int count, char **arguments)
+{
+#if !defined(_WIN32)
+    // the service manager hands over the socket that it made once, before any error closes the connections on it
+    g_daemon.socket_activated = platform_socket_handed(&g_daemon.listening);
+#endif
     unsigned long long idle = 0ULL;
     if (!daemon_arguments(count, arguments, &idle, g_daemon.root))
     {
@@ -172,13 +277,26 @@ int program_main(int count, char **arguments)
         return daemon_error();
     }
 #if defined(_WIN32)
+    // the descriptor lives as long as the process, and every instance of the pipe takes it
+    SECURITY_ATTRIBUTES security = {sizeof(SECURITY_ATTRIBUTES), NULL, FALSE};
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorA(s_daemon_pipe_security, SDDL_REVISION_1,
+                                                              &security.lpSecurityDescriptor, NULL))
+    {
+        {
+            const char *const error_text = s_daemon_no_security;
+            platform_terminal_write(1, error_text,
+                                    (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR));
+        }
+        return 1;
+    }
     HANDLE listening =
         CreateNamedPipeA(g_daemon.endpoint, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
                          PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                         PIPE_UNLIMITED_INSTANCES, TESSERA_FRAME_BYTES, TESSERA_FRAME_BYTES, 0u, NULL);
+                         PIPE_UNLIMITED_INSTANCES, TESSERA_FRAME_BYTES, TESSERA_FRAME_BYTES, 0u, &security);
     if (listening == INVALID_HANDLE_VALUE)
     {
-        return 0;
+        return 1;
     }
 #else
     char lock_path[ENGINE_PATH_CAPACITY];
@@ -187,8 +305,7 @@ int program_main(int count, char **arguments)
     {
         return 0;
     }
-    g_daemon.socket_activated = daemon_socket_passed();
-    int listening = 3;
+    int listening = g_daemon.listening;
     if (!g_daemon.socket_activated)
     {
         KernelAddressLocal address;
@@ -248,7 +365,10 @@ int program_main(int count, char **arguments)
         }
         g_daemon.endpoint_device = endpoint.st_dev;
         g_daemon.endpoint_inode = endpoint.st_ino;
+        g_daemon.listening = listening;
     }
+    (void)platform_signal_handled(PLATFORM_SIGNAL_TERMINATE, daemon_stop_heard);
+    (void)platform_signal_handled(PLATFORM_SIGNAL_INTERRUPT, daemon_stop_heard);
 #endif
     if (!daemon_devices_open())
     {
@@ -269,6 +389,7 @@ int program_main(int count, char **arguments)
     {
         return 1;
     }
+    daemon_service_told(SERVICE_RUNNING);
     for (;;)
     {
         OVERLAPPED connecting;
@@ -284,9 +405,11 @@ int program_main(int count, char **arguments)
             CloseHandle(connecting.hEvent);
         }
         ULONG pid = 0u;
+        // once the system asks the daemon to stop, it takes no new connection, and the client errs
         TesseraPeer *const peer =
-            connected ? (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer), platform_place_g_program_owner, 0)
-                      : NULL;
+            (connected && !daemon_stopping())
+                ? (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer), platform_place_g_program_owner, 0)
+                : NULL;
         const int named = (peer != NULL) && GetNamedPipeClientProcessId(listening, &pid) &&
                           daemon_pipe_owner(listening, &peer->owner);
         if (named)
@@ -302,7 +425,7 @@ int program_main(int count, char **arguments)
         }
         listening = CreateNamedPipeA(g_daemon.endpoint, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
                                      PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                                     PIPE_UNLIMITED_INSTANCES, TESSERA_FRAME_BYTES, TESSERA_FRAME_BYTES, 0u, NULL);
+                                     PIPE_UNLIMITED_INSTANCES, TESSERA_FRAME_BYTES, TESSERA_FRAME_BYTES, 0u, &security);
         if (listening == INVALID_HANDLE_VALUE)
         {
             {
@@ -326,6 +449,12 @@ int program_main(int count, char **arguments)
         const int accepted = kernel_accept(listening, NULL, NULL);
         if (accepted < 0)
         {
+            continue;
+        }
+        // once the system asks the daemon to stop, it takes no new connection, and the client errs
+        if (daemon_stopping())
+        {
+            kernel_close(accepted);
             continue;
         }
         TesseraPeer *const peer =

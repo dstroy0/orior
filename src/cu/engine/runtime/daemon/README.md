@@ -86,29 +86,39 @@ tessera daemon. It is written and has not been built or run.
 
 ## Starting the daemon
 
-**No client starts it.** The system has one daemon, and its service starts it: systemd's socket on Linux (see
-**Service files**). Every client connects to the one endpoint. Where no one installed the service, a client finds no
-daemon there, and errs. The daemon ends itself once it has had no job for its idle time, and the next connection starts it
-again.
+**No client starts it.** The system has one daemon, and its service starts it. On Linux systemd's socket starts it, on
+macOS launchd's socket, and on Windows the service manager (see **Service files**). Every client connects to the one
+endpoint. Where no one installed the service, a client finds no daemon there, and errs. On Linux and macOS the daemon
+ends itself once it has had no job for its idle time, and the next connection starts it again. On Windows it runs from
+the start of the system.
 
 To start it by hand, as the service does:
 
 ```
-tessera_daemon --idle <microseconds> --state <folder>
+tessera_daemon [--service] --idle <microseconds|never> --state <folder>
 ```
 
-- `--idle`: how long the daemon waits with no job before it exits. No job changes it.
+- `--idle`: how long the daemon waits with no job before it exits, or `never`. No job changes it.
+- `--service`, first, on Windows alone: the service manager started the daemon, and the daemon answers it.
 - `--state`: the daemon's own folder: its lock, its history and its tickets. The service gives it `/var/lib/tessera`.
 
 Only one daemon runs. On Windows a second daemon's pipe fails at birth (`FILE_FLAG_FIRST_PIPE_INSTANCE`). On Linux a
 second daemon can't take the lock file.
 
+**A stop is graceful.** SIGTERM or SIGINT asks the daemon to stop on Linux and macOS, and the service manager's stop
+asks it on Windows. From then on it admits no new job and takes no new connection. A client that asks then errs. The
+jobs that it holds run on, and it admits those that wait as room frees. It ends once it holds no job and each peer
+that stays has its last answer. A peer that keeps its connection with no job does not hold the stop.
+
+On the Pi a job of 6 s ran to its end under a stop that came 1 s in. The stop waited 5.1 s, and the daemon refused a
+job that asked during the wait.
+
 ## Where it lives
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| endpoint | `\\.\pipe\tessera` | `/run/tessera/tessera.sock` | `/var/run/tessera/tessera.sock` |
-| the daemon's folder | its `--state` | its `--state`, `/var/lib/tessera` from its service | its `--state` |
+| endpoint | `\\.\pipe\tessera` | `/run/tessera/tessera.sock` | `/private/var/tessera/tessera.sock` |
+| the daemon's folder | its `--state`, `%ProgramData%\tessera` from its service | its `--state`, `/var/lib/tessera` from its service | its `--state`, `/private/var/db/tessera` from its service |
 | the daemon's tickets | `<daemon's folder>\<uuid>\lostandfound\<identity>-<signum>\ticket` | `<daemon's folder>/<uuid>/lostandfound/<identity>-<signum>/ticket` | as Linux |
 | a user's own folder | `%LOCALAPPDATA%\tessera` | `$XDG_STATE_HOME/tessera`, else `$HOME/.local/state/tessera` | as Linux |
 | a lost job's saved work | `<user's folder>\<uuid>\lostandfound\<identity>-<signum>\` | `<user's folder>/<uuid>/lostandfound/<identity>-<signum>/` | as Linux |
@@ -123,8 +133,15 @@ system's (`tessera_daemon_trusted`). On Linux and macOS the endpoint's folder is
 far end of the socket runs as the folder's owner, and no other user writes the folder. Root or the client's own user
 alone writes the folder above it. Under systemd root makes the folder and the socket, and the far end reports root.
 
-On Windows the pipe's server runs as LocalService, or as the client's own user. A client that finds any of it
-otherwise sends nothing, since a process that listened there first would else take the frames of every job.
+On Windows LocalService, or the client's own user, owns the pipe. A pipe's owner is the owner that the token of its
+maker gives. Only a process with the right to restore files sets another. The daemon creates the
+pipe's first instance, and the pipe's DACL lets no other user create one. A client reads the pipe's owner and no
+process's token, which a user's client could not open for LocalService. A client that finds any of it otherwise sends
+nothing, since a process that listened there first would else take the frames of every job.
+
+macOS keeps the socket in `/private/var/tessera`, which the install makes as root's alone. `/var/run` will not do: the
+group daemon writes it, and the system empties it at each start. A client checks the folder as `/private/var`, since
+`/var` is a link.
 
 **The history is sealed.** It opens with a 16-byte head: the name `tesshist`, then the number of its form, 2, in 8
 bytes from the bottom. Then it holds every owner's peak and run time for each signum, one 80-byte record each: the
@@ -452,33 +469,72 @@ one it bound.
 The system has one daemon. It gates the host's processors and every GPU that NVML lists, in one ledger of every job of
 every user, and answers at one endpoint. Two daemons would each count a device as theirs, and race for it.
 
-**Linux, systemd system units** in `service/`:
+**`imp file tessera <job>` runs a job of the service,** and only when the reader names it. No build and no test runs
+one (`ui/cli/src/machine/tessera_service.c`, with a file of each system: `linux_tessera_service.c`,
+`macos_tessera_service.c`, `windows_tessera_service.c` under `includes/platform`):
 
-```bash
-sudo cp tessera_daemon /usr/local/bin/
-sudo cp engine/runtime/daemon/service/tessera.socket engine/runtime/daemon/service/tessera.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now tessera.socket
-```
+| job | what it does |
+|---|---|
+| `install` | builds the daemon in the tree (`build.sh`) with the reader's own rights, puts it and the service's files in place, and starts the service. It errs where the service is installed already |
+| `start` | starts the service |
+| `stop` | stops the service, gracefully, and waits until the daemon ends |
+| `reinstall` | builds the daemon, stops the service as `stop` does, puts the daemon and the files in place again, and starts the service |
+| `clean` | stops the service as `stop` does, then removes the service, the daemon, its user and its folder |
+
+`install`, `reinstall` and `clean` act only once the daemon ends. Each stops the service first, and waits. Where imp
+does not hold the system's rights, it runs itself again as `imp tessera-raised`. The system prompts the reader for the
+rights: pkexec on Linux, the system's authorization on macOS, the system's prompt on Windows.
+The raised imp writes its account to a file in the reader's own folder, and the reader's imp prints it. An imp that
+holds the rights already, as one run with sudo does, runs the job itself and builds nothing. It installs the daemon
+that the reader built.
+
+**Linux, systemd system units** in `service/`. The install puts the daemon in `/usr/local/bin` and the units in
+`/etc/systemd/system`, then enables and starts the socket.
 
 - `tessera.socket` listens on `/run/tessera/tessera.sock`, the path every client looks for. systemd makes the folder
   as root, and every user may connect.
 - On the first connection systemd starts `tessera.service`, which passes the socket over as fd 3 (`LISTEN_FDS=1`).
-  The daemon takes that socket in place of one of its own. When idle it exits and leaves the socket, and the next
-  connection starts it again.
+  The daemon takes that socket in place of one of its own (`platform_socket_handed`). When idle it exits and leaves
+  the socket, and the next connection starts it again.
 - **The daemon gets only what the unit names.** It runs as a user that systemd makes for it (`DynamicUser=yes`). That
   user has no login and no capability, and gains no privilege. Its own folder is `/var/lib/tessera` (`StateDirectory`), passed as
   `--state`, and the rest of the system is read-only to it. It has no network and cannot reach the home folders, and
   its temporary files are its own. It reads the devices that it measures and the processes that it reads, and touches nothing else.
+- A stop waits for the daemon with no kill (`TimeoutStopSec=infinity`). `clean` removes the daemon's folder through
+  `systemctl clean --what=state`, which acts only on a unit that stopped.
 - A daemon that errors in place of a start (its history's seal fails, or the host's cores do not read) accepts and
   closes every connection that waits on the socket before it exits. The client errs, and systemd has nothing queued to
   start it for again. `StartLimitIntervalSec=0` keeps systemd's start limit from turning away the next real client.
 
-`systemd-analyze verify` passes both units. No machine has installed or run them yet.
+On the Pi (Raspberry Pi OS, systemd) `imp file tessera install`, `start`, `stop`, `reinstall` and `clean` each ran with
+root's rights. The installed socket admitted a job of `tessera_run`. The daemon ran as systemd's user with
+`/var/lib/tessera`, and ended after its 5 s idle. The socket then started it again. `systemd-analyze verify` passes
+both units.
 
-**Windows and macOS have no service yet.** Windows needs the daemon to run as a service of LocalService. Its pipe
-needs a descriptor that lets each local user connect. macOS needs a launchd daemon that passes its socket. Until each
-has one, no daemon answers there, and a client errs.
+**macOS, a launchd daemon:** `service/orior.tessera.plist`. The install makes the user `_tessera`, with the first id
+from 200 to 400 that no user and no group holds. It makes `/private/var/tessera`, root's alone, for the socket, and
+`/private/var/db/tessera`, open to `_tessera` alone, for the daemon. It puts the daemon in `/usr/local/bin` and the
+plist in `/Library/LaunchDaemons`, then gives launchd the job (`launchctl bootstrap system`).
+
+- launchd listens on the socket and starts the daemon as `_tessera` at the first connection. The daemon takes the
+  socket from launchd (`launch_activate_socket`). When idle it exits, and the next connection starts it again.
+- A stop is `launchctl bootout`. launchd sends SIGTERM, and `ExitTimeOut` 0 sets no limit on the wait. The job then
+  waits until launchd holds the daemon no more.
+- `clean` also removes `_tessera` and its group.
+
+**Windows, a service of the service manager.** The install puts the daemon in `%ProgramFiles%\tessera` and makes
+`%ProgramData%\tessera`, open to the system, the administrators and LocalService alone. It makes the service
+`tessera`, which runs as LocalService from the start of the system: `tessera_daemon --service --idle never --state
+<folder>`.
+
+- The daemon makes its pipe with a DACL of its own. The system and the pipe's owner have every right. Every user that
+  signed in reads and writes, but no other user creates an instance. A client opens it to read and to write data
+  alone. `GENERIC_WRITE` holds the right to create an instance.
+- A stop is the service manager's. The daemon tells the manager on each 2 s beat that it still stops, and the job
+  waits until the manager reports it stopped.
+
+CI compiles imp's jobs on macOS and on Windows. No CI job builds the daemon there, and no compiler has read its
+launchd socket, or its service and pipe code for Windows. No Mac and no Windows machine ran them yet.
 
 **Docker.** Mount the host's endpoint folder into the container at the same path:
 

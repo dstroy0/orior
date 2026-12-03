@@ -1,0 +1,159 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// linux_tessera_service.c: the jobs of tessera's service on Linux, under systemd, run with root's rights
+// (tessera_service.h). The daemon goes in /usr/local/bin, which the unit names. The units go in systemd's folder of
+// the system's own units. The unit asks systemd to make the daemon's user and its folder, /var/lib/tessera
+//
+// A stop is systemctl's. The daemon hears SIGTERM, admits no new job and ends once the jobs that it holds end, and
+// systemctl waits for that (TimeoutStopSec=infinity). The clean removes the daemon's folder through systemctl clean,
+// which acts only on a unit that stopped
+#include "../../../../ui/cli/src/machine/tessera_service.h"
+
+#if defined(__linux__)
+
+// where the daemon goes, which the unit's ExecStart names, and systemd's folder of the system's own units
+#define LINUX_TESSERA_DAEMON "/usr/local/bin/tessera_daemon"
+#define LINUX_TESSERA_UNITS "/etc/systemd/system"
+#define LINUX_TESSERA_SOCKET LINUX_TESSERA_UNITS "/tessera.socket"
+#define LINUX_TESSERA_SERVICE LINUX_TESSERA_UNITS "/tessera.service"
+
+// the words run: 1 where they ended 0, else 0 with why
+static int linux_tessera_ran(const CliTesseraServiceCfg *args, const char *const *words)
+{
+    const long long code = EMBED_CALL(cli_tessera_service_ran, CliTesseraServiceRunCfg, .job = args, .words = words);
+    if (code != 0LL)
+    {
+        mmgr_line_put(args->err_msg, words[0]);
+        mmgr_line_put(args->err_msg, " ended ");
+        mmgr_line_decimal(args->err_msg, (code < 0LL) ? 0ULL : (unsigned long long)code, 0u);
+        return 0;
+    }
+    return 1;
+}
+
+// whether the service's units are in place
+static int linux_tessera_installed(void)
+{
+    return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = LINUX_TESSERA_SOCKET);
+}
+
+// The service stopped where its units are in place, and waited for. The socket stops first, and no connection then
+// starts the daemon again. Then the daemon stops, once its jobs end. 1, or 0 with why
+static int linux_tessera_stopped(const CliTesseraServiceCfg *args)
+{
+    if (!linux_tessera_installed())
+    {
+        return 1;
+    }
+    cli_tessera_service_said(args, "tessera: the service stops, once the jobs that the daemon holds end");
+    const char *const words[5] = {"systemctl", "stop", "tessera.socket", "tessera.service", NULL};
+    return linux_tessera_ran(args, words);
+}
+
+// the daemon of the tree's build and the service's units put in place, root's, and the socket enabled and started
+static int linux_tessera_placed(const CliTesseraServiceCfg *args)
+{
+    char daemon[CLI_PATH_MAX_LEN];
+    char socket[CLI_PATH_MAX_LEN];
+    char service[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args,
+                    .part = CLI_TESSERA_SERVICE_BUILT "/tessera_daemon", .path = daemon) ||
+        !EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args,
+                    .part = CLI_TESSERA_SERVICE_FILES "/tessera.socket", .path = socket) ||
+        !EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args,
+                    .part = CLI_TESSERA_SERVICE_FILES "/tessera.service", .path = service))
+    {
+        return 0;
+    }
+    if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = daemon))
+    {
+        mmgr_line_put(args->err_msg, daemon);
+        mmgr_line_put(args->err_msg,
+                      ": no daemon is built there. imp file tessera install, run without root, builds it");
+        return 0;
+    }
+    const char *const program[10] = {"install", "-m", "0755", "-o", "root", "-g", "root", daemon, LINUX_TESSERA_DAEMON,
+                                     NULL};
+    const char *const units[12] = {"install",           "-m",   "0644",  "-o", "root", "-g", "root", "-t",
+                                   LINUX_TESSERA_UNITS, socket, service, NULL};
+    const char *const reloaded[3] = {"systemctl", "daemon-reload", NULL};
+    const char *const enabled[5] = {"systemctl", "enable", "--now", "tessera.socket", NULL};
+    return linux_tessera_ran(args, program) && linux_tessera_ran(args, units) && linux_tessera_ran(args, reloaded) &&
+           linux_tessera_ran(args, enabled);
+}
+
+// The service and everything of it removed, once it stops: the socket disabled, the daemon's folder cleaned
+// away, then the units and the daemon. 1, or 0 with why
+static int linux_tessera_cleaned(const CliTesseraServiceCfg *args)
+{
+    if (!linux_tessera_stopped(args))
+    {
+        return 0;
+    }
+    if (linux_tessera_installed())
+    {
+        const char *const disabled[4] = {"systemctl", "disable", "tessera.socket", NULL};
+        const char *const cleaned[5] = {"systemctl", "clean", "--what=state", "tessera.service", NULL};
+        if (!linux_tessera_ran(args, disabled) || !linux_tessera_ran(args, cleaned))
+        {
+            return 0;
+        }
+    }
+    const char *const removed[3] = {LINUX_TESSERA_SOCKET, LINUX_TESSERA_SERVICE, LINUX_TESSERA_DAEMON};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = removed[at]))
+        {
+            EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = removed[at]);
+            char said[CLI_PATH_MAX_LEN];
+            VerbaLinea line = {said, sizeof(said), 0ULL};
+            mmgr_line_put(&line, "  removed ");
+            mmgr_line_put(&line, removed[at]);
+            if (mmgr_line_finish(&line) != 0ULL)
+            {
+                cli_tessera_service_said(args, said);
+            }
+        }
+    }
+    const char *const reloaded[3] = {"systemctl", "daemon-reload", NULL};
+    return linux_tessera_ran(args, reloaded);
+}
+
+int cli_tessera_service_raised(const CliTesseraServiceCfg *args)
+{
+    const int installed = linux_tessera_installed();
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "install", .cap = CLI_POOL_BYTES}))
+    {
+        if (installed)
+        {
+            mmgr_line_put(args->err_msg, "tessera's service is installed already: imp file tessera reinstall");
+            return 0;
+        }
+        return linux_tessera_placed(args);
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "reinstall", .cap = CLI_POOL_BYTES}))
+    {
+        return linux_tessera_stopped(args) && linux_tessera_placed(args);
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "clean", .cap = CLI_POOL_BYTES}))
+    {
+        return linux_tessera_cleaned(args);
+    }
+    if (!installed)
+    {
+        mmgr_line_put(args->err_msg, "tessera's service is not installed: imp file tessera install");
+        return 0;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "start", .cap = CLI_POOL_BYTES}))
+    {
+        const char *const started[4] = {"systemctl", "start", "tessera.socket", NULL};
+        return linux_tessera_ran(args, started);
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "stop", .cap = CLI_POOL_BYTES}))
+    {
+        return linux_tessera_stopped(args);
+    }
+    mmgr_line_put(args->err_msg, "tessera takes " CLI_TESSERA_SERVICE_JOBS);
+    return 0;
+}
+#endif

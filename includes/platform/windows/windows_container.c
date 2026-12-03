@@ -223,27 +223,28 @@ int cli_is_link(const CliPathFileCtx *args)
     return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0u);
 }
 
-int cli_raised_platform(const CliErrMsgFromCtx *args)
+int cli_raised_run(const CliRaisedRunCtx *args)
 {
-    char program[CLI_PATH_MAX_LEN];
-    char parameters[(2u * CLI_PATH_MAX_LEN) + 32u];
-    VerbaLinea line = {parameters, sizeof(parameters), 0ULL};
-    mmgr_line_put(&line, "write-raised \"");
-    mmgr_line_put(&line, args->from_text);
-    mmgr_line_put(&line, "\" \"");
-    mmgr_line_put(&line, args->to);
-    mmgr_line_ch(&line, '"');
-    if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
-                    .capacity_bytes = sizeof(program)) ||
-        (mmgr_line_finish(&line) == 0ULL))
+    // the program, then each word after it in quotes. No path of Windows holds a quote
+    static char s_parameters_text[(CLI_RAISED_WORDS * (CLI_PATH_MAX_LEN + 3u)) + 1u];
+    VerbaLinea line = {s_parameters_text, sizeof(s_parameters_text), 0ULL};
+    unsigned int count = 1u;
+    while ((args->words[0] != NULL) && (count < CLI_RAISED_WORDS) && (args->words[count] != NULL))
     {
-        mmgr_line_put(args->err_msg, "orior's own program could not be named");
+        mmgr_line_put(&line, (count == 1u) ? "\"" : " \"");
+        mmgr_line_put(&line, args->words[count]);
+        mmgr_line_ch(&line, '"');
+        count += 1u;
+    }
+    if ((args->words[0] == NULL) || (args->words[count] != NULL) || (mmgr_line_finish(&line) == 0ULL))
+    {
+        mmgr_line_put(args->err_msg, "the words to run with the rights are too long");
         return 0;
     }
     static wchar_t s_program[CLI_PATH_MAX_LEN];
-    static wchar_t s_parameters[(2u * CLI_PATH_MAX_LEN) + 32u];
-    MultiByteToWideChar(CP_UTF8, 0u, program, -1, s_program, (int)(sizeof(s_program) / sizeof(s_program[0])));
-    MultiByteToWideChar(CP_UTF8, 0u, parameters, -1, s_parameters,
+    static wchar_t s_parameters[(CLI_RAISED_WORDS * (CLI_PATH_MAX_LEN + 3u)) + 1u];
+    MultiByteToWideChar(CP_UTF8, 0u, args->words[0], -1, s_program, (int)(sizeof(s_program) / sizeof(s_program[0])));
+    MultiByteToWideChar(CP_UTF8, 0u, s_parameters_text, -1, s_parameters,
                         (int)(sizeof(s_parameters) / sizeof(s_parameters[0])));
     SHELLEXECUTEINFOW info;
     memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
@@ -272,12 +273,46 @@ int cli_raised_platform(const CliErrMsgFromCtx *args)
     WaitForSingleObject(info.hProcess, INFINITE);
     GetExitCodeProcess(info.hProcess, &code);
     CloseHandle(info.hProcess);
-    if (code != 0u)
+    *args->code = (long long)code;
+    return 1;
+}
+
+int cli_raised_held(void)
+{
+    HANDLE token = NULL;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+    {
+        return 0;
+    }
+    TOKEN_ELEVATION elevation = {0};
+    DWORD length = 0u;
+    const int raised = GetTokenInformation(token, TokenElevation, &elevation, (DWORD)sizeof(elevation), &length) &&
+                       (elevation.TokenIsElevated != 0u);
+    CloseHandle(token);
+    return raised;
+}
+
+int cli_raised_platform(const CliErrMsgFromCtx *args)
+{
+    char program[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+                    .capacity_bytes = sizeof(program)))
+    {
+        mmgr_line_put(args->err_msg, "orior's own program could not be named");
+        return 0;
+    }
+    const char *const words[5] = {program, "write-raised", args->from_text, args->to, NULL};
+    long long code = 1LL;
+    if (!cli_raised_run(&(CliRaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
+    {
+        return 0;
+    }
+    if (code != 0LL)
     {
         mmgr_line_put(args->err_msg, "the raised write of ");
         mmgr_line_put(args->err_msg, args->to);
         mmgr_line_put(args->err_msg, " failed (");
-        mmgr_line_decimal(args->err_msg, code, 0u);
+        mmgr_line_decimal(args->err_msg, (unsigned long long)code, 0u);
         mmgr_line_ch(args->err_msg, ')');
         return 0;
     }

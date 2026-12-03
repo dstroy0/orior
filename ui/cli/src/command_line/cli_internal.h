@@ -298,6 +298,23 @@ void cli_utf8_append(const CliLineLetterCtx *args);
 // program of orior runs again as `imp write-raised`, raised. On Linux, cp runs through pkexec, and on macOS, cp runs
 // with the authorization of the system. The return is 1, or 0 with the reason
 int cli_raised_platform(const CliErrMsgFromCtx *args);
+// the max words of a program that runs raised, the program among them
+#define CLI_RAISED_WORDS 16u
+// what runs raised: its words, the program first and NULL after the last. Then where its exit code goes, and the reason
+// where it never ran
+typedef struct
+{
+    const char *const *words;
+    long long *code;
+    VerbaLinea *err_msg;
+} CliRaisedRunCtx;
+// The words run with the rights that the system prompts the reader for, and waited for. On Linux pkexec runs them, on
+// macOS the authorization of the system, and on Windows the system's prompt. The return is 1 with the exit code in
+// `code`. It is 0 with the reason where they never ran: the reader declined, or the prompt failed (linux_container.c,
+// macos_container.c, windows_container.c)
+int cli_raised_run(const CliRaisedRunCtx *args);
+// 1 where this process holds the system's rights already: root on Linux and macOS, a raised token on Windows
+int cli_raised_held(void);
 
 // the max words of one command that a program runs with
 #define CLI_WORDS_MAX 512u

@@ -18,6 +18,7 @@
 // the internal header comes first, since it sets the macros of the system before any header
 #include "tessera_daemon_internal.h"
 
+#include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -33,6 +34,8 @@ static EmbedTicketRing s_messages = {.mask = (1u << TESSERA_DAEMON_MESSAGES_SHIF
 static EmbedTurnstiles s_message_turnstiles;
 static embed_atomic_u32 s_message_ticket;
 static embed_atomic_word s_daemon_wake;
+// 0 until the system asks the daemon to stop, then 1 for the rest of its life
+static embed_atomic_word s_daemon_stop;
 
 // the epoch of a stamp: the clock in steps of about a second, in the sixteen bits of the stamp
 static embed_u16 daemon_ticket_epoch(void)
@@ -350,10 +353,60 @@ static int daemon_message_received(embed_u32 ticket)
     return 1;
 }
 
+void daemon_stop_asked(void)
+{
+    // a store and a wake, each of which a handler of a signal may make
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_daemon_stop, .value = 1u);
+    daemon_wake_all();
+}
+
+int daemon_stopping(void)
+{
+    return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_daemon_stop) != 0u;
+}
+
+// Whether a peer that holds no job has nothing left to read. No notice waits for it, and its thread wrote every frame
+// that the daemon's thread pushed to it. A peer that released its job then holds its last answer
+static int daemon_peer_settled(const TesseraPeer *peer)
+{
+    return (peer->identity == 0ULL) && (peer->lost_identity == 0ULL) && !peer->has_decisive && !peer->has_grew &&
+           ((peer->out_ticket == 0u) || daemon_ticket_done(&peer->out, peer->out_ticket - 1u));
+}
+
+// A step of the stop. The first says how many jobs the daemon waits for. The daemon ends once it holds no job and
+// each peer left has had its last answer. A peer that keeps its connection with no job does not hold the stop
+static void daemon_stop_stepped(int *heard)
+{
+    if (!*heard)
+    {
+        *heard = 1;
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  tessera daemon: asked to stop, with jobs held: ");
+        mmgr_line_decimal(&engine_note.line, g_daemon.ledger.job_count, 0u);
+        mmgr_line_put(&engine_note.line, ". It admits no new job, and ends once they end");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
+#if defined(_WIN32)
+    daemon_service_told(SERVICE_STOP_PENDING);
+#endif
+    int settled = (g_daemon.ledger.job_count == 0ULL);
+    for (const TesseraPeer *peer = g_daemon.peers; settled && (peer != NULL); peer = peer->next)
+    {
+        settled = daemon_peer_settled(peer);
+    }
+    if (settled)
+    {
+        daemon_ended();
+    }
+}
+
 void daemon_thread_run(void *unused)
 {
     (void)unused;
     embed_u32 taken = 0u;
+    int stop_heard = 0;
     // the daemon's life: the idle teardown in daemon_fired ends the process from inside this loop
     while (g_daemon.living)
     {
@@ -372,6 +425,12 @@ void daemon_thread_run(void *unused)
             }
         }
         const unsigned long long now = daemon_now();
+        if (daemon_stopping())
+        {
+            daemon_stop_stepped(&stop_heard);
+            // the daemon looks at the stop again on each beat, and a service manager that waits hears from it
+            when = (when > (now + TESSERA_DAEMON_STOP_BEAT)) ? (now + TESSERA_DAEMON_STOP_BEAT) : when;
+        }
         if ((when != TESSERA_DAEMON_FOREVER) && (when <= now))
         {
             continue;
@@ -555,40 +614,29 @@ int daemon_arguments(int count, char **arguments, unsigned long long *idle, char
     {
         return 0;
     }
-    *idle = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = &end, .base = 10);
+    // `never` keeps the daemon to the end of the process: a service that no socket starts again holds its idle so
+    const int never = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = arguments[2], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                 .other = "never", .ci = EMBED_FALSE);
+    *idle = never ? TESSERA_DAEMON_FOREVER
+                  : EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = arguments[2], .end = &end, .base = 10);
+    end = never ? (arguments[2] + 5) : end;
     // the daemon's own folder, which its service names: its lock, its history and its tickets
     VerbaLinea line = mmgr_line_over(root, ENGINE_PATH_CAPACITY);
     mmgr_line_put(&line, arguments[4]);
     return (end != arguments[2]) && (*end == '\0') && (arguments[4][0] != '\0') && (mmgr_line_finish(&line) != 0ULL);
 }
 
-int daemon_socket_passed(void)
-{
-    // systemd passes one socket that listens over as fd 3, and names this process as its receiver. A system with no
-    // systemd sets neither variable, and then the answer is 0
-    char listen_pid_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const listen_pid =
-        (platform_environment("LISTEN_PID", listen_pid_text, sizeof(listen_pid_text)) != 0ULL) ? listen_pid_text : NULL;
-    char listen_fds_text[PLATFORM_ENVIRONMENT_BYTES];
-    const char *const listen_fds =
-        (platform_environment("LISTEN_FDS", listen_fds_text, sizeof(listen_fds_text)) != 0ULL) ? listen_fds_text : NULL;
-    return (listen_pid != NULL) && (listen_fds != NULL) &&
-           (EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = listen_pid, .end = NULL, .base = 10) ==
-            platform_process_id()) &&
-           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = listen_fds, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "1",
-                       .ci = EMBED_FALSE));
-}
-
 int daemon_error(void)
 {
 #if !defined(_WIN32)
-    // the connections that made systemd start this daemon wait on its socket. The call closes each with no answer.
-    // Its client gives an error, and systemd has none left to start the daemon again for
-    if (daemon_socket_passed())
+    // The connections that made the service manager start this daemon wait on its socket. The call closes each with no
+    // answer. Its client gives an error, and the manager has none left to start the daemon again for
+    if (g_daemon.socket_activated)
     {
-        const int flags = kernel_fcntl(3, KERNEL_F_GETFL, 0L);
-        kernel_fcntl(3, KERNEL_F_SETFL, flags | KERNEL_O_NONBLOCK);
-        for (int waiting = kernel_accept(3, NULL, NULL); waiting >= 0; waiting = kernel_accept(3, NULL, NULL))
+        const int flags = kernel_fcntl(g_daemon.listening, KERNEL_F_GETFL, 0L);
+        kernel_fcntl(g_daemon.listening, KERNEL_F_SETFL, flags | KERNEL_O_NONBLOCK);
+        for (int waiting = kernel_accept(g_daemon.listening, NULL, NULL); waiting >= 0;
+             waiting = kernel_accept(g_daemon.listening, NULL, NULL))
         {
             kernel_close(waiting);
         }

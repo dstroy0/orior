@@ -17,6 +17,9 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
+# A stop is graceful. systemd sends SIGTERM, and the daemon admits no new job. It ends once the jobs that it holds end,
+# and systemd waits for it with no kill
+TimeoutStopSec=infinity
 ExecStart=/usr/local/bin/tessera_daemon --idle 5000000 --state ${STATE_DIRECTORY}
 DynamicUser=yes
 StateDirectory=tessera

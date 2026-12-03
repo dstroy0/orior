@@ -26,6 +26,8 @@ extern "C"
 // starts it
 #define TESSERA_VERSION 3u
 #define TESSERA_DEVICE_BYTES 16u
+// the name that the service manager of Windows knows the system's daemon by
+#define TESSERA_SERVICE_NAME "tessera"
 
 // a device of sixteen zero bytes names the host's processors, which a job declares and reports in thousandths of one
 // logical processor

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_container.c: the command line's calls on macOS: the system's processes listed through proc_listpids, this
-// program's path and the words it was started with as the system saved them, and a file copied with the reader's
+// program's path and the words it was started with as the system saved them, and a program run with the reader's
 // rights raised by osascript
 #if defined(__APPLE__)
 // libproc and the saved words of the program are the system's, outside strict C11
@@ -13,6 +13,7 @@
 #include "../posix_systems.h"
 
 #if defined(__APPLE__)
+#include "../posix_kernel.h"
 #include <crt_externs.h>
 #include <libproc.h>
 #include <mach-o/dyld.h>
@@ -57,41 +58,111 @@ unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
     return reserved;
 }
 
-int cli_raised_platform(const CliErrMsgFromCtx *args)
+// `word` put on the script quoted for the shell, its quotes escaped for the script's string
+static void macos_raised_word(VerbaLinea *script, const char *word)
 {
-    // the script `do shell script "/bin/cp '<from>' '<to>'" with administrator privileges`, each path quoted for the
-    // shell and the script's quotes escaped
-    static char s_script[(4u * CLI_PATH_MAX_LEN) + 128u];
-    VerbaLinea script = {s_script, sizeof(s_script), 0ULL};
-    mmgr_line_put(&script, "do shell script \"/bin/cp ");
-    const char *const paths[2] = {args->from_text, args->to};
-    for (unsigned int path = 0u; path < 2u; path += 1u)
+    mmgr_line_ch(script, '\'');
+    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_POOL_BYTES});
+    for (unsigned long long at = 0ULL; at < whole;)
     {
-        mmgr_line_put(&script, (path == 0u) ? "'" : " '");
-        const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = paths[path], .cap = CLI_POOL_BYTES});
-        for (unsigned long long at = 0ULL; at < whole;)
+        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+                                                   .text = word, .at = at, .size = whole, .set = "'\"\\");
+        mmgr_line_put_n(script, word + at, (embed_word)(stop - at));
+        if (stop < whole)
         {
-            const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
-                                                       .text = paths[path], .at = at, .size = whole, .set = "'\"");
-            mmgr_line_put_n(&script, paths[path] + at, (embed_word)(stop - at));
-            if (stop < whole)
-            {
-                mmgr_line_put(&script, (paths[path][stop] == '\'') ? "'\\\\''" : "\\\"");
-            }
-            at = stop + 1ULL;
+            mmgr_line_put(script, (word[stop] == '\'') ? "'\\\\''" : ((word[stop] == '"') ? "\\\"" : "\\\\"));
         }
-        mmgr_line_ch(&script, '\'');
+        at = stop + 1ULL;
     }
-    mmgr_line_put(&script, "\" with administrator privileges");
-    if (mmgr_line_finish(&script) == 0ULL)
+    mmgr_line_ch(script, '\'');
+}
+
+int cli_raised_run(const CliRaisedRunCtx *args)
+{
+    // The script `do shell script "'<word>' ...; echo $?" with administrator privileges`. The shell's last line is the
+    // exit code of the words, which osascript prints. A script that the reader declines ends osascript with an error,
+    // and prints no line
+    static char s_script[(CLI_RAISED_WORDS * 2u * CLI_PATH_MAX_LEN) + 128u];
+    VerbaLinea script = {s_script, sizeof(s_script), 0ULL};
+    mmgr_line_put(&script, "do shell script \"");
+    unsigned int count = 0u;
+    while ((count < CLI_RAISED_WORDS) && (args->words[count] != NULL))
     {
+        if (count != 0u)
+        {
+            mmgr_line_ch(&script, ' ');
+        }
+        macos_raised_word(&script, args->words[count]);
+        count += 1u;
+    }
+    mmgr_line_put(&script, "; echo $?\" with administrator privileges");
+    if ((args->words[count] != NULL) || (mmgr_line_finish(&script) == 0ULL))
+    {
+        mmgr_line_put(args->err_msg, "the words to run with the rights are too long");
         return 0;
     }
     const char *const words[4] = {"/usr/bin/osascript", "-e", s_script, NULL};
     PlatformProgram child;
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
-                    .folder = NULL, .output = QUERY_OUTPUT_NONE) ||
-        (EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child) != 0LL))
+                    .folder = NULL, .output = QUERY_OUTPUT_PIPED_ALONE))
+    {
+        mmgr_line_put(args->err_msg, "osascript: it could not be started");
+        return 0;
+    }
+    // what the words printed, then their exit code on the last line
+    static char s_printed[1u << 14u];
+    unsigned long long used = 0ULL;
+    for (;;)
+    {
+        const unsigned long long got =
+            EMBED_CALL(query_process_piece_internal.process_read, QueryProcessPieceCtx, .process = &child,
+                       .piece = s_printed + used, .capacity_u64 = (sizeof(s_printed) - 1u) - used);
+        if (got == 0ULL)
+        {
+            break;
+        }
+        // a print past the buffer keeps its end, where the code is
+        used = ((used + got) >= (sizeof(s_printed) - 1u)) ? 0ULL : (used + got);
+    }
+    s_printed[used] = '\0';
+    const long long ended = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
+    while ((used != 0ULL) && ((s_printed[used - 1u] == '\n') || (s_printed[used - 1u] == '\r')))
+    {
+        used -= 1ULL;
+    }
+    unsigned long long digits = used;
+    while ((digits != 0ULL) && (s_printed[digits - 1u] >= '0') && (s_printed[digits - 1u] <= '9'))
+    {
+        digits -= 1ULL;
+    }
+    if ((ended != 0LL) || (digits == used))
+    {
+        mmgr_line_put(args->err_msg, "the reader did not give the rights");
+        return 0;
+    }
+    long long code = 0LL;
+    for (unsigned long long at = digits; at < used; at += 1ULL)
+    {
+        code = (code * 10LL) + (long long)(s_printed[at] - '0');
+    }
+    *args->code = code;
+    return 1;
+}
+
+int cli_raised_held(void)
+{
+    return kernel_getuid() == 0u;
+}
+
+int cli_raised_platform(const CliErrMsgFromCtx *args)
+{
+    const char *const words[4] = {"/bin/cp", args->from_text, args->to, NULL};
+    long long code = 1LL;
+    if (!cli_raised_run(&(CliRaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
+    {
+        return 0;
+    }
+    if (code != 0LL)
     {
         mmgr_line_put(args->err_msg, "the system's authorization did not write ");
         mmgr_line_put(args->err_msg, args->to);

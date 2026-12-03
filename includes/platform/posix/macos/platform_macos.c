@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_macos.c: the platform's calls that macOS alone has (../platform_posix.h). The pages give up their bytes at
-// once, an address wait is __ulock_wait, and a thread has a quality of service
+// once, an address wait is __ulock_wait, and a thread has a quality of service. A daemon takes the socket that launchd
+// made for it
 #if defined(__APPLE__)
 // the quality of service of a thread is the system's, outside strict C11
 #define _DARWIN_C_SOURCE
@@ -9,9 +10,11 @@
 #include "../platform_posix.h"
 
 #if defined(__APPLE__)
+#include <launch.h>
 #include <pthread.h>
 #include <pthread/qos.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -60,6 +63,23 @@ int platform_socket_peer_user(int fd, unsigned int *user)
     const int read_well = (getpeereid(fd, &uid, &gid) == 0);
     *user = read_well ? (unsigned int)uid : 0u;
     return read_well;
+}
+
+int platform_socket_handed(int *listening)
+{
+    // launchd made the sockets of the entry Listeners of the daemon's plist, and hands them over on the first ask. A
+    // process that launchd did not start errs with ESRCH. The daemon listens on one, and closes any more
+    int *descriptors = NULL;
+    size_t count = 0u;
+    const int handed = (launch_activate_socket("Listeners", &descriptors, &count) == 0) && (count >= 1u);
+    *listening = handed ? descriptors[0] : -1;
+    for (size_t at = 1u; handed && (at < count); at += 1u)
+    {
+        (void)close(descriptors[at]);
+    }
+    // the list is libSystem's, made for this call
+    free(descriptors);
+    return handed;
 }
 
 void platform_word_slept(embed_atomic_word *word, embed_atomic_word_value old_value, embed_word nanoseconds)

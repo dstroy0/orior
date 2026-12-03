@@ -10,12 +10,21 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
+#if defined(_WIN32)
+#include <aclapi.h>
+// the user of this process and the owner of the daemon's pipe are advapi32's
+#pragma comment(lib, "advapi32.lib")
+#endif
+
 TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint)
 {
 #if defined(_WIN32)
     for (;;)
     {
-        client->pipe = CreateFileA(endpoint, GENERIC_READ | GENERIC_WRITE, 0u, NULL, OPEN_EXISTING, 0u, NULL);
+        // The client asks to read and to write data alone. GENERIC_WRITE holds FILE_CREATE_PIPE_INSTANCE, which
+        // the daemon's pipe gives no other user
+        client->pipe = CreateFileA(endpoint, GENERIC_READ | FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES, 0u, NULL,
+                                   OPEN_EXISTING, 0u, NULL);
         if (client->pipe != INVALID_HANDLE_VALUE)
         {
             return TESSERA_CONNECT_MADE;
@@ -60,28 +69,21 @@ TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint)
 }
 
 #if defined(_WIN32)
-// the user of the token of the process `pid`, into `user`, at most `bytes`: 1, or 0 where it does not read
-static int tessera_process_user(DWORD pid, unsigned char *user, DWORD bytes)
+// The user of this process's token into `user`, and the owner that the token gives what it makes into `owner`. Each
+// takes `bytes` at most. 1, or 0 where either does not read. An elevated token gives its objects the group of the
+// administrators, and a token of another kind gives them its user
+static int tessera_process_user(unsigned char *user, unsigned char *owner, DWORD bytes)
 {
-    const HANDLE process =
-        (pid == 0u) ? GetCurrentProcess() : OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (process == NULL)
+    HANDLE token = NULL;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
     {
         return 0;
     }
-    HANDLE token = NULL;
-    const int opened = OpenProcessToken(process, TOKEN_QUERY, &token) != 0;
     DWORD length = 0u;
-    const int read = opened && GetTokenInformation(token, TokenUser, user, bytes, &length);
-    if (opened)
-    {
-        CloseHandle(token);
-    }
-    if (pid != 0u)
-    {
-        CloseHandle(process);
-    }
-    return read && IsValidSid(((const TOKEN_USER *)user)->User.Sid);
+    const int read = GetTokenInformation(token, TokenUser, user, bytes, &length) &&
+                     GetTokenInformation(token, TokenOwner, owner, bytes, &length);
+    CloseHandle(token);
+    return read && IsValidSid(((const TOKEN_USER *)user)->User.Sid) && IsValidSid(((const TOKEN_OWNER *)owner)->Owner);
 }
 #else
 // the facts of the folder that holds `path`, its name cut at its last separator: 1, or 0 where it is no folder, a
@@ -109,19 +111,28 @@ int tessera_daemon_trusted(const TesseraClient *client, const char *endpoint)
 {
 #if defined(_WIN32)
     (void)endpoint;
-    ULONG pid = 0u;
-    _Alignas(8) unsigned char server[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    // The owner of the pipe is the owner that the token of the process that created its first instance gives. The
+    // daemon creates the first instance, and no other user may create another. Only a process with the right to restore
+    // files sets an owner other than its own. A user's client reads the owner of the pipe, and no process's token
     _Alignas(8) unsigned char own[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    _Alignas(8) unsigned char owned_by[sizeof(TOKEN_OWNER) + SECURITY_MAX_SID_SIZE];
     _Alignas(8) unsigned char local_service[SECURITY_MAX_SID_SIZE];
     DWORD local_bytes = (DWORD)sizeof(local_service);
-    if (!GetNamedPipeServerProcessId(client->pipe, &pid) || !tessera_process_user(pid, server, sizeof(server)) ||
-        !tessera_process_user(0u, own, sizeof(own)) ||
-        !CreateWellKnownSid(WinLocalServiceSid, NULL, local_service, &local_bytes))
+    PSID owner = NULL;
+    PSECURITY_DESCRIPTOR descriptor = NULL;
+    if (!tessera_process_user(own, owned_by, sizeof(own)) ||
+        !CreateWellKnownSid(WinLocalServiceSid, NULL, local_service, &local_bytes) ||
+        (GetSecurityInfo(client->pipe, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, &owner, NULL, NULL, NULL,
+                         &descriptor) != ERROR_SUCCESS))
     {
         return 0;
     }
-    const PSID answering = ((const TOKEN_USER *)server)->User.Sid;
-    return EqualSid(answering, (PSID)local_service) || EqualSid(answering, ((const TOKEN_USER *)own)->User.Sid);
+    // the system's service runs as LocalService. A daemon that this user started by hand makes the pipe as this user
+    const int trusted = (owner != NULL) && IsValidSid(owner) &&
+                        (EqualSid(owner, (PSID)local_service) || EqualSid(owner, ((const TOKEN_USER *)own)->User.Sid) ||
+                         EqualSid(owner, ((const TOKEN_OWNER *)owned_by)->Owner));
+    LocalFree(descriptor);
+    return trusted;
 #else
     unsigned int answering = 0u;
     char folder[ENGINE_PATH_CAPACITY];

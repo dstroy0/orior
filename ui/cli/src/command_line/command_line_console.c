@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_console.c: the commands that the command line runs itself, in the terminal. That is the keys, and what
 // impero is and its tree. Also the reports of errors that go on their own, turned on or off, and the bug report page
-// opened. Also a search of the tree, the plugins, the reader's stylesheet, the toolchains, and a clone. Then the tree's
-// dev container brought up and a window opened on it, and files formatted, run and validated.
+// opened. Also a search of the tree, the plugins, the reader's stylesheet, the toolchains, tessera's service, and a
+// clone. Then the tree's dev container brought up and a window opened on it, and files formatted, run and validated.
 //
 // Also the tree's jobs listed, shown and run, and its tests and its bridge listed. Then the words of `imp protocol`,
 // sent to a window open on the tree, or run here. Last, a word that names a file of the tree
@@ -13,6 +13,7 @@
 #include "../machine/install.h"
 #include "../machine/reach.h"
 #include "../machine/report.h"
+#include "../machine/tessera_service.h"
 #include "../programs/disasm_verify.h"
 #include "../remote/remote.h"
 #include "../runs/protocol.h"
@@ -354,6 +355,30 @@ EMBED_INLINE int console_install(const CommandLineConsoleCtx *args)
     return 0;
 }
 
+// `imp file tessera <job>`: a job of the system's tessera daemon as a service (tessera_service.h), on the named tree,
+// and the code to exit with
+EMBED_INLINE int console_tessera(const CommandLineConsoleCtx *args)
+{
+    VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
+    if ((args->count != 1u) || (args->word_text == NULL))
+    {
+        mmgr_line_put(&err_msg, "tessera takes one of " CLI_TESSERA_SERVICE_JOBS);
+        EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
+        return CLI_WRONG;
+    }
+    const int done =
+        EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = args->named,
+                   .root = args->scratch->root, .err_msg = &err_msg) &&
+        EMBED_CALL(cli_tessera_service.asked, CliTesseraServiceCfg, .job = args->word_text, .root = args->scratch->root,
+                   .say = console_install_said, .context = NULL, .err_msg = &err_msg);
+    if (!done)
+    {
+        EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
+        return CLI_NO_CODE;
+    }
+    return 0;
+}
+
 // the commands that need no tree, each run: 1 with the code to exit with into `code`, or 0 where `command` is none of
 // them
 EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
@@ -412,6 +437,11 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     {
         *code = EMBED_CALL(console_install, CommandLineConsoleCtx, .scratch = args->scratch, .command = args->command,
                            .words = words, .count = count);
+    }
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "tessera", .cap = CLI_POOL_BYTES}))
+    {
+        *code = EMBED_CALL(console_tessera, CommandLineConsoleCtx, .scratch = args->scratch, .named = named,
+                           .word_text = first, .count = count);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "clone", .cap = CLI_POOL_BYTES}))
     {

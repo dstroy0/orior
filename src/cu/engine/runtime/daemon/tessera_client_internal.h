@@ -61,8 +61,8 @@ TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint);
 
 // The daemon that answered at `endpoint` is the system's. On Linux and macOS its process runs as the user who owns
 // the endpoint's folder. No other user writes that folder, and only root or this user writes the folder that holds
-// it. On Windows the pipe's server runs as LocalService, or as this user. 1, or 0 where any of it fails, since a
-// process that listened there first would else take the frames of every job
+// it. On Windows LocalService, or this user, owns the pipe. 1, or 0 where any of it fails, since a process that
+// listened there first would else take the frames of every job
 int tessera_daemon_trusted(const TesseraClient *client, const char *endpoint);
 
 int tessera_send(TesseraClient *client, const TesseraFrame *frame);

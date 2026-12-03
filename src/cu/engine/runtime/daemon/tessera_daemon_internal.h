@@ -25,6 +25,8 @@
 #define TESSERA_DAEMON_FOLDER_MODE 0700u
 #define TESSERA_DAEMON_FOREVER 0xFFFFFFFFFFFFFFFFULL
 #define TESSERA_DAEMON_MILLION 1000000ULL
+// how often the daemon looks at its jobs again once the system asks it to stop, in microseconds
+#define TESSERA_DAEMON_STOP_BEAT 2000000ULL
 #define TESSERA_HISTORY_RECORD ((2u * ENGINE_SIGNUM_BYTES) + 16u)
 // The head of the history file: its name, then the number of its form. A file of another form holds no head of
 // this form, and the daemon reads it as broken. A file from before records named their owner is such a file. Its
@@ -124,8 +126,11 @@ typedef struct
     char endpoint[ENGINE_PATH_CAPACITY];
     TesseraPeer *peers;
     unsigned long long peer_count;
+    // 1 where the system's service manager handed the daemon its socket (platform_socket_handed)
     int socket_activated;
 #if !defined(_WIN32)
+    // the socket that the daemon listens on, its own or the one handed to it
+    int listening;
     // the socket file this daemon bound: it removes that file and never one bound after it at the same path
     embed_u64 endpoint_device;
     embed_u64 endpoint_inode;
@@ -177,8 +182,24 @@ int daemon_peer_start(TesseraPeer *peer, unsigned long long pid);
 // `--idle <microseconds> --state <folder>`: the idle time into `idle`, and the daemon's own folder into `root`
 int daemon_arguments(int count, char **arguments, unsigned long long *idle, char *root);
 
-int daemon_socket_passed(void);
-
 int daemon_error(void);
+
+// The stop that the system asked for: SIGTERM or SIGINT on Linux and macOS, the service's stop on Windows. A handler of
+// a signal calls it. From then on the daemon admits no new job and takes no new connection. It ends once the jobs that
+// it holds end and their peers go
+void daemon_stop_asked(void);
+
+// 1 once the system asked the daemon to stop
+int daemon_stopping(void);
+
+// The daemon's end: its history saved, the socket file that it bound removed, and the service told on Windows. The
+// process exits 0
+void daemon_ended(void);
+
+#if defined(_WIN32)
+// Where the daemon runs as a service, the service manager told that it runs, or that it stops. Each beat tells the
+// stop again while jobs hold it, with its count of beats moved on
+void daemon_service_told(DWORD state);
+#endif
 
 #endif
