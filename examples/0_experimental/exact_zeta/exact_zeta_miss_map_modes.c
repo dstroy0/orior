@@ -3034,6 +3034,32 @@ static int sources_reach(const Complex *places, size_t count, double t_a, double
 }
 
 /**
+ * @brief Whether the pass of a pole of one of the sources meets the step.
+ *
+ * @param[in] places The sources [BORROWS].
+ * @param[in] count  How many.
+ * @param[in] clock  The clock at the step.
+ * @param[in] rate   The rate of the cell.
+ * @param[in] t_a    The step's first height.
+ * @param[in] t_b    The step's last height.
+ * @return           1 where one does, else 0.
+ */
+static int sources_pole(const Complex *places, size_t count, double clock, double rate, double t_a, double t_b)
+{
+    int pole = 0;
+    for (size_t source = 0u; source < count; source += 1u)
+    {
+        double low = 0.0;
+        double high = 0.0;
+        if (pole_passes(places[source], clock, rate, &low, &high) && (low <= t_b) && (high >= t_a))
+        {
+            pole = 1;
+        }
+    }
+    return pole;
+}
+
+/**
  * @brief The flags of each rule on each coarse step of a cell.
  *
  * @param[in]     fine    The fine points, with F'/F [BORROWS].
@@ -3084,16 +3110,7 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
             end += 1;
         }
         hits[TWIST_MODEL] = same && model;
-        int pole = 0;
-        for (size_t source = 0u; source < place_count; source += 1u)
-        {
-            double low = 0.0;
-            double high = 0.0;
-            if (pole_passes(places[source], clock, rate, &low, &high) && (low <= t_b) && (high >= t_a))
-            {
-                pole = 1;
-            }
-        }
+        const int pole = sources_pole(places, place_count, clock, rate, t_a, t_b);
         hits[5] = pole;
         hits[6] = pole || hermite;
         hits[7] = pole || hermite || hits[TWIST_MODEL];

@@ -273,6 +273,35 @@ static void make_folder(const char *path)
 }
 
 /**
+ * @brief The sign changes of D, E and Z over the rows of a cell.
+ *
+ * @param[in]  rows  The rows [BORROWS].
+ * @param[in]  steps The last row.
+ * @param[out] flags A row of flags, steps + 1 of them at least [BORROWS].
+ * @param[out] flips The changes of D, E and Z [BORROWS].
+ */
+static void sphere_flips(const Ball *rows, embed_i64 steps, int *flags, size_t flips[3])
+{
+    for (int which = 0; which < 3; which += 1)
+    {
+        for (embed_i64 j = 0; j <= steps; j += 1)
+        {
+            const OriorExactInteger *value = &rows[j].z;
+            if (which == 0)
+            {
+                value = &rows[j].d;
+            }
+            else if (which == 1)
+            {
+                value = &rows[j].e;
+            }
+            flags[j] = value->sign > 0;
+        }
+        flips[which] = sign_changes(flags, (size_t)steps + 1u, NULL);
+    }
+}
+
+/**
  * @brief The main of the sphere mode: the ball over cells first to last on 2^m parts, its trace in build/sphere.
  *
  * @param[in] first  The first cell.
@@ -362,23 +391,7 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
             gap = (z_cmp(&size, &gap) > 0) ? size : gap;
         }
         size_t flips[3];
-        for (int which = 0; which < 3; which += 1)
-        {
-            for (embed_i64 j = 0; j <= steps; j += 1)
-            {
-                const OriorExactInteger *value = &rows[j].z;
-                if (which == 0)
-                {
-                    value = &rows[j].d;
-                }
-                else if (which == 1)
-                {
-                    value = &rows[j].e;
-                }
-                flags[j] = value->sign > 0;
-            }
-            flips[which] = sign_changes(flags, (size_t)steps + 1u, NULL);
-        }
+        sphere_flips(rows, steps, flags, flips);
         for (embed_i64 j = 0; j <= (2 * steps); j += 1)
         {
             DecimalPair p;
