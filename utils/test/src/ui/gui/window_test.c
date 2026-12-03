@@ -30,6 +30,7 @@
 #include "../../../../../ui/cli/src/plugins/templates.h"
 #include "../../../../../ui/cli/src/runs/job_runs.h"
 #include "../../../../../ui/cli/src/servers/servers.h"
+#include "../../../../../ui/cli/src/servers/servers_panels_internal.h"
 #include "../../../../../ui/cli/src/terminal/terminal_tabs.h"
 #include "../../../../../ui/cli/src/tests/testing.h"
 #include "../../../../../ui/cli/src/text/text.h"
@@ -3478,6 +3479,34 @@ static void hover_checked(void)
         mmgr_line_decimal(&engine_note.line, declarations, 1u);
         mmgr_line_put(&engine_note.line, ", reading ");
         mmgr_line_decimal_signed(&engine_note.line, reading);
+        // the panels' own record of the pointer and of the hover's ask, and the window's drag
+        const unsigned long long now_ms = cli_clock_milliseconds();
+        mmgr_line_put(&engine_note.line, ", dragging ");
+        mmgr_line_decimal_signed(&engine_note.line, s_window.dragging);
+        mmgr_line_put(&engine_note.line, ", in text ");
+        mmgr_line_decimal_signed(&engine_note.line, g_cli_servers_panels.pointer_in_text);
+        mmgr_line_put(&engine_note.line, " at ");
+        mmgr_line_decimal(&engine_note.line, g_cli_servers_panels.pointer_row, 1u);
+        mmgr_line_ch(&engine_note.line, ' ');
+        mmgr_line_decimal(&engine_note.line, g_cli_servers_panels.pointer_column, 1u);
+        mmgr_line_put(&engine_note.line, ", asks ");
+        mmgr_line_decimal(&engine_note.line, g_cli_servers_panels.hover_ask, 1u);
+        mmgr_line_put(&engine_note.line, ", due ");
+        mmgr_line_decimal_signed(&engine_note.line,
+                                 (g_cli_servers_panels.hover_due_ms == 0ULL)
+                                     ? -1
+                                     : (int)((long long)g_cli_servers_panels.hover_due_ms - (long long)now_ms));
+        mmgr_line_put(&engine_note.line, " ms, asked ");
+        mmgr_line_decimal_signed(&engine_note.line,
+                                 (g_cli_servers_panels.hover_asked_ms == 0ULL)
+                                     ? -1
+                                     : (int)((long long)now_ms - (long long)g_cli_servers_panels.hover_asked_ms));
+        mmgr_line_put(&engine_note.line, " ms ago, take ");
+        mmgr_line_decimal_signed(&engine_note.line,
+                                 (g_cli_servers_panels.hover_take_ms == 0ULL)
+                                     ? -1
+                                     : (int)((long long)g_cli_servers_panels.hover_take_ms - (long long)now_ms));
+        mmgr_line_put(&engine_note.line, " ms");
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
