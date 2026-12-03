@@ -64,6 +64,7 @@ typedef struct
     unsigned int at;
     VerbaLinea *out;
     char *value_out;
+    char *path_out;
     unsigned long long capacity;
     long long *reference_out;
     const CliJson *json;
@@ -208,11 +209,11 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     const int valued = (root != CLI_JSON_NONE) &&
                        EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "value",
                                   .value_out = args->value_out, .capacity = args->capacity);
-    if (valued && (args->path != NULL) &&
+    if (valued && (args->path_out != NULL) &&
         !EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "memory",
-                    .value_out = (char *)args->path, .capacity = CLI_NAME_MAX_LEN))
+                    .value_out = args->path_out, .capacity = CLI_NAME_MAX_LEN))
     {
-        ((char *)args->path)[0] = '\0';
+        args->path_out[0] = '\0';
     }
     g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
     g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
@@ -377,7 +378,7 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
                                                                          .id = g_cli_debug_pane.session,
                                                                          .thread = g_cli_debug_pane.thread,
                                                                          .named = cli_debug_pane_path_written,
-                                                                         .context = (void *)args->root}) &&
+                                                                         .context = args->root}) &&
         mmgr_line_ok(&out);
     CliJson json = {0};
     const unsigned int root =
@@ -732,7 +733,7 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
                                                                      .err_msg = &err_msg,
                                                                      .id = g_cli_debug_pane.session,
                                                                      .named = cli_debug_pane_path_written,
-                                                                     .context = (void *)args->root,
+                                                                     .context = args->root,
                                                                      .frame = chosen.reference,
                                                                      .name = args->name});
     CliJson json = {0};
@@ -938,7 +939,7 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
         char value[CLI_DEBUG_ROW_TEXT];
         char address[CLI_NAME_MAX_LEN];
         if (!EMBED_CALL(commands_evaluated, CommandsCtx, .name = first, .value_out = value, .capacity = sizeof(value),
-                        .path = address))
+                        .path_out = address))
         {
             return 0;
         }

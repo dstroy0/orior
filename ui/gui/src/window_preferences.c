@@ -80,15 +80,12 @@ void window_setting_save(const GuiWindowCtx *args)
     char folder[CLI_PATH_MAX_LEN];
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder) &&
+        !cli_state_value_save(
+            &(CliStateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
     {
-        if (!cli_state_value_save(
-                &(CliStateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
-        {
-            cli_notice_post(&(CliNoticesCfg){
-                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the setting.",
-                .failed = 1});
-        }
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the setting.", .failed = 1});
     }
 }
 

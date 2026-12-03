@@ -42,15 +42,15 @@ static void comb_indices(size_t count_fine, embed_i64 step, const embed_i64 *pat
     for (size_t at = 0u; at < characters; at += 1u)
     {
         acc += (double)pattern[at % pattern_count] * scale;
-        const embed_i64 lane = py_round(acc);
-        // The lane is not negative.
-        if ((size_t)lane >= count_fine)
+        const embed_i64 spot = py_round(acc);
+        // The spot is not negative.
+        if ((size_t)spot >= count_fine)
         {
             break;
         }
-        if ((size_t)lane > out->values[out->count - 1u])
+        if ((size_t)spot > out->values[out->count - 1u])
         {
-            places_push(out, (size_t)lane);
+            places_push(out, (size_t)spot);
         }
     }
 }
@@ -80,15 +80,15 @@ static void metallic_indices(size_t count_fine, embed_i64 step, embed_i64 metal,
     {
         const double bit = arith_floor((double)(at + 1u) * omega) - arith_floor((double)at * omega);
         acc += (bit != 0.0) ? long_gap : short_gap;
-        const embed_i64 lane = py_round(acc);
-        // The lane is not negative.
-        if ((size_t)lane >= count_fine)
+        const embed_i64 spot = py_round(acc);
+        // The spot is not negative.
+        if ((size_t)spot >= count_fine)
         {
             break;
         }
-        if ((size_t)lane > out->values[out->count - 1u])
+        if ((size_t)spot > out->values[out->count - 1u])
         {
-            places_push(out, (size_t)lane);
+            places_push(out, (size_t)spot);
         }
     }
 }
@@ -105,12 +105,12 @@ static void metallic_indices(size_t count_fine, embed_i64 step, embed_i64 metal,
 static void antinode_indices(const MapPoint *fine, size_t count, Places *out)
 {
     places_push(out, 0u);
-    for (size_t lane = 1u; lane < count; lane += 1u)
+    for (size_t spot = 1u; spot < count; spot += 1u)
     {
-        if ((fine[lane - 1u].w.im <= 0.0) != (fine[lane].w.im <= 0.0))
+        if ((fine[spot - 1u].w.im <= 0.0) != (fine[spot].w.im <= 0.0))
         {
             const size_t near_lane =
-                (arith_abs(fine[lane].w.im) <= arith_abs(fine[lane - 1u].w.im)) ? lane : (lane - 1u);
+                (arith_abs(fine[spot].w.im) <= arith_abs(fine[spot - 1u].w.im)) ? spot : (spot - 1u);
             if (near_lane > out->values[out->count - 1u])
             {
                 places_push(out, near_lane);
@@ -134,11 +134,11 @@ static void antinode_indices(const MapPoint *fine, size_t count, Places *out)
 static void extremum_indices(const MapPoint *fine, size_t count, Places *out)
 {
     places_push(out, 0u);
-    for (size_t lane = 1u; (lane + 1u) < count; lane += 1u)
+    for (size_t spot = 1u; (spot + 1u) < count; spot += 1u)
     {
-        if (((fine[lane].z - fine[lane - 1u].z) > 0.0) != ((fine[lane + 1u].z - fine[lane].z) > 0.0))
+        if (((fine[spot].z - fine[spot - 1u].z) > 0.0) != ((fine[spot + 1u].z - fine[spot].z) > 0.0))
         {
-            places_push(out, lane);
+            places_push(out, spot);
         }
     }
     places_push(out, count - 1u);
@@ -156,9 +156,9 @@ static embed_i64 wiggles_of(const Places *places, const MapPoint *fine)
     embed_i64 count = 0;
     for (size_t at = 1u; (at + 1u) < places->count; at += 1u)
     {
-        const size_t lane = places->values[at];
-        const int low = fine[lane].z < fine[lane - 1u].z;
-        if ((low && (fine[lane].z > 0.0)) || (!low && (fine[lane].z < 0.0)))
+        const size_t spot = places->values[at];
+        const int low = fine[spot].z < fine[spot - 1u].z;
+        if ((low && (fine[spot].z > 0.0)) || (!low && (fine[spot].z < 0.0)))
         {
             count += 1;
         }
@@ -172,9 +172,9 @@ static void uniform_indices(size_t count_fine, size_t points, Places *out)
     const size_t divisor = (points > 1u) ? points : 1u;
     const size_t quotient = count_fine / divisor;
     const size_t step = (quotient > 1u) ? quotient : 1u;
-    for (size_t lane = 0u; lane < count_fine; lane += step)
+    for (size_t spot = 0u; spot < count_fine; spot += step)
     {
-        places_push(out, lane);
+        places_push(out, spot);
     }
 }
 
@@ -269,15 +269,15 @@ static void theta_indices(const MapPoint *fine, size_t count, double rate, Place
     turing_parse_hex(fine[0].low_text, &origin);
     z_set(&mark_index, 0);
     z_set(&one, 1);
-    for (size_t lane = 0u; lane < count; lane += 1u)
+    for (size_t spot = 0u; spot < count; spot += 1u)
     {
-        turing_parse_hex(fine[lane].low_text, &low);
+        turing_parse_hex(fine[spot].low_text, &low);
         z_sub(&low, &origin, &low);
         z_mul(&low, &exact.num, &lifted);
         z_mul(&mark_index, &unit_den, &mark);
         if (z_cmp(&lifted, &mark) >= 0)
         {
-            places_push(out, lane);
+            places_push(out, spot);
             z_floor_div(&lifted, &unit_den, &next);
             z_add(&next, &one, &mark_index);
         }
@@ -519,19 +519,19 @@ typedef struct
  * @param[in] fine    The fine points [BORROWS].
  * @param[in] count   How many.
  * @param[in] squares x^2 at each point [BORROWS].
- * @param[in] lane    The point.
+ * @param[in] spot    The point.
  * @return            The drag and the swell.
  * @note The drag is 1 where F does not turn, and below 0 where the clock runs back. The swell is the plane on the
  *       rise. The code reads phi, the arg of w, across the point before to the point after.
  */
-static Ripple ripple_at(const MapPoint *fine, size_t count, const double *squares, size_t lane)
+static Ripple ripple_at(const MapPoint *fine, size_t count, const double *squares, size_t spot)
 {
-    const size_t low = (lane > 0u) ? (lane - 1u) : 0u;
-    const size_t high = ((lane + 1u) < (count - 1u)) ? (lane + 1u) : (count - 1u);
+    const size_t low = (spot > 0u) ? (spot - 1u) : 0u;
+    const size_t high = ((spot + 1u) < (count - 1u)) ? (spot + 1u) : (count - 1u);
     const Complex before = fine[low].w;
     const Complex after = fine[high].w;
     const double dt = TWO_PI * (squares[high] - squares[low]);
-    const double clock = 0.5 * arith_log(squares[lane]);
+    const double clock = 0.5 * arith_log(squares[spot]);
     if ((c_abs(before) == 0.0) || (c_abs(after) == 0.0) || (dt == 0.0))
     {
         const Ripple still = {1.0, 0.0};
@@ -716,9 +716,9 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
-        for (size_t lane = 1u; (lane + 1u) < fine.count; lane += 7u)
+        for (size_t spot = 1u; (spot + 1u) < fine.count; spot += 7u)
         {
-            const Ripple ripple = ripple_at(fine.points, fine.count, squares, lane);
+            const Ripple ripple = ripple_at(fine.points, fine.count, squares, spot);
             doubles_push(&every_drags, ripple.drag);
             doubles_push(&every_swells, arith_abs(ripple.swell));
         }
@@ -865,22 +865,22 @@ typedef struct
  * @brief F' at a fine point, from the step of w across it less the turn of the clock.
  *
  * @param[in] fine  The fine points [BORROWS].
- * @param[in] lane  The point.
+ * @param[in] spot  The point.
  * @param[in] dt    The fine step in t.
  * @param[in] clock theta' there.
  * @return          exp(i theta) F' at the point.
  */
-static Complex derivative_at(const MapPoint *fine, size_t lane, double dt, double clock)
+static Complex derivative_at(const MapPoint *fine, size_t spot, double dt, double clock)
 {
-    const Complex step = c_over(c_sub(fine[lane + 1u].w, fine[lane - 1u].w), 2.0 * dt);
-    return c_sub(step, c_mul(cx(0.0, clock), fine[lane].w));
+    const Complex step = c_over(c_sub(fine[spot + 1u].w, fine[spot - 1u].w), 2.0 * dt);
+    return c_sub(step, c_mul(cx(0.0, clock), fine[spot].w));
 }
 
 /** @brief Whether a fine point is a local minimum of |F|, as the Python tests it. */
-static int minimum_at(const MapPoint *fine, size_t lane)
+static int minimum_at(const MapPoint *fine, size_t spot)
 {
-    const double here = c_abs(fine[lane].w);
-    return (here < c_abs(fine[lane - 1u].w)) && (here <= c_abs(fine[lane + 1u].w));
+    const double here = c_abs(fine[spot].w);
+    return (here < c_abs(fine[spot - 1u].w)) && (here <= c_abs(fine[spot + 1u].w));
 }
 
 /**
@@ -903,23 +903,23 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
     Doubles swells = {NULL, 0u, 0u};
     Doubles twists = {NULL, 0u, 0u};
     Doubles loop = {NULL, 0u, 0u};
-    for (size_t lane = 2u; (lane + 2u) < count; lane += 1u)
+    for (size_t spot = 2u; (spot + 2u) < count; spot += 1u)
     {
-        if (!minimum_at(fine, lane))
+        if (!minimum_at(fine, spot))
         {
             continue;
         }
-        const double clock = 0.5 * arith_log(squares[lane]);
-        const double f_prime = c_abs(derivative_at(fine, lane, dt, clock));
+        const double clock = 0.5 * arith_log(squares[spot]);
+        const double f_prime = c_abs(derivative_at(fine, spot, dt, clock));
         if (f_prime == 0.0)
         {
             continue;
         }
-        const double delta = c_abs(fine[lane].w) / f_prime;
+        const double delta = c_abs(fine[spot].w) / f_prime;
         // The window is a small positive count of fine steps.
         const embed_i64 span = (embed_i64)arith_ceil((reach * delta) / dt);
         // The lanes are below 2^63.
-        const embed_i64 here = (embed_i64)lane;
+        const embed_i64 here = (embed_i64)spot;
         // The window reads at least one step on each side of the minimum, and its middle is the minimum.
         if ((span < 1) || (delta < (least * dt)) || ((delta * clock) >= 1.0) || ((here - span) < 1) ||
             ((here + span) > ((embed_i64)count - 2)))
@@ -1038,14 +1038,14 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
             (unsigned char *)map_memory(platform_cell_cleared(fine.count + 1u, 1u, platform_place_g_program_owner, 0));
         for (size_t pulse = before; pulse < pulses.count; pulse += 1u)
         {
-            for (size_t lane = pulses.values[pulse].low; lane <= pulses.values[pulse].high; lane += 1u)
+            for (size_t spot = pulses.values[pulse].low; spot <= pulses.values[pulse].high; spot += 1u)
             {
-                marks[lane] = 1u;
+                marks[spot] = 1u;
             }
         }
-        for (size_t lane = 0u; lane < fine.count; lane += 1u)
+        for (size_t spot = 0u; spot < fine.count; spot += 1u)
         {
-            covered += marks[lane];
+            covered += marks[spot];
         }
         // The count of fine points fits a machine integer.
         total += (embed_i64)fine.count;
@@ -1061,11 +1061,11 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
             inside += marks[dip];
             double low_drag = 0.0;
             double high_drag = 0.0;
-            for (size_t lane = pair->first.before; lane <= pair->second.after; lane += 1u)
+            for (size_t spot = pair->first.before; spot <= pair->second.after; spot += 1u)
             {
-                const double drag = ripple_at(fine.points, fine.count, squares, lane).drag;
-                low_drag = ((lane == pair->first.before) || (drag < low_drag)) ? drag : low_drag;
-                high_drag = ((lane == pair->first.before) || (drag > high_drag)) ? drag : high_drag;
+                const double drag = ripple_at(fine.points, fine.count, squares, spot).drag;
+                low_drag = ((spot == pair->first.before) || (drag < low_drag)) ? drag : low_drag;
+                high_drag = ((spot == pair->first.before) || (drag > high_drag)) ? drag : high_drag;
             }
             if (low_drag < 0.0)
             {
@@ -1400,16 +1400,16 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
         zeros_total += (embed_i64)zero_count(fine.points, fine.count);
         double *const squares = squares_of(at, fine.count);
         const double dt = TWO_PI * (squares[1] - squares[0]);
-        for (size_t lane = 1u; (lane + 1u) < fine.count; lane += 1u)
+        for (size_t spot = 1u; (spot + 1u) < fine.count; spot += 1u)
         {
-            const Complex w = fine.points[lane].w;
-            if (!minimum_at(fine.points, lane))
+            const Complex w = fine.points[spot].w;
+            if (!minimum_at(fine.points, spot))
             {
                 continue;
             }
-            const double clock = 0.5 * arith_log(squares[lane]);
+            const double clock = 0.5 * arith_log(squares[spot]);
             const Complex f_rel =
-                (c_abs(w) != 0.0) ? c_div(derivative_at(fine.points, lane, dt, clock), w) : cx(0.0, 0.0);
+                (c_abs(w) != 0.0) ? c_div(derivative_at(fine.points, spot, dt, clock), w) : cx(0.0, 0.0);
             if (c_zero(f_rel))
             {
                 continue;
@@ -1422,14 +1422,14 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
                                                                    source_capacity * sizeof(Source),
                                                                    platform_place_g_program_owner, 0));
             }
-            sources[source_count].time = TWO_PI * squares[lane];
+            sources[source_count].time = TWO_PI * squares[spot];
             sources[source_count].delta = delta;
             sources[source_count].clock_delta = arith_abs(delta) * clock;
             source_count += 1u;
         }
-        for (size_t lane = 0u; lane < fine.count; lane += 64u)
+        for (size_t spot = 0u; spot < fine.count; spot += 64u)
         {
-            doubles_push(&sample, TWO_PI * squares[lane]);
+            doubles_push(&sample, TWO_PI * squares[spot]);
         }
         Places idx = {NULL, 0u, 0u};
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
@@ -1759,18 +1759,18 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
         const double dt = TWO_PI * (squares[1] - squares[0]);
-        for (size_t lane = 1u; (lane + 1u) < fine.count; lane += 1u)
+        for (size_t spot = 1u; (spot + 1u) < fine.count; spot += 1u)
         {
-            const Complex w = fine.points[lane].w;
-            if (!minimum_at(fine.points, lane) || (c_abs(w) == 0.0))
+            const Complex w = fine.points[spot].w;
+            if (!minimum_at(fine.points, spot) || (c_abs(w) == 0.0))
             {
                 continue;
             }
-            const double clock = 0.5 * arith_log(squares[lane]);
-            const Complex f_rel = c_div(derivative_at(fine.points, lane, dt, clock), w);
+            const double clock = 0.5 * arith_log(squares[spot]);
+            const Complex f_rel = c_div(derivative_at(fine.points, spot, dt, clock), w);
             if (!c_zero(f_rel) && ((clock / c_abs(f_rel)) < 1.0))
             {
-                doubles_push(&sources, TWO_PI * squares[lane]);
+                doubles_push(&sources, TWO_PI * squares[spot]);
             }
         }
         zeros_located(fine.points, fine.count, squares, &gammas);
@@ -2454,13 +2454,13 @@ static void figure_of(const MapPoint *fine, const double *squares, size_t low, s
         (Complex *)map_memory(platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, 0));
     Complex *const frame =
         (Complex *)map_memory(platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, 0));
-    for (size_t lane = low; lane <= high; lane += 1u)
+    for (size_t spot = low; spot <= high; spot += 1u)
     {
-        const double clock = 0.5 * arith_log(squares[lane]);
-        portrait[lane - low] = cx(fine[lane].z, slope_at(&fine[lane], clock) / clock);
-        track[lane - low] = fine[lane].w;
-        const double phase = -theta_at(TWO_PI * squares[lane]);
-        frame[lane - low] = c_mul(fine[lane].w, cx(arith_cos(phase), arith_sin(phase)));
+        const double clock = 0.5 * arith_log(squares[spot]);
+        portrait[spot - low] = cx(fine[spot].z, slope_at(&fine[spot], clock) / clock);
+        track[spot - low] = fine[spot].w;
+        const double phase = -theta_at(TWO_PI * squares[spot]);
+        frame[spot - low] = c_mul(fine[spot].w, cx(arith_cos(phase), arith_sin(phase)));
     }
     char *const signs = (char *)map_memory(platform_cell_taken(count + 2u, platform_place_g_program_owner, 0));
     size_t sign_count = 0u;
@@ -2565,9 +2565,9 @@ static void complexes_push(Complexes *list, Complex value)
 }
 
 /** @brief The coupling zeta = 1 + (F'/F) / (i theta') at a fine point. */
-static Complex coupling_at(const MapPoint *fine, const double *squares, size_t lane)
+static Complex coupling_at(const MapPoint *fine, const double *squares, size_t spot)
 {
-    return c_plus_real(1.0, c_div(fine[lane].ratio, cx(0.0, 0.5 * arith_log(squares[lane]))));
+    return c_plus_real(1.0, c_div(fine[spot].ratio, cx(0.0, 0.5 * arith_log(squares[spot]))));
 }
 
 /** @brief The distance of a coupling from 1, as abs(zeta - 1) of Python takes it. */
@@ -2581,9 +2581,9 @@ static Complex coupling_farthest(const MapPoint *fine, const double *squares, si
 {
     Complex best = coupling_at(fine, squares, low);
     double distance = off_one(best);
-    for (size_t lane = low + 1u; lane <= high; lane += 1u)
+    for (size_t spot = low + 1u; spot <= high; spot += 1u)
     {
-        const Complex value = coupling_at(fine, squares, lane);
+        const Complex value = coupling_at(fine, squares, spot);
         const double here = off_one(value);
         if (here > distance)
         {
@@ -2595,9 +2595,9 @@ static Complex coupling_farthest(const MapPoint *fine, const double *squares, si
 }
 
 /** @brief A source placed by the step of Newton from a fine point, t - F/F'. */
-static Complex newton_source(const MapPoint *fine, const double *squares, size_t lane)
+static Complex newton_source(const MapPoint *fine, const double *squares, size_t spot)
 {
-    return c_real_less(TWO_PI * squares[lane], c_div(cx(1.0, 0.0), fine[lane].ratio));
+    return c_real_less(TWO_PI * squares[spot], c_div(cx(1.0, 0.0), fine[spot].ratio));
 }
 
 /**
@@ -2727,9 +2727,9 @@ static void hermite_left(const MapPoint *fine, size_t count, const double *squar
     const size_t low = miss->first.before;
     const size_t high = miss->second.after;
     Complex least = coupling_at(fine, squares, low);
-    for (size_t lane = low + 1u; lane <= high; lane += 1u)
+    for (size_t spot = low + 1u; spot <= high; spot += 1u)
     {
-        const Complex value = coupling_at(fine, squares, lane);
+        const Complex value = coupling_at(fine, squares, spot);
         if (value.re < least.re)
         {
             least = value;
@@ -2761,14 +2761,14 @@ static void hermite_left(const MapPoint *fine, size_t count, const double *squar
     Range cosines = {0.0, 0.0};
     Range drags = {0.0, 0.0};
     Range swells = {0.0, 0.0};
-    for (size_t lane = low; lane <= high; lane += 1u)
+    for (size_t spot = low; spot <= high; spot += 1u)
     {
-        const double size = c_abs(fine[lane].w);
-        const Ripple ripple = ripple_at(fine, count, squares, lane);
-        const int first = lane == low;
+        const double size = c_abs(fine[spot].w);
+        const Ripple ripple = ripple_at(fine, count, squares, spot);
+        const int first = spot == low;
         range_take(&sizes, size, first);
-        range_take(&levels, (fine[lane].z - (2.0 * fine[lane].w.re)) / (2.0 * size), first);
-        range_take(&cosines, fine[lane].w.re / size, first);
+        range_take(&levels, (fine[spot].z - (2.0 * fine[spot].w.re)) / (2.0 * size), first);
+        range_take(&cosines, fine[spot].w.re / size, first);
         range_take(&drags, ripple.drag, first);
         range_take(&swells, ripple.swell, first);
     }
@@ -2896,22 +2896,22 @@ typedef struct
  */
 static void twist_check(const MapPoint *fine, size_t count, const double *squares, double dt, TwistTally *tally)
 {
-    for (size_t lane = 1u; (lane + 1u) < count; lane += 97u)
+    for (size_t spot = 1u; (spot + 1u) < count; spot += 97u)
     {
-        const Ripple ripple = ripple_at(fine, count, squares, lane);
+        const Ripple ripple = ripple_at(fine, count, squares, spot);
         doubles_push(&tally->courses, arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag))));
-        complexes_push(&tally->coupling, coupling_at(fine, squares, lane));
-        const Complex before = fine[lane - 1u].w;
-        const Complex after = fine[lane + 1u].w;
+        complexes_push(&tally->coupling, coupling_at(fine, squares, spot));
+        const Complex before = fine[spot - 1u].w;
+        const Complex after = fine[spot + 1u].w;
         if ((c_abs(before) == 0.0) || (c_abs(after) == 0.0))
         {
             continue;
         }
         const Complex ratio = c_div(after, before);
-        const double clock = 0.5 * arith_log(squares[lane]);
+        const double clock = 0.5 * arith_log(squares[spot]);
         const Complex seen =
             c_sub(c_over(cx(arith_log(c_abs(after) / c_abs(before)), c_angle(ratio)), 2.0 * dt), cx(0.0, clock));
-        doubles_push(&tally->diffs, c_abs(c_sub(fine[lane].ratio, seen)) / clock);
+        doubles_push(&tally->diffs, c_abs(c_sub(fine[spot].ratio, seen)) / clock);
     }
 }
 
@@ -2928,18 +2928,18 @@ static void twist_check(const MapPoint *fine, size_t count, const double *square
  */
 static void twist_halves(const MapPoint *fine, size_t count, const double *squares, double dt, TwistTally *tally)
 {
-    for (size_t lane = 1u; (lane + 1u) < count; lane += 1u)
+    for (size_t spot = 1u; (spot + 1u) < count; spot += 1u)
     {
-        if (!minimum_at(fine, lane) || c_zero(fine[lane].ratio))
+        if (!minimum_at(fine, spot) || c_zero(fine[spot].ratio))
         {
             continue;
         }
-        const Complex source = newton_source(fine, squares, lane);
+        const Complex source = newton_source(fine, squares, spot);
         const double delta = source.im;
-        const double clock = 0.5 * arith_log(squares[lane]);
+        const double clock = 0.5 * arith_log(squares[spot]);
         // The reach and the center are small counts of fine steps.
         const embed_i64 reach = (embed_i64)arith_ceil((3.0 * arith_abs(delta)) / dt);
-        const embed_i64 centre = (embed_i64)lane + py_round((source.re - (TWO_PI * squares[lane])) / dt);
+        const embed_i64 centre = (embed_i64)spot + py_round((source.re - (TWO_PI * squares[spot])) / dt);
         if (((arith_abs(delta) * clock) >= 1.0) || (reach < 4) || ((centre - reach) < 0) ||
             ((centre + reach) >= (embed_i64)count))
         {

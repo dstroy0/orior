@@ -56,7 +56,7 @@ static EmbedTurnstiles s_place_turnstiles;
 static embed_atomic_u32 s_place_ticket;
 
 // the place of the profile `profile` given back
-static void profile_place_given(CliProfile *profile)
+static void profile_place_given(const CliProfile *profile)
 {
     // the profile lies in the table of the places, at or past its start
     cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[profile - s_profiles]);

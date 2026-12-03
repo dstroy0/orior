@@ -30,9 +30,9 @@ typedef struct
 
 // the empty gave passed out where the cells cannot meet a run, which every run of git refuses. No call writes it:
 // cli_git_result returns before it writes a result that is this one, and cli_git_free lets go of none of it
-static const char s_nothing[1] = {'\0'};
-// Explicit cast gives the read-only empty text the type of a result's text, which no reader writes
-static const CliGitResult s_refused = {(char *)s_nothing, 0ULL, 1, (char *)s_nothing, 0ULL, 0};
+static char s_nothing[1] = {'\0'};
+// a result as every run passes one out, so that a caller reads it as any other
+static CliGitResult s_refused = {s_nothing, 0ULL, 1, s_nothing, 0ULL, 0};
 
 void cli_git_text_begin(const CliGitTextCfg *args)
 {
@@ -126,15 +126,13 @@ CliGitResult *cli_git_alloc(void)
     CliGitWorkState *const work_state = g_platform_guard->temporary_buf_alloc(sizeof(*work_state), g_cli_git_owner);
     if (work_state == NULL)
     {
-        // Explicit cast passes out the read-only refusal, which no call writes
-        return (CliGitResult *)&s_refused;
+        return &s_refused;
     }
     platform_text_begun(&work_state->out, CLI_GIT_OUT, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (work_state->out.cell == NULL)
     {
         g_platform_guard->persistent_buf_release(work_state, g_cli_git_owner);
-        // Explicit cast passes out the read-only refusal, which no call writes
-        return (CliGitResult *)&s_refused;
+        return &s_refused;
     }
     work_state->out.cell[0] = '\0';
     work_state->err[0] = '\0';

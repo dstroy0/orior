@@ -284,8 +284,8 @@ void x11_change_attributes(X11Wire *wire, X11Id window, const X11Attributes *att
 void x11_destroy_window(X11Wire *wire, X11Id window);
 void x11_map_window(X11Wire *wire, X11Id window);
 void x11_unmap_window(X11Wire *wire, X11Id window);
-// the window's place and sides and stack mode, each where `mask` has its bit
-void x11_configure_window(X11Wire *wire, X11Id window, unsigned int mask, int x, int y, unsigned int width,
+// the window's place and sides and stack mode, each where `value_mask` has its bit
+void x11_configure_window(X11Wire *wire, X11Id window, unsigned int value_mask, int x, int y, unsigned int width,
                           unsigned int height);
 // `width` and `height` of the drawable: 1, or 0
 int x11_get_geometry(X11Wire *wire, X11Id drawable, unsigned int *width, unsigned int *height);
@@ -295,11 +295,11 @@ void x11_change_property(X11Wire *wire, X11Id window, X11Id property, X11Id type
 // the property read from its start, of any type where `type` is X11_NONE: 1, or 0
 int x11_get_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, X11Property *property_out);
 X11Id x11_get_selection_owner(X11Wire *wire, X11Id selection);
-// a ClientMessage of format 32 about `window` of `type` with `data`, sent to `destination` for `mask`
-void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 mask, X11Id window, X11Id type,
+// a ClientMessage of format 32 about `window` of `type` with `data`, sent to `destination` for `event_mask`
+void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 event_mask, X11Id window, X11Id type,
                         const embed_u32 data[5]);
-// the pointer grabbed to `window` with its events of `mask`, confined to `confine`: the status of the grab, or -1
-int x11_grab_pointer(X11Wire *wire, X11Id window, int owner_events, unsigned int mask, X11Id confine);
+// the pointer grabbed to `window` with its events of `event_mask`, confined to `confine`: the status of the grab, or -1
+int x11_grab_pointer(X11Wire *wire, X11Id window, int owner_events, unsigned int event_mask, X11Id confine);
 void x11_ungrab_pointer(X11Wire *wire);
 // `x`, `y` of `from` as a place of `to`, into `to_x`, `to_y`: 1, or 0
 int x11_translate(X11Wire *wire, X11Id from, X11Id to, int x, int y, int *to_x, int *to_y);
@@ -319,8 +319,8 @@ int x11_put_image(X11Wire *wire, const X11ImageCfg *cfg);
 void x11_put_bitmap_cleared(X11Wire *wire, X11Id pixmap, X11Id gc, unsigned int width, unsigned int height);
 void x11_create_colormap(X11Wire *wire, X11Id colormap, X11Id window, X11Id visual);
 void x11_free_colormap(X11Wire *wire, X11Id colormap);
-// a cursor of `source` through `mask`, with the colors of its fore and its back black, its hot spot at 0, 0
-void x11_create_cursor(X11Wire *wire, X11Id cursor, X11Id source, X11Id mask);
+// a cursor of `source` through `mask_pixmap`, with the colors of its fore and its back black, its hot spot at 0, 0
+void x11_create_cursor(X11Wire *wire, X11Id cursor, X11Id source, X11Id mask_pixmap);
 void x11_free_cursor(X11Wire *wire, X11Id cursor);
 // whether the server has the extension `name`, and its opcode, its first event and its first error
 int x11_query_extension(X11Wire *wire, const char *name, unsigned int *opcode, unsigned int *first_event,
@@ -334,8 +334,8 @@ int x11_xi_query_version(X11Wire *wire, unsigned int opcode, unsigned int major,
 // `monitors`, as many as `max`, the server's primary first. Returns their count, or 0 where the server refused it
 unsigned int x11_randr_monitors(X11Wire *wire, unsigned int opcode, X11Id root, X11Rectangle *monitors,
                                 unsigned int max);
-// XISelectEvents on `window` of the events of `mask`, one word of the types of XI 2, for `device`
-void x11_xi_select_events(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int device, embed_u32 mask);
+// XISelectEvents on `window` of the events of `event_mask`, one word of the types of XI 2, for `device`
+void x11_xi_select_events(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int device, embed_u32 event_mask);
 // The raw value of the axis `axis` of a RawEvent of XI 2. The call reads it from the event's valuator mask and its
 // list of raw values, as wireToRawEvent of libXi reads them. Returns 1 with the value in `value`, or 0 where the event
 // has no such axis

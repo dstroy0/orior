@@ -22,7 +22,7 @@ typedef struct
     VerbaLinea *out;
     unsigned long long fallback_u64;
     CliDebugPathWritten named;
-    void *context;
+    const void *context;
     const char *path;
     unsigned int one;
 } DebugRequestsCtx;

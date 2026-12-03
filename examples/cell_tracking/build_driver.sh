@@ -137,7 +137,7 @@ case "$(uname -s)" in
         DAEMON_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${FUNCTIONAL_INCLUDES[@]}")
         SUFFIX=
         # a program of Linux links no C library, its static link in EXACT_TYPES_LIBRARIES; macOS keeps its libraries
-        if [ "$(uname -s)" = Linux ]; then
+        if [[ "$(uname -s)" = Linux ]]; then
             DAEMON_LIBRARIES=()
         else
             DAEMON_LIBRARIES=(-ldl -lpthread)

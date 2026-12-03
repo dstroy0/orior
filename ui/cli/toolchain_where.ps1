@@ -26,7 +26,7 @@ function Get-ToolchainImp {
 function Get-ToolchainPath([string]$Tool, [string]$Program = "") {
     $imp = Get-ToolchainImp
     if (-not (Test-Path $imp)) {
-        Write-Host "  no $Tool is looked up: this tree has no imp built (harness.py build cli)"
+        [Console]::Error.WriteLine("  no $Tool is looked up: this tree has no imp built (harness.py build cli)")
         return $null
     }
     $words = @("file", "toolchains", "where", $Tool)
@@ -35,7 +35,7 @@ function Get-ToolchainPath([string]$Tool, [string]$Program = "") {
     }
     $found = & $imp @words
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "  harness.py doctor names each toolchain that is missing, and how to get it"
+        [Console]::Error.WriteLine("  harness.py doctor names each toolchain that is missing, and how to get it")
         return $null
     }
     return ($found | Select-Object -First 1)
@@ -54,7 +54,7 @@ function Get-ToolchainVcvars {
     }
     $vcvars = Join-Path $vc "Auxiliary\Build\vcvars64.bat"
     if (-not (Test-Path $vcvars)) {
-        Write-Host "  the MSVC at $cl has no vcvars64.bat at $vcvars"
+        [Console]::Error.WriteLine("  the MSVC at $cl has no vcvars64.bat at $vcvars")
         return $null
     }
     return $vcvars

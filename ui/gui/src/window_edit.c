@@ -194,11 +194,12 @@ int window_actions_open(const GuiWindowCtx *args)
     cli_menus_own_begin();
     for (int at = 0; at < count; at += 1)
     {
-        char *const end = (char *)cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = sizeof(titles), .byte = '\n'});
-        if (end == NULL)
+        const char *const found = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = sizeof(titles), .byte = '\n'});
+        if (found == NULL)
         {
             break;
         }
+        char *const end = &titles[found - titles];
         *end = '\0';
         cli_menus_own_row(
             &(CliMenusCfg){.item = &(CliItem){line, "quick-fix-apply", "", line, "", "", 0, 0, 0, 0, 0u}});

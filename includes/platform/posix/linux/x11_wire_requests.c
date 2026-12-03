@@ -189,11 +189,11 @@ void x11_unmap_window(X11Wire *wire, X11Id window)
     x11_window_request(wire, 10u, window);
 }
 
-void x11_configure_window(X11Wire *wire, X11Id window, unsigned int mask, int x, int y, unsigned int width,
+void x11_configure_window(X11Wire *wire, X11Id window, unsigned int value_mask, int x, int y, unsigned int width,
                           unsigned int height)
 {
     const unsigned int known =
-        mask & (X11_CONFIG_X | X11_CONFIG_Y | X11_CONFIG_WIDTH | X11_CONFIG_HEIGHT | X11_CONFIG_STACK_MODE);
+        value_mask & (X11_CONFIG_X | X11_CONFIG_Y | X11_CONFIG_WIDTH | X11_CONFIG_HEIGHT | X11_CONFIG_STACK_MODE);
     unsigned int values = 0u;
     for (unsigned int bit = 1u; bit <= X11_CONFIG_STACK_MODE; bit <<= 1u)
     {
@@ -348,7 +348,7 @@ X11Id x11_get_selection_owner(X11Wire *wire, X11Id selection)
     return x11_reply(wire, wire->sent, head) ? x11_u32(head + 8) : X11_NONE;
 }
 
-void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 mask, X11Id window, X11Id type,
+void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 event_mask, X11Id window, X11Id type,
                         const embed_u32 data[5])
 {
     if (!x11_request(wire, 25u, 0u, 11ULL))
@@ -356,7 +356,7 @@ void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 mask, X11Id 
         return;
     }
     x11_put32(wire, destination);
-    x11_put32(wire, mask);
+    x11_put32(wire, event_mask);
     // the event: its code, its format, a sequence of 0, its window, its type and its 20 bytes of data
     x11_put8(wire, X11_CLIENT_MESSAGE);
     x11_put8(wire, 32u);
@@ -369,7 +369,7 @@ void x11_client_message(X11Wire *wire, X11Id destination, embed_u32 mask, X11Id 
     }
 }
 
-int x11_grab_pointer(X11Wire *wire, X11Id window, int owner_events, unsigned int mask, X11Id confine)
+int x11_grab_pointer(X11Wire *wire, X11Id window, int owner_events, unsigned int event_mask, X11Id confine)
 {
     unsigned char head[32];
     // Explicit cast writes the BOOL of owner-events
@@ -378,7 +378,7 @@ int x11_grab_pointer(X11Wire *wire, X11Id window, int owner_events, unsigned int
         return -1;
     }
     x11_put32(wire, window);
-    x11_put16(wire, mask & 0xffffu);
+    x11_put16(wire, event_mask & 0xffffu);
     // the pointer and the keyboard go on Asynchronous, and the grab has no cursor of its own and the time CurrentTime
     x11_put8(wire, 1u);
     x11_put8(wire, 1u);
@@ -622,7 +622,7 @@ void x11_free_colormap(X11Wire *wire, X11Id colormap)
     x11_free_request(wire, 79u, colormap);
 }
 
-void x11_create_cursor(X11Wire *wire, X11Id cursor, X11Id source, X11Id mask)
+void x11_create_cursor(X11Wire *wire, X11Id cursor, X11Id source, X11Id mask_pixmap)
 {
     if (!x11_request(wire, 93u, 0u, 8ULL))
     {
@@ -630,7 +630,7 @@ void x11_create_cursor(X11Wire *wire, X11Id cursor, X11Id source, X11Id mask)
     }
     x11_put32(wire, cursor);
     x11_put32(wire, source);
-    x11_put32(wire, mask);
+    x11_put32(wire, mask_pixmap);
     // the fore and the back black, and the hot spot at 0, 0
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
@@ -738,7 +738,7 @@ unsigned int x11_randr_monitors(X11Wire *wire, unsigned int opcode, X11Id root, 
     return count;
 }
 
-void x11_xi_select_events(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int device, embed_u32 mask)
+void x11_xi_select_events(X11Wire *wire, unsigned int opcode, X11Id window, unsigned int device, embed_u32 event_mask)
 {
     // the header, the window, one mask, and the mask's device, its length and its one word
     if (!x11_request(wire, opcode, 46u, 5ULL))
@@ -750,7 +750,7 @@ void x11_xi_select_events(X11Wire *wire, unsigned int opcode, X11Id window, unsi
     x11_put16(wire, 0u);
     x11_put16(wire, device);
     x11_put16(wire, 1u);
-    x11_put32(wire, mask);
+    x11_put32(wire, event_mask);
 }
 
 int x11_xi_raw_axis(const X11Event *event, unsigned int axis, double *value)
@@ -761,9 +761,9 @@ int x11_xi_raw_axis(const X11Event *event, unsigned int axis, double *value)
         return 0;
     }
     const unsigned long long mask_bytes = (unsigned long long)x11_u16(event->record + 22) * 4ULL;
-    const unsigned char *const mask = event->record + 32;
+    const unsigned char *const valuator_bits = event->record + 32;
     if (((32ULL + mask_bytes) > event->record_length) || (axis >= (mask_bytes * 8ULL)) ||
-        !(mask[axis / 8u] & (1u << (axis % 8u))))
+        !(valuator_bits[axis / 8u] & (1u << (axis % 8u))))
     {
         return 0;
     }
@@ -771,7 +771,7 @@ int x11_xi_raw_axis(const X11Event *event, unsigned int axis, double *value)
     unsigned long long before = 0ULL;
     for (unsigned long long bit = 0ULL; bit < (mask_bytes * 8ULL); bit += 1ULL)
     {
-        const int set = (mask[bit / 8u] & (1u << (bit % 8u))) != 0;
+        const int set = (valuator_bits[bit / 8u] & (1u << (bit % 8u))) != 0;
         bits += set ? 1ULL : 0ULL;
         before += (set && (bit < axis)) ? 1ULL : 0ULL;
     }

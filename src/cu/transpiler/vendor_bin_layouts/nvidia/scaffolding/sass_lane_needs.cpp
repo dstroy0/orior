@@ -129,7 +129,7 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned int places = 0u;
     SassTarget *const generator = sass_target();
-    if ((generator == NULL) || (generator->decided(&loaded.layout, &places, &items) == 0))
+    if ((generator == nullptr) || (generator->decided(&loaded.layout, &places, &items) == 0))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -212,7 +212,7 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     SassTarget *const generator = sass_target();
-    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
+    const Ruleset *const rules = (generator != nullptr) ? generator->ruleset(1) : nullptr;
     if (rules == NULL)
     {
         return 1;
@@ -272,7 +272,7 @@ int program_main(int argc, char **argv)
     // SASS answers 0 to program_unit_written. Its resident reaches it already built, in the cubin of the own compiler
     // of the part, and the program writes the lane into that. A count of such a form as a blocker reads the item list
     // of the lane. The question is what program() puts to the ruleset
-    const int writes_unit = (generator != NULL) && generator->program_unit_written();
+    const int writes_unit = (generator != nullptr) && generator->program_unit_written();
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line,

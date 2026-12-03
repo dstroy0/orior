@@ -163,7 +163,7 @@ struct CliDebugOutErrMsgIdCfg
     VerbaLinea *err_msg;
     unsigned long long id;
     CliDebugPathWritten named;
-    void *context;
+    const void *context;
     long long frame;
     const char *name;
 };
@@ -206,7 +206,7 @@ struct CliDebugOutErrMsgIdThreadCfg
     unsigned long long id;
     long long thread;
     CliDebugPathWritten named;
-    void *context;
+    const void *context;
 };
 
 struct CliDebugRootJsonCfg

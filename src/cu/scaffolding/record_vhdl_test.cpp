@@ -546,7 +546,7 @@ static void vhdl_run(void *context, const HostProgram *host_program, int reuse, 
     unsigned int live = 0u;
     PlatformText text;
     platform_text_begun(&text, VHDL_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    const int wrote = (generator != NULL) && (generator->ruleset(1) != NULL) &&
+    const int wrote = (generator != nullptr) && (generator->ruleset(1) != nullptr) &&
                       generator->program(layout, &target, "", &text, &places, &live);
     RecordImage image;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &image, .bytes = sizeof(image), .val = 0);
@@ -978,7 +978,8 @@ int program_main(int argc, char **argv)
     if (place.synthesis != 0)
     {
         YosysScript *const yosys = yosys_script();
-        place.synthesis = (yosys != NULL) && yosys->synthesis("synth.v", "cycle_program_unit", "memories.log", &script);
+        place.synthesis =
+            (yosys != nullptr) && yosys->synthesis("synth.v", "cycle_program_unit", "memories.log", &script);
         place.script = platform_text_bytes(&script);
         place.script_length = platform_text_size(&script);
     }
