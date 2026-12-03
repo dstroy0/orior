@@ -494,6 +494,23 @@ def titled_window(process_id, wanted):
     return found[0] if found else (0, "")
 
 
+def windows_of(process_id):
+    """The handle of each visible top-level window of a process that is no tool window, in the system's order. The
+    pointer's surface is a tool window, and thus it is not among them."""
+    found = []
+
+    def seen(handle, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+        if (owner.value == process_id and user32.IsWindowVisible(handle)
+                and not user32.GetWindowLongPtrW(handle, GWL_EXSTYLE) & WS_EX_TOOLWINDOW):
+            found.append(handle)
+        return True
+
+    user32.EnumWindows(ENUM_WINDOWS(seen), 0)
+    return found
+
+
 def dialogs_closed(process_id):
     """Each visible dialog of a process asked to close, as its close box asks it. The system's picker is one. The count
     of them."""
