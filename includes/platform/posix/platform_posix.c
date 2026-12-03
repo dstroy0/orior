@@ -205,6 +205,35 @@ int platform_environment_set(const char *name, const char *value)
     return kernel_setenv(name, value) == 0;
 }
 
+unsigned long long platform_locale(char *out, unsigned long long capacity)
+{
+    static const char *const s_names[3] = {"LC_ALL", "LC_MESSAGES", "LANG"};
+    unsigned long long length = 0ULL;
+    for (unsigned int at = 0u; (at < 3u) && (length == 0ULL); at += 1u)
+    {
+        length = platform_environment(s_names[at], out, capacity);
+    }
+    // the C and POSIX locales name no language
+    if ((length == 0ULL) || EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = out, .other = "C", .cap = (size_t)capacity) ||
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = out, .other = "POSIX", .cap = (size_t)capacity))
+    {
+        if (capacity != 0ULL)
+        {
+            out[0] = '\0';
+        }
+        return 0ULL;
+    }
+    // the tag ends before the encoding or the modifier, as in en_US.UTF-8 or de_DE@euro
+    const size_t kept = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = out, .other = ".@", .cap = (size_t)length);
+    out[kept] = '\0';
+    const char *const underscore = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = out, .cap = kept, .byte = '_');
+    if (underscore != NULL)
+    {
+        out[underscore - out] = '-';
+    }
+    return (unsigned long long)kept;
+}
+
 unsigned long long platform_environment(const char *name, char *out, unsigned long long capacity)
 {
     const char *const value = kernel_getenv(name);

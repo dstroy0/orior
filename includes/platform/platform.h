@@ -239,6 +239,12 @@ unsigned long long platform_environment(const char *name, char *out, unsigned lo
 // answer is 1, or 0 where the system refused
 int platform_environment_set(const char *name, const char *value);
 
+// The language of the person at the machine as a BCP 47 tag, such as en-US, into `out` of `capacity` bytes,
+// terminated. Windows gives the locale of the user. A POSIX system gives the first of LC_ALL, LC_MESSAGES and LANG
+// that has a value. The call cuts off its encoding and makes its underscore a hyphen. The answer is the tag's length, or 0 where the
+// system names none or the tag does not fit
+unsigned long long platform_locale(char *out, unsigned long long capacity);
+
 // a handler of a signal, which hears the number of the signal
 typedef void (*PlatformSignalHandler)(int number);
 

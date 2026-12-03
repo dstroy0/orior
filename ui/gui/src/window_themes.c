@@ -285,7 +285,7 @@ EMBED_INLINE int window_theme_new_run(const GuiWindowCtx *args)
                                        .from = window->theme_chosen, .name = name);
     if (at == window->themes.count)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The theme list is full.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.full"), .failed = 1});
         return 0;
     }
     EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
@@ -343,7 +343,7 @@ EMBED_INLINE int window_theme_import_run(const GuiWindowCtx *args)
     }
     else
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The clipboard does not contain a theme.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.clipboard-no-theme"), .failed = 1});
     }
     g_platform_guard->persistent_buf_release(cell, g_cli_view_owner);
     return taken;
@@ -486,7 +486,7 @@ int window_theme_run(const GuiWindowCtx *args)
     {
         if ((args->count == 0u) || (args->words[0][0] == '\0'))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Type a file name pattern for the icon.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.icon-pattern-needed"), .failed = 1});
             return 0;
         }
         const unsigned int at = EMBED_CALL(window_theme_own, GuiWindowCtx, .window = window);

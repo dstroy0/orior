@@ -49,6 +49,7 @@
     owner_(g_cli_lsp_files_owner, "cli_lsp_files")                       \
     owner_(g_cli_machine_owner, "cli_machine")                           \
     owner_(g_cli_maven_model_owner, "cli_maven_model")                   \
+    owner_(g_cli_messages_owner, "cli_messages")                         \
     owner_(g_cli_notebook_owner, "cli_notebooks")                        \
     owner_(g_cli_notebook_open_owner, "cli_notebook_open")               \
     owner_(g_cli_overseer_owner, "cli_overseer")                         \

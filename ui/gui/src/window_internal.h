@@ -43,6 +43,7 @@
 #include "../../cli/src/machine/settings_sync.h"
 #include "../../cli/src/machine/state.h"
 #include "../../cli/src/machine/trust.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/plugins/plugins.h"
 #include "../../cli/src/plugins/templates.h"
 #include "../../cli/src/preview/preview.h"
@@ -80,6 +81,8 @@
 #define GUI_WINDOW_LATTICE_KEY "freeze-lattice"
 #define GUI_WINDOW_AUTHORS_KEY "git-authors"
 #define GUI_WINDOW_ZOOM_KEY "zoom"
+// the locale of the messages, a BCP 47 tag such as de or pt-BR, or system
+#define GUI_WINDOW_LANGUAGE_KEY "language"
 #define GUI_WINDOW_BAR_KEY "opacity.bar"
 #define GUI_WINDOW_EDITOR_KEY "opacity.editor"
 #define GUI_WINDOW_COLOR_KEY "color."

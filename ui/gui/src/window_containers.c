@@ -53,7 +53,7 @@ EMBED_INLINE int window_containers_terminal(const GuiWindowCtx *args)
     if (!cli_terminal_tabs_run(
             &(CliTerminalTabsCfg){.name = line.word[0], .words = line.word + 1, .count = line.count - 1u}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The terminal has no room for the command.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("terminal.no-room"), .failed = 1});
         return 0;
     }
     EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
@@ -72,7 +72,7 @@ EMBED_INLINE int window_containers_folder(const GuiWindowCtx *args)
     mmgr_line_put(&line, args->words[1]);
     if (mmgr_line_finish(&line) == 0ULL)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The container's folder is longer than a path.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("containers.folder-too-long"), .failed = 1});
         return 0;
     }
     const char *const words[1] = {far};
@@ -101,7 +101,7 @@ int window_containers_run(const GuiWindowCtx *args)
             const int pods = EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "pods");
             if (!pods && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "docker"))
             {
-                cli_notice_post(&(CliNoticesCfg){.text = "Type docker or pods.", .failed = 1});
+                cli_notice_post(&(CliNoticesCfg){.text = cli_message("containers.type-needed"), .failed = 1});
                 return 2;
             }
             EMBED_CALL(cli_containers_pane.kind_set, CliContainersPaneCfg,
@@ -109,7 +109,7 @@ int window_containers_run(const GuiWindowCtx *args)
         }
         else if (!EMBED_CALL(cli_containers_pane.read, CliContainersPaneCfg, .kind = 0u))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The list is read now.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("containers.refreshing"), .failed = 1});
             return 2;
         }
         EMBED_CALL(window_containers_shown, GuiWindowCtx, .window = window);
@@ -142,7 +142,7 @@ int window_containers_run(const GuiWindowCtx *args)
     const char *const act = name + sizeof("container-") - 1u;
     if (!EMBED_CALL(cli_containers_pane.act, CliContainersPaneCfg, .act = act, .name = args->words[0]))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "A read or an act of the Containers pane runs now.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("containers.busy"), .failed = 1});
         return 2;
     }
     EMBED_CALL(window_containers_shown, GuiWindowCtx, .window = window);

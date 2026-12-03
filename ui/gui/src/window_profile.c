@@ -31,7 +31,7 @@ EMBED_INLINE int window_profile_started(const GuiWindowCtx *args)
     unsigned long long row = 0ULL;
     if (!EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &row))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Open a file to profile.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("profile.no-file"), .failed = 1});
         return 0;
     }
     char language[CLI_NAME_MAX_LEN];
@@ -39,7 +39,7 @@ EMBED_INLINE int window_profile_started(const GuiWindowCtx *args)
                     .id_out = language) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "python", .cap = 8ULL}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Profile File profiles a Python file.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("profile.python-only"), .failed = 1});
         return 0;
     }
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -71,7 +71,7 @@ EMBED_INLINE int window_profile_opened(const GuiWindowCtx *args)
     }
     if (!row.placed)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The function's file is not in the tree.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("profile.file-outside"), .failed = 1});
         return 0;
     }
     const CliPosition place = {row.line, 0ULL};
@@ -107,7 +107,7 @@ int window_profile_run(const GuiWindowCtx *args)
         EMBED_CALL(cli_profile_pane.status, CliProfilePaneCfg, .status_out = &status);
         if (!status.running)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "No profile runs.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("profile.not-running"), .failed = 1});
             return 2;
         }
         EMBED_CALL(cli_profile_pane.stop, CliProfilePaneCfg, .root = cli_command_line_root());

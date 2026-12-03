@@ -87,16 +87,14 @@ int window_sql_run(const GuiWindowCtx *args)
     if ((key == NULL) ||
         !cli_view_cursor(&(CliViewCursorCfg){.key = key, .cursor = &run.cursor, .anchor = &run.anchor}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "No SQL file is open in the editor.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("sql.no-file"), .failed = 1});
         return 0;
     }
     (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = window_sql_text,
                      .context = &run);
     if (!run.started)
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = "The Database pane runs no SQL now: choose a connection, or wait for the run before.",
-            .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("sql.busy"), .failed = 1});
     }
     return run.started;
 }
@@ -164,7 +162,7 @@ int window_actions_open(const GuiWindowCtx *args)
     if ((key == NULL) || !EMBED_CALL(cli_view_full_type.serve, CliViewFullTypeCfg, .key = key, .full_out = path) ||
         !cli_view_cursor(&(CliViewCursorCfg){.key = key, .cursor = &cursor, .anchor = &anchor}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "No file is open in the editor.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-file"), .failed = 1});
         return 0;
     }
     const int before = (anchor.line < cursor.line) || ((anchor.line == cursor.line) && (anchor.col < cursor.col));
@@ -288,7 +286,7 @@ int window_problem_go(const GuiWindowCtx *args)
     const WindowProblemPlace *const chosen = near.found ? &near : (wrapped.found ? &wrapped : NULL);
     if ((chosen == NULL) || !cli_servers_problems_row(&(CliServersProblemsCfg){.at = chosen->at, .row = &row}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The project has no problems.", .failed = 0});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("problems.none"), .failed = 0});
         return 0;
     }
     const CliPosition place = {row.line, row.col};
@@ -461,9 +459,7 @@ int window_status_run(const GuiWindowCtx *args)
         (args->count != 0u) ? EMBED_CALL(window_status_item, GuiWindowCtx, .name = args->words[0]) : GUI_STATUS_ITEMS;
     if (item == GUI_STATUS_ITEMS)
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = "Name an item: lock, indentation, encoding, line-ends, selection, cursor, focus or memory.",
-            .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("status.item-needed"), .failed = 1});
         return 0;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "status-show"))
@@ -487,7 +483,7 @@ int window_status_run(const GuiWindowCtx *args)
     const unsigned int to = left ? at + 1u : ((right && (at > 0u)) ? at - 1u : at);
     if (!left && !right)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Move the item to the left or the right.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("status.side-needed"), .failed = 1});
         return 0;
     }
     if ((to < GUI_STATUS_ITEMS) && (to != at))
@@ -557,7 +553,7 @@ void window_macro_recorded(const GuiWindowCtx *args)
     if (!mmgr_line_ok(&line))
     {
         window->macro_recording = 0;
-        cli_notice_post(&(CliNoticesCfg){.text = "The macro is full. The macro recording stopped.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("macro.full"), .failed = 1});
         window->macro[window->macro_length] = '\0';
         return;
     }
@@ -787,7 +783,7 @@ int window_edit_run(const GuiWindowCtx *args)
             (args->count >= 2u) ? cellul.to_ulong(&(TransfiguroCfg){.src = args->words[1], .end = &stop}) : 0ULL;
         if ((stop == NULL) || (stop == args->words[1]))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Type the file path and the snapshot ID.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("history.words-needed"), .failed = 1});
             return 0;
         }
         if (difference)
@@ -806,7 +802,7 @@ int window_edit_run(const GuiWindowCtx *args)
         char path[CLI_PATH_MAX_LEN];
         if ((displayed < 0) || !cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path}))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "No file is open in the editor.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-file"), .failed = 1});
             return 0;
         }
         unsigned long long stamps[GUI_WINDOW_SNAPSHOTS];
@@ -815,7 +811,7 @@ int window_edit_run(const GuiWindowCtx *args)
                        .path = path, .stamps_out = stamps, .capacity = GUI_WINDOW_SNAPSHOTS);
         if (count == 0u)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Local History has no snapshots of this file.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("history.none"), .failed = 1});
             return 0;
         }
         // with no word and more than one save, the saves open in a menu to choose from
@@ -845,7 +841,7 @@ int window_edit_run(const GuiWindowCtx *args)
                             PLATFORM_TIER_TEMPORARY);
         if (text.cell == NULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The window cannot read the clipboard.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("clipboard.unreadable"), .failed = 1});
             return 0;
         }
         (void)cli_clipboard_text_read(&(CliCtx){.text_verba_linea_pointer = &text.line});
@@ -853,7 +849,7 @@ int window_edit_run(const GuiWindowCtx *args)
         int opened = 0;
         if (length == 0ULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The clipboard does not contain text.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("clipboard.no-text"), .failed = 1});
         }
         else
         {
@@ -869,16 +865,14 @@ int window_edit_run(const GuiWindowCtx *args)
         if (window->macro_recording)
         {
             window->macro_recording = 0;
-            cli_notice_post(&(CliNoticesCfg){.text = "The window recorded the macro.", .failed = 0});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("macro.recorded"), .failed = 0});
         }
         else
         {
             window->macro_length = 0ULL;
             window->macro[0] = '\0';
             window->macro_recording = 1;
-            cli_notice_post(&(CliNoticesCfg){
-                .text = "Macro recording started. The window records the keys and the text that you type.",
-                .failed = 0});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("macro.recording"), .failed = 0});
         }
         return 1;
     }
@@ -945,7 +939,7 @@ int window_edit_run(const GuiWindowCtx *args)
         }
         if (window->macro_length == 0ULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Record a macro first.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("macro.none"), .failed = 1});
             return 0;
         }
         char key[CLI_PATH_MAX_LEN];
@@ -993,7 +987,7 @@ int window_edit_run(const GuiWindowCtx *args)
         if ((mmgr_line_finish(&keyed) == 0ULL) ||
             !EMBED_CALL(window_macro_bind, GuiWindowCtx, .name = first, .value = keys))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The window cannot keep keys for more macros.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("macro.keys-full"), .failed = 1});
             return 0;
         }
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = keys);

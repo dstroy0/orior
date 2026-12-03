@@ -281,6 +281,24 @@ int platform_terminal_is(int errors)
 // the UTF-16 units of a name or a value of the environment, its terminator among them, as Windows bounds them
 #define PLATFORM_WIDE_ENVIRONMENT 32768u
 
+unsigned long long platform_locale(char *out, unsigned long long capacity)
+{
+    if (capacity == 0ULL)
+    {
+        return 0ULL;
+    }
+    out[0] = '\0';
+    wchar_t wide[LOCALE_NAME_MAX_LENGTH];
+    // a capacity past what an int counts reads as the most that it counts
+    const unsigned int room = (capacity < 0x7FFFFFFFULL) ? (unsigned int)capacity : 0x7FFFFFFFu;
+    if ((GetUserDefaultLocaleName(wide, LOCALE_NAME_MAX_LENGTH) == 0) || !platform_narrow(wide, out, room))
+    {
+        out[0] = '\0';
+        return 0ULL;
+    }
+    return (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = out, .cap = (size_t)capacity);
+}
+
 int platform_environment_set(const char *name, const char *value)
 {
     wchar_t wide_name[PLATFORM_WIDE_ENVIRONMENT];

@@ -1,33 +1,40 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py build and harness.py source: the window's program and MMgr's suites built, and the C sources read by
-the compiler and the linker's tools.
+"""harness.py build and harness.py source: the builds of the window's program and MMgr's suites. Also the reads of
+the C sources by the compiler and the tools of the linker.
 
-    harness.py build gui                      the window's release program, every window running from it ended first
-    harness.py build cli [TARGET]             the command line's program, its debug information next to it
-    harness.py build mmgr [--suffix S] [--flags F] [--tests R]
-                                              MMgr's Unity suites under build/mmgr_tests<S>, the owner queue's room
-                                              as orior builds MMgr, the accuracy suites run, or those R matches
-    harness.py build image                    the Linux test image, from ui/test/docker
-    harness.py source tidy                    clang-tidy with the static analyzer, and cppcheck, in that image, the
-                                              reports under build/sonarqube for the SonarQube scan
-    harness.py source analyze <source>...     the clang static analyzer over C sources or folders, its findings to
-                                              build/harness/out/analyze.txt
-    harness.py source syntax <source>...      each C source checked by the compiler alone, nothing built
-    harness.py source tests-syntax            every ui test's C file checked, the errors to build/harness/out
-    harness.py source frames                  each CLI function whose stack frame is 64 KB or more
-    harness.py source static-sizes <list>     each object's .bss and .data bytes, the largest last
-    harness.py source static-symbols <name>...  the zero-filled statics of a CLI object, largest first
-    harness.py source format                  clang-format over ui/gui/src, ui/cli/src, ui/query/src and includes/platform, the files changed listed
-    harness.py source repeats [folder] [lines]  the runs of C lines located in two or more places under the folder,
-                                              blank and comment lines dropped, the longest first
-    harness.py source unreached [folder]      each function under the folder that no code of the product names but
-                                              its definition and prototypes, as build/harness/out/unreached.txt
-    harness.py source cells [folder]          every persistent take under the folder, with the function it is in,
-                                              what it is assigned to, where the function releases it and its escape
-                                              class, as build/harness/out/cells.tsv, the classes counted
-    harness.py source byte-loops [folder]...  each loop that steps one byte at a time over a text, as the compiler
-                                              types it, with what it does, as build/harness/out/byte_loops.tsv
+    Run `harness.py build gui` to build the release program of the window. It first ends each window that runs it.
+    Run `harness.py build cli [TARGET]` to build the program of the command line, with its debug information.
+    Run `harness.py build image` to build the Linux test image from ui/test/docker.
+
+    Run `harness.py build mmgr [--suffix S] [--flags F] [--tests R]` to build MMgr's Unity suites under
+    build/mmgr_tests<S>. It gives the owner queue the room that orior gives it. It runs the accuracy suites, or
+    those that R matches.
+
+    Run `harness.py source tidy` to run clang-tidy and cppcheck in that image. The reports go under build/sonarqube.
+    Run `harness.py source analyze <source>...` to run the clang static analyzer over C sources or folders. The
+    findings go to build/harness/out/analyze.txt.
+    Run `harness.py source syntax <source>...` to check each C source with the compiler alone. It builds nothing.
+
+    Run `harness.py source tests-syntax` to check the C file of each ui test. The errors go to build/harness/out.
+    Run `harness.py source frames` to list each CLI function with a stack frame of 64 KB or more.
+    Run `harness.py source static-sizes <list>` to list the .bss and .data bytes of each object, the largest last.
+    Run `harness.py source static-symbols <name>...` to list the zero-filled statics of a CLI object.
+
+    Run `harness.py source format` to run clang-format over the C of ui and includes/platform. It lists the files
+    that change.
+    Run `harness.py source repeats [folder] [lines]` to list the runs of C lines that two or more places hold. It
+    drops blank and comment lines, and the longest run comes first.
+
+    Run `harness.py source unreached [folder]` to list each function that no code names but its definition and
+    prototypes. The list goes to build/harness/out/unreached.txt.
+    Run `harness.py source cells [folder]` to list each persistent take with its function, its target, its releases
+    and its escape class. The list goes to build/harness/out/cells.tsv.
+
+    Run `harness.py source byte-loops [folder]...` to list each loop that steps one byte at a time over a text. The
+    list goes to build/harness/out/byte_loops.tsv.
+    Run `harness.py source messages` to check each message ID that the code names against the catalogs of
+    ui/cli/messages. The list goes to build/harness/out/messages.txt.
 
 Logs and listings go under build/ and build/harness/out."""
 
@@ -185,9 +192,9 @@ def cmd_build_image(a):
 
 
 def cmd_source_tidy(a):
-    """clang-tidy, with the clang static analyzer's checks, and cppcheck over the CLI's and the query's C sources,
-    inside the Linux test image with the build's own words, their reports written under build/sonarqube for the
-    SonarQube scan to import."""
+    """clang-tidy with the checks of the clang static analyzer, and cppcheck, over the C sources of the CLI and the
+    query. They run in the Linux test image with the words of the build. Their reports go under build/sonarqube, and
+    the SonarQube scan imports them."""
     os.makedirs(os.path.join(BUILD, "sonarqube"), exist_ok=True)
     words = "-std=c11 -I includes/mmgr/include -I includes/mmgr/src -I includes/embedded_types/include -DMMGR_ENABLE_DMA=0 -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1 -DMMGR_CARCER_OWNERS=1024u -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u"
     inside = (
@@ -206,8 +213,8 @@ def cmd_source_tidy(a):
 
 
 def cmd_source_analyze(a):
-    """The clang static analyzer over the C sources named, or each under the folders named, nothing built: every
-    finding written to build/harness/out/analyze.txt and the count of each checker's printed."""
+    """The clang static analyzer over the C sources named, or each source under the folders named. It builds nothing.
+    Each finding goes to build/harness/out/analyze.txt, and the call prints the count of each checker."""
     os.makedirs(OUT, exist_ok=True)
     listed = os.path.join(OUT, "analyze.txt")
     checkers = subprocess.run(["clang", "-cc1", "-analyzer-checker-help"], capture_output=True, text=True, errors="replace").stdout
@@ -388,8 +395,8 @@ def cmd_source_format(a):
 
 
 def source_lines(path):
-    """A C source's lines with their numbers, blank lines, comment lines and bare braces dropped and whitespace folded:
-    a run of them compares by what it does."""
+    """The lines of a C source with their numbers. The call drops blank lines, comment lines and bare braces, and
+    folds the whitespace. Thus a run of these lines compares by what it does."""
     folded = []
     with open(path, encoding="utf-8", errors="replace") as source:
         for number, raw in enumerate(source, 1):
@@ -401,8 +408,8 @@ def source_lines(path):
 
 
 def cmd_source_repeats(a):
-    """The runs of a.lines or more folded lines that are in two or more places under a.folder, each run grown while
-    every place continues alike, the longest first with where each is."""
+    """The runs of a.lines or more folded lines that two or more places under a.folder hold. A run grows while each
+    place continues with the same line. The longest run comes first, with the place of each copy."""
     window = a.lines
     files = sorted(os.path.join(folder, name) for folder, _, names in os.walk(os.path.join(ROOT, *a.folder.split("/"))) for name in names if name.endswith(".c"))
     per_file = {path: source_lines(path) for path in files}
@@ -546,15 +553,17 @@ def cmd_source_unreached(a):
 
 
 def bound_names(listed):
-    """The names a parameter list or a destructuring binds: a default's value and a renamed key are read and not bound."""
+    """The names that a parameter list or a destructure pattern binds. The value of a default and a renamed key are
+    reads, and the call does not count them as names that bind."""
     listed = re.sub(r"=[^,{}\[\]]*", "", listed)
     listed = re.sub(r"[A-Za-z_$][\w$]*\s*:", "", listed)
     return set(re.findall(r"[A-Za-z_$][\w$]*", listed))
 
 
 def family_of(path, files):
-    """The split a module belongs to: `run` for run.js and for run/panel.js where run.js is named too, else the module
-    alone. Only a split's own modules are checked against each other's top-level names; two other modules may share a name."""
+    """The split that holds a module: `run` for run.js, and for run/panel.js where run.js is also in the files. Any
+    other module is a split alone. The check compares the top-level names of the modules of one split only. Two
+    modules of different splits can share a name."""
     stem = os.path.splitext(path)[0]
     folder = os.path.dirname(path)
     return folder if folder + ".js" in files else stem
@@ -570,8 +579,8 @@ CELL_STORE = r"(?:\w+(?:->|\.)\w+(?:\[[^\]]*\])?|\w+\[[^\]]*\]|\*\s*\w+|\b[sg]_\
 
 
 def cell_functions(lines):
-    """Each function of a C source as (name, first line, last line), the body found by its braces from the line after
-    its signature; the signature's name is the last identifier before its parenthesis."""
+    """Each function of a C source as (name, first line, last line). The braces from the line after the signature
+    give the body. The name is the last identifier before the parenthesis of the signature."""
     found = []
     name = None
     depth = 0
@@ -598,9 +607,9 @@ def cell_functions(lines):
 
 
 def cell_target(lines, at):
-    """What the take at line `at` is assigned to: the text before the `=` on that line or the lines just above, with
-    its declaration stripped; `literal` for a take inside a brace initializer, and `` for a take passed or returned
-    straight."""
+    """The target of the take at line `at`: the text before the `=` on that line or the lines above, without its
+    declaration. The target is `literal` for a take in a brace initializer. It is `` for a take that goes straight
+    to a call or to the return."""
     joined = ""
     for back in range(0, 4):
         text = lines[at - back].strip() if at - back >= 0 else ""
@@ -623,12 +632,17 @@ def cell_target(lines, at):
 
 
 def cell_type(body, target):
-    """The escape class of a take's cell in its function, in escape analysis's terms: `local` where the function
-    releases the same name and passes it to no callee, `local argument` where it releases it after passing it to a
-    callee, `stored` where the target is a member or a file-scope variable, `returned` where the name is returned or
-    stored past the function, `argument` where it is passed to a callee and not released here, `unreleased` where
-    the name is neither released, stored, returned nor passed, `literal` for a take inside a brace initializer and
-    `unknown` where no name is read."""
+    """The escape class of the cell of a take in its function, in the terms of escape analysis.
+
+    `local`: the function releases the name and gives it to no callee.
+    `local argument`: the function gives the name to a callee, then releases it.
+    `stored`: the target is a member or a file-scope variable.
+    `returned`: the function returns the name, or keeps it past its end.
+
+    `argument`: the function gives the name to a callee and does not release it.
+    `unreleased`: the function does not release, keep, return or give the name.
+    `literal`: the take is in a brace initializer.
+    `unknown`: the call reads no name."""
     if target == "return":
         return "returned"
     if target in ("literal", ""):
@@ -650,8 +664,9 @@ def cell_type(body, target):
 
 
 def cmd_source_cells(a):
-    """Every persistent take under a.folder listed with its function, its owner, its target, where the function
-    releases that target and the cell's escape class, to build/harness/out/cells.tsv, the classes counted."""
+    """Each persistent take under a.folder, with its function, its owner and its target. The row also gives where the
+    function releases the target, and the escape class of the cell. The rows go to build/harness/out/cells.tsv, and
+    the call counts the classes."""
     root = os.path.join(ROOT, *a.folder.split("/"))
     files = sorted(os.path.join(folder, name) for folder, _, names in os.walk(root) for name in names if name.endswith(".c"))
     rows = []
@@ -779,6 +794,64 @@ def byte_loop_plain(text):
     return ""
 
 
+MESSAGES = os.path.join(ROOT, "ui", "cli", "messages")
+MESSAGE_NAMED = re.compile(r'cli_message\(\s*"([^"]+)"|CliMessageCfg\)\{[^}]*?\.id = "([^"]+)"', re.S)
+MESSAGE_VALUE = re.compile(r"\{([^{}]+)\}")
+
+
+def message_catalog(path):
+    """The messages of one catalog, each ID and its text."""
+    import json
+    with open(path, encoding="utf-8") as catalog:
+        return json.load(catalog).get("messages", {})
+
+
+def cmd_source_messages(a):
+    """The check of each ID that the C under ui and includes names, against ui/cli/messages/en.json.
+
+    `absent`: the code names the ID, and English does not hold it.
+    `unused`: English holds the ID, and no code names it.
+    `foreign`: a translation holds an ID that English does not hold.
+    `differs`: the names in braces of a translation are not those of English.
+
+    The listing goes to build/harness/out/messages.txt. The answer is 1 for any fault but `unused`."""
+    os.makedirs(OUT, exist_ok=True)
+    english = message_catalog(os.path.join(MESSAGES, "en.json"))
+    named = {}
+    for top in ("ui", "includes"):
+        for folder, folders, names in os.walk(os.path.join(ROOT, top)):
+            folders[:] = [name for name in folders if os.path.join(folder, name) != os.path.join(ROOT, "includes", "mmgr")]
+            for name in names:
+                if not name.endswith((".c", ".h")):
+                    continue
+                path = os.path.join(folder, name)
+                with open(path, encoding="utf-8", errors="replace") as source:
+                    for found in MESSAGE_NAMED.finditer(source.read()):
+                        named.setdefault(found.group(1) or found.group(2), findroot.rel(path))
+    absent = sorted(ident for ident in named if ident not in english)
+    unused = sorted(ident for ident in english if ident not in named)
+    lines = ["absent\t%s\t%s" % (ident, named[ident]) for ident in absent]
+    lines += ["unused\t%s" % ident for ident in unused]
+    failed = len(absent)
+    for name in sorted(os.listdir(MESSAGES)):
+        if not name.endswith(".json") or name == "en.json":
+            continue
+        for ident, text in sorted(message_catalog(os.path.join(MESSAGES, name)).items()):
+            if ident not in english:
+                lines.append("foreign\t%s\t%s" % (name, ident))
+                failed += 1
+            elif set(MESSAGE_VALUE.findall(text)) != set(MESSAGE_VALUE.findall(english[ident])):
+                lines.append("differs\t%s\t%s" % (name, ident))
+                failed += 1
+    with open(os.path.join(OUT, "messages.txt"), "w", encoding="utf-8", newline="\n") as out:
+        out.write("".join(line + "\n" for line in lines))
+    print("messages: %d IDs in English, %d named in the code, %d absent, %d unused, %d at fault in the translations"
+          % (len(english), len(named), len(absent), len(unused), failed - len(absent)))
+    for line in lines[:40]:
+        print("  " + line)
+    return 1 if failed else 0
+
+
 def cmd_source_byte_loops(a):
     """Each loop under the folders that steps one byte at a time over a text, as the compiler types it. Each goes to
     build/harness/out/byte_loops.tsv with its class and its head, and the call prints the count of each class."""
@@ -896,6 +969,8 @@ def register(sub):
     p.add_argument("folders", nargs="*", default=["ui", "includes"], help="the folders or sources read, from the top of the tree")
     p.add_argument("--skip", nargs="*", default=["includes/mmgr"], help="the folders under them left out")
     p.set_defaults(fn=cmd_source_byte_loops)
+    p = source.add_parser("messages", help="each message ID that the code names checked against ui/cli/messages, to build/harness/out/messages.txt")
+    p.set_defaults(fn=cmd_source_messages)
     p = source.add_parser("analyze", help="the clang static analyzer over the sources or folders named, its findings under build/harness/out")
     p.add_argument("sources", nargs="+", help="C sources or folders, from the top of the tree")
     p.add_argument("--notes", action="store_true", help="each finding's path through the code written after it")

@@ -1049,9 +1049,9 @@ void window_color_apply(const GuiWindowCtx *args)
     }
 }
 
-// The setting `key` at the text `value` taken into what the window draws with. These are the zoom, the bar's and the
-// editor's opacity, and less motion. Then a color of `color.`, and a command's own keys of `keys.`. The key of any
-// other setting is the CLI's alone and changes nothing here
+// The setting `key` at the text `value` taken into what the window draws with. These are the zoom, the language of the
+// messages, the bar's and the editor's opacity, and less motion. Then a color of `color.`, and a command's own keys of
+// `keys.`. The key of any other setting is the CLI's alone and changes nothing here
 void window_setting_apply(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -1062,6 +1062,16 @@ void window_setting_apply(const GuiWindowCtx *args)
         EMBED_CALL(window_percent_read, GuiWindowCtx, .value = args->value, .percent_out = &zoom_percent);
         (void)EMBED_CALL(gui_preferences.preference_zoom_step, GuiPreferencesCfg, .percent = zoom_percent,
                          .step_pointer = &values->zoom_step);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_LANGUAGE_KEY))
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        if (!cli_messages_locale(&(CliMessageCfg){.tag = args->value, .err_msg = &err_msg}) &&
+            (mmgr_line_finish(&err_msg) != 0ULL))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_BAR_KEY))
     {
@@ -1188,6 +1198,8 @@ void window_settings_read(const GuiWindowCtx *args)
     window->editor.whitespace = 0;
     window->autosave = 0;
     window->autosave_ms = GUI_WINDOW_AUTOSAVE_DEFAULT_MS;
+    // the messages take the locale of the system until a saved language takes its place
+    EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window, .key = GUI_WINDOW_LANGUAGE_KEY, .value = "system");
     cli_view_sticky_set(&(CliViewAtCfg){.on = 1});
     cli_view_fill_set(&(CliViewAtCfg){.columns = 0ULL});
     window->operator_next_line = 0;

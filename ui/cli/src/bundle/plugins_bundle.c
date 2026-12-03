@@ -7,21 +7,26 @@
 // toolchains.json as g_cli_toolchains_json. Then the menus and the command line's words, the bytes of commands.json as
 // g_cli_commands_json
 //
-// Then comes the host that runs a script plugin's code, the bytes of scripts/host.js as g_cli_scripts_host. Last come
-// the notes of the release, the bytes of release_notes.md as g_cli_release_notes. Run it as
-// `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <out.c>`. The program
-// writes the file a piece at a time. Each piece's text goes in a cell of the temporary tier, sized to the bytes it
-// encodes
+// Then comes the host that runs a script plugin's code, the bytes of scripts/host.js as g_cli_scripts_host. Then come
+// the notes of the release, the bytes of release_notes.md as g_cli_release_notes. Last come the message catalogs, one
+// for each locale's file in the messages' folder, with the table g_cli_messages of their tags.
+//
+// Run it as `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <messages>
+// <out.c>`. The program writes the file a piece at a time. Each piece's text goes in a cell of the temporary tier,
+// sized to the bytes it encodes
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../text/json_tree.h"
 #include "../text/sort.h"
 #include "../text/text.h"
 
-// the bundled table of the bundler itself, which runs before plugins_bundled.c exists: empty
+// the bundled tables of the bundler itself, which runs before plugins_bundled.c exists: empty
 const CliBundled g_cli_bundled[1] = {{NULL, NULL, 0ULL, NULL, 0ULL}};
 const unsigned int g_cli_bundled_count = 0u;
+const CliMessagesBundled g_cli_messages[1] = {{"", NULL, 0ULL}};
+const unsigned int g_cli_messages_count = 0u;
 
 // A plugin found under the plugins' folder: its id, and whether its plugin.json read and went into the bundle. For a
 // script plugin, also whether its code went into the bundle, and that code's bytes
@@ -114,7 +119,7 @@ EMBED_INLINE int cli_cell_grown(const PluginsBundleCtx *args)
     return 1;
 }
 
-// the bytes the text of an array of `size` bytes named with `name` takes
+// the bytes of the C text that writes `size` bytes as the array `name`
 EMBED_INLINE unsigned long long cli_array_text_bytes(const PluginsBundleCtx *args)
 {
     const unsigned long long lines = (args->size / CLI_BUNDLE_LINE_BYTES) + 1ULL;
@@ -464,6 +469,110 @@ EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
     return appended;
 }
 
+// The message catalogs found: the tag of each, the name of its file without .json, and how many. The bound is the
+// locales that the program reads at max
+#define CLI_BUNDLE_LOCALES 32u
+typedef struct
+{
+    char tag[CLI_BUNDLE_LOCALES][CLI_MESSAGES_TAG];
+    unsigned int count;
+    int refused;
+} CliBundleLocales;
+
+// Each file of the messages' folder that ends in .json taken as a locale's catalog. A tag past its bound, or a locale
+// past the table's, stops the build
+static void cli_locale_each(const CliEachNameIsFolderCfg *args)
+{
+    CliBundleLocales *const locales = args->context;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    if (args->is_folder || (length <= 5ULL) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 5ULL, .other = ".json", .cap = 6ULL}))
+    {
+        return;
+    }
+    if (((length - 5ULL) >= CLI_MESSAGES_TAG) || (locales->count >= CLI_BUNDLE_LOCALES))
+    {
+        locales->refused = 1;
+        return;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = locales->tag[locales->count], .src = args->name, .bytes = length - 5ULL});
+    locales->tag[locales->count][length - 5ULL] = '\0';
+    locales->count += 1u;
+}
+
+static int cli_locale_order(const void *one, const void *other)
+{
+    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = (const char *)one,
+                      .other_pointer = (const char *)other);
+}
+
+// The catalog of each locale in the folder `folder` bundled on the end of the file at `written`, as the array
+// cli_messages_text_ and its place. Then the table g_cli_messages of each one's tag, in the order of the tags, and its
+// count. 1, or 0 where a catalog does not read, a tag does not fit, or the folder holds no en.json
+EMBED_INLINE int cli_messages_appended(const PluginsBundleCtx *args)
+{
+    static CliBundleLocales s_locales;
+    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
+               .each = cli_locale_each, .context_bytess = &s_locales);
+    EMBED_CALL(cli_sort, CliSortCfg, .base = s_locales.tag, .count = s_locales.count, .size = CLI_MESSAGES_TAG,
+               .order = cli_locale_order);
+    int english = 0;
+    for (unsigned int at = 0u; at < s_locales.count; at += 1u)
+    {
+        english = english || cellul.eq(&(CatenaFinitaCfg){.src = s_locales.tag[at], .other = "en", .cap = 3ULL});
+    }
+    if (s_locales.refused || !english)
+    {
+        return 0;
+    }
+    char path[CLI_PATH_MAX_LEN];
+    char name[CLI_NAME_MAX_LEN];
+    for (unsigned int at = 0u; at < s_locales.count; at += 1u)
+    {
+        VerbaLinea path_line = {path, sizeof(path), 0ULL};
+        mmgr_line_put(&path_line, args->folder);
+        mmgr_line_ch(&path_line, '/');
+        mmgr_line_put(&path_line, s_locales.tag[at]);
+        mmgr_line_put(&path_line, ".json");
+        VerbaLinea name_line = {name, sizeof(name), 0ULL};
+        mmgr_line_put(&name_line, "cli_messages_text_");
+        mmgr_line_decimal(&name_line, at, 1u);
+        if ((mmgr_line_finish(&path_line) == 0ULL) || (mmgr_line_finish(&name_line) == 0ULL) ||
+            !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = path, .name = name, .written = args->written) ||
+            !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = args->written, .bytes = "\n",
+                        .size = 1ULL, .fresh = 0))
+        {
+            return 0;
+        }
+    }
+    char table[(CLI_BUNDLE_LOCALES + 2u) * (CLI_MESSAGES_TAG + CLI_BUNDLE_ARRAY_MORE)];
+    VerbaLinea out = {table, sizeof(table), 0ULL};
+    mmgr_line_put(&out, "const CliMessagesBundled g_cli_messages[] = {\n");
+    for (unsigned int at = 0u; at < s_locales.count; at += 1u)
+    {
+        // the size as a number, since an initializer of the table takes no other object
+        VerbaLinea path_line = {path, sizeof(path), 0ULL};
+        mmgr_line_put(&path_line, args->folder);
+        mmgr_line_ch(&path_line, '/');
+        mmgr_line_put(&path_line, s_locales.tag[at]);
+        mmgr_line_put(&path_line, ".json");
+        (void)mmgr_line_finish(&path_line);
+        unsigned long long size = 0ULL;
+        EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &size);
+        mmgr_line_put(&out, "    {\"");
+        mmgr_line_put(&out, s_locales.tag[at]);
+        mmgr_line_put(&out, "\", cli_messages_text_");
+        mmgr_line_decimal(&out, at, 1u);
+        mmgr_line_put(&out, ", ");
+        mmgr_line_decimal(&out, size, 1u);
+        mmgr_line_put(&out, "ull},\n");
+    }
+    mmgr_line_put(&out, "};\n\nconst unsigned int g_cli_messages_count = ");
+    mmgr_line_decimal(&out, s_locales.count, 1u);
+    mmgr_line_put(&out, "u;\n");
+    return EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
+}
+
 int program_main(int count, char **words)
 {
     // the plugins found, which the program keeps for its run
@@ -473,14 +582,14 @@ int program_main(int count, char **words)
         "// plugins_bundled.c: the plugins that come with orior, each one's id and the bytes of its "
         "plugin.json, and the bytes\n// of toolchains.json, commands.json and scripts/host.js, written by "
         "bundle/plugins_bundle.c as the program is built\n"
-        "#include \"command_line/commands.h\"\n#include \"plugins/plugins.h\"\n#include "
-        "\"scripts/scripts.h\"\n#include \"toolchains/toolchains.h\"\n\n";
+        "#include \"command_line/commands.h\"\n#include \"messages/messages.h\"\n#include \"plugins/plugins.h\"\n"
+        "#include \"scripts/scripts.h\"\n#include \"toolchains/toolchains.h\"\n\n";
     (void)cli_pool_made(CLI_POOL_BYTES);
-    if (count != 7)
+    if (count != 8)
     {
         return 2;
     }
-    const char *const written = words[6];
+    const char *const written = words[7];
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = words[1], .each = cli_folder_each,
                .context_bytess = &found);
     if (!EMBED_CALL(cli_found_sorted, PluginsBundleCtx, .found = &found) ||
@@ -511,7 +620,10 @@ int program_main(int count, char **words)
         !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
                     .fresh = 0) ||
         !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[5], .name = "g_cli_release_notes",
-                    .written = written))
+                    .written = written) ||
+        !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
+                    .fresh = 0) ||
+        !EMBED_CALL(cli_messages_appended, PluginsBundleCtx, .folder = words[6], .written = written))
     {
         return 1;
     }

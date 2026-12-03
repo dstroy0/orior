@@ -291,7 +291,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
     if ((key == NULL) || !EMBED_CALL(cli_view_path_type.path, CliViewPathTypeCfg, .key = key, .path_out = path) ||
         !cli_view_cursor(&(CliViewCursorCfg){.key = key, .cursor = &cursor, .anchor = NULL}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "No file is open in the editor.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-file"), .failed = 1});
         return 0;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition"))
@@ -303,7 +303,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
                         .col_value = cursor.col, .from = &from, .to = &to, .word_text = word_found,
                         .capacity = sizeof(word_found)))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The cursor is not on a symbol.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-symbol"), .failed = 1});
             return 0;
         }
         char found[CLI_PATH_MAX_LEN];
@@ -368,7 +368,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
     }
     if (!EMBED_CALL(gui_rename.open, GuiRenameCfg, .rename = &window->rename, .key = key))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The cursor is not on a symbol.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("editor.no-symbol"), .failed = 1});
         return 0;
     }
     return 1;
@@ -737,7 +737,7 @@ int window_command_run(const GuiWindowCtx *args)
         }
         else
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The window cannot write the release notes.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("help.release-notes-not-written"), .failed = 1});
         }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "close-editor"))
@@ -863,7 +863,7 @@ int window_command_run(const GuiWindowCtx *args)
                                   .on = g_window_line_history != NULL);
         if (!EMBED_CALL(window_line_history_set, GuiWindowCtx, .window = window, .on = on))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Line History cannot get the memory that it needs.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("git.line-history-no-memory"), .failed = 1});
         }
         window->pending = 1;
     }

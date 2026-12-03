@@ -139,7 +139,7 @@ int window_view_run(const GuiWindowCtx *args)
         }
         if ((named == g_gui_tools_count) || g_gui_tools[named].menu)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "Type the name of a tool window.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
             return 0;
         }
         const int shown = EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named);
@@ -356,7 +356,7 @@ int window_debug_begin(const GuiWindowCtx *args)
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_view_owner);
     if (text == NULL)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The window cannot get the memory to start a session.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("debug.no-memory"), .failed = 1});
         return 0;
     }
     VerbaLinea request = {text, bytes, 0ULL};
@@ -442,14 +442,14 @@ int window_debug_started(const GuiWindowCtx *args)
         ((args->name == NULL) &&
          !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &row)))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Open a file to debug.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("debug.no-file"), .failed = 1});
         return 0;
     }
     char language[CLI_NAME_MAX_LEN];
     if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
                     .id_out = language))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "No plugin supports the language of this file.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("debug.no-plugin"), .failed = 1});
         return 0;
     }
     const int record =
@@ -624,7 +624,7 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
     {
         if (cli_menus_own_count() == 0u)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The window finds no process to attach to.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("debug.no-process"), .failed = 1});
             return 0;
         }
         cli_menus_own_open(&(CliMenusCfg){.rows = NULL,
@@ -637,7 +637,7 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
     }
     if ((end == NULL) || (end == args->words[0]) || (*end != '\0'))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Attach to Process takes the number of a process.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("debug.process-id-needed"), .failed = 1});
         return 0;
     }
     char start[64u + CLI_NAME_MAX_LEN * 2u];
@@ -787,7 +787,7 @@ int window_marks_run(const GuiWindowCtx *args)
     }
     if (cli_marks_count() == 0u)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The list of marked files is empty.", .failed = 0});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("marks.none"), .failed = 0});
         return 1;
     }
     cli_menus_own_begin();
@@ -827,7 +827,7 @@ int window_print_run(const GuiWindowCtx *args)
     if ((key == NULL) || !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window,
                                      .value_out = path, .row_out = &row))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Open a file to print.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("print.no-file"), .failed = 1});
         return 1;
     }
     char whole[CLI_PATH_MAX_LEN];
@@ -1118,7 +1118,7 @@ int window_folder_window_open(const GuiWindowCtx *args)
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The window cannot find its executable file.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("window.no-executable"), .failed = 1});
         return 0;
     }
     const char *const words[2] = {program, NULL};
@@ -1144,25 +1144,21 @@ int window_remote_window_open(const GuiWindowCtx *args)
     CliLinkAddress address;
     if (args->count == 0u)
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = "Type the remote folder as user@host:folder, docker:container:folder or wsl:distribution:folder.",
-            .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("remote.address-needed"), .failed = 1});
         return 0;
     }
     if (!EMBED_CALL(cli_link_text.address_parse, CliLinkTextCfg, .text = args->words[0], .address_out = &address,
                     .err_msg = &err_msg) ||
         (address.way == CLI_LINK_LOCAL))
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = "Type the remote folder as user@host:folder, docker:container:folder or wsl:distribution:folder.",
-            .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("remote.address-needed"), .failed = 1});
         return 0;
     }
     char program[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The window cannot find its executable file.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("window.no-executable"), .failed = 1});
         return 0;
     }
     const char *const words[2] = {program, NULL};
@@ -1315,7 +1311,7 @@ int window_clone_open(const GuiWindowCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (s_clone.out)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "A clone runs. Wait for its end.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("git.clone-running"), .failed = 1});
         return 0;
     }
     char parent[CLI_PATH_MAX_LEN];
@@ -1339,7 +1335,7 @@ int window_clone_open(const GuiWindowCtx *args)
     }
     if (cellul.copy(&(CatenaFinitaCfg){.dst = s_clone.url, .src = args->name, .cap = sizeof(s_clone.url)}) == 0u)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "The address of the repository is too long.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("git.url-too-long"), .failed = 1});
         return 0;
     }
     s_clone.thread = (CliThread){window_clone_run, &s_clone};
@@ -1347,7 +1343,7 @@ int window_clone_open(const GuiWindowCtx *args)
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_clone.thread))
     {
         s_clone.out = 0;
-        cli_notice_post(&(CliNoticesCfg){.text = "The clone could not start.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("git.clone-not-started"), .failed = 1});
         return 0;
     }
     EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "The window clones the repository into ",
@@ -1401,7 +1397,7 @@ int window_pick_open(const GuiWindowCtx *args)
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_pick.thread))
     {
         s_pick.out = 0;
-        cli_notice_post(&(CliNoticesCfg){.text = "The system's picker could not start.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("dialog.picker-failed"), .failed = 1});
         return 0;
     }
     return 1;
@@ -1569,7 +1565,7 @@ int window_jobs_run(const GuiWindowCtx *args)
         cli_job_runs_select_all();
         if (!cli_job_runs_selected())
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "No run is on display to select.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("runs.none-shown"), .failed = 1});
         }
         window->pending = 1;
         return cli_job_runs_selected();
@@ -1600,8 +1596,7 @@ int window_jobs_run(const GuiWindowCtx *args)
         platform_text_ended(&text);
         if (length == 0ULL)
         {
-            cli_notice_post(&(CliNoticesCfg){
-                .text = "There is no output to copy, or the output is too large for the clipboard.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("runs.nothing-to-copy"), .failed = 1});
         }
         return length != 0ULL;
     }
@@ -1619,7 +1614,7 @@ int window_jobs_run(const GuiWindowCtx *args)
         if ((stop == first) || (row > 0xffffffffULL) ||
             !EMBED_CALL(cli_job_runs_row.line, CliJobRunsRowCfg, .row_at = (unsigned int)row, .line_out = &line))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = "The row is not an output line.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("runs.not-output-line"), .failed = 1});
             return 0;
         }
         (void)cli_clipboard_text_write(&(CliSizeTextCtx){.size = line.length, .text = line.text});
@@ -1630,7 +1625,7 @@ int window_jobs_run(const GuiWindowCtx *args)
     path[0] = '\0';
     if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path, .chosen_stays = copy_path))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "No job has this ID.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("jobs.unknown-id"), .failed = 1});
         return 0;
     }
     if (copy_path)

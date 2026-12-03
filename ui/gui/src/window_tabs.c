@@ -1014,7 +1014,7 @@ void window_files_pasted(const GuiWindowCtx *args)
 {
     if (g_window_files_clipboard[0] == '\0')
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Cut or copy a file or a folder first.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("explorer.nothing-to-paste"), .failed = 1});
         return;
     }
     const char *const root = cli_command_line_root();
@@ -1049,7 +1049,7 @@ void window_files_compared(const GuiWindowCtx *args)
 {
     if ((args->value == NULL) || (args->value[0] == '\0'))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = "Select a file to compare first.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("explorer.compare-not-selected"), .failed = 1});
         return;
     }
     char why[CLI_ERR_MSG_MAX_LEN];

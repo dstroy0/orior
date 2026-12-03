@@ -11,6 +11,7 @@
 
 #include "../command_line/command_line.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -533,7 +534,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
         if (count == 0u)
         {
             g_platform_guard->persistent_buf_release(text, g_cli_tests_pane_owner);
-            cli_notice_post(&(CliNoticesCfg){.text = "No test failed in the last run.", .failed = 0});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("tests.none-failed"), .failed = 0});
             return 0;
         }
     }
@@ -569,8 +570,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
         if (count == 0u)
         {
             g_platform_guard->persistent_buf_release(text, g_cli_tests_pane_owner);
-            cli_notice_post(&(CliNoticesCfg){
-                .text = "There are no tests to run. Use Run > Find Tests to see which tests the window finds.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("tests.none"), .failed = 1});
             return 0;
         }
     }
