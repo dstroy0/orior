@@ -322,7 +322,7 @@ unsigned int cli_json_copy(const CliJsonTreeCfg *args)
     {
         return made;
     }
-    // a text is never changed once stored, so a copy shares it
+    // a stored text does not change. Thus the copy and the node share one text
     args->json->node[made].text = args->json->node[args->node].text;
     args->json->node[made].length = args->json->node[args->node].length;
     for (unsigned int child = args->json->node[args->node].first; child != CLI_JSON_NONE;
@@ -512,11 +512,17 @@ unsigned int cli_json_read(const CliJsonTreeTextSizeTokensCfg *args)
     CfgJsonParse parse = {0u, 0u, 0u, NULL};
     if (!cfg_json_parse_metadata(args->text, (embed_word)args->size, args->tokens, args->tokens_max, &parse))
     {
-        mmgr_line_put(args->err_msg, (parse.reason != NULL) ? parse.reason : "it is not JSON");
-        mmgr_line_put(args->err_msg, " at line ");
-        mmgr_line_decimal(args->err_msg, parse.line, 1u);
-        mmgr_line_put(args->err_msg, " column ");
-        mmgr_line_decimal(args->err_msg, parse.column, 1u);
+        cli_message_put(&(CliMessageCfg){
+            .id = "json-tree.line-column",
+            .out = args->err_msg,
+            .names = (const char *const[]){"reason"},
+            .values = (const char *const[]){(parse.reason != NULL) ? parse.reason
+                                                                   : cli_message("devcontainer-plan.not-json")},
+            .count = 1u,
+            .number_names = (const char *const[]){"line", "column"},
+            .numbers =
+                (const unsigned long long[]){(unsigned long long)(parse.line), (unsigned long long)(parse.column)},
+            .number_count = 2u});
         return CLI_JSON_NONE;
     }
     const unsigned int root = EMBED_CALL(cli_convert, JsonTreeCtx, .json = args->json, .text = args->text,

@@ -5,6 +5,7 @@
 // link (remote_programs.h)
 #include "remote_programs.h"
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "remote_internal.h"
 #include "remote_mode.h"
 
@@ -318,8 +319,8 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
         {
             near_freed(program);
         }
-        mmgr_line_put(args->err_msg, (program == NULL) ? "the far host runs no more programs at once"
-                                                       : "the remote mode has no link to its far host");
+        mmgr_line_put(args->err_msg, (program == NULL) ? cli_message("remote-programs.far-host-runs-no")
+                                                       : cli_message("remote-programs.remote-mode-no-link"));
         return 0;
     }
     // the message of the start, in a cell of the call's own: its flags, its size, its folder, its words and settings
@@ -406,9 +407,9 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
         }
         memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
         near_freed(program);
-        mmgr_line_put(args->err_msg, !made    ? "the pipes of a program of the far host could not be made"
-                                     : !whole ? "the start of a program of the far host passes its bound"
-                                              : "the link to the far host takes no start now");
+        mmgr_line_put(args->err_msg, !made    ? cli_message("remote-programs.pipes-not-created")
+                                     : !whole ? cli_message("remote-programs.start-too-long")
+                                              : cli_message("remote-programs.link-busy"));
         return 0;
     }
     return 1;
@@ -844,7 +845,8 @@ static void far_started(CliRemoteFarPrograms *far, CliRemoteLink *link, unsigned
                                            : platform_program_started(&start, &program->program));
     if (!started)
     {
-        mmgr_line_put(&err_msg, whole ? "\n" : "the start of the program breaks the protocol\n");
+        mmgr_line_put(&err_msg, whole ? "" : cli_message("remote-programs.start-breaks-protocol"));
+        mmgr_line_ch(&err_msg, '\n');
         far_refused(link, key, why, err_msg.at);
         return;
     }

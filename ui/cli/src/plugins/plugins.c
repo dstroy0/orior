@@ -867,9 +867,12 @@ int cli_plugins_code_get(const CliPluginsIdCfg *args)
     }
     else
     {
-        mmgr_line_put(args->err_msg, id);
-        mmgr_line_put(args->err_msg,
-                      code.user ? ": its plugin.json does not read" : " comes with orior and runs no code");
+        cli_message_put(
+            &(CliMessageCfg){.id = (code.user) ? "plugins-code.plugin-json-does-not" : "plugins.comes-orior-runs-no",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"id"},
+                             .values = (const char *const[]){id},
+                             .count = 1u});
     }
     g_platform_guard->persistent_buf_release(code.text, g_cli_plugins_owner);
     return done;

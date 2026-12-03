@@ -100,7 +100,7 @@ EMBED_INLINE int cli_node_run(const SeaBuildCtx *args)
                     .run_result = run_result, .err_msg = &unstarted))
     {
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-        mmgr_line_put(err_msg, "node: ");
+        mmgr_line_put(err_msg, cli_message("sea-build.node"));
         mmgr_line_put_n(err_msg, why, unstarted.at);
         return 0;
     }
@@ -123,9 +123,11 @@ EMBED_INLINE int cli_node_run(const SeaBuildCtx *args)
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, "node ");
-        mmgr_line_put(err_msg, (count != 0u) ? args->request[0] : "");
-        mmgr_line_put(err_msg, " ended with exit code: ");
+        cli_message_put(&(CliMessageCfg){.id = "sea-build.node-ended-exit-code",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"request"},
+                                         .values = (const char *const[]){(count != 0u) ? args->request[0] : ""},
+                                         .count = 1u});
         if (code < 0LL)
         {
             mmgr_line_put(err_msg, cli_message("sea-build.message"));
@@ -171,16 +173,19 @@ static int cli_sea_build_with(const CliSeaNodeCfg *args, CliSeaBuildCell *cell)
     g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_sea_owner);
     if (required != 0u)
     {
-        mmgr_line_put(args->err_msg, args->main);
-        mmgr_line_put(args->err_msg, " requires ");
+        char modules[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea modules_line = {modules, sizeof(modules), 0ULL};
         for (unsigned int at = 0u; at < required; at += 1u)
         {
-            mmgr_line_put(args->err_msg, (at != 0u) ? ", " : "");
-            mmgr_line_put(args->err_msg, cell->requested[at]);
+            mmgr_line_put(&modules_line, (at != 0u) ? ", " : "");
+            mmgr_line_put(&modules_line, cell->requested[at]);
         }
-        mmgr_line_put(args->err_msg,
-                      ", which a single executable of Node's does not contain: it loads Node's own modules alone; "
-                      "Bun or Deno bundles them in");
+        (void)mmgr_line_finish(&modules_line);
+        cli_message_put(&(CliMessageCfg){.id = "sea-build.modules-not-bundled",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"main", "modules"},
+                                         .values = (const char *const[]){args->main, modules},
+                                         .count = 2u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->made,

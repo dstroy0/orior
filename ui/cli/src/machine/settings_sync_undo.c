@@ -349,8 +349,12 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
             g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
             if (!back)
             {
-                mmgr_line_put(args->err_msg, (bytes == NULL) ? saved : path);
-                mmgr_line_put(args->err_msg, (bytes == NULL) ? ": cannot read it" : ": cannot write it");
+                cli_message_put(
+                    &(CliMessageCfg){.id = (bytes == NULL) ? "pages.cannot-read" : "deploy-tar.cannot-write",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = (const char *const[]){(bytes == NULL) ? saved : path},
+                                     .count = 1u});
                 g_platform_guard->persistent_buf_release(
                     allocations->work_state.json.node,
                     mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));

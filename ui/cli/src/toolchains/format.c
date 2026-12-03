@@ -171,9 +171,11 @@ unsigned int cli_format_tool(const CliFormatLanguageCtx *args)
             }
         }
     }
-    mmgr_line_put(args->err_msg, "impero has no formatter for ");
-    mmgr_line_put(args->err_msg, args->language);
-    mmgr_line_put(args->err_msg, ": it formats with ");
+    cli_message_put(&(CliMessageCfg){.id = "format.no-formatter",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"language"},
+                                     .values = (const char *const[]){args->language},
+                                     .count = 1u});
     unsigned int written = 0u;
     for (unsigned int index = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                              .json_read = json, .array = manifest, .index = index) != CLI_JSON_NONE;

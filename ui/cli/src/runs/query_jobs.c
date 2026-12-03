@@ -4,6 +4,7 @@
 // group, whose one step is impero itself with the command's words. Also `imp protocol` run here
 #include "../../../query/src/query_loops.h"
 #include "../command_line/catalog.h"
+#include "../messages/messages.h"
 #include "../programs/executables.h"
 #include "../toolchains/toolchains.h"
 #include "protocol.h"
@@ -93,8 +94,12 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
                    .err_msg = err_msg))
     {
         err_msg->at = from;
-        mmgr_line_put(err_msg, EMBED_CALL(query_table.role_name, QueryCfg, .role = role));
-        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
+        cli_message_put(
+            &(CliMessageCfg){.id = "toolchains.tool-not-found",
+                             .out = err_msg,
+                             .names = (const char *const[]){"tool"},
+                             .values = (const char *const[]){EMBED_CALL(query_table.role_name, QueryCfg, .role = role)},
+                             .count = 1u});
     }
     return 0;
 }

@@ -594,9 +594,12 @@ EMBED_INLINE int cli_draft_from_template(const PluginsDraftCtx *args)
                      .each = cli_template_each, .context = &template_of);
     if (!template_of.seen || (template_of.found == CLI_JSON_NONE))
     {
-        mmgr_line_put(args->err_msg, template_of.seen ? "plugin " : "no plugin ");
-        mmgr_line_put(args->err_msg, args->from);
-        mmgr_line_put(args->err_msg, template_of.seen ? " does not read" : " to start from");
+        cli_message_put(&(CliMessageCfg){.id = template_of.seen ? "plugins-draft.plugin-has-no-settings"
+                                                                : "plugins-draft.template-plugin-not-found",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"plugin"},
+                                         .values = (const char *const[]){args->from},
+                                         .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,

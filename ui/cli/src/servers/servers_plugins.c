@@ -246,7 +246,7 @@ static int plugins_methods_read(const CliJson *json, unsigned int server, const 
             cli_message_put(
                 &(CliMessageCfg){.id = "servers-plugins.methods-plugin-server-more",
                                  .out = err_msg,
-                                 .number_names = (const char *const[]){"cli_lsp_methods"},
+                                 .number_names = (const char *const[]){"methods"},
                                  .numbers = (const unsigned long long[]){(unsigned long long)(CLI_LSP_METHODS)},
                                  .number_count = 1u});
             return 0;

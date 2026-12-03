@@ -148,15 +148,17 @@ EMBED_INLINE int launch_fail(const DebugLaunchCtx *args)
                : NULL;
     if (setup != NULL)
     {
+        const char *const program =
+            EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = &start,
+                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &start,
+                                          .object = args->plan->spec, .name = "program"),
+                       .fallback = "");
         mmgr_line_ch(args->err_msg, '\n');
-        mmgr_line_put(args->err_msg, setup);
-        mmgr_line_put(args->err_msg, " installs ");
-        mmgr_line_put(args->err_msg,
-                      EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                 .json = &start,
-                                 .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                                    .json_read = &start, .object = args->plan->spec, .name = "program"),
-                                 .fallback = ""));
+        cli_message_put(&(CliMessageCfg){.id = "debug-launch.setup-installs",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"setup", "program"},
+                                         .values = (const char *const[]){setup, program},
+                                         .count = 2u});
     }
     if (pinned)
     {

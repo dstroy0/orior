@@ -89,8 +89,11 @@ int cli_report_open_page(const CliReportErrMsgCfg *args)
                      .size = length) &&
           (args->url[length] == '/')))
     {
-        mmgr_line_put(args->err_msg, args->url);
-        mmgr_line_put(args->err_msg, " is not a page of " CLI_REPORT_REPOSITORY);
+        cli_message_put(&(CliMessageCfg){.id = "report-file.not-page",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"url", "repository"},
+                                         .values = (const char *const[]){args->url, CLI_REPORT_REPOSITORY},
+                                         .count = 2u});
         return 0;
     }
     return cli_report_err_msg.open_url(args);

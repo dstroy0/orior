@@ -148,13 +148,19 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
     }
     if (memor.cmp(&(MemoriaCfg){.src = &theirs[12], .other = "NULL", .bytes = 4u}) != 0)
     {
-        mmgr_line_put(args->err_msg, "the peer requests the ");
         unsigned int length = 0u;
         const unsigned char *const ended = memor.chr(&(MemoriaCfg){.src = &theirs[12], .val = 0, .bytes = 20u});
         // a 0 found lies in the 20 bytes, which an unsigned int stores
         length = (ended != NULL) ? (unsigned int)(ended - &theirs[12]) : 20u;
-        mmgr_line_put_n(args->err_msg, (const char *)&theirs[12], length);
-        mmgr_line_put(args->err_msg, " mechanism, where impero supports NULL");
+        char mechanism[21];
+        VerbaLinea mechanism_line = {mechanism, sizeof(mechanism), 0ULL};
+        (void)mmgr_line_put_n(&mechanism_line, (const char *)&theirs[12], length);
+        (void)mmgr_line_finish(&mechanism_line);
+        cli_message_put(&(CliMessageCfg){.id = "zmtp.mechanism-unsupported",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"mechanism"},
+                                         .values = (const char *const[]){mechanism},
+                                         .count = 1u});
         return 0;
     }
     unsigned char ready[64];

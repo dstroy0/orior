@@ -20,6 +20,7 @@
 #include "plugin_catalog_internal.h"
 
 #include "../machine/net.h"
+#include "../messages/messages.h"
 #include "../requests/requests.h"
 #include "plugins.h"
 
@@ -90,11 +91,12 @@ EMBED_INLINE const char *catalog_type(const PluginCatalogCtx *args)
 
 void cli_plugin_catalog_invalid(const CliPluginCatalogWhereCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->where);
-    mmgr_line_put(args->err_msg, ": invalid type: ");
-    mmgr_line_put(args->err_msg, EMBED_CALL(catalog_type, PluginCatalogCtx, .json = args->json, .node = args->node));
-    mmgr_line_put(args->err_msg, ", expected ");
-    mmgr_line_put(args->err_msg, args->required);
+    const char *const found = EMBED_CALL(catalog_type, PluginCatalogCtx, .json = args->json, .node = args->node);
+    cli_message_put(&(CliMessageCfg){.id = "plugin-catalog.invalid-type",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"where", "found", "expected"},
+                                     .values = (const char *const[]){args->where, found, args->required},
+                                     .count = 3u});
 }
 
 int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)

@@ -59,9 +59,12 @@ EMBED_INLINE int save_stage(const PagesEditCtx *args)
                                    .bytes = args->block->out, .size = args->block->at, .fresh = 0);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, args->adjacent);
-        mmgr_line_put(args->err_msg, mmgr_line_ok(args->block) ? ": the stage could not be written to it"
-                                                               : ": the stage a save writes through overflowed");
+        cli_message_put(&(CliMessageCfg){.id = (mmgr_line_ok(args->block)) ? "pages-edit.stage-could-not-written"
+                                                                           : "pages-edit.stage-save-writes-through",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"adjacent"},
+                                         .values = (const char *const[]){args->adjacent},
+                                         .count = 1u});
     }
     args->block->at = 0ULL;
     return written;

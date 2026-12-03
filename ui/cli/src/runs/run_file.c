@@ -271,6 +271,8 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
     }
     if (!found)
     {
+        char tools[CLI_PATH_MAX_LEN];
+        VerbaLinea tools_line = {tools, sizeof(tools), 0ULL};
         for (unsigned int at = 0u; at < args->named_u32; at += 1u)
         {
             const char *const displayed =
@@ -278,11 +280,15 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
                            .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                               .object = args->ways[at].tool, .name = "name"),
                            .length_pointer = NULL);
-            mmgr_line_put(args->err_msg, (at != 0u) ? " or " : "");
-            mmgr_line_put(args->err_msg, (displayed != NULL) ? displayed : "");
+            mmgr_line_put(&tools_line, (at != 0u) ? cli_message("list.or") : "");
+            mmgr_line_put(&tools_line, (displayed != NULL) ? displayed : "");
         }
-        mmgr_line_put(args->err_msg,
-                      " runs it, and is not found: File, Toolchains opens its install page or takes its folder");
+        (void)mmgr_line_finish(&tools_line);
+        cli_message_put(&(CliMessageCfg){.id = "toolchains.runtime-not-found",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"tools"},
+                                         .values = (const char *const[]){tools},
+                                         .count = 1u});
         return 0;
     }
     const char *const tool_name =

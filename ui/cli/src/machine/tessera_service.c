@@ -253,7 +253,11 @@ int cli_tessera_service_asked(const CliTesseraServiceCfg *args)
     char files[CLI_PATH_MAX_LEN];
     if (!tessera_service_known(args->job))
     {
-        mmgr_line_put(args->err_msg, "tessera takes " CLI_TESSERA_SERVICE_JOBS);
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.tessera-takes",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"jobs"},
+                                         .values = (const char *const[]){CLI_TESSERA_SERVICE_JOBS},
+                                         .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args, .part = CLI_TESSERA_SERVICE_FILES,
@@ -313,7 +317,11 @@ int cli_tessera_service_program(const char *const *words, unsigned int count)
     {
         if (!tessera_service_known(words[1]))
         {
-            mmgr_line_put(&err_msg, "tessera takes " CLI_TESSERA_SERVICE_JOBS);
+            cli_message_put(&(CliMessageCfg){.id = "tessera-service.tessera-takes",
+                                             .out = &err_msg,
+                                             .names = (const char *const[]){"jobs"},
+                                             .values = (const char *const[]){CLI_TESSERA_SERVICE_JOBS},
+                                             .count = 1u});
         }
         tessera_service_account_line(NULL, (mmgr_line_finish(&err_msg) != 0ULL) ? why : "the job failed");
     }

@@ -419,8 +419,8 @@ void cli_document_holder_end(const CliDocumentCtx *args)
     }
 }
 
-// the `size` bytes of `text`, laid as lines in a work cell sized to them, and stored in `stored` in place of what it
-// held. Returns 1, or 0 where the cells cannot meet them
+// the `size` bytes of `text`, laid as lines in a work cell sized to them, and stored in `stored` in place of its
+// old text. Returns 1, or 0 where the cells cannot meet them
 EMBED_INLINE int stored_text_take(const DocumentStoreCtx *args)
 {
     CliLines work;
@@ -1081,9 +1081,12 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
     if (!taken)
     {
         EMBED_CALL(cli_stored_let_go, DocumentStoreCtx, .one = one);
-        mmgr_line_put(args->err_msg, fits ? "the lines an edit writes could not be taken for "
-                                          : "an edit does not fit the text stored under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = (fits) ? "document-store.lines-edit-writes-could"
+                                                      : "document-store.edit-does-not-fit",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     *args->shape = (CliShape){one->lines.lines, one->lines.used};

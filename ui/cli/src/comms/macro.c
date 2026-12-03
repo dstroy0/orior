@@ -409,8 +409,11 @@ static int cli_door_macro_forget_run(const CliDoorMacroCfg *args)
     if ((args->name == NULL) ||
         !EMBED_CALL(macro_named, DoorMacroOpCtx, .name = args->name, .macro = &macro, .at_out = &at, .make = 0))
     {
-        mmgr_line_put(args->err_msg, "no macro is named ");
-        mmgr_line_put(args->err_msg, (args->name != NULL) ? args->name : "");
+        cli_message_put(&(CliMessageCfg){.id = "macro.no-macro-named",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){(args->name != NULL) ? args->name : ""},
+                                         .count = 1u});
         return 0;
     }
     if (s_macros.recording && (s_macros.recorded == at))
@@ -510,8 +513,11 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     if ((args->name == NULL) ||
         !EMBED_CALL(macro_named, DoorMacroOpCtx, .name = args->name, .macro = &macro, .at_out = &at, .make = 0))
     {
-        mmgr_line_put(args->err_msg, "no macro is named ");
-        mmgr_line_put(args->err_msg, (args->name != NULL) ? args->name : "");
+        cli_message_put(&(CliMessageCfg){.id = "macro.no-macro-named",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){(args->name != NULL) ? args->name : ""},
+                                         .count = 1u});
         return 0;
     }
     if (macro.steps == 0u)

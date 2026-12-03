@@ -380,8 +380,11 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     digits = ((end - word_text) <= 5ULL) ? (end - word_text) : 0ULL;
     if ((digits == 0ULL) || (((word_text + digits) < stop) && (answer[word_text + digits] != ' ')))
     {
-        mmgr_line_put(err_msg, host);
-        mmgr_line_put(err_msg, " did not answer as a printer: ");
+        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.did-not-answer-printer",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"host"},
+                                         .values = (const char *const[]){host},
+                                         .count = 1u});
         mmgr_line_put_n(err_msg, (const char *)answer, stop);
         return 0;
     }

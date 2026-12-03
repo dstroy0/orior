@@ -296,16 +296,16 @@ static int cli_docker(const DevcontainerUpCtx *args)
     {
         return 1;
     }
-    mmgr_line_put(args->err_msg, "docker ");
-    mmgr_line_put(args->err_msg, (words->count != 0u) ? words->word_text[0] : "");
-    mmgr_line_put(args->err_msg, " ended with ");
-    if (code < 0LL)
-    {
-        mmgr_line_put(args->err_msg, cli_message("devcontainer-up.signal"));
-        return 0;
-    }
-    mmgr_line_put(args->err_msg, "exit code ");
-    mmgr_line_decimal_signed(args->err_msg, code);
+    char code_text[24];
+    VerbaLinea code_line = {code_text, sizeof(code_text), 0ULL};
+    mmgr_line_decimal_signed(&code_line, code);
+    (void)mmgr_line_finish(&code_line);
+    cli_message_put(
+        &(CliMessageCfg){.id = (code < 0LL) ? "devcontainer-up.docker-signal" : "devcontainer-up.docker-exit-code",
+                         .out = args->err_msg,
+                         .names = (const char *const[]){"command", "code"},
+                         .values = (const char *const[]){(words->count != 0u) ? words->word_text[0] : "", code_text},
+                         .count = 2u});
     return 0;
 }
 

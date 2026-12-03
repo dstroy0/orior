@@ -7,6 +7,7 @@
 // the cell in place of the last one
 #include "containers_pane.h"
 #include "../command_line/commands.h"
+#include "../messages/messages.h"
 #include "../runs/runner.h"
 #include "../text/json_tree.h"
 #include "containers.h"
@@ -292,7 +293,7 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
                           .type = CFG_JSON_ARRAY);
     if (!read)
     {
-        mmgr_line_put(&err_msg, (root != CLI_JSON_NONE) ? "kubectl wrote no list of pods" : "");
+        mmgr_line_put(&err_msg, (root != CLI_JSON_NONE) ? cli_message("containers-pane.kubectl-wrote-no-list") : "");
     }
     unsigned int pods = 0u;
     for (unsigned int child = read ? json.node[items].first : CLI_JSON_NONE; child != CLI_JSON_NONE;

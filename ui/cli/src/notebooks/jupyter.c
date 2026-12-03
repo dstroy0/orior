@@ -250,15 +250,24 @@ static int jupyter_connected_while(const JupyterCtx *args)
         code = args->kernel->code;
         if (ended)
         {
-            mmgr_line_put(err_msg, "the kernel ended as it started, ");
-            EMBED_CALL(jupyter_status_write, JupyterCtx, .err_msg = err_msg, .code = code);
+            char status[CLI_NAME_MAX_LEN];
+            VerbaLinea status_line = {status, sizeof(status), 0ULL};
+            EMBED_CALL(jupyter_status_write, JupyterCtx, .err_msg = &status_line, .code = code);
+            (void)mmgr_line_finish(&status_line);
+            cli_message_put(&(CliMessageCfg){.id = "jupyter.kernel-exited-at-start",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"status"},
+                                             .values = (const char *const[]){status},
+                                             .count = 1u});
             return 0;
         }
         if (cli_clock_milliseconds() > args->until)
         {
-            mmgr_line_put(err_msg, "the kernel's ");
-            mmgr_line_put(err_msg, type);
-            mmgr_line_put(err_msg, " socket did not open: ");
+            cli_message_put(&(CliMessageCfg){.id = "jupyter.kernel-s-socket-did",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"type"},
+                                             .values = (const char *const[]){type},
+                                             .count = 1u});
             mmgr_line_put_n(err_msg, why, refused.at);
             return 0;
         }
@@ -534,12 +543,15 @@ CliKernel *cli_jupyter_start(const CliJupyterSpecCfg *args)
     void *context = args->context;
     if (args->spec_read->install != CLI_KERNEL_NONE)
     {
-        mmgr_line_put(args->err_msg, EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
-                                                .spec = args->spec_read, .at = args->spec_read->display_name));
-        mmgr_line_put(args->err_msg, " has no ipykernel: ");
-        mmgr_line_put(args->err_msg, EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
-                                                .spec = args->spec_read, .at = args->spec_read->install));
-        mmgr_line_put(args->err_msg, " installs it");
+        const char *const kernel = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
+                                              .spec = args->spec_read, .at = args->spec_read->display_name);
+        const char *const install = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
+                                               .spec = args->spec_read, .at = args->spec_read->install);
+        cli_message_put(&(CliMessageCfg){.id = "jupyter.ipykernel-missing",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"kernel", "command"},
+                                         .values = (const char *const[]){kernel, install},
+                                         .count = 2u});
         return NULL;
     }
     // the kernel binds ports that it chooses itself, each written 0 in its connection file. Then it writes the file

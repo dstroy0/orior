@@ -191,9 +191,15 @@ EMBED_INLINE int answer_evaluate(const RecordingAnswerCtx *args)
         }
         g_platform_guard->persistent_buf_release(values, g_cli_debug_owner);
     }
-    mmgr_line_put(args->err_msg, "a recorded run reads the names its frames contained, and ");
-    mmgr_line_put_n(args->err_msg, name, length);
-    mmgr_line_put(args->err_msg, " is none of them");
+    char variable[CLI_NAME_MAX_LEN];
+    VerbaLinea variable_line = {variable, sizeof(variable), 0ULL};
+    (void)mmgr_line_put_n(&variable_line, name, length);
+    (void)mmgr_line_finish(&variable_line);
+    cli_message_put(&(CliMessageCfg){.id = "recording.variable-not-recorded",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){variable},
+                                     .count = 1u});
     return 0;
 }
 

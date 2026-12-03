@@ -271,10 +271,14 @@ static unsigned int cli_job_by_name_with(const CliCommandLineCatalogAmongCtx *ar
                                          .count = 1u});
         return CLI_CATALOG_NONE;
     }
-    mmgr_line_put(args->err_msg, args->name);
-    mmgr_line_put(args->err_msg, " names ");
-    mmgr_line_decimal(args->err_msg, count, 1u);
-    mmgr_line_put(args->err_msg, " jobs; give one of:");
+    cli_message_put(&(CliMessageCfg){.id = "command-line.job-name-ambiguous",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = (const unsigned long long[]){count},
+                                     .number_count = 1u});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(args->err_msg, "\n  ");
@@ -321,16 +325,18 @@ EMBED_INLINE int values_know(const CommandLineCtx *args)
             return 1;
         }
     }
-    mmgr_line_put(args->err_msg, EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
-                                            .text_u32 = one->id));
+    const char *const job =
+        EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog, .text_u32 = one->id);
+    cli_message_put(&(CliMessageCfg){.id = (one->params == 0u) ? "command-line.job-takes-no-values"
+                                                               : "command-line.job-value-unknown",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"job", "key"},
+                                     .values = (const char *const[]){job, args->key},
+                                     .count = 2u});
     if (one->params == 0u)
     {
-        mmgr_line_put(args->err_msg, " does not accept values");
         return 0;
     }
-    mmgr_line_put(args->err_msg, " does not accept ");
-    mmgr_line_put(args->err_msg, args->key);
-    mmgr_line_put(args->err_msg, "; it accepts ");
     for (unsigned int at = 0u; at < one->params; at += 1u)
     {
         mmgr_line_put(args->err_msg, (at > 0u) ? ", " : "");

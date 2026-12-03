@@ -342,7 +342,7 @@ int cli_git_on_run(const CliGitRootCtx *args)
                     .count = args->count, .how = CLI_GIT_PROMPT_OFF, .index = args->index, .input = args->input,
                     .length = args->length, .result = result, .err_msg = &started))
     {
-        mmgr_line_put(args->err_msg, "git: ");
+        mmgr_line_put(args->err_msg, cli_message("git-run.git"));
         mmgr_line_put_n(args->err_msg, why, started.at);
         EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
         return 0;
@@ -369,9 +369,11 @@ int cli_git_on_run(const CliGitRootCtx *args)
     }
     else if (from == to)
     {
-        mmgr_line_put(args->err_msg, "git ");
-        mmgr_line_put(args->err_msg, (args->count != 0u) ? args->request[0] : "");
-        mmgr_line_put(args->err_msg, " failed");
+        cli_message_put(&(CliMessageCfg){.id = "git-run.git-failed",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"request"},
+                                         .values = (const char *const[]){(args->count != 0u) ? args->request[0] : ""},
+                                         .count = 1u});
     }
     else
     {

@@ -404,8 +404,15 @@ EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
         *at += 1u;
         if (*at >= args->curl->words.count)
         {
-            mmgr_line_put_n(args->err_msg, args->flag.at, args->flag.size);
-            mmgr_line_put(args->err_msg, " needs a value");
+            char flag[CLI_NAME_MAX_LEN];
+            VerbaLinea flag_line = {flag, sizeof(flag), 0ULL};
+            (void)mmgr_line_put_n(&flag_line, args->flag.at, args->flag.size);
+            (void)mmgr_line_finish(&flag_line);
+            cli_message_put(&(CliMessageCfg){.id = "requests-curl.option-needs-value",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"option"},
+                                             .values = (const char *const[]){flag},
+                                             .count = 1u});
             return 0;
         }
         value = (CurlText){args->curl->words.text + args->curl->words.word_text[*at].at,

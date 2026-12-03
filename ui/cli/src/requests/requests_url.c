@@ -125,8 +125,15 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
         !EMBED_CALL(cli_requests_text_size_base_internal.number, CliRequestsTextSizeBaseCtx, .text = port,
                     .size = port_size, .base = 10u, .max = 65535u, .value_u64s = &number))
     {
-        mmgr_line_put_n(args->err_msg, port, port_size);
-        mmgr_line_put(args->err_msg, " is not a port");
+        char port_text[CLI_NAME_MAX_LEN];
+        VerbaLinea port_line = {port_text, sizeof(port_text), 0ULL};
+        (void)mmgr_line_put_n(&port_line, port, port_size);
+        (void)mmgr_line_finish(&port_line);
+        cli_message_put(&(CliMessageCfg){.id = "requests-url.port-not-valid",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"port"},
+                                         .values = (const char *const[]){port_text},
+                                         .count = 1u});
         return 0;
     }
     // a port read is at max 65535
@@ -171,11 +178,18 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
         !((scheme == 4u) && EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,
                                        .text = args->url, .size = 4u, .needle = "http")))
     {
+        char scheme_text[CLI_NAME_MAX_LEN];
+        VerbaLinea scheme_line = {scheme_text, sizeof(scheme_text), 0ULL};
         for (unsigned long long at = 0ULL; at < scheme; at += 1ULL)
         {
-            mmgr_line_ch(args->err_msg, EMBED_CALL(url_lower, RequestsUrlCtx, .character = args->url[at]));
+            mmgr_line_ch(&scheme_line, EMBED_CALL(url_lower, RequestsUrlCtx, .character = args->url[at]));
         }
-        mmgr_line_put(args->err_msg, " is not http or https");
+        (void)mmgr_line_finish(&scheme_line);
+        cli_message_put(&(CliMessageCfg){.id = "requests-url.scheme-not-http",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"scheme"},
+                                         .values = (const char *const[]){scheme_text},
+                                         .count = 1u});
         return 0;
     }
     const char *const rest = scheme_end + 3;

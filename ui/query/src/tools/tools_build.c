@@ -105,14 +105,15 @@ EMBED_INLINE long long query_build_read(const ToolsBuildCtx *args)
     return EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = process);
 }
 
-// `failed`'s build failed: `build failed: <name> did not <what>` and what its compiler printed, `output`, into
-// `err_msg`, and `output`'s cell given back
+// A build that failed. The message of id `what` names `name`, and what the compiler printed, `output`, follows it in
+// `err_msg`. The call gives back the cell of `output`
 EMBED_INLINE void query_build_fail(const ToolsBuildCtx *args)
 {
-    mmgr_line_put(args->err_msg, "build failed: ");
-    mmgr_line_put(args->err_msg, args->name);
-    mmgr_line_put(args->err_msg, " did not ");
-    mmgr_line_put(args->err_msg, args->what);
+    cli_message_put(&(CliMessageCfg){.id = args->what,
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u});
     mmgr_line_ch(args->err_msg, '\n');
     mmgr_line_put_n(args->err_msg, args->output->out, mmgr_line_ok(args->output) ? args->output->at : 0ULL);
     g_platform_guard->persistent_buf_release(args->output->out, g_query_owner);
@@ -161,8 +162,9 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
                 cli_text_byte.last, CliTextByteCfg, .text = args->compiles[at].source,
                 .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->compiles[at].source, .cap = CLI_POOL_BYTES}),
                 .byte = '/');
-            EMBED_CALL(query_build_fail, ToolsBuildCtx, .name = (slash != NULL) ? (slash + 1) : args->compiles[at].source,
-                       .what = "compile", .output = &output, .err_msg = args->err_msg);
+            EMBED_CALL(query_build_fail, ToolsBuildCtx,
+                       .name = (slash != NULL) ? (slash + 1) : args->compiles[at].source,
+                       .what = "tools-build.compile-failed", .output = &output, .err_msg = args->err_msg);
             whole = 0;
             continue;
         }
@@ -472,7 +474,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     VerbaLinea output;
     if (built && (EMBED_CALL(query_build_read, ToolsBuildCtx, .process = &linked, .output = &output) != 0LL))
     {
-        EMBED_CALL(query_build_fail, ToolsBuildCtx, .name = name, .what = "link", .output = &output,
+        EMBED_CALL(query_build_fail, ToolsBuildCtx, .name = name, .what = "tools-build.link-failed", .output = &output,
                    .err_msg = args->err_msg);
         built = 0;
     }

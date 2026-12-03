@@ -56,10 +56,11 @@ EMBED_INLINE int query_learn_clock(const LearnStepsCtx *args)
         EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                    .under = "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/install_bar0.ps1",
                    .path_out = script);
-        mmgr_line_put(err_msg, "the BAR0 driver's service " QUERY_LISTENER " is not running: in an elevated shell, "
-                               "pwsh -File ");
-        mmgr_line_put(err_msg, script);
-        mmgr_line_put(err_msg, " -Sign (the machine in test-signing mode)");
+        cli_message_put(&(CliMessageCfg){.id = "learn-steps.bar0-driver-s-service",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"listener", "script"},
+                                         .values = (const char *const[]){QUERY_LISTENER, script},
+                                         .count = 2u});
         return -1;
     }
     static char s_clock[QUERY_PATH_MAX_LEN];
@@ -328,14 +329,16 @@ EMBED_INLINE int query_offline_checked(const LearnStepsCtx *args)
     const int dry = args->step->type == QUERY_LEARN_DRY;
     if (args->code != 0LL)
     {
-        mmgr_line_put(args->err_msg, dry ? "the protocol did not run dry" : "the enumerate did not run");
+        mmgr_line_put(args->err_msg, (dry) ? cli_message("learn-steps.protocol-did-not-run")
+                                           : cli_message("learn-steps.enumerate-did-not-run"));
         return 0;
     }
     const unsigned int questions =
         EMBED_CALL(query_learn_internal.lines, QueryLearnCtx, .run = args->run, .name = "questions.txt");
     if (questions == 0u)
     {
-        mmgr_line_put(args->err_msg, dry ? "the protocol put no question" : "the enumerate put no question");
+        mmgr_line_put(args->err_msg, (dry) ? cli_message("learn-steps.protocol-put-no-question")
+                                           : cli_message("learn-steps.enumerate-put-no-question"));
         return 0;
     }
     if (dry)

@@ -151,7 +151,11 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, "the capture in " QUERY_TABLES_IMAGE " did not end clean");
+        cli_message_put(&(CliMessageCfg){.id = "tables-pull.capture-did-not-end",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"image"},
+                                         .values = (const char *const[]){QUERY_TABLES_IMAGE},
+                                         .count = 1u});
         return -1;
     }
     static char s_funnel[QUERY_PATH_MAX_LEN];

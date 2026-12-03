@@ -363,7 +363,11 @@ EMBED_INLINE int console_tessera(const CommandLineConsoleCtx *args)
     VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
     if ((args->count != 1u) || (args->word_text == NULL))
     {
-        mmgr_line_put(&err_msg, "tessera takes one of " CLI_TESSERA_SERVICE_JOBS);
+        cli_message_put(&(CliMessageCfg){.id = "command-line-console.tessera-takes-one",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"jobs"},
+                                         .values = (const char *const[]){CLI_TESSERA_SERVICE_JOBS},
+                                         .count = 1u});
         EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
         return CLI_WRONG;
     }

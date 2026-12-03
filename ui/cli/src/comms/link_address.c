@@ -146,9 +146,15 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
     }
     if (!read)
     {
-        mmgr_line_put_n(args->err_msg, trimmed, size);
-        mmgr_line_put(args->err_msg, " is not a machine and folder: use user@host:folder, docker:container:folder, "
-                                     "wsl:distribution:folder or local:folder");
+        char address[CLI_PATH_MAX_LEN];
+        VerbaLinea address_line = {address, sizeof(address), 0ULL};
+        (void)mmgr_line_put_n(&address_line, trimmed, size);
+        (void)mmgr_line_finish(&address_line);
+        cli_message_put(&(CliMessageCfg){.id = "link.address-not-valid",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"address"},
+                                         .values = (const char *const[]){address},
+                                         .count = 1u});
     }
     return read;
 }
@@ -281,8 +287,15 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
         }
         else
         {
-            EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = args->address, .out = args->err_msg);
-            mmgr_line_put(args->err_msg, ": cannot reach it");
+            char machine[CLI_PATH_MAX_LEN];
+            VerbaLinea machine_line = {machine, sizeof(machine), 0ULL};
+            EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = args->address, .out = &machine_line);
+            (void)mmgr_line_finish(&machine_line);
+            cli_message_put(&(CliMessageCfg){.id = "link.machine-unreachable",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"machine"},
+                                             .values = (const char *const[]){machine},
+                                             .count = 1u});
         }
     }
     if (done)

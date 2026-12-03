@@ -58,11 +58,18 @@ int cli_ipp_status(const CliIppCodeCfg *args)
         }
     }
     static const char s_hex[17] = "0123456789ABCDEF";
-    mmgr_line_put(args->err_msg, cli_message("ipp-jobs.printer-answered-status-0x"));
+    char status[5];
+    VerbaLinea status_line = {status, sizeof(status), 0ULL};
     for (unsigned int shift = 16u; shift > 0u; shift -= 4u)
     {
-        mmgr_line_ch(args->err_msg, s_hex[(args->code >> (shift - 4u)) & 0x0fu]);
+        mmgr_line_ch(&status_line, s_hex[(args->code >> (shift - 4u)) & 0x0fu]);
     }
+    (void)mmgr_line_finish(&status_line);
+    cli_message_put(&(CliMessageCfg){.id = "ipp-jobs.printer-status",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"status"},
+                                     .values = (const char *const[]){status},
+                                     .count = 1u});
     return 0;
 }
 

@@ -795,7 +795,10 @@ def byte_loop_plain(text):
 
 
 MESSAGES = os.path.join(ROOT, "ui", "cli", "messages")
-MESSAGE_NAMED = re.compile(r'cli_message\(\s*"([^"]+)"|CliMessageCfg\)\{[^}]*?\.id = "([^"]+)"', re.S)
+# The ID of a cli_message call, or the expression of the id of a CliMessageCfg. A choice between two IDs has each of
+# its literals read as an ID
+MESSAGE_NAMED = re.compile(r'cli_message\(\s*"([^"]+)"|CliMessageCfg\)\{\s*\.id = ([^,]+),', re.S)
+MESSAGE_LITERAL = re.compile(r'"([^"\\]+)"')
 MESSAGE_VALUE = re.compile(r"\{([^{}]+)\}")
 
 
@@ -818,6 +821,7 @@ def cmd_source_messages(a):
     os.makedirs(OUT, exist_ok=True)
     english = message_catalog(os.path.join(MESSAGES, "en.json"))
     named = {}
+    literals = set()
     for top in ("ui", "includes"):
         for folder, folders, names in os.walk(os.path.join(ROOT, top)):
             folders[:] = [name for name in folders if os.path.join(folder, name) != os.path.join(ROOT, "includes", "mmgr")]
@@ -826,10 +830,14 @@ def cmd_source_messages(a):
                     continue
                 path = os.path.join(folder, name)
                 with open(path, encoding="utf-8", errors="replace") as source:
-                    for found in MESSAGE_NAMED.finditer(source.read()):
-                        named.setdefault(found.group(1) or found.group(2), findroot.rel(path))
+                    text = source.read()
+                for found in MESSAGE_NAMED.finditer(text):
+                    for ident in [found.group(1)] if found.group(1) else MESSAGE_LITERAL.findall(found.group(2)):
+                        named.setdefault(ident, findroot.rel(path))
+                literals.update(MESSAGE_LITERAL.findall(text))
     absent = sorted(ident for ident in named if ident not in english)
-    unused = sorted(ident for ident in english if ident not in named)
+    # a literal that is an ID of English counts as a use, as a field of a call can carry the ID to its message
+    unused = sorted(ident for ident in english if ident not in named and ident not in literals)
     lines = ["absent\t%s\t%s" % (ident, named[ident]) for ident in absent]
     lines += ["unused\t%s" % ident for ident in unused]
     failed = len(absent)

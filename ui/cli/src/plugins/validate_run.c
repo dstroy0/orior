@@ -173,7 +173,7 @@ int cli_validate_check(const CliValidateErrMsgCtx *args)
     if (!started)
     {
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-        mmgr_line_put(args->err_msg, "the prover did not start: ");
+        mmgr_line_put(args->err_msg, cli_message("validate-run.prover-did-not-start"));
         mmgr_line_put_n(args->err_msg, why, unstarted.at);
         return 0;
     }

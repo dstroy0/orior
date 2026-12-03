@@ -71,13 +71,13 @@ EMBED_INLINE int find_contains(const DebugFindCtx *args)
     return 0;
 }
 
-// the names of the toolchains `named`, `count` of them, joined by " or " into `out`
+// the names of the toolchains `named`, `count` of them, joined by the word "or" of the locale into `out`
 EMBED_INLINE void find_names_join(const DebugFindCtx *args)
 {
     const CliJson *json = args->json;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        mmgr_line_put(args->out, (at > 0u) ? " or " : "");
+        mmgr_line_put(args->out, (at > 0u) ? cli_message("list.or") : "");
         mmgr_line_put(args->out,
                       EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
                                  .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
@@ -225,11 +225,17 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
             return 1;
         }
     }
+    char tools[CLI_PATH_MAX_LEN];
+    VerbaLinea tools_line = {tools, sizeof(tools), 0ULL};
     EMBED_CALL(find_names_join, DebugFindCtx, .json = &manifest_json, .named = named, .count = count,
-               .out = args->err_msg);
+               .out = &tools_line);
+    (void)mmgr_line_finish(&tools_line);
     EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
-    mmgr_line_put(args->err_msg,
-                  " debugs it, and is not found: File, Toolchains opens its install page or takes its folder");
+    cli_message_put(&(CliMessageCfg){.id = "toolchains.debugger-not-found",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"tools"},
+                                     .values = (const char *const[]){tools},
+                                     .count = 1u});
     return 0;
 }
 
@@ -414,16 +420,16 @@ EMBED_INLINE int find_build_words(const DebugFindCtx *args)
             if (!EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = folder, .names = names,
                             .count = 1u, .path = found))
             {
-                mmgr_line_put(
-                    args->err_msg,
+                const char *const toolchain =
                     EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
                                .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                   .json_read = json, .object = args->named_value, .name = "name"),
-                               .fallback = ""));
-                mmgr_line_put(args->err_msg, " has no ");
-                mmgr_line_put(args->err_msg, name);
-                mmgr_line_put(args->err_msg, " in ");
-                mmgr_line_put(args->err_msg, folder);
+                               .fallback = "");
+                cli_message_put(&(CliMessageCfg){.id = "toolchains.program-not-in-folder",
+                                                 .out = args->err_msg,
+                                                 .names = (const char *const[]){"toolchain", "program", "folder"},
+                                                 .values = (const char *const[]){toolchain, name, folder},
+                                                 .count = 3u});
                 return 0;
             }
             EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
@@ -518,10 +524,16 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     }
     if (chosen == count)
     {
-        EMBED_CALL(find_names_join, DebugFindCtx, .json = &json, .named = named, .count = count, .out = args->err_msg);
+        char tools[CLI_PATH_MAX_LEN];
+        VerbaLinea tools_line = {tools, sizeof(tools), 0ULL};
+        EMBED_CALL(find_names_join, DebugFindCtx, .json = &json, .named = named, .count = count, .out = &tools_line);
+        (void)mmgr_line_finish(&tools_line);
         EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
-        mmgr_line_put(args->err_msg,
-                      " builds it, and is not found: File, Toolchains opens its install page or takes its folder");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains.compiler-not-found",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"tools"},
+                                         .values = (const char *const[]){tools},
+                                         .count = 1u});
         return 0;
     }
     char out_folder[CLI_PATH_MAX_LEN];
@@ -599,7 +611,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     else if (run_result_well && (run_result->code != 0LL))
     {
         unsigned long long length = 0ULL;
-        mmgr_line_put(args->err_msg, "the build for debugging failed:\n");
+        mmgr_line_put(args->err_msg, cli_message("debug-find.build-debugging-failed"));
         // its errors, then its output, trimmed at both ends
         const unsigned long long start = args->err_msg->at;
         EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = args->err_msg,

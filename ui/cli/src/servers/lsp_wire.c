@@ -193,7 +193,7 @@ EMBED_INLINE int wire_head_line(const LspWireCtx *args)
             cli_message_put(
                 &(CliMessageCfg){.id = "lsp-wire.server-sent-line-message",
                                  .out = args->err_msg,
-                                 .number_names = (const char *const[]){"cli_lsp_head_line"},
+                                 .number_names = (const char *const[]){"line"},
                                  .numbers = (const unsigned long long[]){(unsigned long long)(CLI_LSP_HEAD_LINE)},
                                  .number_count = 1u});
             return -1;
@@ -273,7 +273,7 @@ static int wire_head_read(const LspWireCtx *args)
                 cli_message_put(
                     &(CliMessageCfg){.id = "lsp-wire.server-asked-send-message",
                                      .out = args->err_msg,
-                                     .number_names = (const char *const[]){"length", "cli_lsp_message_max"},
+                                     .number_names = (const char *const[]){"length", "max"},
                                      .numbers = (const unsigned long long[]){(unsigned long long)(*length),
                                                                              (unsigned long long)(CLI_LSP_MESSAGE_MAX)},
                                      .number_count = 2u});

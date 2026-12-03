@@ -319,13 +319,19 @@ EMBED_INLINE int query_missing_reported(const WriteCtx *args)
     {
         return 1;
     }
-    mmgr_line_put(args->err_msg, "query ");
+    char command[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea command_line = {command, sizeof(command), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        mmgr_line_put(args->err_msg, (at == 0u) ? "" : " ");
-        mmgr_line_put(args->err_msg, args->words[at]);
+        mmgr_line_put(&command_line, (at == 0u) ? "" : " ");
+        mmgr_line_put(&command_line, args->words[at]);
     }
-    mmgr_line_put(args->err_msg, ": not in the tree: ");
+    (void)mmgr_line_finish(&command_line);
+    cli_message_put(&(CliMessageCfg){.id = "write.files-not-in-tree",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"command"},
+                                     .values = (const char *const[]){command},
+                                     .count = 1u});
     mmgr_line_put_max(args->err_msg, missing_text, missing.at);
     return 0;
 }

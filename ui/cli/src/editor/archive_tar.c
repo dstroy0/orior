@@ -165,7 +165,8 @@ int cli_tar_members(const CliArchiveBytesSizeErrMsgCtx *args)
         const int naming = (type == 'L') || (type == 'x');
         if (naming && ((data > args->size) || (length > (args->size - data))))
         {
-            mmgr_line_put(args->err_msg, (type == 'L') ? "a tar's long name is cut" : "a tar's extended header is cut");
+            mmgr_line_put(args->err_msg, (type == 'L') ? cli_message("archive-tar.tar-s-long-name")
+                                                       : cli_message("archive-tar.tar-s-extended-header"));
             return 0;
         }
         if (naming)

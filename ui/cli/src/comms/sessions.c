@@ -1103,7 +1103,7 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
                 EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &s_sessions.server);
                 (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &s_sessions.server);
                 EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &s_sessions.server);
-                mmgr_line_put(args->err_msg, "git daemon serves nothing: ");
+                mmgr_line_put(args->err_msg, cli_message("sessions.git-daemon-serves-nothing"));
                 EMBED_CALL(relay_text_put, SessionsOpCtx, .out = args->err_msg,
                            .bytes_read = (const unsigned char *)errors, .size = got);
                 return 0;

@@ -214,7 +214,7 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
                        .size = run_result->err_size, .error = error, .capacity = sizeof(error), .length = &length,
                        .path = path, .line = &line))
         {
-            mmgr_line_put(err_msg, "The test's build failed: ");
+            mmgr_line_put(err_msg, cli_message("cargo-binary.test-s-build-failed"));
             mmgr_line_put_n(err_msg, error, length);
         }
         else

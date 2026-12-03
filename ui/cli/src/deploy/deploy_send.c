@@ -457,13 +457,18 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
     for (unsigned int index = 0u; index < run->positions; index += 1u)
     {
         const CliDeployPosition *const place = &run->place[index];
+        char target[CLI_PATH_MAX_LEN];
+        VerbaLinea target_line = {target, sizeof(target), 0ULL};
+        EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
+                   .place = place, .out = &target_line);
+        (void)mmgr_line_finish(&target_line);
         if (run->deployment.in_position || place->here)
         {
-            EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
-                       .place = place, .out = args->err_msg);
-            mmgr_line_put(args->err_msg,
-                          " takes the files in place and retains no release before them to go back to: no place "
-                          "was rolled back");
+            cli_message_put(&(CliMessageCfg){.id = "deploy.rollback-in-place",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"target"},
+                                             .values = (const char *const[]){target},
+                                             .count = 1u});
             return 0;
         }
         const char *current = NULL;
@@ -490,9 +495,11 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
             args->work->releases = NULL;
             args->work->release_count = 0u;
             platform_text_ended(&args->work->releases_listing);
-            EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
-                       .place = place, .out = args->err_msg);
-            mmgr_line_put(args->err_msg, " has no release before the one it runs: no place was rolled back");
+            cli_message_put(&(CliMessageCfg){.id = "deploy.rollback-no-previous",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"target"},
+                                             .values = (const char *const[]){target},
+                                             .count = 1u});
             return 0;
         }
         back[index] = EMBED_CALL(

@@ -281,12 +281,19 @@ EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(args->err_msg, program);
-        mmgr_line_put(args->err_msg, " ended with ");
-        mmgr_line_decimal_signed(args->err_msg, code);
+        char code_text[24];
+        VerbaLinea code_line = {code_text, sizeof(code_text), 0ULL};
+        mmgr_line_decimal_signed(&code_line, code);
+        (void)mmgr_line_finish(&code_line);
+        cli_message_put(&(CliMessageCfg){.id = "runs.program-exit-code",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"program", "code"},
+                                         .values = (const char *const[]){program, code_text},
+                                         .count = 2u});
         return 0;
     }
-    mmgr_line_put(args->out, "Every snapshot dependency is at its newest build.\n");
+    mmgr_line_put(args->out, cli_message("builds.snapshots-up-to-date"));
+    mmgr_line_ch(args->out, '\n');
     return 1;
 }
 
@@ -464,8 +471,11 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     CliItem node;
     const int windows =
         cli_chain_item(&(CliCommandsMenuCfg){.word_text = args->command, .item = &node}) && !node.terminal;
-    mmgr_line_put(err_msg, args->command);
-    mmgr_line_put(err_msg, windows ? " runs in a window" : " has no part in imp");
+    cli_message_put(&(CliMessageCfg){.id = (windows) ? "at-terminal.runs-window" : "at-terminal.no-part-imp",
+                                     .out = err_msg,
+                                     .names = (const char *const[]){"command"},
+                                     .values = (const char *const[]){args->command},
+                                     .count = 1u});
     *none = 1;
     return 0;
 }

@@ -168,7 +168,7 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
             !EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = bytes,
                         .size = size, .at = size - 4ULL, .width = 4u, .value = &trailer_size, .err_msg = err_msg))
         {
-            mmgr_line_put(err_msg, (size < 18ULL) ? "the gzip ends too early" : "");
+            mmgr_line_put(err_msg, (size < 18ULL) ? cli_message("archive-tar.gzip-ends-too-early") : "");
             return 0;
         }
         if (!EMBED_CALL(cli_archive_err_msg_buffer_internal.capacity, CliArchiveErrMsgBufferCtx,

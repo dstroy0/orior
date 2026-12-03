@@ -74,14 +74,17 @@ EMBED_INLINE CliRunResult *verify_run(const DisasmVerifyStepsCtx *args)
     }
     if (run_result->code != 0)
     {
-        mmgr_line_put(err_msg, s_words.word_text[0]);
-        mmgr_line_put(err_msg, run_result->stopped ? " ran past its time" : " ended with ");
-        if (!run_result->stopped)
-        {
+        cli_message_put(&(CliMessageCfg){
+            .id = run_result->stopped ? "disasm-verify.program-timed-out" : "disasm-verify.program-exit-code",
+            .out = err_msg,
+            .names = (const char *const[]){"program"},
+            .values = (const char *const[]){s_words.word_text[0]},
+            .count = 1u,
+            .number_names = (const char *const[]){"code"},
             // an exit code is small and positive where it is not a signal's -1
-            mmgr_line_decimal(err_msg, (run_result->code < 0) ? 0ULL : (unsigned long long)run_result->code, 1u);
-        }
-        mmgr_line_put(err_msg, ": ");
+            .numbers =
+                (const unsigned long long[]){(run_result->code < 0) ? 0ULL : (unsigned long long)run_result->code},
+            .number_count = 1u});
         mmgr_line_put_n(err_msg, run_result->err, (run_result->err_size < 600ULL) ? run_result->err_size : 600ULL);
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return NULL;

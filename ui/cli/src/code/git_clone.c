@@ -223,7 +223,7 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
                     .spawned = &spawned, .words = words, .folder = NULL, .settings = settings, .count = 2u,
                     .detached = 1, .err_msg = &unstarted))
     {
-        mmgr_line_put(err_msg, "git did not start: ");
+        mmgr_line_put(err_msg, cli_message("git-clone.git-did-not-start"));
         mmgr_line_put_n(err_msg, why, unstarted.at);
         return 0;
     }

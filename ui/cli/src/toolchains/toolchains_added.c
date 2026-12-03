@@ -528,9 +528,17 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
         g_platform_guard->persistent_buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&bundled),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(args->err_msg, (refused[0] == '\0') ? "there is a toolchain " : name);
-        mmgr_line_put(args->err_msg, (refused[0] == '\0') ? args->id_out : refused);
-        mmgr_line_put(args->err_msg, (refused[0] == '\0') ? " already" : "");
+        if (refused[0] == '\0')
+        {
+            cli_message_put(&(CliMessageCfg){.id = "toolchains.toolchain-exists",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"id"},
+                                             .values = (const char *const[]){args->id_out},
+                                             .count = 1u});
+            return 0;
+        }
+        mmgr_line_put(args->err_msg, name);
+        mmgr_line_put(args->err_msg, refused);
         return 0;
     }
     // the tool written as its struct is, the given members past the five made here copied across
@@ -706,8 +714,11 @@ static int cli_toolchains_remove_with(const CliToolchainsIdErrMsgCfg *args, CliT
     {
         const int own = EMBED_CALL(cli_list_contains, ToolchainsAddedCtx, .json_read = &cell->read.bundled,
                                    .list = cell->read.tools, .key = "id", .text = args->id);
-        mmgr_line_put(args->err_msg, own ? args->id : "there is no toolchain ");
-        mmgr_line_put(args->err_msg, own ? " comes with orior: only a toolchain you added can be taken out" : args->id);
+        cli_message_put(&(CliMessageCfg){.id = own ? "toolchains.toolchain-built-in" : "toolchains.toolchain-not-found",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         done = 0;
     }
     if (done)

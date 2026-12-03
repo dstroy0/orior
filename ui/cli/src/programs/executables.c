@@ -121,8 +121,11 @@ int cli_executables_version_read(const CliExecutablesVersionCfg *args)
     }
     if (read < 3u)
     {
-        mmgr_line_put(err_msg, args->program);
-        mmgr_line_put(err_msg, " reports no version: ");
+        cli_message_put(&(CliMessageCfg){.id = "executables.reports-no-version",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"program"},
+                                         .values = (const char *const[]){args->program},
+                                         .count = 1u});
         mmgr_line_put_n(err_msg, trimmed, (unsigned long long)(end - trimmed));
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return 0;
@@ -215,7 +218,7 @@ EMBED_INLINE int cli_cargo_target(const ExecutablesCtx *args)
         // the message's white space at either end left off
         from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
         to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
-        mmgr_line_put(err_msg, "cargo metadata: ");
+        mmgr_line_put(err_msg, cli_message("executables.cargo-metadata"));
         mmgr_line_put_n(err_msg, from, (unsigned long long)(to - from));
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return 0;
@@ -234,7 +237,7 @@ EMBED_INLINE int cli_cargo_target(const ExecutablesCtx *args)
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, "cargo metadata: ");
+        mmgr_line_put(err_msg, cli_message("executables.cargo-metadata"));
         mmgr_line_put_n(err_msg, reason, unread.at);
         return 0;
     }

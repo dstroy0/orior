@@ -68,8 +68,11 @@ EMBED_INLINE int cli_tool_run(const ContainersCtx *args)
                                    .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &unstarted);
     if (!started)
     {
-        mmgr_line_put(err_msg, args->program);
-        mmgr_line_put(err_msg, " is not found: ");
+        cli_message_put(&(CliMessageCfg){.id = "containers.not-found",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"program"},
+                                         .values = (const char *const[]){args->program},
+                                         .count = 1u});
         mmgr_line_put_n(err_msg, why, unstarted.at);
     }
     return started;
@@ -117,10 +120,12 @@ int cli_containers_tool(const CliContainersVariableCtx *args)
     if (!EMBED_CALL(cli_first_line, ContainersCtx, .text = args->run_result->err, .size = args->run_result->err_size,
                     .err_msg = args->err_msg))
     {
-        mmgr_line_put(args->err_msg, args->program);
-        mmgr_line_ch(args->err_msg, ' ');
-        mmgr_line_put(args->err_msg, (args->count > 0u) ? args->request[0] : "");
-        mmgr_line_put(args->err_msg, " failed");
+        cli_message_put(
+            &(CliMessageCfg){.id = "containers.failed",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"program", "request"},
+                             .values = (const char *const[]){args->program, (args->count > 0u) ? args->request[0] : ""},
+                             .count = 2u});
     }
     return 0;
 }

@@ -924,9 +924,12 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
                       ssh_same(type, type_size, SSH_HOST_KEY) && (public_size == 32ULL) && (private_size == 64ULL);
     if (!whole || !ssh_same(cipher, cipher_size, "none"))
     {
-        mmgr_line_put(err_msg, whole ? "the key of the remote mode is locked by a passphrase: "
-                                     : "the key of the remote mode is no ssh-ed25519 key of OpenSSH: ");
-        mmgr_line_put(err_msg, path);
+        cli_message_put(
+            &(CliMessageCfg){.id = (whole) ? "remote-ssh.key-remote-mode-locked" : "remote-ssh.key-remote-mode-no",
+                             .out = err_msg,
+                             .names = (const char *const[]){"path"},
+                             .values = (const char *const[]){path},
+                             .count = 1u});
         memor.set(&(MemoriaCfg){.dst = blob, .val = 0, .bytes = sizeof(blob)});
         return 0;
     }

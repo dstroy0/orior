@@ -223,7 +223,7 @@ static int config_read(const DbConfigCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!object || (read_err_msg.at > 0ULL))
     {
-        mmgr_line_put(err_msg, "databases.json: ");
+        mmgr_line_put(err_msg, cli_message("db-config.databases-json"));
         mmgr_line_put_n(err_msg, read_err_msg.out, read_err_msg.at);
         if (read_err_msg.at == 0ULL)
         {

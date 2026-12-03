@@ -198,7 +198,8 @@ static int cli_codes(const ArchiveDeflateCtx *args)
         if ((at >= 29u) || !EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits,
                                        .count = g_cli_length_extra[at], .value = &extra))
         {
-            mmgr_line_put(args->err_msg, (at >= 29u) ? "a length past the table" : "the deflated data ends early");
+            mmgr_line_put(args->err_msg, (at >= 29u) ? cli_message("archive-deflate.length-past-table")
+                                                     : cli_message("archive-deflate.deflated-data-ends-early"));
             return 0;
         }
         const unsigned long long length = g_cli_length_base[at] + extra;
@@ -210,7 +211,8 @@ static int cli_codes(const ArchiveDeflateCtx *args)
         if ((code >= 30u) || !EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits,
                                          .count = g_cli_distance_extra[code], .value = &distance_extra))
         {
-            mmgr_line_put(args->err_msg, (code >= 30u) ? "a distance past the table" : "the deflated data ends early");
+            mmgr_line_put(args->err_msg, (code >= 30u) ? cli_message("archive-deflate.distance-past-table")
+                                                       : cli_message("archive-deflate.deflated-data-ends-early"));
             return 0;
         }
         const unsigned long long distance = g_cli_distance_base[code] + distance_extra;

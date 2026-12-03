@@ -99,6 +99,28 @@ void test_a_brace_that_names_nothing_stays_as_it_is(void)
     TEST_ASSERT_TRUE(same(said, "{other} and main.c and { and {"));
 }
 
+// A name in braces that no text value has takes its number value, written in decimal. A text value of the same name
+// comes first
+void test_a_name_with_no_text_value_takes_its_number(void)
+{
+    char said[256];
+    VerbaLinea out = {said, sizeof(said), 0ULL};
+    static const char *const names[1] = {"file"};
+    static const char *const values[1] = {"main.c"};
+    static const char *const number_names[2] = {"count", "file"};
+    static const unsigned long long numbers[2] = {12ULL, 7ULL};
+    cli_message_put(&(CliMessageCfg){.id = "{file} has {count} problems",
+                                     .out = &out,
+                                     .names = names,
+                                     .values = values,
+                                     .count = 1u,
+                                     .number_names = number_names,
+                                     .numbers = numbers,
+                                     .number_count = 2u});
+    (void)mmgr_line_finish(&out);
+    TEST_ASSERT_TRUE(same(said, "main.c has 12 problems"));
+}
+
 void test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english(void)
 {
     char why[256];

@@ -72,7 +72,7 @@ EMBED_INLINE void jupyter_fail(const JupyterDebugCtx *args)
                                         .first = "ename", .second = NULL);
     const char *const value = EMBED_CALL(jupyter_string_at, JupyterDebugCtx, .json = args->json, .node = args->node,
                                          .first = "evalue", .second = NULL);
-    mmgr_line_put(args->err_msg, (name != NULL) ? name : "error");
+    mmgr_line_put(args->err_msg, (name != NULL) ? name : cli_message("jupyter-debug.error"));
     mmgr_line_put(args->err_msg, ": ");
     mmgr_line_put(args->err_msg, (value != NULL) ? value : "");
 }
@@ -121,8 +121,11 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
                                           .first = "status", .second = NULL);
     if ((status == NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = status, .other = "ok", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(args->err_msg, displayed);
-        mmgr_line_put(args->err_msg, " cannot name a cell's code as its own file, as IPython 8 and later can: ");
+        cli_message_put(&(CliMessageCfg){.id = "jupyter-debug.cannot-name-cell-s",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"displayed"},
+                                         .values = (const char *const[]){displayed},
+                                         .count = 1u});
         EMBED_CALL(jupyter_fail, JupyterDebugCtx, .json = &json, .node = content, .err_msg = args->err_msg);
         return 0;
     }
@@ -157,9 +160,11 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
                                              .count = 2u});
             return 0;
         }
-        mmgr_line_put(args->err_msg, "debugpy did not listen in ");
-        mmgr_line_put(args->err_msg, displayed);
-        mmgr_line_put(args->err_msg, ": ");
+        cli_message_put(&(CliMessageCfg){.id = "jupyter-debug.debugpy-did-not-listen",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"displayed"},
+                                         .values = (const char *const[]){displayed},
+                                         .count = 1u});
         EMBED_CALL(jupyter_fail, JupyterDebugCtx, .json = &json, .node = listened, .err_msg = args->err_msg);
         return 0;
     }

@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_commit.c: chosen files committed, whole or in part, a commit to each repository that contains some; a file a
-// merge left in conflict marked resolved; and a file put back as the last commit left it
+// git_commit.c: the commit of chosen files, whole or in part, with one commit in each repository that holds some. It
+// also marks a file in conflict after a merge as resolved, and puts back a file as the last commit had it
 #include "../messages/messages.h"
 #include "../text/text.h"
 #include "git_internal.h"
 
-// the max files a commit is chosen, and the max bytes of its message
+// the maximum of files that a commit takes, and the maximum of bytes in its message
 #define CLI_GIT_CHOSEN 4096u
 
 #define CLI_GIT_MESSAGE (1u << 16u)
 
-// the bytes the line of what git reports of a commit is taken with
+// the bytes of the buffer for the line that git writes about a commit
 #define CLI_GIT_OUTPUT_CAPACITY (1ULL << 20u)
 
 // What one commit holds, a record of its call. The lists are in one cell sized to the files chosen and the message.
@@ -58,8 +58,9 @@ struct GitCommitCtx
     int (*commit)(const GitCommitCtx *args);
     CliCommitting *committing;
 };
-// the commit's capacity taken for `count` chosen paths and `message` trimmed, the message's capacity CLI_GIT_MESSAGE at
-// the max: 1, or 0 with why given where more files are chosen than a commit takes or the cellblock could not meet it
+// The space of the commit for `count` chosen paths and the trimmed `message`, with CLI_GIT_MESSAGE as the maximum of
+// the message. The result is 1, or 0 with why. A 0 comes where the paths pass the maximum of a commit, or where the
+// cellblock has no space for the commit
 EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
 {
     const char *message = args->message;
@@ -85,8 +86,8 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
         mmgr_line_put(args->err_msg, cli_message("git-commit.not-enough-memory-commit"));
         return 0;
     }
-    // each list starts on a boundary its type requires: the cell's on MMGR_CARCER_ALIGN, the parts' and the pointers'
-    // lengths multiples of a pointer's, and the marks' of an int's
+    // each list starts on the boundary of its type. The cell starts on MMGR_CARCER_ALIGN. The lengths of the parts and
+    // the pointers are multiples of a pointer, and the lengths of the marks are multiples of an int
     args->committing->own_parts = (CliGitPart *)(void *)cell;
     args->committing->words = (const char **)(void *)(cell + parts);
     args->committing->own_full_files = args->committing->words + (many + 8ULL);
@@ -99,7 +100,7 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
     return 1;
 }
 
-// `message` trimmed into the message stored: 1, or 0 with why given where nothing is left
+// the trimmed `message` in the kept message: 1, or 0 with why where the trim leaves no text
 EMBED_INLINE int git_commit_message_kept(const GitCommitCtx *args)
 {
     const char *from = args->message;
@@ -109,13 +110,15 @@ EMBED_INLINE int git_commit_message_kept(const GitCommitCtx *args)
     mmgr_line_put_n(&line, from, (unsigned long long)(to - from));
     if ((from == to) || (mmgr_line_finish(&line) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, (from == to) ? "a commit needs a message" : "the commit's message is too long");
+        mmgr_line_put(args->err_msg, (from == to) ? cli_message("git-commit.commit-needs-message")
+                                                  : cli_message("git-commit.commit-s-message-too"));
         return 0;
     }
     return 1;
 }
 
-// `paths`, `count` of them, given as git is given them, `./` before each, put after `words` from `at`: the count after
+// `paths`, `count` of them, each with `./` before it as git takes paths, put after `words` from `at`. The result is
+// the count after
 EMBED_INLINE unsigned int cli_displayed_words(const GitCommitCtx *args)
 {
     unsigned int at = args->at;
@@ -132,8 +135,9 @@ EMBED_INLINE unsigned int cli_displayed_words(const GitCommitCtx *args)
     return at;
 }
 
-// the files at `paths` committed with the message stored, each as it is, whether changed, new or gone, every other
-// file left as it was, in the repository at `folder`: git's line for the commit into `out`, 1, or 0 with why given
+// The commit of the files at `paths` in the repository at `folder`, with the kept message. Each file goes in with its
+// current state: a change, a new file or a removal. The commit keeps each other file as the last commit had it. The
+// line of git for the commit goes into `out`. The result is 1, or 0 with why
 EMBED_INLINE int cli_commit_in(const GitCommitCtx *args)
 {
     unsigned int count = args->count;
@@ -190,11 +194,11 @@ EMBED_INLINE int cli_commit_in(const GitCommitCtx *args)
     return made;
 }
 
-// the files of `whole` as each is and the files of `parts` with the text each is given committed with the message
-// stored, everything else left as the last commit had it, in what is staged as well: the commit is made from an index
-// of its own, read from the last commit; after it, git's index takes the commit's text for each file committed,
-// and a file committed in part leaves the rest of its changes unstaged. git's line for the commit into `out`, 1, or 0
-// with why given
+// The commit of the files of `whole` as they are now, and of the files of `parts` with their given texts, with the kept
+// message. In the commit, all other files are as the last commit had them, and no other staged change goes in. The code
+// makes the commit from an index of its own, read from the last commit. After the commit, the index of git takes the
+// text of each committed file. A file in part keeps the rest of its changes unstaged. The line of git for the commit
+// goes into `out`, and the result is 1, or 0 with why
 EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
 {
     VerbaLinea *out = args->out;
@@ -339,8 +343,8 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     return made;
 }
 
-// the chosen paths put each with the repository of the tree that contains it, and the repositories read: 1, or 0 with
-// why given where no repository contains one
+// Each chosen path, put with the repository of the tree that holds it, and the repositories read. The result is 1, or
+// 0 with why where no repository holds a path
 EMBED_INLINE int cli_own(const GitCommitCtx *args)
 {
     const char *root = args->root;
@@ -399,9 +403,10 @@ EMBED_INLINE const char *cli_short(const GitCommitCtx *args)
     return (length == 0ULL) ? args->path : (args->path + length + 1ULL);
 }
 
-// The files of the repository `repo` under `root` committed with the message by `commit`, which reads the files it is
-// passed in the context, on a line of `out` after the lines from `from`, and the repository pushed where `push` asks,
-// git's words after the commit's line: 1, or 0 with the line taken back and the failure told in `err_msg`
+// The commit of the files of the repository `repo` under `root` with the message. `commit` makes the commit and reads
+// its files from the context. Its line goes into `out` after the lines from `from`. Where `push` asks, the code pushes
+// the repository, and the words of git go after the line of the commit. The result is 1, or 0 with the line removed
+// and the failure in `err_msg`
 EMBED_INLINE int cli_repo_committed(const GitCommitCtx *args)
 {
     char folder[CLI_PATH_MAX_LEN];
@@ -417,7 +422,8 @@ EMBED_INLINE int cli_repo_committed(const GitCommitCtx *args)
     int done = EMBED_CALL(git_commit_message_kept, GitCommitCtx, .committing = args->committing,
                           .message = args->message, .err_msg = &why) &&
                args->commit(&committing);
-    // the repository committed to is pushed where asked, git's words after the commit's line
+    // where the call asks, the code pushes the repository of the commit. The words of git go after the line of the
+    // commit
     if (done && args->push)
     {
         mmgr_line_put(args->out, "\n");
@@ -511,7 +517,7 @@ int cli_git_commit_parts(const CliGitRootCfg *args)
                 continue;
             }
             committing.done[at] = 1;
-            // a path of `whole` that is a part's as well is committed as the part
+            // where a path of `whole` is also a path of a part, the commit takes the part
             unsigned int part = args->part_count;
             for (unsigned int each = 0u; (part == args->part_count) && (each < args->part_count); each += 1u)
             {

@@ -256,7 +256,8 @@ int cli_debug_watch_data(const CliDebugOutCfg *args)
     EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
     if (named == NULL)
     {
-        mmgr_line_put(args->err_msg, (described != NULL) ? description : "the adapter cannot watch that");
+        mmgr_line_put(args->err_msg,
+                      (described != NULL) ? description : cli_message("debug-watch.adapter-cannot-watch"));
         EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = session);
         return 0;
     }

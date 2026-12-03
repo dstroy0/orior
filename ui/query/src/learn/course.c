@@ -71,9 +71,11 @@ int query_course_from(const QueryLoopsErrMsgWordsCountCfg *args)
                 return 1;
             }
         }
-        mmgr_line_put(args->err_msg, "no step of the course is ");
-        mmgr_line_put(args->err_msg, args->words[at + 1u]);
-        mmgr_line_put(args->err_msg, "; the steps are ");
+        cli_message_put(&(CliMessageCfg){.id = "course.step-unknown",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"step"},
+                                         .values = (const char *const[]){args->words[at + 1u]},
+                                         .count = 1u});
         EMBED_CALL(cli_loops.names_join, QueryLoopsCfg, .line = args->err_msg);
         return 0;
     }

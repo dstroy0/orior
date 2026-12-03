@@ -285,7 +285,7 @@ int cli_deploy_read(const CliDeployRootCtx *args)
     const CliJson *const json = &args->tree->json;
     if (top == CLI_JSON_NONE)
     {
-        mmgr_line_put(args->err_msg, "deploy.json: ");
+        mmgr_line_put(args->err_msg, cli_message("deploy-read.deploy-json"));
         mmgr_line_put_n(args->err_msg, why, read_err_msg.at);
         return 0;
     }
@@ -440,11 +440,16 @@ int cli_deploy_remote_run(const CliDeploySizeCtx *args)
         cellul.has(
             &(CatenaFinitaCfg){.src = why, .cap = error_line.at, .other = s_password, .other_cap = sizeof(s_password)}))
     {
+        char machine[CLI_PATH_MAX_LEN];
+        VerbaLinea machine_line = {machine, sizeof(machine), 0ULL};
+        EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = &args->place->address, .out = &machine_line);
+        (void)mmgr_line_finish(&machine_line);
         mmgr_line_put(args->err_msg, "; ");
-        EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = &args->place->address, .out = args->err_msg);
-        mmgr_line_put(args->err_msg,
-                      " prompts for a password, which impero does not store: a key the system's ssh agent has "
-                      "reaches it, and ssh-copy-id puts one there");
+        cli_message_put(&(CliMessageCfg){.id = "deploy.password-prompt",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"machine"},
+                                         .values = (const char *const[]){machine},
+                                         .count = 1u});
     }
     return 0;
 }

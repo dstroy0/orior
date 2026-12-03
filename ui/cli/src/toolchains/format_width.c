@@ -70,10 +70,12 @@ void cli_format_fail(const CliFormatErrMsgCtx *args)
         EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (args->path + name_end) : name;
-    mmgr_line_put(args->err_msg, args->program);
-    mmgr_line_put(args->err_msg, " could not format ");
-    mmgr_line_put(args->err_msg, (name[0] != '\0') ? name : args->path);
-    mmgr_line_put(args->err_msg, ": ");
+    cli_message_put(
+        &(CliMessageCfg){.id = "format-width.could-not-format",
+                         .out = args->err_msg,
+                         .names = (const char *const[]){"program", "path"},
+                         .values = (const char *const[]){args->program, (name[0] != '\0') ? name : args->path},
+                         .count = 2u});
     const CliSpan whole = EMBED_CALL(cli_trim, FormatWidthCtx, .work = args->work,
                                      .span = (CliSpan){args->run_result->err, args->run_result->err_size});
     if (whole.length == 0ULL)

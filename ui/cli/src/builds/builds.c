@@ -314,9 +314,15 @@ static void builds_snapshots_job(void *context)
         }
         else if (ran && !good)
         {
-            mmgr_line_put(&err_msg, "The update of the snapshots ended with ");
-            mmgr_line_decimal_signed(&err_msg, run_result->code);
-            mmgr_line_ch(&err_msg, '.');
+            char code[24];
+            VerbaLinea code_line = {code, sizeof(code), 0ULL};
+            mmgr_line_decimal_signed(&code_line, run_result->code);
+            (void)mmgr_line_finish(&code_line);
+            cli_message_put(&(CliMessageCfg){.id = "builds.snapshots-update-exit-code",
+                                             .out = &err_msg,
+                                             .names = (const char *const[]){"code"},
+                                             .values = (const char *const[]){code},
+                                             .count = 1u});
         }
         if (run_result != NULL)
         {
@@ -324,8 +330,7 @@ static void builds_snapshots_job(void *context)
         }
     }
     (void)mmgr_line_finish(&err_msg);
-    cli_notice_post(
-        &(CliNoticesCfg){.text = good ? "Every snapshot dependency is at its newest build." : why, .failed = !good});
+    cli_notice_post(&(CliNoticesCfg){.text = good ? cli_message("builds.snapshots-up-to-date") : why, .failed = !good});
     EMBED_ATOMIC_STORE(&s_snapshots.running, 0u);
 }
 

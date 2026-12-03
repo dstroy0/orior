@@ -4,6 +4,7 @@
 // reads it, and the programs as the PATH alone gives them. The command line falls back to those where the reader chose
 // no toolchain
 #include "../../../cli/src/command_line/callback_cfg.h"
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_internal.h"
 
@@ -269,8 +270,12 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     }
     if (!found)
     {
-        mmgr_line_put(args->err_msg, EMBED_CALL(query_table.role_name, QueryCfg, .role = role));
-        mmgr_line_put(args->err_msg, " is not found on the PATH");
+        cli_message_put(
+            &(CliMessageCfg){.id = "programs.not-on-path",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"program"},
+                             .values = (const char *const[]){EMBED_CALL(query_table.role_name, QueryCfg, .role = role)},
+                             .count = 1u});
     }
     return found;
 }

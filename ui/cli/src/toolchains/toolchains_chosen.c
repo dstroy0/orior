@@ -1,17 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains_chosen.c: the folders the reader gave orior, by tool, stored in toolchains.json in orior's own folder; and
-// what each tool's search found, cached in toolchains_found.json there, so a tool is searched for again only where what
-// the search reads has changed
+// toolchains_chosen.c: the folders that the reader gave orior, by tool, in toolchains.json in the folder of orior. Also
+// the result of the search of each tool, in toolchains_found.json there. The code searches for a tool again only where
+// the files of its search change
 #include "../command_line/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "../messages/messages.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
-// A tool's search cached: its id, how it was found, as CliFound's `state` records, and its program, empty where it is
-// missing. Each is in a movable cell of its own sized to its texts: the state's place, the id's bytes and the
-// program's bytes, then the id with its 0 and the program with its 0
+// The kept result of the search of a tool: its id, the way the search found it as `state` of CliFound records, and its
+// program. The program is empty where the search found no program. Each result is in a movable cell of its own, sized
+// to its texts. The cell holds the place of the state, the bytes of the id and of the program, then the id and the
+// program with their 0
 typedef struct
 {
     char id[CLI_NAME_MAX_LEN];
@@ -28,10 +29,10 @@ typedef struct
 // the tools cached at max
 #define CLI_FOUND_MAX 1024u
 
-// The searches cached: what the search read as they were made, the PATH's folders, the manifest as built and the
-// reader's own two files, as one hash; the tools, `count` of them, each cell's token; whether the file was read; the
-// checks of every tool locking the cache, which is written once as the last lets it go; and whether it changed since
-// it was written
+// The kept searches. One hash holds the inputs of the searches: the folders of the PATH, the built manifest and the two
+// files of the reader. Then the tools, `count` of them, and the token of the cell of each. Then whether the code read
+// the file. Then the checks of each tool, which lock the cache, and the last check to let go writes the cache once.
+// Last, whether the cache changed after the last write
 typedef struct
 {
     unsigned long long against;
@@ -54,7 +55,8 @@ static void toolchains_run(void (*run)(void *context), void *context)
     cli_job_ring_run(&s_toolchains_jobs, run, context);
 }
 
-// the states a search is cached with: those found by what the search reads, not by a variable or the tree
+// the states that the cache keeps with a search: the states that the inputs of the search give, and not a variable or
+// the tree
 static const char *const s_found_states[4] = {"chosen", "path", "found", "missing"};
 
 // every tool's cell given back, the cache empty
@@ -102,8 +104,8 @@ static void found_read(const ToolchainsChosenCtx *args)
                                                                  .bytes = head.program_bytes});
     args->tool->state = s_found_states[head.state & 3u];
 }
-// The folders the reader gave, by tool, read into a tree sized to them with capacity for one folder more, which
-// persistent_buf_release releases: the object of them
+// The folders that the reader gave, by tool, in a tree sized to them with space for one more folder. The result is the
+// object of the folders. persistent_buf_release gives back the tree
 EMBED_INLINE unsigned int cli_chosen_read(const ToolchainsChosenCtx *args)
 {
     CliJson *json = args->json;
@@ -159,8 +161,8 @@ int cli_toolchains_on_choose(const CliToolchainsIdFolderCfg *args)
     return call.result;
 }
 
-// The toolchains the reader chose, each a record of its id then its folder, in a movable cell the process holds and
-// grows as the records outgrow it
+// The toolchains that the reader chose, each a record of its id and its folder. They are in a movable cell of the
+// process, which grows where the records pass its size
 #define CLI_CHOSEN_RECORD (CLI_NAME_MAX_LEN + CLI_PATH_MAX_LEN)
 static const CarcerMovableEntry *s_chosen_cell;
 static unsigned long long s_chosen_bytes;
@@ -293,8 +295,11 @@ int cli_toolchains_choose(const CliToolchainsIdCfg *args)
     if (!EMBED_CALL(cli_toolchains_json_dir.tool_program_in, CliToolchainsJsonDirCfg, .json = &manifest_json,
                     .tool = tool, .dir = dir, .path = args->program))
     {
-        mmgr_line_put(args->err_msg, dir);
-        mmgr_line_put(args->err_msg, " contains none of ");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains.folder-has-no-program",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){dir},
+                                         .count = 1u});
         const unsigned int programs = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                  .json_read = &manifest_json, .object = tool, .name = "programs");
         for (unsigned int item = manifest_json.node[programs].first; item != CLI_JSON_NONE;
@@ -393,13 +398,13 @@ EMBED_INLINE unsigned long long found_hash(const ToolchainsChosenCtx *args)
     return hash;
 }
 
-// what the search reads, as one hash: the manifest as built, the PATH's `count` folders, and the size and the time of
-// the last change of the reader's own toolchains and of the folders the reader gave
+// The inputs of the search as one hash: the built manifest and the `count` folders of the PATH. Also the size and the
+// time of the last change of the toolchains and the folders of the reader
 EMBED_INLINE unsigned long long found_against(const ToolchainsChosenCtx *args)
 {
     const char (*path)[CLI_PATH_MAX_LEN] = args->path_callback;
     static unsigned long long s_manifest;
-    // the manifest is built into the program, and is hashed once
+    // the program holds the manifest. Thus the code hashes it one time
     s_manifest = (s_manifest != 0ULL) ? s_manifest
                                       : EMBED_CALL(found_hash, ToolchainsChosenCtx, .hash = 14695981039346656037ULL,
                                                    .bytes = g_cli_toolchains_json, .size = g_cli_toolchains_json_size);
@@ -496,7 +501,7 @@ EMBED_INLINE int found_append(const ToolchainsChosenCtx *args)
     return 1;
 }
 
-// the state a search is cached with that reads as `text`, or NULL where none does
+// the state of a kept search that reads as `text`, or NULL where no state reads as `text`
 EMBED_INLINE const char *found_state(const ToolchainsChosenCtx *args)
 {
     for (unsigned int at = 0u; (args->text != NULL) && (at < 4u); at += 1u)
@@ -509,8 +514,8 @@ EMBED_INLINE const char *found_state(const ToolchainsChosenCtx *args)
     return NULL;
 }
 
-// the cache read from toolchains_found.json once, and emptied where what the search reads is not what it was as the
-// cache was made, in a job of the toolchains ring
+// The cache, read from toolchains_found.json one time in a job of the toolchains ring. The code empties the cache
+// where the inputs of the search changed after the code made the cache
 static void found_current(const ToolchainsChosenCtx *args)
 {
     unsigned long long against = args->against;
@@ -641,7 +646,7 @@ static int cli_toolchains_found_cache_run(const CliToolchainsIdCtx *args)
     {
         EMBED_CALL(found_read, ToolchainsChosenCtx, .place = place, .tool = &tool);
     }
-    // a program cached that is gone from its folder is searched for again
+    // where a kept program is not in its folder now, the code searches for the program again
     const int cached = (place < s_found.count) &&
                        ((tool.program[0] == '\0') ||
                         EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = tool.program));

@@ -588,9 +588,12 @@ static int cli_settings_sync_read_with(const CliSettingsSyncFromCfg *args, CliSe
     }
     if (!read)
     {
-        mmgr_line_put(args->err_msg, args->from);
-        mmgr_line_put(args->err_msg,
-                      (root == CLI_JSON_NONE) ? ": it is no JSON" : " contains no settings impero synced");
+        cli_message_put(&(CliMessageCfg){.id = (root == CLI_JSON_NONE) ? "settings-sync.no-json"
+                                                                       : "settings-sync.contains-no-settings-impero",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){args->from},
+                                         .count = 1u});
     }
     EMBED_CALL(settings_sync_release, SettingsSyncCtx, .paths = &cell->paths, .work_state = &cell->work_state);
     return read;

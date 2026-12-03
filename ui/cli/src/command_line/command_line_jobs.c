@@ -394,7 +394,7 @@ int cli_job_run(const CliCommandLineRootCtx *args)
         !EMBED_CALL(cli_command_line_catalog_internal.job_values, CliCommandLineCatalogCtx, .catalog = catalog,
                     .job = job, .words = args->words, .count = args->count, .values = values, .err_msg = &err_msg))
     {
-        mmgr_line_put(&err_msg, (values == NULL) ? "the cells cannot meet the values a job is run with" : "");
+        mmgr_line_put(&err_msg, (values == NULL) ? cli_message("command-line-jobs.cells-cannot-meet-values-2") : "");
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = why,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         g_platform_guard->persistent_buf_release(values, g_cli_command_line_owner);

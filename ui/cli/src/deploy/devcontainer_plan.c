@@ -85,11 +85,16 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
         mmgr_line_put(args->err_msg, cli_message("devcontainer-plan.longer-than-description-read"));
         return 0;
     }
-    mmgr_line_put(args->err_msg, (parse.reason != NULL) ? parse.reason : "it is not JSON");
-    mmgr_line_put(args->err_msg, " at line ");
-    mmgr_line_decimal(args->err_msg, parse.line, 1u);
-    mmgr_line_put(args->err_msg, ", column ");
-    mmgr_line_decimal(args->err_msg, parse.column, 1u);
+    cli_message_put(&(CliMessageCfg){
+        .id = "devcontainer-plan.line-column",
+        .out = args->err_msg,
+        .names = (const char *const[]){"reason"},
+        .values =
+            (const char *const[]){(parse.reason != NULL) ? parse.reason : cli_message("devcontainer-plan.not-json")},
+        .count = 1u,
+        .number_names = (const char *const[]){"line", "column"},
+        .numbers = (const unsigned long long[]){(unsigned long long)(parse.line), (unsigned long long)(parse.column)},
+        .number_count = 2u});
     return 0;
 }
 

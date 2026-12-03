@@ -3,6 +3,7 @@
 // pg_sign.c: a PostgreSQL connection's startup and sign-in. That is the startup message, then a password as the server
 // requires. That goes by SCRAM-SHA-256 as RFC 5802 and 7677 set it out, by md5, or in the clear, until the server
 // reports that it is ready
+#include "../messages/messages.h"
 #include "../text/base64.h"
 #include "../text/digest.h"
 #include "../text/json_tree.h"
@@ -258,9 +259,12 @@ EMBED_INLINE int sign_scram_first(const PgSignCtx *args)
     {
         char why[CLI_PG_SIGN_TEXT * 3u];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        mmgr_line_put(&err_msg, "the server signs in only by ");
-        mmgr_line_put_n(&err_msg, offered.out, offered.at);
-        mmgr_line_put(&err_msg, ", which impero does not support");
+        (void)mmgr_line_finish(&offered);
+        cli_message_put(&(CliMessageCfg){.id = "pg-sign.mechanism-unsupported",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"mechanisms"},
+                                         .values = (const char *const[]){text},
+                                         .count = 1u});
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure, .message = why);
         return 0;
