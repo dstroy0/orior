@@ -111,7 +111,9 @@ int daemon_history_load(void)
     ok = ok && (obsignatio_seal_verify(&seal) == 1L) &&
          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = s_daemon_history_name, .bytes = 8u) == 0) &&
          (daemon_get_long(bytes + 8u) == TESSERA_HISTORY_FORM);
-    for (unsigned long long at = TESSERA_HISTORY_HEAD; ok && (at < sealed); at += TESSERA_HISTORY_RECORD)
+    // the records, each in turn, until one does not go into the ledger
+    unsigned long long at = TESSERA_HISTORY_HEAD;
+    while (ok && (at < sealed))
     {
         TesseraHistory entry;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry.owner.bytes, .src = bytes + at, .bytes = ENGINE_SIGNUM_BYTES);
@@ -120,6 +122,7 @@ int daemon_history_load(void)
         entry.peak = daemon_get_long(bytes + at + (2u * ENGINE_SIGNUM_BYTES));
         entry.duration = daemon_get_long(bytes + at + (2u * ENGINE_SIGNUM_BYTES) + 8u);
         ok = tessera_ledger_remember(&g_daemon.ledger, &entry);
+        at += TESSERA_HISTORY_RECORD;
     }
     platform_cell_released(bytes, platform_place_g_program_owner);
     if (!ok)
@@ -242,10 +245,10 @@ static int daemon_ticket_seal_write(const char *path, const char *text, unsigned
     if (printed)
     {
         const unsigned long long seal_mark = platform_file_mark(file);
-        VerbaLinea *const seal = platform_file_line(file);
-        mmgr_line_put(seal, s_daemon_seal);
-        mmgr_line_put(seal, line);
-        mmgr_line_put(seal, "\n");
+        VerbaLinea *const seal_line = platform_file_line(file);
+        mmgr_line_put(seal_line, s_daemon_seal);
+        mmgr_line_put(seal_line, line);
+        mmgr_line_put(seal_line, "\n");
         printed = (platform_file_written_since(file, seal_mark) > 0);
     }
     return (platform_file_close(file) == 0) && printed;

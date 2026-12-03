@@ -263,7 +263,7 @@ static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer
     register long word_storage __asm__("r8") = (long)pointer;
     // The first call goes through a register the clone leaves alone, which the child inherits. An operand, and not
     // the function's name in the text, is a reference the compiler sees, and so link-time optimization keeps it
-    register void (*word_began)(KernelThread *) __asm__("r9") = linux_thread_began;
+    register void (*word_began)(KernelThread *) __asm__("r9") = &linux_thread_began;
     __asm__ volatile("syscall\n"
                      "testq %%rax, %%rax\n"
                      "jnz 1f\n"
@@ -289,7 +289,7 @@ static long linux_thread_cloned(KernelThread *thread, void *stack, void *pointer
     register long word_number __asm__("x8") = (long)LINUX_CALL_CLONE;
     // The first call goes through a register the clone leaves alone, which the child inherits. An operand, and not
     // the function's name in the text, is a reference the compiler sees, and so link-time optimization keeps it
-    register void (*word_began)(KernelThread *) __asm__("x5") = linux_thread_began;
+    register void (*word_began)(KernelThread *) __asm__("x5") = &linux_thread_began;
     __asm__ volatile("svc 0\n"
                      "cbnz x0, 1f\n"
                      "mov x29, #0\n"

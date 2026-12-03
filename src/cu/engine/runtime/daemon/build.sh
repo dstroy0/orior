@@ -50,8 +50,9 @@ else
     LINK=("${EXACT_TYPES_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}")
     compiled()
     {
-        local object="$OUT/$(basename "$1" .c).o"
-        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 "${INCLUDES[@]}" -c "$1" -o "$object" || return 1
+        local source="$1"
+        local object="$OUT/$(basename "$source" .c).o"
+        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 "${INCLUDES[@]}" -c "$source" -o "$object" || return 1
         echo "$object"
     }
     SHARED=()

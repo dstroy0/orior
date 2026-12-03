@@ -222,12 +222,10 @@ int program_main(int count, char **arguments)
     return daemon_run(count, arguments);
 }
 
-static int daemon_run(int count, char **arguments)
+// The daemon's arguments, then its state: the folder, the ledger and the history. 1 where each reads, or 0 with the
+// code that the daemon ends with in *code
+static int daemon_state_opened(int count, char **arguments, int *code)
 {
-#if !defined(_WIN32)
-    // the service manager hands over the socket that it made once, before any error closes the connections on it
-    g_daemon.socket_activated = platform_socket_handed(&g_daemon.listening);
-#endif
     unsigned long long idle = 0ULL;
     if (!daemon_arguments(count, arguments, &idle, g_daemon.root))
     {
@@ -237,7 +235,8 @@ static int daemon_run(int count, char **arguments)
                                     (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
                                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR));
         }
-        return 2;
+        *code = 2;
+        return 0;
     }
     if (!platform_folders_made(g_daemon.root, TESSERA_DAEMON_FOLDER_MODE) ||
         !tessera_path_endpoint(g_daemon.endpoint, ENGINE_PATH_CAPACITY))
@@ -248,7 +247,8 @@ static int daemon_run(int count, char **arguments)
                                     (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
                                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR));
         }
-        return daemon_error();
+        *code = daemon_error();
+        return 0;
     }
     // the daemon reads its history before the endpoint exists: no client reaches a daemon that then errors on it
     if (!tessera_ledger_open(&g_daemon.ledger))
@@ -260,7 +260,8 @@ static int daemon_run(int count, char **arguments)
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
-        return daemon_error();
+        *code = daemon_error();
+        return 0;
     }
     g_daemon.ledger.next_identity = daemon_wall();
     if (!daemon_history_load() || !tessera_ledger_idle(&g_daemon.ledger, daemon_now(), idle))
@@ -274,13 +275,20 @@ static int daemon_run(int count, char **arguments)
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
-        return daemon_error();
+        *code = daemon_error();
+        return 0;
     }
+    return 1;
+}
+
 #if defined(_WIN32)
+// The security of the pipe, then its first instance at the endpoint. 1 with the instance in the handle that
+// the caller gives, or 0
+static int daemon_pipe_made(SECURITY_ATTRIBUTES *security, HANDLE *listening)
+{
     // the descriptor lives as long as the process, and every instance of the pipe takes it
-    SECURITY_ATTRIBUTES security = {sizeof(SECURITY_ATTRIBUTES), NULL, FALSE};
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorA(s_daemon_pipe_security, SDDL_REVISION_1,
-                                                              &security.lpSecurityDescriptor, NULL))
+                                                              &security->lpSecurityDescriptor, NULL))
     {
         {
             const char *const error_text = s_daemon_no_security;
@@ -288,108 +296,19 @@ static int daemon_run(int count, char **arguments)
                                     (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
                                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR));
         }
-        return 1;
-    }
-    HANDLE listening =
-        CreateNamedPipeA(g_daemon.endpoint, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
-                         PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                         PIPE_UNLIMITED_INSTANCES, TESSERA_FRAME_BYTES, TESSERA_FRAME_BYTES, 0u, &security);
-    if (listening == INVALID_HANDLE_VALUE)
-    {
-        return 1;
-    }
-#else
-    char lock_path[ENGINE_PATH_CAPACITY];
-    const int lock = daemon_state_file(s_daemon_lock_file, lock_path) ? kernel_open(lock_path, KERNEL_O_RDWR | KERNEL_O_CREAT, 0600) : -1;
-    if ((lock < 0) || (kernel_flock(lock, KERNEL_LOCK_EX | KERNEL_LOCK_NB) != 0))
-    {
         return 0;
     }
-    int listening = g_daemon.listening;
-    if (!g_daemon.socket_activated)
-    {
-        KernelAddressLocal address;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = sizeof(address), .val = 0);
-        address.sun_family = KERNEL_AF_UNIX;
-        if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = g_daemon.endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR) >=
-            sizeof(address.sun_path))
-        {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, s_daemon_long_socket);
-                mmgr_line_put(&engine_note.line, g_daemon.endpoint);
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            return 1;
-        }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = address.sun_path, .src = g_daemon.endpoint,
-                   .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = g_daemon.endpoint,
-                                       .cap = PLATFORM_TEXT_TO_TERMINATOR) +
-                            1u);
-        // a daemon that answers at the system's socket, or systemd's socket, may occupy the path
-        const int probe = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
-        const int answered = (probe >= 0) && (kernel_connect(probe, (const void *)&address, sizeof(address)) == 0);
-        if (probe >= 0)
-        {
-            kernel_close(probe);
-        }
-        if (answered)
-        {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, s_daemon_answered);
-                mmgr_line_put(&engine_note.line, g_daemon.endpoint);
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            return 1;
-        }
-        kernel_unlink(g_daemon.endpoint);
-        listening = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
-        KernelFacts endpoint;
-        if ((listening < 0) || (kernel_bind(listening, (const void *)&address, sizeof(address)) != 0) ||
-            (kernel_listen(listening, KERNEL_SOMAXCONN) != 0) || (kernel_stat(g_daemon.endpoint, &endpoint) != 0))
-        {
-            {
-                EngineNote engine_note;
-                engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, s_daemon_unbound);
-                mmgr_line_put(&engine_note.line, g_daemon.endpoint);
-                mmgr_line_ch(&engine_note.line, '\n');
-                engine_note_written(&engine_note);
-            }
-            return 1;
-        }
-        g_daemon.endpoint_device = endpoint.st_dev;
-        g_daemon.endpoint_inode = endpoint.st_ino;
-        g_daemon.listening = listening;
-    }
-    (void)platform_signal_handled(PLATFORM_SIGNAL_TERMINATE, daemon_stop_heard);
-    (void)platform_signal_handled(PLATFORM_SIGNAL_INTERRUPT, daemon_stop_heard);
-#endif
-    if (!daemon_devices_open())
-    {
-        {
-            const char *const error_text = s_daemon_no_cores;
-            platform_terminal_write(1, error_text,
-                                    (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
-                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR));
-        }
-        return daemon_error();
-    }
-    daemon_devices_read();
-    g_daemon.living = 1;
-#if defined(_WIN32)
-    // the daemon's thread lasts as long as the process, and no call joins it
-    static PlatformWorker s_daemon_thread;
-    if (!platform_worker_started(&s_daemon_thread, daemon_thread_run, NULL))
-    {
-        return 1;
-    }
-    daemon_service_status_set(SERVICE_RUNNING);
+    *listening =
+        CreateNamedPipeA(g_daemon.endpoint, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                         PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                         PIPE_UNLIMITED_INSTANCES, TESSERA_FRAME_BYTES, TESSERA_FRAME_BYTES, 0u, security);
+    return *listening != INVALID_HANDLE_VALUE;
+}
+
+// The daemon's connections: each client's pipe goes to a peer of its own, and a new instance waits for the next. It
+// returns 1 once the system makes no new instance
+static int daemon_pipes_served(HANDLE listening, SECURITY_ATTRIBUTES *security)
+{
     for (;;)
     {
         OVERLAPPED connecting;
@@ -425,7 +344,7 @@ static int daemon_run(int count, char **arguments)
         }
         listening = CreateNamedPipeA(g_daemon.endpoint, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
                                      PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                                     PIPE_UNLIMITED_INSTANCES, TESSERA_FRAME_BYTES, TESSERA_FRAME_BYTES, 0u, &security);
+                                     PIPE_UNLIMITED_INSTANCES, TESSERA_FRAME_BYTES, TESSERA_FRAME_BYTES, 0u, security);
         if (listening == INVALID_HANDLE_VALUE)
         {
             {
@@ -437,13 +356,81 @@ static int daemon_run(int count, char **arguments)
             return 1;
         }
     }
+}
 #else
-    // the daemon's thread lasts as long as the process, and no call joins it
-    static PlatformWorker s_daemon_thread;
-    if (!platform_worker_started(&s_daemon_thread, daemon_thread_run, NULL))
+// A note of the daemon's endpoint: what failed, then the path
+static void daemon_endpoint_noted(const char *failed)
+{
+    EngineNote engine_note;
+    engine_note_begun(&engine_note);
+    mmgr_line_put(&engine_note.line, failed);
+    mmgr_line_put(&engine_note.line, g_daemon.endpoint);
+    mmgr_line_ch(&engine_note.line, '\n');
+    engine_note_written(&engine_note);
+}
+
+// The daemon's lock, then its socket: the one that the service manager handed over, or one that the daemon binds at the
+// endpoint. 1 with the socket in the word that the caller gives, or 0 with the code that the daemon ends with in *code.
+// Another daemon that holds the lock ends this one with 0
+static int daemon_socket_bound(int *listening, int *code)
+{
+    *code = 1;
+    char lock_path[ENGINE_PATH_CAPACITY];
+    const int lock = daemon_state_file(s_daemon_lock_file, lock_path)
+                         ? kernel_open(lock_path, KERNEL_O_RDWR | KERNEL_O_CREAT, 0600)
+                         : -1;
+    if ((lock < 0) || (kernel_flock(lock, KERNEL_LOCK_EX | KERNEL_LOCK_NB) != 0))
+    {
+        *code = 0;
+        return 0;
+    }
+    *listening = g_daemon.listening;
+    if (g_daemon.socket_activated)
     {
         return 1;
     }
+    KernelAddressLocal address;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &address, .bytes = sizeof(address), .val = 0);
+    address.sun_family = KERNEL_AF_UNIX;
+    const unsigned long long length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = g_daemon.endpoint, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if (length >= sizeof(address.sun_path))
+    {
+        daemon_endpoint_noted(s_daemon_long_socket);
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = address.sun_path, .src = g_daemon.endpoint, .bytes = length + 1u);
+    // a daemon that answers at the system's socket, or systemd's socket, may occupy the path
+    const int probe = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
+    const int answered = (probe >= 0) && (kernel_connect(probe, (const void *)&address, sizeof(address)) == 0);
+    if (probe >= 0)
+    {
+        kernel_close(probe);
+    }
+    if (answered)
+    {
+        daemon_endpoint_noted(s_daemon_answered);
+        return 0;
+    }
+    kernel_unlink(g_daemon.endpoint);
+    *listening = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
+    KernelFacts endpoint;
+    if ((*listening < 0) || (kernel_bind(*listening, (const void *)&address, sizeof(address)) != 0) ||
+        (kernel_listen(*listening, KERNEL_SOMAXCONN) != 0) || (kernel_stat(g_daemon.endpoint, &endpoint) != 0))
+    {
+        daemon_endpoint_noted(s_daemon_unbound);
+        return 0;
+    }
+    g_daemon.endpoint_device = endpoint.st_dev;
+    g_daemon.endpoint_inode = endpoint.st_ino;
+    g_daemon.listening = *listening;
+    return 1;
+}
+
+// The daemon's connections: each client's socket goes to a peer of its own, whose owner is the user that the kernel
+// names. The loop never ends. The daemon ends from its own thread
+static int daemon_sockets_served(int listening)
+{
     for (;;)
     {
         const int accepted = kernel_accept(listening, NULL, NULL);
@@ -484,5 +471,58 @@ static int daemon_run(int count, char **arguments)
             platform_cell_released(peer, platform_place_g_program_owner);
         }
     }
+}
+#endif
+
+static int daemon_run(int count, char **arguments)
+{
+#if !defined(_WIN32)
+    // the service manager hands over the socket that it made once, before any error closes the connections on it
+    g_daemon.socket_activated = platform_socket_handed(&g_daemon.listening);
+#endif
+    int code = 0;
+    if (!daemon_state_opened(count, arguments, &code))
+    {
+        return code;
+    }
+#if defined(_WIN32)
+    SECURITY_ATTRIBUTES security = {sizeof(SECURITY_ATTRIBUTES), NULL, FALSE};
+    HANDLE listening = INVALID_HANDLE_VALUE;
+    if (!daemon_pipe_made(&security, &listening))
+    {
+        return 1;
+    }
+#else
+    int listening = -1;
+    if (!daemon_socket_bound(&listening, &code))
+    {
+        return code;
+    }
+    (void)platform_signal_handled(PLATFORM_SIGNAL_TERMINATE, daemon_stop_heard);
+    (void)platform_signal_handled(PLATFORM_SIGNAL_INTERRUPT, daemon_stop_heard);
+#endif
+    if (!daemon_devices_open())
+    {
+        {
+            const char *const error_text = s_daemon_no_cores;
+            platform_terminal_write(1, error_text,
+                                    (unsigned long long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = error_text,
+                                                                   .cap = PLATFORM_TEXT_TO_TERMINATOR));
+        }
+        return daemon_error();
+    }
+    daemon_devices_read();
+    g_daemon.living = 1;
+    // the daemon's thread lasts as long as the process, and no call joins it
+    static PlatformWorker s_daemon_thread;
+    if (!platform_worker_started(&s_daemon_thread, daemon_thread_run, NULL))
+    {
+        return 1;
+    }
+#if defined(_WIN32)
+    daemon_service_status_set(SERVICE_RUNNING);
+    return daemon_pipes_served(listening, &security);
+#else
+    return daemon_sockets_served(listening);
 #endif
 }

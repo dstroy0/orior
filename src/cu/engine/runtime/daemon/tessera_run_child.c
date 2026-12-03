@@ -45,7 +45,7 @@ static void run_record_write(RunChannel *channel)
     // the record goes out whole or not at all
     if ((record.at > 0ULL) && (record.at < sizeof(line)))
     {
-        run_record_put(channel, line, (size_t)record.at);
+        run_record_put(channel, line, record.at);
     }
     channel->keepalive += 1ULL;
 }
@@ -303,6 +303,16 @@ void run_channel_close(RunChannel *channel)
     (void)platform_file_removed(run_path_joined(channel->records, ".log", path, sizeof(path)) ? path : "");
 }
 
+// The processors that a reading used, in thousandths: the tree's processor time over the wall time where that time
+// read. Across the VM the child's last rate adds to it
+static unsigned long long run_used(const RunChannel *channel, int read, unsigned long long cpu_before,
+                                   unsigned long long cpu, unsigned long long spent)
+{
+    const unsigned long long grown = (cpu > cpu_before) ? (cpu - cpu_before) : 0ULL;
+    const unsigned long long own = read ? ((grown * TESSERA_HOST_PROCESSOR) / spent) : 0ULL;
+    return own + ((channel->open && channel->across) ? channel->rate : 0ULL);
+}
+
 // reports the command's processors each sweep until it ends. The last reading counts only when it spans half a sweep,
 // since a shorter one is mostly the clock's own step. Across the VM this job adds the child's last rate to its own. A
 // child not yet greeted gets a read, and stays alive, every RUN_GREETING_MICROSECONDS
@@ -330,10 +340,7 @@ void run_wait(PlatformProgram *child, RunChannel *channel, TesseraClient *client
         const int complete = (spent != 0ULL) && (!ended || ((2ULL * spent) >= RUN_SWEEP_MICROSECONDS));
         if (reporting && (read || across) && complete)
         {
-            // the processors used over the reading, in thousandths: the tree's processor time over the wall time
-            const unsigned long long own =
-                read ? ((((cpu > cpu_before) ? (cpu - cpu_before) : 0ULL) * TESSERA_HOST_PROCESSOR) / spent) : 0ULL;
-            const unsigned long long used = own + (across ? channel->rate : 0ULL);
+            const unsigned long long used = run_used(channel, read, cpu_before, cpu, spent);
             reporting = tessera_job_report(client, ticket, used, error) == 0L;
         }
         cpu_before = read ? cpu : cpu_before;
