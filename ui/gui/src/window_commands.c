@@ -1026,6 +1026,18 @@ int window_command_run(const GuiWindowCtx *args)
     {
         // a test command of the Run menu ran
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "update-snapshots"))
+    {
+        // the update runs on a bounded job of this process, and its notice tells how it ended
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        if (!EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg,
+                        .root = cli_command_line_root(), .err_msg = &err_msg))
+        {
+            (void)mmgr_line_finish(&err_msg);
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        }
+    }
     else if (EMBED_CALL(window_terminal_item_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                         .count = args->count))
     {

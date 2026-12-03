@@ -6,6 +6,7 @@
 // Then the commits of other branches that the open branch does not contain, listed, and one picked. Last, the tree's
 // tests run, and the settings sent, taken in, and the import undone
 #include "at_terminal.h"
+#include "../builds/builds.h"
 #include "../code/git.h"
 #include "../machine/settings_sync.h"
 #include "../machine/state.h"
@@ -255,6 +256,36 @@ EMBED_INLINE int at_terminal_files_run(const AtTerminalCtx *args)
     return good;
 }
 
+// The update of every snapshot dependency of the tree's build, Maven's or Gradle's. It runs in the build's folder, and
+// its output goes to the terminal as it comes. 1 where it ended with 0, else 0 with why given
+EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    char program[CLI_PATH_MAX_LEN];
+    const char *flags[2] = {NULL, NULL};
+    if (!EMBED_CALL(cli_builds_path_root.build_snapshots_words, CliBuildsPathRootCfg, .path = NULL, .root = args->root,
+                    .folder_out = folder, .program_out = program, .flags_out = flags, .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    const char *const words[4] = {program, flags[0], flags[1], NULL};
+    const PlatformStart start = {.words = words, .folder = folder, .found_on_path = 1, .err_msg = args->err_msg};
+    long long code = -1LL;
+    if (!platform_program_shared(&start, &code))
+    {
+        return 0;
+    }
+    if (code != 0LL)
+    {
+        mmgr_line_put(args->err_msg, program);
+        mmgr_line_put(args->err_msg, " ended with ");
+        mmgr_line_decimal_signed(args->err_msg, code);
+        return 0;
+    }
+    mmgr_line_put(args->out, "Every snapshot dependency is at its newest build.\n");
+    return 1;
+}
+
 // cli_at_terminal_run, with `*none` set to 1 where no part of the command line runs the command
 static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
 {
@@ -351,6 +382,10 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         }
         return EMBED_CALL(cli_git_root_file.cherry_pick, CliGitRootFileCfg, .root = root, .id = first, .out = out,
                           .err_msg = err_msg);
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "update-snapshots", .cap = CLI_POOL_BYTES}))
+    {
+        return EMBED_CALL(at_terminal_snapshots, AtTerminalCtx, .root = root, .out = out, .err_msg = err_msg);
     }
     const int cover =
         (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "cover-tests", .cap = CLI_POOL_BYTES})) ||

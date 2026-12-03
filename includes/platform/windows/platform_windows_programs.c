@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// platform_windows_programs.c: a program started and held on Windows. Its environment block comes from this process's
+// platform_windows_programs.c: a program that Windows starts and keeps. Its environment block comes from this process's
 // and the start's settings. Its output and its errors come back on pipes of their own. A detached program starts with
 // no console inside a job of its own, through the job list attribute. Thus the end of the job ends every process that
 // it starts.
@@ -298,8 +298,9 @@ int platform_program_shared(const PlatformStart *start, long long *code)
     PROCESS_INFORMATION process;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &process, .val = 0, .bytes = sizeof(process));
     const DWORD flags = CREATE_UNICODE_ENVIRONMENT | (listed ? EXTENDED_STARTUPINFO_PRESENT : 0u);
-    const BOOL made =
-        CreateProcessW(NULL, cell->wide, NULL, NULL, listed, flags, cell->block, NULL, &startup.StartupInfo, &process);
+    const wchar_t *const folder = (start->folder != NULL) ? cell->folder : NULL;
+    const BOOL made = CreateProcessW(NULL, cell->wide, NULL, NULL, listed, flags, cell->block, folder,
+                                     &startup.StartupInfo, &process);
     const DWORD error = GetLastError();
     if (listed)
     {

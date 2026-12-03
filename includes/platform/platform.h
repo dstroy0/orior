@@ -847,9 +847,9 @@ int platform_program_terminal_sized(const PlatformProgram *program, unsigned int
 void platform_program_terminal_hung_up(const PlatformProgram *program);
 void platform_program_terminal_closed(PlatformProgram *program);
 
-// The program of `start` run on the console of this process, with the input, output and errors of this process. The
-// call waits for it and puts its exit code in `code`, -1 where a signal ended it. The return is 1, or 0 with the reason
-// that it did not start
+// The program of `start` run on the console of this process, in its folder, with the input, output and errors of this
+// process. The call waits for it and puts its exit code in `code`, -1 where a signal ended it. The return is 1, or 0
+// with the reason that it did not start
 int platform_program_shared(const PlatformStart *start, long long *code);
 
 // `size` bytes of `bytes` written whole to the pipe end `handle`: 1, or 0 where the program stopped reading

@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/command_line/pool.h"
 
@@ -24,7 +25,8 @@ extern void test_a_words_characters_and_the_run_of_them_before_a_place(void);
 extern void test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found(void);
 extern void test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics(void);
 extern void test_plain_items_show_without_their_brackets_and_insert_whole(void);
-extern void test_the_snapshots_line_is_mavens_at_a_pom_and_none_where_no_build_is(void);
+extern void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end(void);
+extern void test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is(void);
 
 
 /*=======Mock Management=====*/
@@ -126,7 +128,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_plain_items_show_without_their_brackets_and_insert_whole");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_snapshots_line_is_mavens_at_a_pom_and_none_where_no_build_is");
+      UnityPrint("  test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -134,23 +138,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/builds/test_builds/test_builds.c");
-  run_test(test_gradle_scripts_and_settings_are_gradle, "test_gradle_scripts_and_settings_are_gradle", 59);
-  run_test(test_a_version_catalog_is_a_catalog, "test_a_version_catalog_is_a_catalog", 65);
-  run_test(test_a_pom_is_maven, "test_a_pom_is_maven", 70);
-  run_test(test_a_sconscript_is_scons, "test_a_sconscript_is_scons", 75);
-  run_test(test_a_cargo_manifest_is_none_of_them, "test_a_cargo_manifest_is_none_of_them", 80);
-  run_test(test_a_value_completes_after_what_was_typed, "test_a_value_completes_after_what_was_typed", 85);
-  run_test(test_every_value_completes_when_nothing_is_typed, "test_every_value_completes_when_nothing_is_typed", 92);
-  run_test(test_a_value_completes_after_a_dot, "test_a_value_completes_after_a_dot", 97);
-  run_test(test_a_position_counts_its_column_in_utf16, "test_a_position_counts_its_column_in_utf16", 102);
-  run_test(test_a_adjacent_name_is_offered, "test_a_adjacent_name_is_offered", 118);
-  run_test(test_a_far_name_is_not_offered, "test_a_far_name_is_not_offered", 124);
-  run_test(test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_known, "test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_known", 130);
-  run_test(test_a_words_characters_and_the_run_of_them_before_a_place, "test_a_words_characters_and_the_run_of_them_before_a_place", 143);
-  run_test(test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found, "test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found", 155);
-  run_test(test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics, "test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics", 168);
-  run_test(test_plain_items_show_without_their_brackets_and_insert_whole, "test_plain_items_show_without_their_brackets_and_insert_whole", 202);
-  run_test(test_the_snapshots_line_is_mavens_at_a_pom_and_none_where_no_build_is, "test_the_snapshots_line_is_mavens_at_a_pom_and_none_where_no_build_is", 213);
+  run_test(test_gradle_scripts_and_settings_are_gradle, "test_gradle_scripts_and_settings_are_gradle", 61);
+  run_test(test_a_version_catalog_is_a_catalog, "test_a_version_catalog_is_a_catalog", 67);
+  run_test(test_a_pom_is_maven, "test_a_pom_is_maven", 72);
+  run_test(test_a_sconscript_is_scons, "test_a_sconscript_is_scons", 77);
+  run_test(test_a_cargo_manifest_is_none_of_them, "test_a_cargo_manifest_is_none_of_them", 82);
+  run_test(test_a_value_completes_after_what_was_typed, "test_a_value_completes_after_what_was_typed", 87);
+  run_test(test_every_value_completes_when_nothing_is_typed, "test_every_value_completes_when_nothing_is_typed", 94);
+  run_test(test_a_value_completes_after_a_dot, "test_a_value_completes_after_a_dot", 99);
+  run_test(test_a_position_counts_its_column_in_utf16, "test_a_position_counts_its_column_in_utf16", 104);
+  run_test(test_a_adjacent_name_is_offered, "test_a_adjacent_name_is_offered", 120);
+  run_test(test_a_far_name_is_not_offered, "test_a_far_name_is_not_offered", 126);
+  run_test(test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_known, "test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_known", 132);
+  run_test(test_a_words_characters_and_the_run_of_them_before_a_place, "test_a_words_characters_and_the_run_of_them_before_a_place", 145);
+  run_test(test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found, "test_lines_are_indexed_in_a_cell_sized_to_them_and_a_lines_start_found", 157);
+  run_test(test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics, "test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics", 170);
+  run_test(test_plain_items_show_without_their_brackets_and_insert_whole, "test_plain_items_show_without_their_brackets_and_insert_whole", 204);
+  run_test(test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end, "test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end", 215);
+  run_test(test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is, "test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is", 244);
 
   return UNITY_END();
 }

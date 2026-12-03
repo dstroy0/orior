@@ -3,7 +3,9 @@
 // builds.c: a build file's type by its name. Also its check, its completion, the names that SCons gives it, and the
 // line that updates every snapshot dependency of its build. Each goes to the reader of its type. One check runs at a
 // time, with its findings in their own capacity
+#include "../command_line/command_line.h"
 #include "../text/text.h"
+#include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "gradle_internal.h"
@@ -168,7 +170,41 @@ EMBED_INLINE void builds_copy(const BuildsCtx *args)
     (void)mmgr_line_finish(&line);
 }
 
-int cli_build_snapshots_line(const CliBuildsPathRootCfg *args)
+// The program in `out` made the whole path of its file, for a start that runs it with no shell. A wrapper that a shell
+// finds from the folder `from` as `./name` or `../name` takes the first ending of the system that names a file, as
+// `mvnw.cmd` on Windows. Any other program is the first file of its name along PATH, and stays as it is where PATH
+// holds none
+EMBED_INLINE void builds_wrapper_whole(const BuildsCtx *args)
+{
+    if (args->out[0] != '.')
+    {
+        char found[CLI_PATH_MAX_LEN];
+        const char *const names[1] = {args->out};
+        if (EMBED_CALL(cli_toolchains_names.on_path, CliToolchainsNamesCfg, .names = names, .count = 1u,
+                       .program = found))
+        {
+            EMBED_CALL(builds_copy, BuildsCtx, .from = found, .out = args->out);
+        }
+        return;
+    }
+    char joined[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->from, .relative = args->out, .joined = joined);
+    for (unsigned int at = 0u; at < g_cli_system_facts.program_end_count; at += 1u)
+    {
+        char named[CLI_PATH_MAX_LEN];
+        VerbaLinea line = {named, sizeof(named), 0ULL};
+        mmgr_line_put(&line, joined);
+        mmgr_line_put(&line, g_cli_system_facts.program_ends[at]);
+        if ((mmgr_line_finish(&line) != 0ULL) &&
+            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = named))
+        {
+            EMBED_CALL(builds_copy, BuildsCtx, .from = named, .out = args->out);
+            return;
+        }
+    }
+}
+
+int cli_build_snapshots_words(const CliBuildsPathRootCfg *args)
 {
     static const char *const s_adjacent[3] = {"pom.xml", "build.gradle", "build.gradle.kts"};
     static const char *const s_top[5] = {"pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
@@ -203,38 +239,119 @@ int cli_build_snapshots_line(const CliBuildsPathRootCfg *args)
         {
             continue;
         }
-        char build[CLI_PATH_MAX_LEN];
-        char program[CLI_PATH_MAX_LEN];
-        VerbaLinea command = {args->line_capacity, CLI_PATH_MAX_LEN, 0ULL};
         if (type == CLI_BUILD_MAVEN)
         {
             if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = positions[at],
-                            .out = build))
+                            .out = args->folder_out))
             {
-                EMBED_CALL(builds_copy, BuildsCtx, .from = args->root, .out = build);
+                EMBED_CALL(builds_copy, BuildsCtx, .from = args->root, .out = args->folder_out);
             }
-            EMBED_CALL(cli_maven_out_internal.program, CliMavenOutCtx, .root = args->root, .folder = build,
-                       .out_capacity = program);
-            mmgr_line_put(&command, program);
-            mmgr_line_put(&command, " -U dependency:resolve");
+            EMBED_CALL(cli_maven_out_internal.program, CliMavenOutCtx, .root = args->root, .folder = args->folder_out,
+                       .out_capacity = args->program_out);
+            args->flags_out[0] = "-U";
+            args->flags_out[1] = "dependency:resolve";
         }
         else if ((type == CLI_BUILD_GRADLE) || (type == CLI_BUILD_CATALOG))
         {
             EMBED_CALL(cli_gradle_root_internal.build_root, CliGradleRootCtx, .root = args->root, .path = positions[at],
-                       .out = build);
-            EMBED_CALL(cli_builds_internal.gradle_program, CliBuildsCtx, .folder = build, .out = program);
-            mmgr_line_put(&command, program);
-            mmgr_line_put(&command, " --refresh-dependencies dependencies");
+                       .out = args->folder_out);
+            EMBED_CALL(cli_builds_internal.gradle_program, CliBuildsCtx, .folder = args->folder_out,
+                       .out = args->program_out);
+            args->flags_out[0] = "--refresh-dependencies";
+            args->flags_out[1] = "dependencies";
         }
         else
         {
             continue;
         }
-        (void)mmgr_line_finish(&command);
-        EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = args->root, .folder = build,
-                   .out_capacity = args->folder_out);
+        EMBED_CALL(builds_wrapper_whole, BuildsCtx, .from = args->folder_out, .out = args->program_out);
         return 1;
     }
     mmgr_line_put(args->err_msg, "No Maven or Gradle build here: a pom.xml, a build.gradle or a build.gradle.kts");
     return 0;
+}
+
+// The update of the snapshots on its job: its job, the tree's top that it reads, and 1 while it runs. The job alone
+// writes `running` back to 0, as its last act on the record. `started` is 1 where a job started that no wait met yet,
+// and the window's thread alone reads and writes it
+static struct
+{
+    CliThread thread;
+    char root[CLI_PATH_MAX_LEN];
+    embed_atomic_u32 running;
+    int started;
+} s_snapshots;
+
+// The update of the tree's snapshots run to its end in the build's folder, with no shell and no process after it. A
+// notice then tells how it ended
+static void builds_snapshots_job(void *context)
+{
+    (void)context;
+    char folder[CLI_PATH_MAX_LEN];
+    char program[CLI_PATH_MAX_LEN];
+    const char *flags[2] = {NULL, NULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    int good = 0;
+    if (cli_build_snapshots_words(&(CliBuildsPathRootCfg){.path = NULL,
+                                                          .root = s_snapshots.root,
+                                                          .folder_out = folder,
+                                                          .program_out = program,
+                                                          .flags_out = flags,
+                                                          .err_msg = &err_msg}))
+    {
+        const char *const words[4] = {program, flags[0], flags[1], NULL};
+        CliRunResult *const run_result = cli_run_result_alloc();
+        const int ran =
+            (run_result != NULL) && EMBED_CALL(cli_words_internal.run_result_feed, CliWordsCtx, .words = words,
+                                               .folder = folder, .settings = NULL, .count = 0u, .input = "",
+                                               .length = 0ULL, .run_result = run_result, .err_msg = &err_msg);
+        good = ran && (run_result->code == 0LL);
+        if (run_result == NULL)
+        {
+            mmgr_line_put(&err_msg, "The pool has no room for the output of the update of the snapshots.");
+        }
+        else if (ran && !good)
+        {
+            mmgr_line_put(&err_msg, "The update of the snapshots ended with ");
+            mmgr_line_decimal_signed(&err_msg, run_result->code);
+            mmgr_line_ch(&err_msg, '.');
+        }
+        if (run_result != NULL)
+        {
+            EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+        }
+    }
+    (void)mmgr_line_finish(&err_msg);
+    cli_notice_post(
+        &(CliNoticesCfg){.text = good ? "Every snapshot dependency is at its newest build." : why, .failed = !good});
+    EMBED_ATOMIC_STORE(&s_snapshots.running, 0u);
+}
+
+int cli_build_snapshots_update(const CliBuildsPathRootCfg *args)
+{
+    if (EMBED_ATOMIC_LOAD(&s_snapshots.running) != 0u)
+    {
+        mmgr_line_put(args->err_msg, "The update of the snapshots runs already.");
+        return 0;
+    }
+    cli_build_snapshots_waited();
+    EMBED_CALL(builds_copy, BuildsCtx, .from = args->root, .out = s_snapshots.root);
+    EMBED_ATOMIC_STORE(&s_snapshots.running, 1u);
+    s_snapshots.thread = (CliThread){builds_snapshots_job, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_snapshots.started = 1;
+    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &s_snapshots.thread))
+    {
+        builds_snapshots_job(NULL);
+    }
+    return 1;
+}
+
+void cli_build_snapshots_waited(void)
+{
+    if (s_snapshots.started)
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_snapshots.thread);
+        s_snapshots.started = 0;
+    }
 }

@@ -1,7 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_builds.c: build files: the type goes by file name, values complete after what was typed, positions count UTF-16 columns,
-// and near names are offered
+// test_builds.c: build files. The type goes by the file's name, and values complete after the typed text. Positions
+// count UTF-16 columns, and the near names come as offers. The update of the snapshots runs the build's program in its
+// folder
+#include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -210,19 +212,74 @@ void test_plain_items_show_without_their_brackets_and_insert_whole(void)
     CLI_TEST_ASSERT_TEXT("get", s_items.text + s_items.item[0].label_at, s_items.item[0].label_size);
 }
 
-void test_the_snapshots_line_is_mavens_at_a_pom_and_none_where_no_build_is(void)
+void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end(void)
+{
+    char root[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_unity_folder("builds_update_snapshots", root);
+    cli_unity_file(root, "pom.xml", "<project/>");
+    // each wrapper writes its words into a file of the folder that it runs in
+    cli_unity_file(root, "mvnw", "#!/bin/sh\necho \"$@\" > ran.txt\n");
+    cli_unity_file(root, "mvnw.cmd", "@echo %* > ran.txt\r\n");
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "mvnw", .joined = path);
+    if (g_cli_system_facts.program_end[0] == '\0')
+    {
+        const char *const marked[4] = {"chmod", "+x", path, NULL};
+        long long code = -1LL;
+        TEST_ASSERT_TRUE(platform_program_shared(&(PlatformStart){.words = marked, .err_msg = &err_msg}, &code));
+    }
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg, .root = root,
+                                .err_msg = &err_msg));
+    cli_build_snapshots_waited();
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "ran.txt", .joined = path);
+    static char s_ran[256];
+    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_ran, sizeof(s_ran) - 1u);
+    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    s_ran[size] = '\0';
+    CLI_TEST_ASSERT_CONTAINS("-U dependency:resolve", s_ran);
+}
+
+void test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is(void)
 {
     char root[CLI_PATH_MAX_LEN];
     char folder[CLI_PATH_MAX_LEN];
-    char line[CLI_PATH_MAX_LEN];
+    char program[CLI_PATH_MAX_LEN];
+    const char *flags[2] = {NULL, NULL};
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("builds_snapshots", root);
     cli_unity_file(root, "pom.xml", "<project/>");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_path_root.build_snapshots_line, CliBuildsPathRootCfg, .path = NULL, .root = root, .folder_out = folder, .line_capacity = line, .err_msg = &err_msg));
-    CLI_TEST_ASSERT_CONTAINS(" -U dependency:resolve", line);
-    TEST_ASSERT_EQUAL_STRING("", folder);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_path_root.build_snapshots_words, CliBuildsPathRootCfg, .path = NULL,
+                                .root = root, .folder_out = folder, .program_out = program, .flags_out = flags,
+                                .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_STRING("-U", flags[0]);
+    TEST_ASSERT_EQUAL_STRING("dependency:resolve", flags[1]);
+    CLI_TEST_ASSERT_CONTAINS("mvn", program);
+    CLI_TEST_ASSERT_CONTAINS("builds_snapshots", folder);
+    cli_unity_folder("builds_gradle_snapshots", root);
+    cli_unity_file(root, "build.gradle", "plugins {}\n");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_path_root.build_snapshots_words, CliBuildsPathRootCfg, .path = NULL,
+                                .root = root, .folder_out = folder, .program_out = program, .flags_out = flags,
+                                .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_STRING("--refresh-dependencies", flags[0]);
+    TEST_ASSERT_EQUAL_STRING("dependencies", flags[1]);
+    CLI_TEST_ASSERT_CONTAINS("gradle", program);
+    CLI_TEST_ASSERT_CONTAINS("builds_gradle_snapshots", folder);
+    // a wrapper beside the POM runs by the whole path of its file, as no shell finds `./mvnw` for the start
+    cli_unity_folder("builds_wrapped_snapshots", root);
+    cli_unity_file(root, "pom.xml", "<project/>");
+    cli_unity_file(root, "mvnw", "#!/bin/sh\n");
+    cli_unity_file(root, "mvnw.cmd", "@echo off\r\n");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_path_root.build_snapshots_words, CliBuildsPathRootCfg, .path = NULL,
+                                .root = root, .folder_out = folder, .program_out = program, .flags_out = flags,
+                                .err_msg = &err_msg));
+    CLI_TEST_ASSERT_CONTAINS("builds_wrapped_snapshots", program);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = program));
     cli_unity_folder("builds_no_snapshots", root);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_builds_path_root.build_snapshots_line, CliBuildsPathRootCfg, .path = NULL, .root = root, .folder_out = folder, .line_capacity = line, .err_msg = &err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_builds_path_root.build_snapshots_words, CliBuildsPathRootCfg, .path = NULL,
+                                 .root = root, .folder_out = folder, .program_out = program, .flags_out = flags,
+                                 .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }

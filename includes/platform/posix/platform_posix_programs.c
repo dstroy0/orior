@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_posix_programs.c: a program that the POSIX systems start and keep. The child forks, makes its settings and
 // then runs the program, and its output and errors come back on two pipes. A detached child heads a process group of
-// its own. A signal to the group of this process does not reach it, and a stop ends it whole. A terminal's shell
-// starts in a pseudo-terminal of its own and leads a session. The terminal controls the session, and the platform
-// reads and writes the shell through the leader. A suspended child waits on a pipe until the start lets it go. An exec
-// that fails writes the number of its error to a pipe that closes on exec. The pipes, the processors of a child, its watch, its
-// pseudo-terminal and the tree of a program are the system's own (linux/platform_linux_programs.c,
-// macos/platform_macos_programs.c)
+// its own. A signal to the group of this process does not reach it, and a stop ends it whole.
+//
+// A terminal's shell starts in a pseudo-terminal of its own and leads a session. The terminal controls the session,
+// and the platform reads and writes the shell through the leader. A suspended child waits on a pipe until the start
+// lets it go. An exec that fails writes the number of its error to a pipe that closes on exec. The pipes, the
+// processors of a child, its watch, its pseudo-terminal and the tree of a program are the system's own
+// (linux/platform_linux_programs.c, macos/platform_macos_programs.c)
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform_posix.h"
@@ -98,6 +99,10 @@ int platform_program_shared(const PlatformStart *start, long long *code)
     if (child == 0)
     {
         char **const environment = platform_settings_made(start);
+        if ((start->folder != NULL) && (kernel_chdir(start->folder) != 0))
+        {
+            kernel_exit(127);
+        }
         // exec takes its words as its declaration has them, and it writes to none of them
         kernel_execvpe(start->words[0], (char *const *)(uintptr_t)start->words, environment);
         kernel_exit(127);

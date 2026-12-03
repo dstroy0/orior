@@ -7,6 +7,7 @@
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/window/controls.h"
 #include "../../../includes/window/top_menu.h"
+#include "../../cli/src/builds/builds.h"
 #include "../../cli/src/builds/maven.h"
 #include "../../cli/src/builds/maven_internal.h"
 #include "../../cli/src/code/crumbs.h"

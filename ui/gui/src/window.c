@@ -138,6 +138,7 @@ void gui_window_end(const GuiWindowCfg *args)
     GuiWindow *const window = args->window;
     cli_view_session_save(&(CliViewAtCfg){.root = cli_command_line_root()});
     cli_terminal_tabs_end();
+    cli_build_snapshots_waited();
     cli_servers_problems_end();
     cli_servers_panels_end();
     cli_folder_watch_stop();

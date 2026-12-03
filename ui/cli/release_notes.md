@@ -68,6 +68,8 @@
   the Whole Run widen the table again.
 - Run Failed Tests runs the tests that failed again. Stop Tests stops the test run.
 - Run Tests in Parallel turns on or off the parallel run of tests.
+- Update Snapshots fetches the newest build of each snapshot dependency of a Maven or Gradle build. A notice tells how
+  it ended.
 
 ## Databases
 

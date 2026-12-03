@@ -14,6 +14,7 @@
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../includes/window/top_menu.h"
 #include "../../../../../src/cu/engine/engine_note.h"
+#include "../../../../../ui/cli/src/builds/builds.h"
 #include "../../../../../ui/cli/src/code/references.h"
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
@@ -2430,6 +2431,18 @@ static void tests_menu_checked(void)
     cli_check(asked("run-failed-tests", NULL), "run-failed-tests runs");
     EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
     (void)asked("parallel-tests", began ? "on" : "off");
+    // The update of the snapshots runs on a job of the window itself. The tree has no build, and the job's notice
+    // tells why
+    cli_check(asked("update-snapshots", NULL), "update-snapshots runs in the window");
+    cli_build_snapshots_waited();
+    stepped();
+    char snapshots[CLI_PATH_MAX_LEN] = "";
+    const int told = cli_notice_displayed(&(CliNoticesCfg){.text_out = snapshots});
+    cli_check(
+        told && cli_notice_failed() &&
+            cellul.has(&(CatenaFinitaCfg){
+                .src = snapshots, .cap = CLI_POOL_BYTES, .other = "No Maven or Gradle build here", .other_cap = 29u}),
+        "and with no build its notice tells why");
 }
 
 // The sync's place saved for this machine in orior's own folder, the place an export or an import with none takes

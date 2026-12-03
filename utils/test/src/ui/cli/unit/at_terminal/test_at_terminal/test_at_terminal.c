@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_at_terminal.c: a window command runs at the terminal only where the terminal can do it; branches and stashes go through their commands; tests
-// run and report each failure and the counts; synced settings are read in and the read undone; a window command with no window open runs at the
-// terminal where it can and opens a window where not; and a branch with its own commits is deleted only when forced
+// test_at_terminal.c: a window command runs at the terminal only where the terminal can do it. Branches and stashes go
+// through their commands, and tests run and report each failure and the counts. The settings that a sync sends come
+// in, and an undo takes them back. A window command with no window open runs at the terminal where it can, and else
+// opens a window. A branch with commits of its own goes away only where the delete forces it. The update of the
+// snapshots runs at the terminal, and a tree with no build tells why
 #include "ui/cli/src/command_line/at_terminal.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/machine/settings_sync.h"
@@ -19,7 +21,7 @@ static char s_err_buf[1u << 16u];
 static char s_root[CLI_PATH_MAX_LEN];
 static char s_text[64];
 
-// git run in s_root with its words, ended by NULL, asserted to have ended well
+// git run in s_root with its words, ended by NULL. The test asserts that it ended well
 static void git_run_result(const char *const *words)
 {
     CliRunResult *const run_result = cli_run_result_alloc();
@@ -109,7 +111,7 @@ static int settings_read(const char *there, const char *between)
     return read;
 }
 
-// a repository with the branch side one commit past main, on main; the commit's id in `commit`, which is sized for 64
+// a repository with the branch side one commit past main, on main. Its id goes in `commit`, which holds 64 bytes
 static void side_created(char *commit)
 {
     static const char *const s_side[1] = {"side"};
@@ -147,6 +149,15 @@ void test_gits_tests_and_transferred_settings_commands_run_at_the_terminal(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "stash-drop"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "test-run"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "sync.undo"));
+}
+
+void test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = "update-snapshots"));
+    repository_created("at_terminal_no_build");
+    TEST_ASSERT_FALSE(command_run_result("update-snapshots", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("No Maven or Gradle build here: a pom.xml, a build.gradle or a build.gradle.kts",
+                             s_err_buf);
 }
 
 void test_the_windows_own_commands_do_not_run_at_the_terminal(void)

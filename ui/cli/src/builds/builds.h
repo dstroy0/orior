@@ -71,11 +71,16 @@ void cli_build_complete(const CliBuildsPathCfg *args);
 // the names that SCons gives the SConstruct or SConscript at `path` with no import of them: its globals and the names
 // that its `Import` calls take. The code passes each to `each`, and none for any other file (builds.c)
 void cli_build_input_names(const CliBuildsPathTextCfg *args);
-// the folder, in the tree, and the command line that update every snapshot dependency of the build that `path` belongs
-// to, NULL for none. That is Maven's where it is a POM or a POM is beside it. Else Gradle's where it is a Gradle file
-// or one is beside it. Else it is either one at the tree's top where `path` is neither. Each goes into a place sized
-// for CLI_PATH_MAX_LEN. 1, or 0 with why given (builds.c)
-int cli_build_snapshots_line(const CliBuildsPathRootCfg *args);
+// The folder and the program that update every snapshot dependency of the build that `path` belongs to, NULL for none.
+// That is Maven's where it is a POM or a POM is beside it. Else Gradle's where it is a Gradle file or one is beside it.
+// Else it is either one at the tree's top where `path` is neither. The folder and the program each go into a place
+// sized for CLI_PATH_MAX_LEN, and the two words after the program into `flags_out`. 1, or 0 with why given (builds.c)
+int cli_build_snapshots_words(const CliBuildsPathRootCfg *args);
+// The update of every snapshot dependency of the tree at `root` begun on a bounded job. The job runs Maven or Gradle
+// to its end and then posts a notice of how it ended. 1, or 0 with why given where an update runs already (builds.c)
+int cli_build_snapshots_update(const CliBuildsPathRootCfg *args);
+// the wait for the job of the last update, before the window ends (builds.c)
+void cli_build_snapshots_waited(void);
 
 // Where each line of a text starts, to turn a byte of it into a place: the starts of its first `count` lines. The code
 // finds those past them by a further read
@@ -296,7 +301,8 @@ struct CliBuildsPathRootCfg
     const char *path;
     const char *root;
     char *folder_out;
-    char *line_capacity;
+    char *program_out;
+    const char **flags_out;
     VerbaLinea *err_msg;
 };
 
@@ -386,11 +392,13 @@ EMBED_TABLE_STORAGE CliBuildsPathTextNs cli_builds_path_text EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*build_snapshots_line)(const CliBuildsPathRootCfg *args);
+    int (*build_snapshots_words)(const CliBuildsPathRootCfg *args);
+    int (*build_snapshots_update)(const CliBuildsPathRootCfg *args);
 } CliBuildsPathRootNs;
-EMBED_TABLE_LAYOUT(CliBuildsPathRootNs, build_snapshots_line);
+EMBED_TABLE_LAYOUT(CliBuildsPathRootNs, build_snapshots_words, build_snapshots_update);
 EMBED_TABLE_STORAGE CliBuildsPathRootNs cli_builds_path_root EMBED_UNUSED = {
-    .build_snapshots_line = cli_build_snapshots_line,
+    .build_snapshots_words = cli_build_snapshots_words,
+    .build_snapshots_update = cli_build_snapshots_update,
 };
 
 typedef struct
