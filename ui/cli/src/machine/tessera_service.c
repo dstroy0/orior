@@ -99,7 +99,7 @@ long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
     // parts
     char line[1024];
     unsigned long long held = 0ULL;
-    unsigned long long kept = 0ULL;
+    unsigned long long written = 0ULL;
     char piece[4096];
     for (;;)
     {
@@ -113,10 +113,10 @@ long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
         {
             if (args->out != NULL)
             {
-                if ((kept + 1ULL) < args->capacity)
+                if ((written + 1ULL) < args->capacity)
                 {
-                    args->out[kept] = piece[at];
-                    kept += 1ULL;
+                    args->out[written] = piece[at];
+                    written += 1ULL;
                 }
                 continue;
             }
@@ -138,7 +138,7 @@ long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
     }
     if (args->out != NULL)
     {
-        args->out[kept] = '\0';
+        args->out[written] = '\0';
     }
     return EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
 }
@@ -270,7 +270,7 @@ int cli_tessera_service_asked(const CliTesseraServiceCfg *args)
 }
 
 // a line of the raised job's account kept, and the account written whole to its file for the reader's process
-static void tessera_service_account_kept(void *context, const char *text)
+static void tessera_service_account_line(void *context, const char *text)
 {
     (void)context;
     VerbaLinea line = {s_tessera_service_account.text, sizeof(s_tessera_service_account.text),
@@ -295,7 +295,7 @@ int cli_tessera_service_program(const char *const *words, unsigned int count)
     s_tessera_service_account.path = words[3];
     s_tessera_service_account.used = 0ULL;
     const CliTesseraServiceCfg job = {
-        .job = words[1], .root = words[2], .say = tessera_service_account_kept, .context = NULL, .err_msg = &err_msg};
+        .job = words[1], .root = words[2], .say = tessera_service_account_line, .context = NULL, .err_msg = &err_msg};
     const int done = tessera_service_known(words[1]) && cli_tessera_service_raised(&job);
     if (!done)
     {
@@ -303,7 +303,7 @@ int cli_tessera_service_program(const char *const *words, unsigned int count)
         {
             mmgr_line_put(&err_msg, "tessera takes " CLI_TESSERA_SERVICE_JOBS);
         }
-        tessera_service_account_kept(NULL, (mmgr_line_finish(&err_msg) != 0ULL) ? why : "the job failed");
+        tessera_service_account_line(NULL, (mmgr_line_finish(&err_msg) != 0ULL) ? why : "the job failed");
     }
     return done ? 0 : 1;
 }

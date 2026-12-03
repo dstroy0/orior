@@ -75,7 +75,7 @@ static SERVICE_STATUS s_daemon_status;
 static int s_daemon_count;
 static char **s_daemon_arguments;
 
-void daemon_service_told(DWORD state)
+void daemon_service_status_set(DWORD state)
 {
     if (s_daemon_service == NULL)
     {
@@ -119,12 +119,12 @@ static void WINAPI daemon_service_main(DWORD count, LPSTR *words)
         return;
     }
     s_daemon_status.dwWin32ExitCode = NO_ERROR;
-    daemon_service_told(SERVICE_START_PENDING);
+    daemon_service_status_set(SERVICE_START_PENDING);
     const int code = daemon_run(s_daemon_count, s_daemon_arguments);
     s_daemon_status.dwWin32ExitCode = ERROR_SERVICE_SPECIFIC_ERROR;
     // Explicit cast carries the daemon's exit code, a small positive number, to the manager's word
     s_daemon_status.dwServiceSpecificExitCode = (DWORD)code;
-    daemon_service_told(SERVICE_STOPPED);
+    daemon_service_status_set(SERVICE_STOPPED);
 }
 
 // The user of the pipe's client. The daemon acts as the client only long enough to read the user of its token, and
@@ -389,7 +389,7 @@ static int daemon_run(int count, char **arguments)
     {
         return 1;
     }
-    daemon_service_told(SERVICE_RUNNING);
+    daemon_service_status_set(SERVICE_RUNNING);
     for (;;)
     {
         OVERLAPPED connecting;

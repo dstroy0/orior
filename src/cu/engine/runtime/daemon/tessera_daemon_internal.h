@@ -199,7 +199,7 @@ void daemon_ended(void);
 #if defined(_WIN32)
 // Where the daemon runs as a service, the service manager told that it runs, or that it stops. Each beat tells the
 // stop again while jobs hold it, with its count of beats moved on
-void daemon_service_told(DWORD state);
+void daemon_service_status_set(DWORD state);
 #endif
 
 #endif

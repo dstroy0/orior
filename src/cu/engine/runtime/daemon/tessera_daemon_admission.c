@@ -254,7 +254,7 @@ void daemon_ended(void)
         kernel_unlink(g_daemon.endpoint);
     }
 #else
-    daemon_service_told(SERVICE_STOPPED);
+    daemon_service_status_set(SERVICE_STOPPED);
 #endif
     platform_process_ended(0);
 }

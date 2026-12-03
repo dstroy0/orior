@@ -389,7 +389,7 @@ static void daemon_stop_stepped(int *heard)
         engine_note_written(&engine_note);
     }
 #if defined(_WIN32)
-    daemon_service_told(SERVICE_STOP_PENDING);
+    daemon_service_status_set(SERVICE_STOP_PENDING);
 #endif
     int settled = (g_daemon.ledger.job_count == 0ULL);
     for (const TesseraPeer *peer = g_daemon.peers; settled && (peer != NULL); peer = peer->next)
