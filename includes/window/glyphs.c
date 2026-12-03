@@ -661,7 +661,7 @@ static const GuiGlyphCell *glyphs_cell_init(const GlyphsCtx *args)
     const unsigned int had =
         EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = face);
     const GuiGlyphCell *const found = EMBED_CALL(glyphs_cell_entry, GlyphsCtx, .glyphs = glyphs, .face = had,
-                                           .character = character, .size = size, .color = color);
+                                                 .character = character, .size = size, .color = color);
     if (found != NULL)
     {
         *advance = found->advance;
