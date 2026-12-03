@@ -9,30 +9,39 @@
 #include "requests_internal.h"
 
 // the max requests sent at once, each in a fixed work state outside the pool, with its body, its raw answer and the
-// answer undone. There they punch no hole in the persistent tier. Also each place's word, 1 while a request holds
-// it, and the wake of a request that waits for one to end
+// answer undone. There they punch no hole in the persistent tier. Also the stamp of each place's grant, and the wake
+// of a request that waits for one to end. The holder of a place alone reads and writes its work state and its stamp
 #define CLI_REQUESTS_WORK_STATES 2u
 #define REQUESTS_WORK_BYTES                                                                                            \
     ((unsigned long long)CLI_REQUESTS_READ_STATE + (3ULL * ((unsigned long long)CLI_REQUESTS_BODY + 1ULL)))
 static CliRequestsWorkState s_work_states[CLI_REQUESTS_WORK_STATES];
 static unsigned char s_work_bytes[CLI_REQUESTS_WORK_STATES][REQUESTS_WORK_BYTES];
-static embed_atomic_u32 s_work_taken[CLI_REQUESTS_WORK_STATES];
-
+static embed_word s_work_stamps[CLI_REQUESTS_WORK_STATES];
 static CliWake s_wake = CLI_WAKE_INIT;
+
+// The places as a ticket ring of embedded_types, one place for each work state, behind its turnstiles. Then the next
+// ticket
+EMBED_STATIC_ASSERT((CLI_REQUESTS_WORK_STATES & (CLI_REQUESTS_WORK_STATES - 1u)) == 0u,
+                    "CLI_REQUESTS_WORK_STATES must be a power of two");
+static EmbedTicketRingSlot s_work_slots[CLI_REQUESTS_WORK_STATES];
+static EmbedTicketRing s_work_ring = {.mask = CLI_REQUESTS_WORK_STATES - 1u, .slots = s_work_slots};
+static EmbedTurnstiles s_work_turnstiles;
+static embed_atomic_u32 s_work_ticket;
 
 CliRequestsWorkState *cli_requests_work_state_alloc(void)
 {
-    // the first free place taken with one compare-and-swap from 0. Where a request holds every place, the call
-    // waits for a release and looks again. The call reads the wake before the look, so that no release between them
-    // goes unseen
+    // a place taken on the ring. Where a request holds every place, the call waits for a release and takes again. The
+    // call reads the wake before the take, and thus no release between them goes unseen
     unsigned int place = CLI_REQUESTS_WORK_STATES;
     while (place == CLI_REQUESTS_WORK_STATES)
     {
         const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-        for (unsigned int at = 0u; (place == CLI_REQUESTS_WORK_STATES) && (at < CLI_REQUESTS_WORK_STATES); at += 1u)
+        embed_word stamp = 0u;
+        place = cli_ticket_place_taken(&s_work_ring, &s_work_turnstiles, &s_work_ticket, (unsigned char *)s_work_states,
+                                       sizeof(s_work_states[0]), &stamp);
+        if (place < CLI_REQUESTS_WORK_STATES)
         {
-            embed_u32 free_place = 0u;
-            place = EMBED_ATOMIC_CAS_32(&s_work_taken[at], &free_place, 1u) ? at : place;
+            s_work_stamps[place] = stamp;
         }
         if (place == CLI_REQUESTS_WORK_STATES)
         {
@@ -66,7 +75,7 @@ void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args)
     mmgr_zero_buf(args->work_state->unpacked, args->work_state->answer.size);
     const unsigned int place = (unsigned int)(args->work_state - s_work_states);
     mmgr_zero_buf(args->work_state, sizeof(*args->work_state));
-    EMBED_ATOMIC_STORE(&s_work_taken[place], 0u);
+    cli_ticket_place_given(&s_work_ring, &s_work_turnstiles, s_work_stamps[place]);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
