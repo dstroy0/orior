@@ -46,12 +46,13 @@ const char *const g_query_mmgr[] = {
     "includes/platform/posix/linux/platform_linux.c", "includes/platform/posix/macos/platform_macos.c",
     "includes/platform/platform_shared.c",
     // The calls of the kernel with no C library. On Linux, also the entry of the image and its thread storage
-    // (linux_runtime.c), as ui/cli/build.sh links every program
+    // (linux_runtime.c), as ui/cli/build.sh links every program. On macOS the same calls go through libSystem
+    // (macos_calls.c). Each file compiles to nothing on the other system
     "includes/platform/posix/posix_kernel_shared.c", "includes/platform/posix/posix_resolver.c",
     "includes/platform/posix/posix_zone.c",
     "includes/platform/posix/linux/linux_calls.c", "includes/platform/posix/linux/linux_socket_calls.c",
     "includes/platform/posix/linux/linux_process_calls.c", "includes/platform/posix/linux/linux_terminal_calls.c",
-    "includes/platform/posix/linux/linux_runtime.c",
+    "includes/platform/posix/linux/linux_runtime.c", "includes/platform/posix/macos/macos_calls.c",
 #if defined(__linux__)
     // the four calls of memory that the compiler emits, from MMgr, since a program of Linux links no C library
     "includes/mmgr/src/config/mmgr_string_shim.c",
