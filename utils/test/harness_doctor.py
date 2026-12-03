@@ -143,9 +143,6 @@ def toolchains_read():
     """Every toolchain of ui/cli/toolchains.json as this tree's imp finds it, and how to give the folder of one."""
     imp = toolchain_where.imp()
     print("\nthe toolchains")
-    if not os.path.isfile(imp):
-        print("  this tree has no imp built, which finds them: harness.py build cli")
-        return
     listed = subprocess.run([imp, "file", "toolchains", "check"], stdin=subprocess.DEVNULL, capture_output=True,
                             text=True, errors="replace", check=False)
     print(listed.stdout.rstrip())

@@ -13,8 +13,38 @@
 
 TOOLCHAIN_WHERE_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# the imp of this tree, built for this machine, as ui/cli/build.sh names it
+# The imp of this tree for this machine, as ui/cli/build.sh names it. Where the tree has none yet, ui/cli/build.sh
+# builds it first, its output on stderr, which leaves stdout to the path
 toolchain_where_imp()
+{
+    local found
+    found="$(toolchain_where_built)"
+    if [ -z "$found" ]; then
+        # Scripts that start together share one build. The first to make the folder holds the lock, which
+        # utils/tools/toolchain_where.py makes the same way. A script that waited finds the imp that the first built
+        (
+            local lock="$TOOLCHAIN_WHERE_TOP/build/cli/imp_building"
+            mkdir -p "$TOOLCHAIN_WHERE_TOP/build/cli"
+            until mkdir "$lock" 2> /dev/null; do
+                sleep 1
+            done
+            trap 'rmdir "$lock"' EXIT
+            if [ -z "$(toolchain_where_built)" ]; then
+                "$BASH" "$TOOLCHAIN_WHERE_TOP/ui/cli/build.sh" < /dev/null >&2
+            fi
+        )
+        found="$(toolchain_where_built)"
+    fi
+    if [ -z "$found" ]; then
+        echo "  ui/cli/build.sh built no imp for this machine" >&2
+        return 1
+    fi
+    printf '%s\n' "$found"
+}
+
+# The plain build's imp of this tree for this machine, or nothing. The lookup takes no imp of a coverage or a
+# sanitizer build. Such a build can be older than the tree, and its imp can lack a word that the lookup asks
+toolchain_where_built()
 {
     local host suffix=""
     case "$(uname -s)" in
@@ -27,17 +57,16 @@ toolchain_where_imp()
     esac
     local name
     name="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOOLCHAIN_WHERE_TOP/bin_names.tsv")"
-    printf '%s\n' "$TOOLCHAIN_WHERE_TOP/build/cli/$host/$name$suffix"
+    local plain="$TOOLCHAIN_WHERE_TOP/build/cli/$host/$name$suffix"
+    if [ -x "$plain" ]; then
+        printf '%s\n' "$plain"
+    fi
 }
 
 toolchain_where()
 {
     local imp
-    imp="$(toolchain_where_imp)"
-    if [ ! -x "$imp" ]; then
-        echo "  no $1 is looked up: this tree has no imp built (harness.py build cli)" >&2
-        return 1
-    fi
+    imp="$(toolchain_where_imp)" || return 1
     if ! "$imp" file toolchains where "$@"; then
         echo "  harness.py doctor names each toolchain that is missing, and how to get it" >&2
         return 1
