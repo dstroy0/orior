@@ -54,12 +54,8 @@ int window_words_ask(const GuiWindowCtx *args)
         VerbaLinea line = {said, sizeof(said), 0ULL};
         mmgr_line_put(&line, args->name);
         mmgr_line_put(&line, " needs its words: ");
-        const char *words = "";
-        if (named)
-        {
-            words = ((item.input != NULL) && (item.input[0] != '\0')) ? item.input : item.args;
-        }
-        mmgr_line_put(&line, words);
+        mmgr_line_put(&line, (named && (item.input != NULL) && (item.input[0] != '\0')) ? item.input
+                                                                                        : (named ? item.args : ""));
         cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->name, .failed = 1});
         return 0;
     }
@@ -84,12 +80,15 @@ void window_setting_save(const GuiWindowCtx *args)
     char folder[CLI_PATH_MAX_LEN];
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder) &&
-        !cli_state_value_save(
-            &(CliStateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
+    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the setting.", .failed = 1});
+        if (!cli_state_value_save(
+                &(CliStateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
+        {
+            cli_notice_post(&(CliNoticesCfg){
+                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the setting.",
+                .failed = 1});
+        }
     }
 }
 
@@ -780,15 +779,7 @@ EMBED_INLINE void window_preference_step(const GuiWindowCtx *args)
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = row->value, .cap = sizeof(row->value)});
         unsigned long long count = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = row->value, .at = 0ULL,
                                               .size = size, .end = &end);
-        // a count goes down to 0 and no further
-        if (args->change->by >= 0)
-        {
-            count += 1ULL;
-        }
-        else if (count != 0ULL)
-        {
-            count -= 1ULL;
-        }
+        count = (args->change->by < 0) ? ((count == 0ULL) ? 0ULL : count - 1ULL) : count + 1ULL;
         VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
         mmgr_line_decimal(&value, count, 1u);
         (void)mmgr_line_finish(&value);

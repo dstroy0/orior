@@ -562,8 +562,12 @@ EMBED_INLINE unsigned int view_stickies(const ViewCtx *args)
     {
         return 0u;
     }
-    for (unsigned int pass = 0u; (pass < CLI_VIEW_STICKY_MAX) && (count < displayed->count); pass += 1u)
+    for (unsigned int pass = 0u; pass < CLI_VIEW_STICKY_MAX; pass += 1u)
     {
+        if (count >= displayed->count)
+        {
+            break;
+        }
         const unsigned long long under = displayed->number[count];
         unsigned int opener[CLI_VIEW_STICKY_MAX];
         // a line number the window shows is far inside what an unsigned int holds

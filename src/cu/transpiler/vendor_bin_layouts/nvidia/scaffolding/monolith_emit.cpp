@@ -1765,7 +1765,7 @@ int program_main(int count, char **arguments)
         return 1;
     }
     SassTarget *const generator = sass_target();
-    const Ruleset *const rules = (generator != nullptr) ? generator->ruleset(1) : nullptr;
+    const Ruleset *const rules = (generator != NULL) ? generator->ruleset(1) : NULL;
     if (rules == nullptr)
     {
         return 1;

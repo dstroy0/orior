@@ -19,7 +19,7 @@ toolchain_where_imp()
 {
     local found
     found="$(toolchain_where_built)"
-    if [[ -z "$found" ]]; then
+    if [ -z "$found" ]; then
         # Scripts that start together share one build. The first to make the folder holds the lock, which
         # utils/tools/toolchain_where.py makes the same way. A script that waited finds the imp that the first built
         (
@@ -29,13 +29,13 @@ toolchain_where_imp()
                 sleep 1
             done
             trap 'rmdir "$lock"' EXIT
-            if [[ -z "$(toolchain_where_built)" ]]; then
+            if [ -z "$(toolchain_where_built)" ]; then
                 "$BASH" "$TOOLCHAIN_WHERE_TOP/ui/cli/build.sh" < /dev/null >&2
             fi
         )
         found="$(toolchain_where_built)"
     fi
-    if [[ -z "$found" ]]; then
+    if [ -z "$found" ]; then
         echo "  ui/cli/build.sh built no imp for this machine" >&2
         return 1
     fi
@@ -58,7 +58,7 @@ toolchain_where_built()
     local name
     name="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOOLCHAIN_WHERE_TOP/bin_names.tsv")"
     local plain="$TOOLCHAIN_WHERE_TOP/build/cli/$host/$name$suffix"
-    if [[ -x "$plain" ]]; then
+    if [ -x "$plain" ]; then
         printf '%s\n' "$plain"
     fi
 }
@@ -90,7 +90,7 @@ toolchain_folder()
 # check it with command -v, or put it first in a list of words. It then reaches the toolkit off the PATH too. The
 # functions go to each script that this one starts. A program that imp does not find gets no function, and a script's
 # own check of it finds none. One answer of imp serves a script and the scripts it starts
-if [[ -z "${TOOLCHAIN_CUDA_READ:-}" ]]; then
+if [ -z "${TOOLCHAIN_CUDA_READ:-}" ]; then
     export TOOLCHAIN_CUDA_READ=1
     if TOOLCHAIN_NVCC="$(toolchain_where cuda nvcc 2> /dev/null)"; then
         export TOOLCHAIN_NVCC

@@ -59,7 +59,7 @@ typedef struct
 
 typedef struct
 {
-    const void *context;
+    void *context;
     const char *path;
     VerbaLinea *out;
 } CliDebugPathWrittenCfg;

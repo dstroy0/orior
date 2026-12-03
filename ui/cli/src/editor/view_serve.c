@@ -120,8 +120,8 @@ static int cli_view_serving_run(const CliViewFullCfg *args)
 {
     int serving = 0;
     char served[CLI_PATH_MAX_LEN];
-    unsigned int at = 0u;
-    while (!serving && (at < CLI_VIEWS) && EMBED_CALL(view_record_used, ViewCtx, .at_u32 = at))
+    for (unsigned int at = 0u; !serving && (at < CLI_VIEWS) && EMBED_CALL(view_record_used, ViewCtx, .at_u32 = at);
+         at += 1u)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = g_views,
@@ -129,7 +129,6 @@ static int cli_view_serving_run(const CliViewFullCfg *args)
                                 .dst = served,
                                 .bytes = sizeof(served)});
         serving = cellul.eq(&(CatenaFinitaCfg){.src = served, .other = args->full, .cap = sizeof(served)});
-        at += 1u;
     }
     return serving;
 }
@@ -287,20 +286,13 @@ static int cli_view_save_run(const CliViewSaveCfg *args)
         return 0;
     }
     // In the remote mode the far imp saves its own view of the file, and it reports a save that it refuses
-    int written = 0;
-    if (cli_command_line_remote())
-    {
-        written = cli_remote_view_save(args->key, args->err_msg);
-    }
-    else if (view->paged)
-    {
-        written = EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg);
-    }
-    else
-    {
-        written = EMBED_CALL(cli_path_put_internal.file_put_write, CliPathPutCtx, .path = args->full,
-                             .put = view_text_put, .context = (void *)args);
-    }
+    const int written =
+        cli_command_line_remote()
+            ? cli_remote_view_save(args->key, args->err_msg)
+            : (view->paged
+                   ? EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg)
+                   : EMBED_CALL(cli_path_put_internal.file_put_write, CliPathPutCtx, .path = args->full,
+                                .put = view_text_put, .context = (void *)args));
     if (written)
     {
         EMBED_CALL(cli_view_table.saved, CliViewCfg, .key = args->key);
@@ -614,8 +606,7 @@ static int cli_view_edits_apply_run(const CliViewEditsCfg *args)
     int written = 1;
     // the place of the step the edits share, past the steps while none began it
     unsigned int step_at = CLI_VIEW_STEPS;
-    unsigned int at = args->count;
-    while (written && (at > 0u))
+    for (unsigned int at = args->count; written && (at > 0u); at -= 1u)
     {
         const CliEdit *const edit = &args->edit[at - 1u];
         CliViewEdit *const made =
@@ -649,7 +640,6 @@ static int cli_view_edits_apply_run(const CliViewEditsCfg *args)
                                     .src = &step,
                                     .bytes = sizeof(CliViewStep)});
         }
-        at -= 1u;
     }
     if (step_at != CLI_VIEW_STEPS)
     {

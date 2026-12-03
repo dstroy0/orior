@@ -825,8 +825,7 @@ int cli_console(const CliCommandLineWordsCountCtx *args)
         VerbaLinea line = {scratch->line, sizeof(scratch->line), 0ULL};
         mmgr_line_put(&line, "command ");
         mmgr_line_put(&line, args->command);
-        const char *const ending = (done == 0) ? " console ran" : " console refused";
-        mmgr_line_put(&line, scratch->none ? " console none" : ending);
+        mmgr_line_put(&line, scratch->none ? " console none" : ((done == 0) ? " console ran" : " console refused"));
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }

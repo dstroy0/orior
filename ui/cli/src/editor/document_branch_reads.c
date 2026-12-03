@@ -999,7 +999,7 @@ static int branch_word_order(const void *left, const void *right)
 {
     const BranchWordPlace *const one = (const BranchWordPlace *)left;
     const BranchWordPlace *const other = (const BranchWordPlace *)right;
-    return (one->hash > other->hash) - (one->hash < other->hash);
+    return (one->hash < other->hash) ? -1 : ((one->hash > other->hash) ? 1 : 0);
 }
 
 // 1 where the words `one` and `other` have the same bytes
@@ -1009,21 +1009,6 @@ static int branch_word_same(const CliDocumentWords *words, unsigned int one, uns
            (memor.cmp(&(MemoriaCfg){.src = words->text + words->at[one],
                                     .other = words->text + words->at[other],
                                     .bytes = words->length[one]}) == 0);
-}
-
-// 1 where a word that stays, from `first` up to `later` in `order`, has the bytes of the word at `later`
-static int branch_word_earlier(const CliDocumentWords *words, const BranchWordPlace *order, unsigned int first,
-                               unsigned int later)
-{
-    for (unsigned int earlier = first; earlier < later; earlier += 1u)
-    {
-        if ((words->length[order[earlier].word] != 0u) &&
-            branch_word_same(words, order[earlier].word, order[later].word))
-        {
-            return 1;
-        }
-    }
-    return 0;
 }
 
 // Each word put once. The call orders the words by their hash, with a stable sort, so that the first of a hash comes
@@ -1052,9 +1037,14 @@ static void branch_words_once(CliDocumentWords *words, BranchWordPlace *order, B
         }
         for (unsigned int later = first + 1u; later < end; later += 1u)
         {
-            if (branch_word_earlier(words, order, first, later))
+            for (unsigned int earlier = first; earlier < later; earlier += 1u)
             {
-                words->length[order[later].word] = 0u;
+                if ((words->length[order[earlier].word] != 0u) &&
+                    branch_word_same(words, order[earlier].word, order[later].word))
+                {
+                    words->length[order[later].word] = 0u;
+                    break;
+                }
             }
         }
         first = end;

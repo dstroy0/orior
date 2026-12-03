@@ -541,18 +541,6 @@ unsigned long long view_col_at(const ViewCtx *args)
     return length;
 }
 
-// the column `field` widened to `width` where that is more than its measure, and the column count past it
-static void view_column_widen(CliView *view, unsigned int field, unsigned long long width)
-{
-    const unsigned long long current = EMBED_CALL(view_column_measured, ViewCtx, .view_read = view, .count_u32 = field);
-    if ((width > current) || (field >= view->column_count))
-    {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = view->column_width, .offset = field * sizeof(width), .src = &width, .bytes = sizeof(width)});
-    }
-    view->column_count = (field >= view->column_count) ? field + 1u : view->column_count;
-}
-
 // The column widths measured over the line `line`. Each column's measured width becomes the max of its value and the
 // width of every field in that column. The column count becomes the max of its value and the line's field count
 EMBED_INLINE void view_column_line_measure(const ViewCtx *args)
@@ -577,7 +565,16 @@ EMBED_INLINE void view_column_line_measure(const ViewCtx *args)
             // the field ends: its column's width becomes the max of the two, and the column count covers it
             if (field < CLI_VIEW_TABLE_COLUMNS)
             {
-                view_column_widen(view, field, width);
+                const unsigned long long current =
+                    EMBED_CALL(view_column_measured, ViewCtx, .view_read = view, .count_u32 = field);
+                if ((width > current) || (field >= view->column_count))
+                {
+                    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = view->column_width,
+                                                                                  .offset = field * sizeof(width),
+                                                                                  .src = &width,
+                                                                                  .bytes = sizeof(width)});
+                }
+                view->column_count = (field >= view->column_count) ? field + 1u : view->column_count;
             }
             field += 1u;
             width = 0ULL;

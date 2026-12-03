@@ -248,12 +248,8 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = text, .src = editing ? "UTF-8" : "", .cap = sizeof(text)});
         break;
     case 3u:
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = text, .src = "", .cap = sizeof(text)});
-        if (editing)
-        {
-            (void)cellul.copy(
-                &(CatenaFinitaCfg){.dst = text, .src = status->crlf ? "CRLF" : "LF", .cap = sizeof(text)});
-        }
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = text, .src = editing ? (status->crlf ? "CRLF" : "LF") : "", .cap = sizeof(text)});
         break;
     case 4u:
         if (editing)

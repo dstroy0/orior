@@ -561,7 +561,7 @@ void cli_debug_pane_frames_read(const CliDebugPaneCtx *args)
                                                                          .id = g_cli_debug_pane.session,
                                                                          .thread = g_cli_debug_pane.thread,
                                                                          .named = cli_debug_pane_path_written,
-                                                                         .context = args->root});
+                                                                         .context = (void *)args->root});
     const unsigned int root =
         (answered && mmgr_line_ok(&out))
             ? EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at)

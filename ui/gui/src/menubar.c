@@ -94,12 +94,10 @@ EMBED_INLINE int menubar_label_x(const MenubarCtx *args)
 {
     const unsigned int level_rows = cli_menus_level_rows(&(CliMenusCfg){.level = args->level});
     int checks = 0;
-    unsigned int at = 0u;
-    while ((at < level_rows) && !checks)
+    for (unsigned int at = 0u; (at < level_rows) && !checks; at += 1u)
     {
         const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = args->level, .index = at);
         checks = row.checks[0] != '\0';
-        at += 1u;
     }
     return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                       .pixels = checks ? GUI_ITEM_CHECKS_PAD_X : GUI_ITEM_PAD_X, .scale = args->scale);
@@ -421,57 +419,17 @@ static int menubar_list_holds(unsigned int list, const char *command, unsigned i
     const unsigned int read =
         (rows != NULL) ? cli_menu_rows(&(CliMenusCfg){.list = list, .items = rows, .capacity = count}) : 0u;
     int holds = 0;
-    unsigned int at = 0u;
-    while (!holds && (at < read))
+    for (unsigned int at = 0u; !holds && (at < read); at += 1u)
     {
         holds = ((rows[at].command != NULL) &&
                  cellul.eq(&(CatenaFinitaCfg){.src = rows[at].command, .other = command, .cap = CLI_LABEL_MAX_LEN})) ||
                 ((rows[at].list != 0u) && menubar_list_holds(rows[at].list, command, depth + 1u));
-        at += 1u;
     }
     if (rows != NULL)
     {
         cli_items_release(&(CliMenusCfg){.items = rows});
     }
     return holds;
-}
-
-// the item's row in the open menu at `level`, scrolled into the menu's view by the least that shows it whole. On pass
-// 0 the row is the item's own, and on pass 1 the row of a list on the way to it. 1, or 0 where the menu has none
-static int menubar_level_item_rect(const GuiMenubarItemCfg *args, unsigned int pass, unsigned int level)
-{
-    for (unsigned int at = 0u; at < cli_menus_level_rows(&(CliMenusCfg){.level = level - 1u}); at += 1u)
-    {
-        const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = level - 1u, .index = at);
-        int found = 0;
-        if (pass == 0u)
-        {
-            found = !row.line && (row.command != NULL) &&
-                    cellul.eq(&(CatenaFinitaCfg){.src = row.command, .other = args->command, .cap = CLI_LABEL_MAX_LEN});
-        }
-        else
-        {
-            found = (row.list != 0u) && (row.command == NULL || row.command[0] == '\0') &&
-                    menubar_list_holds(row.list, args->command, 0u);
-        }
-        if (found)
-        {
-            const GuiRect menu = args->menubar->menu_rect[level - 1u];
-            const GuiRect row_at = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = args->menubar,
-                                              .level = level - 1u, .index = at, .scale = args->scale);
-            const int pad =
-                EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MENU_PAD, .scale = args->scale);
-            const int above = (menu.y + pad) - row_at.y;
-            const int below = (row_at.y + row_at.height) - (menu.y + menu.height - pad);
-            args->menubar->scrolled[level - 1u] -= (above > 0) ? above : 0;
-            args->menubar->scrolled[level - 1u] += (below > 0) ? below : 0;
-            EMBED_CALL(menubar_scroll_clamp, MenubarCtx, .menubar_out = args->menubar, .level = level - 1u);
-            *args->rect_out = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = args->menubar, .level = level - 1u,
-                                         .index = at, .scale = args->scale);
-            return 1;
-        }
-    }
-    return 0;
 }
 
 int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
@@ -481,9 +439,32 @@ int gui_menubar_item_rect(const GuiMenubarItemCfg *args)
     {
         for (unsigned int level = cli_menus_levels(); level > 0u; level -= 1u)
         {
-            if (menubar_level_item_rect(args, pass, level))
+            for (unsigned int at = 0u; at < cli_menus_level_rows(&(CliMenusCfg){.level = level - 1u}); at += 1u)
             {
-                return 1;
+                const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = level - 1u, .index = at);
+                const int found = (pass == 0u)
+                                      ? (!row.line && (row.command != NULL) &&
+                                         cellul.eq(&(CatenaFinitaCfg){
+                                             .src = row.command, .other = args->command, .cap = CLI_LABEL_MAX_LEN}))
+                                      : ((row.list != 0u) && (row.command == NULL || row.command[0] == '\0') &&
+                                         menubar_list_holds(row.list, args->command, 0u));
+                if (found)
+                {
+                    // the row scrolled into its menu's view by the least that shows it whole
+                    const GuiRect menu = args->menubar->menu_rect[level - 1u];
+                    const GuiRect row_at = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = args->menubar,
+                                                      .level = level - 1u, .index = at, .scale = args->scale);
+                    const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MENU_PAD,
+                                               .scale = args->scale);
+                    const int above = (menu.y + pad) - row_at.y;
+                    const int below = (row_at.y + row_at.height) - (menu.y + menu.height - pad);
+                    args->menubar->scrolled[level - 1u] -= (above > 0) ? above : 0;
+                    args->menubar->scrolled[level - 1u] += (below > 0) ? below : 0;
+                    EMBED_CALL(menubar_scroll_clamp, MenubarCtx, .menubar_out = args->menubar, .level = level - 1u);
+                    *args->rect_out = EMBED_CALL(menubar_row_rect, MenubarCtx, .menubar = args->menubar,
+                                                 .level = level - 1u, .index = at, .scale = args->scale);
+                    return 1;
+                }
             }
         }
     }

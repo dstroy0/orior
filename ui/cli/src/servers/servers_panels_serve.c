@@ -47,7 +47,7 @@ static int panels_label_order(const void *left, const void *right)
 {
     const PanelsLabel *const one = (const PanelsLabel *)left;
     const PanelsLabel *const other = (const PanelsLabel *)right;
-    return (one->hash > other->hash) - (one->hash < other->hash);
+    return (one->hash < other->hash) ? -1 : ((one->hash > other->hash) ? 1 : 0);
 }
 
 // 1 where the item `item` of the list's cell has the label of `length` bytes of `label`
@@ -221,11 +221,9 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
     head->lowered[head->prefix_length] = '\0';
     EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .size = head->prefix_length, .text_out = head->lowered);
     int room = 1;
-    unsigned int at = 0u;
-    while (room && (at < from_server))
+    for (unsigned int at = 0u; room && (at < from_server); at += 1u)
     {
         const CliServerItem *const one = &args->server->item[at];
-        at += 1u;
         const unsigned long long label_length =
             cellul.len(&(CatenaFinitaCfg){.src = one->label, .cap = CLI_POOL_BYTES});
         if (label_length == 0ULL)

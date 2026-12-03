@@ -286,13 +286,13 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     }
     else if ((args->frame->split_mode == GUI_FRAME_SPLIT_DOWN) && (whole.height > (2 * gap)))
     {
-        const int height_first = (whole.height - gap) / 2;
-        first = (GuiRect){whole.x, whole.y, whole.width, height_first};
-        second = (GuiRect){whole.x, whole.y + height_first + gap, whole.width, whole.height - height_first - gap};
+        const int down = (whole.height - gap) / 2;
+        first = (GuiRect){whole.x, whole.y, whole.width, down};
+        second = (GuiRect){whole.x, whole.y + down + gap, whole.width, whole.height - down - gap};
     }
     const int split = (second.width > 0) && (second.height > 0);
     args->frame->editor = (split && args->frame->split_second) ? second : first;
-    args->frame->split = (split && args->frame->split_second) ? first : second;
+    args->frame->split = !split ? second : (args->frame->split_second ? first : second);
     // The scrollbars of the editor take their room from its rectangle, as the scrollbars of a page do. One goes down its
     // right side, its standoff in from the line of the work. It starts its own thickness down from the head of the
     // text, and stops as far up from the foot of the text. The other goes along its foot. The text never runs under

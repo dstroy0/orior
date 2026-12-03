@@ -366,15 +366,8 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
         {
             for (embed_i64 j = 0; j <= steps; j += 1)
             {
-                const OriorExactInteger *value = &rows[j].z;
-                if (which == 0)
-                {
-                    value = &rows[j].d;
-                }
-                else if (which == 1)
-                {
-                    value = &rows[j].e;
-                }
+                const OriorExactInteger *const value =
+                    (which == 0) ? &rows[j].d : ((which == 1) ? &rows[j].e : &rows[j].z);
                 flags[j] = value->sign > 0;
             }
             flips[which] = sign_changes(flags, (size_t)steps + 1u, NULL);
@@ -1155,55 +1148,6 @@ static embed_i64 largest_of(const embed_i64 *values, size_t count)
 }
 
 /**
- * @brief The Gram point `k` between the grid points `j` and `j + 1`, found by halves to 16 bits past the grid. Each
- *        ball whose certified size there passes its error takes its sign there.
- *
- * @param[in,out] cell   The cell.
- * @param[in,out] gram   The signs of each ball at the Gram points.
- * @param[in]     big_pi Pi at the working digits.
- * @param[in]     j      The grid point below.
- * @param[in]     k      The Gram point.
- * @param[in]     work   The working digits.
- */
-static void gram_point_signs(MotionCell *cell, GramSigns *gram, const OriorExactInteger *big_pi, size_t j, embed_i64 k,
-                             embed_i32 work)
-{
-    OriorExactInteger low;
-    // j is below the grid count.
-    z_set(&low, (embed_i64)j);
-    embed_i64 depth = cell->bits;
-    OriorExactInteger bound;
-    z_mul_small(big_pi, k, &bound);
-    while (depth < (cell->bits + 16))
-    {
-        z_mul_small(&low, 2, &low);
-        depth += 1;
-        OriorExactInteger probe;
-        OriorExactInteger one;
-        z_set(&one, 1);
-        z_add(&low, &one, &probe);
-        OriorExactInteger angle;
-        theta_x(cell->nu, &probe, depth, work, &angle);
-        if (z_cmp(&angle, &bound) < 0)
-        {
-            low = probe;
-        }
-    }
-    MotionPoint here;
-    motion_point(cell, &low, depth, &here);
-    for (size_t ball = 0u; ball < cell->ball_count; ball += 1u)
-    {
-        OriorExactInteger size;
-        z_abs(&here.m[ball], &size);
-        if (z_cmp(&size, &here.e) > 0)
-        {
-            gram_signs_set(&gram[ball], k, here.m[ball].sign > 0);
-        }
-    }
-    motion_point_free(&here);
-}
-
-/**
  * @brief The main of the motion mode: the ball over cells first to last against its locked and unlocked nulls.
  *
  * @param[in] first  The first cell. Cells start at 6, where t >= 200 and the bound of Gabcke holds.
@@ -1355,7 +1299,39 @@ static int motion_main(embed_i64 first, embed_i64 last, embed_i64 bits, embed_i6
         {
             for (embed_i64 k = index[j] + 1; k <= index[j + 1u]; k += 1)
             {
-                gram_point_signs(&cell, gram, &big_pi, j, k, work);
+                OriorExactInteger low;
+                // j is below the grid count.
+                z_set(&low, (embed_i64)j);
+                embed_i64 depth = bits;
+                OriorExactInteger bound;
+                z_mul_small(&big_pi, k, &bound);
+                while (depth < (bits + 16))
+                {
+                    z_mul_small(&low, 2, &low);
+                    depth += 1;
+                    OriorExactInteger probe;
+                    OriorExactInteger one;
+                    z_set(&one, 1);
+                    z_add(&low, &one, &probe);
+                    OriorExactInteger angle;
+                    theta_x(nu, &probe, depth, work, &angle);
+                    if (z_cmp(&angle, &bound) < 0)
+                    {
+                        low = probe;
+                    }
+                }
+                MotionPoint here;
+                motion_point(&cell, &low, depth, &here);
+                for (size_t ball = 0u; ball < ball_count; ball += 1u)
+                {
+                    OriorExactInteger size;
+                    z_abs(&here.m[ball], &size);
+                    if (z_cmp(&size, &here.e) > 0)
+                    {
+                        gram_signs_set(&gram[ball], k, here.m[ball].sign > 0);
+                    }
+                }
+                motion_point_free(&here);
             }
         }
         OriorExactInteger harmonic;
@@ -2067,31 +2043,6 @@ static CachedPair *cache_entry_at(CacheTable *table, const CellKey *key, int cre
 }
 
 /**
- * @brief The sum of m^-s for m from 1 to n - 1 at a point, added into `re` and `im`. The terms of n itself stay in
- *        `last`.
- *
- * @param[in]     n     The last term.
- * @param[in]     point The point.
- * @param[in]     work  The working digits.
- * @param[in,out] re    The real part.
- * @param[in,out] im    The imaginary part.
- * @param[out]    last  The terms of n.
- */
-static void power_sum_below(embed_i64 n, const ZetaPoint *point, embed_i32 work, OriorExactInteger *re,
-                            OriorExactInteger *im, OriorExactInteger last[4])
-{
-    for (embed_i64 m = 1; m <= n; m += 1)
-    {
-        zeta_power_minus_s(m, point, work, last);
-        if (m < n)
-        {
-            z_add(re, &last[0], re);
-            z_add(im, &last[1], im);
-        }
-    }
-}
-
-/**
  * @brief Re e^(i theta) zeta(1/2 + it) at each key of one pass, each at its digits, with C from the device.
  *
  * @param[in,out] tail  The device [BORROWS].
@@ -2162,7 +2113,15 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, size_t count, Cac
                 orior_exact_zero(&re);
                 orior_exact_zero(&im);
                 OriorExactInteger last[4];
-                power_sum_below(n, &point, work, &re, &im, last);
+                for (embed_i64 m = 1; m <= n; m += 1)
+                {
+                    zeta_power_minus_s(m, &point, work, last);
+                    if (m < n)
+                    {
+                        z_add(&re, &last[0], &re);
+                        z_add(&im, &last[1], &im);
+                    }
+                }
                 const OriorExactInteger *const c = routes[which][at];
                 OriorExactInteger first;
                 OriorExactInteger second;
@@ -2987,12 +2946,10 @@ int program_main(int argument_count, char **arguments)
     {
         embed_i64 cuts[64];
         size_t count = 0u;
-        int at = 4;
-        while ((at < argument_count) && (count < 64u))
+        for (int at = 4; (at < argument_count) && (count < 64u); at += 1)
         {
             cuts[count] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = NULL);
             count += 1u;
-            at += 1;
         }
         if (count == 0u)
         {

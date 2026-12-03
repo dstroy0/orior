@@ -46,7 +46,7 @@ qasm_host_setup()
             EXECUTABLE=
             HOST_FLAGS=(-Xcompiler -fPIC)
             # a program of Linux links no C library, its static link in EXACT_TYPES_LIBRARIES; macOS keeps its libraries
-            if [[ "$(uname -s)" = Linux ]]; then
+            if [ "$(uname -s)" = Linux ]; then
                 DAEMON_LIBRARIES=()
             else
                 DAEMON_LIBRARIES=(-ldl -lpthread)

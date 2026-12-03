@@ -64,7 +64,6 @@ typedef struct
     unsigned int at;
     VerbaLinea *out;
     char *value_out;
-    char *path_out;
     unsigned long long capacity;
     long long *reference_out;
     const CliJson *json;
@@ -209,11 +208,11 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     const int valued = (root != CLI_JSON_NONE) &&
                        EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "value",
                                   .value_out = args->value_out, .capacity = args->capacity);
-    if (valued && (args->path_out != NULL) &&
+    if (valued && (args->path != NULL) &&
         !EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "memory",
-                    .value_out = args->path_out, .capacity = CLI_NAME_MAX_LEN))
+                    .value_out = (char *)args->path, .capacity = CLI_NAME_MAX_LEN))
     {
-        args->path_out[0] = '\0';
+        ((char *)args->path)[0] = '\0';
     }
     g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
     g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
@@ -378,7 +377,7 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
                                                                          .id = g_cli_debug_pane.session,
                                                                          .thread = g_cli_debug_pane.thread,
                                                                          .named = cli_debug_pane_path_written,
-                                                                         .context = args->root}) &&
+                                                                         .context = (void *)args->root}) &&
         mmgr_line_ok(&out);
     CliJson json = {0};
     const unsigned int root =
@@ -438,27 +437,6 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     return 1;
 }
 
-// the reference of the row that holds a variable of depth `depth` at `at`: the nearest row above it one level up. A
-// variable at the first level, or one with no such row, keeps `holder`
-static long long commands_holder(const CliDebugPaneStore *store, unsigned int at, unsigned int depth, long long holder)
-{
-    if (depth <= 1u)
-    {
-        return holder;
-    }
-    for (unsigned int up = at; up > 0u; up -= 1u)
-    {
-        CliDebugPaneEntry above;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = store->entry, .offset = CLI_DEBUG_PANE_ENTRY_AT(up - 1u), .dst = &above, .bytes = sizeof(above)});
-        if (above.depth + 1u == depth)
-        {
-            return above.reference;
-        }
-    }
-    return holder;
-}
-
 // the place of the variable `name` in the store of Variables, and the reference of the scope or variable that holds
 // it into `reference_out`. CLI_DEBUG_PANE_NO_ENTRY where no variable shows by that name
 EMBED_INLINE unsigned int commands_variable(const CommandsCtx *args)
@@ -485,7 +463,21 @@ EMBED_INLINE unsigned int commands_variable(const CommandsCtx *args)
                    .offset = entry.text, .length = entry.text_length, .text_out = text, .capacity = sizeof(text));
         if (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->name, .cap = sizeof(text)}))
         {
-            *args->reference_out = commands_holder(store, at, entry.depth, holder);
+            // the holder of a variable deeper than the first level is the nearest row above it one level up
+            for (unsigned int up = at; (entry.depth > 1u) && (up > 0u); up -= 1u)
+            {
+                CliDebugPaneEntry above;
+                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = store->entry,
+                                                                             .offset = CLI_DEBUG_PANE_ENTRY_AT(up - 1u),
+                                                                             .dst = &above,
+                                                                             .bytes = sizeof(above)});
+                if (above.depth + 1u == entry.depth)
+                {
+                    holder = above.reference;
+                    break;
+                }
+            }
+            *args->reference_out = holder;
             return at;
         }
     }
@@ -740,7 +732,7 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
                                                                      .err_msg = &err_msg,
                                                                      .id = g_cli_debug_pane.session,
                                                                      .named = cli_debug_pane_path_written,
-                                                                     .context = args->root,
+                                                                     .context = (void *)args->root,
                                                                      .frame = chosen.reference,
                                                                      .name = args->name});
     CliJson json = {0};
@@ -946,7 +938,7 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
         char value[CLI_DEBUG_ROW_TEXT];
         char address[CLI_NAME_MAX_LEN];
         if (!EMBED_CALL(commands_evaluated, CommandsCtx, .name = first, .value_out = value, .capacity = sizeof(value),
-                        .path_out = address))
+                        .path = address))
         {
             return 0;
         }

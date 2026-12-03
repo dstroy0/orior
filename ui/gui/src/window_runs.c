@@ -847,12 +847,9 @@ int window_print_run(const GuiWindowCtx *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int printed = EMBED_CALL(gui_printform_print, GuiPrintformCfg, .err_msg = &err_msg);
-    const char *told = whole;
-    if (!printed)
-    {
-        told = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The print failed.";
-    }
-    cli_notice_post(&(CliNoticesCfg){.text = told, .failed = !printed});
+    cli_notice_post(
+        &(CliNoticesCfg){.text = printed ? whole : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : "The print failed."),
+                         .failed = !printed});
     return 1;
 }
 
@@ -1403,13 +1400,12 @@ int window_trust_ask(const GuiWindowCtx *args)
     static const char *const s_labels[2] = {"Trust", "Do not trust"};
     int trusted = 0;
     const int answered = cli_trust_answer(&(CliTrustTreeCfg){.tree = cli_command_line_root(), .trusted = &trusted});
-    const char *body = trusted ? "You trust this project. Its code can run when its tools read it."
-                               : "You do not trust this project. Its code does not run when its tools read it.";
-    if (!answered)
-    {
-        body = "Its tools run the project's own code as they read it: build scripts, procedural macros, JavaScript "
-               "configurations and git hooks. Until you trust it, that code stays off.";
-    }
+    const char *const body =
+        !answered
+            ? "Its tools run the project's own code as they read it: build scripts, procedural macros, JavaScript "
+              "configurations and git hooks. Until you trust it, that code stays off."
+        : trusted ? "You trust this project. Its code can run when its tools read it."
+                  : "You do not trust this project. Its code does not run when its tools read it.";
     if (!EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window,
                     .owner = (window->preferences.displayed && window->preferences.focused) ? CLI_VIEW_PREFERENCES
                                                                                             : CLI_VIEW_MAIN,
@@ -1494,11 +1490,9 @@ void window_rights_answered(const GuiWindowCtx *args)
     const GuiDialogChange answer = window->dialog_answer;
     window->rights_asked = 0;
     window->dialog_answer = (GuiDialogChange){GUI_DIALOG_NOTHING, GUI_DIALOG_BUTTONS_MAX};
-    unsigned int given = CLI_SCRIPTS_UNASKED;
-    if (answer.type == GUI_DIALOG_ANSWERED)
-    {
-        given = (answer.button == 0u) ? CLI_SCRIPTS_ALLOWED : CLI_SCRIPTS_REFUSED;
-    }
+    const unsigned int given = (answer.type != GUI_DIALOG_ANSWERED) ? CLI_SCRIPTS_UNASKED
+                               : (answer.button == 0u)              ? CLI_SCRIPTS_ALLOWED
+                                                                    : CLI_SCRIPTS_REFUSED;
     EMBED_CALL(cli_scripts_question_table.answered, CliScriptsQuestionCfg, .answer = given);
     window->pending = 1;
 }

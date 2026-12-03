@@ -439,8 +439,7 @@ int cli_at_terminal_run(const CliAtTerminalCommandCfg *args)
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put(&line, "command ");
         mmgr_line_put(&line, args->command);
-        const char *const ending = ran ? " terminal ran\n" : " terminal refused\n";
-        mmgr_line_put(&line, none ? " terminal none\n" : ending);
+        mmgr_line_put(&line, none ? " terminal none\n" : (ran ? " terminal ran\n" : " terminal refused\n"));
         EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = text,
                    .length = mmgr_line_finish(&line));
     }

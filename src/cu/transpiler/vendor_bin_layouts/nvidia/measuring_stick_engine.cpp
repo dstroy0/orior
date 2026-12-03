@@ -5981,8 +5981,8 @@ int program_main(int argc, char **argv)
     }
     CodeGenerator *const cu_generator = cu_target();
     SassTarget *const sass_generator = sass_target();
-    const Ruleset *const cu = (cu_generator != nullptr) ? cu_generator->ruleset(1) : nullptr;
-    const Ruleset *const sass = (sass_generator != nullptr) ? sass_generator->ruleset(1) : nullptr;
+    const Ruleset *const cu = (cu_generator != NULL) ? cu_generator->ruleset(1) : NULL;
+    const Ruleset *const sass = (sass_generator != NULL) ? sass_generator->ruleset(1) : NULL;
     if ((cu == NULL) || (sass == NULL))
     {
         return 1;

@@ -53,7 +53,7 @@ tessera_build()
         *)
             daemon="$OUT/tessera_daemon"
             # a program of Linux links no C library, its static link in EXACT_TYPES_LIBRARIES; macOS keeps its libraries
-            if [[ "$(uname -s)" = Linux ]]; then
+            if [ "$(uname -s)" = Linux ]; then
                 daemon_libraries=()
             else
                 daemon_libraries=(-ldl -lpthread)
@@ -106,7 +106,7 @@ tessera_run_build()
         *)
             run="$OUT/tessera_run"
             # a program of Linux links no C library, its static link in EXACT_TYPES_LIBRARIES; macOS keeps its libraries
-            if [[ "$(uname -s)" = Linux ]]; then
+            if [ "$(uname -s)" = Linux ]; then
                 run_libraries=()
             else
                 run_libraries=(-ldl -lpthread)

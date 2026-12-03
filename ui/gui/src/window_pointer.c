@@ -382,11 +382,9 @@ int window_pointer_drive(const GuiWindowCtx *args)
     }
     // the pointer is where the last input on the queue puts it, as the view's thread has not taken it yet
     const GuiInput *last = NULL;
-    unsigned int at = window->driven_count;
-    while ((at > 0u) && (last == NULL))
+    for (unsigned int at = window->driven_count; (at > 0u) && (last == NULL); at -= 1u)
     {
         last = (window->driven[at - 1u].hand == hand) ? &window->driven[at - 1u] : NULL;
-        at -= 1u;
     }
     // the place a hand is at where nothing drove it yet: the pointer's for the first hand, the hand's own for the rest
     const int resting_x = (hand == 0u) ? window->pointer.x : window->hands[hand - 1u].x;

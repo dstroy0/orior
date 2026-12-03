@@ -194,12 +194,11 @@ int window_actions_open(const GuiWindowCtx *args)
     cli_menus_own_begin();
     for (int at = 0; at < count; at += 1)
     {
-        const char *const found = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = sizeof(titles), .byte = '\n'});
-        if (found == NULL)
+        char *const end = (char *)cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = sizeof(titles), .byte = '\n'});
+        if (end == NULL)
         {
             break;
         }
-        char *const end = &titles[found - titles];
         *end = '\0';
         cli_menus_own_row(
             &(CliMenusCfg){.item = &(CliItem){line, "quick-fix-apply", "", line, "", "", 0, 0, 0, 0, 0u}});
@@ -235,15 +234,9 @@ typedef struct
 // whether the place `one` comes before the place `other`: by file, then by line, then by column
 EMBED_INLINE int window_problem_before(const WindowProblemPlace *one, const WindowProblemPlace *other)
 {
-    if (one->file != other->file)
-    {
-        return one->file < other->file;
-    }
-    if (one->line != other->line)
-    {
-        return one->line < other->line;
-    }
-    return one->col < other->col;
+    return (one->file != other->file)
+               ? (one->file < other->file)
+               : ((one->line != other->line) ? (one->line < other->line) : (one->col < other->col));
 }
 
 // The next diagnostic after the cursor among the problems opened at its place, or where `on` is 0 the one before it.
@@ -278,9 +271,8 @@ int window_problem_go(const GuiWindowCtx *args)
         const WindowProblemPlace place = {file, row.line, row.col, at, 1};
         // a place in a file before the displayed one's row stands before the cursor, and the cursor's file number is
         // 0 until its row comes
-        const unsigned int unnumbered = shown ? 0xffffffffu : 0u;
-        const WindowProblemPlace from = {(cursor.file != 0u) ? cursor.file : unnumbered, cursor.line, cursor.col, 0u,
-                                         1};
+        const WindowProblemPlace from = {(cursor.file != 0u) ? cursor.file : (shown ? 0xffffffffu : 0u), cursor.line,
+                                         cursor.col, 0u, 1};
         const int past = forward ? window_problem_before(&from, &place) : window_problem_before(&place, &from);
         if (past &&
             (!near.found || (forward ? window_problem_before(&place, &near) : window_problem_before(&near, &place))))
@@ -293,11 +285,7 @@ int window_problem_go(const GuiWindowCtx *args)
             wrapped = place;
         }
     }
-    const WindowProblemPlace *chosen = near.found ? &near : NULL;
-    if ((chosen == NULL) && wrapped.found)
-    {
-        chosen = &wrapped;
-    }
+    const WindowProblemPlace *const chosen = near.found ? &near : (wrapped.found ? &wrapped : NULL);
     if ((chosen == NULL) || !cli_servers_problems_row(&(CliServersProblemsCfg){.at = chosen->at, .row = &row}))
     {
         cli_notice_post(&(CliNoticesCfg){.text = "The project has no problems.", .failed = 0});
@@ -496,15 +484,7 @@ int window_status_run(const GuiWindowCtx *args)
     {
         at += 1u;
     }
-    unsigned int to = at;
-    if (left)
-    {
-        to = at + 1u;
-    }
-    else if (right && (at > 0u))
-    {
-        to = at - 1u;
-    }
+    const unsigned int to = left ? at + 1u : ((right && (at > 0u)) ? at - 1u : at);
     if (!left && !right)
     {
         cli_notice_post(&(CliNoticesCfg){.text = "Move the item to the left or the right.", .failed = 1});
@@ -615,13 +595,7 @@ EMBED_INLINE void window_macro_played(const GuiWindowCtx *args)
             if (read < end)
             {
                 const int escaped = (read + 1ULL < end);
-                // the read takes the byte after a backslash only where the text holds one
-                char taken = text[read];
-                if (escaped)
-                {
-                    taken = (text[read + 1ULL] == 'n') ? '\n' : text[read + 1ULL];
-                }
-                line[length] = taken;
+                line[length] = escaped ? ((text[read + 1ULL] == 'n') ? '\n' : text[read + 1ULL]) : text[read];
                 length += 1ULL;
                 read += escaped ? 2ULL : 1ULL;
             }
@@ -788,8 +762,8 @@ int window_edit_run(const GuiWindowCtx *args)
     {
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const unsigned int commits = (args->count > 2u) ? CLI_DIFF_VIEW_COMMITS : CLI_DIFF_VIEW_COMMIT;
-        const unsigned int source = changes ? CLI_DIFF_VIEW_PARENT : commits;
+        const unsigned int source =
+            changes ? CLI_DIFF_VIEW_PARENT : ((args->count > 2u) ? CLI_DIFF_VIEW_COMMITS : CLI_DIFF_VIEW_COMMIT);
         if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = cli_command_line_root(),
                        .source = source, .path = changes ? args->words[1] : args->words[0],
                        .id = changes ? args->words[0] : args->words[1],

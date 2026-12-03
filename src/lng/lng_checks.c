@@ -18,23 +18,6 @@ static const char *lng_family(const char *operator_text)
     return operator_text;
 }
 
-// the families of the operators `its` that the checks know, added to `checked`
-static void lng_checked_add(const LngList *its, LngList *checked)
-{
-    if (its == NULL)
-    {
-        return;
-    }
-    for (unsigned int one = 0u; one < its->count; one += 1u)
-    {
-        const char *const family = lng_family(its->text[one]);
-        if (lng_one_of(family, g_lng_checked, LNG_CHECKED))
-        {
-            lng_set_add(checked, family);
-        }
-    }
-}
-
 void lng_form_findings(const LngTable *table, const LngList *names, const LngList *texts, LngList *findings)
 {
     // the operators each word claims, every row of it taken together, C's operator for each
@@ -82,7 +65,14 @@ void lng_form_findings(const LngTable *table, const LngList *names, const LngLis
         {
             const LngList *const its = lng_sets_get(&claims, words.text[at]);
             LngList checked = {NULL, 0u, 0u};
-            lng_checked_add(its, &checked);
+            for (unsigned int one = 0u; (its != NULL) && (one < its->count); one += 1u)
+            {
+                const char *const family = lng_family(its->text[one]);
+                if (lng_one_of(family, g_lng_checked, LNG_CHECKED))
+                {
+                    lng_set_add(&checked, family);
+                }
+            }
             int writes = 0;
             for (unsigned int one = 0u; (one < checked.count) && !writes; one += 1u)
             {
@@ -381,17 +371,13 @@ const char *lng_arrow_of(const LngTable *table, unsigned int row)
 // the mirror of `side`, with lead and rite in each other's places
 static const char *lng_mirror(const char *side)
 {
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "lead",
-                   .ci = EMBED_FALSE))
-    {
-        return "rite";
-    }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "rite",
-                   .ci = EMBED_FALSE))
-    {
-        return "lead";
-    }
-    return side;
+    return (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "lead",
+                       .ci = EMBED_FALSE))
+               ? "rite"
+               : ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                              .other = "rite", .ci = EMBED_FALSE))
+                      ? "lead"
+                      : side);
 }
 
 // the `field`th field of `key`, its fields apart by \x1f, copied into an allocation of the caller's to free
