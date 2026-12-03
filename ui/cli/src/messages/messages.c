@@ -6,6 +6,10 @@
 // it, and keeps it. A change of locale then moves the column that a read takes, and no text that a reader holds goes
 // away.
 //
+// A catalog comes with the program, or is a file <tag>.json in the folder messages beside the program, or both. The
+// file adds its texts over those of the catalog that comes with the program. A file of a tag that no catalog has adds
+// a locale. The code lists the locales once, at the first read, and sorts them by tag.
+//
 // The read of a catalog runs on a job ring of its own. Thus two threads never read one at once. A read of a text takes
 // no job once the table is whole
 #include "messages.h"
@@ -19,9 +23,9 @@
 #include "../text/text.h"
 #include "embed_atomic.h"
 
-// the locales that the program reads at max, past the catalogs that come with it
+// the locales that the program reads at max, those that come with it and those beside it together
 #define CLI_MESSAGES_LOCALES 32u
-// no catalog: the locale of no text column, which reads English
+// no place in a table
 #define CLI_MESSAGES_NONE 0xffffffffu
 
 // an ID and its English text, both in the catalog's text cell
@@ -31,28 +35,48 @@ typedef struct
     const char *english;
 } CliMessageEntry;
 
-// The catalog: the entries in the order of their IDs, and how many there are. Then the text column of each bundled
-// catalog in the order of g_cli_messages, NULL until the code reads it. The column of en.json stays NULL, since the
-// entries hold its texts. Last, the place of en.json, the catalog that the reads take, and 1 once the entries are whole
+// A locale: its tag in lower case, which orders the table, and its name as the name of its catalog has it. Then the
+// catalog that comes with the program, NULL for none, and 1 where the folder beside the program holds a file of the
+// locale. Last, its column, NULL until the code reads it, and NULL for English where the entries hold every text
+typedef struct
+{
+    char tag[CLI_MESSAGES_TAG];
+    char name[CLI_MESSAGES_TAG];
+    const CliMessagesBundled *bundled;
+    int on_disk;
+    const char **column;
+} CliMessagesLocale;
+
+// The catalog: the entries in the order of their IDs, and how many there are. Then the locales in the order of their
+// tags, how many there are, and the place of English. Then the folder of the catalogs beside the program, and the
+// separator of its path. Last, the place of the locale that the reads take, and 1 once the entries are whole
 static struct
 {
     CliMessageEntry *entry;
     unsigned int count;
-    const char **column[CLI_MESSAGES_LOCALES];
+    CliMessagesLocale locale[CLI_MESSAGES_LOCALES];
+    unsigned int locales;
     unsigned int english;
+    char folder[CLI_PATH_MAX_LEN];
+    char separator;
     embed_atomic_u32 taken;
     embed_atomic_u32 ready;
-} s_messages = {NULL, 0u, {NULL}, CLI_MESSAGES_NONE, EMBED_ATOMIC_INIT(CLI_MESSAGES_NONE), EMBED_ATOMIC_INIT(0u)};
+} s_messages = {
+    .english = CLI_MESSAGES_NONE, .taken = EMBED_ATOMIC_INIT(CLI_MESSAGES_NONE), .ready = EMBED_ATOMIC_INIT(0u)};
 
 static CliJobRing s_messages_jobs = CLI_JOB_RING_INIT(s_messages_jobs);
 
-// what a read of a catalog works with: the catalog's place in g_cli_messages, and what it reports on
+// What a read of a catalog works with: the place of its locale, and an ID or a tag that a search finds. Also the text
+// of a catalog with its size. Then the column that the catalog's texts go in, NULL where they make the entries, and
+// what the read reports on
 typedef struct
 {
     unsigned int at;
     const char *id;
     const char *tag;
     unsigned long long size;
+    const char *text;
+    const char **column;
     VerbaLinea *err_msg;
 } MessagesCtx;
 
@@ -60,6 +84,12 @@ static int messages_entry_order(const void *one, const void *other)
 {
     return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = ((const CliMessageEntry *)one)->id,
                       .other_pointer = ((const CliMessageEntry *)other)->id);
+}
+
+static int messages_locale_order(const void *one, const void *other)
+{
+    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = ((const CliMessagesLocale *)one)->tag,
+                      .other_pointer = ((const CliMessagesLocale *)other)->tag);
 }
 
 // the place of the entry whose ID is `id`, CLI_MESSAGES_NONE where the table holds none
@@ -88,55 +118,82 @@ EMBED_INLINE unsigned int messages_found(const MessagesCtx *args)
     return CLI_MESSAGES_NONE;
 }
 
-// The catalog at `at` of g_cli_messages read. Its tokens go in a cell of the temporary tier for this call alone. The
-// IDs and the texts go in one cell of the persistent tier, which lasts as long as the program runs. For en.json the
-// call makes the entries and sorts them once. For another locale it makes the locale's column, English in each place
-// that the locale does not translate. 1, or 0 with why put on `err_msg`
-EMBED_INLINE int messages_catalog_read(const MessagesCtx *args)
+// the place of the locale whose tag is the first `size` bytes of `tag`, ASCII's case aside. CLI_MESSAGES_NONE where the
+// table holds none, or where the tag passes its bound
+EMBED_INLINE unsigned int messages_tagged(const MessagesCtx *args)
 {
-    const CliMessagesBundled *const catalog = &g_cli_messages[args->at];
-    const char *const text = (const char *)catalog->text;
+    if (args->size >= CLI_MESSAGES_TAG)
+    {
+        return CLI_MESSAGES_NONE;
+    }
+    char lowered[CLI_MESSAGES_TAG];
+    memor.cpy(&(MemoriaCfg){.dst = lowered, .src = args->tag, .bytes = (size_t)args->size});
+    lowered[args->size] = '\0';
+    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = lowered, .size = args->size);
+    unsigned int low = 0u;
+    unsigned int high = s_messages.locales;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int order = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = lowered,
+                                     .other_pointer = s_messages.locale[middle].tag);
+        if (order == 0)
+        {
+            return middle;
+        }
+        if (order < 0)
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle + 1u;
+        }
+    }
+    return CLI_MESSAGES_NONE;
+}
+
+// The `size` bytes of the catalog `text` read, `tag` its locale. Its tokens go in a cell of the temporary tier for this
+// call alone. The IDs and the texts go in one cell of the persistent tier, which lasts as long as the program runs.
+// Where `column` is NULL, the call makes the entries and sorts them once. Otherwise each text of an ID that the entries
+// hold goes in its place in `column`. 1, or 0 with why put on `err_msg`
+EMBED_INLINE int messages_text_read(const MessagesCtx *args)
+{
     const unsigned int tokens =
-        EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = text, .size = catalog->size) + 1u;
+        EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = args->text, .size = args->size) +
+        1u;
     CfgJsonToken *const token =
         g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(*token), g_cli_messages_owner);
     CfgJsonParse parse;
     // a catalog far below what an embed_word counts
-    if ((token == NULL) || !cfg_json_parse_metadata(text, (embed_word)catalog->size, token, tokens, &parse))
+    if ((token == NULL) || !cfg_json_parse_metadata(args->text, (embed_word)args->size, token, tokens, &parse))
     {
         mmgr_line_put(args->err_msg, "The message catalog ");
-        mmgr_line_put(args->err_msg, catalog->tag);
-        mmgr_line_put(args->err_msg, ".json does not read.");
+        mmgr_line_put(args->err_msg, args->tag);
+        mmgr_line_put(args->err_msg, ".json is not valid JSON.");
         g_platform_guard->persistent_buf_release(token, g_cli_messages_owner);
         return 0;
     }
-    const unsigned int messages = cfg_json_member(text, token, 0u, "messages");
+    const unsigned int messages = cfg_json_member(args->text, token, 0u, "messages");
     const unsigned int count =
         ((messages != 0u) && (token[messages].type == CFG_JSON_OBJECT)) ? token[messages].count : 0u;
-    const int english = (args->at == s_messages.english);
+    const int english = (args->column == NULL);
     // each ID and each text decoded is no longer than its JSON, and has an end of its own
-    const unsigned long long text_bytes = catalog->size + (2ULL * count);
+    const unsigned long long text_bytes = args->size + (2ULL * count);
     char *const decoded = g_platform_guard->persistent_buf_alloc(text_bytes, g_cli_messages_owner);
-    void *const table =
+    CliMessageEntry *const entry =
         english ? g_platform_guard->persistent_buf_alloc((unsigned long long)count * sizeof(CliMessageEntry),
                                                          g_cli_messages_owner)
-                : g_platform_guard->persistent_buf_alloc((unsigned long long)s_messages.count * sizeof(const char *),
-                                                         g_cli_messages_owner);
-    if ((decoded == NULL) || ((table == NULL) && ((count != 0u) || !english)))
+                : NULL;
+    if ((decoded == NULL) || (english && (entry == NULL) && (count != 0u)))
     {
-        mmgr_line_put(args->err_msg, "The message catalog ");
-        mmgr_line_put(args->err_msg, catalog->tag);
-        mmgr_line_put(args->err_msg, ".json has no room in memory.");
-        g_platform_guard->persistent_buf_release(table, g_cli_messages_owner);
+        mmgr_line_put(args->err_msg, "Not enough memory for the message catalog ");
+        mmgr_line_put(args->err_msg, args->tag);
+        mmgr_line_put(args->err_msg, ".json.");
+        g_platform_guard->persistent_buf_release(entry, g_cli_messages_owner);
         g_platform_guard->persistent_buf_release(decoded, g_cli_messages_owner);
         g_platform_guard->persistent_buf_release(token, g_cli_messages_owner);
         return 0;
-    }
-    CliMessageEntry *const entry = english ? table : NULL;
-    const char **const column = english ? NULL : table;
-    for (unsigned int at = 0u; !english && (at < s_messages.count); at += 1u)
-    {
-        column[at] = s_messages.entry[at].english;
     }
     char *at_text = decoded;
     unsigned long long left = text_bytes;
@@ -148,10 +205,10 @@ EMBED_INLINE int messages_catalog_read(const MessagesCtx *args)
         if (token[value].type == CFG_JSON_STRING)
         {
             char *const id = at_text;
-            (void)cfg_json_string(text, &token[key], id, (embed_word)left);
+            (void)cfg_json_string(args->text, &token[key], id, (embed_word)left);
             const unsigned long long id_used = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = left}) + 1ULL;
             char *const said = id + id_used;
-            (void)cfg_json_string(text, &token[value], said, (embed_word)(left - id_used));
+            (void)cfg_json_string(args->text, &token[value], said, (embed_word)(left - id_used));
             const unsigned long long said_used =
                 cellul.len(&(CatenaFinitaCfg){.src = said, .cap = left - id_used}) + 1ULL;
             at_text = said + said_used;
@@ -166,7 +223,7 @@ EMBED_INLINE int messages_catalog_read(const MessagesCtx *args)
                 const unsigned int found = EMBED_CALL(messages_found, MessagesCtx, .id = id);
                 if (found != CLI_MESSAGES_NONE)
                 {
-                    column[found] = said;
+                    args->column[found] = said;
                 }
             }
         }
@@ -179,44 +236,183 @@ EMBED_INLINE int messages_catalog_read(const MessagesCtx *args)
                    .order = messages_entry_order);
         s_messages.entry = entry;
         s_messages.count = kept;
-        return 1;
     }
-    s_messages.column[args->at] = column;
     return 1;
 }
 
-// the place in g_cli_messages of the catalog whose tag is the first `size` bytes of `tag`, ASCII's case aside.
-// CLI_MESSAGES_NONE where none is
-EMBED_INLINE unsigned int messages_tagged(const MessagesCtx *args)
+// The file of the locale at `at` in the folder beside the program read into `column`. The file's bytes go in a cell
+// of the temporary tier for this call alone. 1, or 0 with why put on `err_msg`
+EMBED_INLINE int messages_file_read(const MessagesCtx *args)
+{
+    const CliMessagesLocale *const locale = &s_messages.locale[args->at];
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea path_line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&path_line, s_messages.folder);
+    mmgr_line_ch(&path_line, s_messages.separator);
+    mmgr_line_put(&path_line, locale->name);
+    mmgr_line_put(&path_line, ".json");
+    unsigned long long size = 0ULL;
+    unsigned char *const text = (mmgr_line_finish(&path_line) != 0ULL)
+                                    ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+                                                 .size_pointer = &size, .owner = g_cli_messages_owner)
+                                    : NULL;
+    if (text == NULL)
+    {
+        mmgr_line_put(args->err_msg, "Cannot read the message catalog ");
+        mmgr_line_put(args->err_msg, path);
+        mmgr_line_ch(args->err_msg, '.');
+        return 0;
+    }
+    const int read = EMBED_CALL(messages_text_read, MessagesCtx, .text = (const char *)text, .size = size,
+                                .tag = locale->name, .column = args->column, .err_msg = args->err_msg);
+    g_platform_guard->persistent_buf_release(text, g_cli_messages_owner);
+    return read;
+}
+
+// The column of the locale at `at` made. English goes in each place first. Then come the texts of the catalog that
+// comes with the program, then those of the file beside it. 1, or 0 with why put on `err_msg`
+EMBED_INLINE int messages_column_made(const MessagesCtx *args)
+{
+    CliMessagesLocale *const locale = &s_messages.locale[args->at];
+    const char **const column = g_platform_guard->persistent_buf_alloc(
+        ((unsigned long long)s_messages.count + 1ULL) * sizeof(const char *), g_cli_messages_owner);
+    if (column == NULL)
+    {
+        mmgr_line_put(args->err_msg, "Not enough memory for the message catalog ");
+        mmgr_line_put(args->err_msg, locale->name);
+        mmgr_line_put(args->err_msg, ".json.");
+        return 0;
+    }
+    for (unsigned int at = 0u; at < s_messages.count; at += 1u)
+    {
+        column[at] = s_messages.entry[at].english;
+    }
+    const int bundled =
+        (locale->bundled == NULL) || (args->at == s_messages.english) ||
+        EMBED_CALL(messages_text_read, MessagesCtx, .text = (const char *)locale->bundled->text,
+                   .size = locale->bundled->size, .tag = locale->name, .column = column, .err_msg = args->err_msg);
+    // a file beside the program that does not read leaves the texts that came with the program, and reports why
+    const int filed =
+        !bundled || !locale->on_disk ||
+        EMBED_CALL(messages_file_read, MessagesCtx, .at = args->at, .column = column, .err_msg = args->err_msg);
+    locale->column = column;
+    return bundled && filed;
+}
+
+// The locale `name` put on the end of the table, with the catalog `bundled` that comes with the program. Where
+// `bundled` is NULL, the locale has its file beside the program. A name past its bound, or a locale past the table's,
+// stays out
+EMBED_INLINE void messages_locale_put(const char *name, unsigned long long size, const CliMessagesBundled *bundled)
+{
+    if ((size == 0ULL) || (size >= CLI_MESSAGES_TAG) || (s_messages.locales >= CLI_MESSAGES_LOCALES))
+    {
+        return;
+    }
+    CliMessagesLocale *const locale = &s_messages.locale[s_messages.locales];
+    memor.cpy(&(MemoriaCfg){.dst = locale->name, .src = name, .bytes = (size_t)size});
+    locale->name[size] = '\0';
+    memor.cpy(&(MemoriaCfg){.dst = locale->tag, .src = locale->name, .bytes = (size_t)size + 1u});
+    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = locale->tag, .size = size);
+    locale->bundled = bundled;
+    locale->on_disk = (bundled == NULL);
+    locale->column = NULL;
+    s_messages.locales += 1u;
+}
+
+// each file of the folder beside the program that ends in .json, put in the table as a locale
+static void messages_file_each(const CliEachNameIsFolderCfg *args)
+{
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});
+    if (!args->is_folder && (length > 5ULL) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 5ULL, .other = ".json", .cap = 6ULL}))
+    {
+        messages_locale_put(args->name, length - 5ULL, NULL);
+    }
+}
+
+// The table of locales made once: those that come with the program, then the files beside it, sorted by tag. Where
+// both have a tag, the two become one locale with the catalog and the file
+EMBED_INLINE void messages_locales_made(void)
 {
     for (unsigned int at = 0u; at < g_cli_messages_count; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_messages[at].tag, .cap = CLI_MESSAGES_TAG}) == args->size) &&
-            EMBED_CALL(cli_text_size_one.same_folded, CliTextSizeOneCfg, .one = args->tag, .size = args->size,
-                       .other_pointer = g_cli_messages[at].tag))
+        messages_locale_put(g_cli_messages[at].tag,
+                            cellul.len(&(CatenaFinitaCfg){.src = g_cli_messages[at].tag, .cap = CLI_MESSAGES_TAG}),
+                            &g_cli_messages[at]);
+    }
+    char program[CLI_PATH_MAX_LEN];
+    if (EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+                   .capacity_bytes = sizeof(program)))
+    {
+        const unsigned long long separator =
+            EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = program,
+                       .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
+        // the folder and each path in it take the separator of the program's own path
+        s_messages.separator = (separator != 0ULL) ? program[separator - 1ULL] : '/';
+        VerbaLinea folder = {s_messages.folder, sizeof(s_messages.folder), 0ULL};
+        (void)mmgr_line_put_n(&folder, program, (size_t)separator);
+        mmgr_line_put(&folder, "messages");
+        if (mmgr_line_finish(&folder) != 0ULL)
         {
-            return at;
+            EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = s_messages.folder,
+                       .each = messages_file_each, .context_bytess = NULL);
         }
     }
-    return CLI_MESSAGES_NONE;
+    EMBED_CALL(cli_sort, CliSortCfg, .base = s_messages.locale, .count = s_messages.locales,
+               .size = sizeof(CliMessagesLocale), .order = messages_locale_order);
+    // the locales of one tag, next to each other once sorted, made one
+    unsigned int kept = 0u;
+    for (unsigned int at = 0u; at < s_messages.locales; at += 1u)
+    {
+        CliMessagesLocale *const before = (kept != 0u) ? &s_messages.locale[kept - 1u] : NULL;
+        const CliMessagesLocale *const locale = &s_messages.locale[at];
+        if ((before != NULL) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = before->tag,
+                                            .other_pointer = locale->tag) == 0))
+        {
+            before->bundled = (before->bundled != NULL) ? before->bundled : locale->bundled;
+            if (locale->on_disk)
+            {
+                before->on_disk = 1;
+                memor.cpy(&(MemoriaCfg){.dst = before->name, .src = locale->name, .bytes = CLI_MESSAGES_TAG});
+            }
+        }
+        else
+        {
+            s_messages.locale[kept] = *locale;
+            kept += 1u;
+        }
+    }
+    s_messages.locales = kept;
 }
 
-// the entries read from en.json where they are not yet. 1, or 0 with why put on `err_msg`
+// the entries read from en.json where they are not yet, and the locales listed. 1, or 0 with why put on `err_msg`
 EMBED_INLINE int messages_english_read(const MessagesCtx *args)
 {
     if (EMBED_ATOMIC_LOAD(&s_messages.ready) != 0u)
     {
         return 1;
     }
-    s_messages.english = EMBED_CALL(messages_tagged, MessagesCtx, .tag = "en", .size = 2ULL);
-    if (s_messages.english == CLI_MESSAGES_NONE)
+    if (s_messages.locales == 0u)
     {
-        mmgr_line_put(args->err_msg, "The program holds no message catalog en.json.");
+        messages_locales_made();
+    }
+    s_messages.english = EMBED_CALL(messages_tagged, MessagesCtx, .tag = "en", .size = 2ULL);
+    const CliMessagesBundled *const english =
+        (s_messages.english != CLI_MESSAGES_NONE) ? s_messages.locale[s_messages.english].bundled : NULL;
+    if (english == NULL)
+    {
+        mmgr_line_put(args->err_msg, "The program has no message catalog en.json.");
         return 0;
     }
-    if (!EMBED_CALL(messages_catalog_read, MessagesCtx, .at = s_messages.english, .err_msg = args->err_msg))
+    if (!EMBED_CALL(messages_text_read, MessagesCtx, .text = (const char *)english->text, .size = english->size,
+                    .tag = "en", .column = NULL, .err_msg = args->err_msg))
     {
         return 0;
+    }
+    // an en.json beside the program changes the English texts
+    if (s_messages.locale[s_messages.english].on_disk)
+    {
+        (void)EMBED_CALL(messages_column_made, MessagesCtx, .at = s_messages.english, .err_msg = args->err_msg);
     }
     EMBED_ATOMIC_STORE(&s_messages.taken, s_messages.english);
     EMBED_ATOMIC_STORE(&s_messages.ready, 1u);
@@ -247,6 +443,10 @@ static void messages_locale_job(void *context)
         tag = (platform_locale(system_tag, sizeof(system_tag)) != 0ULL) ? system_tag : "en";
     }
     job->out = EMBED_CALL(messages_english_read, MessagesCtx, .err_msg = job->err_msg);
+    if (!job->out)
+    {
+        return;
+    }
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = tag, .cap = CLI_MESSAGES_TAG});
     // the whole tag, then its language alone, the part before its first hyphen, then English
     unsigned int at = EMBED_CALL(messages_tagged, MessagesCtx, .tag = tag, .size = size);
@@ -256,14 +456,11 @@ static void messages_locale_job(void *context)
                         .size = cellul.span_not(&(CatenaFinitaCfg){.src = tag, .other = "-", .cap = size}));
     }
     at = (at == CLI_MESSAGES_NONE) ? s_messages.english : at;
-    if (job->out && (at != s_messages.english) && (at < CLI_MESSAGES_LOCALES) && (s_messages.column[at] == NULL))
+    if ((at != s_messages.english) && (s_messages.locale[at].column == NULL))
     {
-        job->out = EMBED_CALL(messages_catalog_read, MessagesCtx, .at = at, .err_msg = job->err_msg);
+        job->out = EMBED_CALL(messages_column_made, MessagesCtx, .at = at, .err_msg = job->err_msg);
     }
-    if (job->out && ((at == s_messages.english) || ((at < CLI_MESSAGES_LOCALES) && (s_messages.column[at] != NULL))))
-    {
-        EMBED_ATOMIC_STORE(&s_messages.taken, at);
-    }
+    EMBED_ATOMIC_STORE(&s_messages.taken, at);
 }
 
 // the entries whole, read on the catalog's job ring where they are not yet
@@ -287,8 +484,7 @@ const char *cli_message(const char *id)
         return id;
     }
     const unsigned int taken = EMBED_ATOMIC_LOAD(&s_messages.taken);
-    const char **const column =
-        ((taken != s_messages.english) && (taken < CLI_MESSAGES_LOCALES)) ? s_messages.column[taken] : NULL;
+    const char **const column = (taken < s_messages.locales) ? s_messages.locale[taken].column : NULL;
     return (column != NULL) ? column[found] : s_messages.entry[found].english;
 }
 
@@ -342,5 +538,5 @@ const char *cli_messages_tag(void)
 {
     messages_ready();
     const unsigned int taken = EMBED_ATOMIC_LOAD(&s_messages.taken);
-    return (taken < g_cli_messages_count) ? g_cli_messages[taken].tag : "en";
+    return (taken < s_messages.locales) ? s_messages.locale[taken].name : "en";
 }

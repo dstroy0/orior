@@ -9,6 +9,7 @@
 - The window uses no timer while it is idle. It uses no processor time until an input or a job arrives.
 - Preferences takes memory for its window's size only, and gives it back to the system when it closes.
 - The messages of the programs are in catalogs, one for each locale, in ui/cli/messages. Preferences > Language selects the locale, and the locale of the system is the default. A message that a catalog does not translate shows in English.
+- A file `<tag>.json` in a folder `messages` beside `imp` and `tab` adds a locale, or changes the texts of a locale that comes with the programs.
 
 ## Editor
 

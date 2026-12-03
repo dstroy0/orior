@@ -3,8 +3,10 @@
 // test_messages.c: the catalog of messages. An ID gives its English text, and an ID that no catalog holds gives the ID.
 // A name in braces takes its value in the order that the text gives, and a brace that names nothing stays. A locale
 // that no catalog has falls back to its language, then to English
+#include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)
@@ -21,6 +23,41 @@ static int same(const char *one, const char *other)
 {
     return cellul.eq(
         &(CatenaFinitaCfg){.src = one, .cap = CLI_POOL_BYTES, .other = other, .other_cap = CLI_POOL_BYTES});
+}
+
+// The first case, since the code lists the files beside the program at the first read of the catalog. The file
+// qaa.json beside the program adds a locale. Its text takes the place of the English text, and an ID that it does not
+// hold reads in English
+void test_a_catalog_beside_the_program_adds_a_locale(void)
+{
+    char program[CLI_PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+                                .capacity_bytes = sizeof(program)));
+    const unsigned long long separator =
+        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = program,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
+    TEST_ASSERT_TRUE(separator != 0ULL);
+    char folder[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {folder, sizeof(folder), 0ULL};
+    (void)mmgr_line_put_n(&line, program, (size_t)(separator - 1ULL));
+    mmgr_line_put(&line, "/messages");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    TEST_ASSERT_TRUE(platform_folder_made(folder));
+    cli_unity_file(folder, "qaa.json",
+                   "{\"locale\": \"qaa\", \"messages\": {\"editor.no-file\": \"Qaa: no file.\", \"no.such\": \"x\"}}");
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(cli_messages_locale(&(CliMessageCfg){.tag = "qaa", .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_STRING("qaa", cli_messages_tag());
+    TEST_ASSERT_TRUE(same(cli_message("editor.no-file"), "Qaa: no file."));
+    TEST_ASSERT_TRUE(same(cli_message("macro.recorded"), "Macro recorded."));
+    TEST_ASSERT_TRUE(cli_messages_locale(&(CliMessageCfg){.tag = "en", .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(same(cli_message("editor.no-file"), "No file is open in the editor."));
+    line = (VerbaLinea){folder, sizeof(folder), 0ULL};
+    (void)mmgr_line_put_n(&line, program, (size_t)(separator - 1ULL));
+    mmgr_line_put(&line, "/messages/qaa.json");
+    (void)mmgr_line_finish(&line);
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
 }
 
 void test_an_id_gives_its_english_text(void)

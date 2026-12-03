@@ -4,6 +4,9 @@
 // a catalog of ui/cli/messages, one file for each locale. The file en.json holds every ID. A file such as de.json
 // holds the IDs that it translates, and an ID that it does not hold reads in English.
 //
+// The build puts each catalog in the program. A file <tag>.json in the folder messages beside the program can also
+// hold texts. They take the place of those of the same locale, and a file of a new tag adds a locale.
+//
 // A text names its values in braces, as {file} or {count}. Thus a translation can put them in its own order. The
 // program reads the catalog of its locale once, and keeps it for as long as it runs (messages.c)
 #ifndef CLI_MESSAGES_H
