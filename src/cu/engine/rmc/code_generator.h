@@ -119,17 +119,13 @@ class CodeGenerator : public Target
     const char *register_claims(void);
 
   protected:
-    // The facts of the language that the three calls above give. They are its clocked model, the limit to its
-    // registers, and whether it writes its own resident. A language with facts other than the base's sets them in its
-    // constructor
-    void language_facts_set(const ScheduleModel *model, unsigned int registers, int writes_unit);
-
-  private:
-    // The base has no clocked model and no limit to its registers, and writes its own resident
+    // The facts of the language that the three calls above give. The base has no clocked model and no limit to its
+    // registers, and writes its own resident. A language with other facts sets them in its constructor
     const ScheduleModel *clocked_model;
     unsigned int register_file;
     int unit_written;
 
+  private:
     int decide(const EngineRecordLayout *layout, const ScheduleModel *model, ScheduleReport *report,
                unsigned int *places, unsigned int *live, PlatformArray *items);
 

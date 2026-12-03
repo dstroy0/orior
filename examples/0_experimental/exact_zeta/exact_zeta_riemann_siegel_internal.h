@@ -42,21 +42,13 @@ size_t sign_changes(const int *row, size_t count, embed_i64 *changes);
 int main_report(const char *height_text, int bits);
 void times_over(const OriorExactInteger *left, const OriorExactInteger *right, const OriorExactInteger *divisor,
                 OriorExactInteger *result);
-/** @brief A point x as each correction curve reads it. */
-typedef struct
-{
-    const OriorExactInteger *inv_root; /**< x^(-1/2) at the scale. */
-    const OriorExactInteger *unit;     /**< The unit of x. */
-    const OriorExactInteger *big_x;    /**< x times the unit. */
-    const OriorExactInteger *scale;    /**< The scale. */
-} CurveX;
-
 void floor_bits(const OriorExactInteger *value, embed_i64 bits, OriorExactInteger *result);
 int cell_sign_of(embed_i64 nu);
 void signed_text(const OriorExactInteger *value, embed_i32 places, char *text, size_t capacity);
 void corner(const OriorExactInteger *x, const OriorExactInteger *y, OriorExactInteger *result);
 void curve_term(embed_i64 k, const OriorExactInteger *num, const OriorExactInteger *den, embed_i32 digits,
-                const CurveX *x, int sign, OriorExactInteger *result);
+                const OriorExactInteger *inv_root, const OriorExactInteger *unit, const OriorExactInteger *big_x,
+                const OriorExactInteger *scale, int sign, OriorExactInteger *result);
 void inverse_root(const OriorExactInteger *scale, const OriorExactInteger *unit, const OriorExactInteger *big_x,
                   OriorExactInteger *result);
 void point_of(embed_i64 nu, const DecimalPair *p, OriorExactInteger *unit, OriorExactInteger *big_x);

@@ -1573,22 +1573,26 @@ void corner(const OriorExactInteger *x, const OriorExactInteger *y, OriorExactIn
  * @param[in]  num      The numerator of z [BORROWS].
  * @param[in]  den      The denominator of z [BORROWS].
  * @param[in]  digits   The places of the curve.
- * @param[in]  x        The point: x^(-1/2) at the scale, the unit of x, x times the unit, and the scale [BORROWS].
+ * @param[in]  inv_root x^(-1/2) at the scale [BORROWS].
+ * @param[in]  unit     The unit of x [BORROWS].
+ * @param[in]  big_x    x times the unit [BORROWS].
+ * @param[in]  scale    The scale [BORROWS].
  * @param[in]  sign     The sign that the term takes before the floor.
  * @param[out] result   The term [BORROWS].
  */
 void curve_term(embed_i64 k, const OriorExactInteger *num, const OriorExactInteger *den, embed_i32 digits,
-                const CurveX *x, int sign, OriorExactInteger *result)
+                const OriorExactInteger *inv_root, const OriorExactInteger *unit, const OriorExactInteger *big_x,
+                const OriorExactInteger *scale, int sign, OriorExactInteger *result)
 {
     OriorExactInteger value;
     rs_c_at(k, num, den, digits, &value);
     z_mul_small(&value, sign, &value);
-    z_mul(&value, x->inv_root, &value);
-    OriorExactInteger under = *x->scale;
+    z_mul(&value, inv_root, &value);
+    OriorExactInteger under = *scale;
     for (embed_i64 at = 0; at < k; at += 1)
     {
-        z_mul(&value, x->unit, &value);
-        z_mul(&under, x->big_x, &under);
+        z_mul(&value, unit, &value);
+        z_mul(&under, big_x, &under);
     }
     z_floor_div(&value, &under, result);
 }
@@ -1849,7 +1853,7 @@ static void omitted_side(embed_i64 nu, embed_i64 cut, embed_i64 terms, embed_i64
         for (embed_i64 k = cut + 1; k < (cut + 1 + terms); k += 1)
         {
             OriorExactInteger term;
-            curve_term(k, &num, &unit, digits, &(CurveX){&inv_root, &unit, &big_x, &scale}, 1, &term);
+            curve_term(k, &num, &unit, digits, &inv_root, &unit, &big_x, &scale, 1, &term);
             z_add(&f[j], &term, &f[j]);
         }
         OriorExactInteger size;
@@ -2526,7 +2530,7 @@ static void functional(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_
     for (embed_i64 k = 0; k <= cut; k += 1)
     {
         OriorExactInteger term;
-        curve_term(k, &num, &unit, places, &(CurveX){&inv_root, &unit, &big_x, &scale}, cell_sign_of(nu), &term);
+        curve_term(k, &num, &unit, places, &inv_root, &unit, &big_x, &scale, cell_sign_of(nu), &term);
         z_add(&total, &term, &total);
         z_mul_small(&guard, 6, &extra);
         z_add(&error, &extra, &error);

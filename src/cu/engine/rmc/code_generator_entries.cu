@@ -26,13 +26,6 @@ int CodeGenerator::program_unit_written(void) const
     return unit_written;
 }
 
-void CodeGenerator::language_facts_set(const ScheduleModel *model, unsigned int registers, int writes_unit)
-{
-    clocked_model = model;
-    register_file = registers;
-    unit_written = writes_unit;
-}
-
 int CodeGenerator::program_schedule_costs(ScheduleCosts *costs) const
 {
     const ScheduleModel *const model = program_schedule_model();

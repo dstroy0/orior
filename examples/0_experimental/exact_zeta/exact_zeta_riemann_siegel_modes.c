@@ -229,7 +229,7 @@ static void ball_at(embed_i64 nu, const DecimalPair *p, embed_i64 cut, embed_i32
     for (embed_i64 k = cut + 1; k < (cut + 4); k += 1)
     {
         OriorExactInteger term;
-        curve_term(k, &num, &unit, digits, &(CurveX){&inv_root, &unit, &big_x, &scale}, 1, &term);
+        curve_term(k, &num, &unit, digits, &inv_root, &unit, &big_x, &scale, 1, &term);
         z_add(&ball->d, &term, &ball->d);
     }
     z_mul_small(&ball->d, -cell_sign_of(nu), &ball->d);
