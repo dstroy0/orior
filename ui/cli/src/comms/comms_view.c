@@ -882,7 +882,7 @@ typedef struct
 
 static void cli_comms_pane_choose_job(void *context)
 {
-    CliCommsPaneChooseJob *const job = context;
+    const CliCommsPaneChooseJob *const job = context;
     cli_comms_pane_choose_run(job->args);
 }
 

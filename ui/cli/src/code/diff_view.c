@@ -96,7 +96,7 @@ typedef struct
 
 static void cli_diff_view_option_begin_job(void *context)
 {
-    CliDiffViewOptionBeginJob *const job = context;
+    const CliDiffViewOptionBeginJob *const job = context;
     cli_diff_view_option_begin_run(job->args);
 }
 
@@ -122,7 +122,7 @@ typedef struct
 
 static void cli_diff_view_option_get_job(void *context)
 {
-    CliDiffViewOptionGetJob *const job = context;
+    const CliDiffViewOptionGetJob *const job = context;
     cli_diff_view_option_get_run(job->args);
 }
 

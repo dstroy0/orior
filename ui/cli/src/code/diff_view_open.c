@@ -945,7 +945,7 @@ typedef struct
 
 static void cli_diff_view_close_job(void *context)
 {
-    CliDiffViewCloseJob *const job = context;
+    const CliDiffViewCloseJob *const job = context;
     cli_diff_view_close_run(job->args);
 }
 

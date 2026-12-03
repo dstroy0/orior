@@ -357,7 +357,7 @@ void window_tabs_close(const GuiWindowCtx *args)
 // end goes after its last line where Insert Final Newline is on. A failure goes out as a notice, and the save goes on
 EMBED_INLINE void window_save_tidy(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    const GuiWindow *const window = args->window;
     char language[CLI_NAME_MAX_LEN];
     char program[CLI_NAME_MAX_LEN];
     char why[CLI_ERR_MSG_MAX_LEN];

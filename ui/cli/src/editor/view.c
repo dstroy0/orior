@@ -891,7 +891,7 @@ static void cli_view_beside_show_run(const CliViewAtCfg *args)
 static void cli_view_beside_show_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs, of the arguments of cli_view_show
-    CliViewsJobViewShow *const call = (CliViewsJobViewShow *)context;
+    const CliViewsJobViewShow *const call = (const CliViewsJobViewShow *)context;
     cli_view_beside_show_run(call->args);
 }
 

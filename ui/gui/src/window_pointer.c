@@ -115,7 +115,7 @@ EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
     const GuiPaneCfg shape = {.table = table,
                               .pane_read = pane,
                               .frame = &window->frame,
-                              .glyphs = (GuiGlyphs *)&window->glyphs,
+                              .glyphs = &window->glyphs,
                               .root = cli_command_line_root()};
     const unsigned int count = (table->rows != NULL) ? table->rows(&shape) : 0u;
     const unsigned long long wanted = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});

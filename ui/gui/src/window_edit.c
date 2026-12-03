@@ -190,7 +190,7 @@ int window_actions_open(const GuiWindowCtx *args)
         return 0;
     }
     // each title ended in place at its line end, a row of the menu
-    char *line = titles;
+    const char *line = titles;
     cli_menus_own_begin();
     for (int at = 0; at < count; at += 1)
     {
@@ -621,7 +621,7 @@ EMBED_INLINE void window_macro_played(const GuiWindowCtx *args)
 // reason posted
 EMBED_INLINE int window_diff_opened(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    const GuiWindow *const window = args->window;
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = cli_command_line_root(),

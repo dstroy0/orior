@@ -81,7 +81,7 @@ typedef struct
 
 static void cli_db_pane_schema_released_job(void *context)
 {
-    CliDbPaneSchemaReleasedJob *const job = context;
+    const CliDbPaneSchemaReleasedJob *const job = context;
     cli_db_pane_schema_released_run(job->args);
 }
 
@@ -148,7 +148,7 @@ typedef struct
 
 static void cli_db_pane_tree_retained_job(void *context)
 {
-    CliDbPaneTreeRetainedJob *const job = context;
+    const CliDbPaneTreeRetainedJob *const job = context;
     cli_db_pane_tree_retained_run(job->args);
 }
 
@@ -587,7 +587,7 @@ typedef struct
 
 static void cli_db_pane_displayed_positioned_job(void *context)
 {
-    CliDbPaneDisplayedPositionedJob *const job = context;
+    const CliDbPaneDisplayedPositionedJob *const job = context;
     cli_db_pane_displayed_positioned_run(job->args);
 }
 

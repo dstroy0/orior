@@ -187,7 +187,7 @@ typedef struct
 static void cli_view_saved_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliViewsJobViewSaved *const call = (CliViewsJobViewSaved *)context;
+    const CliViewsJobViewSaved *const call = (const CliViewsJobViewSaved *)context;
     cli_view_saved_run(call->args);
 }
 
@@ -222,7 +222,7 @@ typedef struct
 static void cli_view_unsaved_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliViewsJobViewUnsaved *const call = (CliViewsJobViewUnsaved *)context;
+    const CliViewsJobViewUnsaved *const call = (const CliViewsJobViewUnsaved *)context;
     cli_view_unsaved_run(call->args);
 }
 
@@ -575,7 +575,7 @@ typedef struct
 static void cli_view_words_each_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliViewsJobViewWordsEach *const call = (CliViewsJobViewWordsEach *)context;
+    const CliViewsJobViewWordsEach *const call = (const CliViewsJobViewWordsEach *)context;
     cli_view_words_each_run(call->args);
 }
 
@@ -858,7 +858,7 @@ typedef struct
 static void cli_view_vim_span_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliViewsJobViewVimSpan *const call = (CliViewsJobViewVimSpan *)context;
+    const CliViewsJobViewVimSpan *const call = (const CliViewsJobViewVimSpan *)context;
     cli_view_vim_span_run(call->args);
 }
 
@@ -987,7 +987,7 @@ typedef struct
 static void cli_view_vim_place_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliViewsJobViewVimPlace *const call = (CliViewsJobViewVimPlace *)context;
+    const CliViewsJobViewVimPlace *const call = (const CliViewsJobViewVimPlace *)context;
     cli_view_vim_place_run(call->args);
 }
 

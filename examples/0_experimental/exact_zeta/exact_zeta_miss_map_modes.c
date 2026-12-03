@@ -465,16 +465,15 @@ static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, dou
                 mmgr_line_put_right(output_line, linea_piece, 8u);
             }
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)((double)points[scheme] / zeros), 4u, 9u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (double)points[scheme] / zeros, 4u, 9u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(permille), 3u, 12u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, permille, 3u, 12u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)((1000.0 * (double)floor_count[scheme]) / zeros), 3u, 12u,
-                            EMBED_FALSE);
+            mmgr_line_fixed(output_line, (1000.0 * (double)floor_count[scheme]) / zeros, 3u, 12u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(pickle.cross), 4u, 9u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, pickle.cross, 4u, 9u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(pickle.under), 2u, 8u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, pickle.under, 2u, 8u, EMBED_FALSE);
             mmgr_line_ch(output_line, '%');
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -488,7 +487,7 @@ static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, dou
         mmgr_line_put(output_line, "; turning points on the wrong side of zero ");
         mmgr_line_decimal_signed(output_line, (long long)wiggles);
         mmgr_line_put(output_line, " (");
-        mmgr_line_fixed(output_line, (double)((1000.0 * (double)wiggles) / zeros), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (1000.0 * (double)wiggles) / zeros, 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " a thousand zeros); ");
         mmgr_line_decimal_signed(output_line, (long long)failed);
         mmgr_line_put(output_line, " host checks failed");
@@ -623,13 +622,13 @@ static void lock_rows(const Doubles *times)
             mmgr_line_put(output_line, "  ");
             mmgr_line_put_columns(output_line, label, 14u);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(omega), 5u, 10u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, omega, 5u, 10u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(lock.length), 4u, 9u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, lock.length, 4u, 9u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(lock.direction), 1u, 10u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, lock.direction, 1u, 10u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(lock.z), 2u, 9u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, lock.z, 2u, 9u, EMBED_FALSE);
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -642,13 +641,13 @@ static void lock_rows(const Doubles *times)
             mmgr_line_put(output_line, "  ");
             mmgr_line_put_columns(output_line, "null", 14u);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(RIPPLE_NULLS[null]), 5u, 10u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, RIPPLE_NULLS[null], 5u, 10u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(lock.length), 4u, 9u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, lock.length, 4u, 9u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(lock.direction), 1u, 10u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, lock.direction, 1u, 10u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(lock.z), 2u, 9u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, lock.z, 2u, 9u, EMBED_FALSE);
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -813,10 +812,10 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  clock running back, phi' < 0: every point ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)back_every) / every_count), 2u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)back_every) / every_count, 2u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, ", the misses' dips ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)back_dips) / dip_count), 2u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)back_dips) / dip_count, 2u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -1168,10 +1167,10 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         mmgr_line_put(output_line, ", inside a pulse ");
         mmgr_line_decimal_signed(output_line, (long long)inside);
         mmgr_line_put(output_line, " (");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)inside) / miss_count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)inside) / miss_count, 1u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, "); the pulses cover ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)covered) / point_count), 2u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)covered) / point_count, 2u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, " of the fine points");
         mmgr_line_ch(output_line, '\n');
@@ -1182,13 +1181,13 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         mmgr_line_put(output_line, "  each miss across its two zeros: the clock runs back ");
         mmgr_line_decimal_signed(output_line, (long long)back);
         mmgr_line_put(output_line, ", spins past ");
-        mmgr_line_fixed(output_line, (double)(rate), 2u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, rate, 2u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " theta' ");
         mmgr_line_decimal_signed(output_line, (long long)spin);
         mmgr_line_put(output_line, ", neither ");
         mmgr_line_decimal_signed(output_line, (long long)neither);
         mmgr_line_put(output_line, " (the max drag among them ");
-        mmgr_line_fixed(output_line, (double)(neither_max), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, neither_max, 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " theta')");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -1332,7 +1331,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
                 mmgr_line_put_columns(output_line, linea_piece, 10u);
             }
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(cut), 4u, 16u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, cut, 4u, 16u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
@@ -1343,7 +1342,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
                 mmgr_line_put_right(output_line, linea_piece, 14u);
             }
             mmgr_line_put(output_line, " (");
-            mmgr_line_fixed(output_line, (double)((100.0 * (double)hit_dips) / dip_count), 1u, 5u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (100.0 * (double)hit_dips) / dip_count, 1u, 5u, EMBED_FALSE);
             mmgr_line_ch(output_line, '%');
             mmgr_line_put(output_line, ") ");
             {
@@ -1355,7 +1354,7 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
                 mmgr_line_put_right(output_line, linea_piece, 16u);
             }
             mmgr_line_put(output_line, " (");
-            mmgr_line_fixed(output_line, (double)((100.0 * (double)hit_near) / near_count), 1u, 5u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (100.0 * (double)hit_near) / near_count, 1u, 5u, EMBED_FALSE);
             mmgr_line_ch(output_line, '%');
             mmgr_line_put(output_line, ")");
             mmgr_line_ch(output_line, '\n');
@@ -1463,7 +1462,7 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
         mmgr_line_put(output_line, ", sources ");
         mmgr_line_decimal(output_line, (unsigned long long)source_count, 1u);
         mmgr_line_put(output_line, ", ");
-        mmgr_line_fixed(output_line, (double)((double)source_count / zeros), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (double)source_count / zeros, 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " a zero; Langer's count for a sum to ln N, one source each two zeros");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -1503,9 +1502,9 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
             mmgr_line_put(output_line, " ");
             mmgr_line_decimal_columns(output_line, (unsigned long long)inside, 10u);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)((double)inside / zeros), 4u, 10u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (double)inside / zeros, 4u, 10u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)((100.0 * (double)back) / inside_count), 1u, 9u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (100.0 * (double)back) / inside_count, 1u, 9u, EMBED_FALSE);
             mmgr_line_ch(output_line, '%');
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -1848,15 +1847,15 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         mmgr_line_put(output_line, "  prime powers ");
         mmgr_line_decimal(output_line, (unsigned long long)power_count, 1u);
         mmgr_line_put(output_line, ": z least ");
-        mmgr_line_fixed(output_line, (double)(least), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, least, 1u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", median ");
-        mmgr_line_fixed(output_line, (double)(power_middle), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, power_middle, 1u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, "; others ");
         mmgr_line_decimal(output_line, (unsigned long long)other_count, 1u);
         mmgr_line_put(output_line, ": z max ");
-        mmgr_line_fixed(output_line, (double)(cut), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, cut, 1u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", median ");
-        mmgr_line_fixed(output_line, (double)(other_middle), 2u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, other_middle, 2u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -1875,11 +1874,11 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  R over Lambda(n) n^(-1/2) across the prime powers, 10/50/90: ");
-        mmgr_line_fixed(output_line, (double)(ratio.values[ratio.count / 10u]), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, ratio.values[ratio.count / 10u], 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, (double)(ratio.values[ratio.count / 2u]), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, ratio.values[ratio.count / 2u], 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, (double)(ratio.values[(9u * ratio.count) / 10u]), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, ratio.values[(9u * ratio.count) / 10u], 4u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -1911,9 +1910,9 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         mmgr_line_put(output_line, "  the primes past N: ");
         mmgr_line_decimal(output_line, (unsigned long long)gammas.count, 1u);
         mmgr_line_put(output_line, " zeros in [");
-        mmgr_line_fixed(output_line, (double)(t_low), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, t_low, 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", ");
-        mmgr_line_fixed(output_line, (double)(t_high), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, t_high, 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, "], each integer apart to ");
         mmgr_line_decimal_signed(output_line, (long long)reach);
         mmgr_line_ch(output_line, '\n');
@@ -2045,7 +2044,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
                 mmgr_line_put_right(output_line, linea_piece, 8u);
             }
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(middle), 3u, 12u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, middle, 3u, 12u, EMBED_FALSE);
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -2066,9 +2065,9 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
                 mmgr_line_put(output_line, first_wrong ? "" : ", ");
                 mmgr_line_decimal_signed(output_line, (long long)integer);
                 mmgr_line_put(output_line, " (D ");
-                mmgr_line_fixed(output_line, (double)(reading[integer]), 3u, 0u, EMBED_FALSE);
+                mmgr_line_fixed(output_line, reading[integer], 3u, 0u, EMBED_FALSE);
                 mmgr_line_put(output_line, ", Lambda ");
-                mmgr_line_fixed(output_line, (double)(lam[integer]), 3u, 0u, EMBED_FALSE);
+                mmgr_line_fixed(output_line, lam[integer], 3u, 0u, EMBED_FALSE);
                 mmgr_line_put(output_line, ")");
                 platform_line_out_ended();
             }
@@ -2105,7 +2104,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, (at > 0) ? " " : "");
-        mmgr_line_fixed(output_line, (double)(all_ratio.values[quantile_at(RATIO_PLACES[at], all_ratio.count)]), 3u, 0u,
+        mmgr_line_fixed(output_line, all_ratio.values[quantile_at(RATIO_PLACES[at], all_ratio.count)], 3u, 0u,
                         EMBED_FALSE);
         platform_line_out_ended();
     }
@@ -2119,8 +2118,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, (at > 0) ? " " : "");
-        mmgr_line_fixed(output_line, (double)(rest.values[quantile_at(REST_PLACES[at], rest.count)]), 3u, 0u,
-                        EMBED_FALSE);
+        mmgr_line_fixed(output_line, rest.values[quantile_at(REST_PLACES[at], rest.count)], 3u, 0u, EMBED_FALSE);
         platform_line_out_ended();
     }
     {
@@ -2216,9 +2214,9 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
                 mmgr_line_put_columns(output_line, linea_piece, 8u);
             }
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(sum_value(&psi)), 2u, 12u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, sum_value(&psi), 2u, 12u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)(sum_value(&read)), 2u, 12u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, sum_value(&read), 2u, 12u, EMBED_FALSE);
             mmgr_line_put(output_line, " ");
             {
                 char linea_piece[24u];
@@ -2647,13 +2645,13 @@ static void shape_rows(const char *label, const Shapes *rows)
         mmgr_line_put(output_line, " (");
         mmgr_line_decimal(output_line, (unsigned long long)rows->count, 1u);
         mmgr_line_put(output_line, "): the track crosses itself, in w ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)in_w) / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)in_w) / count, 1u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, ", in F ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)in_f) / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)in_f) / count, 1u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, ", in (Z, Z' / theta') ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)in_portrait) / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)in_portrait) / count, 1u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, "; L's signs, the usual: ");
         platform_line_out_ended();
@@ -2677,7 +2675,7 @@ static void shape_rows(const char *label, const Shapes *rows)
             mmgr_line_put(output_line, (rank > 0u) ? ", " : "");
             mmgr_line_put(output_line, keys[best]);
             mmgr_line_put(output_line, " ");
-            mmgr_line_fixed(output_line, (double)((100.0 * (double)tallies[best]) / count), 1u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (100.0 * (double)tallies[best]) / count, 1u, 0u, EMBED_FALSE);
             mmgr_line_ch(output_line, '%');
             platform_line_out_ended();
         }
@@ -2750,7 +2748,7 @@ static void hermite_left(const MapPoint *fine, size_t count, const double *squar
         mmgr_line_put(output_line, "    Hermite leaves: steps ");
         mmgr_line_decimal_signed(output_line, (long long)(miss->finish - miss->start));
         mmgr_line_put(output_line, ", zeros apart ");
-        mmgr_line_fixed(output_line, (double)((double)apart / (double)((width > 1) ? width : 1)), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (double)apart / (double)((width > 1) ? width : 1), 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " of a step, zeta from ");
         mmgr_line_put(output_line, least_text);
         mmgr_line_put(output_line, " to ");
@@ -2777,29 +2775,29 @@ static void hermite_left(const MapPoint *fine, size_t count, const double *squar
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "    left: t ");
-        mmgr_line_fixed(output_line, (double)(TWO_PI * squares[low]), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, TWO_PI * squares[low], 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " to ");
-        mmgr_line_fixed(output_line, (double)(TWO_PI * squares[high]), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, TWO_PI * squares[high], 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", |F| ");
-        mmgr_line_fixed(output_line, (double)(sizes.least), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, sizes.least, 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " to ");
-        mmgr_line_fixed(output_line, (double)(sizes.most), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, sizes.most, 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", R / (2 |F|) ");
-        mmgr_line_fixed(output_line, (double)(levels.least), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, levels.least, 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " to ");
-        mmgr_line_fixed(output_line, (double)(levels.most), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, levels.most, 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", cos phi ");
-        mmgr_line_fixed(output_line, (double)(cosines.least), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, cosines.least, 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " to ");
-        mmgr_line_fixed(output_line, (double)(cosines.most), 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, cosines.most, 4u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", drag ");
-        mmgr_line_fixed(output_line, (double)(drags.least), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, drags.least, 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " to ");
-        mmgr_line_fixed(output_line, (double)(drags.most), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, drags.most, 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, ", swell ");
-        mmgr_line_fixed(output_line, (double)(swells.least), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, swells.least, 3u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " to ");
-        mmgr_line_fixed(output_line, (double)(swells.most), 3u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, swells.most, 3u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -2836,15 +2834,15 @@ static void coupling_row(const char *label, const Complexes *values, double rate
         mmgr_line_put(output_line, ": |zeta - 1| 10/50/90 ");
         mmgr_line_put(output_line, text);
         mmgr_line_put(output_line, "; Re zeta < 0 ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)negative) / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)negative) / count, 1u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, ", |zeta| past ");
-        mmgr_line_fixed(output_line, (double)(rate), 2u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, rate, 2u, 0u, EMBED_FALSE);
         mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)large) / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)large) / count, 1u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, ", |arg zeta| past 60 degrees ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)turned) / count), 1u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)turned) / count, 1u, 0u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -3213,8 +3211,7 @@ static void slip_rows(TwistTally *tally)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, (at > 0) ? " " : "");
-        mmgr_line_fixed(output_line, (double)(slips[quantile_at(SLIP_PLACES[at], slip_count)].depth), 4u, 0u,
-                        EMBED_FALSE);
+        mmgr_line_fixed(output_line, slips[quantile_at(SLIP_PLACES[at], slip_count)].depth, 4u, 0u, EMBED_FALSE);
         platform_line_out_ended();
     }
     {
@@ -3228,15 +3225,15 @@ static void slip_rows(TwistTally *tally)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "    shallowest: t ");
-            mmgr_line_fixed(output_line, (double)(slip->time), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, slip->time, 4u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", slip ");
-            mmgr_line_fixed(output_line, (double)(slip->depth), 5u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, slip->depth, 5u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", level ");
-            mmgr_line_fixed(output_line, (double)(slip->level), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, slip->level, 4u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", cos(phi) ");
-            mmgr_line_fixed(output_line, (double)(slip->cosine), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, slip->cosine, 4u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", drag ");
-            mmgr_line_fixed(output_line, (double)(slip->drag), 3u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, slip->drag, 3u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", the zeros ");
             mmgr_line_decimal_signed(output_line, (long long)slip->apart);
             mmgr_line_put(output_line, " fine steps apart");
@@ -3281,15 +3278,15 @@ static void slip_rows(TwistTally *tally)
             mmgr_line_put(output_line, "  ");
             mmgr_line_put(output_line, QUARTER_LABELS[which]);
             mmgr_line_put(output_line, ": |cos(phi)| median ");
-            mmgr_line_fixed(output_line, (double)(cosine_middle), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, cosine_middle, 4u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", |drag| median ");
-            mmgr_line_fixed(output_line, (double)(drag_middle), 3u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, drag_middle, 3u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", the zeros apart median ");
             mmgr_line_decimal_signed(output_line, apart_middle);
             mmgr_line_put(output_line, " fine steps, the level |R| / (2 |F|) median ");
-            mmgr_line_fixed(output_line, (double)(level_middle), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, level_middle, 4u, 0u, EMBED_FALSE);
             mmgr_line_put(output_line, ", the slip over the level median ");
-            mmgr_line_fixed(output_line, (double)(over_middle), 4u, 0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, over_middle, 4u, 0u, EMBED_FALSE);
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -3328,16 +3325,15 @@ static void half_rows(const TwistTally *tally)
             {
                 VerbaLinea *const output_line = platform_line_out();
                 mmgr_line_put(output_line, "  the half twist, |delta| theta' in [");
-                mmgr_line_fixed(output_line, (double)(HALF_BANDS[band][0]), 2u, 0u, EMBED_FALSE);
+                mmgr_line_fixed(output_line, HALF_BANDS[band][0], 2u, 0u, EMBED_FALSE);
                 mmgr_line_put(output_line, ", ");
-                mmgr_line_fixed(output_line, (double)(HALF_BANDS[band][1]), 2u, 0u, EMBED_FALSE);
+                mmgr_line_fixed(output_line, HALF_BANDS[band][1], 2u, 0u, EMBED_FALSE);
                 mmgr_line_put(output_line, "): ");
                 mmgr_line_decimal(output_line, (unsigned long long)rows.count, 1u);
                 mmgr_line_put(output_line, " passes, the turn over 2 atan(3) sign(delta), 10/50/90: ");
                 mmgr_line_put(output_line, text);
                 mmgr_line_put(output_line, "; the sign of delta's ");
-                mmgr_line_fixed(output_line, (double)((100.0 * (double)positive) / (double)rows.count), 1u, 0u,
-                                EMBED_FALSE);
+                mmgr_line_fixed(output_line, (100.0 * (double)positive) / (double)rows.count, 1u, 0u, EMBED_FALSE);
                 mmgr_line_ch(output_line, '%');
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
@@ -3389,8 +3385,8 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, (at > 0) ? " " : "");
-        mmgr_line_fixed(output_line, (double)(tally.diffs.values[quantile_at(DIFF_PLACES[at], tally.diffs.count)]), 5u,
-                        0u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, tally.diffs.values[quantile_at(DIFF_PLACES[at], tally.diffs.count)], 5u, 0u,
+                        EMBED_FALSE);
         platform_line_out_ended();
     }
     {
@@ -3417,8 +3413,7 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
         mmgr_line_put(output_line, "  ");
         mmgr_line_put_columns(output_line, TWIST_RULES[rule], 16u);
         mmgr_line_put(output_line, " ");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)tally.flagged[rule]) / step_total), 2u, 13u,
-                        EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)tally.flagged[rule]) / step_total, 2u, 13u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, " ");
         {
@@ -3430,7 +3425,7 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
             mmgr_line_put_right(output_line, linea_piece, 9u);
         }
         mmgr_line_put(output_line, " (");
-        mmgr_line_fixed(output_line, (double)((100.0 * (double)tally.caught[rule]) / miss_total), 1u, 5u, EMBED_FALSE);
+        mmgr_line_fixed(output_line, (100.0 * (double)tally.caught[rule]) / miss_total, 1u, 5u, EMBED_FALSE);
         mmgr_line_ch(output_line, '%');
         mmgr_line_put(output_line, ")");
         mmgr_line_ch(output_line, '\n');
@@ -3456,9 +3451,8 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
             mmgr_line_put(output_line, ", 10/50/90: ");
             mmgr_line_put(output_line, text);
             mmgr_line_put(output_line, "; past 60: ");
-            mmgr_line_fixed(output_line,
-                            (double)((100.0 * (double)past) / (double)((values->count > 0u) ? values->count : 1u)), 1u,
-                            0u, EMBED_FALSE);
+            mmgr_line_fixed(output_line, (100.0 * (double)past) / (double)((values->count > 0u) ? values->count : 1u),
+                            1u, 0u, EMBED_FALSE);
             mmgr_line_ch(output_line, '%');
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();

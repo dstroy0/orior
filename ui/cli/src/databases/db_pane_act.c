@@ -359,7 +359,7 @@ typedef struct
 
 static void cli_db_pane_action_job(void *context)
 {
-    CliDbPaneActionJob *const job = context;
+    const CliDbPaneActionJob *const job = context;
     cli_db_pane_action_run(job->args);
 }
 

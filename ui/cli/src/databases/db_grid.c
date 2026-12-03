@@ -424,7 +424,7 @@ typedef struct
 
 static void cli_db_grid_clear_job(void *context)
 {
-    CliDbGridClearJob *const job = context;
+    const CliDbGridClearJob *const job = context;
     cli_db_grid_clear_run(job->args);
 }
 
@@ -1003,7 +1003,7 @@ typedef struct
 
 static void cli_db_grid_reach_job(void *context)
 {
-    CliDbGridReachJob *const job = context;
+    const CliDbGridReachJob *const job = context;
     cli_db_grid_reach_run(job->args);
 }
 

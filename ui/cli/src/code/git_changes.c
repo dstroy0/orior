@@ -970,7 +970,7 @@ typedef struct
 
 static void cli_changes_read_job(void *context)
 {
-    CliChangesReadJob *const job = context;
+    const CliChangesReadJob *const job = context;
     cli_changes_read_run(job->args);
 }
 
@@ -1316,7 +1316,7 @@ typedef struct
 
 static void cli_changes_toggle_job(void *context)
 {
-    CliChangesToggleJob *const job = context;
+    const CliChangesToggleJob *const job = context;
     cli_changes_toggle_run(job->args);
 }
 
@@ -1486,7 +1486,7 @@ typedef struct
 
 static void cli_changes_take_all_job(void *context)
 {
-    CliChangesTakeAllJob *const job = context;
+    const CliChangesTakeAllJob *const job = context;
     cli_changes_take_all_run(job->args);
 }
 
@@ -1532,7 +1532,7 @@ typedef struct
 
 static void cli_changes_type_job(void *context)
 {
-    CliChangesTypeJob *const job = context;
+    const CliChangesTypeJob *const job = context;
     cli_changes_type_run(job->args);
 }
 

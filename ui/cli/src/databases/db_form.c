@@ -84,7 +84,7 @@ typedef struct
 
 static void cli_db_pane_form_positioned_job(void *context)
 {
-    CliDbPaneFormPositionedJob *const job = context;
+    const CliDbPaneFormPositionedJob *const job = context;
     cli_db_pane_form_positioned_run(job->args);
 }
 
@@ -126,7 +126,7 @@ typedef struct
 
 static void cli_db_pane_form_close_job(void *context)
 {
-    CliDbPaneFormCloseJob *const job = context;
+    const CliDbPaneFormCloseJob *const job = context;
     cli_db_pane_form_close_run(job->args);
 }
 
@@ -191,7 +191,7 @@ typedef struct
 
 static void cli_db_pane_form_open_job(void *context)
 {
-    CliDbPaneFormOpenJob *const job = context;
+    const CliDbPaneFormOpenJob *const job = context;
     cli_db_pane_form_open_run(job->args);
 }
 
@@ -475,7 +475,7 @@ typedef struct
 
 static void cli_db_pane_type_job(void *context)
 {
-    CliDbPaneTypeJob *const job = context;
+    const CliDbPaneTypeJob *const job = context;
     cli_db_pane_type_run(job->args);
 }
 

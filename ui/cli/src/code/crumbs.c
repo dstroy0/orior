@@ -147,7 +147,7 @@ typedef struct
 
 static void cli_crumbs_begin_job(void *context)
 {
-    CliCrumbsBeginJob *const job = context;
+    const CliCrumbsBeginJob *const job = context;
     cli_crumbs_begin_run(job->args);
 }
 
@@ -264,7 +264,7 @@ typedef struct
 
 static void cli_crumbs_read_job(void *context)
 {
-    CliCrumbsReadJob *const job = context;
+    const CliCrumbsReadJob *const job = context;
     cli_crumbs_read_run(job->args);
 }
 
@@ -600,7 +600,7 @@ typedef struct
 
 static void cli_crumbs_displayed_set_job(void *context)
 {
-    CliCrumbsDisplayedSetJob *const job = context;
+    const CliCrumbsDisplayedSetJob *const job = context;
     cli_crumbs_displayed_set_run(job->args);
 }
 

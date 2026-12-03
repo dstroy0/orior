@@ -424,7 +424,7 @@ EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
 static void view_frame_stored_job(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
-    ViewStoreCall *const call = (ViewStoreCall *)context;
+    const ViewStoreCall *const call = (const ViewStoreCall *)context;
     view_frame_stored_read(call->args);
 }
 

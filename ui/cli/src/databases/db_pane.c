@@ -78,7 +78,7 @@ typedef struct
 
 static void cli_db_pane_begin_job(void *context)
 {
-    CliDbPaneBeginJob *const job = context;
+    const CliDbPaneBeginJob *const job = context;
     cli_db_pane_begin_run(job->args);
 }
 
@@ -154,7 +154,7 @@ typedef struct
 
 static void cli_db_pane_labels_positioned_job(void *context)
 {
-    CliDbPaneLabelsPositionedJob *const job = context;
+    const CliDbPaneLabelsPositionedJob *const job = context;
     cli_db_pane_labels_positioned_run(job->args);
 }
 
@@ -262,7 +262,7 @@ typedef struct
 
 static void cli_db_pane_note_set_job(void *context)
 {
-    CliDbPaneNoteSetJob *const job = context;
+    const CliDbPaneNoteSetJob *const job = context;
     cli_db_pane_note_set_run(job->args);
 }
 
@@ -469,7 +469,7 @@ typedef struct
 
 static void cli_db_pane_read_job(void *context)
 {
-    CliDbPaneReadJob *const job = context;
+    const CliDbPaneReadJob *const job = context;
     cli_db_pane_read_run(job->args);
 }
 

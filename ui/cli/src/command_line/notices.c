@@ -402,7 +402,7 @@ typedef struct
 
 static void cli_notice_post_job(void *context)
 {
-    CliNoticePostJob *const job = context;
+    const CliNoticePostJob *const job = context;
     cli_notice_post_run(job->args);
 }
 
@@ -476,7 +476,7 @@ typedef struct
 
 static void cli_notices_key_job(void *context)
 {
-    CliNoticesKeyJob *const job = context;
+    const CliNoticesKeyJob *const job = context;
     cli_notices_key_run(job->args);
 }
 
@@ -545,7 +545,7 @@ typedef struct
 
 static void cli_notices_press_job(void *context)
 {
-    CliNoticesPressJob *const job = context;
+    const CliNoticesPressJob *const job = context;
     cli_notices_press_run(job->args);
 }
 
@@ -573,7 +573,7 @@ typedef struct
 
 static void cli_notices_focus_job(void *context)
 {
-    CliNoticesFocusJob *const job = context;
+    const CliNoticesFocusJob *const job = context;
     cli_notices_focus_run(job->args);
 }
 
@@ -656,7 +656,7 @@ typedef struct
 
 static void cli_notices_show_again_job(void *context)
 {
-    CliNoticesShowAgainJob *const job = context;
+    const CliNoticesShowAgainJob *const job = context;
     cli_notices_show_again_run(job->args);
 }
 
@@ -781,7 +781,7 @@ typedef struct
 
 static void cli_notices_restore_job(void *context)
 {
-    CliNoticesRestoreJob *const job = context;
+    const CliNoticesRestoreJob *const job = context;
     cli_notices_restore_run(job->args);
 }
 

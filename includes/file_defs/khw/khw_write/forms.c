@@ -146,7 +146,7 @@ unsigned int khw_forms_read(const char *name)
         }
         else
         {
-            const char *const anchor_name = (forms_text_order(relation, KHW_READS_LADDER, (size_t)(ladder_prefix)) == 0)
+            const char *const anchor_name = (forms_text_order(relation, KHW_READS_LADDER, ladder_prefix) == 0)
                                                 ? (relation + ladder_prefix)
                                                 : relation;
             for (unsigned int anchor = 0u; anchor < (unsigned int)LADDER_ANCHOR_COUNT; anchor += 1u)

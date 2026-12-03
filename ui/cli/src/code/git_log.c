@@ -689,7 +689,7 @@ typedef struct
 
 static void cli_git_log_begin_job(void *context)
 {
-    CliGitLogBeginJob *const job = context;
+    const CliGitLogBeginJob *const job = context;
     cli_git_log_begin_run(job->args);
 }
 
@@ -718,7 +718,7 @@ typedef struct
 
 static void cli_git_log_type_job(void *context)
 {
-    CliGitLogTypeJob *const job = context;
+    const CliGitLogTypeJob *const job = context;
     cli_git_log_type_run(job->args);
 }
 
@@ -783,7 +783,7 @@ typedef struct
 
 static void cli_git_log_option_job(void *context)
 {
-    CliGitLogOptionJob *const job = context;
+    const CliGitLogOptionJob *const job = context;
     cli_git_log_option_run(job->args);
 }
 
@@ -822,7 +822,7 @@ typedef struct
 
 static void cli_git_log_authors_set_job(void *context)
 {
-    CliGitLogAuthorsSetJob *const job = context;
+    const CliGitLogAuthorsSetJob *const job = context;
     cli_git_log_authors_set_run(job->args);
 }
 
@@ -923,7 +923,7 @@ typedef struct
 
 static void cli_git_log_relist_job(void *context)
 {
-    CliGitLogRelistJob *const job = context;
+    const CliGitLogRelistJob *const job = context;
     cli_git_log_relist_run(job->args);
 }
 
@@ -1267,7 +1267,7 @@ typedef struct
 
 static void cli_git_log_toggle_job(void *context)
 {
-    CliGitLogToggleJob *const job = context;
+    const CliGitLogToggleJob *const job = context;
     cli_git_log_toggle_run(job->args);
 }
 

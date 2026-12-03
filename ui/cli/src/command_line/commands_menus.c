@@ -173,7 +173,7 @@ typedef struct
 
 static void cli_menus_answers_job(void *context)
 {
-    CliMenusAnswersJob *const job = context;
+    const CliMenusAnswersJob *const job = context;
     cli_menus_answers_run(job->args);
     commands_menus_put();
 }
@@ -537,7 +537,7 @@ typedef struct
 
 static void cli_menus_close_job(void *context)
 {
-    CliMenusCloseJob *const job = context;
+    const CliMenusCloseJob *const job = context;
     cli_menus_close_run(job->args);
     commands_menus_put();
 }
@@ -562,7 +562,7 @@ typedef struct
 
 static void cli_menus_bar_job(void *context)
 {
-    CliMenusBarJob *const job = context;
+    const CliMenusBarJob *const job = context;
     cli_menus_bar_run(job->args);
     commands_menus_put();
 }
@@ -606,7 +606,7 @@ typedef struct
 
 static void cli_menus_title_open_job(void *context)
 {
-    CliMenusTitleOpenJob *const job = context;
+    const CliMenusTitleOpenJob *const job = context;
     cli_menus_title_open_run(job->args);
     commands_menus_put();
 }
@@ -654,7 +654,7 @@ typedef struct
 
 static void cli_menus_row_open_job(void *context)
 {
-    CliMenusRowOpenJob *const job = context;
+    const CliMenusRowOpenJob *const job = context;
     cli_menus_row_open_run(job->args);
     commands_menus_put();
 }
@@ -685,7 +685,7 @@ typedef struct
 
 static void cli_menus_own_open_job(void *context)
 {
-    CliMenusOwnOpenJob *const job = context;
+    const CliMenusOwnOpenJob *const job = context;
     cli_menus_own_open_run(job->args);
     commands_menus_put();
 }
@@ -769,7 +769,7 @@ typedef struct
 
 static void cli_menus_own_row_job(void *context)
 {
-    CliMenusOwnRowJob *const job = context;
+    const CliMenusOwnRowJob *const job = context;
     cli_menus_own_row_run(job->args);
 }
 
@@ -898,7 +898,7 @@ typedef struct
 
 static void cli_menus_own_relabel_job(void *context)
 {
-    CliMenusOwnRelabelJob *const job = context;
+    const CliMenusOwnRelabelJob *const job = context;
     cli_menus_own_relabel_run(job->args);
 }
 
@@ -1048,7 +1048,7 @@ typedef struct
 
 static void cli_menus_title_press_job(void *context)
 {
-    CliMenusTitlePressJob *const job = context;
+    const CliMenusTitlePressJob *const job = context;
     cli_menus_title_press_run(job->args);
 }
 
@@ -1122,7 +1122,7 @@ typedef struct
 
 static void cli_menus_title_move_job(void *context)
 {
-    CliMenusTitleMoveJob *const job = context;
+    const CliMenusTitleMoveJob *const job = context;
     cli_menus_title_move_run(job->args);
 }
 
@@ -1167,7 +1167,7 @@ typedef struct
 
 static void cli_menus_row_move_job(void *context)
 {
-    CliMenusRowMoveJob *const job = context;
+    const CliMenusRowMoveJob *const job = context;
     cli_menus_row_move_run(job->args);
     commands_menus_put();
 }

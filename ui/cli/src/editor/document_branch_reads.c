@@ -445,7 +445,7 @@ static void colors_to_locked(const CliDocumentColoredCfg *args)
 static void colors_to_owned(void *context)
 {
     // Explicit cast reads the context as the call that the caller gave
-    CliDocumentCall *const call = (CliDocumentCall *)context;
+    const CliDocumentCall *const call = (const CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
     colors_to_locked((const CliDocumentColoredCfg *)call->args);
 }
@@ -951,7 +951,7 @@ static const CarcerMovableEntry *map_alloc_locked(const CliDocumentMapCfg *args)
             const unsigned int line = from + at;
             unsigned int place = 0u;
             unsigned long long length = 0ULL;
-            unsigned int *const record =
+            const unsigned int *const record =
                 EMBED_CALL(branch_line_record, DocumentBranchCtx, .one_read = one, .line_number = line,
                            .place_out = &place, .length_out = &length, .work = &work);
             if (record != NULL)
@@ -1102,7 +1102,7 @@ EMBED_INLINE void branch_words_count(const DocumentBranchCtx *args)
             .offset = (((unsigned long long)CLI_DOC_WORD_RUNS * lines->lines) + line) * sizeof(place),
             .dst = &place,
             .bytes = sizeof(place)});
-        unsigned int *const record =
+        const unsigned int *const record =
             (place != CLI_DOC_NO_RUNS)
                 ? EMBED_CALL(branch_record_alloc, DocumentBranchCtx, .one_read = one, .place = place, .work = &work)
                 : NULL;
@@ -1134,7 +1134,7 @@ EMBED_INLINE void branch_words_fill(const DocumentBranchCtx *args)
     {
         unsigned int place = 0u;
         unsigned long long length = 0ULL;
-        unsigned int *const record =
+        const unsigned int *const record =
             EMBED_CALL(branch_line_record, DocumentBranchCtx, .one_read = one, .line_number = line, .place_out = &place,
                        .length_out = &length, .work = &record_work);
         unsigned short *const unit = ((record != NULL) && (length != 0ULL))

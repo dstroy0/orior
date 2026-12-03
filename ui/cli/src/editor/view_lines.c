@@ -162,7 +162,7 @@ static void view_fold_innermost(const CliFoldEachCfg *args)
 static void view_fold_refresh(const CliFoldEachCfg *args)
 {
     unsigned long long last = args->last;
-    CliView *const view = args->context;
+    const CliView *const view = args->context;
     for (unsigned int at = 0u; at < view->folds; at += 1u)
     {
         CliViewFold fold = {0ULL, 0ULL};

@@ -185,7 +185,7 @@ typedef struct
 
 static void cli_sessions_refused_job(void *context)
 {
-    CliSessionsRefusedJob *const job = context;
+    const CliSessionsRefusedJob *const job = context;
     cli_sessions_refused_run(job->args);
 }
 
@@ -556,7 +556,7 @@ typedef struct
 
 static void cli_sessions_list_job(void *context)
 {
-    CliSessionsListJob *const job = context;
+    const CliSessionsListJob *const job = context;
     cli_sessions_list_run(job->args);
 }
 

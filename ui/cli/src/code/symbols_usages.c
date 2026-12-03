@@ -486,7 +486,7 @@ typedef struct
 
 static void usages_tree_paths_job(void *context)
 {
-    UsagesTreePathsJob *const job = context;
+    const UsagesTreePathsJob *const job = context;
     usages_tree_paths_run(job->args);
 }
 

@@ -391,7 +391,7 @@ typedef struct
 
 static void cli_door_macro_list_job(void *context)
 {
-    CliDoorMacroListJob *const job = context;
+    const CliDoorMacroListJob *const job = context;
     cli_door_macro_list_run(job->args);
 }
 
@@ -692,7 +692,7 @@ typedef struct
 
 static void cli_door_macro_answered_job(void *context)
 {
-    CliDoorMacroAnsweredJob *const job = context;
+    const CliDoorMacroAnsweredJob *const job = context;
     cli_door_macro_answered_run(job->args);
 }
 

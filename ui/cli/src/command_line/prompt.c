@@ -78,7 +78,7 @@ typedef struct
 
 static void cli_prompt_close_job(void *context)
 {
-    CliPromptCloseJob *const job = context;
+    const CliPromptCloseJob *const job = context;
     cli_prompt_close_run(job->args);
 }
 
@@ -399,7 +399,7 @@ typedef struct
 
 static void cli_prompt_type_job(void *context)
 {
-    CliPromptTypeJob *const job = context;
+    const CliPromptTypeJob *const job = context;
     cli_prompt_type_run(job->args);
 }
 

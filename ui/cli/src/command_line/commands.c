@@ -219,7 +219,7 @@ typedef struct
 
 static void cli_menu_title_job(void *context)
 {
-    CliMenuTitleJob *const job = context;
+    const CliMenuTitleJob *const job = context;
     cli_menu_title_run(job->args);
 }
 
@@ -245,7 +245,7 @@ typedef struct
 
 static void cli_menu_word_job(void *context)
 {
-    CliMenuWordJob *const job = context;
+    const CliMenuWordJob *const job = context;
     cli_menu_word_run(job->args);
 }
 
@@ -275,7 +275,7 @@ typedef struct
 
 static void cli_menu_split_job(void *context)
 {
-    CliMenuSplitJob *const job = context;
+    const CliMenuSplitJob *const job = context;
     cli_menu_split_run(job->args);
 }
 
@@ -507,7 +507,7 @@ typedef struct
 
 static void cli_commands_keys_own_job(void *context)
 {
-    CliCommandsKeysOwnJob *const job = context;
+    const CliCommandsKeysOwnJob *const job = context;
     cli_commands_keys_own_run(job->args);
 }
 
@@ -771,7 +771,7 @@ typedef struct
 
 static void cli_items_release_job(void *context)
 {
-    CliItemsReleaseJob *const job = context;
+    const CliItemsReleaseJob *const job = context;
     cli_items_release_run(job->args);
 }
 

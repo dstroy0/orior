@@ -352,7 +352,7 @@ EMBED_INLINE int window_theme_import_run(const GuiWindowCtx *args)
 // theme-export: the theme displayed, or the scheme's own, as text on the clipboard
 EMBED_INLINE void window_theme_export_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    const GuiWindow *const window = args->window;
     char *const cell =
         g_platform_guard->temporary_buf_alloc(GUI_WINDOW_THEME_TEXT + sizeof(GuiTheme), g_cli_view_owner);
     if (cell == NULL)

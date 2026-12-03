@@ -471,7 +471,7 @@ void khw_text_composed(const KhwForm *form, char *written, size_t room)
                 mmgr_line_decimal(&formed_line_70, number & 7ULL, 1u);
             }
             (void)mmgr_line_finish(&formed_line_70);
-            at += (size_t)formed_line_70.at;
+            at += formed_line_70.at;
         }
         else if (form->type[run] == KHW_TYPE_CONSTANT)
         {
