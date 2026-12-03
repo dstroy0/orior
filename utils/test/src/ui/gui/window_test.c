@@ -3405,6 +3405,13 @@ static void symbols_checked(void)
     cli_check(renamed, "Enter renames the name in every file and Save All writes them");
 }
 
+// one declaration that the tree finds, added to the count at `context`
+static void hover_declaration_counted(const CliEachFoundCfg *args)
+{
+    unsigned int *const count = (unsigned int *)args->context;
+    *count += 1u;
+}
+
 // A pointer that moves from cell to cell over the text owes no frame while no panel shows. A rest on a word asks the
 // tree on a worker. The hover lands through the step.
 static void hover_checked(void)
@@ -3463,6 +3470,14 @@ static void hover_checked(void)
         mmgr_line_decimal(&engine_note.line, s_window.hover_panel.line, 1u);
         mmgr_line_put(&engine_note.line, ", its bytes ");
         mmgr_line_decimal(&engine_note.line, s_window.hover_panel.length, 1u);
+        // the tree's own count of the word's declarations, and whether its first read still runs
+        unsigned int declarations = 0u;
+        const int reading = cli_tree_declarations_each(&(CliSymbolsQueryMaxCfg){
+            .query = "extent", .max = 8u, .each = hover_declaration_counted, .context = &declarations});
+        mmgr_line_put(&engine_note.line, ", the tree's declarations of extent ");
+        mmgr_line_decimal(&engine_note.line, declarations, 1u);
+        mmgr_line_put(&engine_note.line, ", reading ");
+        mmgr_line_decimal_signed(&engine_note.line, reading);
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }

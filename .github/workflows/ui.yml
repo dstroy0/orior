@@ -111,15 +111,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential clang clangd lld llvm cmake ninja-build libssl-dev xvfb fonts-dejavu-core
 
-      # clangd for the checks of the C server, from the LLVM of Homebrew. Only clangd goes on the path, and the build
-      # keeps the clang of Xcode
+      # clangd for the checks of the C server, from the LLVM of Homebrew. The app finds LLVM in the folder of its first
+      # clang, and clangd of Xcode is a stub that runs nothing. Thus the folder of Homebrew comes first on the path. The
+      # builds keep the clang of Xcode through CC
       - name: macOS's clangd
         if: runner.os == 'macOS'
         run: |
           brew install llvm
-          mkdir -p "$RUNNER_TEMP/clangd"
-          ln -sf "$(brew --prefix llvm)/bin/clangd" "$RUNNER_TEMP/clangd/clangd"
-          echo "$RUNNER_TEMP/clangd" >> "$GITHUB_PATH"
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          echo "CC=/usr/bin/clang" >> "$GITHUB_ENV"
 
       - name: The window's build
         run: bash ui/cli/build.sh window
