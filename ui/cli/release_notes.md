@@ -86,6 +86,11 @@
 - Hover, completion, signatures and the diagnostics of the language servers come from the far computer.
 - One window can hold many sessions over ssh. The far `imp` of a session runs its commands.
 - A session can send the project over git to the far computer.
+- View > Containers lists the Docker containers of the machine, or the pods of the cluster that kubectl reaches. Each
+  row shows the image or the containers, and the status.
+- On a container or a pod, Logs and Open a Terminal open a terminal tab. On a container, Run a Command runs a command
+  in it, and Open a Folder in a Window opens its folder. Start, Stop and Restart act on it, and the list then reads
+  again.
 
 ## Plugins
 

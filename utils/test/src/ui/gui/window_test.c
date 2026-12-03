@@ -20,6 +20,7 @@
 #include "../../../../../ui/cli/src/comms/sessions.h"
 #include "../../../../../ui/cli/src/databases/db.h"
 #include "../../../../../ui/cli/src/databases/db_pane.h"
+#include "../../../../../ui/cli/src/deploy/containers_pane.h"
 #include "../../../../../ui/cli/src/editor/document.h"
 #include "../../../../../ui/cli/src/editor/quick.h"
 #include "../../../../../ui/cli/src/editor/view.h"
@@ -2387,6 +2388,30 @@ static void view_checked(void)
     cli_check(asked("comms-view", NULL) && (s_window.side_menu.foot == comms),
               "comms-view opens the Comms tool at the foot");
     cli_check(asked("comms-view", NULL) && (s_window.side_menu.foot == GUI_SIDE_MENU_NONE), "and closes it again");
+    // the Containers pane's kind, read from a kubectl that is not there, and so the same on every machine
+    int containers = -1;
+    for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
+    {
+        if (same(g_gui_tools[at].name, "containers"))
+        {
+            // the tools are fewer than an int counts
+            containers = (int)at;
+        }
+    }
+    cli_check(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_KUBECTL",
+                         .value = "/check/no-kubectl-here"),
+              "ORIOR_KUBECTL names a program that is not there");
+    static const char *const s_pods[1] = {"pods"};
+    static const char *const s_boats[1] = {"boats"};
+    CliContainersPaneStatus containers_status;
+    const int typed = asked_words("containers-type", s_pods, 1u);
+    EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &containers_status);
+    cli_check(typed && (s_window.side_menu.foot == containers) && (containers_status.kind == CLI_CONTAINERS_PODS),
+              "containers-type pods shows the Containers pane on the cluster's pods");
+    cli_check(!asked_words("containers-type", s_boats, 1u), "containers-type refuses a kind that is neither");
+    EMBED_CALL(cli_containers_pane.waited, CliContainersPaneCfg, .kind = 0u);
+    cli_check(asked("containers-view", NULL) && (s_window.side_menu.foot == GUI_SIDE_MENU_NONE),
+              "containers-view closes the Containers pane");
 }
 
 // The Run menu's test commands. The parallel switch goes off and on, by its word and from where it is. Then a stop

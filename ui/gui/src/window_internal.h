@@ -26,6 +26,7 @@
 #include "../../cli/src/debug/breakpoints.h"
 #include "../../cli/src/debug/debug_pane.h"
 #include "../../cli/src/debug/profile_pane.h"
+#include "../../cli/src/deploy/containers_pane.h"
 #include "../../cli/src/editor/document.h"
 #include "../../cli/src/editor/files.h"
 #include "../../cli/src/editor/history.h"
@@ -281,6 +282,11 @@ int window_profile_is(const GuiWindowCtx *args);
 // The profiler's command `name` run with its `words`, `count` of them: 1 where it ran, 2 where it refused with a
 // notice
 int window_profile_run(const GuiWindowCtx *args);
+// whether `name` is a command of the Containers pane (window_containers.c)
+int window_containers_is(const GuiWindowCtx *args);
+// The Containers pane's command `name` run with its `words`, `count` of them: 1 where it ran, 2 where it refused with
+// a notice
+int window_containers_run(const GuiWindowCtx *args);
 int window_marks_run(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
 int window_quick_is(const GuiWindowCtx *args);

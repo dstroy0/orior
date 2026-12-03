@@ -124,32 +124,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/job_runs/test_job_runs/test_job_runs.c");
-  run_test(test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed,
-           "test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed", 133);
-  run_test(test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow,
-           "test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow", 155);
-  run_test(test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused,
-           "test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused", 177);
-  run_test(test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays,
-           "test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays", 206);
-  run_test(test_the_form_takes_typed_values_and_choices_and_fills_the_defaults,
-           "test_the_form_takes_typed_values_and_choices_and_fills_the_defaults", 227);
-  run_test(test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence,
-           "test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence", 258);
-  run_test(test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans,
-           "test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans", 273);
-  run_test(test_select_all_holds_each_line_of_the_displayed_run_until_a_press,
-           "test_select_all_holds_each_line_of_the_displayed_run_until_a_press", 317);
-  run_test(test_a_run_past_the_lines_bound_lets_its_oldest_lines_go,
-           "test_a_run_past_the_lines_bound_lets_its_oldest_lines_go", 339);
-  run_test(test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_one_is,
-           "test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_one_is", 363);
-  run_test(test_follow_brings_the_last_row_into_view_where_the_pane_was_at_it,
-           "test_follow_brings_the_last_row_into_view_where_the_pane_was_at_it", 384);
+  run_test(test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed, "test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed", 133);
+  run_test(test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow, "test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow", 155);
+  run_test(test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused, "test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused", 177);
+  run_test(test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays, "test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays", 206);
+  run_test(test_the_form_takes_typed_values_and_choices_and_fills_the_defaults, "test_the_form_takes_typed_values_and_choices_and_fills_the_defaults", 227);
+  run_test(test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence, "test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence", 258);
+  run_test(test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans, "test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans", 273);
+  run_test(test_select_all_holds_each_line_of_the_displayed_run_until_a_press, "test_select_all_holds_each_line_of_the_displayed_run_until_a_press", 317);
+  run_test(test_a_run_past_the_lines_bound_lets_its_oldest_lines_go, "test_a_run_past_the_lines_bound_lets_its_oldest_lines_go", 339);
+  run_test(test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_one_is, "test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_one_is", 363);
+  run_test(test_follow_brings_the_last_row_into_view_where_the_pane_was_at_it, "test_follow_brings_the_last_row_into_view_where_the_pane_was_at_it", 384);
   run_test(test_a_real_run_starts_reads_its_lines_and_ends, "test_a_real_run_starts_reads_its_lines_and_ends", 400);
   run_test(test_a_live_run_stopped_ends_stopped, "test_a_live_run_stopped_ends_stopped", 435);
-  run_test(test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends,
-           "test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends", 459);
+  run_test(test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends, "test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends", 459);
 
   return UNITY_END();
 }

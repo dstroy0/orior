@@ -1,0 +1,182 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// containers.c: the Containers pane at the work's foot: its head with the status line and Read Again, and its rows. The
+// call lays out each from what the Containers pane module answers, and composes nothing here. Its shape is the
+// Profile pane's (profile.c)
+#include "containers.h"
+
+#include "../../cli/src/deploy/containers_pane.h"
+
+typedef struct
+{
+    const GuiPaneCfg *pane;
+    const CliContainersPaneRow *row;
+    unsigned int at;
+    int x;
+    GuiColor color;
+} ContainersCtx;
+
+// the head's row, and the Read Again button at its right
+EMBED_INLINE GuiRect containers_head_rect(const ContainersCtx *args)
+{
+    const GuiPaneCfg *const pane = args->pane;
+    return (GuiRect){pane->rect.x, pane->rect.y, pane->rect.width,
+                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
+}
+
+EMBED_INLINE GuiRect containers_read_rect(const ContainersCtx *args)
+{
+    const GuiPaneCfg *const pane = args->pane;
+    const GuiRect head = EMBED_CALL(containers_head_rect, ContainersCtx, .pane = pane);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int width = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CONTAINERS_READ_WIDTH);
+    const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = 1);
+    return (GuiRect){head.x + head.width - pad - width, head.y + one, width, head.height - (2 * one)};
+}
+
+static int containers_head(const GuiPaneCfg *args)
+{
+    (void)args;
+    return GUI_PANE_CHOICE;
+}
+
+// the head drawn: the status line, and Read Again at the right while no read runs, lit where the pointer is on it
+static void containers_head_draw(const GuiPaneCfg *args)
+{
+    const GuiPalette *const palette = args->palette;
+    CliContainersPaneStatus status;
+    EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &status);
+    const GuiRect head = EMBED_CALL(containers_head_rect, ContainersCtx, .pane = args);
+    const GuiRect read = EMBED_CALL(containers_read_rect, ContainersCtx, .pane = args);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int right = status.running ? head.x + head.width - pad : read.x - pad;
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+                     .size = GUI_CONTAINERS_STATUS_SIZE, .x_f32 = (float)(head.x + pad), .text = status.text,
+                     .length = status.length, .color = status.failed ? palette->mark[0] : palette->text_3,
+                     .clip = (GuiRect){head.x + pad, head.y, right - head.x - pad, head.height});
+    if (status.running)
+    {
+        return;
+    }
+    const int pointed = args->pane_read->action == GUI_CONTAINERS_READ;
+    EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = read, .radius = GUI_PANE_RADIUS,
+               .color = pointed ? palette->hover : palette->line);
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+                     .size = GUI_PANE_CHOICE_SIZE,
+                     .x_f32 = (float)(read.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
+                                                          .x = GUI_PANE_FIELD_PAD)),
+                     .text = "Read Again", .length = 10ULL, .color = palette->text_2, .clip = read);
+}
+
+// the action at x, y: Read Again while no read runs
+static unsigned int containers_head_hit(const GuiPaneCfg *args)
+{
+    CliContainersPaneStatus status;
+    EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &status);
+    return (!status.running && EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                                          .rect = EMBED_CALL(containers_read_rect, ContainersCtx, .pane = args),
+                                          .x = args->x, .y = args->y))
+               ? GUI_CONTAINERS_READ
+               : 0u;
+}
+
+// an action taken: Read Again reads the list again
+static void containers_action(const GuiPaneCfg *args)
+{
+    if (args->which == GUI_CONTAINERS_READ)
+    {
+        (void)EMBED_CALL(cli_containers_pane.read, CliContainersPaneCfg, .kind = 0u);
+    }
+}
+
+static unsigned int containers_rows(const GuiPaneCfg *args)
+{
+    (void)args;
+    return EMBED_CALL(cli_containers_pane.rows, CliContainersPaneCfg, .kind = 0u);
+}
+
+// the row's text `at`, its name, its image or containers, or its status, drawn from x in `color` and cut to the row:
+// the x after it
+EMBED_INLINE float containers_text_draw(const ContainersCtx *args)
+{
+    const CliContainersPaneRow *const row = args->row;
+    return EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args->pane, .clipped = 1, .face = GUI_FACE_CODE,
+                      .size = GUI_CONTAINERS_ROW_SIZE, .x_f32 = (float)args->x,
+                      .text = (args->at == 0u) ? row->text : ((args->at == 1u) ? row->second : row->third),
+                      .length = (args->at == 0u) ? row->text_length
+                                                 : ((args->at == 1u) ? row->second_length : row->third_length),
+                      .color = args->color, .clip = args->pane->clip);
+}
+
+// the row drawn: a notice quieter, else the name, the image or the containers after it, and the status at the right
+static void containers_row_draw(const GuiPaneCfg *args)
+{
+    const GuiPalette *const palette = args->palette;
+    CliContainersPaneRow row;
+    if (!EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = args->row, .row = &row))
+    {
+        return;
+    }
+    const int x =
+        EMBED_CALL(gui_pane.guides, GuiPaneCfg, .table = args->table, .raster = args->raster, .palette = palette,
+                   .frame = args->frame, .rect = args->rect, .clip = args->clip, .depth = 0u);
+    if (row.type == CLI_CONTAINERS_ROW_NOTICE)
+    {
+        (void)EMBED_CALL(containers_text_draw, ContainersCtx, .pane = args, .row = &row, .at = 0u, .x = x,
+                         .color = palette->text_3);
+        return;
+    }
+    const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_CONTAINERS_GAP);
+    const float after = EMBED_CALL(containers_text_draw, ContainersCtx, .pane = args, .row = &row, .at = 0u, .x = x,
+                                   .color = row.running ? palette->text : palette->text_2);
+    // the image or the containers after the name, its pixel the next whole one
+    (void)EMBED_CALL(containers_text_draw, ContainersCtx, .pane = args, .row = &row, .at = 1u, .x = (int)after + gap,
+                     .color = palette->text_3);
+    const float width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+                                   .size = GUI_CONTAINERS_ROW_SIZE, .text = row.third, .length = row.third_length);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    // the text's width is far inside what an int represents
+    (void)EMBED_CALL(containers_text_draw, ContainersCtx, .pane = args, .row = &row, .at = 2u,
+                     .x = args->rect.x + args->rect.width - pad - (int)width,
+                     .color = row.running ? palette->text_2 : palette->text_3);
+}
+
+// the menu of the row `row`, or of the pane past its rows
+static int containers_menu(const GuiPaneCfg *args)
+{
+    return EMBED_CALL(cli_containers_pane.menu, CliContainersPaneCfg, .at = args->row);
+}
+
+// Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
+static const char *containers_row_text(const GuiPaneCfg *args)
+{
+    static CliContainersPaneRow s_named;
+    if (!EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = args->row, .row = &s_named))
+    {
+        *args->length_out = 0ULL;
+        return NULL;
+    }
+    *args->length_out = s_named.text_length;
+    return s_named.text;
+}
+
+// Return the head action with the label `name`: Read Again. Return 0 if there is none.
+static unsigned int containers_action_named(const GuiPaneCfg *args)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Read Again", .cap = 16ULL}) ? GUI_CONTAINERS_READ
+                                                                                                 : 0u;
+}
+
+const GuiPaneTable gui_containers_table = {
+    .row_text = containers_row_text,
+    .action_named = containers_action_named,
+    .tool = "containers",
+    .foot = 1,
+    .rows = containers_rows,
+    .head = containers_head,
+    .head_draw = containers_head_draw,
+    .head_hit = containers_head_hit,
+    .action = containers_action,
+    .row_draw = containers_row_draw,
+    .menu = containers_menu,
+};
